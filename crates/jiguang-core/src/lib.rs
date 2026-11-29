@@ -1,0 +1,12 @@
+//! Domain contracts and the agent loop for Jiguang.
+//!
+//! The core drives models and tools through its own interfaces. Platform
+//! implementations and any external I/O stay behind those interfaces.
+
+pub mod completion;
+pub mod context;
+pub mod event;
+pub mod model;
+pub mod ports;
+pub mod run;
+pub mod task;

@@ -1,0 +1,14 @@
+[package]
+name = "jiguang-core"
+description = "Domain contracts for the Jiguang coding agent"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+uuid.workspace = true
