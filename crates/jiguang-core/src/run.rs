@@ -5,12 +5,12 @@ use tokio::time::{Instant, sleep, timeout};
 
 use crate::{
     completion,
-    context::{Context, ObservedCheck, PromptItem, successful_discovery},
+    context::{Context, successful_discovery},
     event::{BatchStop, Envelope, Event, EventStore, Ledger},
     model::ModelTurn,
     model::{
         CallReplay, MAX_TOOL_BATCH, ModelAdapter, ModelBinding, ModelError, ModelErrorKind,
-        ModelReply, ReplayScope, TokenReservation, ToolRequest,
+        ModelReply, ReplayScope, ToolRequest,
     },
     ports::{
         Artifact, Effect, FileEdit, PlannedTool, Snapshot, ToolCall, ToolExchange, ToolExecutor,
@@ -18,6 +18,10 @@ use crate::{
     },
     profile::ProfileId,
 };
+
+mod request;
+
+use request::PreparedRequest;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Budget {
@@ -258,39 +262,15 @@ async fn drive(
             "Define at least one acceptance check.".into(),
         ));
     }
-    if let Some(intent) = &ledger.pending {
-        let execution_id = intent.execution_id.clone();
-        let mut result = tools.reconcile(intent);
-        if result.status == ToolStatus::Uncertain && !run.acknowledge_uncertain {
-            let message = result.output.clone();
-            ledger.record(
-                store,
-                Event::RecoveryBlocked {
-                    execution_id,
-                    result,
-                },
-                &mut control.on_event,
-            )?;
-            return Ok((RunOutcome::Blocked, message));
-        }
-        if result.status == ToolStatus::Uncertain {
-            if let Some(previous) = &ledger.pending_observation {
-                result.artifacts.clone_from(&previous.artifacts);
-            }
-            result.output.push_str("\nThe user acknowledged the uncertainty. Inspect current state before proposing new actions.");
-        }
-        ledger.record(
-            store,
-            Event::ToolFinished {
-                execution_id,
-                result,
-                reconciled: true,
-            },
-            &mut control.on_event,
-        )?;
+    if let Some(message) = recover_pending(
+        ledger,
+        store,
+        tools,
+        run.acknowledge_uncertain,
+        &mut control.on_event,
+    )? {
+        return Ok((RunOutcome::Blocked, message));
     }
-
-    skip_remainder(ledger, store, &mut control.on_event, BatchStop::Interrupted)?;
 
     let project_instructions = match tools.project_instructions(work) {
         Ok(instructions) => instructions,
@@ -332,46 +312,8 @@ async fn drive(
             Err(error) => return Ok((RunOutcome::Blocked, error)),
         };
         let missing = completion::missing(&ledger.task, &ledger.history, &workspace);
-        let mut changed_paths: Vec<_> = ledger
-            .history
-            .iter()
-            .filter_map(|exchange| match &exchange.intent.effect {
-                Effect::Files(changes) => Some(changes.iter().map(|change| change.path.clone())),
-                _ => None,
-            })
-            .flatten()
-            .collect();
-        changed_paths.sort();
-        changed_paths.dedup();
-        let observed_checks = if run.profile.shows_check_history() {
-            ledger
-                .task
-                .acceptance_criteria
-                .iter()
-                .filter_map(|criterion| {
-                    ledger
-                        .history
-                        .iter()
-                        .rev()
-                        .filter_map(|exchange| exchange.result.verification_evidence.as_deref())
-                        .find_map(|evidence| {
-                            let exit_code = evidence.exit_code?;
-                            (evidence.criterion_id == criterion.id
-                                && evidence.task_revision == run.task_revision)
-                                .then_some(ObservedCheck {
-                                    criterion_id: &criterion.id,
-                                    exit_code,
-                                    matches_run_baseline: evidence.before == run.baseline
-                                        && evidence.after.as_ref() == Some(&run.baseline),
-                                    matches_workspace: evidence.before == workspace
-                                        && evidence.after.as_ref() == Some(&workspace),
-                                })
-                        })
-                })
-                .collect()
-        } else {
-            Vec::new()
-        };
+        let changed_paths = request::changed_paths(ledger);
+        let observed_checks = request::observed_checks(ledger, run, &workspace);
         let mut context = Context {
             task: &ledger.task,
             project_instructions: project_instructions.as_deref(),
@@ -402,70 +344,20 @@ async fn drive(
             assistant_replays: &ledger.assistant_replays,
             recovery_start: ledger.recovery_start,
         };
-        let preferred_output = run.budget.output_tokens.min(remaining_tokens);
-        let mut output_tokens = preferred_output;
-        let mut completion_only = false;
-        let (request, token_reservation) = loop {
-            let input = if completion_only {
-                context.completion_request(output_tokens)
-            } else {
-                context.request(scope, output_tokens)
-            };
-            let preserves_prefix = model.preserves_request_prefix()
-                && input
-                    .items
-                    .iter()
-                    .any(|item| matches!(item, PromptItem::AssistantReplay(_)));
-            let request = match model.prepare(&input) {
-                Ok(request) if request.len() <= input_bytes => request,
-                Ok(_) if context.reduce_request(&mut completion_only, preserves_prefix) => {
-                    output_tokens = preferred_output;
-                    continue;
-                }
-                Ok(_) => {
-                    return Ok((
-                        RunOutcome::Blocked,
-                        if preserves_prefix {
-                            "context_limit: the signed request prefix and current context exceed the input budget. Resume with a larger input budget or select another model configuration."
-                        } else if ledger.recovery_start.is_some() {
-                            "context_limit: the required recovery and task context exceed the input budget. Resume with a larger input budget."
-                        } else { "context_limit: required context exceeds the input budget." }.into(),
-                    ));
-                }
-                Err(error) if error.kind == ModelErrorKind::ReplayUnavailable => {
-                    return Ok((RunOutcome::Blocked, error.message));
-                }
-                Err(error) => return Ok((RunOutcome::Failed, error.message)),
-            };
-            let Some(input) = model.estimate_input_tokens(&request) else {
-                break (request, None);
-            };
-            let affordable_output = remaining_tokens.saturating_sub(input.tokens);
-            let minimum_output = preferred_output.clamp(1, if completion_only { 32 } else { 16 });
-            if affordable_output < minimum_output {
-                if context.reduce_request(&mut completion_only, preserves_prefix) {
-                    output_tokens = preferred_output;
-                    continue;
-                }
-                return Ok((
-                    RunOutcome::BudgetExhausted,
-                    format!(
-                        "Token budget has {remaining_tokens} remaining. Required context is estimated at {} input tokens and needs {minimum_output} output tokens.",
-                        input.tokens
-                    ),
-                ));
-            }
-            if output_tokens > affordable_output {
-                output_tokens = affordable_output;
-                continue;
-            }
-            break (
-                request,
-                Some(TokenReservation {
-                    input,
-                    output_tokens,
-                }),
-            );
+        let PreparedRequest {
+            bytes: request,
+            completion_only,
+            token_reservation,
+        } = match request::prepare_request(
+            &mut context,
+            scope,
+            model,
+            input_bytes,
+            remaining_tokens,
+            run.budget.output_tokens,
+        ) {
+            Ok(prepared) => prepared,
+            Err(outcome) => return Ok(outcome),
         };
         if let Some((_, outcome, message)) = stopped(work) {
             return Ok((outcome, message.into()));
@@ -485,24 +377,13 @@ async fn drive(
         (control.on_event)(&start);
         let request_time = Duration::from_secs(run.budget.request_seconds)
             .min(deadline.saturating_duration_since(Instant::now()));
-        let mut result = tokio::select! {
+        let result = tokio::select! {
             biased;
             _ = cancel.cancelled() => Err(ModelError::new(ModelErrorKind::Cancelled, "Model request cancelled.")),
             result = timeout(request_time, model.next_turn(request, &mut control.on_text)) =>
                 result.unwrap_or_else(|_| Err(ModelError::new(ModelErrorKind::Timeout, "Model request timed out."))),
-        };
-        if completion_only {
-            result = result.and_then(normalize_completion_only);
-        } else if let Ok(reply) = &result
-            && let Some(calls) = reply.turn.tool_requests()
-            && let Err(message) = validate_calls(calls, ledger, scope)
-        {
-            result = Err(ModelError {
-                kind: ModelErrorKind::InvalidOutput,
-                message: message.into(),
-                usage: reply.usage,
-            });
         }
+        .and_then(|reply| validate_reply(reply, completion_only, ledger, scope));
         ledger.apply(start)?;
         let (usage, error) = match &result {
             Ok(reply) => (reply.usage, None),
@@ -513,12 +394,13 @@ async fn drive(
             Event::ModelFinished { usage, error },
             &mut control.on_event,
         )?;
-        if ledger.accounted_tokens() > run.budget.tokens {
+        let accounted_tokens = ledger.accounted_tokens();
+        if accounted_tokens > run.budget.tokens {
             return Ok((
                 RunOutcome::BudgetExhausted,
                 format!(
                     "Reported usage exceeded the token budget by {}.",
-                    ledger.accounted_tokens() - run.budget.tokens
+                    accounted_tokens - run.budget.tokens
                 ),
             ));
         }
@@ -646,6 +528,67 @@ async fn drive(
             }
         }
     }
+}
+
+fn recover_pending(
+    ledger: &mut Ledger,
+    store: &mut impl EventStore,
+    tools: &mut impl ToolExecutor,
+    acknowledge_uncertain: bool,
+    observe: &mut impl FnMut(&Envelope),
+) -> Result<Option<String>, String> {
+    if let Some(intent) = &ledger.pending {
+        let execution_id = intent.execution_id.clone();
+        let mut result = tools.reconcile(intent);
+        if result.status == ToolStatus::Uncertain {
+            if !acknowledge_uncertain {
+                let message = result.output.clone();
+                ledger.record(
+                    store,
+                    Event::RecoveryBlocked {
+                        execution_id,
+                        result,
+                    },
+                    observe,
+                )?;
+                return Ok(Some(message));
+            }
+            if let Some(previous) = &ledger.pending_observation {
+                result.artifacts.clone_from(&previous.artifacts);
+            }
+            result.output.push_str("\nThe user acknowledged the uncertainty. Inspect current state before proposing new actions.");
+        }
+        ledger.record(
+            store,
+            Event::ToolFinished {
+                execution_id,
+                result,
+                reconciled: true,
+            },
+            observe,
+        )?;
+    }
+    skip_remainder(ledger, store, observe, BatchStop::Interrupted)?;
+    Ok(None)
+}
+
+fn validate_reply(
+    reply: ModelReply,
+    completion_only: bool,
+    ledger: &Ledger,
+    scope: ReplayScope<'_>,
+) -> Result<ModelReply, ModelError> {
+    if completion_only {
+        return normalize_completion_only(reply);
+    }
+    if let Some(calls) = reply.turn.tool_requests() {
+        validate_calls(calls, ledger, scope).map_err(|message| ModelError {
+            kind: ModelErrorKind::InvalidOutput,
+            message: message.into(),
+            usage: reply.usage,
+        })?;
+    }
+    Ok(reply)
 }
 
 #[derive(Deserialize)]

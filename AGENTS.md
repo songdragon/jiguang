@@ -8,6 +8,8 @@
 
 按需阅读 [技术架构](docs/architecture.md) 和 [目录结构](docs/repository-layout.md)。
 
+编写、重构或 review Rust 代码前，阅读并遵循[代码设计与评审约定](docs/code-design.md)。
+
 ## 开发任务管理
 
 - 从 [任务索引](docs/tasks/README.md) 按 ID 找到任务目录。接手时先读任务首页的

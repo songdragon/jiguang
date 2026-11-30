@@ -4,14 +4,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     completion::MissingCheck,
-    model::{MAX_TOOL_BATCH, ModelError, ReplayRef, TokenReservation, Usage},
-    ports::{
-        Effect, PlannedTool, Snapshot, ToolCall, ToolExchange, ToolIntent, ToolResult, ToolStatus,
-        VerificationEvidence,
-    },
+    model::{ModelError, ReplayRef, TokenReservation, Usage},
+    ports::{PlannedTool, Snapshot, ToolExchange, ToolIntent, ToolResult, ToolStatus},
     run::{Run, RunOutcome, RunReport},
     task::Task,
 };
+
+mod tool_projection;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -288,67 +287,11 @@ impl Ledger {
                 batch_id,
                 calls,
                 assistant_replay,
-            } => {
-                if calls.is_empty()
-                    || calls.len() > MAX_TOOL_BATCH
-                    || self.pending_batch.is_some()
-                    || self.pending.is_some()
-                {
-                    return Err("Cannot accept this tool batch while replaying events.".into());
-                }
-                if let Some(reference) = assistant_replay
-                    && (calls.iter().any(|call| call.replay.is_none())
-                        || self
-                            .assistant_replays
-                            .insert(batch_id.clone(), reference)
-                            .is_some())
-                {
-                    return Err("Invalid private replay reference for the tool batch.".into());
-                }
-                self.pending_batch = Some(PendingBatch {
-                    id: batch_id,
-                    calls,
-                    next: 0,
-                });
-            }
+            } => self.accept_tool_batch(batch_id, calls, assistant_replay)?,
             Event::ToolBatchSkipped { batch_id, reason } => {
-                if self.pending.is_some()
-                    || self
-                        .pending_batch
-                        .as_ref()
-                        .is_none_or(|batch| batch.id != batch_id)
-                {
-                    return Err("Skipped calls do not match an idle pending batch.".into());
-                }
-                let batch = self.pending_batch.take().expect("batch checked above");
-                if reason == BatchStop::Interrupted {
-                    self.recovery_start = Some(self.history.len() - batch.next);
-                }
-                self.history
-                    .extend(
-                        batch
-                            .calls
-                            .into_iter()
-                            .skip(batch.next)
-                            .map(|call| ToolExchange {
-                                intent: call.into_intent(batch_id.clone(), Effect::ReadOnly),
-                                result: ToolResult::new(ToolStatus::Skipped, reason.observation()),
-                            }),
-                    );
+                self.skip_tool_batch(batch_id, reason)?
             }
-            Event::ToolStarted { intent } => {
-                if self.pending.is_some() {
-                    return Err("Another tool is already pending.".into());
-                }
-                match (&self.pending_batch, &intent.batch_id) {
-                    (Some(batch), Some(id))
-                        if batch.id == *id && batch.calls[batch.next].matches(&intent) => {}
-                    (None, None) => {} // Legacy single call.
-                    _ => return Err("Tool intent is not the next accepted call.".into()),
-                }
-                self.pending = Some(intent);
-                self.run_tools += 1;
-            }
+            Event::ToolStarted { intent } => self.start_tool(intent)?,
             Event::ToolUncertain {
                 execution_id,
                 result,
@@ -382,54 +325,9 @@ impl Ledger {
             }
             Event::ToolFinished {
                 execution_id,
-                mut result,
+                result,
                 reconciled,
-            } => {
-                let intent = self
-                    .pending
-                    .take()
-                    .ok_or("Tool result has no recorded intent.")?;
-                if intent.execution_id != execution_id {
-                    return Err("Tool result execution ID differs from the pending intent.".into());
-                }
-                if reconciled {
-                    self.recovery_start = Some(
-                        self.history.len()
-                            - self.pending_batch.as_ref().map_or(0, |batch| batch.next),
-                    );
-                }
-                if let Some(batch) = &mut self.pending_batch {
-                    batch.next += 1;
-                    if batch.next == batch.calls.len() {
-                        self.pending_batch = None;
-                    }
-                }
-                self.pending_observation = None;
-                self.recovery_observation = None;
-                if result.verification_evidence.is_none()
-                    && result.status == ToolStatus::Ok
-                    && intent.effect == Effect::Command
-                    && let ToolCall::Verify { criterion_id } = &intent.call
-                    && let (Some(snapshot), Some(check), Some(run)) = (
-                        &result.verification,
-                        self.task.criterion(criterion_id),
-                        &self.run,
-                    )
-                    && run.task_revision == self.task.revision
-                {
-                    // Legacy verify recorded a snapshot only after checking the registered command and exit status.
-                    result.verification_evidence = Some(Box::new(VerificationEvidence {
-                        task_revision: run.task_revision,
-                        criterion_id: criterion_id.clone(),
-                        argv: check.argv.clone(),
-                        exit_code: Some(0),
-                        before: snapshot.clone(),
-                        after: Some(snapshot.clone()),
-                        legacy: true,
-                    }));
-                }
-                self.history.push(ToolExchange { intent, result });
-            }
+            } => self.finish_tool(execution_id, result, reconciled)?,
             Event::RunSettled { report } => self.report = Some(report),
             Event::CompletionEvaluated { .. } => {}
         }

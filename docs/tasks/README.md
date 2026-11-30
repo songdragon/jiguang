@@ -21,6 +21,7 @@
 | [JG-0013](JG-0013-context-token-budget/README.md) | 真实任务的上下文回放与 token 预算 | P0 | 已完成 | JG-0003、JG-0004 |
 | [JG-0014](JG-0014-cross-project-live-evaluation/README.md) | 第二个公开 Rust 项目的真实循环验收 | P0 | 已完成 | JG-0012、JG-0013 |
 | [JG-0015](JG-0015-anthropic-prefix-replay/README.md) | Claude 请求前缀兼容 | P1 | 阻塞 | JG-0010、JG-0013 |
+| [JG-0016](JG-0016-runtime-complexity/README.md) | 收敛运行循环与事件投影的复杂度 | P0 | 已完成 | JG-0012 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

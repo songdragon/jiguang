@@ -1,6 +1,7 @@
 use std::collections::VecDeque;
 
 use jiguang_core::{
+    completion,
     context::ModelRequest,
     event::{Envelope, Event, EventStore, Ledger},
     model::{
@@ -173,6 +174,54 @@ fn done() -> ModelTurn {
     ModelTurn::Finish {
         message: "Done".into(),
     }
+}
+
+#[tokio::test]
+async fn replays_legacy_single_tool_verification_with_snapshot_evidence() {
+    let original_task = task();
+    let mut events = vec![Envelope {
+        schema_version: 1,
+        task_id: original_task.id.clone(),
+        seq: 1,
+        at_ms: 0,
+        run_id: None,
+        event: Event::TaskCreated {
+            task: original_task.clone(),
+        },
+    }];
+    let (report, _, _) = replay_with(
+        original_task,
+        [verify(), done()],
+        [ToolStatus::Ok],
+        Budget::default(),
+        &CancellationToken::new(),
+        |event| {
+            let mut legacy = event.clone();
+            match &mut legacy.event {
+                Event::ToolBatchAccepted { .. } => return,
+                Event::ToolStarted { intent } => intent.batch_id = None,
+                Event::ToolFinished { result, .. } => {
+                    result.verification = result.verification_evidence.take().unwrap().after;
+                }
+                _ => {}
+            }
+            legacy.seq = events.len() as u64 + 1;
+            events.push(legacy);
+        },
+    )
+    .await;
+    assert_eq!(report.outcome, RunOutcome::Completed);
+
+    let ledger = Ledger::replay(events).unwrap();
+    let [exchange] = ledger.history.as_slice() else {
+        panic!("Expected one legacy tool result");
+    };
+    let proof = exchange.result.verification_evidence.as_ref().unwrap();
+    assert!(proof.legacy && ledger.pending.is_none());
+    assert_eq!(proof.argv, ["check"]);
+    assert_eq!(proof.exit_code, Some(0));
+    let snapshot = report.workspace_snapshot.unwrap();
+    assert!(completion::missing(&ledger.task, &ledger.history, &snapshot).is_empty());
 }
 
 async fn replay(
