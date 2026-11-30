@@ -18,6 +18,9 @@ use jiguang_core::{
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
+#[path = "completion_flow/model_failures.rs"]
+mod model_failures;
+
 #[derive(Default)]
 struct MemoryStore(Vec<Envelope>);
 
@@ -264,22 +267,7 @@ async fn replay_with(
         generation: 0,
         results: results.into_iter().collect(),
     };
-    let run = Run {
-        id: "deadbeef".into(),
-        resumed_from: None,
-        task_revision: 1,
-        baseline: tools.current_snapshot(),
-        baseline_diff: None,
-        model: ModelBinding::Fake {
-            script: "fixture".into(),
-        },
-        profile: Default::default(),
-        client: None,
-        budget,
-        user_input: String::new(),
-        granted_commands: vec![],
-        acknowledge_uncertain: false,
-    };
+    let run = fixture_run(tools.current_snapshot(), budget);
     let report = run_task(
         &mut ledger,
         &mut store,
@@ -301,6 +289,25 @@ async fn replay_with(
     assert_eq!(replayed.report.as_ref().unwrap().outcome, report.outcome);
     assert_eq!(replayed.history, ledger.history);
     (report, model, replayed)
+}
+
+fn fixture_run(baseline: Snapshot, budget: Budget) -> Run {
+    Run {
+        id: "deadbeef".into(),
+        resumed_from: None,
+        task_revision: 1,
+        baseline,
+        baseline_diff: None,
+        model: ModelBinding::Fake {
+            script: "fixture".into(),
+        },
+        profile: Default::default(),
+        client: None,
+        budget,
+        user_input: String::new(),
+        granted_commands: vec![],
+        acknowledge_uncertain: false,
+    }
 }
 
 fn batch(turns: impl IntoIterator<Item = ModelTurn>) -> ModelTurn {

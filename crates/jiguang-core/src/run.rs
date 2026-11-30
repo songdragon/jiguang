@@ -19,8 +19,10 @@ use crate::{
     profile::ProfileId,
 };
 
+mod failure;
 mod request;
 
+use failure::{FailureAction, decide_model_failure};
 use request::PreparedRequest;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -409,41 +411,34 @@ async fn drive(
                 retry_count = 0;
                 (reply.turn, reply.assistant_replay)
             }
-            Err(error) => match error.kind {
-                ModelErrorKind::Cancelled => return Ok((RunOutcome::Cancelled, error.message)),
-                ModelErrorKind::ReplayUnavailable => {
-                    return Ok((RunOutcome::Blocked, error.message));
-                }
-                ModelErrorKind::ContextLimit if input_bytes == run.budget.input_bytes => {
-                    input_bytes /= 2;
-                    continue;
-                }
-                ModelErrorKind::ContextLimit => {
-                    return Ok((
-                        RunOutcome::Blocked,
-                        format!("context_limit: {}", error.message),
-                    ));
-                }
-                ModelErrorKind::Retryable
-                | ModelErrorKind::InvalidOutput
-                | ModelErrorKind::Timeout
-                    if retry_count < 2 =>
-                {
-                    retry_count += 1;
-                    let hint = if error.kind == ModelErrorKind::InvalidOutput {
-                        run.profile.invalid_output_hint()
-                    } else {
-                        ""
-                    };
-                    feedback = format!("Previous model attempt failed: {}{hint}", error.message);
-                    tokio::select! {
-                        _ = cancel.cancelled() => {},
-                        _ = sleep(Duration::from_millis(250 * retry_count).min(deadline.saturating_duration_since(Instant::now()))) => {},
+            Err(error) => {
+                match decide_model_failure(
+                    error,
+                    input_bytes,
+                    run.budget.input_bytes,
+                    retry_count,
+                    run.profile.invalid_output_hint(),
+                ) {
+                    FailureAction::ShrinkInput { next_input_bytes } => {
+                        input_bytes = next_input_bytes;
                     }
-                    continue;
+                    FailureAction::Retry {
+                        next_retry_count,
+                        backoff,
+                        feedback: next_feedback,
+                    } => {
+                        retry_count = next_retry_count;
+                        feedback = next_feedback;
+                        let delay = backoff.min(deadline.saturating_duration_since(Instant::now()));
+                        tokio::select! {
+                            _ = cancel.cancelled() => {},
+                            _ = sleep(delay) => {},
+                        }
+                    }
+                    FailureAction::Stop { outcome, message } => return Ok((outcome, message)),
                 }
-                _ => return Ok((RunOutcome::Failed, error.message)),
-            },
+                continue;
+            }
         };
         match turn {
             ModelTurn::NeedsInput { message } => return Ok((RunOutcome::NeedsInput, message)),

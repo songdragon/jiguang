@@ -1,0 +1,544 @@
+use std::{collections::VecDeque, future, time::Duration};
+
+use jiguang_core::{
+    context::{ModelRequest, PromptItem},
+    event::{BatchStop, Envelope, Event, Ledger},
+    model::{
+        InputEstimateMethod, InputTokenEstimate, ModelAdapter, ModelBinding, ModelError,
+        ModelErrorKind::{self, *},
+        ModelReply, ModelTurn, ReplayRef, Usage,
+    },
+    ports::{PlannedTool, ToolCall, ToolStatus, WorkControl},
+    profile::ProfileId,
+    run::{Budget, Run, RunControl, RunOutcome, RunReport, run_task},
+};
+use tokio::time::{Instant, sleep};
+
+use super::{Fixture, MemoryStore, done, fixture_run, native_verify, task, verify};
+
+const LOOP_BUDGET: &str = "Run time, model request or token budget exhausted.";
+
+#[derive(Default)]
+struct Script {
+    steps: VecDeque<Step>,
+    requests: Vec<String>,
+    estimate: Option<u64>,
+    prepare_error: Option<ModelErrorKind>,
+    history_bytes: usize,
+    signed: bool,
+}
+
+enum Step {
+    Return(Result<ModelReply, ModelError>),
+    Wait,
+}
+
+fn error(kind: ModelErrorKind, message: &str, tokens: Option<u64>) -> Step {
+    Step::Return(Err(ModelError {
+        kind,
+        message: message.into(),
+        usage: tokens.map(usage),
+    }))
+}
+
+fn reply(turn: ModelTurn, tokens: Option<u64>) -> Step {
+    Step::Return(Ok(ModelReply {
+        turn,
+        usage: tokens.map(usage),
+        assistant_replay: None,
+    }))
+}
+
+fn usage(input_tokens: u64) -> Usage {
+    Usage {
+        input_tokens,
+        output_tokens: 0,
+    }
+}
+
+impl Script {
+    fn new(steps: impl IntoIterator<Item = Step>) -> Self {
+        Self {
+            steps: steps.into_iter().collect(),
+            ..Self::default()
+        }
+    }
+}
+
+impl ModelAdapter for Script {
+    fn prepare(&self, request: &ModelRequest<'_>) -> Result<Vec<u8>, ModelError> {
+        if let Some(kind) = self.prepare_error {
+            return Err(ModelError::new(kind, "prepare failed"));
+        }
+        let mut bytes = serde_json::to_vec(request).unwrap();
+        // An oversized history item makes the effective byte cap observable.
+        if request.items.iter().any(|item| {
+            matches!(
+                item,
+                PromptItem::Observation(_) | PromptItem::AssistantReplay(_)
+            )
+        }) {
+            bytes.resize(bytes.len() + self.history_bytes, b' ');
+        }
+        Ok(bytes)
+    }
+
+    fn preserves_request_prefix(&self) -> bool {
+        self.signed
+    }
+
+    fn estimate_input_tokens(&self, _: &[u8]) -> Option<InputTokenEstimate> {
+        self.estimate.map(|tokens| InputTokenEstimate {
+            tokens,
+            method: InputEstimateMethod::EncodedBytes,
+        })
+    }
+
+    async fn next_turn(
+        &mut self,
+        prepared: Vec<u8>,
+        _: &mut impl FnMut(&str),
+    ) -> Result<ModelReply, ModelError> {
+        self.requests.push(String::from_utf8(prepared).unwrap());
+        match self.steps.pop_front().expect("unexpected model call") {
+            Step::Return(result) => result,
+            Step::Wait => future::pending().await,
+        }
+    }
+}
+
+struct Harness {
+    run: Run,
+    store: MemoryStore,
+    ledger: Ledger,
+    tools: Fixture,
+    work: WorkControl,
+}
+
+impl Harness {
+    fn new(budget: Budget) -> Self {
+        let tools = Fixture {
+            generation: 0,
+            results: VecDeque::new(),
+        };
+        let mut store = MemoryStore::default();
+        let ledger = Ledger::create(&mut store, task()).unwrap();
+        Self {
+            run: fixture_run(tools.current_snapshot(), budget),
+            store,
+            ledger,
+            tools,
+            work: WorkControl {
+                cancel: Default::default(),
+                deadline: None,
+            },
+        }
+    }
+
+    async fn run(&mut self, model: &mut Script) -> RunReport {
+        let report = run_task(
+            &mut self.ledger,
+            &mut self.store,
+            self.run.clone(),
+            model,
+            &mut self.tools,
+            RunControl {
+                work: &self.work,
+                on_event: |_: &Envelope| {},
+                on_text: |_: &str| {},
+            },
+        )
+        .await
+        .unwrap();
+        let events = self.events();
+        let attempts: Vec<_> = events
+            .iter()
+            .filter(|event| {
+                matches!(
+                    event,
+                    Event::ModelStarted { .. } | Event::ModelFinished { .. }
+                )
+            })
+            .collect();
+        assert_eq!(attempts.len(), model.requests.len() * 2);
+        assert_eq!(report.steps as usize, model.requests.len());
+        for (index, pair) in attempts.chunks_exact(2).enumerate() {
+            assert!(
+                matches!(pair[0], Event::ModelStarted { attempt, input_bytes, .. }
+                if *attempt == index as u64 + 1 && *input_bytes == model.requests[index].len())
+            );
+            assert!(matches!(pair[1], Event::ModelFinished { .. }));
+        }
+        let restored = Ledger::replay(self.store.0.clone()).unwrap();
+        assert_eq!(
+            serde_json::to_value(restored.report.unwrap()).unwrap(),
+            serde_json::to_value(&report).unwrap(),
+        );
+        report
+    }
+
+    fn events(&self) -> Vec<&Event> {
+        self.store.0.iter().map(|entry| &entry.event).collect()
+    }
+}
+
+#[tokio::test]
+async fn context_shrink_survives_a_successful_reply() {
+    let mut fixture = Harness::new(Budget {
+        input_bytes: 24_000,
+        ..Budget::default()
+    });
+    fixture.tools.results.push_back(ToolStatus::Error);
+    let mut model = Script::new([
+        error(ContextLimit, "first", None),
+        reply(verify(), None),
+        error(ContextLimit, "second", None),
+    ]);
+    model.history_bytes = 12_001;
+    let report = fixture.run(&mut model).await;
+    assert_eq!(report.outcome, RunOutcome::Blocked);
+    assert_eq!(report.message, "context_limit: second");
+    assert_eq!(report.tools, 1);
+    let request = &model.requests[2];
+    assert!(request.len() <= 12_000);
+    assert!(
+        request.contains(r#""omitted_tool_exchanges":1"#),
+        "{request}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn context_shrink_preserves_the_retry_count_and_feedback() {
+    let mut fixture = Harness::new(Budget::default());
+    let mut model = Script::new([
+        error(Retryable, "first", None),
+        error(ContextLimit, "shrink", None),
+        error(Retryable, "second", None),
+        error(Retryable, "third", None),
+    ]);
+    let start = Instant::now();
+    let report = fixture.run(&mut model).await;
+    assert_eq!(report.outcome, RunOutcome::Failed);
+    assert_eq!(report.message, "third");
+    assert!(model.requests[2].contains("Previous model attempt failed: first"));
+    assert!(model.requests[3].contains("Previous model attempt failed: second"));
+    assert_eq!(start.elapsed(), Duration::from_millis(750));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_rejected_finish_still_resets_the_model_retry_count() {
+    let mut fixture = Harness::new(Budget::default());
+    fixture.run.model = ModelBinding::DeepSeek {
+        model: "deepseek-v4-pro".into(),
+        endpoint: "https://fixture.invalid".into(),
+        api_key_env: None,
+    };
+    fixture.run.profile = ProfileId::DeepSeekV4ProV1;
+    let mut model = Script::new([
+        error(Retryable, "temporary", None),
+        error(InvalidOutput, "malformed", None),
+        reply(done(), None),
+        error(Timeout, "timeout", None),
+        error(Retryable, "retry", None),
+        error(Retryable, "terminal", None),
+    ]);
+    let report = fixture.run(&mut model).await;
+    assert_eq!(report.outcome, RunOutcome::Failed);
+    assert_eq!(report.message, "terminal");
+    assert!(model.requests[2].contains(
+        "Previous model attempt failed: malformed Re-read the tool schema. For root discovery, call list_files with {}."
+    ));
+    assert!(model.requests[3].contains("Completion rejected."));
+    assert!(model.requests[4].contains("Previous model attempt failed: timeout"));
+    assert!(!model.requests[4].contains("Re-read the tool schema."));
+    assert_eq!(
+        fixture
+            .events()
+            .iter()
+            .filter(|event| { matches!(event, Event::CompletionEvaluated { .. }) })
+            .count(),
+        1
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn invalid_output_preserves_reported_usage_and_recovery_context() {
+    let mut fixture = Harness::new(Budget {
+        output_tokens: 32,
+        ..Budget::default()
+    });
+    // Resume an accepted batch that was interrupted before any tool could start.
+    fixture
+        .ledger
+        .record(
+            &mut fixture.store,
+            Event::ToolBatchAccepted {
+                batch_id: "interrupted".into(),
+                calls: vec![PlannedTool {
+                    execution_id: "unstarted".into(),
+                    call: ToolCall::ReadFile {
+                        path: "fixture.rs".into(),
+                        start_line: None,
+                        end_line: None,
+                    },
+                    replay: None,
+                }],
+                assistant_replay: None,
+            },
+            &mut |_| {},
+        )
+        .unwrap();
+    let mut model = Script::new([
+        reply(ModelTurn::ToolBatch { calls: vec![] }, Some(15)),
+        error(Permanent, "end", None),
+    ]);
+    model.estimate = Some(20);
+    let report = fixture.run(&mut model).await;
+    assert_eq!(report.outcome, RunOutcome::Failed);
+    assert_eq!(
+        (
+            report.known_tokens,
+            report.estimated_tokens,
+            report.unmeasured_requests
+        ),
+        (15, 52, 1)
+    );
+    assert!(model.requests[1].contains("Use the recovered tool history below."));
+    assert!(fixture.events().iter().any(|event| {
+        matches!(event, Event::ModelFinished { usage: Some(recorded), error: Some(model_error) }
+            if *recorded == usage(15) && model_error.kind == InvalidOutput
+                && model_error.usage == Some(usage(15))
+                && model_error.message == "Model returned an empty or oversized tool batch.")
+    }));
+}
+
+#[tokio::test(start_paused = true)]
+async fn hard_overrun_precedes_success_or_failure_and_exact_usage_reaches_dispatch() {
+    for (step, expected, message, overrun, accepted) in [
+        (
+            reply(verify(), Some(110)),
+            RunOutcome::BudgetExhausted,
+            "Reported usage exceeded the token budget by 10.",
+            10,
+            false,
+        ),
+        (
+            error(ReplayUnavailable, "replay", Some(110)),
+            RunOutcome::BudgetExhausted,
+            "Reported usage exceeded the token budget by 10.",
+            10,
+            false,
+        ),
+        (
+            reply(verify(), Some(100)),
+            RunOutcome::BudgetExhausted,
+            "Run token or tool budget exhausted.",
+            0,
+            true,
+        ),
+        (
+            error(Permanent, "terminal", Some(100)),
+            RunOutcome::Failed,
+            "terminal",
+            0,
+            false,
+        ),
+    ] {
+        let mut fixture = Harness::new(Budget {
+            tokens: 100,
+            output_tokens: 32,
+            ..Budget::default()
+        });
+        let report = fixture.run(&mut Script::new([step])).await;
+        assert_eq!(
+            (
+                report.outcome,
+                report.message.as_str(),
+                report.token_budget_overrun
+            ),
+            (expected, message, overrun)
+        );
+        assert_eq!(report.known_tokens, 100 + overrun);
+        assert_eq!(report.tools, 0);
+        let events = fixture.events();
+        assert_eq!(
+            events
+                .iter()
+                .any(|event| matches!(event, Event::ToolBatchAccepted { .. })),
+            accepted
+        );
+        assert_eq!(
+            events.iter().any(|event| matches!(
+                event,
+                Event::ToolBatchSkipped {
+                    reason: BatchStop::BudgetExhausted,
+                    ..
+                }
+            )),
+            accepted
+        );
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn reserved_usage_exhausts_the_next_round_without_a_hard_overrun() {
+    let mut fixture = Harness::new(Budget {
+        tokens: 100,
+        output_tokens: 32,
+        ..Budget::default()
+    });
+    let mut model = Script::new([error(Retryable, "temporary", None)]);
+    model.estimate = Some(58);
+    let report = fixture.run(&mut model).await;
+    assert_eq!(report.outcome, RunOutcome::BudgetExhausted);
+    assert_eq!(report.message, LOOP_BUDGET);
+    assert_eq!(
+        (
+            report.estimated_tokens,
+            report.unmeasured_requests,
+            report.token_budget_overrun
+        ),
+        (90, 1, 0)
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn cancellation_distinguishes_an_in_flight_request_from_backoff() {
+    for (step, expected_kind, message) in [
+        (Step::Wait, Cancelled, "Model request cancelled."),
+        (
+            error(Retryable, "temporary", None),
+            Retryable,
+            "Run cancelled.",
+        ),
+    ] {
+        let mut fixture = Harness::new(Budget {
+            output_tokens: 32,
+            ..Budget::default()
+        });
+        let cancel = fixture.work.cancel.clone();
+        let cancellation = tokio::spawn(async move {
+            sleep(Duration::from_millis(10)).await;
+            cancel.cancel();
+        });
+        let mut model = Script::new([step]);
+        model.estimate = Some(20);
+        let report = fixture.run(&mut model).await;
+        cancellation.await.unwrap();
+        assert_eq!(report.outcome, RunOutcome::Cancelled);
+        assert_eq!(report.message, message);
+        assert_eq!(
+            (report.estimated_tokens, report.unmeasured_requests),
+            (52, 1)
+        );
+        assert!(fixture.events().iter().any(|event| {
+            matches!(event, Event::ModelFinished { usage: None, error: Some(error) }
+                if error.kind == expected_kind)
+        }));
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn deadline_caps_backoff_and_settles_an_exhausted_request_timeout() {
+    let mut fixture = Harness::new(Budget::default());
+    let start = Instant::now();
+    fixture.work.deadline = Some(start + Duration::from_millis(100));
+    let report = fixture
+        .run(&mut Script::new([error(Retryable, "temporary", None)]))
+        .await;
+    assert_eq!(report.outcome, RunOutcome::BudgetExhausted);
+    assert_eq!(report.message, LOOP_BUDGET);
+    assert_eq!(start.elapsed(), Duration::from_millis(100));
+
+    let mut fixture = Harness::new(Budget {
+        seconds: 2,
+        output_tokens: 32,
+        ..Budget::default()
+    });
+    let mut model = Script::new([
+        error(Timeout, "first", None),
+        error(Timeout, "second", None),
+        Step::Wait,
+    ]);
+    model.estimate = Some(20);
+    let report = fixture.run(&mut model).await;
+    assert_eq!(report.outcome, RunOutcome::BudgetExhausted);
+    assert_eq!(report.message, "Run time budget exhausted.");
+    assert_eq!(
+        (report.estimated_tokens, report.unmeasured_requests),
+        (156, 3)
+    );
+    assert!(fixture.events().iter().any(|event| {
+        matches!(event, Event::ModelFinished { usage: None, error: Some(error) }
+            if error.kind == Timeout && error.message == "Model request timed out.")
+    }));
+}
+
+#[tokio::test(start_paused = true)]
+async fn step_limit_is_only_used_when_the_failure_returns_to_the_loop() {
+    for (steps, kind, expected, message) in [
+        (2, Retryable, RunOutcome::BudgetExhausted, LOOP_BUDGET),
+        (3, Retryable, RunOutcome::Failed, "last"),
+        (1, Permanent, RunOutcome::Failed, "last"),
+        (1, ReplayUnavailable, RunOutcome::Blocked, "last"),
+    ] {
+        let mut fixture = Harness::new(Budget {
+            steps,
+            ..Budget::default()
+        });
+        let mut model = Script::new(
+            (1..steps)
+                .map(|_| error(Retryable, "previous", None))
+                .chain([error(kind, "last", None)]),
+        );
+        let report = fixture.run(&mut model).await;
+        assert_eq!(report.steps, steps);
+        assert_eq!(report.outcome, expected);
+        assert_eq!(report.message, message);
+    }
+}
+
+#[tokio::test]
+async fn preparation_errors_do_not_start_or_retry_a_model_call() {
+    for (kind, expected) in [
+        (ContextLimit, RunOutcome::Failed),
+        (ReplayUnavailable, RunOutcome::Blocked),
+    ] {
+        let mut fixture = Harness::new(Budget::default());
+        let mut model = Script {
+            prepare_error: Some(kind),
+            ..Script::default()
+        };
+        let report = fixture.run(&mut model).await;
+        assert_eq!(report.outcome, expected);
+        assert_eq!(report.message, "prepare failed");
+        assert_eq!(report.steps, 0);
+    }
+}
+
+#[tokio::test]
+async fn a_signed_prefix_that_no_longer_fits_blocks_before_the_next_call() {
+    let mut fixture = Harness::new(Budget {
+        input_bytes: 24_000,
+        ..Budget::default()
+    });
+    fixture.tools.results.push_back(ToolStatus::Error);
+    let mut model = Script::new([
+        Step::Return(Ok(ModelReply {
+            turn: native_verify("signed-check"),
+            usage: None,
+            assistant_replay: Some(ReplayRef("fixture-signature".into())),
+        })),
+        error(ContextLimit, "service limit", None),
+    ]);
+    model.signed = true;
+    model.history_bytes = 12_001;
+    let report = fixture.run(&mut model).await;
+    assert_eq!(report.outcome, RunOutcome::Blocked);
+    assert_eq!(
+        report.message,
+        "context_limit: the signed request prefix and current context exceed the input budget. Resume with a larger input budget or select another model configuration."
+    );
+    assert_eq!(report.steps, 2);
+    assert!(model.requests[1].contains("fixture-signature"));
+}
