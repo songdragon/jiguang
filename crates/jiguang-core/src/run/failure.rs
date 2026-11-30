@@ -32,7 +32,12 @@ pub(super) fn decide_model_failure(
         Cancelled, ContextLimit, InvalidOutput, Permanent, ReplayUnavailable, Retryable, Timeout,
     };
 
-    let ModelError { kind, message, .. } = error;
+    let ModelError {
+        kind,
+        message,
+        retry_after_ms,
+        ..
+    } = error;
     match kind {
         Cancelled => FailureAction::Stop {
             outcome: RunOutcome::Cancelled,
@@ -58,7 +63,9 @@ pub(super) fn decide_model_failure(
             };
             FailureAction::Retry {
                 next_retry_count,
-                backoff: Duration::from_millis(250 * next_retry_count),
+                backoff: Duration::from_millis(
+                    (250 * next_retry_count).max(retry_after_ms.unwrap_or_default()),
+                ),
                 feedback: format!("Previous model attempt failed: {message}{hint}"),
             }
         }
@@ -69,12 +76,50 @@ pub(super) fn decide_model_failure(
     }
 }
 
+pub(super) fn retry_delay(
+    backoff: Duration,
+    provider_delay_ms: Option<u64>,
+    remaining_time: Duration,
+    can_attempt_again: bool,
+) -> Result<Option<Duration>, &'static str> {
+    if let Some(delay) = provider_delay_ms {
+        if !can_attempt_again {
+            return Ok(None);
+        }
+        if Duration::from_millis(delay) >= remaining_time {
+            return Err("Provider retry delay exceeds the remaining run time budget.");
+        }
+    }
+    Ok(Some(backoff.min(remaining_time)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use ModelErrorKind::{
         Cancelled, ContextLimit, InvalidOutput, Permanent, ReplayUnavailable, Retryable, Timeout,
     };
+
+    #[test]
+    fn provider_delay_extends_local_backoff_and_old_errors_still_replay() {
+        let old = r#"{"kind":"retryable","message":"limited","usage":null}"#;
+        let restored: ModelError = serde_json::from_str(old).unwrap();
+        assert_eq!(restored.retry_after_ms, None);
+        assert_eq!(serde_json::to_string(&restored).unwrap(), old);
+        for (hint, expected) in [(100, 250), (2000, 2000)] {
+            let error = restored.clone().with_retry_after_ms(Some(hint));
+            let stored = serde_json::to_string(&error).unwrap();
+            assert_eq!(serde_json::from_str::<ModelError>(&stored).unwrap(), error);
+            assert_eq!(
+                decide_model_failure(error, 100, 100, 0, ""),
+                FailureAction::Retry {
+                    next_retry_count: 1,
+                    backoff: Duration::from_millis(expected),
+                    feedback: "Previous model attempt failed: limited".into(),
+                }
+            );
+        }
+    }
 
     #[test]
     fn retryable_errors_use_two_backoffs_and_only_invalid_output_gets_the_hint() {

@@ -23,6 +23,9 @@
 | [JG-0015](JG-0015-anthropic-prefix-replay/README.md) | Claude 请求前缀兼容 | P1 | 阻塞 | JG-0010、JG-0013 |
 | [JG-0016](JG-0016-runtime-complexity/README.md) | 收敛运行循环与事件投影的复杂度 | P0 | 已完成 | JG-0012 |
 | [JG-0017](JG-0017-model-failure-policy/README.md) | 收敛模型调用失败决策 | P0 | 已完成 | JG-0016 |
+| [JG-0018](JG-0018-openai-source-context/README.md) | 在实际编码任务中保留 OpenAI 的有效源码上下文 | P0 | 已完成 | JG-0012、JG-0013 |
+| [JG-0019](JG-0019-focused-source-budget/README.md) | 复验 DeepSeek 实际任务与 Flash 思考恢复 | P0 | 已完成 | JG-0013、JG-0018 |
+| [JG-0020](JG-0020-http-retry-after/README.md) | 在模型服务限流窗口之后继续运行 | P0 | 已完成 | JG-0017、JG-0019 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

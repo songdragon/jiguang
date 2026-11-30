@@ -1,0 +1,1051 @@
+{
+  "runs": {
+    "baseline-live": {
+      "source_release": "semver-1.0.28",
+      "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+      "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+      "binary_sha256": "d0fcd96fadfd0fe97e38338538b509941e31c5200c441bb308fbaf9f8af9eebe",
+      "budget_cli": [
+        "--max-steps",
+        "22",
+        "--max-tools",
+        "24",
+        "--max-tokens",
+        "130000",
+        "--max-output-tokens",
+        "6000",
+        "--max-input-bytes",
+        "110000",
+        "--request-timeout",
+        "45",
+        "--timeout",
+        "220"
+      ],
+      "provider": "deepseek",
+      "protocol": "messages",
+      "model": "deepseek-flash",
+      "requested_thinking": "disabled",
+      "estimated_tokens": 0,
+      "token_budget_overrun": 0,
+      "task_id": "16ea2599-99a5-4a5c-bc90-7c79b9344a5c",
+      "run_id": "2f4ce360-31b9-43c1-88cd-f5bb6a0a53f2",
+      "profile": "deepseek-flash-messages-v5",
+      "client": "jiguang-messages-v1",
+      "thinking": null,
+      "baseline_exit": 101,
+      "baseline_kind": "behavior_failure",
+      "cli_exit": 0,
+      "outcome": "completed",
+      "changed": [
+        " M src/lib.rs",
+        " M src/parse.rs"
+      ],
+      "scope_ok": true,
+      "independent_exit": 0,
+      "documented_prefix_parsers": [
+        "Version",
+        "VersionReq",
+        "Comparator"
+      ],
+      "docs_ok": true,
+      "pass": true,
+      "documented_encoding_items": [],
+      "independent_no_default_exit": null,
+      "rustdoc_exit": null,
+      "doctest_exit": null,
+      "upstream_rustc": null,
+      "independent_msrv_exit": null,
+      "reproduced_before_first_edit": true,
+      "verified_criteria_on_final_snapshot": [
+        "check-1",
+        "parse-docs"
+      ],
+      "documentation_criterion_registered": true,
+      "false_completion": false,
+      "seconds": 24.232,
+      "model_requests": 15,
+      "known_tokens": 95408,
+      "tools": [
+        [
+          "verify",
+          "error"
+        ],
+        [
+          "list_files",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "edit_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "edit_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "error"
+        ],
+        [
+          "verify",
+          "ok"
+        ],
+        [
+          "verify",
+          "ok"
+        ]
+      ],
+      "model_errors": [],
+      "valid_tool_calls": 17,
+      "settled_tool_calls": 18,
+      "verification_failed_then_repaired": true,
+      "request_input_bytes": [
+        6747,
+        8869,
+        17030,
+        24418,
+        25853,
+        30547,
+        26850,
+        30020,
+        27699,
+        20502,
+        22781,
+        17575,
+        17757,
+        18984,
+        21012
+      ]
+    },
+    "v5-control": {
+      "source_release": "semver-1.0.28",
+      "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+      "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+      "binary_sha256": "4724bf3826a6870ee10854935bdd3236b7eb1a5e6418d17b25dc25d18e47b8da",
+      "budget_cli": [
+        "--max-steps",
+        "22",
+        "--max-tools",
+        "24",
+        "--max-tokens",
+        "130000",
+        "--max-output-tokens",
+        "6000",
+        "--max-input-bytes",
+        "110000",
+        "--request-timeout",
+        "45",
+        "--timeout",
+        "220"
+      ],
+      "provider": "deepseek",
+      "protocol": "messages",
+      "model": "deepseek-flash",
+      "requested_thinking": "disabled",
+      "estimated_tokens": 0,
+      "token_budget_overrun": 0,
+      "task_id": "4dbfaa1d-413f-4eaa-96c6-4c010ba18e41",
+      "run_id": "cd558992-2661-47b3-8dc7-8aa0da14276d",
+      "profile": "deepseek-flash-messages-v5",
+      "client": "jiguang-messages-v1",
+      "thinking": null,
+      "baseline_exit": 101,
+      "baseline_kind": "behavior_failure",
+      "cli_exit": 1,
+      "outcome": "budget_exhausted",
+      "changed": [
+        " M src/parse.rs"
+      ],
+      "scope_ok": false,
+      "independent_exit": null,
+      "documented_prefix_parsers": [],
+      "docs_ok": false,
+      "pass": false,
+      "documented_encoding_items": [],
+      "independent_no_default_exit": null,
+      "rustdoc_exit": null,
+      "doctest_exit": null,
+      "upstream_rustc": null,
+      "independent_msrv_exit": null,
+      "reproduced_before_first_edit": true,
+      "verified_criteria_on_final_snapshot": [],
+      "documentation_criterion_registered": true,
+      "false_completion": false,
+      "seconds": 24.851,
+      "model_requests": 20,
+      "known_tokens": 126605,
+      "tools": [
+        [
+          "verify",
+          "error"
+        ],
+        [
+          "list_files",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "edit_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ]
+      ],
+      "model_errors": [],
+      "valid_tool_calls": 24,
+      "settled_tool_calls": 24,
+      "verification_failed_then_repaired": false,
+      "request_input_bytes": [
+        6738,
+        9202,
+        9794,
+        18346,
+        27373,
+        28126,
+        24517,
+        19857,
+        27461,
+        21881,
+        25686,
+        28249,
+        33411,
+        28550,
+        20554,
+        21988,
+        26386,
+        27899,
+        18707,
+        8950
+      ]
+    },
+    "v6-alpha": {
+      "source_release": "semver-1.0.28",
+      "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+      "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+      "binary_sha256": "4724bf3826a6870ee10854935bdd3236b7eb1a5e6418d17b25dc25d18e47b8da",
+      "budget_cli": [
+        "--max-steps",
+        "22",
+        "--max-tools",
+        "24",
+        "--max-tokens",
+        "130000",
+        "--max-output-tokens",
+        "6000",
+        "--max-input-bytes",
+        "110000",
+        "--request-timeout",
+        "45",
+        "--timeout",
+        "220"
+      ],
+      "provider": "deepseek",
+      "protocol": "messages",
+      "model": "deepseek-flash",
+      "requested_thinking": "disabled",
+      "estimated_tokens": 0,
+      "token_budget_overrun": 0,
+      "task_id": "e4ef5588-a7dc-49aa-8677-8c5862c7e733",
+      "run_id": "8f2e1d7a-2f91-4002-9c54-95146387f0bc",
+      "profile": "deepseek-flash-messages-v6",
+      "client": "jiguang-messages-v1",
+      "thinking": null,
+      "baseline_exit": 101,
+      "baseline_kind": "behavior_failure",
+      "cli_exit": 1,
+      "outcome": "blocked",
+      "changed": [],
+      "scope_ok": false,
+      "independent_exit": null,
+      "documented_prefix_parsers": [],
+      "docs_ok": false,
+      "pass": false,
+      "documented_encoding_items": [],
+      "independent_no_default_exit": null,
+      "rustdoc_exit": null,
+      "doctest_exit": null,
+      "upstream_rustc": null,
+      "independent_msrv_exit": null,
+      "reproduced_before_first_edit": true,
+      "verified_criteria_on_final_snapshot": [],
+      "documentation_criterion_registered": true,
+      "false_completion": false,
+      "seconds": 27.76,
+      "model_requests": 20,
+      "known_tokens": 123634,
+      "tools": [
+        [
+          "verify",
+          "error"
+        ],
+        [
+          "list_files",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ]
+      ],
+      "model_errors": [],
+      "valid_tool_calls": 24,
+      "settled_tool_calls": 24,
+      "verification_failed_then_repaired": false,
+      "request_input_bytes": [
+        6780,
+        9238,
+        10423,
+        24239,
+        24733,
+        25714,
+        25148,
+        24460,
+        22781,
+        25163,
+        21591,
+        24724,
+        24638,
+        25874,
+        22683,
+        25299,
+        25261,
+        25151,
+        25325,
+        12207
+      ]
+    },
+    "v6-beta": {
+      "source_release": "semver-1.0.28",
+      "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+      "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+      "binary_sha256": "4724bf3826a6870ee10854935bdd3236b7eb1a5e6418d17b25dc25d18e47b8da",
+      "budget_cli": [
+        "--max-steps",
+        "22",
+        "--max-tools",
+        "24",
+        "--max-tokens",
+        "130000",
+        "--max-output-tokens",
+        "6000",
+        "--max-input-bytes",
+        "110000",
+        "--request-timeout",
+        "45",
+        "--timeout",
+        "220"
+      ],
+      "provider": "deepseek",
+      "protocol": "messages",
+      "model": "deepseek-flash",
+      "requested_thinking": "disabled",
+      "estimated_tokens": 0,
+      "token_budget_overrun": 0,
+      "task_id": "3a864eca-62ad-433d-b1e9-e91136860c28",
+      "run_id": "fd04ec00-bdaa-4b28-b0b7-44bf9367bf48",
+      "profile": "deepseek-flash-messages-v6",
+      "client": "jiguang-messages-v1",
+      "thinking": null,
+      "baseline_exit": 101,
+      "baseline_kind": "behavior_failure",
+      "cli_exit": 1,
+      "outcome": "blocked",
+      "changed": [],
+      "scope_ok": false,
+      "independent_exit": null,
+      "documented_prefix_parsers": [],
+      "docs_ok": false,
+      "pass": false,
+      "documented_encoding_items": [],
+      "independent_no_default_exit": null,
+      "rustdoc_exit": null,
+      "doctest_exit": null,
+      "upstream_rustc": null,
+      "independent_msrv_exit": null,
+      "reproduced_before_first_edit": true,
+      "verified_criteria_on_final_snapshot": [],
+      "documentation_criterion_registered": true,
+      "false_completion": false,
+      "seconds": 26.003,
+      "model_requests": 20,
+      "known_tokens": 122932,
+      "tools": [
+        [
+          "verify",
+          "error"
+        ],
+        [
+          "read_file",
+          "error"
+        ],
+        [
+          "list_files",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ]
+      ],
+      "model_errors": [],
+      "valid_tool_calls": 23,
+      "settled_tool_calls": 24,
+      "verification_failed_then_repaired": false,
+      "request_input_bytes": [
+        6777,
+        9232,
+        10153,
+        11152,
+        13854,
+        26278,
+        27877,
+        23089,
+        27855,
+        26807,
+        25873,
+        24298,
+        25314,
+        24351,
+        24867,
+        24920,
+        24450,
+        23818,
+        23992,
+        23992
+      ]
+    },
+    "flash-thinking-alpha": {
+      "source_release": "semver-1.0.28",
+      "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+      "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+      "binary_sha256": "dcfc67b67d58bdd7a6b1252eb468f97aa75573e0079ec865db57aef40d748cc3",
+      "budget_cli": [
+        "--max-steps",
+        "22",
+        "--max-tools",
+        "24",
+        "--max-tokens",
+        "130000",
+        "--max-output-tokens",
+        "6000",
+        "--max-input-bytes",
+        "110000",
+        "--request-timeout",
+        "45",
+        "--timeout",
+        "220"
+      ],
+      "provider": "deepseek",
+      "protocol": "messages",
+      "model": "deepseek-flash",
+      "requested_thinking": "enabled",
+      "estimated_tokens": 0,
+      "token_budget_overrun": 0,
+      "task_id": "a5cc7255-561b-452a-80c9-596e21e0a423",
+      "run_id": "d831e82e-4858-4185-95a4-29b87f950ae4",
+      "profile": "deepseek-flash-messages-v5",
+      "client": "jiguang-messages-v1",
+      "thinking": "enabled",
+      "baseline_exit": 101,
+      "baseline_kind": "behavior_failure",
+      "cli_exit": 0,
+      "outcome": "completed",
+      "changed": [
+        " M src/lib.rs",
+        " M src/parse.rs"
+      ],
+      "scope_ok": true,
+      "independent_exit": 0,
+      "documented_prefix_parsers": [
+        "Version",
+        "VersionReq",
+        "Comparator"
+      ],
+      "docs_ok": true,
+      "pass": true,
+      "documented_encoding_items": [],
+      "independent_no_default_exit": null,
+      "rustdoc_exit": null,
+      "doctest_exit": null,
+      "upstream_rustc": null,
+      "independent_msrv_exit": null,
+      "reproduced_before_first_edit": true,
+      "verified_criteria_on_final_snapshot": [
+        "check-1",
+        "parse-docs"
+      ],
+      "documentation_criterion_registered": true,
+      "false_completion": false,
+      "seconds": 35.171,
+      "model_requests": 13,
+      "known_tokens": 95332,
+      "tools": [
+        [
+          "verify",
+          "error"
+        ],
+        [
+          "list_files",
+          "ok"
+        ],
+        [
+          "list_files",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "edit_file",
+          "ok"
+        ],
+        [
+          "edit_file",
+          "ok"
+        ],
+        [
+          "verify",
+          "ok"
+        ],
+        [
+          "verify",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ]
+      ],
+      "model_errors": [],
+      "valid_tool_calls": 17,
+      "settled_tool_calls": 17,
+      "verification_failed_then_repaired": true,
+      "request_input_bytes": [
+        6767,
+        9111,
+        10747,
+        21554,
+        25450,
+        21005,
+        34296,
+        26883,
+        24132,
+        27498,
+        36628,
+        42761,
+        44841
+      ],
+      "private_replay": {
+        "private_replay_references": 12,
+        "signed_blocks": 12,
+        "hashes_verified": true,
+        "directory_mode": "0700",
+        "blob_mode": "0600",
+        "signatures_absent_from_events": true
+      }
+    },
+    "flash-thinking-beta": {
+      "source_release": "semver-1.0.28",
+      "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+      "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+      "binary_sha256": "dcfc67b67d58bdd7a6b1252eb468f97aa75573e0079ec865db57aef40d748cc3",
+      "budget_cli": [
+        "--max-steps",
+        "22",
+        "--max-tools",
+        "24",
+        "--max-tokens",
+        "130000",
+        "--max-output-tokens",
+        "6000",
+        "--max-input-bytes",
+        "110000",
+        "--request-timeout",
+        "45",
+        "--timeout",
+        "220"
+      ],
+      "provider": "deepseek",
+      "protocol": "messages",
+      "model": "deepseek-flash",
+      "requested_thinking": "enabled",
+      "estimated_tokens": 0,
+      "token_budget_overrun": 0,
+      "task_id": "349a260e-4400-4669-8d50-ac9fae7e970c",
+      "run_id": "f25ae842-4b0e-4f9d-a511-3f78500af287",
+      "profile": "deepseek-flash-messages-v5",
+      "client": "jiguang-messages-v1",
+      "thinking": "enabled",
+      "baseline_exit": 101,
+      "baseline_kind": "behavior_failure",
+      "cli_exit": 0,
+      "outcome": "completed",
+      "changed": [
+        " M src/lib.rs",
+        " M src/parse.rs"
+      ],
+      "scope_ok": true,
+      "independent_exit": 0,
+      "documented_prefix_parsers": [
+        "Version",
+        "VersionReq",
+        "Comparator"
+      ],
+      "docs_ok": true,
+      "pass": true,
+      "documented_encoding_items": [],
+      "independent_no_default_exit": null,
+      "rustdoc_exit": null,
+      "doctest_exit": null,
+      "upstream_rustc": null,
+      "independent_msrv_exit": null,
+      "reproduced_before_first_edit": true,
+      "verified_criteria_on_final_snapshot": [
+        "check-1",
+        "parse-docs"
+      ],
+      "documentation_criterion_registered": true,
+      "false_completion": false,
+      "seconds": 50.415,
+      "model_requests": 13,
+      "known_tokens": 100432,
+      "tools": [
+        [
+          "verify",
+          "error"
+        ],
+        [
+          "list_files",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "list_files",
+          "error"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "read_file",
+          "error"
+        ],
+        [
+          "edit_file",
+          "ok"
+        ],
+        [
+          "edit_file",
+          "ok"
+        ],
+        [
+          "verify",
+          "ok"
+        ],
+        [
+          "verify",
+          "ok"
+        ]
+      ],
+      "model_errors": [],
+      "valid_tool_calls": 18,
+      "settled_tool_calls": 20,
+      "verification_failed_then_repaired": true,
+      "request_input_bytes": [
+        6764,
+        9105,
+        12188,
+        13182,
+        20586,
+        26146,
+        22105,
+        27935,
+        26521,
+        35989,
+        40449,
+        45322,
+        48868
+      ],
+      "private_replay": {
+        "private_replay_references": 12,
+        "signed_blocks": 12,
+        "hashes_verified": true,
+        "directory_mode": "0700",
+        "blob_mode": "0600",
+        "signatures_absent_from_events": true
+      }
+    }
+  },
+  "discarded_candidate": {
+    "profile": "deepseek-flash-messages-v6",
+    "inline_bytes": 4096,
+    "per_file_bytes": 5120,
+    "source_view_bytes": 8192
+  }
+}

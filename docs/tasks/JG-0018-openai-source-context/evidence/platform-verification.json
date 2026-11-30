@@ -1,0 +1,43 @@
+{
+  "candidate_base": "6413acecf00e018bada39053d8fdd57d8272ae24",
+  "candidate_modified_input_sha256": {
+    "crates/jiguang-core/src/profile.rs": "36407bf954cb2510370e5df19b3a204be623e29e00ac0043b834a01f9bb78acb",
+    "crates/jiguang-cli/src/main.rs": "29496e7cc5e21909d8591f583c3b9a0014aa6f15fdaf7586d24df8651b54b777",
+    "crates/jiguang-cli/src/commands.rs": "5a41f6c4098579e7b0959a8f7d11b3b5b66802b5448ddadd8c14faec3c394eba",
+    "crates/jiguang-cli/tests/responses_demo.rs": "6f42e38115d4d904d0b3c21bbabc634c5f980f8b162cb8356a6f94b5306ee756",
+    "evals/live.py": "32563c4f6108e79ce1815c4c1854e063c1941a5ac8951da5b21833f2da35c6c0"
+  },
+  "tests_passed": {
+    "macos_arm64_rust_1_95": 77,
+    "macos_arm64_rust_1_89": 77,
+    "linux_arm64_rust_1_89": 77
+  },
+  "macos": {
+    "binary_sha256": "d0fcd96fadfd0fe97e38338538b509941e31c5200c441bb308fbaf9f8af9eebe",
+    "offline": {
+      "provider": "fake",
+      "cases": 20,
+      "actual_completions": 20,
+      "reported_completions": 20,
+      "false_completions": 0,
+      "interruption_cases": 4,
+      "recoveries": 4
+    }
+  },
+  "linux": {
+    "container": "rust:1.89.0-bookworm",
+    "architecture": "aarch64",
+    "binary_sha256": "058180d7d306890f472b0abe622f91da5da20f5df305e2413ce2b0a84735f5ed",
+    "offline": {
+      "provider": "fake",
+      "cases": 20,
+      "actual_completions": 20,
+      "reported_completions": 20,
+      "false_completions": 0,
+      "interruption_cases": 4,
+      "recoveries": 4
+    },
+    "responses_cases": 3,
+    "anthropic_prefix_cases": 8
+  }
+}

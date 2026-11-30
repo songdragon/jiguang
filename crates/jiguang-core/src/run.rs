@@ -22,7 +22,7 @@ use crate::{
 mod failure;
 mod request;
 
-use failure::{FailureAction, decide_model_failure};
+use failure::{FailureAction, decide_model_failure, retry_delay};
 use request::PreparedRequest;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -301,8 +301,7 @@ async fn drive(
         }
         let remaining_tokens = run.budget.tokens.saturating_sub(ledger.accounted_tokens());
         if Instant::now() >= deadline
-            || ledger.run_attempts >= run.budget.steps
-            || remaining_tokens < 16
+            || model_budget_exhausted(&run.budget, ledger.run_attempts, remaining_tokens)
         {
             return Ok((
                 RunOutcome::BudgetExhausted,
@@ -412,6 +411,7 @@ async fn drive(
                 (reply.turn, reply.assistant_replay)
             }
             Err(error) => {
+                let provider_delay = error.retry_after_ms;
                 match decide_model_failure(
                     error,
                     input_bytes,
@@ -429,10 +429,22 @@ async fn drive(
                     } => {
                         retry_count = next_retry_count;
                         feedback = next_feedback;
-                        let delay = backoff.min(deadline.saturating_duration_since(Instant::now()));
-                        tokio::select! {
-                            _ = cancel.cancelled() => {},
-                            _ = sleep(delay) => {},
+                        match retry_delay(
+                            backoff,
+                            provider_delay,
+                            deadline.saturating_duration_since(Instant::now()),
+                            !model_budget_exhausted(
+                                &run.budget,
+                                ledger.run_attempts,
+                                run.budget.tokens - accounted_tokens,
+                            ),
+                        ) {
+                            Ok(Some(delay)) => tokio::select! {
+                                _ = cancel.cancelled() => {},
+                                _ = sleep(delay) => {},
+                            },
+                            Ok(None) => {}
+                            Err(reason) => return Ok((RunOutcome::BudgetExhausted, reason.into())),
                         }
                     }
                     FailureAction::Stop { outcome, message } => return Ok((outcome, message)),
@@ -525,6 +537,10 @@ async fn drive(
     }
 }
 
+fn model_budget_exhausted(budget: &Budget, attempts: u64, remaining_tokens: u64) -> bool {
+    attempts >= budget.steps || remaining_tokens < 16
+}
+
 fn recover_pending(
     ledger: &mut Ledger,
     store: &mut impl EventStore,
@@ -581,6 +597,7 @@ fn validate_reply(
             kind: ModelErrorKind::InvalidOutput,
             message: message.into(),
             usage: reply.usage,
+            retry_after_ms: None,
         })?;
     }
     Ok(reply)
@@ -598,6 +615,7 @@ fn normalize_completion_only(mut reply: ModelReply) -> Result<ModelReply, ModelE
         kind: ModelErrorKind::InvalidOutput,
         message: message.into(),
         usage: reply.usage,
+        retry_after_ms: None,
     };
     let ModelTurn::Finish { message } = &reply.turn else {
         return Err(invalid("A completion-only request cannot execute tools."));

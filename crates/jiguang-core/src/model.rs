@@ -164,6 +164,9 @@ pub struct ModelError {
     pub kind: ModelErrorKind,
     pub message: String,
     pub usage: Option<Usage>,
+    /// Minimum wait requested by the provider before retrying, in milliseconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retry_after_ms: Option<u64>,
 }
 
 impl ModelError {
@@ -172,7 +175,13 @@ impl ModelError {
             kind,
             message: message.into(),
             usage: None,
+            retry_after_ms: None,
         }
+    }
+
+    pub fn with_retry_after_ms(mut self, retry_after_ms: Option<u64>) -> Self {
+        self.retry_after_ms = retry_after_ms;
+        self
     }
 }
 

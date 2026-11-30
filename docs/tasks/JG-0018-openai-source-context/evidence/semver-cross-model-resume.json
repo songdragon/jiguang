@@ -1,0 +1,53 @@
+{
+  "task_id": "1e807a69-5049-4aee-924d-7b58bf2648ee",
+  "binary_sha256": "d0fcd96fadfd0fe97e38338538b509941e31c5200c441bb308fbaf9f8af9eebe",
+  "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+  "runs": [
+    {
+      "run_id": "293ce9a5-e1db-4528-8a02-6c9bf0a26242",
+      "resumed_from": null,
+      "model": "gpt-5.4-mini",
+      "profile": "openai-responses-v1",
+      "client": "jiguang-responses-v1",
+      "outcome": "blocked",
+      "requests": 21,
+      "tools": 24,
+      "known_tokens": 120267
+    },
+    {
+      "run_id": "cca9f32c-32ac-4db4-b0cb-c124ce1e1355",
+      "resumed_from": "293ce9a5-e1db-4528-8a02-6c9bf0a26242",
+      "model": "deepseek-flash",
+      "profile": "deepseek-flash-messages-v5",
+      "client": "jiguang-messages-v1",
+      "outcome": "budget_exhausted",
+      "requests": 15,
+      "tools": 20,
+      "known_tokens": 126701
+    },
+    {
+      "run_id": "89ca37f8-078a-476a-9de4-a3e3551c6f66",
+      "resumed_from": "cca9f32c-32ac-4db4-b0cb-c124ce1e1355",
+      "model": "gpt-6.2-sol",
+      "profile": "openai-responses-v1",
+      "client": "jiguang-responses-v1",
+      "outcome": "completed",
+      "requests": 6,
+      "tools": 7,
+      "known_tokens": 42069
+    }
+  ],
+  "changed": [
+    " M src/lib.rs",
+    " M src/parse.rs"
+  ],
+  "final_snapshot_checks": [
+    "check-1",
+    "parse-docs"
+  ],
+  "independent": {
+    "cargo_exit": 0,
+    "tests_passed": 3,
+    "documentation_exit": 0
+  }
+}

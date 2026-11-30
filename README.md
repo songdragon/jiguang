@@ -27,8 +27,9 @@ target/debug/jiguang resume --input "空配置应使用默认值"
 
 - `--provider openai` 使用 OpenAI Responses 和 `OPENAI_API_KEY`。`--provider deepseek` 使用 `DEEPSEEK_API_KEY`，默认走 Responses，加 `--protocol messages` 可走 DeepSeek Messages。用 `--model` 指定支持工具调用的模型 ID，单独使用时默认选择 OpenAI。`--endpoint` 可指定完整的协议 URL，替代端点仅在显式指定 `--api-key-env` 时收到对应凭证。模型会收到任务描述、选取的代码和工具输出。
 - `--profile` 可选择 `auto`、`baseline`、`deepseek-v4-pro` 或 `deepseek-flash-messages`。新 Run 默认自动选择。官方 DeepSeek V4 Pro 和 Messages 上的 Flash 使用各自的定向提示及只读目录发现工具。对同一连接和模型执行 `resume` 时默认沿用上次生效的版本。`status --json` 保存生效的 Profile 和实际客户端标识。可用 `--profile baseline` 复跑通用配置。
+- OpenAI Responses 可显式选择 `--profile openai-responses-v1`。使用按文件版本归并的源码视图、有前置条件的局部编辑和可重放的验收观察。已用 `gpt-6.2-sol` 完成公开 Rust 发行包的跨文件任务。[实跑与对照](docs/tasks/JG-0018-openai-source-context/README.md)
 - Messages 的实验 Profile 可显式选择 `deepseek-v4-pro-v2` 或 `deepseek-flash-messages-v2`。它们缩短有产物可回读的旧工具结果，并保留最近的验收事实。 [同题模型实跑](docs/tasks/JG-0013-context-token-budget/README.md)
-- DeepSeek V4 Pro 的 Messages 连接可加 `--thinking enabled`。恢复默认沿用该模式。带思考的工具回合存入任务的私有回放目录，普通事件保存引用。相同配置恢复需要对应的私有记录。
+- DeepSeek Flash 和 V4 Pro 的 Messages 连接可加 `--thinking enabled`。恢复默认沿用该模式。带思考的工具回合存入任务的私有回放目录，普通事件保存引用。Flash 可配合 `--profile deepseek-flash-messages-v5`。[真实任务与恢复](docs/tasks/JG-0019-focused-source-budget/README.md)
 - Anthropic Messages 的 Claude Sonnet 5 可加 `--thinking adaptive`。签名回放通过本地夹具验证，官方端点验收见 [Messages 任务](docs/tasks/JG-0010-messages-adapter/README.md)。
 - Claude Sonnet 5.5 默认使用自适应思考。相同配置继续带签名的工具回合时沿用私有请求前缀。 [前缀兼容任务](docs/tasks/JG-0015-anthropic-prefix-replay/README.md)
 - `--verify` 可重复使用，按顺序生成 `check-1`、`check-2` 等验收项。每条命令使用 JSON argv 直接执行。吉光核对退出状态及验证前后的工作区指纹，通过后记录日志引用。
@@ -37,6 +38,7 @@ target/debug/jiguang resume --input "空配置应使用默认值"
 - `--allow-command` 授权验收之外的一条精确 argv。模型请求其他命令时，运行暂停并给出待授权 argv。可通过 `resume --allow-command` 授权该次运行，或用 `resume --input` 提供替代路径。
 - Ctrl-C 或 SIGTERM 取消当前运行。恢复会先对账已记账的文件写入。对于结果无法确认的中断操作，检查工作区和进程状态后可用 `resume --acknowledge-uncertain` 继续。
 - `--max-steps`、`--max-tools`、`--max-tokens`、`--timeout`、`--request-timeout`、`--max-input-bytes` 和 `--max-output-tokens` 控制单次运行。请求前预留输入估算和输出上限，回执后按实际用量结算。缺失用量时保留预留，服务回执越界时记录差额并结束本 Run。
+- 模型服务返回 429 或 503 且带有效 `Retry-After` 时，吉光按服务提示和本地退避中较长的时间等待。运行预算容不下再次请求时结束当前 Run，已完成的工作可通过 `resume` 续跑。
 
 报告包含验收命令、日志与工作区 diff 的本地路径。Git 指纹涵盖 HEAD、索引、跟踪文件及非忽略的未跟踪文件。内置文件工具接受工作区内的常规文件，覆盖时要求匹配 SHA-256。根目录下未被 Git 忽略的常规 `AGENTS.md` 会作为项目指令载入。授权命令以当前用户权限运行，可访问其账户原本有权访问的文件和网络。验证依赖外部输入时，验收命令应自行核对这些输入。
 

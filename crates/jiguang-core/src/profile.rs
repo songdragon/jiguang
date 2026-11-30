@@ -12,6 +12,8 @@ use crate::{
 pub enum ProfileId {
     #[default]
     BaselineV1,
+    #[serde(rename = "openai-responses-v1")]
+    OpenAiResponsesV1,
     #[serde(rename = "deepseek-v4-pro-v1")]
     DeepSeekV4ProV1,
     #[serde(rename = "deepseek-v4-pro-v2")]
@@ -32,6 +34,7 @@ impl ProfileId {
     pub fn label(self) -> &'static str {
         match self {
             Self::BaselineV1 => "baseline-v1",
+            Self::OpenAiResponsesV1 => "openai-responses-v1",
             Self::DeepSeekV4ProV1 => "deepseek-v4-pro-v1",
             Self::DeepSeekV4ProV2 => "deepseek-v4-pro-v2",
             Self::DeepSeekFlashMessagesV1 => "deepseek-flash-messages-v1",
@@ -45,6 +48,7 @@ impl ProfileId {
     pub fn supports(self, binding: &ModelBinding) -> bool {
         match self {
             Self::BaselineV1 => true,
+            Self::OpenAiResponsesV1 => matches!(binding, ModelBinding::Responses { .. }),
             Self::DeepSeekV4ProV1 => {
                 matches!(binding,
                     ModelBinding::DeepSeek { model, .. }
@@ -67,6 +71,14 @@ impl ProfileId {
     pub(crate) fn instructions(self) -> Option<&'static str> {
         match self {
             Self::BaselineV1 => None,
+            Self::OpenAiResponsesV1 => Some(concat!(
+                "Run the registered verify check first when the task asks to reproduce a failure. ",
+                "Use search with a literal symbol and path=null for the entire repository. Use list_files with path=null for the root. ",
+                "Read short line ranges around the target. Use the retained source_view to avoid reading the same lines again. ",
+                "Use edit_file with the current version_id and exact source text without line labels. ",
+                "Once a target snippet is clear, make a focused edit and move on to the remaining change or registered verify check. ",
+                "Use the task's changed paths and observed checks to continue after history is trimmed."
+            )),
             Self::DeepSeekV4ProV1 => Some(concat!(
                 "Use list_files {} to discover the repository and search {\"query\":\"name\"} to search its entire tree. ",
                 "A path, when supplied, is a repository-relative child such as src. Omit it for the root. ",
@@ -115,6 +127,9 @@ impl ProfileId {
     pub(crate) fn invalid_output_hint(self) -> &'static str {
         match self {
             Self::BaselineV1 => "",
+            Self::OpenAiResponsesV1 => {
+                " Issue one focused tool call using the schema. Pass null for a root search or listing path."
+            }
             Self::DeepSeekV4ProV1
             | Self::DeepSeekV4ProV2
             | Self::DeepSeekFlashMessagesV1
@@ -142,7 +157,8 @@ impl ProfileId {
     pub(crate) fn uses_version_id(self) -> bool {
         matches!(
             self,
-            Self::DeepSeekFlashMessagesV3
+            Self::OpenAiResponsesV1
+                | Self::DeepSeekFlashMessagesV3
                 | Self::DeepSeekFlashMessagesV4
                 | Self::DeepSeekFlashMessagesV5
         )
@@ -151,12 +167,15 @@ impl ProfileId {
     pub(crate) fn uses_source_view(self) -> bool {
         matches!(
             self,
-            Self::DeepSeekFlashMessagesV4 | Self::DeepSeekFlashMessagesV5
+            Self::OpenAiResponsesV1 | Self::DeepSeekFlashMessagesV4 | Self::DeepSeekFlashMessagesV5
         )
     }
 
     pub(crate) fn compacts_discovery(self) -> bool {
-        self == Self::DeepSeekFlashMessagesV5
+        matches!(
+            self,
+            Self::OpenAiResponsesV1 | Self::DeepSeekFlashMessagesV5
+        )
     }
 
     pub(crate) fn shows_check_history(self) -> bool {
@@ -192,7 +211,7 @@ impl ProfileId {
         }
         for tool in &mut tools {
             match tool.name {
-                "search" => {
+                "search" if self != Self::OpenAiResponsesV1 => {
                     tool.description = "Search a literal in source files. Example for the whole workspace: {\"query\":\"retries\"}. Omit path for the root.";
                     tool.parameters["required"] = json!(["query"]);
                 }
@@ -220,20 +239,57 @@ impl ProfileId {
                 _ => {}
             }
         }
-        tools.insert(0, ToolSpec {
+        tools.insert(0, self.list_files_tool());
+        tools
+    }
+
+    fn list_files_tool(self) -> ToolSpec {
+        let mut tool = ToolSpec {
             name: "list_files",
             description: "List Git workspace paths without a shell. Use {} at the workspace root, or {\"path\":\"src\"} to inspect a subdirectory.",
             parameters: json!({"type":"object", "properties":{
                 "path":{"type":["string","null"],"description":"Relative child directory. Omit for workspace root."}
             }, "additionalProperties":false}),
-        });
-        tools
+        };
+        if self == Self::OpenAiResponsesV1 {
+            tool.description = "List Git workspace paths without a shell. Set path to null for the root or a relative subdirectory such as src.";
+            tool.parameters["required"] = json!(["path"]);
+            tool.parameters["properties"]["path"]["description"] =
+                json!("Relative child directory, or null for the workspace root.");
+        }
+        tool
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn openai_context_profile_preserves_strict_nullable_paths() {
+        let profile = ProfileId::OpenAiResponsesV1;
+        assert!(profile.uses_source_view() && profile.shows_check_history());
+        let tools = profile.tools(false);
+        assert!(tools.iter().any(|tool| tool.name == "edit_file"));
+        assert!(!tools.iter().any(|tool| tool.name == "run_command"));
+        for tool in &tools {
+            let properties = tool.parameters["properties"].as_object().unwrap();
+            let required = tool.parameters["required"].as_array().unwrap();
+            assert_eq!(required.len(), properties.len(), "{}", tool.name);
+            assert!(
+                properties
+                    .keys()
+                    .all(|name| required.contains(&json!(name)))
+            );
+        }
+        for name in ["search", "list_files"] {
+            let tool = tools.iter().find(|tool| tool.name == name).unwrap();
+            assert_eq!(
+                tool.parameters["properties"]["path"]["type"],
+                json!(["string", "null"])
+            );
+        }
+    }
 
     #[test]
     fn version_one_keeps_edit_preconditions_and_restores_command_presentation_for_grants() {

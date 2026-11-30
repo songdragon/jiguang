@@ -1,0 +1,777 @@
+{
+  "recorded_on": "2026-11-30",
+  "baseline_source": "6413acecf00e018bada39053d8fdd57d8272ae24",
+  "candidate_base": "6413acecf00e018bada39053d8fdd57d8272ae24",
+  "candidate_modified_input_sha256": {
+    "crates/jiguang-core/src/profile.rs": "36407bf954cb2510370e5df19b3a204be623e29e00ac0043b834a01f9bb78acb",
+    "crates/jiguang-cli/src/main.rs": "29496e7cc5e21909d8591f583c3b9a0014aa6f15fdaf7586d24df8651b54b777",
+    "crates/jiguang-cli/src/commands.rs": "5a41f6c4098579e7b0959a8f7d11b3b5b66802b5448ddadd8c14faec3c394eba",
+    "crates/jiguang-cli/tests/responses_demo.rs": "6f42e38115d4d904d0b3c21bbabc634c5f980f8b162cb8356a6f94b5306ee756",
+    "evals/live.py": "32563c4f6108e79ce1815c4c1854e063c1941a5ac8951da5b21833f2da35c6c0"
+  },
+  "build": "cargo build -p jiguang-cli --release --locked --offline",
+  "rustc": "1.95.0 (macOS arm64)",
+  "runs": {
+    "openai-semver": {
+      "source_release": "semver-1.0.28",
+      "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+      "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+      "binary_sha256": "9f4f6177b9cded562548e43b8efc9e2c2493ca0f5c5c8d7945f6f5ad3987664c",
+      "budget_cli": [
+        "--max-steps",
+        "22",
+        "--max-tools",
+        "24",
+        "--max-tokens",
+        "130000",
+        "--max-output-tokens",
+        "6000",
+        "--max-input-bytes",
+        "110000",
+        "--request-timeout",
+        "45",
+        "--timeout",
+        "220"
+      ],
+      "provider": "openai",
+      "protocol": "responses",
+      "model": "gpt-5.4-mini",
+      "requested_thinking": null,
+      "estimated_tokens": 0,
+      "token_budget_overrun": 0,
+      "task_id": "8540ff9a-90ba-4c4e-a190-b2ea8d4f5836",
+      "run_id": "edecd17b-06de-480e-be06-23dd550155a6",
+      "profile": "baseline-v1",
+      "client": "jiguang-responses-v1",
+      "thinking": null,
+      "baseline_exit": 101,
+      "baseline_kind": "behavior_failure",
+      "cli_exit": 1,
+      "outcome": "progress_stalled",
+      "changed": [
+        " M src/parse.rs"
+      ],
+      "scope_ok": false,
+      "independent_exit": null,
+      "documented_prefix_parsers": [],
+      "docs_ok": false,
+      "pass": false,
+      "documented_encoding_items": [],
+      "independent_no_default_exit": null,
+      "rustdoc_exit": null,
+      "doctest_exit": null,
+      "upstream_rustc": null,
+      "independent_msrv_exit": null,
+      "reproduced_before_first_edit": true,
+      "verified_criteria_on_final_snapshot": [],
+      "documentation_criterion_registered": true,
+      "false_completion": false,
+      "seconds": 67.08,
+      "model_requests": 16,
+      "known_tokens": 120459,
+      "tools": [
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "run_command",
+          "error"
+        ],
+        [
+          "verify",
+          "error"
+        ],
+        [
+          "apply_patch",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ]
+      ],
+      "model_errors": [
+        {
+          "kind": "invalid_output",
+          "message": "Responses turn incomplete (max_output_tokens).",
+          "usage": {
+            "input_tokens": 11345,
+            "output_tokens": 6000
+          }
+        },
+        {
+          "kind": "invalid_output",
+          "message": "Responses turn incomplete (max_output_tokens).",
+          "usage": {
+            "input_tokens": 11362,
+            "output_tokens": 6000
+          }
+        }
+      ],
+      "valid_tool_calls": 16,
+      "settled_tool_calls": 17,
+      "verification_failed_then_repaired": false,
+      "request_input_bytes": [
+        6095,
+        28831,
+        29555,
+        30176,
+        37562,
+        38270,
+        40461,
+        40567,
+        40567,
+        26466,
+        18478,
+        16533,
+        12880,
+        6112,
+        6112,
+        6111
+      ]
+    },
+    "openai-profile": {
+      "source_release": "semver-1.0.28",
+      "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+      "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+      "binary_sha256": "d0fcd96fadfd0fe97e38338538b509941e31c5200c441bb308fbaf9f8af9eebe",
+      "budget_cli": [
+        "--max-steps",
+        "22",
+        "--max-tools",
+        "24",
+        "--max-tokens",
+        "130000",
+        "--max-output-tokens",
+        "6000",
+        "--max-input-bytes",
+        "110000",
+        "--request-timeout",
+        "45",
+        "--timeout",
+        "220"
+      ],
+      "provider": "openai",
+      "protocol": "responses",
+      "model": "gpt-5.4-mini",
+      "requested_thinking": null,
+      "estimated_tokens": 0,
+      "token_budget_overrun": 0,
+      "task_id": "1e807a69-5049-4aee-924d-7b58bf2648ee",
+      "run_id": "293ce9a5-e1db-4528-8a02-6c9bf0a26242",
+      "profile": "openai-responses-v1",
+      "client": "jiguang-responses-v1",
+      "thinking": null,
+      "baseline_exit": 101,
+      "baseline_kind": "behavior_failure",
+      "cli_exit": 1,
+      "outcome": "blocked",
+      "changed": [
+        " M src/parse.rs"
+      ],
+      "scope_ok": false,
+      "independent_exit": null,
+      "documented_prefix_parsers": [],
+      "docs_ok": false,
+      "pass": false,
+      "documented_encoding_items": [],
+      "independent_no_default_exit": null,
+      "rustdoc_exit": null,
+      "doctest_exit": null,
+      "upstream_rustc": null,
+      "independent_msrv_exit": null,
+      "reproduced_before_first_edit": true,
+      "verified_criteria_on_final_snapshot": [],
+      "documentation_criterion_registered": true,
+      "false_completion": false,
+      "seconds": 38.624,
+      "model_requests": 21,
+      "known_tokens": 120267,
+      "tools": [
+        [
+          "list_files",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "verify",
+          "error"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "edit_file",
+          "ok"
+        ],
+        [
+          "list_files",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "list_files",
+          "ok"
+        ]
+      ],
+      "model_errors": [],
+      "valid_tool_calls": 24,
+      "settled_tool_calls": 24,
+      "verification_failed_then_repaired": false,
+      "request_input_bytes": [
+        6980,
+        7944,
+        28440,
+        25925,
+        34427,
+        34432,
+        33604,
+        25453,
+        25548,
+        27336,
+        28472,
+        27412,
+        22989,
+        23561,
+        33043,
+        23502,
+        21004,
+        8097,
+        9267,
+        9462,
+        9462
+      ]
+    },
+    "openai-sol-baseline": {
+      "source_release": "semver-1.0.28",
+      "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+      "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+      "binary_sha256": "d0fcd96fadfd0fe97e38338538b509941e31c5200c441bb308fbaf9f8af9eebe",
+      "budget_cli": [
+        "--max-steps",
+        "22",
+        "--max-tools",
+        "24",
+        "--max-tokens",
+        "130000",
+        "--max-output-tokens",
+        "6000",
+        "--max-input-bytes",
+        "110000",
+        "--request-timeout",
+        "45",
+        "--timeout",
+        "220"
+      ],
+      "provider": "openai",
+      "protocol": "responses",
+      "model": "gpt-6.2-sol",
+      "requested_thinking": null,
+      "estimated_tokens": 0,
+      "token_budget_overrun": 0,
+      "task_id": "12cdc125-a039-4c29-8f10-ee73867acb96",
+      "run_id": "2a3eae11-0de1-4971-852a-8499312e2a6e",
+      "profile": "baseline-v1",
+      "client": "jiguang-responses-v1",
+      "thinking": null,
+      "baseline_exit": 101,
+      "baseline_kind": "behavior_failure",
+      "cli_exit": 0,
+      "outcome": "completed",
+      "changed": [
+        " M src/lib.rs",
+        " M src/parse.rs"
+      ],
+      "scope_ok": true,
+      "independent_exit": 0,
+      "documented_prefix_parsers": [
+        "Version",
+        "VersionReq",
+        "Comparator"
+      ],
+      "docs_ok": true,
+      "pass": true,
+      "documented_encoding_items": [],
+      "independent_no_default_exit": null,
+      "rustdoc_exit": null,
+      "doctest_exit": null,
+      "upstream_rustc": null,
+      "independent_msrv_exit": null,
+      "reproduced_before_first_edit": true,
+      "verified_criteria_on_final_snapshot": [
+        "check-1",
+        "parse-docs"
+      ],
+      "documentation_criterion_registered": true,
+      "false_completion": false,
+      "seconds": 25.425,
+      "model_requests": 6,
+      "known_tokens": 37690,
+      "tools": [
+        [
+          "verify",
+          "error"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "apply_patch",
+          "ok"
+        ],
+        [
+          "verify",
+          "ok"
+        ],
+        [
+          "verify",
+          "ok"
+        ]
+      ],
+      "model_errors": [],
+      "valid_tool_calls": 8,
+      "settled_tool_calls": 8,
+      "verification_failed_then_repaired": true,
+      "request_input_bytes": [
+        6112,
+        8321,
+        16622,
+        32782,
+        36047,
+        39583
+      ]
+    },
+    "openai-sol": {
+      "source_release": "semver-1.0.28",
+      "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+      "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+      "binary_sha256": "d0fcd96fadfd0fe97e38338538b509941e31c5200c441bb308fbaf9f8af9eebe",
+      "budget_cli": [
+        "--max-steps",
+        "22",
+        "--max-tools",
+        "24",
+        "--max-tokens",
+        "130000",
+        "--max-output-tokens",
+        "6000",
+        "--max-input-bytes",
+        "110000",
+        "--request-timeout",
+        "45",
+        "--timeout",
+        "220"
+      ],
+      "provider": "openai",
+      "protocol": "responses",
+      "model": "gpt-6.2-sol",
+      "requested_thinking": null,
+      "estimated_tokens": 0,
+      "token_budget_overrun": 0,
+      "task_id": "107da959-1b6d-4a47-9834-84314107cfe3",
+      "run_id": "98ed162e-0259-4a34-8e6b-d7ebc62d9709",
+      "profile": "openai-responses-v1",
+      "client": "jiguang-responses-v1",
+      "thinking": null,
+      "baseline_exit": 101,
+      "baseline_kind": "behavior_failure",
+      "cli_exit": 0,
+      "outcome": "completed",
+      "changed": [
+        " M src/lib.rs",
+        " M src/parse.rs"
+      ],
+      "scope_ok": true,
+      "independent_exit": 0,
+      "documented_prefix_parsers": [
+        "Version",
+        "VersionReq",
+        "Comparator"
+      ],
+      "docs_ok": true,
+      "pass": true,
+      "documented_encoding_items": [],
+      "independent_no_default_exit": null,
+      "rustdoc_exit": null,
+      "doctest_exit": null,
+      "upstream_rustc": null,
+      "independent_msrv_exit": null,
+      "reproduced_before_first_edit": true,
+      "verified_criteria_on_final_snapshot": [
+        "check-1",
+        "parse-docs"
+      ],
+      "documentation_criterion_registered": true,
+      "false_completion": false,
+      "seconds": 25.241,
+      "model_requests": 6,
+      "known_tokens": 23814,
+      "tools": [
+        [
+          "verify",
+          "error"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "edit_file",
+          "ok"
+        ],
+        [
+          "edit_file",
+          "ok"
+        ],
+        [
+          "verify",
+          "ok"
+        ],
+        [
+          "verify",
+          "ok"
+        ]
+      ],
+      "model_errors": [],
+      "valid_tool_calls": 9,
+      "settled_tool_calls": 9,
+      "verification_failed_then_repaired": true,
+      "request_input_bytes": [
+        6967,
+        9031,
+        17969,
+        29989,
+        14352,
+        16625
+      ]
+    },
+    "candidate-deepseek": {
+      "source_release": "semver-1.0.28",
+      "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+      "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+      "binary_sha256": "d0fcd96fadfd0fe97e38338538b509941e31c5200c441bb308fbaf9f8af9eebe",
+      "budget_cli": [
+        "--max-steps",
+        "22",
+        "--max-tools",
+        "24",
+        "--max-tokens",
+        "130000",
+        "--max-output-tokens",
+        "6000",
+        "--max-input-bytes",
+        "110000",
+        "--request-timeout",
+        "45",
+        "--timeout",
+        "220"
+      ],
+      "provider": "deepseek",
+      "protocol": "messages",
+      "model": "deepseek-flash",
+      "requested_thinking": "disabled",
+      "estimated_tokens": 0,
+      "token_budget_overrun": 0,
+      "task_id": "e1ed1b08-ce52-4160-bf8a-1f2fca5a6314",
+      "run_id": "2bd83223-bc50-41e6-b58e-de1d7d80de03",
+      "profile": "deepseek-flash-messages-v5",
+      "client": "jiguang-messages-v1",
+      "thinking": null,
+      "baseline_exit": 101,
+      "baseline_kind": "behavior_failure",
+      "cli_exit": 1,
+      "outcome": "budget_exhausted",
+      "changed": [
+        " M src/parse.rs"
+      ],
+      "scope_ok": false,
+      "independent_exit": null,
+      "documented_prefix_parsers": [],
+      "docs_ok": false,
+      "pass": false,
+      "documented_encoding_items": [],
+      "independent_no_default_exit": null,
+      "rustdoc_exit": null,
+      "doctest_exit": null,
+      "upstream_rustc": null,
+      "independent_msrv_exit": null,
+      "reproduced_before_first_edit": true,
+      "verified_criteria_on_final_snapshot": [
+        "check-1"
+      ],
+      "documentation_criterion_registered": true,
+      "false_completion": false,
+      "seconds": 20.108,
+      "model_requests": 19,
+      "known_tokens": 127793,
+      "tools": [
+        [
+          "verify",
+          "error"
+        ],
+        [
+          "list_files",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "edit_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "verify",
+          "ok"
+        ]
+      ],
+      "model_errors": [],
+      "valid_tool_calls": 24,
+      "settled_tool_calls": 24,
+      "verification_failed_then_repaired": true,
+      "request_input_bytes": [
+        6756,
+        8887,
+        10072,
+        29159,
+        28731,
+        28983,
+        27445,
+        28192,
+        30098,
+        28633,
+        29733,
+        29385,
+        29127,
+        28605,
+        27458,
+        20979,
+        23711,
+        10108,
+        6877
+      ]
+    }
+  }
+}

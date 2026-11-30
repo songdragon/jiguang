@@ -1,0 +1,29 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index e5fff35..c1027ef 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -400,0 +401,3 @@ impl Version {
++    /// A single lowercase `v` may appear immediately before the first digit,
++    /// as in `v1.2.3`.
++    ///
+@@ -493,0 +497,5 @@ impl VersionReq {
++    /// Each comparator may have a single lowercase `v` immediately before
++    /// its first digit. If a comparison operator is present, it must come
++    /// before the `v`, as in `>=v1.2.3, <v2.0.0`. Numeric wildcard forms
++    /// such as `v1.*` are also supported.
++    ///
+@@ -525,0 +534,6 @@ impl Comparator {
++    /// Create `Comparator` by parsing from string representation.
++    ///
++    /// A single lowercase `v` may appear immediately before the first digit.
++    /// If a comparison operator is present, it must come before the `v`,
++    /// as in `>=v1.2.3`. Numeric wildcard forms such as `v1.*` are also
++    /// supported.
+diff --git a/src/parse.rs b/src/parse.rs
+index 12e8840..80d962e 100644
+--- a/src/parse.rs
++++ b/src/parse.rs
+@@ -32,0 +33 @@ impl FromStr for Version {
++        let text = text.strip_prefix('v').unwrap_or(text);
+@@ -290,0 +292 @@ fn comparator(input: &str) -> Result<(Comparator, Position, &str), Error> {
++    let text = text.strip_prefix('v').unwrap_or(text);

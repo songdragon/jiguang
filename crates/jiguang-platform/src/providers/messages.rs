@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use crate::storage::replay::PrivateReplayStore;
 
-use super::protocol::{Sse, ToolBatch, connect, input_estimate, sanitize_code};
+use super::protocol::{Sse, ToolBatch, connect, input_estimate, retry_after_ms, sanitize_code};
 
 pub const ANTHROPIC_ENDPOINT: &str = "https://api.anthropic.com/v1/messages";
 pub const DEEPSEEK_MESSAGES_ENDPOINT: &str = "https://api.deepseek.com/anthropic/v1/messages";
@@ -330,6 +330,7 @@ impl ModelAdapter for Messages {
             .map_err(|err| stream.network_error(err))?;
         let status = response.status();
         if !status.is_success() {
+            let retry_after = retry_after_ms(&response);
             let mut bytes = Vec::new();
             while bytes.len() < 16 * 1024 {
                 let Ok(Some(chunk)) = response.chunk().await else {
@@ -361,10 +362,12 @@ impl ModelAdapter for Messages {
             } else {
                 error_kind(code)
             };
-            return Err(stream.error(
-                kind,
-                format!("Messages HTTP {status} ({}).", sanitize_code(code)),
-            ));
+            return Err(stream
+                .error(
+                    kind,
+                    format!("Messages HTTP {status} ({}).", sanitize_code(code)),
+                )
+                .with_retry_after_ms(retry_after));
         }
         let mut sse = Sse::default();
         while let Some(chunk) = response
@@ -744,6 +747,7 @@ impl MessageStream {
             kind,
             message: message.into(),
             usage: self.settled_usage,
+            retry_after_ms: None,
         }
     }
 

@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::{collections::HashSet, time::SystemTime};
 
 use jiguang_core::{
     model::{
@@ -7,10 +7,71 @@ use jiguang_core::{
     },
     ports::ToolCall,
 };
-use reqwest::{Client, Url};
+use reqwest::{Client, Response, StatusCode, Url, header::RETRY_AFTER};
 use serde_json::Value;
 
 const STREAM_LIMIT: usize = 8 * 1024 * 1024;
+
+pub(super) fn retry_after_ms(response: &Response) -> Option<u64> {
+    if !matches!(
+        response.status(),
+        StatusCode::TOO_MANY_REQUESTS | StatusCode::SERVICE_UNAVAILABLE
+    ) {
+        return None;
+    }
+    let value = response.headers().get(RETRY_AFTER)?.to_str().ok()?;
+    parse_retry_after(value.trim(), SystemTime::now())
+}
+
+fn parse_retry_after(value: &str, received: SystemTime) -> Option<u64> {
+    if !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Some(
+            value
+                .parse::<u64>()
+                .unwrap_or(u64::MAX)
+                .saturating_mul(1000),
+        );
+    }
+    let delay = httpdate::parse_http_date(value)
+        .ok()?
+        .duration_since(received)
+        .unwrap_or_default();
+    Some(
+        delay
+            .as_nanos()
+            .div_ceil(1_000_000)
+            .try_into()
+            .unwrap_or(u64::MAX),
+    )
+}
+
+#[cfg(test)]
+mod retry_after_tests {
+    use super::parse_retry_after;
+    use std::time::{Duration, SystemTime};
+
+    #[test]
+    fn parses_delta_seconds_and_http_dates_as_minimum_delays() {
+        let date = "Sun, 06 Nov 1994 08:49:37 GMT";
+        let at_date = SystemTime::UNIX_EPOCH + Duration::from_secs(784_111_777);
+        assert_eq!(parse_retry_after("5", at_date), Some(5000));
+        assert_eq!(
+            parse_retry_after(date, at_date - Duration::from_micros(1_499_500)),
+            Some(1500)
+        );
+        assert_eq!(
+            parse_retry_after(date, at_date + Duration::from_secs(1)),
+            Some(0)
+        );
+        assert_eq!(
+            parse_retry_after("99999999999999999999999999", at_date),
+            Some(u64::MAX)
+        );
+        for invalid in ["", "-10", "+10", "1.5", "tomorrow"] {
+            assert_eq!(parse_retry_after(invalid, at_date), None);
+        }
+    }
+}
 
 pub(super) fn input_estimate(prepared: &[u8], method: InputEstimateMethod) -> InputTokenEstimate {
     let bytes = prepared.len() as u64;

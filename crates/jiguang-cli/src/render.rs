@@ -47,7 +47,12 @@ pub(crate) fn event(event: &Envelope) {
         } => eprintln!("Model request {attempt} ({input_bytes} bytes)"),
         Event::ModelFinished {
             error: Some(error), ..
-        } => eprintln!("Model error: {}", safe(&error.message)),
+        } => {
+            eprintln!("Model error: {}", safe(&error.message));
+            if let Some(delay) = error.retry_after_ms {
+                eprintln!("Provider Retry-After: {delay} ms");
+            }
+        }
         Event::ToolBatchAccepted { calls, .. } if calls.len() > 1 => {
             eprintln!(
                 "Accepted {} tool calls for sequential execution",

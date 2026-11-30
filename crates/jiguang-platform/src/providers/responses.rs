@@ -8,7 +8,7 @@ use jiguang_core::{
 use reqwest::{Client, StatusCode, Url};
 use serde_json::{Value, json};
 
-use super::protocol::{Sse, ToolBatch, connect, input_estimate, sanitize_code};
+use super::protocol::{Sse, ToolBatch, connect, input_estimate, retry_after_ms, sanitize_code};
 
 pub const OPENAI_ENDPOINT: &str = "https://api.openai.com/v1/responses";
 pub const DEEPSEEK_ENDPOINT: &str = "https://api.deepseek.com/responses";
@@ -144,6 +144,7 @@ impl ModelAdapter for Responses {
         let mut response = request.send().await.map_err(network_error)?;
         let status = response.status();
         if !status.is_success() {
+            let retry_after = retry_after_ms(&response);
             let mut bytes = Vec::new();
             while bytes.len() < 16 * 1024 {
                 match response.chunk().await {
@@ -172,7 +173,8 @@ impl ModelAdapter for Responses {
                     code.map(|code| format!(" ({})", sanitize_code(code)))
                         .unwrap_or_default()
                 ),
-            ));
+            )
+            .with_retry_after_ms(retry_after));
         }
 
         let mut stream = Stream::default();
@@ -220,6 +222,7 @@ fn handle_event(
         kind,
         message,
         usage,
+        retry_after_ms: None,
     };
     match event["type"].as_str() {
         Some("response.output_text.delta") => {

@@ -1,0 +1,37 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index e5fff35..14e5bf4 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -400,0 +401,6 @@ impl Version {
++    /// The numeric version may be preceded by a single lowercase `v`, as in
++    /// `v1.2.3`. The `v` must come immediately before the digits of the major
++    /// version; whitespace after the `v` is not allowed. A prefix without a
++    /// numeric version, an uppercase `V`, or a repeated prefix such as `vv1.2.3`
++    /// is invalid.
++    ///
+@@ -493,0 +500,7 @@ impl VersionReq {
++    /// Each numeric version in the requirement may be preceded by a single
++    /// lowercase `v` immediately before the digits, as in `v1.2.3`, `>=v1.2.3`,
++    /// or `v1.*`. When a comparison operator is present, it must come before the
++    /// `v`. Whitespace after the `v` is not allowed, and a prefix without a
++    /// numeric version, an uppercase `V`, or a repeated prefix such as `vv1.2.3`
++    /// is invalid.
++    ///
+@@ -525,0 +539,8 @@ impl Comparator {
++    /// Create `Comparator` by parsing from string representation.
++    ///
++    /// The numeric version may be preceded by a single lowercase `v` immediately
++    /// before the digits, as in `v1.2.3` or `>=v1.2.3`, including wildcard forms
++    /// such as `v1.*`. When a comparison operator is present, it must come before
++    /// the `v`. Whitespace after the `v` is not allowed, and a prefix without a
++    /// numeric version, an uppercase `V`, or a repeated prefix such as `vv1.2.3`
++    /// is invalid.
+diff --git a/src/parse.rs b/src/parse.rs
+index 12e8840..a9bc59d 100644
+--- a/src/parse.rs
++++ b/src/parse.rs
+@@ -32,0 +33,2 @@ impl FromStr for Version {
++        let text = text.strip_prefix('v').unwrap_or(text);
++
+@@ -290,0 +293 @@ fn comparator(input: &str) -> Result<(Comparator, Position, &str), Error> {
++    let text = text.strip_prefix('v').unwrap_or(text);

@@ -122,6 +122,8 @@ enum ThinkingChoice {
 enum ProfileChoice {
     Auto,
     Baseline,
+    #[value(name = "openai-responses-v1")]
+    OpenAiResponsesV1,
     #[value(name = "deepseek-v4-pro")]
     DeepSeekV4Pro,
     #[value(name = "deepseek-v4-pro-v2")]
@@ -149,7 +151,7 @@ struct ModelOptions {
     /// Select a protocol supported by the provider.
     #[arg(long, value_enum, requires = "model")]
     protocol: Option<ProtocolChoice>,
-    /// Select the thinking mode for Messages. Enabled is available for DeepSeek V4 Pro.
+    /// Select the thinking mode for Messages. Enabled is available for DeepSeek Flash and V4 Pro.
     #[arg(long, value_enum, requires = "model")]
     thinking: Option<ThinkingChoice>,
     /// Choose a versioned prompt and tool profile. New runs normally use auto.

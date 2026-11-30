@@ -1,6 +1,6 @@
 # 模型支持清单与 Rust 库选型
 
-**核验日期**　2026-11-29
+**核验日期**　2026-12-01
 
 **范围**　带函数调用的文本模型及本地模型。型号使用相应官方 API 或运行时的 ID。
 
@@ -11,11 +11,13 @@
 | 接入 | 明确的模型或配置 | 当前证据 |
 | --- | --- | --- |
 | Fake | 内置正常和提前结束脚本，也可用 `--fake-script` | 两条 demo 和 20 个离线评估已通过 |
-| OpenAI Responses | 已验收 `gpt-5.4-mini`（`baseline-v1`）。官方目录也列出 `gpt-6-luna`、`gpt-6.1-terra`、`gpt-6.2-sol`、`gpt-6.2-astra`，均支持 Responses 函数调用 | `gpt-5.4-mini` 官方端点严格验收 3/3，写后恢复通过。其余列出的型号按各自配置独立验收。 [吉光实跑](tasks/JG-0012-live-loop-acceptance/README.md#工具纠正与最终复验) · [OpenAI 模型目录](https://developers.openai.com/api/docs/models) · [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini) |
+| OpenAI Responses | `gpt-5.4-mini`（`baseline-v1`） | 官方端点严格验收 3/3，写后恢复通过。公开 Rust 项目的单 Run 本轮未通过。 [固定任务](tasks/JG-0012-live-loop-acceptance/README.md#工具纠正与最终复验) · [公开项目](tasks/JG-0018-openai-source-context/README.md) |
+| OpenAI Responses | `gpt-6.2-sol`（显式 `openai-responses-v1`，及 semver 的 `baseline-v1` 对照） | `semver 1.0.28` 与 `percent-encoding 2.3.2` 的跨文件任务通过独立验收。显式 Profile 的三项固定任务与写后恢复通过。 [semver 与固定任务](tasks/JG-0018-openai-source-context/README.md) · [percent-encoding](tasks/JG-0020-http-retry-after/README.md#验证与结果) |
 | DeepSeek Responses | `deepseek-flash`、`deepseek-v4-pro`，均以无思考配置验收 | Flash 初始基线 3/3。成组回填落地后，V4 Pro 的 Profile 同题对照是通用 4/6、定向 6/6。 [初始基线](tasks/JG-0001-real-loop-baseline/README.md) · [批次复验](tasks/JG-0003-tool-batch-runtime/README.md) · [Profile 对照](tasks/JG-0004-model-profiles/README.md) |
 | DeepSeek Messages | `deepseek-flash`、`deepseek-v4-pro`，显式关闭思考 | 各以官方端点和定向 Profile 通过 3/3。V4 Pro 同协议及切换到 Responses 的写后中断恢复通过。 [Messages 实跑与回执](tasks/JG-0010-messages-adapter/README.md#验证与结果) |
 | DeepSeek Messages | `deepseek-v4-pro`，显式启用思考 | 官方定向 Profile 通过 3/3。带签名的同配置恢复、切换到 Responses 恢复均通过。 [思考模式验收](tasks/JG-0010-messages-adapter/README.md#思考模式复验) |
 | DeepSeek Messages | `deepseek-flash`，显式选择 `deepseek-flash-messages-v5` | `semver 1.0.28` 和 `percent-encoding 2.3.2` 各有两次单 Run 通过的记录。独立验收核对行为、文档和最终快照。 [semver 验收](tasks/JG-0013-context-token-budget/README.md#紧凑收尾) · [percent-encoding 验收](tasks/JG-0014-cross-project-live-evaluation/README.md#验证与结果) |
+| DeepSeek Messages | `deepseek-flash`，显式启用思考并选择 `deepseek-flash-messages-v5` | `semver 1.0.28` 单 Run 2/2。三项固定任务和写后恢复通过，私有签名回放按摘要校验。 [Flash 思考模式验收](tasks/JG-0019-focused-source-budget/README.md#验证与结果) |
 | Anthropic Messages | `claude-sonnet-5`，显式选择 `--thinking adaptive` | 接入自适应思考和签名回放，官方端点待实测。 [Messages 验收](tasks/JG-0010-messages-adapter/README.md) |
 | Anthropic Messages | `claude-sonnet-5-5`，默认自适应思考 | 续跑保留签名前缀，官方端点待实测。 [前缀兼容任务](tasks/JG-0015-anthropic-prefix-replay/README.md) |
 

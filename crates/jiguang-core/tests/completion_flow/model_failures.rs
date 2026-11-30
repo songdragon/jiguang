@@ -38,6 +38,7 @@ fn error(kind: ModelErrorKind, message: &str, tokens: Option<u64>) -> Step {
         kind,
         message: message.into(),
         usage: tokens.map(usage),
+        retry_after_ms: None,
     }))
 }
 
@@ -472,6 +473,70 @@ async fn deadline_caps_backoff_and_settles_an_exhausted_request_timeout() {
         matches!(event, Event::ModelFinished { usage: None, error: Some(error) }
             if error.kind == Timeout && error.message == "Model request timed out.")
     }));
+}
+
+#[tokio::test(start_paused = true)]
+async fn provider_retry_waits_within_budget_and_can_be_cancelled() {
+    for (cancel_after, expected) in [
+        (None, RunOutcome::NeedsInput),
+        (Some(Duration::from_secs(1)), RunOutcome::Cancelled),
+    ] {
+        let mut fixture = Harness::new(Budget::default());
+        let start = Instant::now();
+        if let Some(wait) = cancel_after {
+            let cancel = fixture.work.cancel.clone();
+            tokio::spawn(async move {
+                sleep(wait).await;
+                cancel.cancel();
+            });
+        }
+        let mut model = Script::new([
+            Step::Return(Err(
+                ModelError::new(Retryable, "limited").with_retry_after_ms(Some(3000))
+            )),
+            reply(
+                ModelTurn::NeedsInput {
+                    message: "next".into(),
+                },
+                None,
+            ),
+        ]);
+        let report = fixture.run(&mut model).await;
+        assert_eq!(report.outcome, expected);
+        assert_eq!(
+            start.elapsed(),
+            cancel_after.unwrap_or(Duration::from_secs(3))
+        );
+        assert_eq!(report.steps, if cancel_after.is_some() { 1 } else { 2 });
+        assert_eq!(report.tools, 0);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn provider_retry_is_skipped_when_the_run_cannot_make_another_request() {
+    for (steps, message) in [
+        (1, LOOP_BUDGET),
+        (
+            2,
+            "Provider retry delay exceeds the remaining run time budget.",
+        ),
+    ] {
+        let mut fixture = Harness::new(Budget {
+            steps,
+            seconds: 1,
+            ..Budget::default()
+        });
+        let start = Instant::now();
+        let mut model = Script::new([Step::Return(Err(
+            ModelError::new(Retryable, "limited").with_retry_after_ms(Some(u64::MAX))
+        ))]);
+        let report = fixture.run(&mut model).await;
+        assert_eq!(report.outcome, RunOutcome::BudgetExhausted);
+        assert_eq!(report.message, message);
+        assert_eq!(report.steps, 1);
+        assert_eq!(report.unmeasured_requests, 1);
+        assert_eq!(start.elapsed(), Duration::ZERO);
+    }
 }
 
 #[tokio::test(start_paused = true)]

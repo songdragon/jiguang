@@ -314,12 +314,15 @@ impl ModelOptions {
             let prefix_bound = Messages::requires_prefix_replay(vendor, &model);
             let thinking = match self.thinking {
                 Some(ThinkingChoice::Enabled)
-                    if vendor == MessagesVendor::DeepSeek && model == "deepseek-v4-pro" =>
+                    if vendor == MessagesVendor::DeepSeek
+                        && matches!(model.as_str(), "deepseek-flash" | "deepseek-v4-pro") =>
                 {
                     MessagesThinking::Enabled
                 }
                 Some(ThinkingChoice::Enabled) => {
-                    return Err("Enabled thinking requires DeepSeek V4 Pro on Messages.".into());
+                    return Err(
+                        "Enabled thinking requires DeepSeek Flash or V4 Pro on Messages.".into(),
+                    );
                 }
                 Some(ThinkingChoice::Adaptive)
                     if prefix_bound
@@ -414,6 +417,7 @@ fn resolve_profile(
     let profile = match choice {
         Some(ProfileChoice::Auto) => automatic(),
         Some(ProfileChoice::Baseline) => ProfileId::BaselineV1,
+        Some(ProfileChoice::OpenAiResponsesV1) => ProfileId::OpenAiResponsesV1,
         Some(ProfileChoice::DeepSeekV4Pro) => ProfileId::DeepSeekV4ProV1,
         Some(ProfileChoice::DeepSeekV4ProV2) => ProfileId::DeepSeekV4ProV2,
         Some(ProfileChoice::DeepSeekFlashMessages) => ProfileId::DeepSeekFlashMessagesV1,
@@ -809,6 +813,39 @@ mod tests {
                 serde_json::to_value(&binding).unwrap(),
                 serde_json::json!({"provider": tag, "model": "fixture", "endpoint": endpoint, "api_key_env": key})
             );
+        }
+    }
+
+    #[test]
+    fn deepseek_messages_thinking_accepts_flash_and_pro() {
+        for (model, supported) in [
+            ("deepseek-flash", true),
+            ("deepseek-v4-pro", true),
+            ("other", false),
+        ] {
+            let options = ModelOptions {
+                provider: Some(Provider::DeepSeek),
+                protocol: Some(ProtocolChoice::Messages),
+                thinking: Some(ThinkingChoice::Enabled),
+                model: Some(model.into()),
+                profile: None,
+                endpoint: None,
+                api_key_env: None,
+                fake_script: None,
+            };
+            let binding = options.binding(None);
+            if supported {
+                assert!(matches!(
+                    binding.unwrap(),
+                    ModelBinding::Messages {
+                        vendor: MessagesVendor::DeepSeek,
+                        thinking: MessagesThinking::Enabled,
+                        ..
+                    }
+                ));
+            } else {
+                assert!(binding.unwrap_err().contains("Enabled thinking requires"));
+            }
         }
     }
 

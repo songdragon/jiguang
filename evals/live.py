@@ -167,7 +167,7 @@ def main():
     parser.add_argument("--model", required=True)
     parser.add_argument("--protocol", choices=("responses", "messages"))
     parser.add_argument("--thinking", choices=THINKING_MODES)
-    parser.add_argument("--profile", choices=("auto", "baseline", "deepseek-v4-pro",
+    parser.add_argument("--profile", choices=("auto", "baseline", "openai-responses-v1", "deepseek-v4-pro",
                                                "deepseek-v4-pro-v2", "deepseek-flash-messages",
                                                "deepseek-flash-messages-v2", "deepseek-flash-messages-v3",
                                                "deepseek-flash-messages-v4", "deepseek-flash-messages-v5"))

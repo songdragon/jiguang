@@ -54,4 +54,37 @@ Rust 1.89 在 macOS 上为 `aarch64-unknown-linux-gnu` 锁定交叉构建，同�
 
 同一 macOS 优化二进制使用 DeepSeek Flash Messages V5 完成 `percent-encoding 2.3.2` 的一次真实编码，使用 94,571 个已知 token，四项 CLI 验收均绑定最终快照，外部保留用例与 Rust 1.51 编译通过。DeepSeek V4 Pro 官方 Responses 初次通过 2/3。一题已完成修改并通过检查，模型仍请求结束确认，CLI 保留 `NeedsInput`；用同一二进制与初始树复跑后完成。
 
-两次写后中断演练分别在优化构建内切换客户端，以及从早期测试二进制切换到优化产物。两次均从带真实签名块的 DeepSeek V4 Pro Messages 写入转到 DeepSeek Flash Responses，复用同一 Task 和执行 ID，原写入只执行一次、对账一次，独立验收通过。生产复跑仍缺 `OPENAI_API_KEY` 和 `ANTHROPIC_API_KEY`。
+两次写后中断演练分别在优化构建内切换客户端，以及从早期测试二进制切换到优化产物。两次均从带真实签名块的 DeepSeek V4 Pro Messages 写入转到 DeepSeek Flash Responses，复用同一 Task 和执行 ID，原写入只执行一次、对账一次，独立验收通过。该轮仅覆盖 DeepSeek 官方端点。
+
+### OpenAI 真实 Rust 项目复验
+
+JG-0018 候选在普通 CLI 上使用 OpenAI 官方 `gpt-6.2-sol` 完成 `semver 1.0.28`
+的跨文件任务。通用与显式源码 Profile 各从相同初始树通过独立验收。
+显式 Profile 的单文件、先失败再修复、跨文件三项固定任务和写后恢复也均通过。
+同一真实项目的多 Run 跨模型续跑通过独立检验。当前工作树在 macOS 和 Linux aarch64 的
+Rust 1.89 锁定构建上各通过 77 个测试。公开任务的 DeepSeek 单 Run 同构建复验耗尽预算。
+Anthropic 官方端点仍待实跑。 [任务与证据](../JG-0018-openai-source-context/README.md#验证与结果)
+
+### 当前直连候选
+
+2026-12-01 在包含 JG-0018 与 JG-0019 的工作树上使用 Rust 1.89。macOS arm64 和 Linux aarch64
+各从两个独立目录离线锁定构建。各平台两份优化二进制的 SHA-256 一致，构建及普通依赖图一致，
+两平台的构建源码逐文件摘要一致。Linux 在本机 Docker 的 ARM64 Debian 环境执行。
+两平台各通过 78 项 Rust 测试、20 个 Fake 用例和 8 个前缀回环。Linux 另通过 3 个 Responses 回环。
+
+用该 macOS 优化产物，OpenAI `gpt-6.2-sol` 在 7 次请求、28,095 token 内完成
+`semver 1.0.28` 跨文件任务，独立行为和文档检查通过。DeepSeek Flash 思考模式在第一份
+产物写入后中断，用第二份产物恢复，实际写入一次、对账一次，独立验收通过。
+Anthropic 原生服务的官方测试仍待账户凭据。 [当前候选回执](evidence/current-direct-candidate.json) ·
+[Flash 思考模式任务](../JG-0019-focused-source-budget/README.md)
+
+### 限流恢复候选
+
+JG-0020 通过回环 HTTP 验证 Responses 429 与 Messages 503 的重试等待，覆盖取消、
+预算和历史事件兼容。每个平台的两份 Rust 1.89 优化构建依赖图与二进制一致，各通过
+83 个 Rust 测试、20 个 Fake 用例及 11 个协议恢复回环。
+
+同一 macOS 候选使用 OpenAI `gpt-6.2-sol` 完成第二个公开 Rust 项目
+`percent-encoding 2.3.2`，四项任务验收和独立保留测试、Rustdoc、Rust 1.51 编译通过。
+DeepSeek Flash 思考模式的实跑签名恢复也在两份可复现构建之间通过。
+[限流和真实候选回执](../JG-0020-http-retry-after/evidence/verification.json)

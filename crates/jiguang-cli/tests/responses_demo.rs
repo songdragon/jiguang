@@ -91,6 +91,128 @@ fn tuned_tool_view_supports_root_discovery_without_authorizing_a_command() {
 }
 
 #[test]
+fn openai_source_profile_replays_versioned_edits_through_strict_responses() {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let endpoint = format!("http://{}/responses", listener.local_addr().unwrap());
+    let server = thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(15);
+        let read = function_call(
+            "read_file",
+            json!({"path":"src/lib.rs","start_line":null,"end_line":null}),
+        );
+        let edit = function_call(
+            "edit_file",
+            json!({"path":"src/lib.rs","version_id":1,"edits":[{"old":"age > 18","new":"age >= 18"}]}),
+        );
+        for (turn, output) in [
+            read.clone(),
+            edit.clone(),
+            function_call("verify", json!({"criterion_id":"verify-boundary"})),
+            json!({"type":"message","content":[{"type":"output_text","text":"Done."}]}),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let mut stream = accept_until(&listener, deadline);
+            let (request, _) = read_request(&stream);
+            let tools = request["tools"].as_array().unwrap();
+            let list = tools
+                .iter()
+                .find(|tool| tool["name"] == "list_files")
+                .unwrap();
+            assert_eq!(list["strict"], true);
+            assert_eq!(list["parameters"]["required"], json!(["path"]));
+            assert_eq!(
+                list["parameters"]["properties"]["path"]["type"],
+                json!(["string", "null"])
+            );
+            assert!(tools.iter().any(|tool| tool["name"] == "edit_file"));
+            assert!(!tools.iter().any(|tool| tool["name"] == "run_command"));
+            if turn == 1 || turn == 2 {
+                let input = request["input"].as_array().unwrap();
+                let (call, index) = if turn == 1 { (&read, 1) } else { (&edit, 3) };
+                assert_eq!(input[index]["type"], "function_call");
+                assert_eq!(input[index + 1]["type"], "function_call_output");
+                assert_eq!(input[index]["call_id"], call["call_id"]);
+                assert_eq!(input[index + 1]["call_id"], call["call_id"]);
+                let result: Value =
+                    serde_json::from_str(input[index + 1]["output"].as_str().unwrap()).unwrap();
+                assert_eq!(result["status"], "ok");
+                let text = result["output"].as_str().unwrap();
+                assert!(text.starts_with(&format!("version_id={turn}\n")), "{text}");
+            }
+            let event = json!({"type":"response.completed","response":{"status":"completed","output":[output]}});
+            send_body(&mut stream, &format!("data: {event}\n\n"));
+        }
+    });
+    let output = demo_client("openai", "fixture", &endpoint)
+        .args(["--profile", "openai-responses-v1", "--max-steps", "4"])
+        .output()
+        .unwrap();
+    server.join().unwrap();
+    let report = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        output.status.success(),
+        "{report}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(report.contains("Run outcome: Completed"), "{report}");
+}
+
+#[test]
+fn http_retry_after_delays_the_next_model_request() {
+    for (provider, protocol, status) in [
+        ("openai", "responses", "429 Too Many Requests"),
+        ("deepseek", "messages", "503 Service Unavailable"),
+    ] {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let endpoint = format!("http://{}/{protocol}", listener.local_addr().unwrap());
+        let messages = protocol == "messages";
+        let server = thread::spawn(move || {
+            let deadline = Instant::now() + Duration::from_secs(10);
+            let mut first = accept_until(&listener, deadline);
+            read_protocol_request(&first, messages);
+            let sent = Instant::now();
+            write!(first, "HTTP/1.1 {status}\r\nRetry-After: 1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
+            drop(first);
+            let mut second = accept_until(&listener, deadline);
+            let elapsed = sent.elapsed();
+            read_protocol_request(&second, messages);
+            let input = json!({"message": "Paused for the fixture."});
+            let body = if messages {
+                messages_body(
+                    &[messages_tool("request_input", input)],
+                    "tool_use",
+                    true,
+                    true,
+                )
+            } else {
+                let event = json!({"type":"response.completed","response":{"status":"completed",
+                    "output":[function_call("request_input", input)]}});
+                format!("data: {event}\n\n")
+            };
+            send_body(&mut second, &body);
+            elapsed
+        });
+        let output = demo_client(provider, "fixture", &endpoint)
+            .args(["--protocol", protocol, "--max-steps", "2"])
+            .output()
+            .unwrap();
+        let delay = server.join().unwrap();
+        let report = String::from_utf8(output.stdout).unwrap();
+        assert!(report.contains("Run outcome: NeedsInput"), "{report}");
+        assert!(report.contains("Model requests: 2 | Tools: 0"), "{report}");
+        assert!(String::from_utf8_lossy(&output.stderr).contains("Provider Retry-After: 1000 ms"));
+        assert!(
+            delay >= Duration::from_secs(1),
+            "{provider}: retry after {delay:?}"
+        );
+    }
+}
+
+#[test]
 fn rejects_unaffordable_input_before_connecting() {
     for (flag, limit, diagnostic) in [
         ("--max-tokens", "100", "Required context is estimated"),

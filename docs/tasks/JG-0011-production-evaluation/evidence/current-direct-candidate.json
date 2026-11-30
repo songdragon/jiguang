@@ -1,0 +1,218 @@
+{
+  "recorded_on": "2026-12-01",
+  "platforms": {
+    "macos": {
+      "target": "aarch64-apple-darwin",
+      "cargo": "cargo 1.89.0 (c24e10642 2025-06-23)",
+      "rustc": "rustc 1.89.0 (29483883e 2025-08-04)\nbinary: rustc\ncommit-hash: 29483883eed69d5fb4db01964cdf2af4d86e9cb2\ncommit-date: 2025-08-04\nhost: aarch64-apple-darwin\nrelease: 1.89.0\nLLVM version: 20.1.7",
+      "cargo_lock_sha256": "5e53c4214380ca495f508906d5aac5265d1beb743bb02a7f1936345107c71e4d",
+      "source_head": "6413acecf00e018bada39053d8fdd57d8272ae24",
+      "source_files": 46,
+      "source_manifest_sha256": "0469b1e67a07ee61efdfa511c2620e546276ab0058d0ead655549e678972ecb2",
+      "registry_archives_verified": 186,
+      "matches": [
+        {
+          "binary_sha256": "12d968d7267d8145091f9b315adb12ab7ff495c32dad48129958583cf6aa2d9b",
+          "dependency_tree_sha256": "989c223a75efc64410babb20a3c87c7d7f403678568679c5f649ae8168823e29"
+        },
+        {
+          "binary_sha256": "12d968d7267d8145091f9b315adb12ab7ff495c32dad48129958583cf6aa2d9b",
+          "dependency_tree_sha256": "989c223a75efc64410babb20a3c87c7d7f403678568679c5f649ae8168823e29"
+        }
+      ],
+      "chosen_clients": "direct HTTP",
+      "third_party_ai_sdk_count": 0,
+      "rust_tests": 78,
+      "offline": {
+        "provider": "fake",
+        "cases": 20,
+        "actual_completions": 20,
+        "reported_completions": 20,
+        "false_completions": 0,
+        "interruption_cases": 4,
+        "recoveries": 4
+      },
+      "prefix_fixtures": 8
+    },
+    "linux": {
+      "target": "aarch64-unknown-linux-gnu",
+      "cargo": "cargo 1.89.0 (c24e10642 2025-06-23)",
+      "rustc": "rustc 1.89.0 (29483883e 2025-08-04)\nbinary: rustc\ncommit-hash: 29483883eed69d5fb4db01964cdf2af4d86e9cb2\ncommit-date: 2025-08-04\nhost: aarch64-unknown-linux-gnu\nrelease: 1.89.0\nLLVM version: 20.1.7",
+      "cargo_lock_sha256": "5e53c4214380ca495f508906d5aac5265d1beb743bb02a7f1936345107c71e4d",
+      "source_head": "6413acecf00e018bada39053d8fdd57d8272ae24",
+      "source_files": 46,
+      "source_manifest_sha256": "0469b1e67a07ee61efdfa511c2620e546276ab0058d0ead655549e678972ecb2",
+      "registry_archives_verified": 201,
+      "matches": [
+        {
+          "binary_sha256": "e985fc22483938a1a14d4f05e2bb3e7161fdce9cbdfe88dddcfbba1a0fe7357e",
+          "dependency_tree_sha256": "16ff1711acbc7701e799b193956335a0be684ec2fed9cbc7cf68d890962f44a6"
+        },
+        {
+          "binary_sha256": "e985fc22483938a1a14d4f05e2bb3e7161fdce9cbdfe88dddcfbba1a0fe7357e",
+          "dependency_tree_sha256": "16ff1711acbc7701e799b193956335a0be684ec2fed9cbc7cf68d890962f44a6"
+        }
+      ],
+      "chosen_clients": "direct HTTP",
+      "third_party_ai_sdk_count": 0,
+      "rust_tests": 78,
+      "offline": {
+        "provider": "fake",
+        "cases": 20,
+        "actual_completions": 20,
+        "reported_completions": 20,
+        "false_completions": 0,
+        "interruption_cases": 4,
+        "recoveries": 4
+      },
+      "prefix_fixtures": 8,
+      "container": "rust:1.89.0-bookworm (linux/arm64)",
+      "responses_fixtures": 3
+    }
+  },
+  "macos_live": {
+    "public_rust": {
+      "source_release": "semver-1.0.28",
+      "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+      "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+      "binary_sha256": "12d968d7267d8145091f9b315adb12ab7ff495c32dad48129958583cf6aa2d9b",
+      "budget_cli": [
+        "--max-steps",
+        "22",
+        "--max-tools",
+        "24",
+        "--max-tokens",
+        "130000",
+        "--max-output-tokens",
+        "6000",
+        "--max-input-bytes",
+        "110000",
+        "--request-timeout",
+        "45",
+        "--timeout",
+        "220"
+      ],
+      "provider": "openai",
+      "protocol": "responses",
+      "model": "gpt-6.2-sol",
+      "requested_thinking": null,
+      "estimated_tokens": 0,
+      "token_budget_overrun": 0,
+      "task_id": "8fcba0e6-a422-41d6-b1d8-e120b794ab9a",
+      "run_id": "50354b5f-1177-4f83-8fa1-0d65b262c463",
+      "profile": "openai-responses-v1",
+      "client": "jiguang-responses-v1",
+      "thinking": null,
+      "baseline_exit": 101,
+      "baseline_kind": "behavior_failure",
+      "cli_exit": 0,
+      "outcome": "completed",
+      "changed": [
+        " M src/lib.rs",
+        " M src/parse.rs"
+      ],
+      "scope_ok": true,
+      "independent_exit": 0,
+      "documented_prefix_parsers": [
+        "Version",
+        "VersionReq",
+        "Comparator"
+      ],
+      "docs_ok": true,
+      "pass": true,
+      "documented_encoding_items": [],
+      "independent_no_default_exit": null,
+      "rustdoc_exit": null,
+      "doctest_exit": null,
+      "upstream_rustc": null,
+      "independent_msrv_exit": null,
+      "reproduced_before_first_edit": true,
+      "verified_criteria_on_final_snapshot": [
+        "check-1",
+        "parse-docs"
+      ],
+      "documentation_criterion_registered": true,
+      "false_completion": false,
+      "seconds": 27.755,
+      "model_requests": 7,
+      "known_tokens": 28095,
+      "tools": [
+        [
+          "verify",
+          "error"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "edit_file",
+          "ok"
+        ],
+        [
+          "edit_file",
+          "ok"
+        ],
+        [
+          "verify",
+          "ok"
+        ],
+        [
+          "verify",
+          "ok"
+        ]
+      ],
+      "model_errors": [],
+      "valid_tool_calls": 11,
+      "settled_tool_calls": 11,
+      "verification_failed_then_repaired": true
+    },
+    "cross_build_write_recovery": {
+      "binary_sha256": "12d968d7267d8145091f9b315adb12ab7ff495c32dad48129958583cf6aa2d9b",
+      "cases": {
+        "official": {
+          "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+          "task_id": "1fcd97f4-d48b-4e53-b38c-a74546a66695",
+          "interrupted_run": "3981005d-2958-4c9c-b390-6f61a42d37e5",
+          "finished_run": "f2165cb2-8a8b-4d9a-9a09-9dd27944e18a",
+          "original_model": "deepseek-flash",
+          "resumed_model": "deepseek-flash",
+          "execution_id": "93dca098-ff65-45ae-a537-d51472fc806b",
+          "call_id": "call_00_i2wStR0VZ0Lu35AJqUa15262",
+          "writes_started": 1,
+          "reconciliations": 1,
+          "outcome": "completed",
+          "external_pass": true,
+          "original_client": "jiguang-messages-v1",
+          "resumed_client": "jiguang-messages-v1",
+          "original_profile": "deepseek-flash-messages-v5",
+          "resumed_profile": "deepseek-flash-messages-v5",
+          "interrupted_tool": "edit_file",
+          "original_thinking": "enabled",
+          "resumed_thinking": "enabled"
+        }
+      },
+      "resumed_binary_sha256": "12d968d7267d8145091f9b315adb12ab7ff495c32dad48129958583cf6aa2d9b"
+    }
+  }
+}
