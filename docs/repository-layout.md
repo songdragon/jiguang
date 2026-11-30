@@ -1,10 +1,10 @@
 # 目录结构
 
-**状态**　首阶段 CLI、核心和平台已实现
+**状态**　当前 workspace 有三个 crate。P0-1 模块调整、SDK 接入和原生 GUI 拆包见下方规划。
 
 根 `Cargo.toml` 定义 workspace。核心、平台和 CLI 各有独立 package。以下目录展示首阶段的代码、开发任务和评估入口。
 
-## 项目结构
+## 当前目录结构
 
 ```text
 jiguang/
@@ -22,6 +22,7 @@ jiguang/
 │   ├── ai-client-architecture.md
 │   ├── p0-1-model-interface.md
 │   ├── model-support.md
+│   ├── assets/jiguang-p0-1-architecture.png
 │   └── tasks/
 │       ├── README.md
 │       ├── _template/README.md
@@ -67,6 +68,7 @@ jiguang/
 │   │   │   ├── commands.rs
 │   │   │   └── render.rs
 │   │   └── tests/
+│   │       ├── responses_demo.rs
 │   │       └── smoke.rs
 │   └── jiguang-gui/
 │       └── README.md
@@ -92,5 +94,66 @@ jiguang-cli ──► jiguang-platform ──► jiguang-core
 数据库迁移跟随平台存储实现，集成夹具归其测试使用。核心测试用脚本化模型验证运行结果。CLI 端到端测试使用临时 Git 仓库和脚本化模型。评估任务独立于生产代码，记录输入、初始版本、运行预算和评估方法。保留集和外部验证器留在 agent 无法读取的评估环境。任务事件、产物、鉴权配置归本地应用数据目录，工作区中只有用户授权的变更。
 
 [原生 GUI](../crates/jiguang-gui/README.md) 复用核心和平台，与 CLI 平级。桌面开发开始时将其登记为 workspace 成员。
+
+## P0-1 目录规划
+
+首阶段沿用 `jiguang-core`、`jiguang-platform` 和 `jiguang-cli`。六层框图按功能划分职责，先用现有 crate 内的模块落实。下图列出首阶段涉及的路径，标为「拟新增」的文件在对应任务中创建。 [六层框图与阶段验收](ai-client-architecture.md#1-功能模块分层图)
+
+```text
+jiguang/
+├── crates/
+│   ├── jiguang-core/
+│   │   ├── src/
+│   │   │   ├── task.rs                   # 任务版本、约束和验收项
+│   │   │   ├── model.rs                  # PromptItem、ModelRequest、ModelAdapter
+│   │   │   ├── context.rs                # 选择上下文和裁剪
+│   │   │   ├── context/prompt.rs         # 拟新增：显式组装有序 Prompt 列表
+│   │   │   ├── run.rs                    # run_task 主循环与预算
+│   │   │   ├── run/recovery.rs           # 拟新增：对账与恢复首轮前置条件
+│   │   │   ├── completion.rs             # 验收证据、完成判定和缺项
+│   │   │   ├── event.rs                  # 事件、存储接口与 Ledger 重放
+│   │   │   └── ports.rs                  # 工具契约与执行接口
+│   │   └── tests/completion_flow.rs
+│   ├── jiguang-platform/
+│   │   ├── src/
+│   │   │   ├── providers/
+│   │   │   │   ├── fake.rs               # 脚本化回复与故障注入
+│   │   │   │   ├── responses.rs          # OpenAI / DeepSeek 共用直连入口
+│   │   │   │   └── responses/
+│   │   │   │       ├── request.rs        # 拟新增：协议编码和工具结果回填
+│   │   │   │       └── stream.rs         # 拟新增：流式解码和完整终止校验
+│   │   │   ├── workspace.rs             # 基线、快照与工作区锁
+│   │   │   ├── tools/                   # 文件、命令、验证和本地对账
+│   │   │   └── storage/                 # SQLite 和产物存储
+│   │   ├── migrations/
+│   │   └── tests/model_contract.rs      # 拟新增：三条模型路径的共用契约用例
+│   ├── jiguang-cli/
+│   │   ├── src/
+│   │   │   ├── main.rs                  # 参数解析和退出码
+│   │   │   ├── commands.rs              # run / resume / status / demo
+│   │   │   ├── assembly.rs              # 拟新增：选择连接、模型和客户端并装配
+│   │   │   └── render.rs                # 进度、终局及验收缺项
+│   │   └── tests/                       # CLI 端到端验收
+│   └── jiguang-gui/README.md             # 后续原生 GUI，与 CLI 平级
+├── docs/
+│   ├── assets/                          # 架构图
+│   └── tasks/JG-NNNN-<slug>/README.md    # 每个任务独立记录
+└── evals/                               # 固定任务和独立验收器
+```
+
+`context.rs` 和 `run.rs` 分别声明同名目录下的子模块。`run_task` 继续作为可走读的主入口，依次调用请求组装、模型、工具、结果回填与验收。平台适配器将吉光请求编码为厂商协议。CLI 装配模块选择具体客户端，核心负责推进状态和判定结果。
+
+### 实施顺序与验收
+
+| 顺序 | 模块调整 | 验收 |
+| --- | --- | --- |
+| 1 | 显式请求与适配器契约。核心组装有序 Prompt，Responses 实现按请求和流式响应拆分，CLI 提取装配。 | Fake、OpenAI 和 DeepSeek 共用语义契约用例。验证裁剪后必需项仍在、工具调用与结果成对、模型回合完整终止。直连的确定性检查使用本地 HTTP 夹具。 |
+| 2 | 恢复后首轮请求。核心协调对账，平台提供工作区事实并编码工具结果。 | 模拟文件已写入而结果尚未提交。确认结果后，用原 `call_id` 补齐工具结果，验证恢复后第一条 HTTP 请求和写入次数。证据不足时保留待处理状态。P0-1 使用无需额外厂商推理态回放的模型配置。 |
+| 3 | 与任务目标相关的验收。复用完成判定和离线评估目录。 | 覆盖仓库测试原本全绿、模型提前结束、目标行为仍未实现的场景。缺少能验证目标行为的证据时，报告验收缺项。 |
+
+## P1 和后续拆包
+
+- **P1 可选 SDK。** `genai` 通过共用契约并确认采用后，增加 `jiguang-client-genai`。该 crate 依赖 `jiguang-core`，由装配入口通过可选 Cargo feature 接入。直连版使用现有平台实现，分别核验两个构建产物的实际依赖图。 [客户端替换与构建发布](ai-client-architecture.md#4-常规替换与供应链处置)
+- **后续原生 GUI。** 实现 `jiguang-gui` 时，从 CLI 的 `assembly.rs` 提取共享 `jiguang-app`。CLI 和 GUI 作为平级入口，共享应用装配、任务运行和事件查询。模型 IPC 在独立进程隔离方案确定后单独安排。
 
 [技术架构](architecture.md) · [开发任务索引](tasks/README.md)
