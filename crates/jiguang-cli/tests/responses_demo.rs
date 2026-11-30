@@ -14,6 +14,106 @@ use jiguang_platform::storage::artifacts::sha256;
 use serde_json::{Value, json};
 
 #[test]
+fn supplying_a_missing_model_credential_allows_resume_without_model_flags() {
+    const KEY_ENV: &str = "JIGUANG_TEST_STARTUP_CREDENTIAL";
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().join("repo");
+    fs::create_dir(&root).unwrap();
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(&root)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let data = directory.path().join("state");
+    let cli = || {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_jiguang"));
+        command
+            .arg("--workspace")
+            .arg(&root)
+            .arg("--data-dir")
+            .arg(&data)
+            .env("NO_PROXY", "127.0.0.1")
+            .env_remove(KEY_ENV);
+        command
+    };
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let endpoint = format!("http://{}/responses", listener.local_addr().unwrap());
+    let start = cli()
+        .args([
+            "run",
+            "Check the task after supplying the key",
+            "--verify",
+            r#"["true"]"#,
+            "--model",
+            "resume-fixture",
+            "--endpoint",
+            &endpoint,
+            "--api-key-env",
+            KEY_ENV,
+            "--profile",
+            "openai-responses-v1",
+            "--max-steps",
+            "2",
+            "--request-timeout",
+            "3",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(start.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&start.stderr).contains(&format!("Set {KEY_ENV}")));
+    assert_eq!(
+        listener.accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+    let status = || {
+        let output = cli().args(["status", "--json"]).output().unwrap();
+        assert!(output.status.success());
+        serde_json::from_slice::<Value>(&output.stdout).unwrap()
+    };
+    let first = status();
+    assert!(first["run"].is_null());
+    let server = thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        for output in [
+            function_call("verify", json!({"criterion_id":"check-1"})),
+            json!({"type":"message","content":[{"type":"output_text","text":"Checked."}]}),
+        ] {
+            let mut stream = accept_until(&listener, deadline);
+            let (request, _) = read_request(&stream);
+            assert_eq!(request["model"], "resume-fixture");
+            let event = json!({"type":"response.completed","response":{"status":"completed","output":[output]}});
+            send_body(&mut stream, &format!("data: {event}\n\n"));
+        }
+    });
+    let resumed = cli()
+        .arg("resume")
+        .env(KEY_ENV, "test-only-token")
+        .output()
+        .unwrap();
+    assert!(
+        resumed.status.success(),
+        "{}",
+        String::from_utf8_lossy(&resumed.stderr)
+    );
+    server.join().unwrap();
+    let final_status = status();
+    assert_eq!(
+        first["initial_run_settings"]["model"]["api_key_env"],
+        KEY_ENV
+    );
+    assert_eq!(final_status["task"]["id"], first["task"]["id"]);
+    assert_eq!(final_status["run"]["profile"], "openai-responses-v1");
+    assert_eq!(final_status["run"]["budget"]["steps"], 2);
+    assert!(final_status["run"]["resumed_from"].is_null());
+    assert_eq!(final_status["outcome"], "completed");
+    assert!(!final_status.to_string().contains("test-only-token"));
+}
+
+#[test]
 fn both_responses_providers_drive_the_demo_and_receive_tool_history() {
     for (provider, model) in [("openai", "openai-fixture"), ("deepseek", "deepseek-flash")] {
         let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();

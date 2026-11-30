@@ -46,12 +46,17 @@ fn signal_and_deadline_stop_the_initial_workspace_scan() {
             .unwrap()
             .success()
     );
-    fs::File::create(root.join("slow-input.bin"))
+    let slow_input = root.join("slow-input.bin");
+    fs::File::create(&slow_input)
         .unwrap()
         .set_len(16 * 1024 * 1024 * 1024)
         .unwrap();
     let script = directory.path().join("script.json");
-    fs::write(&script, r#"[{"action":"finish","message":"finished"}]"#).unwrap();
+    fs::write(
+        &script,
+        r#"[{"action":"tool","call":{"tool":"verify","criterion_id":"check-1"}},{"action":"finish","message":"finished"}]"#,
+    )
+    .unwrap();
 
     for signal in [true, false] {
         let state = directory
@@ -116,6 +121,23 @@ fn signal_and_deadline_stop_the_initial_workspace_scan() {
             .collect();
         assert_eq!(kinds, ["task_created"]);
         eprintln!("{expected} CLI exited in {:?}.", started.elapsed());
+    }
+    fs::remove_file(slow_input).unwrap();
+    for state in ["signal", "deadline"] {
+        let output = Command::new(env!("CARGO_BIN_EXE_jiguang"))
+            .arg("--workspace")
+            .arg(&root)
+            .arg("--data-dir")
+            .arg(directory.path().join(state))
+            .args(["resume", "--timeout", "5"])
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{state}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(String::from_utf8_lossy(&output.stdout).contains("Run outcome: Completed"));
     }
 }
 

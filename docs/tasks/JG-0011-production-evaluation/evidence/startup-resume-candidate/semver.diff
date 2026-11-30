@@ -1,0 +1,58 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index e5fff35..aaca6d6 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -398,6 +398,9 @@ impl Version {
+ 
+     /// Create `Version` by parsing from string representation.
+     ///
++    /// A single lowercase `v` may appear immediately before the first digit,
++    /// as in `v1.2.3`.
++    ///
+     /// # Errors
+     ///
+     /// Possible reasons for the parse to fail include:
+@@ -491,6 +494,11 @@ impl VersionReq {
+ 
+     /// Create `VersionReq` by parsing from string representation.
+     ///
++    /// Each comparator may have a single lowercase `v` immediately before its
++    /// first digit, including in numeric wildcard forms like `v1.*`. If a
++    /// comparison operator is present, it comes before the `v`, as in
++    /// `>=v1.2.3, <v2.0.0`.
++    ///
+     /// # Errors
+     ///
+     /// Possible reasons for the parse to fail include:
+@@ -523,6 +531,11 @@ impl Default for VersionReq {
+ }
+ 
+ impl Comparator {
++    /// Create `Comparator` by parsing from string representation.
++    ///
++    /// A single lowercase `v` may appear immediately before the first digit,
++    /// including in numeric wildcard forms like `v1.*`. If a comparison
++    /// operator is present, it comes before the `v`, as in `>=v1.2.3`.
+     pub fn parse(text: &str) -> Result<Self, Error> {
+         Comparator::from_str(text)
+     }
+diff --git a/src/parse.rs b/src/parse.rs
+index 12e8840..80d962e 100644
+--- a/src/parse.rs
++++ b/src/parse.rs
+@@ -30,6 +30,7 @@ impl FromStr for Version {
+             return Err(Error::new(ErrorKind::Empty));
+         }
+ 
++        let text = text.strip_prefix('v').unwrap_or(text);
+         let mut pos = Position::Major;
+         let (major, text) = numeric_identifier(text, pos)?;
+         let text = dot(text, pos)?;
+@@ -288,6 +289,7 @@ fn comparator(input: &str) -> Result<(Comparator, Position, &str), Error> {
+     let (mut op, text) = op(input);
+     let default_op = input.len() == text.len();
+     let text = text.trim_start_matches(' ');
++    let text = text.strip_prefix('v').unwrap_or(text);
+ 
+     let mut pos = Position::Major;
+     let (major, text) = numeric_identifier(text, pos)?;

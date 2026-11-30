@@ -9,7 +9,8 @@
 ## 目标与验收
 
 - [x] 用户能在 CLI 退出后追溯证据。真实型号按协议、构建和有效策略登记。
-- [ ] 运行生产门槛覆盖的正例、反例和恢复用例，含带独立验收的真实 Rust 项目任务。核验 macOS、Linux、最低 Rust 和锁定构建。
+- [x] 在当前候选上运行已配置官方服务的正例、反例和恢复用例，含带独立验收的真实 Rust 项目任务。核验 macOS、Linux、最低 Rust 和锁定构建。
+- [ ] （暂缓）使用 Anthropic 官方账号验收原生 Messages 的读改验、错误结果回填和签名写后恢复，覆盖自适应与前缀绑定配置。
 - [x] 基于快照复跑直连优化构建，核对产物摘要、普通和构建期依赖图。在生成的候选二进制上运行验收。
 
 ## 过程与取舍
@@ -65,7 +66,7 @@ JG-0018 候选在普通 CLI 上使用 OpenAI 官方 `gpt-6.2-sol` 完成 `semver
 Rust 1.89 锁定构建上各通过 77 个测试。公开任务的 DeepSeek 单 Run 同构建复验耗尽预算。
 Anthropic 官方端点仍待实跑。 [任务与证据](../JG-0018-openai-source-context/README.md#验证与结果)
 
-### 当前直连候选
+### JG-0019 直连候选
 
 2026-12-01 在包含 JG-0018 与 JG-0019 的工作树上使用 Rust 1.89。macOS arm64 和 Linux aarch64
 各从两个独立目录离线锁定构建。各平台两份优化二进制的 SHA-256 一致，构建及普通依赖图一致，
@@ -75,7 +76,7 @@ Anthropic 官方端点仍待实跑。 [任务与证据](../JG-0018-openai-source
 用该 macOS 优化产物，OpenAI `gpt-6.2-sol` 在 7 次请求、28,095 token 内完成
 `semver 1.0.28` 跨文件任务，独立行为和文档检查通过。DeepSeek Flash 思考模式在第一份
 产物写入后中断，用第二份产物恢复，实际写入一次、对账一次，独立验收通过。
-Anthropic 原生服务的官方测试仍待账户凭据。 [当前候选回执](evidence/current-direct-candidate.json) ·
+Anthropic 原生服务的官方测试仍待账户凭据。 [JG-0019 候选回执](evidence/current-direct-candidate.json) ·
 [Flash 思考模式任务](../JG-0019-focused-source-budget/README.md)
 
 ### 限流恢复候选
@@ -88,3 +89,35 @@ JG-0020 通过回环 HTTP 验证 Responses 429 与 Messages 503 的重试等待�
 `percent-encoding 2.3.2`，四项任务验收和独立保留测试、Rustdoc、Rust 1.51 编译通过。
 DeepSeek Flash 思考模式的实跑签名恢复也在两份可复现构建之间通过。
 [限流和真实候选回执](../JG-0020-http-retry-after/evidence/verification.json)
+
+同一候选在官方 DeepSeek Messages 思考模式与 OpenAI Responses 之间双向换服务恢复，各复跑两次。
+每次都在原 Task 中先对账再请求目标模型，文件只写入一次，最终验收和仓库外行为检查通过。
+[双向恢复记录](../JG-0021-cross-provider-write-recovery/README.md)
+
+JG-0022 修复首轮基线扫描或凭据初始化失败后的续跑。新源码在 macOS 和 Linux 各通过
+84 个锁定测试、20 个 Fake 用例和 11 个回环用例。macOS 开发构建也用官方 OpenAI
+在同一 Task 上从缺失凭据恢复，完成复现、编辑及独立验收。[启动恢复回执](../JG-0022-resume-before-first-run/README.md)
+
+### 启动恢复发布候选
+
+包含 JG-0022 的源码快照在 macOS ARM64 和 Linux ARM64 上分别用 Rust 1.89 完成两次
+独立锁定离线优化构建。两端的 46 个构建输入逐文件摘要一致，各平台两份产物及依赖图摘要
+一致。每端同源码通过 84 个 Rust 测试，优化产物各通过 20 个 Fake 和 11 个协议回环。
+Linux 在 ARM64 Debian 容器内实测。
+
+同一 macOS 候选上，OpenAI `gpt-6.2-sol` Responses、DeepSeek V4 Pro Responses 和
+DeepSeek Flash Messages 思考模式各通过三项官方 API 固定任务，共 9 项，覆盖单文件修复、
+先复现行为失败再修复以及跨文件修改。
+OpenAI 在 `semver 1.0.28` 上完成两文件修改，7 次请求使用 25,843 token。
+两个 CLI 验收项均绑定最终快照，仓库外的行为与文档检查通过。
+
+启动恢复用 DeepSeek Flash 演练。第一份构建在缺少凭据时写入任务设置，第二份构建补齐凭据后
+仅执行 `resume`，沿用原模型、思考模式、Profile 和预算完成跨文件任务。写后恢复分别从旧候选的
+DeepSeek Messages 切到新候选的 OpenAI Responses，以及在新候选的两份构建之间从 OpenAI 切到
+DeepSeek。两案均先对账再发请求，各写一次并通过独立验收。
+
+本地候选产物保存于仓库的 `target/release-candidate-530c0a53f3c0/`。2026-12-01 决定暂缓
+原生 Anthropic 官方验收，并提交当前代码与已完成的 OpenAI、DeepSeek 验收记录。
+[候选回执](evidence/startup-resume-candidate/verification.json) ·
+[公开 Rust 项目补丁](evidence/startup-resume-candidate/semver.diff) ·
+[启动恢复补丁](evidence/startup-resume-candidate/startup-recovery.diff)

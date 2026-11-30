@@ -1,0 +1,105 @@
+{
+  "recorded_on": "2026-12-01",
+  "candidate": {
+    "target": "aarch64-apple-darwin",
+    "source_manifest_sha256": "a1a7cd03d6db001856357fded2e508a1f2c34c45a05a97b40ce16187f279d6c6",
+    "cargo_lock_sha256": "be8a6131ca26d3cbfe49fcd805584b2c062340afb796ed969062816e56ef6e05",
+    "binary_sha256": "bc5f6ef2dfe3c0f29e57f2b8524eef308fb2cab2a0915cf54c70223b1bb4855a",
+    "compiler": "rustc 1.89.0 (29483883e 2025-08-04)"
+  },
+  "source_head": "6e8bba88cb21cf87f9d8fa881d5377cc7938ca38",
+  "offline_fixtures": {
+    "responses": 3,
+    "messages_signed_prefix": 8
+  },
+  "runner_preflight": {
+    "argument_validation_cases": 3,
+    "resume_binding_cases": 4,
+    "selected_key_only_per_subprocess": true
+  },
+  "recoveries": {
+    "deepseek-to-openai": {
+      "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+      "task_id": "547568ab-1917-4a5b-8a59-bab0baf09e99",
+      "interrupted_run": "c7f930bf-bd5a-4f9b-b0c7-15073835e407",
+      "finished_run": "186f7d02-b495-4445-9924-8e80cf46524e",
+      "original_model": "deepseek-flash",
+      "resumed_model": "gpt-6.2-sol",
+      "execution_id": "ff81ffc7-b59f-4edc-a26e-8914dcb85873",
+      "call_id": "call_00_GqQ3JOWCXK4Uu329d7Jk3560",
+      "writes_started": 1,
+      "reconciliations": 1,
+      "outcome": "completed",
+      "external_pass": true,
+      "reconciled_seq": 29,
+      "first_resumed_model_seq": 30,
+      "verification_fingerprint": "15d4ef92d8e8d3e4628857d941770dff0763b565046a6adf1d1456d9e12528e6",
+      "workspace_diff": {
+        "bytes": 175,
+        "id": "5d3899bc1460c351d0a5f0ee4b543dd8a3b2e58e71f1d944bfecd1a7e9dce098",
+        "truncated": false
+      },
+      "original_private_replay_turns": 4,
+      "resumed_private_replay_turns": 0,
+      "original_client": "jiguang-messages-v1",
+      "resumed_client": "jiguang-responses-v1",
+      "original_provider": "deepseek",
+      "resumed_provider": "openai",
+      "original_profile": "deepseek-flash-messages-v5",
+      "resumed_profile": "baseline-v1",
+      "interrupted_tool": "edit_file",
+      "original_thinking": "enabled",
+      "resumed_thinking": null,
+      "resumed_from": "c7f930bf-bd5a-4f9b-b0c7-15073835e407",
+      "resumed_steps": 3,
+      "resumed_known_tokens": 7352,
+      "resumed_tools": [
+        "verify",
+        "read_file"
+      ],
+      "private_replays_verified_locally": 4
+    },
+    "openai-to-deepseek": {
+      "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+      "task_id": "b5122695-b255-4ddc-ac80-2e9e3a7cf1fe",
+      "interrupted_run": "edcd281e-a51c-42bf-a6f7-711b0803e0c5",
+      "finished_run": "3f54daa8-255b-4daf-a5ec-47e145d23328",
+      "original_model": "gpt-6.2-sol",
+      "resumed_model": "deepseek-flash",
+      "execution_id": "a958fc4c-c708-4295-9aa7-85a8d876ec1c",
+      "call_id": "call_6f1e4cdddda64510aec2fab411db529c",
+      "writes_started": 1,
+      "reconciliations": 1,
+      "outcome": "completed",
+      "external_pass": true,
+      "reconciled_seq": 18,
+      "first_resumed_model_seq": 19,
+      "verification_fingerprint": "15d4ef92d8e8d3e4628857d941770dff0763b565046a6adf1d1456d9e12528e6",
+      "workspace_diff": {
+        "bytes": 175,
+        "id": "5d3899bc1460c351d0a5f0ee4b543dd8a3b2e58e71f1d944bfecd1a7e9dce098",
+        "truncated": false
+      },
+      "original_private_replay_turns": 0,
+      "resumed_private_replay_turns": 1,
+      "original_client": "jiguang-responses-v1",
+      "resumed_client": "jiguang-messages-v1",
+      "original_provider": "openai",
+      "resumed_provider": "deepseek",
+      "original_profile": "openai-responses-v1",
+      "resumed_profile": "deepseek-flash-messages-v1",
+      "interrupted_tool": "edit_file",
+      "original_thinking": null,
+      "resumed_thinking": "enabled",
+      "resumed_from": "edcd281e-a51c-42bf-a6f7-711b0803e0c5",
+      "resumed_steps": 2,
+      "resumed_known_tokens": 5162,
+      "resumed_tools": [
+        "read_file",
+        "verify"
+      ],
+      "private_replays_verified_locally": 1
+    }
+  },
+  "independent_git_diff_sha256": "50d6c8b38ae1022e2ceb98dc9adcca399cc4dfd3bf5b42d56ec54d1771430d20"
+}

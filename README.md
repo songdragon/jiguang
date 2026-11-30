@@ -37,6 +37,7 @@ target/debug/jiguang resume --input "空配置应使用默认值"
 - `jiguang revise [TASK]` 可更新 `--goal`、`--constraint` 或验收。修订时传入 `--verify`、`--accept` 会替换检查集。下一次 `resume` 使用新任务版本，同 ID 的旧检查也须重跑。旧 Run 可通过事件查询。
 - `--allow-command` 授权验收之外的一条精确 argv。模型请求其他命令时，运行暂停并给出待授权 argv。可通过 `resume --allow-command` 授权该次运行，或用 `resume --input` 提供替代路径。
 - Ctrl-C 或 SIGTERM 取消当前运行。恢复会先对账已记账的文件写入。对于结果无法确认的中断操作，检查工作区和进程状态后可用 `resume --acknowledge-uncertain` 继续。
+- 如果首次扫描工作区时被取消、超时，或启动时缺少模型凭据，原任务会保留初始模型、Profile 和预算。处理阻碍后用 `resume` 继续，可通过 `--timeout` 等选项调整预算。`status --json` 的 `initial_run_settings` 可查看首轮启动配置。
 - `--max-steps`、`--max-tools`、`--max-tokens`、`--timeout`、`--request-timeout`、`--max-input-bytes` 和 `--max-output-tokens` 控制单次运行。请求前预留输入估算和输出上限，回执后按实际用量结算。缺失用量时保留预留，服务回执越界时记录差额并结束本 Run。
 - 模型服务返回 429 或 503 且带有效 `Retry-After` 时，吉光按服务提示和本地退避中较长的时间等待。运行预算容不下再次请求时结束当前 Run，已完成的工作可通过 `resume` 续跑。
 

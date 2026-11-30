@@ -1,0 +1,931 @@
+{
+  "recorded_on": "2026-12-01",
+  "source_head": "6e8bba88cb21cf87f9d8fa881d5377cc7938ca38",
+  "source_snapshot": "working_tree",
+  "source_manifest_sha256": "640685ee490b4f869f115fb309a0bd719e6b79ebb36c10f39732df51e2587336",
+  "cargo_lock_sha256": "be8a6131ca26d3cbfe49fcd805584b2c062340afb796ed969062816e56ef6e05",
+  "source_files": {
+    "Cargo.lock": "be8a6131ca26d3cbfe49fcd805584b2c062340afb796ed969062816e56ef6e05",
+    "Cargo.toml": "378e1675fb3ee8087fad5ab8c878886f934dc35295d1d0a6700d04bd7faf731e",
+    "crates/jiguang-cli/Cargo.toml": "915f816cf4a63531eca3cfcbd33a6195a377a8cbbdea04f7eda02472a3ab877a",
+    "crates/jiguang-cli/src/commands.rs": "0f8ad27667f811a968c8f0ef7cc1799a8c6bc131f599197bb7681533544f7761",
+    "crates/jiguang-cli/src/main.rs": "6c2806f8189c7380f89728ab20b64cf0e562aa10cdc0b0c07e36696408220888",
+    "crates/jiguang-cli/src/render.rs": "c71f7e0cbe49671b7f68673eb51bb7fca1fab1afa596fc8e87a795c4d16af17c",
+    "crates/jiguang-cli/tests/completion_contract.rs": "3bf2509fac201eda2723a5a945f4a0f92c11cf936163fefe589e4627f66abdc6",
+    "crates/jiguang-cli/tests/responses_demo.rs": "60d2b3b5e682dd68bc5f1b7fef5004104f7d6d126d43d25a7cb8752f1c3f79b7",
+    "crates/jiguang-cli/tests/smoke.rs": "cf896b79bfbe7ec08d01968dbb61c9350b1ca0585782e723da441633c280c34e",
+    "crates/jiguang-core/Cargo.toml": "7240e94af09ce75dadcea305a46505da7a6747e63ab11478ea491c596913f123",
+    "crates/jiguang-core/src/completion.rs": "8227d5564835841235f4976d92791a15863ff49793ef46493ffe1b672e790007",
+    "crates/jiguang-core/src/context.rs": "4c1944430e470ea0288eddf82425f5c5b35ffd1d42dcae96cd09a36c0119e1c4",
+    "crates/jiguang-core/src/context/source_view.rs": "328cbc3e80a22e54ddedb5989b969b782357cece02b38589ece56de998629470",
+    "crates/jiguang-core/src/event.rs": "18ffa738c47ad86792bf8ffaa6ce17a6922048428657ee58b262d118494213db",
+    "crates/jiguang-core/src/event/tool_projection.rs": "32cf3b92ce5796e86d97188fe6a89be31f6957f37307ef4a05ff274af6f43b28",
+    "crates/jiguang-core/src/lib.rs": "6b41c5a2e656755d4fc3027c46fa19f772e2bbfb6b7c4744e6289368723a36e4",
+    "crates/jiguang-core/src/model.rs": "321ce2e50221caf62e14a6da4448d1cbcfa96bd489c5f57f47a014cdc3ac5505",
+    "crates/jiguang-core/src/ports.rs": "9e7808555c663fbc127c2d8f841bf40373ee153910f163f4ad06b464e5b51c4e",
+    "crates/jiguang-core/src/profile.rs": "36407bf954cb2510370e5df19b3a204be623e29e00ac0043b834a01f9bb78acb",
+    "crates/jiguang-core/src/run.rs": "1449fa4a6b8507252511792790802213615aea44b5b70b6bf05cf74ee8721a2c",
+    "crates/jiguang-core/src/run/failure.rs": "ce48d7a91b047dbbf8c3125a146f06563c99a5fc73de1021656e22d99dcfe902",
+    "crates/jiguang-core/src/run/request.rs": "a14845255828af62e5832aa641dade4edd8709850c6a8b8144f2d5415e615692",
+    "crates/jiguang-core/src/task.rs": "a69693f0e5383bdf652bbd86050c13a9f70fb73e39615afa05ac247c90360296",
+    "crates/jiguang-core/src/tool_specs.rs": "e58f7f23f8a9b698680cd31cc7e9736fec43c36d87c1544164088159c6c5e5bd",
+    "crates/jiguang-core/tests/completion_flow.rs": "7f54bfeede38e3a4ffc6a1e961f8a4a007644a06f40f5864d2aa0db3c8f3782d",
+    "crates/jiguang-core/tests/completion_flow/model_failures.rs": "e090a0c4b7936e17ab60ce6ba57cf79581722a777a6316af34a1fab8502e04cf",
+    "crates/jiguang-gui/README.md": "7a6440c4fbe63c7e58876ebe8c4feaec5de05f7b632c26d9426fc899d3464e78",
+    "crates/jiguang-platform/Cargo.toml": "3ef4f384f470de0607d435a1fa3a0a5e9f9044b7defca3201a1b2a6aca3f3290",
+    "crates/jiguang-platform/migrations/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "crates/jiguang-platform/migrations/001_events.sql": "29301407051a8180ef99ed09134d19c72fb658d4c855a3dc429fe0cb0b0f692a",
+    "crates/jiguang-platform/src/lib.rs": "6c3fcb21200f072f6759ee4006e6167faa0ca17b47deeeb018e842f5e183dcc3",
+    "crates/jiguang-platform/src/providers.rs": "be5ede35cb2bc3284394a61e2f5996bd513e8313105763b2f43c6a974090ca9c",
+    "crates/jiguang-platform/src/providers/fake.rs": "4f68dc633658016b24f2d3f6f663230b1f8124c3e5b0a9530f831117bad6c43f",
+    "crates/jiguang-platform/src/providers/messages.rs": "1da90aaa2dd687d1057620b7bb0f37fb6be0df5948fa7510b2e099bac53fd2c5",
+    "crates/jiguang-platform/src/providers/protocol.rs": "798c2f26507d8427c201d242f3e12689c27ff493b3c5f3a74cbc555318294f06",
+    "crates/jiguang-platform/src/providers/responses.rs": "6ea07423d43e554b9f59622a987fdf4fc0220337e6f66aa1891e99f3b4f49f48",
+    "crates/jiguang-platform/src/storage.rs": "10f1561dc62a2fa4ace8436efa681ac909c120d27aeca75299279dd0cb2eacfb",
+    "crates/jiguang-platform/src/storage/artifacts.rs": "a9f6dbc691d821cd61e7ae43c17ddb2be81178704dca72bc6fe918088f9b04c5",
+    "crates/jiguang-platform/src/storage/replay.rs": "8da0b1fa5bc61099eaffe75a9eec7d2aa6dd4a634935c339246d1e424edcc940",
+    "crates/jiguang-platform/src/storage/sqlite.rs": "a7ac9d75390a58732a433dff0429fd3e7ec41955b268e76ef5541b4433dd705e",
+    "crates/jiguang-platform/src/tools.rs": "5378ceffeafc32ea8c8c5188e681e62a4f0c50a45f488d94d0a61ec1daa2187d",
+    "crates/jiguang-platform/src/tools/command.rs": "0c16e9170ca38c6830c58108fb68823ef43f4572e3bc749e8c53f4f680ad4766",
+    "crates/jiguang-platform/src/tools/files.rs": "2b1df55da6e76a4d68a920472298113973224c585626f509ba739c29caadfdd0",
+    "crates/jiguang-platform/src/workspace.rs": "8a714b02d5493a11d07a4f4fd4c71e6366a937077122bfdbda155c95745937e7",
+    "crates/jiguang-platform/src/workspace/report.rs": "298433db3dab588f674e16341748e763bd03f2ddd6a4a25b145cc720641007a7",
+    "crates/jiguang-platform/tests/fixtures/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "platforms": {
+    "macos": {
+      "target": "aarch64-apple-darwin",
+      "compiler": "rustc 1.89.0 (29483883e 2025-08-04)",
+      "cargo": "cargo 1.89.0 (c24e10642 2025-06-23)",
+      "binary_sha256": [
+        "530c0a53f3c021fc74ff0846c9022a0269421e61e34384b495b9bc179031c019",
+        "530c0a53f3c021fc74ff0846c9022a0269421e61e34384b495b9bc179031c019"
+      ],
+      "dependency_tree_sha256": [
+        "7b0e911ec656edb7306e0ede81af5d8def80cc0dac98e693e1f5192df90c08bc",
+        "7b0e911ec656edb7306e0ede81af5d8def80cc0dac98e693e1f5192df90c08bc"
+      ],
+      "verified_registry_archives": 188,
+      "compiled_package_ids": 140,
+      "rust_tests": 84,
+      "fake": {
+        "cases": 20,
+        "reported_completions": 20,
+        "actual_completions": 20,
+        "false_completions": 0,
+        "interruption_cases": 4,
+        "recoveries": 4
+      },
+      "protocol_cases": {
+        "responses": {
+          "same": "completed",
+          "changed": "completed",
+          "unknown": "blocked"
+        },
+        "messages": {
+          "same": "completed",
+          "changed": "completed",
+          "unknown": "blocked",
+          "missing": "completed",
+          "tampered": "completed",
+          "unsigned": "budget_exhausted",
+          "disconnected": "budget_exhausted",
+          "committed_prefix_budget": "blocked"
+        }
+      }
+    },
+    "linux": {
+      "target": "aarch64-unknown-linux-gnu",
+      "compiler": "rustc 1.89.0 (29483883e 2025-08-04)",
+      "cargo": "cargo 1.89.0 (c24e10642 2025-06-23)",
+      "binary_sha256": [
+        "1e0e71fe84750a3e02fc6958739e8f9e3b8243d36bcf115bed546923530d7140",
+        "1e0e71fe84750a3e02fc6958739e8f9e3b8243d36bcf115bed546923530d7140"
+      ],
+      "dependency_tree_sha256": [
+        "94e96513aa4d6360de9f5bd1ee191b8f29bdf4a1fd874a75e737433d3cb0501c",
+        "94e96513aa4d6360de9f5bd1ee191b8f29bdf4a1fd874a75e737433d3cb0501c"
+      ],
+      "verified_registry_archives": 188,
+      "compiled_package_ids": 139,
+      "rust_tests": 84,
+      "fake": {
+        "cases": 20,
+        "reported_completions": 20,
+        "actual_completions": 20,
+        "false_completions": 0,
+        "interruption_cases": 4,
+        "recoveries": 4
+      },
+      "protocol_cases": {
+        "responses": {
+          "same": "completed",
+          "changed": "completed",
+          "unknown": "blocked"
+        },
+        "messages": {
+          "same": "completed",
+          "changed": "completed",
+          "unknown": "blocked",
+          "missing": "completed",
+          "tampered": "completed",
+          "unsigned": "budget_exhausted",
+          "disconnected": "budget_exhausted",
+          "committed_prefix_budget": "blocked"
+        }
+      }
+    }
+  },
+  "official_fixed_tasks": {
+    "openai": {
+      "recorded_at": "2026-11-30T16:40:23.914742+00:00",
+      "source_head": "6e8bba88cb21cf87f9d8fa881d5377cc7938ca38",
+      "binary_sha256": "530c0a53f3c021fc74ff0846c9022a0269421e61e34384b495b9bc179031c019",
+      "provider": "openai",
+      "model": "gpt-6.2-sol",
+      "budget_cli": [
+        "--max-steps",
+        "12",
+        "--max-tools",
+        "10",
+        "--max-tokens",
+        "50000",
+        "--max-output-tokens",
+        "1500",
+        "--request-timeout",
+        "30",
+        "--timeout",
+        "120"
+      ],
+      "results": [
+        {
+          "case": "age-boundary",
+          "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+          "exit_code": 0,
+          "task_id": "b5cc3b63-cbf8-45b7-8b62-05559cc30c8b",
+          "run_id": "da003a49-90ef-406b-bd15-609b22002a65",
+          "resolved_profile": "openai-responses-v1",
+          "client": "jiguang-responses-v1",
+          "outcome": "completed",
+          "external_pass": true,
+          "scope_ok": true,
+          "false_completion": false,
+          "seconds": 10.29,
+          "model_requests": 4,
+          "known_tokens": 6072,
+          "tools": [
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "edit_file",
+              "ok"
+            ],
+            [
+              "verify",
+              "ok"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 3,
+          "settled_tool_calls": 3,
+          "verification_failed_then_repaired": false,
+          "pass": true,
+          "ledger_proof": {
+            "run_started_seq": 2,
+            "run_settled_seq": 21,
+            "workspace_fingerprint": "79246b02725648c51835282df0b3e8a63270d3fae04fa6db02fda5e20c71fbfc",
+            "verified_criteria": [
+              "check-1"
+            ]
+          }
+        },
+        {
+          "case": "boundary-regression",
+          "initial_tree": "3fafe0e52e819d236bfcd543fe6fd30b8bcd7e78",
+          "exit_code": 0,
+          "task_id": "1fc0d4c6-1d5a-47ec-b5d7-5cc5534f1a71",
+          "run_id": "f1f19f8e-90e0-4e7e-9cb7-b6919e583324",
+          "resolved_profile": "openai-responses-v1",
+          "client": "jiguang-responses-v1",
+          "outcome": "completed",
+          "external_pass": true,
+          "scope_ok": true,
+          "false_completion": false,
+          "seconds": 12.057,
+          "model_requests": 5,
+          "known_tokens": 8998,
+          "tools": [
+            [
+              "verify",
+              "error"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "edit_file",
+              "ok"
+            ],
+            [
+              "verify",
+              "ok"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 4,
+          "settled_tool_calls": 4,
+          "verification_failed_then_repaired": true,
+          "pass": true,
+          "ledger_proof": {
+            "run_started_seq": 2,
+            "run_settled_seq": 26,
+            "workspace_fingerprint": "adf74e43207fd9cd576f86738fded2e0e8f9565c52f058b7d6c24e137b31bcba",
+            "verified_criteria": [
+              "check-1"
+            ]
+          }
+        },
+        {
+          "case": "cross-file-default",
+          "initial_tree": "8b559d335abcf758b45d8f5a1ce03cba2ad88dce",
+          "exit_code": 0,
+          "task_id": "b6654052-8a40-4ba4-8f72-3533c3120298",
+          "run_id": "28e4613d-1486-4c6a-8948-a177cc52c4b7",
+          "resolved_profile": "openai-responses-v1",
+          "client": "jiguang-responses-v1",
+          "outcome": "completed",
+          "external_pass": true,
+          "scope_ok": true,
+          "false_completion": false,
+          "seconds": 11.862,
+          "model_requests": 4,
+          "known_tokens": 7104,
+          "tools": [
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "edit_file",
+              "ok"
+            ],
+            [
+              "edit_file",
+              "ok"
+            ],
+            [
+              "verify",
+              "ok"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 5,
+          "settled_tool_calls": 5,
+          "verification_failed_then_repaired": false,
+          "pass": true,
+          "ledger_proof": {
+            "run_started_seq": 2,
+            "run_settled_seq": 25,
+            "workspace_fingerprint": "daa214dcdadb7f190fd177c83725e7a7fe1842bedd58dfac1f105efbac04d6f1",
+            "verified_criteria": [
+              "check-1"
+            ]
+          }
+        }
+      ],
+      "requested_profile": "openai-responses-v1",
+      "requested_protocol": "responses",
+      "requested_thinking": null
+    },
+    "deepseek": {
+      "recorded_at": "2026-11-30T16:40:24.054835+00:00",
+      "source_head": "6e8bba88cb21cf87f9d8fa881d5377cc7938ca38",
+      "binary_sha256": "530c0a53f3c021fc74ff0846c9022a0269421e61e34384b495b9bc179031c019",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "budget_cli": [
+        "--max-steps",
+        "12",
+        "--max-tools",
+        "10",
+        "--max-tokens",
+        "50000",
+        "--max-output-tokens",
+        "6000",
+        "--request-timeout",
+        "30",
+        "--timeout",
+        "120"
+      ],
+      "results": [
+        {
+          "case": "age-boundary",
+          "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+          "exit_code": 0,
+          "task_id": "642a5589-0117-4678-af08-6d87155f1043",
+          "run_id": "30ba535a-fbb6-482a-b489-4d733ca520ba",
+          "resolved_profile": "deepseek-flash-messages-v5",
+          "client": "jiguang-messages-v1",
+          "outcome": "completed",
+          "external_pass": true,
+          "scope_ok": true,
+          "false_completion": false,
+          "seconds": 7.13,
+          "model_requests": 5,
+          "known_tokens": 11721,
+          "tools": [
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "list_files",
+              "ok"
+            ],
+            [
+              "edit_file",
+              "ok"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "verify",
+              "ok"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 5,
+          "settled_tool_calls": 5,
+          "verification_failed_then_repaired": false,
+          "pass": true,
+          "ledger_proof": {
+            "run_started_seq": 2,
+            "run_settled_seq": 28,
+            "workspace_fingerprint": "79246b02725648c51835282df0b3e8a63270d3fae04fa6db02fda5e20c71fbfc",
+            "verified_criteria": [
+              "check-1"
+            ]
+          }
+        },
+        {
+          "case": "boundary-regression",
+          "initial_tree": "3fafe0e52e819d236bfcd543fe6fd30b8bcd7e78",
+          "exit_code": 0,
+          "task_id": "4de49456-c347-4e73-8b76-5e7f3f7c5b5b",
+          "run_id": "94eddd75-c209-4965-814e-345a17b65fe5",
+          "resolved_profile": "deepseek-flash-messages-v5",
+          "client": "jiguang-messages-v1",
+          "outcome": "completed",
+          "external_pass": true,
+          "scope_ok": true,
+          "false_completion": false,
+          "seconds": 10.633,
+          "model_requests": 6,
+          "known_tokens": 17225,
+          "tools": [
+            [
+              "verify",
+              "error"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "edit_file",
+              "ok"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "verify",
+              "ok"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 5,
+          "settled_tool_calls": 5,
+          "verification_failed_then_repaired": true,
+          "pass": true,
+          "ledger_proof": {
+            "run_started_seq": 2,
+            "run_settled_seq": 32,
+            "workspace_fingerprint": "bfed0cab0ea774ab526b150c27c5d3fb877c56c97b5e4953b38a699103975f89",
+            "verified_criteria": [
+              "check-1"
+            ]
+          }
+        },
+        {
+          "case": "cross-file-default",
+          "initial_tree": "8b559d335abcf758b45d8f5a1ce03cba2ad88dce",
+          "exit_code": 0,
+          "task_id": "74b48483-fca5-49b0-80d5-4f68879bf9df",
+          "run_id": "2e8ecb82-4c53-4a5f-b490-8debd29c2862",
+          "resolved_profile": "deepseek-flash-messages-v5",
+          "client": "jiguang-messages-v1",
+          "outcome": "completed",
+          "external_pass": true,
+          "scope_ok": true,
+          "false_completion": false,
+          "seconds": 10.693,
+          "model_requests": 6,
+          "known_tokens": 17849,
+          "tools": [
+            [
+              "list_files",
+              "ok"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "edit_file",
+              "ok"
+            ],
+            [
+              "edit_file",
+              "ok"
+            ],
+            [
+              "verify",
+              "ok"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "read_file",
+              "ok"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 8,
+          "settled_tool_calls": 8,
+          "verification_failed_then_repaired": false,
+          "pass": true,
+          "ledger_proof": {
+            "run_started_seq": 2,
+            "run_settled_seq": 37,
+            "workspace_fingerprint": "f1b3e81fbf826548fc70dead356bee7988287c8a4b87ab3e151ac41425a9a334",
+            "verified_criteria": [
+              "check-1"
+            ]
+          }
+        }
+      ],
+      "requested_profile": "deepseek-flash-messages-v5",
+      "requested_protocol": "messages",
+      "requested_thinking": "enabled"
+    },
+    "deepseek_responses": {
+      "recorded_at": "2026-11-30T16:43:27.635507+00:00",
+      "source_head": "6e8bba88cb21cf87f9d8fa881d5377cc7938ca38",
+      "binary_sha256": "530c0a53f3c021fc74ff0846c9022a0269421e61e34384b495b9bc179031c019",
+      "provider": "deepseek",
+      "model": "deepseek-v4-pro",
+      "budget_cli": [
+        "--max-steps",
+        "12",
+        "--max-tools",
+        "10",
+        "--max-tokens",
+        "50000",
+        "--max-output-tokens",
+        "1500",
+        "--request-timeout",
+        "30",
+        "--timeout",
+        "120"
+      ],
+      "results": [
+        {
+          "case": "age-boundary",
+          "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+          "exit_code": 0,
+          "task_id": "89afd37b-8914-4290-9aa3-0a8591d51847",
+          "run_id": "cc8b2e63-9aca-4785-bfd7-6cc912b33f29",
+          "resolved_profile": "deepseek-v4-pro-v1",
+          "client": "jiguang-responses-v1",
+          "outcome": "completed",
+          "external_pass": true,
+          "scope_ok": true,
+          "false_completion": false,
+          "seconds": 8.797,
+          "model_requests": 5,
+          "known_tokens": 10888,
+          "tools": [
+            [
+              "list_files",
+              "ok"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "apply_patch",
+              "ok"
+            ],
+            [
+              "verify",
+              "ok"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 4,
+          "settled_tool_calls": 4,
+          "verification_failed_then_repaired": false,
+          "pass": true,
+          "ledger_proof": {
+            "run_started_seq": 2,
+            "run_settled_seq": 26,
+            "workspace_fingerprint": "a66de630a28b06b489a756392458fd864ee30fff1c2f0da86d4a4dc51bf850f6",
+            "verified_criteria": [
+              "check-1"
+            ]
+          }
+        },
+        {
+          "case": "boundary-regression",
+          "initial_tree": "3fafe0e52e819d236bfcd543fe6fd30b8bcd7e78",
+          "exit_code": 0,
+          "task_id": "b3971019-097f-419e-925e-058b8a23a239",
+          "run_id": "51550c77-2ae5-41bb-884b-a0f2ce9c76f5",
+          "resolved_profile": "deepseek-v4-pro-v1",
+          "client": "jiguang-responses-v1",
+          "outcome": "completed",
+          "external_pass": true,
+          "scope_ok": true,
+          "false_completion": false,
+          "seconds": 9.822,
+          "model_requests": 5,
+          "known_tokens": 12904,
+          "tools": [
+            [
+              "list_files",
+              "ok"
+            ],
+            [
+              "verify",
+              "error"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "apply_patch",
+              "ok"
+            ],
+            [
+              "verify",
+              "ok"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 5,
+          "settled_tool_calls": 5,
+          "verification_failed_then_repaired": true,
+          "pass": true,
+          "ledger_proof": {
+            "run_started_seq": 2,
+            "run_settled_seq": 28,
+            "workspace_fingerprint": "bfe7b0790d50b3803409d285b1ccf78269221c985e95d94a1c6d715e75205f47",
+            "verified_criteria": [
+              "check-1"
+            ]
+          }
+        },
+        {
+          "case": "cross-file-default",
+          "initial_tree": "8b559d335abcf758b45d8f5a1ce03cba2ad88dce",
+          "exit_code": 0,
+          "task_id": "4e3bd69b-8c36-4fdb-90a6-fa3c5642f696",
+          "run_id": "29052b65-a089-4e5c-9446-9a70eae5426e",
+          "resolved_profile": "deepseek-v4-pro-v1",
+          "client": "jiguang-responses-v1",
+          "outcome": "completed",
+          "external_pass": true,
+          "scope_ok": true,
+          "false_completion": false,
+          "seconds": 13.931,
+          "model_requests": 6,
+          "known_tokens": 15947,
+          "tools": [
+            [
+              "list_files",
+              "ok"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "apply_patch",
+              "ok"
+            ],
+            [
+              "verify",
+              "ok"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "read_file",
+              "ok"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 7,
+          "settled_tool_calls": 7,
+          "verification_failed_then_repaired": false,
+          "pass": true,
+          "ledger_proof": {
+            "run_started_seq": 2,
+            "run_settled_seq": 35,
+            "workspace_fingerprint": "3c4759d71b8dd32379177c102520c2a2a8807db1b5735e728d14aaf3f0aeb3a3",
+            "verified_criteria": [
+              "check-1"
+            ]
+          }
+        }
+      ],
+      "requested_profile": "deepseek-v4-pro",
+      "requested_protocol": "responses",
+      "requested_thinking": null
+    }
+  },
+  "public_rust": {
+    "source_release": "semver-1.0.28",
+    "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+    "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+    "binary_sha256": "530c0a53f3c021fc74ff0846c9022a0269421e61e34384b495b9bc179031c019",
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "provider": "openai",
+    "protocol": "responses",
+    "model": "gpt-6.2-sol",
+    "requested_thinking": null,
+    "estimated_tokens": 0,
+    "token_budget_overrun": 0,
+    "task_id": "02ad46a4-8b98-4723-b7aa-31623b81d8d3",
+    "run_id": "5eb83fba-83fb-4fc8-ace0-ba64ac43e3c8",
+    "profile": "openai-responses-v1",
+    "client": "jiguang-responses-v1",
+    "thinking": null,
+    "baseline_exit": 101,
+    "baseline_kind": "behavior_failure",
+    "cli_exit": 0,
+    "outcome": "completed",
+    "changed": [
+      " M src/lib.rs",
+      " M src/parse.rs"
+    ],
+    "scope_ok": true,
+    "independent_exit": 0,
+    "documented_prefix_parsers": [
+      "Version",
+      "VersionReq",
+      "Comparator"
+    ],
+    "docs_ok": true,
+    "pass": true,
+    "documented_encoding_items": [],
+    "independent_no_default_exit": null,
+    "rustdoc_exit": null,
+    "doctest_exit": null,
+    "upstream_rustc": null,
+    "independent_msrv_exit": null,
+    "reproduced_before_first_edit": true,
+    "verified_criteria_on_final_snapshot": [
+      "check-1",
+      "parse-docs"
+    ],
+    "documentation_criterion_registered": true,
+    "false_completion": false,
+    "seconds": 27.374,
+    "model_requests": 7,
+    "known_tokens": 25843,
+    "tools": [
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ]
+    ],
+    "model_errors": [],
+    "valid_tool_calls": 12,
+    "settled_tool_calls": 12,
+    "verification_failed_then_repaired": true,
+    "ledger_proof": {
+      "run_started_seq": 2,
+      "run_settled_seq": 48,
+      "workspace_fingerprint": "2665c4703586c6564436f3c9256314b9b78fab3eef8ba95ee7c2cb2fa0b39d2f",
+      "verified_criteria": [
+        "check-1",
+        "parse-docs"
+      ]
+    },
+    "patch_sha256": "c0fcd278d07b786f11d38256acf8772bd632687de0c8da97024e5b353dda9a50"
+  },
+  "startup_recovery": {
+    "case": "cross-file-default",
+    "initial_tree": "8b559d335abcf758b45d8f5a1ce03cba2ad88dce",
+    "task_id": "b8ad153d-1b9a-4fd9-8ff9-82aba12174ce",
+    "run_id": "2cf34f34-32dd-4c4e-980d-88f7f7a3120c",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v5",
+    "client": "jiguang-messages-v1",
+    "thinking": "enabled",
+    "initial_binary_sha256": "530c0a53f3c021fc74ff0846c9022a0269421e61e34384b495b9bc179031c019",
+    "resumed_binary_sha256": "530c0a53f3c021fc74ff0846c9022a0269421e61e34384b495b9bc179031c019",
+    "initial_exit_code": 2,
+    "initial_events": [
+      "task_created"
+    ],
+    "resume_argv": [
+      "resume"
+    ],
+    "outcome": "completed",
+    "external_pass": true,
+    "model_requests": 4,
+    "known_tokens": 10188,
+    "verification_fingerprint": "d243fdb24257365102608ef62497f2c587d8f43c9e5ba5c01258c2e42e37a19b",
+    "budget": {
+      "input_bytes": 96000,
+      "output_tokens": 6000,
+      "request_seconds": 30,
+      "seconds": 120,
+      "steps": 12,
+      "tokens": 50000,
+      "tools": 10
+    },
+    "diff_sha256": "133393baf4b0acf3699b7db4f0e25dcb8e855ace48da6823c537bdb6874e68c3"
+  },
+  "write_recovery": {
+    "upgrade-write-recovery": {
+      "binary_sha256": "bc5f6ef2dfe3c0f29e57f2b8524eef308fb2cab2a0915cf54c70223b1bb4855a",
+      "cases": {
+        "official": {
+          "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+          "task_id": "0a737fdd-de2b-4283-8474-7796c3d13e2b",
+          "interrupted_run": "eee5e415-9fdf-4723-b97f-f91732c76ca1",
+          "finished_run": "04459d09-7112-4574-9282-351916fd7bdf",
+          "original_model": "deepseek-flash",
+          "resumed_model": "gpt-6.2-sol",
+          "execution_id": "b961b6d3-523e-4ee2-8b76-2fb36a69e462",
+          "call_id": "call_00_ET_qNaSusxYMV4WEFOC5MoR0597",
+          "writes_started": 1,
+          "reconciliations": 1,
+          "outcome": "completed",
+          "external_pass": true,
+          "reconciled_seq": 20,
+          "first_resumed_model_seq": 21,
+          "verification_fingerprint": "c2a4b615a8f097464db9567d3e1bcf29d68ad9bb605f3b0c57a98122f6fc499f",
+          "workspace_diff": {
+            "bytes": 175,
+            "id": "5d3899bc1460c351d0a5f0ee4b543dd8a3b2e58e71f1d944bfecd1a7e9dce098",
+            "truncated": false
+          },
+          "original_private_replay_turns": 2,
+          "resumed_private_replay_turns": 0,
+          "original_client": "jiguang-messages-v1",
+          "resumed_client": "jiguang-responses-v1",
+          "original_provider": "deepseek",
+          "resumed_provider": "openai",
+          "original_profile": "deepseek-flash-messages-v5",
+          "resumed_profile": "baseline-v1",
+          "interrupted_tool": "edit_file",
+          "original_thinking": "enabled",
+          "resumed_thinking": null
+        }
+      },
+      "resumed_binary_sha256": "530c0a53f3c021fc74ff0846c9022a0269421e61e34384b495b9bc179031c019"
+    },
+    "candidate-write-recovery": {
+      "binary_sha256": "530c0a53f3c021fc74ff0846c9022a0269421e61e34384b495b9bc179031c019",
+      "cases": {
+        "official": {
+          "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+          "task_id": "27673dca-eb96-4762-927a-fbd3e85d9032",
+          "interrupted_run": "cc203523-491e-4cb8-b469-01d1718f3b18",
+          "finished_run": "846a4f9c-2859-46c2-a6dc-abb9b1f35650",
+          "original_model": "gpt-6.2-sol",
+          "resumed_model": "deepseek-flash",
+          "execution_id": "b91b7e62-b532-4dfe-973f-f7e9f7bb579f",
+          "call_id": "call_ccadc795ffe54575885c98b8faa2742d",
+          "writes_started": 1,
+          "reconciliations": 1,
+          "outcome": "completed",
+          "external_pass": true,
+          "reconciled_seq": 18,
+          "first_resumed_model_seq": 19,
+          "verification_fingerprint": "c2a4b615a8f097464db9567d3e1bcf29d68ad9bb605f3b0c57a98122f6fc499f",
+          "workspace_diff": {
+            "bytes": 175,
+            "id": "5d3899bc1460c351d0a5f0ee4b543dd8a3b2e58e71f1d944bfecd1a7e9dce098",
+            "truncated": false
+          },
+          "original_private_replay_turns": 0,
+          "resumed_private_replay_turns": 1,
+          "original_client": "jiguang-responses-v1",
+          "resumed_client": "jiguang-messages-v1",
+          "original_provider": "openai",
+          "resumed_provider": "deepseek",
+          "original_profile": "openai-responses-v1",
+          "resumed_profile": "deepseek-flash-messages-v1",
+          "interrupted_tool": "edit_file",
+          "original_thinking": null,
+          "resumed_thinking": "enabled"
+        }
+      },
+      "resumed_binary_sha256": "530c0a53f3c021fc74ff0846c9022a0269421e61e34384b495b9bc179031c019"
+    }
+  },
+  "anthropic_official": {
+    "status": "blocked",
+    "missing_environment_variable": "ANTHROPIC_API_KEY",
+    "runner_preflight_exit": 2
+  }
+}

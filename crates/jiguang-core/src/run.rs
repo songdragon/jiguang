@@ -50,6 +50,14 @@ impl Default for Budget {
     }
 }
 
+/// Settings that are known before scanning a workspace or constructing a model client.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RunSettings {
+    pub model: ModelBinding,
+    pub profile: ProfileId,
+    pub budget: Budget,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Run {
     pub id: String,

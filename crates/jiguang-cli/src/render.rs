@@ -139,6 +139,10 @@ pub(crate) fn status(
     json: bool,
 ) -> Result<(), String> {
     let outcome = ledger.outcome(active);
+    let initial_run_settings = ledger
+        .initial_run_settings
+        .as_ref()
+        .filter(|_| ledger.run.is_none());
     let approval = if outcome == Some(jiguang_core::run::RunOutcome::NeedsInput) {
         ledger.pending_approval()
     } else {
@@ -157,7 +161,7 @@ pub(crate) fn status(
         });
         let record = serde_json::json!({
             "task": ledger.task, "seq": ledger.version, "workspace_locked": active, "run": ledger.run,
-            "outcome": outcome, "report": ledger.current_report(),
+            "outcome": outcome, "report": ledger.current_report(), "initial_run_settings": initial_run_settings,
             "pending_operation": ledger.pending,
             "pending_batch": ledger.pending_batch,
             "pending_observation": ledger.pending_observation,
@@ -185,6 +189,8 @@ pub(crate) fn status(
                 safe(&artifacts.path(diff).to_string_lossy())
             );
         }
+    } else if let Some(settings) = initial_run_settings {
+        println!("Model profile: {}", settings.profile.label());
     }
     if let Some(run_report) = ledger.current_report() {
         report(run_report, &artifacts);

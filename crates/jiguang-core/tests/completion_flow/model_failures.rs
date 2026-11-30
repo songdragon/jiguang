@@ -123,7 +123,7 @@ impl Harness {
             results: VecDeque::new(),
         };
         let mut store = MemoryStore::default();
-        let ledger = Ledger::create(&mut store, task()).unwrap();
+        let ledger = Ledger::create(&mut store, task(), None).unwrap();
         Self {
             run: fixture_run(tools.current_snapshot(), budget),
             store,

@@ -60,6 +60,19 @@ python3 evals/recover.py --official deepseek --protocol messages --model deepsee
 
 官方写后恢复可用 `--resume-binary /path/to/verified/jiguang` 在同一 Task 上切换 CLI 产物。`--binary` 用于初次写入，回执分别记录两个二进制摘要。可同时使用 `--resume-model` 和 `--resume-protocol` 复验模型和客户端更换。
 
+指定 `--resume-provider` 和 `--resume-model` 可将恢复请求发给另一家官方服务。
+初次写入和恢复进程各仅读取所选服务的 API key。需要为目标 Messages 连接选择思考模式时使用
+`--resume-thinking`。回执核对原 Run、对账与首个模型请求的顺序、最终快照和独立验收。
+
+```sh
+python3 evals/recover.py --official deepseek --protocol messages --model deepseek-flash \
+  --thinking enabled --profile deepseek-flash-messages-v5 \
+  --resume-provider openai --resume-model gpt-6.2-sol --out /tmp/jiguang-deepseek-to-openai
+python3 evals/recover.py --official openai --model gpt-6.2-sol --profile openai-responses-v1 \
+  --resume-provider deepseek --resume-model deepseek-flash --resume-protocol messages \
+  --resume-thinking enabled --out /tmp/jiguang-openai-to-deepseek
+```
+
 ### 固定版本的真实 Rust 项目
 
 `rust_project.py` 校验并解包公开的 `semver 1.0.28`，在临时 Git 工作区给真实模型一个涉及解析与公共文档的任务。模型通过配置的 Cargo 验收复现、修改和复验。仓库外的独立验收检查 wildcard、预发行匹配、非法前缀、两个源码文件的改动范围，以及三个公开解析方法各自具备前缀说明。 [上游发行包](https://docs.rs/crate/semver/1.0.28)

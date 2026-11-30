@@ -13,7 +13,7 @@ use jiguang_core::{
     model::{MessagesThinking, MessagesVendor, ModelAdapter, ModelBinding, ModelTurn},
     ports::{ToolCall, ToolExecutor, WorkControl, WorkStop},
     profile::ProfileId,
-    run::{Budget, Run, RunControl, RunOutcome, RunReport, run_task},
+    run::{Budget, Run, RunControl, RunOutcome, RunReport, RunSettings, run_task},
     task::{AcceptanceCriterion, Task},
 };
 use jiguang_platform::{
@@ -98,11 +98,14 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
             let profile_choice = model.profile;
             let model = model.binding(None)?;
             let profile = resolve_profile(profile_choice, &model, None)?;
-            let mut ledger = Ledger::create(&mut store, task)?;
-            let run = NewRun {
+            let settings = RunSettings {
                 model,
                 profile,
                 budget: budget.apply(Budget::default()),
+            };
+            let mut ledger = Ledger::create(&mut store, task, Some(settings.clone()))?;
+            let run = NewRun {
+                settings,
                 user_input: String::new(),
                 grants: Vec::new(),
                 acknowledge_uncertain: false,
@@ -122,12 +125,14 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
             let _lock = acquire(&workspace)?;
             let id = task_id(&store, task)?;
             let mut ledger = Ledger::replay(store.read(&id, 0)?)?;
-            let previous = ledger.run.as_ref();
+            let previous = ledger.resume_settings();
             let profile_choice = model.profile;
-            let model = model.binding(previous.map(|run| &run.model))?;
-            let profile = resolve_profile(profile_choice, &model, previous)?;
-            let budget = budget.apply(previous.map(|run| run.budget.clone()).unwrap_or_default());
-            let mut user_input = previous
+            let model = model.binding(previous.as_ref().map(|settings| &settings.model))?;
+            let profile = resolve_profile(profile_choice, &model, previous.as_ref())?;
+            let budget = budget.apply(previous.map(|settings| settings.budget).unwrap_or_default());
+            let mut user_input = ledger
+                .run
+                .as_ref()
                 .map(|run| run.user_input.clone())
                 .unwrap_or_default();
             if let Some(input) = input {
@@ -137,9 +142,11 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
                 user_input.push_str(&input);
             }
             let run = NewRun {
-                model,
-                profile,
-                budget,
+                settings: RunSettings {
+                    model,
+                    profile,
+                    budget,
+                },
                 user_input,
                 acknowledge_uncertain,
                 grants: allow_command.into_iter().map(|args| args.0).collect(),
@@ -388,7 +395,7 @@ impl BudgetOptions {
 fn resolve_profile(
     choice: Option<ProfileChoice>,
     binding: &ModelBinding,
-    previous: Option<&Run>,
+    previous: Option<&RunSettings>,
 ) -> Result<ProfileId, String> {
     let automatic = || match binding {
         ModelBinding::DeepSeek {
@@ -450,9 +457,7 @@ fn model_key(env_name: Option<&str>) -> Result<Option<String>, String> {
 }
 
 struct NewRun {
-    model: ModelBinding,
-    profile: ProfileId,
-    budget: Budget,
+    settings: RunSettings,
     user_input: String,
     grants: Vec<Vec<String>>,
     acknowledge_uncertain: bool,
@@ -466,9 +471,14 @@ async fn execute(
     demo_model: Option<ScriptedModel>,
     invocation: &WorkControl,
 ) -> Result<RunOutcome, String> {
+    let RunSettings {
+        model,
+        profile,
+        budget,
+    } = options.settings;
     let work = WorkControl {
         cancel: invocation.cancel.clone(),
-        deadline: Some(Instant::now() + Duration::from_secs(options.budget.seconds)),
+        deadline: Some(Instant::now() + Duration::from_secs(budget.seconds)),
     };
     let task_state = workspace.state.join(&ledger.task.id);
     let artifacts = ArtifactStore::open(task_state.join("artifacts"))?;
@@ -518,10 +528,10 @@ async fn execute(
         task_revision: task.revision,
         baseline,
         baseline_diff,
-        model: options.model,
-        profile: options.profile,
+        model,
+        profile,
         client: None,
-        budget: options.budget,
+        budget,
         user_input: options.user_input,
         granted_commands: options.grants.clone(),
         acknowledge_uncertain: options.acknowledge_uncertain,
@@ -692,6 +702,7 @@ async fn demo(
             }],
             allowed_commands: Vec::new(),
         },
+        None,
     )?;
     let demo_model = builtin.then(|| {
         let mut script = vec![
@@ -717,9 +728,11 @@ async fn demo(
         ScriptedModel::new(script)
     });
     let run = NewRun {
-        model: binding,
-        profile,
-        budget: budget.apply(Budget::default()),
+        settings: RunSettings {
+            model: binding,
+            profile,
+            budget: budget.apply(Budget::default()),
+        },
         user_input: String::new(),
         grants: Vec::new(),
         acknowledge_uncertain: false,

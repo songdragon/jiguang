@@ -233,10 +233,29 @@ class TaskFixture:
         interrupted_id = interrupted["pending_operation"]["execution_id"]
         assert [e["intent"]["execution_id"] for e in writes] == [interrupted_id]
         confirmations = [e for e in rows if e["kind"] == "tool_finished" and e["execution_id"] == interrupted_id]
+        proof = {}
         if outcome == "completed":
             assert len(confirmations) == 1 and confirmations[0]["reconciled"]
             assert final["pending_operation"] is None and final["pending_batch"] is None
-            assert self.external_pass() and final["report"]["verified_checks"]
+            resumed_id = final["run"]["id"]
+            first_request = next(e for e in rows if e["run_id"] == resumed_id and e["kind"] == "model_started")
+            assert confirmations[0]["seq"] < first_request["seq"]
+            checks = final["report"]["verified_checks"]
+            snapshot = final["report"]["workspace_snapshot"]
+            assert self.external_pass() and [check["criterion_id"] for check in checks] == ["behavior"]
+            assert checks[0]["evidence"]["before"] == checks[0]["evidence"]["after"] == snapshot
+            proof = {
+                "reconciled_seq": confirmations[0]["seq"],
+                "first_resumed_model_seq": first_request["seq"],
+                "verification_fingerprint": snapshot["fingerprint"],
+                "workspace_diff": final["report"]["workspace_diff"],
+                "original_private_replay_turns": sum(
+                    bool(e.get("assistant_replay")) for e in rows if e["run_id"] == interrupted["run"]["id"]
+                ),
+                "resumed_private_replay_turns": sum(
+                    bool(e.get("assistant_replay")) for e in rows if e["run_id"] == resumed_id
+                ),
+            }
         else:
             assert not confirmations and final["recovery_observation"]["status"] == "uncertain"
             assert final["report"]["steps"] == 0
@@ -246,7 +265,7 @@ class TaskFixture:
             "original_model": interrupted["run"]["model"]["model"], "resumed_model": final["run"]["model"]["model"],
             "execution_id": interrupted_id, "call_id": interrupted["pending_operation"]["replay"]["call"]["call_id"],
             "writes_started": len(writes), "reconciliations": len(confirmations), "outcome": outcome,
-            "external_pass": self.external_pass(),
+            "external_pass": self.external_pass(), **proof,
         }
 
 
@@ -433,28 +452,47 @@ def mock_committed_prefix_budget(binary, root):
                 "prior_settled_write_preserved": fixture.external_pass()}
 
 
-def official_case(binary, root, provider, model, protocol, thinking, profile, resume_model, resume_protocol,
-                  resume_binary=None):
-    fixture = TaskFixture(binary, root)
+def official_env(provider):
     env = {**local_env(), KEYS[provider]: os.environ[KEYS[provider]]}
     for key in ("http_proxy", "https_proxy", "all_proxy", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"):
         if key in os.environ:
             env[key] = os.environ[key]
-    original_binding = connection(provider, model, protocol=protocol, thinking=thinking)
-    if profile:
-        original_binding.extend(["--profile", profile])
-    interrupted = fixture.fault_after_write([*original_binding, *budget_for(thinking)], env)
-    final_protocol = resume_protocol or protocol or ("messages" if provider == "anthropic" else "responses")
-    keep_thinking = final_protocol == "messages" and resume_model in (None, model)
-    args = (connection(provider, resume_model or model, protocol=final_protocol,
-                       thinking=thinking if keep_thinking else None)
-            if resume_model or resume_protocol else [])
+    return env
+
+
+def official_resume_binding(args, provider):
+    if not any((args.resume_provider, args.resume_model, args.resume_protocol, args.resume_thinking)):
+        return []
+    same_provider = provider == args.official
+    model = args.resume_model or args.model
+    protocol = args.resume_protocol or (args.protocol if same_provider else None)
+    thinking = args.resume_thinking
+    if thinking is None and same_provider and model == args.model:
+        if protocol == "messages" or (protocol is None and provider == "anthropic"):
+            thinking = args.thinking
+    return connection(provider, model, protocol=protocol, thinking=thinking)
+
+
+def official_case(binary, root, args, resume_binary):
+    fixture = TaskFixture(binary, root)
+    original_binding = connection(args.official, args.model, protocol=args.protocol, thinking=args.thinking)
+    if args.profile:
+        original_binding.extend(["--profile", args.profile])
+    interrupted = fixture.fault_after_write(
+        [*original_binding, *budget_for(args.thinking)], official_env(args.official),
+    )
+    resume_provider = args.resume_provider or args.official
+    resume_binding = official_resume_binding(args, resume_provider)
     if resume_binary is not None:
         fixture.binary = str(resume_binary)
-    fixture.command("resumed", ["resume", *args], 0, env)
+    fixture.command("resumed", ["resume", *resume_binding], 0, official_env(resume_provider))
     final = fixture.status()
+    assert final["run"]["resumed_from"] == interrupted["run"]["id"]
+    assert interrupted["run"]["model"]["api_key_env"] == KEYS[args.official]
+    assert final["run"]["model"]["api_key_env"] == KEYS[resume_provider]
     return {**fixture.report(interrupted), "original_client": interrupted["run"]["client"],
             "resumed_client": final["run"]["client"],
+            "original_provider": args.official, "resumed_provider": resume_provider,
             "original_profile": interrupted["run"]["profile"], "resumed_profile": final["run"]["profile"],
             "interrupted_tool": interrupted["pending_operation"]["call"]["tool"],
             "original_thinking": interrupted["run"]["model"].get("thinking"),
@@ -476,15 +514,19 @@ def main():
     parser.add_argument("--protocol", choices=("responses", "messages"))
     parser.add_argument("--thinking", choices=THINKING_MODES)
     parser.add_argument("--profile")
+    parser.add_argument("--resume-provider", choices=KEYS, help="Use a selected official provider for recovery")
     parser.add_argument("--resume-model")
     parser.add_argument("--resume-protocol", choices=("responses", "messages"))
+    parser.add_argument("--resume-thinking", choices=THINKING_MODES)
     parser.add_argument("--resume-binary", type=Path, help="Use a different CLI artifact for official recovery")
     args = parser.parse_args()
     if args.official and (not args.model or not os.environ.get(KEYS[args.official])):
         parser.error("Select a model and set the official provider's API key")
-    if not args.official and (args.model or args.resume_model or args.protocol or args.resume_protocol
-                              or args.thinking or args.profile or args.resume_binary):
-        parser.error("Model, protocol, profile and alternate binary options require --official")
+    if not args.official and any((args.model, args.protocol, args.thinking, args.profile, args.resume_provider,
+                                 args.resume_model, args.resume_protocol, args.resume_thinking, args.resume_binary)):
+        parser.error("Model, protocol, profile and alternate recovery options require --official")
+    if args.resume_provider and (not args.resume_model or not os.environ.get(KEYS[args.resume_provider])):
+        parser.error("--resume-provider requires --resume-model and the selected provider's API key")
     if args.fixture_mode and args.fixture_protocol != "messages":
         parser.error("Signed fixtures require --fixture-protocol messages")
     binary, out = args.binary.resolve(strict=True), args.out.resolve()
@@ -494,9 +536,7 @@ def main():
         resume_binary = args.resume_binary.resolve(strict=True) if args.resume_binary else None
         if resume_binary:
             report["resumed_binary_sha256"] = hashlib.sha256(resume_binary.read_bytes()).hexdigest()
-        report["cases"]["official"] = official_case(binary, out / "official", args.official,
-                                                     args.model, args.protocol, args.thinking, args.profile, args.resume_model,
-                                                     args.resume_protocol, resume_binary)
+        report["cases"]["official"] = official_case(binary, out / "official", args, resume_binary)
     else:
         protocol = args.fixture_protocol or "responses"
         report["fixture_protocol"] = protocol

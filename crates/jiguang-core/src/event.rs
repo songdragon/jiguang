@@ -6,7 +6,7 @@ use crate::{
     completion::MissingCheck,
     model::{ModelError, ReplayRef, TokenReservation, Usage},
     ports::{PlannedTool, Snapshot, ToolExchange, ToolIntent, ToolResult, ToolStatus},
-    run::{Run, RunOutcome, RunReport},
+    run::{Run, RunOutcome, RunReport, RunSettings},
     task::Task,
 };
 
@@ -17,6 +17,8 @@ mod tool_projection;
 pub enum Event {
     TaskCreated {
         task: Task,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        initial_run_settings: Option<RunSettings>,
     },
     TaskRevised {
         task: Task,
@@ -134,6 +136,7 @@ pub trait EventStore {
 pub struct Ledger {
     pub task: Task,
     pub version: u64,
+    pub initial_run_settings: Option<RunSettings>,
     pub run: Option<Run>,
     pub report: Option<RunReport>,
     pub pending: Option<ToolIntent>,
@@ -153,14 +156,21 @@ pub struct Ledger {
 }
 
 impl Ledger {
-    pub fn create(store: &mut impl EventStore, task: Task) -> Result<Self, String> {
+    pub fn create(
+        store: &mut impl EventStore,
+        task: Task,
+        initial_run_settings: Option<RunSettings>,
+    ) -> Result<Self, String> {
         task.validate()?;
         let id = task.id.clone();
         Self::replay(vec![store.append(
             &id,
             0,
             None,
-            &Event::TaskCreated { task },
+            &Event::TaskCreated {
+                task,
+                initial_run_settings,
+            },
         )?])
     }
 
@@ -170,7 +180,11 @@ impl Ledger {
         if first.seq != 1 || first.schema_version != 1 {
             return Err("Unsupported task history.".into());
         }
-        let Event::TaskCreated { task } = first.event else {
+        let Event::TaskCreated {
+            task,
+            initial_run_settings,
+        } = first.event
+        else {
             return Err("Task history does not start with task_created.".into());
         };
         if first.task_id != task.id {
@@ -179,6 +193,7 @@ impl Ledger {
         let mut ledger = Self {
             task,
             version: 1,
+            initial_run_settings,
             run: None,
             report: None,
             pending: None,
@@ -200,6 +215,18 @@ impl Ledger {
             ledger.apply(event)?;
         }
         Ok(ledger)
+    }
+
+    /// Prefer the last actual run. A task interrupted during setup can use its original settings.
+    pub fn resume_settings(&self) -> Option<RunSettings> {
+        self.run
+            .as_ref()
+            .map(|run| RunSettings {
+                model: run.model.clone(),
+                profile: run.profile,
+                budget: run.budget.clone(),
+            })
+            .or_else(|| self.initial_run_settings.clone())
     }
 
     pub(crate) fn estimated_tokens(&self) -> u64 {

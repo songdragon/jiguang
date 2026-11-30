@@ -190,6 +190,7 @@ async fn replays_legacy_single_tool_verification_with_snapshot_evidence() {
         run_id: None,
         event: Event::TaskCreated {
             task: original_task.clone(),
+            initial_run_settings: None,
         },
     }];
     let (report, _, _) = replay_with(
@@ -258,7 +259,7 @@ async fn replay_with(
     on_event: impl FnMut(&Envelope),
 ) -> (RunReport, RecordingModel, Ledger) {
     let mut store = MemoryStore::default();
-    let mut ledger = Ledger::create(&mut store, task).unwrap();
+    let mut ledger = Ledger::create(&mut store, task, None).unwrap();
     let mut model = RecordingModel {
         turns: turns.into_iter().collect(),
         requests: Vec::new(),
