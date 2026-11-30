@@ -19,6 +19,9 @@ jiguang/
 │   ├── repository-layout.md
 │   ├── technical-stack.md
 │   ├── architecture.md
+│   ├── ai-client-architecture.md
+│   ├── p0-1-model-interface.md
+│   ├── model-support.md
 │   └── tasks/
 │       ├── README.md
 │       ├── _template/README.md

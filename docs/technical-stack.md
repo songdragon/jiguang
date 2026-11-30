@@ -15,7 +15,7 @@ Go 的 goroutine、`context.Context` 和标准库适合快速交付同类 CLI �
 | Cargo workspace | Cargo、Clippy、rustfmt | 三个 crate，提交 `Cargo.lock`，依赖从实际用到时引入 |
 | 异步和取消 | Tokio、`tokio-util::sync::CancellationToken` | 网络、进程、定时取消、有限容量队列；先串行驱动工具 |
 | 模型协议 | `reqwest`、rustls、Serde | API 请求和流式解码在适配器中实现；核心只消费归一化事件 |
-| 工具参数 | Serde、JSON Schema | Responses 投影严格工具 schema，反序列化和执行器校验本地契约 |
+| 工具参数 | Serde、JSON Schema | Responses 投影工具 schema，反序列化与执行器校验本地契约 |
 | 事件和投影 | SQLite、`rusqlite` | 启用 WAL，使用短事务提交事件与任务版本 |
 | 文件和进程 | `rustix`、`tokio::process`、Git | 查找文件、限制输出、控制子进程组；文件操作使用父目录描述符及写前校验 |
 | CLI 与诊断 | `clap`、Serde | 子命令、控制台进度、JSON 状态与事件回放 |
@@ -25,10 +25,19 @@ Go 的 goroutine、`context.Context` 和标准库适合快速交付同类 CLI �
 
 ## 关键取舍
 
-- **直接实现协议适配。** 首个原生适配器走 OpenAI Responses，Fake Provider 用两组不同能力配置验证模型边界。新增 Anthropic Messages 时复用上下文、工具和事件契约。模型专属字段、流式事件和请求形状由适配器处理。 [OpenAI Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create)、[Anthropic Messages API](https://platform.claude.com/docs/en/api/messages)
+- **直接实现协议适配。** OpenAI 和 DeepSeek 使用各自的 Responses 端点，共用请求、流式解析与本地校验。OpenAI 请求严格工具 schema，DeepSeek 最小路径关闭思考模式。Fake Provider 用可复现的动作验证模型边界。新增 Anthropic Messages 时可复用上下文、工具和事件契约。 [OpenAI Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create)、[DeepSeek Responses API](https://api-docs.deepseek.com/guides/responses_api/)、[Anthropic Messages API](https://platform.claude.com/docs/en/api/messages)
 - **用轻量本地存储保存证据。** SQLite 存结构化事件、幂等键和任务投影，独立文件保存体积较大的日志、补丁和报告。持久事件引用已发布的产物，CLI 在同一执行链中提交有界事件批次。
 - **直接实现可检查的 agent loop。** Copilot SDK 的允许应用控制循环和会话持久化值得借鉴。Pi 的小工具集、OpenCode 的会话设计和 DeepSeek Harness 的模块划分作为参考。吉光的完成规则、错误分级和恢复行为由自身实现和测试。 [Copilot SDK agent loop](https://github.com/microsoft/copilot-sdk/blob/main/docs/features/agent-loop.md)、[Copilot SDK 会话持久化](https://github.com/microsoft/copilot-sdk/blob/main/docs/features/session-persistence.md)、[Pi 模型层](https://github.com/earendil-works/pi/blob/main/packages/ai/README.md)、[OpenCode 会话层](https://github.com/anomalyco/opencode/tree/dev/packages/core/src/session)、[DeepSeek Harness 架构](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.md)
 - **按发行边界管理许可证。** 仓库采用 Apache-2.0。第三方依赖的许可证与公告义务按实际分发产物核查。 [项目许可证](../LICENSE)
+
+## 模型客户端库
+
+当前两套真实连接共用现有 Responses 适配器。P0-1 先在这个边界完成
+[有序 Prompt 设计](p0-1-model-interface.md)的验证。新增第二种协议时建议先试验
+`genai`，把它用作单轮 API 客户端。仅需替换 OpenAI Responses 编码和 SSE 时，
+优先试验 `async-openai` 的 `responses` feature。吉光负责上下文、执行、恢复与验收。
+具体厂商、许可证、Rust 版本和验收要求见 [模型支持清单](model-support.md)。
+客户端替换、构建配置与供应链处置见 [可替换 AI 客户端架构](ai-client-architecture.md)。
 
 ## 后续选型
 

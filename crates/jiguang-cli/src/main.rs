@@ -1,6 +1,6 @@
 use std::{path::PathBuf, process::ExitCode};
 
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, Parser, Subcommand, ValueEnum};
 use jiguang_core::run::RunOutcome;
 
 mod commands;
@@ -63,16 +63,33 @@ enum Action {
         #[command(flatten)]
         budget: BudgetOptions,
     },
-    /// Exercise the loop offline in a temporary Git workspace.
+    /// Exercise the loop in a temporary Git workspace (Fake by default).
     Demo {
+        /// Skip verification in the built-in Fake script.
         #[arg(long)]
         early_stop: bool,
+        #[command(flatten)]
+        model: ModelOptions,
+        #[command(flatten)]
+        budget: BudgetOptions,
     },
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum Provider {
+    Fake,
+    #[value(name = "openai")]
+    OpenAi,
+    #[value(name = "deepseek")]
+    DeepSeek,
 }
 
 #[derive(Args)]
 struct ModelOptions {
-    /// Select a Responses API model.
+    /// Choose a model provider.
+    #[arg(long, value_enum)]
+    provider: Option<Provider>,
+    /// Select a model that supports Responses API function calling.
     #[arg(long, conflicts_with = "fake_script")]
     model: Option<String>,
     /// Override the full Responses URL.

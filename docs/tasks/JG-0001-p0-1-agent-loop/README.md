@@ -50,4 +50,4 @@ python3 evals/run.py
 
 复核得到 13 个 Rust 测试通过。20 个离线评估全部通过独立验收且报告完成，误报完成 0 个，4 个中断用例均恢复通过。评估使用 Fake Provider。参见 [Rust 回归测试](../../../crates/jiguang-core/tests/completion_flow.rs)、[CLI 回归测试](../../../crates/jiguang-cli/tests/smoke.rs) 和 [仓库内离线基线](../../../evals/baseline.json)。
 
-后续 review 问题已登记到 [任务索引](../README.md)，按各自验收条件推进。
+本任务记录最小循环最初的离线验收。用户随后明确 P0-1 应提供 Fake、OpenAI 和 DeepSeek 三种实现，模型接入及对应验证记录见 [JG-0006](../JG-0006-p0-1-model-providers/README.md)。其他 review 问题见 [任务索引](../README.md)。

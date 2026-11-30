@@ -10,6 +10,12 @@ pub enum ModelBinding {
         endpoint: String,
         api_key_env: Option<String>,
     },
+    #[serde(rename = "deepseek")]
+    DeepSeek {
+        model: String,
+        endpoint: String,
+        api_key_env: Option<String>,
+    },
     Fake {
         script: String,
     },

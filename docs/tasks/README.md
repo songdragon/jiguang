@@ -12,6 +12,9 @@
 | [JG-0003](JG-0003-git-filter-trust/README.md) | 明确 Git 过滤器的执行边界 | 高 | 待办 | — |
 | [JG-0004](JG-0004-workspace-scan-cancellation/README.md) | 工作区扫描响应超时和取消 | 中 | 待办 | — |
 | [JG-0005](JG-0005-demo-artifacts/README.md) | 使命令退出后的 demo 证据可查 | 低 | 待办 | — |
+| [JG-0006](JG-0006-p0-1-model-providers/README.md) | P0-1 补齐 Fake、OpenAI 和 DeepSeek | 高 | 已完成 | JG-0001 |
+| [JG-0007](JG-0007-model-interface-and-research/README.md) | P0-1 模型接口设计与支持调研 | 高 | 已完成 | JG-0006 |
+| [JG-0008](JG-0008-replaceable-ai-client-design/README.md) | 可替换 AI 客户端架构设计 | 高 | 已完成 | JG-0007 |
 
 ## 更新方式
 

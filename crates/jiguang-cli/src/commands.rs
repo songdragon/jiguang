@@ -17,7 +17,7 @@ use jiguang_core::{
 use jiguang_platform::{
     providers::{
         fake::ScriptedModel,
-        responses::{OPENAI_ENDPOINT, Responses},
+        responses::{DEEPSEEK_ENDPOINT, OPENAI_ENDPOINT, Responses},
     },
     storage::{
         artifacts::{ArtifactStore, sha256},
@@ -28,11 +28,16 @@ use jiguang_platform::{
 };
 use tokio_util::sync::CancellationToken;
 
-use crate::{Action, BudgetOptions, Cli, CommandArgs, ModelOptions, render};
+use crate::{Action, BudgetOptions, Cli, CommandArgs, ModelOptions, Provider, render};
 
 pub(crate) async fn dispatch(cli: Cli) -> Result<Option<RunOutcome>, String> {
-    if let Action::Demo { early_stop } = cli.action {
-        return demo(early_stop).await.map(Some);
+    if let Action::Demo {
+        early_stop,
+        model,
+        budget,
+    } = cli.action
+    {
+        return demo(early_stop, model, budget).await.map(Some);
     }
     let from = match cli.workspace {
         Some(path) => path,
@@ -182,6 +187,12 @@ pub(crate) async fn dispatch(cli: Cli) -> Result<Option<RunOutcome>, String> {
 impl ModelOptions {
     fn binding(self, previous: Option<&ModelBinding>) -> Result<ModelBinding, String> {
         if let Some(script) = self.fake_script {
+            if self
+                .provider
+                .is_some_and(|provider| provider != Provider::Fake)
+            {
+                return Err("--fake-script requires the Fake provider.".into());
+            }
             let script = script
                 .canonicalize()
                 .map_err(|error| format!("Fake script: {error}"))?;
@@ -189,20 +200,42 @@ impl ModelOptions {
                 .into_os_string()
                 .into_string()
                 .map_err(|_| "Fake script path must be UTF-8.")?;
-            Ok(ModelBinding::Fake { script })
-        } else if let Some(model) = self.model {
-            let endpoint = self.endpoint.unwrap_or_else(|| OPENAI_ENDPOINT.into());
-            let api_key_env = self
-                .api_key_env
-                .or_else(|| (endpoint == OPENAI_ENDPOINT).then(|| "OPENAI_API_KEY".into()));
-            Ok(ModelBinding::Responses {
+            return Ok(ModelBinding::Fake { script });
+        }
+        if self.provider == Some(Provider::Fake) {
+            return Err("Select a Fake script with --fake-script.".into());
+        }
+        let Some(model) = self.model else {
+            if self.provider.is_some() {
+                return Err("Select a model ID with --model.".into());
+            }
+            return previous.cloned().ok_or_else(|| {
+                "Select a model with --model or a local script with --fake-script.".into()
+            });
+        };
+
+        let deepseek = self.provider == Some(Provider::DeepSeek);
+        let (default_endpoint, default_key) = if deepseek {
+            (DEEPSEEK_ENDPOINT, "DEEPSEEK_API_KEY")
+        } else {
+            (OPENAI_ENDPOINT, "OPENAI_API_KEY")
+        };
+        let endpoint = self.endpoint.unwrap_or_else(|| default_endpoint.into());
+        // A custom endpoint receives only credentials explicitly selected by the caller.
+        let api_key_env = self
+            .api_key_env
+            .or_else(|| (endpoint == default_endpoint).then(|| default_key.into()));
+        if deepseek {
+            Ok(ModelBinding::DeepSeek {
                 model,
                 endpoint,
                 api_key_env,
             })
         } else {
-            previous.cloned().ok_or_else(|| {
-                "Select a model with --model or a local script with --fake-script.".into()
+            Ok(ModelBinding::Responses {
+                model,
+                endpoint,
+                api_key_env,
             })
         }
     }
@@ -288,6 +321,11 @@ async fn execute(
             model,
             endpoint,
             api_key_env,
+        }
+        | ModelBinding::DeepSeek {
+            model,
+            endpoint,
+            api_key_env,
         } => {
             let key = api_key_env
                 .as_ref()
@@ -298,7 +336,11 @@ async fn execute(
                         .ok_or_else(|| format!("Set {name} to use this Responses endpoint."))
                 })
                 .transpose()?;
-            let mut adapter = Responses::new(endpoint, model, key)?;
+            let mut adapter = if matches!(run.model, ModelBinding::DeepSeek { .. }) {
+                Responses::for_deepseek(endpoint, model, key)?
+            } else {
+                Responses::new(endpoint, model, key)?
+            };
             drive(ledger, store, run, &mut adapter, &mut tools).await?
         }
     };
@@ -364,7 +406,24 @@ fn new_id() -> String {
     uuid::Uuid::new_v4().to_string()
 }
 
-async fn demo(early_stop: bool) -> Result<RunOutcome, String> {
+async fn demo(
+    early_stop: bool,
+    model: ModelOptions,
+    budget: BudgetOptions,
+) -> Result<RunOutcome, String> {
+    let builtin = matches!(model.provider, None | Some(Provider::Fake))
+        && model.model.is_none()
+        && model.fake_script.is_none();
+    if early_stop && !builtin {
+        return Err("--early-stop is specific to the built-in Fake demo.".into());
+    }
+    let binding = if builtin {
+        ModelBinding::Fake {
+            script: "demo".into(),
+        }
+    } else {
+        model.binding(None)?
+    };
     let dir = tempfile::tempdir().map_err(|error| error.to_string())?;
     let root = dir.path().join("fixture");
     std::fs::create_dir(&root).map_err(|error| error.to_string())?;
@@ -408,51 +467,101 @@ async fn demo(early_stop: bool) -> Result<RunOutcome, String> {
             allowed_commands: Vec::new(),
         },
     )?;
-    let mut script = vec![
-        ModelTurn::Tool {
-            call: ToolCall::ReadFile {
-                path: FILE.into(),
-                start_line: None,
-                end_line: None,
+    let demo_model = builtin.then(|| {
+        let mut script = vec![
+            ModelTurn::Tool {
+                call: ToolCall::ReadFile {
+                    path: FILE.into(),
+                    start_line: None,
+                    end_line: None,
+                },
             },
-        },
-        ModelTurn::Tool {
-            call: ToolCall::WriteFile {
-                path: FILE.into(),
-                contents: AFTER.into(),
-                expected_sha256: Some(sha256(BEFORE.as_bytes())),
+            ModelTurn::Tool {
+                call: ToolCall::WriteFile {
+                    path: FILE.into(),
+                    contents: AFTER.into(),
+                    expected_sha256: Some(sha256(BEFORE.as_bytes())),
+                },
             },
-        },
-    ];
-    if !early_stop {
-        script.push(ModelTurn::Tool {
-            call: ToolCall::Verify {
-                criterion_id: CHECK.into(),
-            },
-        });
-    }
-    script.extend((0..3).map(|_| ModelTurn::Finish {
-        message: "The boundary fix is complete.".into(),
-    }));
+        ];
+        if !early_stop {
+            script.push(ModelTurn::Tool {
+                call: ToolCall::Verify {
+                    criterion_id: CHECK.into(),
+                },
+            });
+        }
+        script.extend((0..3).map(|_| ModelTurn::Finish {
+            message: "The boundary fix is complete.".into(),
+        }));
+        ScriptedModel::new(script)
+    });
     let run = NewRun {
-        model: ModelBinding::Fake {
-            script: "demo".into(),
-        },
-        budget: Budget::default(),
+        model: binding,
+        budget: budget.apply(Budget::default()),
         user_input: String::new(),
         grants: Vec::new(),
         acknowledge_uncertain: false,
     };
-    let outcome = execute(
-        &workspace,
-        &mut store,
-        &mut ledger,
-        run,
-        Some(ScriptedModel::new(script)),
-    )
-    .await?;
+    let outcome = execute(&workspace, &mut store, &mut ledger, run, demo_model).await?;
     if outcome == RunOutcome::Completed {
         println!("Fixture contents match the expected change.");
     }
     Ok(outcome)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn provider_binding_uses_the_matching_endpoint_and_key() {
+        for (provider, tag, endpoint, key) in [
+            (None, "responses", OPENAI_ENDPOINT, "OPENAI_API_KEY"),
+            (
+                Some(Provider::OpenAi),
+                "responses",
+                OPENAI_ENDPOINT,
+                "OPENAI_API_KEY",
+            ),
+            (
+                Some(Provider::DeepSeek),
+                "deepseek",
+                DEEPSEEK_ENDPOINT,
+                "DEEPSEEK_API_KEY",
+            ),
+        ] {
+            let options = ModelOptions {
+                provider,
+                model: Some("fixture".into()),
+                endpoint: None,
+                api_key_env: None,
+                fake_script: None,
+            };
+            let binding = options.binding(None).unwrap();
+            assert_eq!(
+                serde_json::to_value(&binding).unwrap(),
+                serde_json::json!({"provider": tag, "model": "fixture", "endpoint": endpoint, "api_key_env": key})
+            );
+        }
+    }
+
+    #[test]
+    fn custom_endpoint_requires_explicit_credential_selection() {
+        let options = ModelOptions {
+            provider: Some(Provider::DeepSeek),
+            model: Some("fixture".into()),
+            endpoint: Some("https://example.invalid/responses".into()),
+            api_key_env: None,
+            fake_script: None,
+        };
+        let binding = options.binding(None).unwrap();
+        assert!(matches!(
+            binding,
+            ModelBinding::DeepSeek {
+                api_key_env: None,
+                ..
+            }
+        ));
+    }
 }
