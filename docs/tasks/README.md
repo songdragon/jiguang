@@ -17,7 +17,7 @@
 | [JG-0009](JG-0009-cancellation/README.md) | 扫描、进程与取消边界 | P0 | 已完成 | — |
 | [JG-0010](JG-0010-messages-adapter/README.md) | 接入独立的 Anthropic Messages 协议 | P0 | 阻塞 | JG-0003、JG-0004 |
 | [JG-0011](JG-0011-production-evaluation/README.md) | 生产候选评估与可复现交付 | P0 | 阻塞 | JG-0004、JG-0006、JG-0007、JG-0008、JG-0009、JG-0010、JG-0012、JG-0013、JG-0014 |
-| [JG-0012](JG-0012-live-loop-acceptance/README.md) | P0-1 真实 Agent Loop 端到端验收 | 最高 | 阻塞 | JG-0003、JG-0005、JG-0006 |
+| [JG-0012](JG-0012-live-loop-acceptance/README.md) | P0-1 真实 Agent Loop 端到端验收 | 最高 | 已完成 | JG-0003、JG-0005、JG-0006 |
 | [JG-0013](JG-0013-context-token-budget/README.md) | 真实任务的上下文回放与 token 预算 | P0 | 已完成 | JG-0003、JG-0004 |
 | [JG-0014](JG-0014-cross-project-live-evaluation/README.md) | 第二个公开 Rust 项目的真实循环验收 | P0 | 已完成 | JG-0012、JG-0013 |
 | [JG-0015](JG-0015-anthropic-prefix-replay/README.md) | Claude 请求前缀兼容 | P1 | 阻塞 | JG-0010、JG-0013 |

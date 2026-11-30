@@ -63,6 +63,18 @@ impl ToolExecutor for WorkspaceTools<'_> {
             ToolCall::RunCommand { argv } => {
                 validate_argv(argv)?;
                 if !self.task.allowed_commands.contains(argv) && !self.grants.contains(argv) {
+                    let criterion_ids: Vec<_> = self
+                        .task
+                        .acceptance_criteria
+                        .iter()
+                        .filter(|criterion| &criterion.argv == argv)
+                        .map(|criterion| criterion.id.as_str())
+                        .collect();
+                    if !criterion_ids.is_empty() {
+                        return Err(error(format!(
+                            "The command was rejected before execution. Call verify with criterion_id from {criterion_ids:?} to run the registered check and record acceptance evidence. If the task asks to reproduce a failure, call verify now, before editing, and inspect its result."
+                        )));
+                    }
                     return Err(ToolResult::new(
                         ToolStatus::NeedsApproval,
                         format!(

@@ -11,7 +11,7 @@
 | 接入 | 明确的模型或配置 | 当前证据 |
 | --- | --- | --- |
 | Fake | 内置正常和提前结束脚本，也可用 `--fake-script` | 两条 demo 和 20 个离线评估已通过 |
-| OpenAI Responses | 首轮建议 `gpt-5.4-mini`。官方目录也列出 `gpt-6-luna`、`gpt-6.1-terra`、`gpt-6.2-sol`、`gpt-6.2-astra`，均支持 Responses 函数调用 | 现有适配器通过本地 HTTP/SSE 测试。测试 ID `openai-fixture` 是本地夹具。上列真实 ID 待官方端点逐个验收。 [OpenAI 模型目录](https://developers.openai.com/api/docs/models) · [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini) |
+| OpenAI Responses | 已验收 `gpt-5.4-mini`（`baseline-v1`）。官方目录也列出 `gpt-6-luna`、`gpt-6.1-terra`、`gpt-6.2-sol`、`gpt-6.2-astra`，均支持 Responses 函数调用 | `gpt-5.4-mini` 官方端点严格验收 3/3，写后恢复通过。其余列出的型号按各自配置独立验收。 [吉光实跑](tasks/JG-0012-live-loop-acceptance/README.md#工具纠正与最终复验) · [OpenAI 模型目录](https://developers.openai.com/api/docs/models) · [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini) |
 | DeepSeek Responses | `deepseek-flash`、`deepseek-v4-pro`，均以无思考配置验收 | Flash 初始基线 3/3。成组回填落地后，V4 Pro 的 Profile 同题对照是通用 4/6、定向 6/6。 [初始基线](tasks/JG-0001-real-loop-baseline/README.md) · [批次复验](tasks/JG-0003-tool-batch-runtime/README.md) · [Profile 对照](tasks/JG-0004-model-profiles/README.md) |
 | DeepSeek Messages | `deepseek-flash`、`deepseek-v4-pro`，显式关闭思考 | 各以官方端点和定向 Profile 通过 3/3。V4 Pro 同协议及切换到 Responses 的写后中断恢复通过。 [Messages 实跑与回执](tasks/JG-0010-messages-adapter/README.md#验证与结果) |
 | DeepSeek Messages | `deepseek-v4-pro`，显式启用思考 | 官方定向 Profile 通过 3/3。带签名的同配置恢复、切换到 Responses 恢复均通过。 [思考模式验收](tasks/JG-0010-messages-adapter/README.md#思考模式复验) |

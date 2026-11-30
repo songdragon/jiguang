@@ -80,6 +80,79 @@ fn verify(id: &str) -> Value {
 }
 
 #[test]
+fn registered_acceptance_command_can_be_corrected_to_verify_in_the_same_run() {
+    let initial = "boundary = 19\n";
+    let expected = "boundary = 18\n";
+    let fixture = Fixture::new(initial);
+    let accept = fixture.acceptance("expected", expected);
+    let criterion: Value = serde_json::from_str(&accept).unwrap();
+    let status = fixture.run(
+        &["run", "Accept age 18", "--accept", &accept],
+        &[
+            json!({"action":"tool","call":{"tool":"run_command","argv":criterion["argv"]}}),
+            verify("behavior"),
+            json!({"action":"tool","call":{
+                "tool":"write_file","path":"app.py","contents":expected,
+                "expected_sha256":jiguang_platform::storage::artifacts::sha256(initial.as_bytes())
+            }}),
+            verify("behavior"),
+        ],
+        0,
+    );
+    assert_eq!(status["outcome"], "completed");
+    let proof = &status["report"]["verified_checks"][0]["evidence"];
+    assert_eq!(proof["criterion_id"], "behavior");
+    assert_eq!(proof["after"], status["report"]["workspace_snapshot"]);
+    assert_eq!(
+        fs::read_to_string(fixture.workspace.join("app.py")).unwrap(),
+        expected
+    );
+
+    let events = fixture.cli().args(["status", "--events"]).output().unwrap();
+    assert!(events.status.success());
+    let events: Vec<Value> = String::from_utf8(events.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    let results: Vec<&Value> = events
+        .iter()
+        .filter(|event| event["kind"] == "tool_finished")
+        .map(|event| &event["result"])
+        .collect();
+    assert_eq!(results.len(), 4);
+    assert_eq!(results[0]["status"], "error");
+    let hint = results[0]["output"].as_str().unwrap();
+    assert!(hint.contains("verify") && hint.contains("behavior"));
+    assert!(hint.contains("before execution") && hint.contains("before editing"));
+    assert_eq!(results[0]["artifacts"], json!([]));
+    assert!(results[0]["verification_evidence"].is_null());
+    assert_eq!(results[1]["status"], "error");
+    assert_eq!(results[1]["verification_evidence"]["exit_code"], 1);
+    assert_eq!(results[2]["status"], "ok");
+    assert_eq!(results[3]["verification_evidence"]["exit_code"], 0);
+}
+
+#[test]
+fn a_command_with_different_arguments_still_requires_approval() {
+    let fixture = Fixture::new("boundary = 19\n");
+    let status = fixture.run(
+        &[
+            "run",
+            "Accept age 18",
+            "--verify",
+            r#"["touch","registered-marker"]"#,
+        ],
+        &[json!({"action":"tool","call":{"tool":"run_command","argv":["touch","other-marker"]}})],
+        1,
+    );
+    assert_eq!(status["outcome"], "needs_input");
+    assert_eq!(status["pending_approval"], json!(["touch", "other-marker"]));
+    assert!(!fixture.workspace.join("other-marker").exists());
+    assert!(!fixture.workspace.join("registered-marker").exists());
+}
+
+#[test]
 fn green_existing_check_cannot_replace_required_behavior_check() {
     let fixture = Fixture::new("boundary = 19\n");
     let accept = fixture.acceptance("expected", "boundary = 18\n");
