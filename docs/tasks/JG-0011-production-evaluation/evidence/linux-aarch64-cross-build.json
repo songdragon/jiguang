@@ -1,0 +1,28 @@
+{
+  "date": "2026-11-30",
+  "host": "Darwin arm64",
+  "git_base_head": "7aa7b6186d1348a3709f7ea16d37903ec14a379d",
+  "source_includes_uncommitted_candidate": true,
+  "cargo_lock_sha256": "5e53c4214380ca495f508906d5aac5265d1beb743bb02a7f1936345107c71e4d",
+  "target": "aarch64-unknown-linux-gnu",
+  "rust": "1.89.0",
+  "c_linker": "Zig 0.14.1 cc -target aarch64-linux-gnu",
+  "zig_download_index": "https://ziglang.org/download/index.json",
+  "zig_macos_arm64_archive_sha256": "39f3dc5e79c22088ce878edc821dedb4ca5a1cd9f5ef915e9b3cc3053e8faefa",
+  "commands": {
+    "cargo +1.89.0 build --workspace --locked --offline --target aarch64-unknown-linux-gnu": "passed",
+    "cargo +1.89.0 test --workspace --locked --offline --target aarch64-unknown-linux-gnu --no-run": "passed"
+  },
+  "test_executables_linked": [
+    "jiguang-f5a9e8231c832fb8",
+    "completion_contract-166d96ad9bf3b93a",
+    "responses_demo-8cd902bfb6c2bcdb",
+    "smoke-4dacc57612f77b7c",
+    "jiguang_core-ae3e73b6bd64fbc7",
+    "completion_flow-ab77f50a5c0ef539",
+    "jiguang_platform-5fc57c30d412c10c"
+  ],
+  "cli_binary_sha256": "72788a0396e5972d36ac84d7a3359ec370c46a0a6c154e8f088b39d2bb4c99e3",
+  "cli_format": "ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /lib/ld-linux-aarch64.so.1, for GNU/Linux 2.0.0, with debug_info, not stripped",
+  "runtime_acceptance": "linux-aarch64-runtime.json"
+}

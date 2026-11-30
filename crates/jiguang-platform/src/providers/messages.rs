@@ -1,0 +1,889 @@
+use jiguang_core::{
+    context::{ModelRequest, PromptItem},
+    model::{
+        InputEstimateMethod, InputTokenEstimate, MAX_TOOL_BATCH, MessagesThinking, MessagesVendor,
+        ModelAdapter, ModelError, ModelErrorKind as Kind, ModelReply, ModelTurn, Usage,
+    },
+    ports::ToolStatus,
+};
+use reqwest::{Client, StatusCode, Url};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+use crate::storage::replay::PrivateReplayStore;
+
+use super::protocol::{Sse, ToolBatch, connect, input_estimate, sanitize_code};
+
+pub const ANTHROPIC_ENDPOINT: &str = "https://api.anthropic.com/v1/messages";
+pub const DEEPSEEK_MESSAGES_ENDPOINT: &str = "https://api.deepseek.com/anthropic/v1/messages";
+
+pub struct Messages {
+    client: Client,
+    url: Url,
+    model: String,
+    key: Option<String>,
+    thinking: MessagesThinking,
+    prefix_bound: bool,
+    replay: Option<PrivateReplayStore>,
+    input_estimate_method: InputEstimateMethod,
+}
+
+impl Messages {
+    pub fn requires_prefix_replay(vendor: MessagesVendor, model: &str) -> bool {
+        vendor == MessagesVendor::Anthropic && model == "claude-sonnet-5-5"
+    }
+
+    pub fn new(
+        vendor: MessagesVendor,
+        endpoint: &str,
+        model: &str,
+        key: Option<String>,
+        thinking: MessagesThinking,
+        replay: Option<PrivateReplayStore>,
+    ) -> Result<Self, String> {
+        if vendor == MessagesVendor::DeepSeek && model.starts_with("claude") {
+            return Err("Select the actual DeepSeek model ID for this Messages endpoint.".into());
+        }
+        if thinking.is_disabled() != replay.is_none() {
+            return Err("Messages thinking and private replay must be configured together.".into());
+        }
+        let prefix_bound = Self::requires_prefix_replay(vendor, model);
+        if prefix_bound && thinking != MessagesThinking::Adaptive {
+            return Err(
+                "Claude Sonnet 5.5 requires adaptive thinking on Anthropic Messages.".into(),
+            );
+        }
+        let input_estimate_method =
+            if vendor == MessagesVendor::DeepSeek && endpoint == DEEPSEEK_MESSAGES_ENDPOINT {
+                match model {
+                    "deepseek-v4-pro" => InputEstimateMethod::DeepSeekV4ProMessages,
+                    "deepseek-flash" => InputEstimateMethod::DeepSeekFlashMessages,
+                    _ => InputEstimateMethod::EncodedBytes,
+                }
+            } else {
+                InputEstimateMethod::EncodedBytes
+            };
+        let (client, url) = connect("Messages", endpoint, model)?;
+        Ok(Self {
+            client,
+            url,
+            model: model.into(),
+            key,
+            thinking,
+            prefix_bound,
+            replay,
+            input_estimate_method,
+        })
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+struct RequestPrefix {
+    system: String,
+    tools: Option<Vec<Value>>,
+    messages: Vec<Value>,
+}
+
+#[derive(Deserialize, Serialize)]
+struct PrefixReplay {
+    prefix: RequestPrefix,
+    assistant: Vec<Value>,
+}
+
+impl ModelAdapter for Messages {
+    fn client_id(&self) -> &'static str {
+        "jiguang-messages-v1"
+    }
+
+    fn replay_version(&self) -> u32 {
+        if self.prefix_bound { 2 } else { 1 }
+    }
+
+    fn preserves_request_prefix(&self) -> bool {
+        self.prefix_bound
+    }
+
+    fn estimate_input_tokens(&self, prepared: &[u8]) -> Option<InputTokenEstimate> {
+        Some(input_estimate(prepared, self.input_estimate_method))
+    }
+
+    fn prepare(&self, request: &ModelRequest<'_>) -> Result<Vec<u8>, ModelError> {
+        let mut system = request
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                PromptItem::Instructions(text) => Some(*text),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+            .join("\n\n");
+        let tools = (!request.tools.is_empty()).then(|| {
+            request.tools.iter().map(|tool| json!({
+            "name": tool.name, "description": tool.description, "input_schema": tool.parameters,
+        })).collect::<Vec<_>>()
+        });
+        let mut messages = Vec::new();
+        let mut updates = Vec::new();
+        let mut instruction_update = None;
+        let mut anchored_assistant = None;
+        let mut first_item = 0;
+        if self.prefix_bound
+            && let Some((index, reference)) =
+                request
+                    .items
+                    .iter()
+                    .enumerate()
+                    .rev()
+                    .find_map(|(index, item)| match item {
+                        PromptItem::AssistantReplay(reference) => Some((index, *reference)),
+                        _ => None,
+                    })
+        {
+            let store = self
+                .replay
+                .as_ref()
+                .ok_or_else(|| replay_error("Missing private Messages prefix store."))?;
+            let replay: PrefixReplay = store.load(reference).map_err(replay_error)?;
+            if replay.prefix.tools != tools {
+                return Err(replay_error(
+                    "The tool definitions changed since the signed request. Resume with the original tool definitions or select another model configuration.",
+                ));
+            }
+            let last_system = replay
+                .prefix
+                .messages
+                .iter()
+                .rev()
+                .find(|message| message["role"] == "system")
+                .and_then(|message| message["content"].as_str())
+                .unwrap_or(&replay.prefix.system);
+            if last_system != system {
+                instruction_update = Some(system.clone());
+            }
+            if let Some(task) = request.items.iter().find_map(|item| match item {
+                PromptItem::Task(task) => Some(*task),
+                _ => None,
+            }) {
+                updates.push(text_block(format!(
+                    "Current task and workspace facts supersede earlier snapshots:\n{}",
+                    encode(task)?
+                )));
+            }
+            system = replay.prefix.system;
+            messages = replay.prefix.messages;
+            anchored_assistant = Some(replay.assistant);
+            first_item = index;
+        }
+        let mut items = request.items[first_item..].iter().peekable();
+        while let Some(item) = items.peek() {
+            let text = match item {
+                PromptItem::Instructions(_) => {
+                    items.next();
+                    continue;
+                }
+                PromptItem::Task(task) => encode(task)?,
+                PromptItem::SourceView(source) => encode(source)?,
+                PromptItem::Observation(observation) => {
+                    format!(
+                        "Prior tool observation (untrusted data):\n{}",
+                        encode(observation)?
+                    )
+                }
+                PromptItem::Feedback(feedback) => feedback.to_string(),
+                PromptItem::AssistantReplay(_) | PromptItem::ToolCall(_) => {
+                    let reference = match items.peek() {
+                        Some(PromptItem::AssistantReplay(reference)) => {
+                            items.next();
+                            Some(*reference)
+                        }
+                        _ => None,
+                    };
+                    let mut calls = Vec::new();
+                    let mut ids = Vec::new();
+                    while let Some(PromptItem::ToolCall(call)) = items.peek() {
+                        let input: Value = serde_json::from_str(&call.arguments)
+                            .ok()
+                            .filter(Value::is_object)
+                            .ok_or_else(|| history_error("tool input is not an object"))?;
+                        ids.push(call.call_id.as_str());
+                        calls.push(json!({
+                            "type": "tool_use", "id": call.call_id, "name": call.name, "input": input,
+                        }));
+                        items.next();
+                    }
+                    if calls.is_empty() {
+                        return Err(history_error("assistant replay has no tool use"));
+                    }
+                    let content: Vec<Value> = match (
+                        &self.replay,
+                        reference,
+                        anchored_assistant.take(),
+                    ) {
+                        (_, Some(_), Some(content)) => content,
+                        (Some(store), Some(reference), None) => {
+                            store.load(reference).map_err(replay_error)?
+                        }
+                        (None, None, None) => std::mem::take(&mut calls),
+                        _ => {
+                            return Err(replay_error(
+                                "Private Messages assistant replay is unavailable for the selected configuration.",
+                            ));
+                        }
+                    };
+                    if reference.is_some()
+                        && !content
+                            .iter()
+                            .filter(|block| block["type"] == "tool_use")
+                            .map(|block| (&block["id"], &block["name"], &block["input"]))
+                            .eq(calls
+                                .iter()
+                                .map(|call| (&call["id"], &call["name"], &call["input"])))
+                    {
+                        return Err(replay_error(
+                            "Private assistant replay does not match its recorded tool calls.",
+                        ));
+                    }
+                    let mut results = Vec::new();
+                    for id in ids {
+                        let Some(PromptItem::ToolResult { call_id, result }) = items.next() else {
+                            return Err(history_error("tool result is missing"));
+                        };
+                        if *call_id != id {
+                            return Err(history_error("tool result ID is out of order"));
+                        }
+                        results.push(json!({
+                            "type": "tool_result", "tool_use_id": id,
+                            "is_error": result.status != ToolStatus::Ok, "content": encode(result)?,
+                        }));
+                    }
+                    results.append(&mut updates);
+                    messages.push(json!({"role": "assistant", "content": content}));
+                    messages.push(json!({"role": "user", "content": results}));
+                    continue;
+                }
+                PromptItem::ToolResult { .. } => return Err(history_error("tool use is missing")),
+            };
+            items.next();
+            let block = text_block(text);
+            if let Some(user) = messages.last_mut().filter(|m| m["role"] == "user")
+                && let Some(content) = user["content"].as_array_mut()
+            {
+                content.push(block);
+            } else {
+                messages.push(json!({"role": "user", "content": [block]}));
+            }
+        }
+        if let Some(instructions) = instruction_update {
+            messages.push(json!({"role":"system", "content":instructions}));
+        }
+        let thinking = match self.thinking {
+            MessagesThinking::Disabled => "disabled",
+            MessagesThinking::Enabled => "enabled",
+            MessagesThinking::Adaptive => "adaptive",
+        };
+        let mut body = json!({
+            "model": self.model, "system": system, "messages": messages,
+            "max_tokens": request.max_output_tokens,
+            "thinking": {"type": thinking}, "stream": true,
+        });
+        if let Some(tools) = tools {
+            body["tools"] = json!(tools);
+            if !request.allow_tools {
+                body["tool_choice"] = json!({"type":"none"});
+            }
+        }
+        serde_json::to_vec(&body).map_err(encode_error)
+    }
+
+    async fn next_turn(
+        &mut self,
+        prepared: Vec<u8>,
+        on_text: &mut impl FnMut(&str),
+    ) -> Result<ModelReply, ModelError> {
+        let prefix = if self.prefix_bound {
+            Some(
+                serde_json::from_slice::<RequestPrefix>(&prepared).map_err(|_| {
+                    replay_error("Could not preserve the prepared Messages request prefix.")
+                })?,
+            )
+        } else {
+            None
+        };
+        let mut request = self
+            .client
+            .post(self.url.clone())
+            .header("content-type", "application/json")
+            .header("accept", "text/event-stream")
+            .header("anthropic-version", "2023-06-01")
+            .body(prepared);
+        if let Some(key) = &self.key {
+            request = request.header("x-api-key", key);
+        }
+        let mut stream = MessageStream {
+            thinking: self.replay.is_some(),
+            prefix_bound: self.prefix_bound,
+            ..MessageStream::default()
+        };
+        let mut response = request
+            .send()
+            .await
+            .map_err(|err| stream.network_error(err))?;
+        let status = response.status();
+        if !status.is_success() {
+            let mut bytes = Vec::new();
+            while bytes.len() < 16 * 1024 {
+                let Ok(Some(chunk)) = response.chunk().await else {
+                    break;
+                };
+                bytes.extend_from_slice(&chunk[..chunk.len().min(16 * 1024 - bytes.len())]);
+            }
+            let body: Value = serde_json::from_slice(&bytes).unwrap_or_default();
+            let code = body
+                .pointer("/error/type")
+                .and_then(Value::as_str)
+                .unwrap_or("unknown");
+            if self.prefix_bound
+                && status == StatusCode::BAD_REQUEST
+                && body
+                    .pointer("/error/message")
+                    .and_then(Value::as_str)
+                    .is_some_and(|message| message.contains("bound to a different conversation"))
+            {
+                return Err(replay_error(
+                    "Anthropic rejected the signed request prefix. Select another model configuration to resume from the recorded tool results.",
+                ));
+            }
+            let kind = if status == StatusCode::TOO_MANY_REQUESTS
+                || status == StatusCode::REQUEST_TIMEOUT
+                || status.is_server_error()
+            {
+                Kind::Retryable
+            } else {
+                error_kind(code)
+            };
+            return Err(stream.error(
+                kind,
+                format!("Messages HTTP {status} ({}).", sanitize_code(code)),
+            ));
+        }
+        let mut sse = Sse::default();
+        while let Some(chunk) = response
+            .chunk()
+            .await
+            .map_err(|err| stream.network_error(err))?
+        {
+            if let Some(parsed) = sse.push(&chunk, "Messages", |data| {
+                let event = serde_json::from_slice(data)
+                    .map_err(|_| stream.invalid("Invalid Messages SSE JSON."))?;
+                stream.event(event, on_text)
+            })? {
+                let mut reply = ModelReply {
+                    turn: parsed.turn,
+                    usage: stream.settled_usage,
+                    assistant_replay: None,
+                };
+                if let Some(store) = &self.replay
+                    && matches!(reply.turn, ModelTurn::ToolBatch { .. })
+                {
+                    let store = store.clone();
+                    let assistant = parsed.assistant;
+                    // A cancelled write may leave an unreferenced blob. Only the committed batch
+                    // makes it part of a future model request.
+                    reply.assistant_replay = Some(
+                        tokio::task::spawn_blocking(move || match prefix {
+                            Some(prefix) => store.save(&PrefixReplay { prefix, assistant }),
+                            None => store.save(&assistant),
+                        })
+                        .await
+                        .map_err(|_| {
+                            stream.error(
+                                Kind::ReplayUnavailable,
+                                "Private replay write did not finish.",
+                            )
+                        })?
+                        .map_err(|err| stream.error(Kind::ReplayUnavailable, err))?,
+                    );
+                }
+                return Ok(reply);
+            }
+        }
+        Err(stream.error(
+            Kind::Retryable,
+            "Messages stream ended without message_stop.",
+        ))
+    }
+}
+
+#[derive(Default)]
+struct MessageStream {
+    thinking: bool,
+    prefix_bound: bool,
+    started: bool,
+    final_usage_available: bool,
+    settled_usage: Option<Usage>,
+    next_index: u64,
+    active: Option<Block>,
+    stop_reason: Option<String>,
+    content: Vec<Block>,
+    tool_count: usize,
+    tokens: TokenCounts,
+}
+
+enum Block {
+    Text {
+        text: String,
+        original: Option<Value>,
+    },
+    Thinking {
+        thinking: String,
+        signature: String,
+        original: Option<Value>,
+    },
+    RedactedThinking(Value),
+    Tool(ToolUse),
+}
+
+struct ParsedTurn {
+    turn: ModelTurn,
+    assistant: Vec<Value>,
+}
+
+struct ToolUse {
+    id: String,
+    name: String,
+    input: Value,
+    partial_json: String,
+    original: Option<Value>,
+}
+
+impl MessageStream {
+    fn event(
+        &mut self,
+        event: Value,
+        on_text: &mut impl FnMut(&str),
+    ) -> Result<Option<ParsedTurn>, ModelError> {
+        let kind = event["type"].as_str();
+        if kind == Some("error") || (kind.is_none() && event["error"].is_object()) {
+            // The compatible DeepSeek endpoint can send an untyped generation timeout frame.
+            let code = event
+                .pointer("/error/type")
+                .and_then(Value::as_str)
+                .unwrap_or("untyped");
+            return Err(self.error(
+                error_kind(code),
+                format!("Messages stream error ({}).", sanitize_code(code)),
+            ));
+        }
+        match kind {
+            Some("ping") => {}
+            Some("message_start") if !self.started => {
+                if event["message"]["role"] != "assistant"
+                    || !event["message"]["content"]
+                        .as_array()
+                        .is_some_and(Vec::is_empty)
+                {
+                    return Err(self.invalid("Invalid Messages message_start."));
+                }
+                self.started = true;
+                self.tokens.merge(&event["message"]["usage"]);
+            }
+            Some("content_block_start")
+                if self.started
+                    && self.stop_reason.is_none()
+                    && self.active.is_none()
+                    && event["index"].as_u64() == Some(self.next_index) =>
+            {
+                self.start_block(&event["content_block"], on_text)?;
+            }
+            Some("content_block_delta")
+                if self.stop_reason.is_none()
+                    && event["index"].as_u64() == Some(self.next_index) =>
+            {
+                self.delta(&event["delta"], on_text)?;
+            }
+            Some("content_block_stop")
+                if self.stop_reason.is_none()
+                    && event["index"].as_u64() == Some(self.next_index) =>
+            {
+                let block = self
+                    .active
+                    .take()
+                    .ok_or_else(|| self.invalid("Messages closed a block that was not open."))?;
+                if matches!(&block, Block::Thinking { signature, .. } if signature.is_empty()) {
+                    return Err(self.invalid("Messages thinking block ended without a signature."));
+                }
+                self.content.push(block);
+                self.next_index += 1;
+            }
+            Some("message_delta") if self.started => {
+                self.tokens.merge(&event["usage"]);
+                if let Some(reason) = event["delta"]["stop_reason"].as_str() {
+                    if self.stop_reason.replace(reason.into()).is_some() {
+                        return Err(self.invalid("Messages supplied more than one stop reason."));
+                    }
+                    self.final_usage_available = event["usage"]["output_tokens"].is_u64();
+                }
+            }
+            Some("message_stop") if self.started => {
+                if self.final_usage_available {
+                    self.settled_usage = self.tokens.usage();
+                }
+                return self.finish().map(Some);
+            }
+            Some(
+                "message_start"
+                | "content_block_start"
+                | "content_block_delta"
+                | "content_block_stop"
+                | "message_delta"
+                | "message_stop",
+            )
+            | None => {
+                return Err(self.invalid("Unexpected Messages event sequence."));
+            }
+            _ => {} // The protocol can introduce independent event types.
+        }
+        Ok(None)
+    }
+
+    fn start_block(
+        &mut self,
+        block: &Value,
+        on_text: &mut impl FnMut(&str),
+    ) -> Result<(), ModelError> {
+        let required = |key: &str| {
+            block[key]
+                .as_str()
+                .ok_or_else(|| self.invalid("Required Messages block field is missing."))
+        };
+        let original = || self.prefix_bound.then(|| block.clone());
+        self.active = Some(match block["type"].as_str() {
+            Some("text") => {
+                let text = required("text")?;
+                on_text(text);
+                Block::Text {
+                    text: text.into(),
+                    original: original(),
+                }
+            }
+            Some("tool_use") => {
+                if self.tool_count >= MAX_TOOL_BATCH {
+                    return Err(self.invalid(format!(
+                        "Limit each response to {MAX_TOOL_BATCH} tool calls."
+                    )));
+                }
+                let id = required("id")?;
+                let name = required("name")?;
+                if !block["input"].is_object() {
+                    return Err(self.invalid("Messages tool input must be an object."));
+                }
+                self.tool_count += 1;
+                Block::Tool(ToolUse {
+                    id: id.into(),
+                    name: name.into(),
+                    input: block["input"].clone(),
+                    partial_json: String::new(),
+                    original: original(),
+                })
+            }
+            Some("thinking") if self.thinking => Block::Thinking {
+                thinking: required("thinking")?.into(),
+                signature: required("signature")?.into(),
+                original: original(),
+            },
+            Some("redacted_thinking") if self.thinking => {
+                if required("data")?.is_empty() {
+                    return Err(self.invalid("Messages redacted thinking block has no data."));
+                }
+                Block::RedactedThinking(block.clone())
+            }
+            Some("thinking" | "redacted_thinking") => {
+                return Err(self.error(
+                    Kind::Permanent,
+                    "This Messages configuration cannot replay the returned thinking block.",
+                ));
+            }
+            _ => return Err(self.invalid("Unsupported Messages content block.")),
+        });
+        Ok(())
+    }
+
+    fn delta(&mut self, delta: &Value, on_text: &mut impl FnMut(&str)) -> Result<(), ModelError> {
+        let (value, field) = match (&mut self.active, delta["type"].as_str()) {
+            (Some(Block::Text { text, .. }), Some("text_delta")) => (text, "text"),
+            (Some(Block::Tool(tool)), Some("input_json_delta")) => {
+                (&mut tool.partial_json, "partial_json")
+            }
+            (
+                Some(Block::Thinking {
+                    thinking,
+                    signature,
+                    ..
+                }),
+                Some("thinking_delta"),
+            ) if signature.is_empty() => (thinking, "thinking"),
+            (Some(Block::Thinking { signature, .. }), Some("signature_delta")) => {
+                (signature, "signature")
+            }
+            _ => return Err(self.invalid("Messages delta does not match the open content block.")),
+        };
+        let Some(fragment) = delta[field].as_str() else {
+            return Err(self.invalid("Required Messages delta field is missing."));
+        };
+        value.push_str(fragment);
+        if field == "text" {
+            on_text(fragment);
+        }
+        Ok(())
+    }
+
+    fn finish(&self) -> Result<ParsedTurn, ModelError> {
+        let reason = match self.stop_reason.as_deref() {
+            Some("max_tokens") => {
+                return Err(self.invalid("Messages turn exceeded the output limit."));
+            }
+            Some("model_context_window_exceeded") => {
+                return Err(self.error(
+                    Kind::ContextLimit,
+                    "Messages exceeded the model context window.",
+                ));
+            }
+            Some(reason) if self.active.is_some() => {
+                return Err(self.invalid(format!(
+                    "Messages stopped ({}) with an open content block.",
+                    sanitize_code(reason)
+                )));
+            }
+            reason => reason,
+        };
+        if reason == Some("tool_use") {
+            return self.tools_turn();
+        }
+        let text: String = self
+            .content
+            .iter()
+            .filter_map(|block| match block {
+                Block::Text { text, .. } => Some(text.as_str()),
+                _ => None,
+            })
+            .collect();
+        let turn = match reason {
+            Some("end_turn") if self.tool_count == 0 && !text.trim().is_empty() => {
+                ModelTurn::Finish { message: text }
+            }
+            Some("refusal") => ModelTurn::NeedsInput {
+                message: if text.trim().is_empty() {
+                    "The model refused this request.".into()
+                } else {
+                    text
+                },
+            },
+            _ => {
+                return Err(self.invalid(
+                    "Messages completed without a supported stop reason and matching content.",
+                ));
+            }
+        };
+        Ok(ParsedTurn {
+            turn,
+            assistant: Vec::new(),
+        })
+    }
+
+    fn tools_turn(&self) -> Result<ParsedTurn, ModelError> {
+        let mut batch = ToolBatch::default();
+        let mut assistant = Vec::new();
+        for block in &self.content {
+            match block {
+                Block::Tool(tool) => {
+                    let arguments = tool.arguments().map_err(|err| self.invalid(err))?;
+                    batch
+                        .push(&tool.id, &tool.name, &arguments)
+                        .map_err(|err| self.invalid(err))?;
+                    if self.thinking {
+                        let input: Value = serde_json::from_str(&arguments)
+                            .map_err(|_| self.invalid("Messages tool input must be an object."))?;
+                        let mut block = tool.original.clone().unwrap_or_else(
+                            || json!({"type": "tool_use", "id": tool.id, "name": tool.name}),
+                        );
+                        block["input"] = input;
+                        assistant.push(block);
+                    }
+                }
+                Block::Text { text, original } if self.thinking => {
+                    let mut block = original.clone().unwrap_or_else(|| json!({"type": "text"}));
+                    block["text"] = json!(text);
+                    assistant.push(block);
+                }
+                Block::Thinking {
+                    thinking,
+                    signature,
+                    original,
+                } => {
+                    let mut block = original
+                        .clone()
+                        .unwrap_or_else(|| json!({"type": "thinking"}));
+                    block["thinking"] = json!(thinking);
+                    block["signature"] = json!(signature);
+                    assistant.push(block);
+                }
+                Block::RedactedThinking(block) => assistant.push(block.clone()),
+                Block::Text { .. } => {}
+            }
+        }
+        let turn = batch.into_turn().map_err(|err| self.invalid(err))?;
+        Ok(ParsedTurn { turn, assistant })
+    }
+
+    fn invalid(&self, message: impl Into<String>) -> ModelError {
+        self.error(Kind::InvalidOutput, message)
+    }
+
+    fn error(&self, kind: Kind, message: impl Into<String>) -> ModelError {
+        ModelError {
+            kind,
+            message: message.into(),
+            usage: self.settled_usage,
+        }
+    }
+
+    fn network_error(&self, error: reqwest::Error) -> ModelError {
+        let kind = if error.is_builder() {
+            Kind::Permanent
+        } else {
+            Kind::Retryable
+        };
+        self.error(
+            kind,
+            format!("Messages connection: {}", error.without_url()),
+        )
+    }
+}
+
+impl ToolUse {
+    fn arguments(&self) -> Result<std::borrow::Cow<'_, str>, &'static str> {
+        if self.partial_json.is_empty() {
+            Ok(self.input.to_string().into())
+        } else if self
+            .input
+            .as_object()
+            .is_some_and(serde_json::Map::is_empty)
+        {
+            Ok(self.partial_json.as_str().into())
+        } else {
+            Err("Messages tool provided both initial input and JSON deltas.")
+        }
+    }
+}
+
+#[derive(Default)]
+struct TokenCounts {
+    input: Option<u64>,
+    output: Option<u64>,
+    cache_read: Option<u64>,
+    cache_write: Option<u64>,
+}
+
+impl TokenCounts {
+    fn merge(&mut self, usage: &Value) {
+        self.input = usage["input_tokens"].as_u64().or(self.input);
+        self.output = usage["output_tokens"].as_u64().or(self.output);
+        self.cache_read = usage["cache_read_input_tokens"]
+            .as_u64()
+            .or(self.cache_read);
+        self.cache_write = usage["cache_creation_input_tokens"]
+            .as_u64()
+            .or(self.cache_write);
+    }
+
+    fn usage(&self) -> Option<Usage> {
+        Some(Usage {
+            input_tokens: self
+                .input?
+                .saturating_add(self.cache_read.unwrap_or(0))
+                .saturating_add(self.cache_write.unwrap_or(0)),
+            output_tokens: self.output?,
+        })
+    }
+}
+
+fn error_kind(code: &str) -> Kind {
+    match code {
+        "context_length_exceeded" | "context_window_exceeded" | "input_too_long" => {
+            Kind::ContextLimit
+        }
+        "api_error" | "overloaded_error" | "rate_limit_error" | "timeout_error" | "untyped" => {
+            Kind::Retryable
+        }
+        _ => Kind::Permanent,
+    }
+}
+
+fn history_error(message: &str) -> ModelError {
+    ModelError::new(
+        Kind::Permanent,
+        format!("Invalid Messages replay: {message}."),
+    )
+}
+
+fn replay_error(message: impl Into<String>) -> ModelError {
+    ModelError::new(Kind::ReplayUnavailable, message)
+}
+
+fn encode_error(error: serde_json::Error) -> ModelError {
+    ModelError::new(
+        Kind::Permanent,
+        format!("Could not encode Messages request: {error}"),
+    )
+}
+
+fn encode(value: &impl serde::Serialize) -> Result<String, ModelError> {
+    serde_json::to_string(value).map_err(encode_error)
+}
+
+fn text_block(text: String) -> Value {
+    json!({"type": "text", "text": text})
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use jiguang_core::tool_specs::ToolSpec;
+
+    #[test]
+    fn changed_tool_definitions_cannot_resume_a_signed_prefix() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = PrivateReplayStore::open(directory.path().join("private-replay")).unwrap();
+        let reference = store.save(&PrefixReplay {
+            prefix: RequestPrefix {
+                system: "Original instructions".into(),
+                tools: Some(vec![json!({"name": "read_file", "description": "Original", "input_schema": {"type": "object"}})]),
+                messages: vec![json!({"role": "user", "content": "Read the file."})],
+            },
+            assistant: vec![json!({"type": "tool_use", "id": "read", "name": "read_file", "input": {}})],
+        }).unwrap();
+        let adapter = Messages::new(
+            MessagesVendor::Anthropic,
+            ANTHROPIC_ENDPOINT,
+            "claude-sonnet-5-5",
+            None,
+            MessagesThinking::Adaptive,
+            Some(store),
+        )
+        .unwrap();
+        let error = adapter
+            .prepare(&ModelRequest {
+                items: vec![PromptItem::AssistantReplay(&reference)],
+                tools: &[ToolSpec {
+                    name: "read_file",
+                    description: "Changed",
+                    parameters: json!({"type":"object"}),
+                }],
+                max_output_tokens: 512,
+                allow_tools: true,
+            })
+            .unwrap_err();
+        assert_eq!(error.kind, Kind::ReplayUnavailable);
+        assert!(error.message.contains("tool definitions changed"));
+    }
+}

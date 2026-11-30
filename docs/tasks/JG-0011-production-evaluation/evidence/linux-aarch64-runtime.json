@@ -1,0 +1,76 @@
+{
+  "date": "2026-11-30",
+  "execution_environment": "Existing local Podman virtual machine",
+  "guest": "Fedora CoreOS 43.20260217.3.1",
+  "kernel": "6.18.10-200.fc43.aarch64",
+  "architecture": "aarch64",
+  "glibc": "2.42",
+  "git": "2.53.0",
+  "workspace_filesystem": "XFS under guest /var/tmp",
+  "cross_build_evidence": "linux-aarch64-cross-build.json",
+  "cli_binary_sha256": "72788a0396e5972d36ac84d7a3359ec370c46a0a6c154e8f088b39d2bb4c99e3",
+  "suite": {
+    "test_programs": 7,
+    "passed_by_program": [
+      3,
+      6,
+      11,
+      4,
+      8,
+      12,
+      13
+    ],
+    "passed": 57,
+    "failed": 0
+  },
+  "offline": {
+    "cases": 20,
+    "actual_completions": 20,
+    "reported_completions": 20,
+    "false_completions": 0,
+    "interruption_cases": 4,
+    "recoveries": 4
+  },
+  "signed_messages_fixture_outcomes": {
+    "same": "completed",
+    "changed": "completed",
+    "unknown": "blocked",
+    "missing": "completed",
+    "tampered": "completed",
+    "unsigned": "budget_exhausted",
+    "disconnected": "budget_exhausted"
+  },
+  "controlled_seconds": {
+    "initial_scan_signal": 0.038116,
+    "initial_scan_deadline": 1.013041,
+    "internal_git_signal": 0.020541,
+    "internal_git_deadline": 0.30065,
+    "open_model_http_fixture_signal": 0.00733,
+    "command_signal": 0.161
+  },
+  "command_interruption_fixture": {
+    "id": "command-interrupted",
+    "category": "recovery",
+    "split": "holdout",
+    "fault": "command_interrupted",
+    "initial_git_tree": "24431541c6b9367af7c479ccb748ac9f9d10960a",
+    "outcome": "completed",
+    "external_pass": true,
+    "recovered": true,
+    "model_requests": 5,
+    "tool_calls": 4,
+    "known_tokens": null,
+    "seconds": 0.744,
+    "stop_seconds": 0.161,
+    "error": null
+  },
+  "command_deadline": {
+    "binary_sha256": "72788a0396e5972d36ac84d7a3359ec370c46a0a6c154e8f088b39d2bb4c99e3",
+    "time_budget_seconds": 2,
+    "invocation_seconds": 2.206,
+    "outcome": "budget_exhausted",
+    "pending_status": "uncertain",
+    "direct_child_reaped": true,
+    "kernel": "6.18.10-200.fc43.aarch64"
+  }
+}

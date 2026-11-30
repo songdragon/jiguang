@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{context::Context, ports::ToolCall};
+use crate::{context::ModelRequest, ports::ToolCall, profile::ProfileId};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "provider", rename_all = "snake_case")]
@@ -16,17 +16,123 @@ pub enum ModelBinding {
         endpoint: String,
         api_key_env: Option<String>,
     },
+    Messages {
+        vendor: MessagesVendor,
+        model: String,
+        endpoint: String,
+        api_key_env: Option<String>,
+        #[serde(default, skip_serializing_if = "MessagesThinking::is_disabled")]
+        thinking: MessagesThinking,
+    },
     Fake {
         script: String,
     },
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MessagesVendor {
+    Anthropic,
+    #[serde(rename = "deepseek")]
+    DeepSeek,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MessagesThinking {
+    #[default]
+    Disabled,
+    Enabled,
+    Adaptive,
+}
+
+impl MessagesThinking {
+    pub fn is_disabled(&self) -> bool {
+        *self == Self::Disabled
+    }
+}
+
+/// An opaque reference to assistant content kept in the adapter's private storage.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct ReplayRef(pub String);
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProviderCall {
+    pub call_id: String,
+    pub name: String,
+    pub arguments: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CallReplay {
+    pub binding: ModelBinding,
+    pub version: u32,
+    #[serde(default)]
+    pub profile: ProfileId,
+    #[serde(default)]
+    pub client: Option<String>,
+    pub call: ProviderCall,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct ReplayScope<'a> {
+    pub binding: &'a ModelBinding,
+    pub version: u32,
+    pub profile: ProfileId,
+    pub client: &'a str,
+}
+
+impl CallReplay {
+    pub(crate) fn matches(&self, scope: ReplayScope<'_>) -> bool {
+        let legacy_client = match self.binding {
+            ModelBinding::Responses { .. } | ModelBinding::DeepSeek { .. } => {
+                "jiguang-responses-v1"
+            }
+            ModelBinding::Messages { .. } => "jiguang-messages-v1",
+            ModelBinding::Fake { .. } => "jiguang-fake-v1",
+        };
+        self.binding == *scope.binding
+            && self.version == scope.version
+            && self.profile == scope.profile
+            && self.client.as_deref().unwrap_or(legacy_client) == scope.client
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ToolRequest {
+    pub call: ToolCall,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider_call: Option<ProviderCall>,
+}
+
+pub const MAX_TOOL_BATCH: usize = 32;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ModelTurn {
-    Tool { call: ToolCall },
+    Tool(ToolRequest),
+    ToolBatch { calls: Vec<ToolRequest> },
     Finish { message: String },
     NeedsInput { message: String },
+}
+
+impl ModelTurn {
+    pub fn tool(call: ToolCall) -> Self {
+        Self::Tool(ToolRequest {
+            call,
+            provider_call: None,
+        })
+    }
+
+    pub(crate) fn tool_requests(&self) -> Option<&[ToolRequest]> {
+        match self {
+            Self::Tool(call) => Some(std::slice::from_ref(call)),
+            Self::ToolBatch { calls } => Some(calls),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -48,6 +154,7 @@ pub enum ModelErrorKind {
     InvalidOutput,
     ContextLimit,
     Permanent,
+    ReplayUnavailable,
     Timeout,
     Cancelled,
 }
@@ -72,20 +179,61 @@ impl ModelError {
 pub struct ModelReply {
     pub turn: ModelTurn,
     pub usage: Option<Usage>,
+    pub assistant_replay: Option<ReplayRef>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub struct InputTokenEstimate {
+    pub tokens: u64,
+    pub method: InputEstimateMethod,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum InputEstimateMethod {
+    EncodedBytes,
+    DeepSeekV4ProMessages,
+    DeepSeekFlashMessages,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub struct TokenReservation {
+    pub input: InputTokenEstimate,
+    pub output_tokens: u64,
+}
+
+impl TokenReservation {
+    pub(crate) fn total(self) -> u64 {
+        self.input.tokens.saturating_add(self.output_tokens)
+    }
 }
 
 #[allow(async_fn_in_trait)]
 pub trait ModelAdapter {
-    fn request_size(
-        &self,
-        context: &Context<'_>,
-        max_output_tokens: u64,
-    ) -> Result<usize, ModelError>;
+    fn client_id(&self) -> &'static str {
+        "custom"
+    }
+
+    /// Bump when the stored call form can no longer be replayed unchanged.
+    fn replay_version(&self) -> u32 {
+        1
+    }
+
+    /// An existing private replay reference anchors an immutable request prefix.
+    fn preserves_request_prefix(&self) -> bool {
+        false
+    }
+
+    fn prepare(&self, request: &ModelRequest<'_>) -> Result<Vec<u8>, ModelError>;
+
+    /// Estimate input tokens from the exact prepared request. Offline scripts need no reservation.
+    fn estimate_input_tokens(&self, _prepared: &[u8]) -> Option<InputTokenEstimate> {
+        None
+    }
 
     async fn next_turn(
         &mut self,
-        context: &Context<'_>,
-        max_output_tokens: u64,
+        prepared: Vec<u8>,
         on_text: &mut impl FnMut(&str),
     ) -> Result<ModelReply, ModelError>;
 }

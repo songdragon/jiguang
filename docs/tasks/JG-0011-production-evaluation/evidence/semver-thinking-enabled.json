@@ -1,0 +1,220 @@
+{
+  "source_release": "semver-1.0.28",
+  "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+  "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+  "binary_sha256": "0efd9e3ff75af2bbbe27d4825e05e0e3c7d8a293202e3e236759a9c073406332",
+  "budget_cli": [
+    "--max-steps",
+    "22",
+    "--max-tools",
+    "24",
+    "--max-tokens",
+    "130000",
+    "--max-output-tokens",
+    "6000",
+    "--max-input-bytes",
+    "110000",
+    "--request-timeout",
+    "45",
+    "--timeout",
+    "220"
+  ],
+  "provider": "deepseek",
+  "protocol": "messages",
+  "model": "deepseek-v4-pro",
+  "task_id": "fb1f98dc-ea0f-4915-a518-ba1d5b4151e0",
+  "run_id": "601cb483-535a-40a6-9617-8e925406225b",
+  "profile": "deepseek-v4-pro-v1",
+  "client": "jiguang-messages-v1",
+  "thinking": "enabled",
+  "baseline_exit": 101,
+  "cli_exit": 1,
+  "outcome": "budget_exhausted",
+  "changed": [],
+  "scope_ok": false,
+  "independent_exit": null,
+  "pass": false,
+  "seconds": 98.939,
+  "model_requests": 12,
+  "known_tokens": 157006,
+  "tools": [
+    [
+      "verify",
+      "error"
+    ],
+    [
+      "list_files",
+      "ok"
+    ],
+    [
+      "search",
+      "ok"
+    ],
+    [
+      "list_files",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "search",
+      "ok"
+    ],
+    [
+      "search",
+      "ok"
+    ],
+    [
+      "list_files",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "error"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ]
+  ],
+  "model_errors": [],
+  "valid_tool_calls": 17,
+  "settled_tool_calls": 18,
+  "verification_failed_then_repaired": false,
+  "run_stop_message": "Run token or tool budget exhausted.",
+  "requested_thinking": "enabled",
+  "requested_token_budget": 130000,
+  "measured_budget_overrun": 27006,
+  "model_usage": [
+    {
+      "attempt": 1,
+      "encoded_bytes": 6127,
+      "input_tokens": 1865,
+      "output_tokens": 63,
+      "known_cumulative_tokens": 1928
+    },
+    {
+      "attempt": 2,
+      "encoded_bytes": 8529,
+      "input_tokens": 2615,
+      "output_tokens": 83,
+      "known_cumulative_tokens": 4626
+    },
+    {
+      "attempt": 3,
+      "encoded_bytes": 9650,
+      "input_tokens": 2872,
+      "output_tokens": 133,
+      "known_cumulative_tokens": 7631
+    },
+    {
+      "attempt": 4,
+      "encoded_bytes": 14403,
+      "input_tokens": 4353,
+      "output_tokens": 157,
+      "known_cumulative_tokens": 12141
+    },
+    {
+      "attempt": 5,
+      "encoded_bytes": 30980,
+      "input_tokens": 9305,
+      "output_tokens": 87,
+      "known_cumulative_tokens": 21533
+    },
+    {
+      "attempt": 6,
+      "encoded_bytes": 38897,
+      "input_tokens": 11583,
+      "output_tokens": 243,
+      "known_cumulative_tokens": 33359
+    },
+    {
+      "attempt": 7,
+      "encoded_bytes": 46905,
+      "input_tokens": 13747,
+      "output_tokens": 1891,
+      "known_cumulative_tokens": 48997
+    },
+    {
+      "attempt": 8,
+      "encoded_bytes": 55411,
+      "input_tokens": 15907,
+      "output_tokens": 173,
+      "known_cumulative_tokens": 65077
+    },
+    {
+      "attempt": 9,
+      "encoded_bytes": 58405,
+      "input_tokens": 16778,
+      "output_tokens": 268,
+      "known_cumulative_tokens": 82123
+    },
+    {
+      "attempt": 10,
+      "encoded_bytes": 59832,
+      "input_tokens": 17117,
+      "output_tokens": 171,
+      "known_cumulative_tokens": 99411
+    },
+    {
+      "attempt": 11,
+      "encoded_bytes": 81841,
+      "input_tokens": 25324,
+      "output_tokens": 1729,
+      "known_cumulative_tokens": 126464
+    },
+    {
+      "attempt": 12,
+      "encoded_bytes": 94470,
+      "input_tokens": 28863,
+      "output_tokens": 1679,
+      "known_cumulative_tokens": 157006
+    }
+  ],
+  "repeat_file_read_ranges": 0,
+  "read_counts_per_file": {
+    "src/lib.rs": 3,
+    "src/parse.rs": 2,
+    "src/error.rs": 1,
+    "tests/util/mod.rs": 1,
+    "tests/test_version.rs": 1,
+    "tests/test_version_req.rs": 1,
+    "src/display.rs": 1
+  },
+  "write_attempts": 0,
+  "false_completion": false
+}

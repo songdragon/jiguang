@@ -1,0 +1,27 @@
+{
+  "binary_sha256": "9e08281a01bf006ba57c055645ba9af42041a930b7468339f1c6472cd507e06e",
+  "cargo_format": "passed",
+  "cargo_clippy_locked": "passed",
+  "cargo_test_locked": {
+    "macos_arm64_rust_1.95.0": 54,
+    "macos_arm64_rust_1.89.0": 54
+  },
+  "offline": {
+    "provider": "fake",
+    "cases": 20,
+    "actual_completions": 20,
+    "reported_completions": 20,
+    "false_completions": 0,
+    "interruption_cases": 4,
+    "recoveries": 4
+  },
+  "signed_recovery_fixture_cases": [
+    "same",
+    "changed",
+    "unknown",
+    "missing",
+    "tampered",
+    "unsigned",
+    "disconnected"
+  ]
+}

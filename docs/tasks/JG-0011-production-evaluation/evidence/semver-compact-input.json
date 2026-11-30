@@ -1,0 +1,302 @@
+{
+  "source_release": "semver-1.0.28",
+  "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+  "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+  "binary_sha256": "0efd9e3ff75af2bbbe27d4825e05e0e3c7d8a293202e3e236759a9c073406332",
+  "budget_cli": [
+    "--max-steps",
+    "22",
+    "--max-tools",
+    "24",
+    "--max-tokens",
+    "130000",
+    "--max-output-tokens",
+    "6000",
+    "--max-input-bytes",
+    "32000",
+    "--request-timeout",
+    "45",
+    "--timeout",
+    "220"
+  ],
+  "provider": "deepseek",
+  "protocol": "messages",
+  "model": "deepseek-v4-pro",
+  "requested_thinking": "disabled",
+  "task_id": "ce097239-5776-4b84-982d-c1c2dd6662b8",
+  "run_id": "7f271bcc-4859-4282-be9e-1ad1748fbf60",
+  "profile": "deepseek-v4-pro-v1",
+  "client": "jiguang-messages-v1",
+  "thinking": null,
+  "baseline_exit": 101,
+  "cli_exit": 1,
+  "outcome": "budget_exhausted",
+  "changed": [],
+  "scope_ok": false,
+  "independent_exit": null,
+  "pass": false,
+  "false_completion": false,
+  "seconds": 35.146,
+  "model_requests": 21,
+  "known_tokens": 123581,
+  "tools": [
+    [
+      "list_files",
+      "ok"
+    ],
+    [
+      "verify",
+      "error"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "search",
+      "ok"
+    ],
+    [
+      "list_files",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "verify",
+      "error"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "error"
+    ],
+    [
+      "search",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "verify",
+      "error"
+    ],
+    [
+      "list_files",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ]
+  ],
+  "model_errors": [],
+  "valid_tool_calls": 23,
+  "settled_tool_calls": 24,
+  "verification_failed_then_repaired": false,
+  "run_stop_message": "Run token or tool budget exhausted.",
+  "requested_token_budget": 130000,
+  "measured_budget_overrun": 0,
+  "model_usage": [
+    {
+      "attempt": 1,
+      "encoded_bytes": 6144,
+      "input_tokens": 1786,
+      "output_tokens": 77,
+      "known_cumulative_tokens": 1863
+    },
+    {
+      "attempt": 2,
+      "encoded_bytes": 9344,
+      "input_tokens": 2738,
+      "output_tokens": 159,
+      "known_cumulative_tokens": 4760
+    },
+    {
+      "attempt": 3,
+      "encoded_bytes": 26188,
+      "input_tokens": 7993,
+      "output_tokens": 80,
+      "known_cumulative_tokens": 12833
+    },
+    {
+      "attempt": 4,
+      "encoded_bytes": 14683,
+      "input_tokens": 4260,
+      "output_tokens": 80,
+      "known_cumulative_tokens": 17173
+    },
+    {
+      "attempt": 5,
+      "encoded_bytes": 22279,
+      "input_tokens": 6549,
+      "output_tokens": 107,
+      "known_cumulative_tokens": 23829
+    },
+    {
+      "attempt": 6,
+      "encoded_bytes": 23467,
+      "input_tokens": 6863,
+      "output_tokens": 79,
+      "known_cumulative_tokens": 30771
+    },
+    {
+      "attempt": 7,
+      "encoded_bytes": 22320,
+      "input_tokens": 6614,
+      "output_tokens": 65,
+      "known_cumulative_tokens": 37450
+    },
+    {
+      "attempt": 8,
+      "encoded_bytes": 24582,
+      "input_tokens": 7337,
+      "output_tokens": 97,
+      "known_cumulative_tokens": 44884
+    },
+    {
+      "attempt": 9,
+      "encoded_bytes": 23330,
+      "input_tokens": 6899,
+      "output_tokens": 80,
+      "known_cumulative_tokens": 51863
+    },
+    {
+      "attempt": 10,
+      "encoded_bytes": 30843,
+      "input_tokens": 9163,
+      "output_tokens": 80,
+      "known_cumulative_tokens": 61106
+    },
+    {
+      "attempt": 11,
+      "encoded_bytes": 16612,
+      "input_tokens": 4928,
+      "output_tokens": 79,
+      "known_cumulative_tokens": 66113
+    },
+    {
+      "attempt": 12,
+      "encoded_bytes": 17049,
+      "input_tokens": 5052,
+      "output_tokens": 62,
+      "known_cumulative_tokens": 71227
+    },
+    {
+      "attempt": 13,
+      "encoded_bytes": 10197,
+      "input_tokens": 2976,
+      "output_tokens": 79,
+      "known_cumulative_tokens": 74282
+    },
+    {
+      "attempt": 14,
+      "encoded_bytes": 17511,
+      "input_tokens": 5182,
+      "output_tokens": 71,
+      "known_cumulative_tokens": 79535
+    },
+    {
+      "attempt": 15,
+      "encoded_bytes": 16819,
+      "input_tokens": 5030,
+      "output_tokens": 117,
+      "known_cumulative_tokens": 84682
+    },
+    {
+      "attempt": 16,
+      "encoded_bytes": 21087,
+      "input_tokens": 6274,
+      "output_tokens": 80,
+      "known_cumulative_tokens": 91036
+    },
+    {
+      "attempt": 17,
+      "encoded_bytes": 17430,
+      "input_tokens": 5116,
+      "output_tokens": 80,
+      "known_cumulative_tokens": 96232
+    },
+    {
+      "attempt": 18,
+      "encoded_bytes": 25735,
+      "input_tokens": 7622,
+      "output_tokens": 79,
+      "known_cumulative_tokens": 103933
+    },
+    {
+      "attempt": 19,
+      "encoded_bytes": 16129,
+      "input_tokens": 4993,
+      "output_tokens": 79,
+      "known_cumulative_tokens": 109005
+    },
+    {
+      "attempt": 20,
+      "encoded_bytes": 30873,
+      "input_tokens": 9762,
+      "output_tokens": 80,
+      "known_cumulative_tokens": 118847
+    },
+    {
+      "attempt": 21,
+      "encoded_bytes": 14439,
+      "input_tokens": 4654,
+      "output_tokens": 80,
+      "known_cumulative_tokens": 123581
+    }
+  ],
+  "repeat_file_read_ranges": 1,
+  "read_counts_per_file": {
+    "src/parse.rs": 10,
+    "src/lib.rs": 6
+  },
+  "write_attempts": 0
+}

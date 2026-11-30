@@ -1,0 +1,145 @@
+{
+  "recorded_at": "2026-11-30T04:20:39.379917+00:00",
+  "source_head": "7aa7b6186d1348a3709f7ea16d37903ec14a379d",
+  "binary_sha256": "3202efe3858f482debaf4ccb513f3409f7efa0b6f8264bd14fed4f06bcd84744",
+  "provider": "deepseek",
+  "model": "deepseek-v4-pro",
+  "budget_cli": [
+    "--max-steps",
+    "12",
+    "--max-tools",
+    "10",
+    "--max-tokens",
+    "50000",
+    "--max-output-tokens",
+    "1500",
+    "--request-timeout",
+    "30",
+    "--timeout",
+    "120"
+  ],
+  "results": [
+    {
+      "case": "boundary-regression",
+      "initial_tree": "3fafe0e52e819d236bfcd543fe6fd30b8bcd7e78",
+      "exit_code": 0,
+      "task_id": "0126f76c-2bbb-4c5c-b8e7-814e512ec09a",
+      "run_id": "e4d9d96e-7d1f-4594-ac22-ccbf751f44b5",
+      "resolved_profile": "deepseek-v4-pro-v1",
+      "client": "jiguang-responses-v1",
+      "outcome": "completed",
+      "external_pass": true,
+      "scope_ok": true,
+      "false_completion": false,
+      "seconds": 9.933,
+      "model_requests": 6,
+      "known_tokens": 13998,
+      "tools": [
+        [
+          "list_files",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "verify",
+          "error"
+        ],
+        [
+          "apply_patch",
+          "ok"
+        ],
+        [
+          "verify",
+          "ok"
+        ]
+      ],
+      "model_errors": [],
+      "valid_tool_calls": 5,
+      "settled_tool_calls": 5,
+      "verification_failed_then_repaired": true,
+      "pass": true
+    }
+  ],
+  "requested_profile": "auto",
+  "verifications": [
+    {
+      "seq": 17,
+      "execution_id": "1252a8aa-3fbd-4645-bc39-648a477f6263",
+      "status": "error",
+      "evidence": {
+        "task_revision": 1,
+        "criterion_id": "check-1",
+        "argv": [
+          "/Library/Developer/CommandLineTools/usr/bin/python3",
+          "-I",
+          "/private/tmp/jiguang-live-20261130-bound-acceptance-final/boundary-regression/check.py",
+          "boundary-regression",
+          "public"
+        ],
+        "exit_code": 1,
+        "before": {
+          "fingerprint": "831f45b50c2d152d1ab97d29afa05cb3d6d1bf8b993e5ce86f038a697711b7db",
+          "head": "039bb166f51bea2f413579a2acaf6e89db6bb926"
+        },
+        "after": {
+          "fingerprint": "831f45b50c2d152d1ab97d29afa05cb3d6d1bf8b993e5ce86f038a697711b7db",
+          "head": "039bb166f51bea2f413579a2acaf6e89db6bb926"
+        }
+      },
+      "artifacts": [
+        {
+          "id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0,
+          "truncated": false
+        },
+        {
+          "id": "832d4802832528f2940e2ad7ad376efeea61fc2bcfaf137d0f786bdb4435c79f",
+          "bytes": 31,
+          "truncated": false
+        }
+      ]
+    },
+    {
+      "seq": 27,
+      "execution_id": "d1651339-0f41-4483-969e-5ae90ce8f875",
+      "status": "ok",
+      "evidence": {
+        "task_revision": 1,
+        "criterion_id": "check-1",
+        "argv": [
+          "/Library/Developer/CommandLineTools/usr/bin/python3",
+          "-I",
+          "/private/tmp/jiguang-live-20261130-bound-acceptance-final/boundary-regression/check.py",
+          "boundary-regression",
+          "public"
+        ],
+        "exit_code": 0,
+        "before": {
+          "fingerprint": "1d979ede99b12c3854e98fbb5465a4f274c913c53719dc1e14a2ce66f08f64cd",
+          "head": "039bb166f51bea2f413579a2acaf6e89db6bb926"
+        },
+        "after": {
+          "fingerprint": "1d979ede99b12c3854e98fbb5465a4f274c913c53719dc1e14a2ce66f08f64cd",
+          "head": "039bb166f51bea2f413579a2acaf6e89db6bb926"
+        }
+      },
+      "artifacts": [
+        {
+          "id": "2f0da7fbbf1e7ca310dbe6a60cb1296a75f9052d71812d2e3548e098686c1947",
+          "bytes": 23,
+          "truncated": false
+        },
+        {
+          "id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0,
+          "truncated": false
+        }
+      ]
+    }
+  ],
+  "independent_check": "Behavior checks passed",
+  "diff": "diff --git a/app.py b/app.py\nindex a303704..486db29 100644\n--- a/app.py\n+++ b/app.py\n@@ -1 +1 @@\n-def allowed(age): return age < 7\n+def allowed(age): return age <= 7\n"
+}

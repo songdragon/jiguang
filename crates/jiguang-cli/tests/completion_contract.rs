@@ -1,0 +1,302 @@
+use std::{fs, path::PathBuf, process::Command};
+
+use serde_json::{Value, json};
+
+struct Fixture {
+    directory: tempfile::TempDir,
+    workspace: PathBuf,
+    script: PathBuf,
+}
+
+impl Fixture {
+    fn new(initial: &str) -> Self {
+        let directory = tempfile::tempdir().unwrap();
+        let workspace = directory.path().join("repo");
+        fs::create_dir(&workspace).unwrap();
+        assert!(
+            Command::new("git")
+                .args(["init", "-q"])
+                .current_dir(&workspace)
+                .status()
+                .unwrap()
+                .success()
+        );
+        fs::write(workspace.join("app.py"), initial).unwrap();
+        let script = directory.path().join("fake.json");
+        Self {
+            directory,
+            workspace,
+            script,
+        }
+    }
+
+    fn acceptance(&self, filename: &str, expected: &str) -> String {
+        let target = self.directory.path().join(filename);
+        fs::write(&target, expected).unwrap();
+        json!({"id":"behavior", "requirement":"The fixture has the requested behavior",
+            "argv":["cmp", "app.py", target]})
+        .to_string()
+    }
+
+    fn cli(&self) -> Command {
+        let mut cli = Command::new(env!("CARGO_BIN_EXE_jiguang"));
+        cli.arg("--workspace")
+            .arg(&self.workspace)
+            .arg("--data-dir")
+            .arg(self.directory.path().join("state"));
+        cli
+    }
+
+    fn run(&self, arguments: &[&str], actions: &[Value], code: i32) -> Value {
+        let mut turns = actions.to_vec();
+        turns.extend((0..3).map(|_| json!({"action":"finish","message":"The task is done."})));
+        fs::write(&self.script, serde_json::to_vec(&turns).unwrap()).unwrap();
+        let p = self
+            .cli()
+            .args(arguments)
+            .arg("--fake-script")
+            .arg(&self.script)
+            .output()
+            .unwrap();
+        assert_eq!(
+            p.status.code(),
+            Some(code),
+            "{}\n{}",
+            String::from_utf8_lossy(&p.stdout),
+            String::from_utf8_lossy(&p.stderr)
+        );
+        self.status()
+    }
+
+    fn status(&self) -> Value {
+        let p = self.cli().args(["status", "--json"]).output().unwrap();
+        assert!(p.status.success(), "{}", String::from_utf8_lossy(&p.stderr));
+        serde_json::from_slice(&p.stdout).unwrap()
+    }
+}
+
+fn verify(id: &str) -> Value {
+    json!({"action":"tool","call":{"tool":"verify","criterion_id":id}})
+}
+
+#[test]
+fn green_existing_check_cannot_replace_required_behavior_check() {
+    let fixture = Fixture::new("boundary = 19\n");
+    let accept = fixture.acceptance("expected", "boundary = 18\n");
+    let status = fixture.run(
+        &[
+            "run",
+            "Accept age 18",
+            "--verify",
+            r#"["test","-f","app.py"]"#,
+            "--accept",
+            &accept,
+        ],
+        &[verify("check-1")],
+        1,
+    );
+    assert_eq!(status["outcome"], "blocked");
+    assert_eq!(
+        status["report"]["verified_checks"][0]["criterion_id"],
+        "check-1"
+    );
+    assert_eq!(
+        status["report"]["missing_checks"],
+        json!([{"criterion_id":"behavior","reason":"not_run"}])
+    );
+    assert_ne!(
+        fs::read_to_string(fixture.workspace.join("app.py")).unwrap(),
+        "boundary = 18\n"
+    );
+
+    let failed = fixture.run(&["resume"], &[verify("behavior")], 1);
+    assert_eq!(failed["outcome"], "blocked");
+    assert_eq!(failed["report"]["missing_checks"][0]["reason"], "failed");
+
+    let change = json!({"action":"tool", "call":{
+        "tool":"write_file","path":"app.py","contents":"boundary = 18\n",
+        "expected_sha256":jiguang_platform::storage::artifacts::sha256(b"boundary = 19\n")
+    }});
+    let done = fixture.run(
+        &["resume"],
+        &[change, verify("check-1"), verify("behavior")],
+        0,
+    );
+    assert_eq!(done["outcome"], "completed");
+    assert_eq!(
+        done["report"]["verified_checks"][1]["evidence"]["exit_code"],
+        0
+    );
+    assert_eq!(
+        fs::read_to_string(fixture.workspace.join("app.py")).unwrap(),
+        "boundary = 18\n"
+    );
+}
+
+#[test]
+fn revising_an_acceptance_command_invalidates_the_same_id_on_the_same_snapshot() {
+    let fixture = Fixture::new("boundary = 18\n");
+    let first = fixture.acceptance("expected-v1", "boundary = 18\n");
+    let status = fixture.run(
+        &["run", "Keep age 18", "--accept", &first],
+        &[verify("behavior")],
+        0,
+    );
+    let task_id = status["task"]["id"].as_str().unwrap();
+    let snapshot = status["report"]["workspace_snapshot"].clone();
+    let second = fixture.acceptance("expected-v2", "boundary = 18\n");
+    let revised = fixture
+        .cli()
+        .args(["revise", task_id, "--accept", &second])
+        .output()
+        .unwrap();
+    assert!(
+        revised.status.success(),
+        "{}",
+        String::from_utf8_lossy(&revised.stderr)
+    );
+    let ready = fixture.status();
+    assert_eq!(ready["task"]["id"], task_id);
+    assert_eq!(ready["task"]["revision"], 2);
+    assert_eq!(ready["run"]["task_revision"], 1);
+    assert!(ready["outcome"].is_null() && ready["report"].is_null());
+    assert_eq!(ready["current_missing_criteria"], json!(["behavior"]));
+    assert_eq!(ready["current_missing_checks"][0]["reason"], "task_revised");
+
+    let blocked = fixture.run(&["resume"], &[], 1);
+    assert_eq!(blocked["run"]["task_revision"], 2);
+    assert_eq!(blocked["report"]["workspace_snapshot"], snapshot);
+    assert_eq!(
+        blocked["report"]["missing_checks"],
+        json!([{"criterion_id":"behavior","reason":"task_revised"}])
+    );
+
+    let done = fixture.run(&["resume"], &[verify("behavior")], 0);
+    let proof = &done["report"]["verified_checks"][0]["evidence"];
+    assert_eq!(proof["task_revision"], 2);
+    assert_eq!(
+        proof["argv"][2],
+        fixture
+            .directory
+            .path()
+            .join("expected-v2")
+            .to_str()
+            .unwrap()
+    );
+    assert_eq!(proof["before"], snapshot);
+    assert_eq!(proof["after"], snapshot);
+}
+
+#[test]
+fn successful_command_result_does_not_verify_a_workspace_it_changes() {
+    let fixture = Fixture::new("boundary = 18\n");
+    let status = fixture.run(
+        &[
+            "run",
+            "Check the unchanged fixture",
+            "--verify",
+            r#"["touch","new-file"]"#,
+        ],
+        &[verify("check-1")],
+        1,
+    );
+    assert!(fixture.workspace.join("new-file").exists());
+    assert_eq!(status["outcome"], "blocked");
+    assert_eq!(
+        status["report"]["missing_checks"][0]["reason"],
+        "workspace_changed"
+    );
+    let events = fixture.cli().args(["status", "--events"]).output().unwrap();
+    let receipt = String::from_utf8(events.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .find(|event| event["kind"] == "tool_finished")
+        .unwrap();
+    let proof = &receipt["result"]["verification_evidence"];
+    assert_eq!(proof["exit_code"], 0);
+    assert_ne!(proof["before"], proof["after"]);
+}
+
+#[test]
+fn a_well_formed_stale_edit_digest_still_blocks_the_run() {
+    let fixture = Fixture::new("boundary = 20\n");
+    let accept = fixture.acceptance("expected", "boundary = 18\n");
+    let status = fixture.run(
+        &["run", "Accept age 18", "--accept", &accept],
+        &[json!({"action":"tool", "call":{
+            "tool":"write_file", "path":"app.py", "contents":"boundary = 18\n",
+            "expected_sha256":jiguang_platform::storage::artifacts::sha256(b"boundary = 19\n")
+        }})],
+        1,
+    );
+    assert_eq!(status["outcome"], "blocked");
+    assert_eq!(
+        fs::read_to_string(fixture.workspace.join("app.py")).unwrap(),
+        "boundary = 20\n"
+    );
+}
+
+#[test]
+fn disjoint_fragments_share_one_file_effect_and_final_fingerprint() {
+    let original = "first = 1\nmiddle = 2\nlast = 3\n";
+    let fixture = Fixture::new(original);
+    let accept = fixture.acceptance("expected", "first = 10\nmiddle = 2\nlast = 30\n");
+    let hash = jiguang_platform::storage::artifacts::sha256(original.as_bytes());
+    let status = fixture.run(
+        &[
+            "run",
+            "Change the first and last values",
+            "--accept",
+            &accept,
+        ],
+        &[
+            json!({"action":"tool","call":{"tool":"apply_patch","edits":[
+                {"path":"app.py","expected_sha256":hash,"old":"last = 3","new":"last = 30"},
+                {"path":"app.py","expected_sha256":hash,"old":"first = 1","new":"first = 10"},
+            ]}}),
+            verify("behavior"),
+        ],
+        0,
+    );
+    assert_eq!(status["outcome"], "completed");
+    let result = fixture.cli().args(["status", "--events"]).output().unwrap();
+    let events: Vec<Value> = String::from_utf8(result.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    let edit = events
+        .iter()
+        .find(|event| event["intent"]["call"]["tool"] == "apply_patch")
+        .unwrap();
+    let files = edit["intent"]["effect"]["files"].as_array().unwrap();
+    assert_eq!(files.len(), 1);
+    let hash = files[0]["after"].as_str().unwrap();
+    let result = events
+        .iter()
+        .find(|event| event["kind"] == "tool_finished")
+        .unwrap();
+    assert!(result["result"]["output"].as_str().unwrap().contains(hash));
+}
+
+#[test]
+fn overlapping_fragments_leave_the_original_file_intact() {
+    let original = "first = 1\nmiddle = 2\nlast = 3\n";
+    let fixture = Fixture::new(original);
+    let accept = fixture.acceptance("expected", original);
+    let hash = jiguang_platform::storage::artifacts::sha256(original.as_bytes());
+    let status = fixture.run(
+        &["run", "Keep the fixture valid", "--accept", &accept],
+        &[json!({"action":"tool","call":{"tool":"apply_patch","edits":[
+            {"path":"app.py","expected_sha256":hash,"old":"first = 1\nmiddle = 2","new":"first = 10"},
+            {"path":"app.py","expected_sha256":hash,"old":"middle = 2\nlast = 3","new":"last = 30"},
+        ]}})],
+        1,
+    );
+    assert_eq!(status["outcome"], "blocked");
+    assert_eq!(
+        fs::read_to_string(fixture.workspace.join("app.py")).unwrap(),
+        original
+    );
+}

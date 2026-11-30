@@ -1,0 +1,188 @@
+{
+  "source_release": "semver-1.0.28",
+  "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+  "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+  "binary_sha256": "0efd9e3ff75af2bbbe27d4825e05e0e3c7d8a293202e3e236759a9c073406332",
+  "budget_cli": [
+    "--max-steps",
+    "22",
+    "--max-tools",
+    "24",
+    "--max-tokens",
+    "130000",
+    "--max-output-tokens",
+    "6000",
+    "--max-input-bytes",
+    "110000",
+    "--request-timeout",
+    "45",
+    "--timeout",
+    "220"
+  ],
+  "provider": "deepseek",
+  "protocol": "messages",
+  "model": "deepseek-v4-pro",
+  "requested_thinking": "disabled",
+  "task_id": "140ee65c-2937-4319-a51d-55c7bfe09b07",
+  "run_id": "9f8e9f2c-cd6d-45ad-8237-4fcab8303532",
+  "profile": "deepseek-v4-pro-v1",
+  "client": "jiguang-messages-v1",
+  "thinking": null,
+  "baseline_exit": 101,
+  "cli_exit": 1,
+  "outcome": "budget_exhausted",
+  "changed": [],
+  "scope_ok": false,
+  "independent_exit": null,
+  "pass": false,
+  "seconds": 26.491,
+  "model_requests": 10,
+  "known_tokens": 133415,
+  "tools": [
+    [
+      "verify",
+      "error"
+    ],
+    [
+      "list_files",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "search",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "search",
+      "error"
+    ],
+    [
+      "list_files",
+      "ok"
+    ]
+  ],
+  "model_errors": [],
+  "valid_tool_calls": 13,
+  "settled_tool_calls": 14,
+  "verification_failed_then_repaired": false,
+  "run_stop_message": "Run token or tool budget exhausted.",
+  "requested_token_budget": 130000,
+  "measured_budget_overrun": 3415,
+  "model_usage": [
+    {
+      "attempt": 1,
+      "encoded_bytes": 6146,
+      "input_tokens": 1782,
+      "output_tokens": 60,
+      "known_cumulative_tokens": 1842
+    },
+    {
+      "attempt": 2,
+      "encoded_bytes": 8411,
+      "input_tokens": 2499,
+      "output_tokens": 27,
+      "known_cumulative_tokens": 4368
+    },
+    {
+      "attempt": 3,
+      "encoded_bytes": 9410,
+      "input_tokens": 2739,
+      "output_tokens": 146,
+      "known_cumulative_tokens": 7253
+    },
+    {
+      "attempt": 4,
+      "encoded_bytes": 23491,
+      "input_tokens": 7134,
+      "output_tokens": 165,
+      "known_cumulative_tokens": 14552
+    },
+    {
+      "attempt": 5,
+      "encoded_bytes": 42278,
+      "input_tokens": 13166,
+      "output_tokens": 146,
+      "known_cumulative_tokens": 27864
+    },
+    {
+      "attempt": 6,
+      "encoded_bytes": 53316,
+      "input_tokens": 16476,
+      "output_tokens": 174,
+      "known_cumulative_tokens": 44514
+    },
+    {
+      "attempt": 7,
+      "encoded_bytes": 64978,
+      "input_tokens": 20721,
+      "output_tokens": 593,
+      "known_cumulative_tokens": 65828
+    },
+    {
+      "attempt": 8,
+      "encoded_bytes": 70978,
+      "input_tokens": 22292,
+      "output_tokens": 83,
+      "known_cumulative_tokens": 88203
+    },
+    {
+      "attempt": 9,
+      "encoded_bytes": 71541,
+      "input_tokens": 22442,
+      "output_tokens": 43,
+      "known_cumulative_tokens": 110688
+    },
+    {
+      "attempt": 10,
+      "encoded_bytes": 72144,
+      "input_tokens": 22580,
+      "output_tokens": 147,
+      "known_cumulative_tokens": 133415
+    }
+  ],
+  "repeat_file_read_ranges": 0,
+  "read_counts_per_file": {
+    "src/parse.rs": 3,
+    "src/lib.rs": 3,
+    "tests/test_version.rs": 1,
+    "tests/test_version_req.rs": 1,
+    "src/error.rs": 1
+  },
+  "write_attempts": 0,
+  "false_completion": false
+}

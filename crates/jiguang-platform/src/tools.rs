@@ -1,12 +1,12 @@
-use std::{collections::HashSet, path::Path};
+use std::path::{Path, PathBuf};
 
 use jiguang_core::{
     ports::{
-        Effect, FileChange, Snapshot, ToolCall, ToolExecutor, ToolIntent, ToolResult, ToolStatus,
+        Effect, FileChange, FileEdit, FileReadDigest, Snapshot, ToolCall, ToolExecutor, ToolIntent,
+        ToolResult, ToolStatus, VerificationEvidence, WorkControl,
     },
     task::Task,
 };
-use tokio_util::sync::CancellationToken;
 
 use crate::{
     storage::artifacts::{ArtifactStore, CAPTURE_LIMIT, sha256},
@@ -24,9 +24,9 @@ pub struct WorkspaceTools<'a> {
 }
 
 impl ToolExecutor for WorkspaceTools<'_> {
-    fn project_instructions(&self) -> Result<Option<String>, String> {
+    fn project_instructions(&self, work: &WorkControl) -> Result<Option<String>, String> {
         let path = Path::new("AGENTS.md");
-        if self.workspace.ignored(path)? {
+        if self.workspace.ignored(path, work)? {
             return Ok(None);
         }
         let bytes = match files::read(&self.workspace.root, path) {
@@ -38,23 +38,28 @@ impl ToolExecutor for WorkspaceTools<'_> {
         Ok(Some(text))
     }
 
-    fn changes(&mut self) -> Result<Option<jiguang_core::ports::Artifact>, String> {
-        let (diff, truncated) = self.workspace.changes()?;
+    async fn changes(
+        &mut self,
+        work: &WorkControl,
+    ) -> Result<Option<jiguang_core::ports::Artifact>, String> {
+        let (diff, truncated) = self.workspace.changes(work).await?;
+        work.check()?;
         self.artifacts.save(&diff, truncated).map(Some)
     }
 
-    fn snapshot(&mut self) -> Result<Snapshot, String> {
-        self.workspace.snapshot()
+    async fn snapshot(&mut self, work: &WorkControl) -> Result<Snapshot, String> {
+        self.workspace.snapshot(work).await
     }
 
-    fn prepare(&mut self, call: &ToolCall) -> Result<Effect, ToolResult> {
+    fn prepare(&mut self, call: &ToolCall, work: &WorkControl) -> Result<Effect, ToolResult> {
         match call {
             ToolCall::WriteFile { .. } | ToolCall::ApplyPatch { .. } => Ok(Effect::Files(
-                self.edits(call)?
+                self.edits(call, work)?
                     .into_iter()
                     .map(|(change, _)| change)
                     .collect(),
             )),
+            ToolCall::EditFile { .. } => Err(error("edit_file requires a resolved read version.")),
             ToolCall::RunCommand { argv } => {
                 validate_argv(argv)?;
                 if !self.task.allowed_commands.contains(argv) && !self.grants.contains(argv) {
@@ -76,11 +81,11 @@ impl ToolExecutor for WorkspaceTools<'_> {
         }
     }
 
-    async fn execute(&mut self, intent: &ToolIntent, cancel: &CancellationToken) -> ToolResult {
-        if cancel.is_cancelled() {
-            return error("Tool cancelled before execution.");
+    async fn execute(&mut self, intent: &ToolIntent, work: &WorkControl) -> ToolResult {
+        if let Err(reason) = work.check() {
+            return error(reason);
         }
-        self.execute_call(intent, cancel)
+        self.execute_call(intent, work)
             .await
             .unwrap_or_else(|result| result)
     }
@@ -93,29 +98,30 @@ impl ToolExecutor for WorkspaceTools<'_> {
                 "An interrupted command may have side effects. Inspect it and resume with --acknowledge-uncertain.",
             ),
             Effect::Files(changes) => {
+                let recovery = self.workspace.recovery_dir();
                 let mut before = Vec::new();
                 let mut after = Vec::new();
                 let mut unknown = Vec::new();
+                let mut retained = Vec::new();
                 for change in changes {
-                    let path = Path::new(&change.path);
-                    let observed =
-                        files::discard_staging(&self.workspace.root, path, &intent.execution_id)
-                            .and_then(|()| files::current(&self.workspace.root, path));
-                    match observed {
-                        Ok(current) if current.as_deref() == Some(change.after.as_str()) => {
-                            after.push(change.path.as_str())
-                        }
-                        Ok(current) if current == change.before => {
-                            before.push(change.path.as_str())
-                        }
-                        _ => unknown.push(change.path.as_str()),
+                    let (state, backup) = files::reconcile(
+                        &self.workspace.root,
+                        &recovery,
+                        change,
+                        &intent.execution_id,
+                    );
+                    retained.extend(backup);
+                    match state {
+                        files::Recovery::After => after.push(change.path.as_str()),
+                        files::Recovery::Before => before.push(change.path.as_str()),
+                        files::Recovery::Uncertain => unknown.push(change.path.as_str()),
                     }
                 }
-                if !unknown.is_empty() {
+                let result = if !unknown.is_empty() {
                     ToolResult::new(
                         ToolStatus::Uncertain,
                         format!(
-                            "Files differ from both recorded states: {unknown:?}. Applied: {after:?}. Unapplied: {before:?}. Inspect and resume with --acknowledge-uncertain.",
+                            "Cannot confirm the recorded replacement for {unknown:?}. Applied: {after:?}. Unapplied: {before:?}. Inspect and resume with --acknowledge-uncertain.",
                         ),
                     )
                 } else if before.is_empty() {
@@ -124,7 +130,8 @@ impl ToolExecutor for WorkspaceTools<'_> {
                     error(format!(
                         "Interrupted edit reconciled. Applied: {after:?}. Unapplied: {before:?}."
                     ))
-                }
+                };
+                with_recovery_paths(result, &retained)
             }
         }
     }
@@ -133,9 +140,9 @@ impl ToolExecutor for WorkspaceTools<'_> {
 type Edit = (FileChange, Vec<u8>);
 
 impl WorkspaceTools<'_> {
-    fn check_scope(&self, path: &Path) -> Result<(), ToolResult> {
+    fn check_scope(&self, path: &Path, work: &WorkControl) -> Result<(), ToolResult> {
         files::validate_path(path).map_err(|error| files::tool_io(path, error))?;
-        if self.workspace.ignored(path).map_err(error)? {
+        if self.workspace.ignored(path, work).map_err(error)? {
             return Err(error(format!("{} is ignored by Git.", path.display())));
         }
         Ok(())
@@ -144,15 +151,13 @@ impl WorkspaceTools<'_> {
     fn criterion(&self, id: &str) -> Result<&[String], ToolResult> {
         let criterion = self
             .task
-            .acceptance_criteria
-            .iter()
-            .find(|check| check.id == id)
+            .criterion(id)
             .ok_or_else(|| error(format!("Unknown acceptance criterion: {id}.")))?;
         validate_argv(&criterion.argv)?;
         Ok(&criterion.argv)
     }
 
-    fn edits(&self, call: &ToolCall) -> Result<Vec<Edit>, ToolResult> {
+    fn edits(&self, call: &ToolCall, work: &WorkControl) -> Result<Vec<Edit>, ToolResult> {
         let root = &self.workspace.root;
         let edits = match call {
             ToolCall::WriteFile {
@@ -160,7 +165,10 @@ impl WorkspaceTools<'_> {
                 contents,
                 expected_sha256,
             } => {
-                self.check_scope(Path::new(path))?;
+                self.check_scope(Path::new(path), work)?;
+                if let Some(digest) = expected_sha256 {
+                    validate_expected_sha256(path, digest)?;
+                }
                 let current = files::current(root, Path::new(path))
                     .map_err(|error| files::tool_io(Path::new(path), error))?;
                 if current != *expected_sha256 {
@@ -178,33 +186,38 @@ impl WorkspaceTools<'_> {
                 if edits.is_empty() || edits.len() > 32 {
                     return Err(error("Supply between 1 and 32 edits."));
                 }
-                let mut seen = HashSet::new();
-                let mut pending: Vec<Edit> = Vec::new();
+                let mut groups: Vec<(&str, Vec<&FileEdit>)> = Vec::new();
                 for edit in edits {
                     let path = Path::new(&edit.path);
-                    self.check_scope(path)?;
-                    if edit.old.is_empty() {
-                        return Err(error("Patch edits require non-empty original text."));
+                    if let Some((_, group)) =
+                        groups.iter_mut().find(|(name, _)| Path::new(name) == path)
+                    {
+                        group.push(edit);
+                    } else {
+                        groups.push((&edit.path, vec![edit]));
                     }
-                    if !seen.insert(path) {
-                        return Err(error("Use one edit per file within an apply_patch call."));
+                }
+                let mut pending: Vec<Edit> = Vec::new();
+                for (name, group) in groups {
+                    let path = Path::new(name);
+                    self.check_scope(path, work)?;
+                    let expected = &group[0].expected_sha256;
+                    validate_expected_sha256(name, expected)?;
+                    if group.iter().any(|edit| edit.expected_sha256 != *expected) {
+                        return Err(error(format!(
+                            "All edits to {name} must use the same expected_sha256."
+                        )));
                     }
                     let (bytes, _) =
                         files::read(root, path).map_err(|error| files::tool_io(path, error))?;
                     let hash = sha256(&bytes);
-                    if hash != edit.expected_sha256 {
+                    if hash != *expected {
                         return Err(files::conflict(path, "file differs from expected_sha256"));
                     }
                     let text =
                         std::str::from_utf8(&bytes).map_err(|error| files::tool_io(path, error))?;
-                    if text.match_indices(edit.old.as_str()).count() != 1 {
-                        return Err(error(format!(
-                            "Original text must occur exactly once in {}.",
-                            edit.path
-                        )));
-                    }
-                    let changed = text.replacen(&edit.old, &edit.new, 1).into_bytes();
-                    pending.push((file_change(&edit.path, Some(hash), &changed), changed));
+                    let changed = patch_file(text, &group)?.into_bytes();
+                    pending.push((file_change(name, Some(hash), &changed), changed));
                 }
                 pending
             }
@@ -222,7 +235,7 @@ impl WorkspaceTools<'_> {
     async fn execute_call(
         &self,
         intent: &ToolIntent,
-        cancel: &CancellationToken,
+        work: &WorkControl,
     ) -> Result<ToolResult, ToolResult> {
         match &intent.call {
             ToolCall::ReadFile {
@@ -230,13 +243,16 @@ impl WorkspaceTools<'_> {
                 start_line,
                 end_line,
             } => {
-                self.check_scope(Path::new(path))?;
+                self.check_scope(Path::new(path), work)?;
                 let (bytes, _) = files::read(&self.workspace.root, Path::new(path))
                     .map_err(|error| files::tool_io(Path::new(path), error))?;
                 std::str::from_utf8(&bytes)
                     .map_err(|_| error("read_file expects a UTF-8 text file."))?;
                 let text = files::lines(&bytes, *start_line, *end_line).map_err(error)?;
-                self.observation(&format!("{path} sha256={}\n", sha256(&bytes)), text)
+                let digest = sha256(&bytes);
+                let mut result = self.observation(&format!("{path} sha256={digest}\n"), text)?;
+                result.file_read_sha256 = Some(Box::new(FileReadDigest(digest)));
+                Ok(result)
             }
             ToolCall::ReadArtifact {
                 id,
@@ -247,9 +263,25 @@ impl WorkspaceTools<'_> {
                 let text = files::lines(&bytes, *start_line, *end_line).map_err(error)?;
                 Ok(ok(preview(&text, 16 * 1024)))
             }
-            ToolCall::Search { query, path } => self.search(query, path.as_deref()),
+            ToolCall::Search { .. } | ToolCall::ListFiles { .. } => {
+                let workspace = self.workspace.clone();
+                let work = work.clone();
+                let call = intent.call.clone();
+                let (heading, output) = tokio::task::spawn_blocking(move || match call {
+                    ToolCall::Search { query, path } => {
+                        Self::search(&workspace, &query, path.as_deref(), &work)
+                    }
+                    ToolCall::ListFiles { path } => {
+                        Self::list_files(&workspace, path.as_deref(), &work)
+                    }
+                    _ => unreachable!("scan tool"),
+                })
+                .await
+                .map_err(|failure| error(format!("Workspace scan worker: {failure}")))??;
+                self.observation(&heading, output)
+            }
             ToolCall::WriteFile { .. } | ToolCall::ApplyPatch { .. } => {
-                let edits = self.edits(&intent.call)?;
+                let edits = self.edits(&intent.call, work)?;
                 let changes: Vec<_> = edits.iter().map(|(change, _)| change.clone()).collect();
                 if intent.effect != Effect::Files(changes) {
                     return Err(ToolResult::new(
@@ -258,29 +290,87 @@ impl WorkspaceTools<'_> {
                     ));
                 }
                 let mut applied = Vec::new();
+                let mut fingerprints = String::new();
+                let recovery = self.workspace.recovery_dir();
+                let mut retained = Vec::new();
                 for (change, bytes) in edits {
-                    if cancel.is_cancelled() {
-                        return Err(error(format!("Edit cancelled. Applied: {applied:?}.")));
+                    if let Err(reason) = work.check() {
+                        return Err(with_recovery_paths(
+                            error(format!("{reason} Applied: {applied:?}.")),
+                            &retained,
+                        ));
                     }
-                    if let Err(mut result) =
-                        files::write(&self.workspace.root, &change, &bytes, &intent.execution_id)
-                    {
-                        result.output = format!("{}. Applied: {applied:?}.", result.output);
-                        return Err(result);
+                    match files::write(
+                        &self.workspace.root,
+                        &recovery,
+                        &change,
+                        &bytes,
+                        &intent.execution_id,
+                    ) {
+                        Ok(backup) => retained.extend(backup),
+                        Err(mut result) => {
+                            result.output = format!("{} Applied: {applied:?}.", result.output);
+                            return Err(with_recovery_paths(result, &retained));
+                        }
                     }
+                    fingerprints.push_str(&format!("\n{} sha256={}", change.path, change.after));
                     applied.push(change.path);
                 }
-                Ok(ok(format!("Updated {applied:?}.")))
+                Ok(with_recovery_paths(
+                    ok(format!("Updated {applied:?}.{fingerprints}")),
+                    &retained,
+                ))
             }
-            ToolCall::RunCommand { argv } => self.run_command(argv, false, cancel).await,
+            ToolCall::RunCommand { argv } => self.run_command(argv, None, work).await,
+            ToolCall::EditFile { .. } => Err(error("edit_file requires a resolved read version.")),
             ToolCall::Verify { criterion_id } => {
-                self.run_command(self.criterion(criterion_id)?, true, cancel)
+                self.run_command(self.criterion(criterion_id)?, Some(criterion_id), work)
                     .await
             }
         }
     }
 
-    fn search(&self, query: &str, scope: Option<&str>) -> Result<ToolResult, ToolResult> {
+    fn list_files(
+        workspace: &Workspace,
+        scope: Option<&str>,
+        work: &WorkControl,
+    ) -> Result<(String, String), ToolResult> {
+        let scope = scope.map(Path::new);
+        if let Some(scope) = scope {
+            files::validate_path(scope).map_err(|error| files::tool_io(scope, error))?;
+        }
+        let mut paths = Vec::new();
+        let mut limited = false;
+        for path in workspace.files(work).map_err(error)? {
+            work.check().map_err(error)?;
+            if scope.is_some_and(|scope| !path.starts_with(scope))
+                || files::validate_path(&path).is_err()
+            {
+                continue;
+            }
+            if let Some(path) = path.to_str() {
+                if paths.len() == 120 {
+                    limited = true;
+                    break;
+                }
+                paths.push(path.to_owned());
+            }
+        }
+        Ok((
+            "Git workspace paths (untrusted names):\n".into(),
+            serde_json::json!({
+                "paths": paths, "limited": limited,
+            })
+            .to_string(),
+        ))
+    }
+
+    fn search(
+        workspace: &Workspace,
+        query: &str,
+        scope: Option<&str>,
+        work: &WorkControl,
+    ) -> Result<(String, String), ToolResult> {
         if query.is_empty() || query.contains('\n') {
             return Err(error("Search requires a non-empty, single-line literal."));
         }
@@ -292,11 +382,12 @@ impl WorkspaceTools<'_> {
         let mut hits = 0;
         let mut skipped = 0;
         let mut truncated = false;
-        for path in self.workspace.files().map_err(error)? {
+        for path in workspace.files(work).map_err(error)? {
+            work.check().map_err(error)?;
             if scope.is_some_and(|scope| !path.starts_with(scope)) {
                 continue;
             }
-            let Ok((bytes, _)) = files::read(&self.workspace.root, &path) else {
+            let Ok((bytes, _)) = files::read(&workspace.root, &path) else {
                 skipped += 1;
                 continue;
             };
@@ -308,11 +399,11 @@ impl WorkspaceTools<'_> {
                 skipped += 1;
                 continue;
             }
-            for (index, line) in text
-                .lines()
-                .enumerate()
-                .filter(|(_, line)| line.contains(query))
-            {
+            for (index, line) in text.lines().enumerate() {
+                work.check().map_err(error)?;
+                if !line.contains(query) {
+                    continue;
+                }
                 use std::fmt::Write;
                 let _ = writeln!(
                     &mut output,
@@ -331,13 +422,22 @@ impl WorkspaceTools<'_> {
                 break;
             }
         }
-        self.observation(&format!("Matches: {hits}. Unreadable, non-text or oversized files skipped: {skipped}. Limited: {truncated}.\n"), output)
+        Ok((
+            format!(
+                "Matches: {hits}. Unreadable, non-text or oversized files skipped: {skipped}. Limited: {truncated}.\n"
+            ),
+            output,
+        ))
     }
 
     fn observation(&self, heading: &str, output: String) -> Result<ToolResult, ToolResult> {
         let mut result = ok(format!("{heading}{}", preview(&output, 12 * 1024)));
-        if output.len() > 12 * 1024 {
-            let captured = &output.as_bytes()[..output.len().min(CAPTURE_LIMIT)];
+        if output.len() > 1024 {
+            let mut length = output.len().min(CAPTURE_LIMIT);
+            while !output.is_char_boundary(length) {
+                length -= 1;
+            }
+            let captured = &output.as_bytes()[..length];
             result.artifacts.push(
                 self.artifacts
                     .save(captured, captured.len() < output.len())
@@ -350,15 +450,16 @@ impl WorkspaceTools<'_> {
     async fn run_command(
         &self,
         argv: &[String],
-        verify: bool,
-        cancel: &CancellationToken,
+        criterion_id: Option<&str>,
+        work: &WorkControl,
     ) -> Result<ToolResult, ToolResult> {
-        let before = if verify {
-            Some(self.workspace.snapshot().map_err(error)?)
+        let before = if criterion_id.is_some() {
+            Some(self.workspace.snapshot(work).await.map_err(error)?)
         } else {
             None
         };
-        let result = match command::run(&self.workspace.root, argv, cancel).await {
+        work.check().map_err(error)?;
+        let result = match command::run(&self.workspace.root, argv, &work.cancel).await {
             Ok(result) => result,
             Err(command::CommandError::Start(failure)) => {
                 return Err(error(format!("Command could not start: {failure}")));
@@ -386,23 +487,32 @@ impl WorkspaceTools<'_> {
             result.stdout,
             result.stderr,
         );
-        if let Some(before) = before {
-            match self.workspace.snapshot() {
-                Ok(after) if before != after => {
-                    observation.status = ToolStatus::Error;
-                    observation.output.push_str("\nVerification changed workspace inputs. Verify the resulting snapshot again.");
+        if let Some((criterion_id, before)) = criterion_id.zip(before) {
+            let after = match self.workspace.snapshot(work).await {
+                Ok(after) => {
+                    if before != after {
+                        observation.status = ToolStatus::Error;
+                        observation.output.push_str("\nVerification changed workspace inputs. Verify the resulting snapshot again.");
+                    }
+                    Some(after)
                 }
-                Ok(after) if observation.status == ToolStatus::Ok => {
-                    observation.verification = Some(after)
-                }
-                Ok(_) => {}
                 Err(error) => {
                     observation.status = ToolStatus::Error;
                     observation
                         .output
                         .push_str(&format!("\nVerification snapshot unavailable: {error}"));
+                    None
                 }
-            }
+            };
+            observation.verification_evidence = Some(Box::new(VerificationEvidence {
+                task_revision: self.task.revision,
+                criterion_id: criterion_id.into(),
+                argv: argv.to_vec(),
+                exit_code: result.status.code(),
+                before,
+                after,
+                legacy: false,
+            }));
         }
         Ok(observation)
     }
@@ -442,9 +552,64 @@ impl WorkspaceTools<'_> {
 fn file_change(path: &str, before: Option<String>, bytes: &[u8]) -> FileChange {
     FileChange {
         path: path.to_owned(),
+        preserve_displaced: before.is_some(),
         before,
         after: sha256(bytes),
     }
+}
+
+fn with_recovery_paths(mut result: ToolResult, paths: &[PathBuf]) -> ToolResult {
+    if !paths.is_empty() {
+        result
+            .output
+            .push_str(&format!(" Retained replacement entries: {paths:?}."));
+    }
+    result
+}
+
+fn patch_file(text: &str, edits: &[&FileEdit]) -> Result<String, ToolResult> {
+    let mut replacements = Vec::with_capacity(edits.len());
+    for edit in edits {
+        let Some(first) = edit.old.chars().next() else {
+            return Err(error("Patch edits require non-empty original text."));
+        };
+        let unique = || {
+            error(format!(
+                "Original text must occur exactly once in {}.",
+                edit.path
+            ))
+        };
+        let offset = text.find(&edit.old).ok_or_else(unique)?;
+        if text[offset + first.len_utf8()..].contains(&edit.old) {
+            return Err(unique());
+        }
+        replacements.push((offset, offset + edit.old.len(), &edit.new));
+    }
+    replacements.sort_unstable_by_key(|&(start, _, _)| start);
+    let mut changed = String::with_capacity(text.len());
+    let mut cursor = 0;
+    for (start, end, replacement) in replacements {
+        if start < cursor {
+            return Err(error(format!(
+                "Original fragments in {} overlap.",
+                edits[0].path
+            )));
+        }
+        changed.push_str(&text[cursor..start]);
+        changed.push_str(replacement);
+        cursor = end;
+    }
+    changed.push_str(&text[cursor..]);
+    Ok(changed)
+}
+
+fn validate_expected_sha256(path: &str, digest: &str) -> Result<(), ToolResult> {
+    if digest.len() != 64 || !digest.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return Err(error(format!(
+            "{path}: expected_sha256 must be a 64-character hexadecimal digest. Copy it exactly from read_file."
+        )));
+    }
+    Ok(())
 }
 
 pub fn validate_argv(argv: &[String]) -> Result<(), ToolResult> {

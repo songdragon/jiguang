@@ -1,7 +1,7 @@
 use std::{path::PathBuf, process::ExitCode};
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use jiguang_core::run::RunOutcome;
+use jiguang_core::{run::RunOutcome, task::AcceptanceCriterion};
 
 mod commands;
 mod render;
@@ -25,8 +25,11 @@ enum Action {
         #[arg(long, value_name = "TEXT")]
         constraint: Vec<String>,
         /// Register an acceptance command as a JSON argv array. IDs are check-1, check-2, etc.
-        #[arg(long, required = true, value_name = "JSON_ARGV", value_parser = parse_argv)]
+        #[arg(long, required_unless_present = "accept", value_name = "JSON_ARGV", value_parser = parse_argv)]
         verify: Vec<CommandArgs>,
+        /// Register a named behavior check with JSON fields id, requirement and argv.
+        #[arg(long, value_name = "JSON_CHECK", value_parser = parse_accept)]
+        accept: Vec<AcceptanceCriterion>,
         /// Permit an additional exact command for the task.
         #[arg(long, value_name = "JSON_ARGV", value_parser = parse_argv)]
         allow_command: Vec<CommandArgs>,
@@ -63,6 +66,23 @@ enum Action {
         #[command(flatten)]
         budget: BudgetOptions,
     },
+    /// Revise a task's goal, constraints or required checks without starting a run.
+    Revise {
+        task: Option<String>,
+        #[arg(long)]
+        goal: Option<String>,
+        /// Replace all task constraints with the supplied values.
+        #[arg(long, conflicts_with = "clear_constraints")]
+        constraint: Vec<String>,
+        #[arg(long)]
+        clear_constraints: bool,
+        /// Replace the task's required checks. Can be combined with --accept.
+        #[arg(long, value_name = "JSON_ARGV", value_parser = parse_argv)]
+        verify: Vec<CommandArgs>,
+        /// Replace the task's required checks with named behavior checks.
+        #[arg(long, value_name = "JSON_CHECK", value_parser = parse_accept)]
+        accept: Vec<AcceptanceCriterion>,
+    },
     /// Exercise the loop in a temporary Git workspace (Fake by default).
     Demo {
         /// Skip verification in the built-in Fake script.
@@ -82,6 +102,40 @@ enum Provider {
     OpenAi,
     #[value(name = "deepseek")]
     DeepSeek,
+    Anthropic,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum ProtocolChoice {
+    Responses,
+    Messages,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum ThinkingChoice {
+    Disabled,
+    Enabled,
+    Adaptive,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum ProfileChoice {
+    Auto,
+    Baseline,
+    #[value(name = "deepseek-v4-pro")]
+    DeepSeekV4Pro,
+    #[value(name = "deepseek-v4-pro-v2")]
+    DeepSeekV4ProV2,
+    #[value(name = "deepseek-flash-messages")]
+    DeepSeekFlashMessages,
+    #[value(name = "deepseek-flash-messages-v2")]
+    DeepSeekFlashMessagesV2,
+    #[value(name = "deepseek-flash-messages-v3")]
+    DeepSeekFlashMessagesV3,
+    #[value(name = "deepseek-flash-messages-v4")]
+    DeepSeekFlashMessagesV4,
+    #[value(name = "deepseek-flash-messages-v5")]
+    DeepSeekFlashMessagesV5,
 }
 
 #[derive(Args)]
@@ -89,13 +143,22 @@ struct ModelOptions {
     /// Choose a model provider.
     #[arg(long, value_enum)]
     provider: Option<Provider>,
-    /// Select a model that supports Responses API function calling.
+    /// Select a model that supports tool calling.
     #[arg(long, conflicts_with = "fake_script")]
     model: Option<String>,
-    /// Override the full Responses URL.
+    /// Select a protocol supported by the provider.
+    #[arg(long, value_enum, requires = "model")]
+    protocol: Option<ProtocolChoice>,
+    /// Select the thinking mode for Messages. Enabled is available for DeepSeek V4 Pro.
+    #[arg(long, value_enum, requires = "model")]
+    thinking: Option<ThinkingChoice>,
+    /// Choose a versioned prompt and tool profile. New runs normally use auto.
+    #[arg(long, value_enum)]
+    profile: Option<ProfileChoice>,
+    /// Override the full protocol endpoint URL.
     #[arg(long, requires = "model")]
     endpoint: Option<String>,
-    /// Read the bearer token from this environment variable.
+    /// Read the API credential from this environment variable.
     #[arg(long, requires = "model")]
     api_key_env: Option<String>,
     /// Use a JSON script of deterministic model actions.
@@ -129,6 +192,14 @@ fn parse_argv(value: &str) -> Result<CommandArgs, String> {
         .map_err(|error| format!("Expected a JSON argv array: {error}"))?;
     jiguang_platform::tools::validate_argv(&argv).map_err(|result| result.output)?;
     Ok(CommandArgs(argv))
+}
+
+fn parse_accept(value: &str) -> Result<AcceptanceCriterion, String> {
+    let check: AcceptanceCriterion = serde_json::from_str(value).map_err(|error| {
+        format!("Expected an acceptance check with id, requirement and argv: {error}")
+    })?;
+    jiguang_platform::tools::validate_argv(&check.argv).map_err(|result| result.output)?;
+    Ok(check)
 }
 
 #[tokio::main]

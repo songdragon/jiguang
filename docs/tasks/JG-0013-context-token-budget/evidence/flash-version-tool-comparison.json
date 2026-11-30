@@ -1,0 +1,1236 @@
+{
+  "initial_candidate": {
+    "label": "first read_id implementation",
+    "source_release": "semver-1.0.28",
+    "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+    "binary_sha256": "10837d1f34162abd1c1aef547ea84543f4feb74dc38ad8e5133d6e64f26afc0e",
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "model_round_columns": [
+      "attempt",
+      "request_bytes",
+      "input_tokens",
+      "output_tokens",
+      "error_kind"
+    ],
+    "trials": [
+      {
+        "task_id": "0e3c6966-2330-4f30-8db0-3a77f60e7e22",
+        "run_id": "e3f10d61-b137-4f87-9744-556197ea452c",
+        "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+        "profile": "deepseek-flash-messages-v2",
+        "outcome": "budget_exhausted",
+        "changed": [],
+        "independent_exit": null,
+        "known_tokens": 127612,
+        "token_budget_overrun": 0,
+        "model_requests": 17,
+        "valid_tool_calls": 22,
+        "settled_tool_calls": 22,
+        "verification_failed_then_repaired": false,
+        "pass": false,
+        "false_completion": false,
+        "sample": "v2-first",
+        "source_reads": 11,
+        "artifact_reads": 4,
+        "successful_edits": 0,
+        "known_tokens_at_first_successful_edit": null,
+        "obsolete_version_feedback": [],
+        "settlement_reason": "Token budget has 2388 remaining. Required context is estimated at 3235 input tokens and needs 16 output tokens.",
+        "model_rounds": [
+          [
+            1,
+            6108,
+            1777,
+            65,
+            null
+          ],
+          [
+            2,
+            8796,
+            2598,
+            21,
+            null
+          ],
+          [
+            3,
+            9795,
+            2832,
+            119,
+            null
+          ],
+          [
+            4,
+            19148,
+            5718,
+            138,
+            null
+          ],
+          [
+            5,
+            33115,
+            9870,
+            74,
+            null
+          ],
+          [
+            6,
+            36148,
+            10783,
+            109,
+            null
+          ],
+          [
+            7,
+            30905,
+            9236,
+            109,
+            null
+          ],
+          [
+            8,
+            34864,
+            10511,
+            109,
+            null
+          ],
+          [
+            9,
+            26053,
+            7972,
+            106,
+            null
+          ],
+          [
+            10,
+            25121,
+            7724,
+            74,
+            null
+          ],
+          [
+            11,
+            28728,
+            8778,
+            74,
+            null
+          ],
+          [
+            12,
+            31331,
+            9554,
+            74,
+            null
+          ],
+          [
+            13,
+            33085,
+            10119,
+            174,
+            null
+          ],
+          [
+            14,
+            32515,
+            9922,
+            123,
+            null
+          ],
+          [
+            15,
+            36259,
+            11054,
+            74,
+            null
+          ],
+          [
+            16,
+            19285,
+            5774,
+            74,
+            null
+          ],
+          [
+            17,
+            6213,
+            1805,
+            68,
+            null
+          ]
+        ]
+      },
+      {
+        "task_id": "5ded0811-40ff-415d-9934-5a708a2504d1",
+        "run_id": "dd7f2dfd-c866-4b3b-a060-e5847f58ef1b",
+        "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+        "profile": "deepseek-flash-messages-v3",
+        "outcome": "budget_exhausted",
+        "changed": [],
+        "independent_exit": null,
+        "known_tokens": 126704,
+        "token_budget_overrun": 0,
+        "model_requests": 17,
+        "valid_tool_calls": 21,
+        "settled_tool_calls": 24,
+        "verification_failed_then_repaired": false,
+        "pass": false,
+        "false_completion": false,
+        "sample": "v3-first",
+        "source_reads": 8,
+        "artifact_reads": 13,
+        "successful_edits": 0,
+        "known_tokens_at_first_successful_edit": null,
+        "obsolete_version_feedback": [],
+        "settlement_reason": "Token budget has 3296 remaining. Required context is estimated at 3506 input tokens and needs 16 output tokens.",
+        "model_rounds": [
+          [
+            1,
+            6312,
+            1823,
+            82,
+            null
+          ],
+          [
+            2,
+            9012,
+            2654,
+            148,
+            null
+          ],
+          [
+            3,
+            10619,
+            3131,
+            53,
+            null
+          ],
+          [
+            4,
+            11269,
+            3310,
+            138,
+            null
+          ],
+          [
+            5,
+            22188,
+            6582,
+            176,
+            null
+          ],
+          [
+            6,
+            27442,
+            8116,
+            176,
+            null
+          ],
+          [
+            7,
+            27759,
+            8358,
+            157,
+            null
+          ],
+          [
+            8,
+            30257,
+            9190,
+            170,
+            null
+          ],
+          [
+            9,
+            30495,
+            9260,
+            193,
+            null
+          ],
+          [
+            10,
+            31587,
+            9663,
+            111,
+            null
+          ],
+          [
+            11,
+            28320,
+            8728,
+            111,
+            null
+          ],
+          [
+            12,
+            35462,
+            11086,
+            104,
+            null
+          ],
+          [
+            13,
+            34359,
+            10864,
+            207,
+            null
+          ],
+          [
+            14,
+            36981,
+            11755,
+            111,
+            null
+          ],
+          [
+            15,
+            40193,
+            12805,
+            106,
+            null
+          ],
+          [
+            16,
+            18428,
+            5820,
+            114,
+            null
+          ],
+          [
+            17,
+            7179,
+            1049,
+            353,
+            null
+          ]
+        ]
+      },
+      {
+        "task_id": "9a690dee-29f5-4e6c-935c-27b3ef28d733",
+        "run_id": "26232ba5-28e9-4eea-b0dc-6ce9bfa17ac3",
+        "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+        "profile": "deepseek-flash-messages-v2",
+        "outcome": "budget_exhausted",
+        "changed": [
+          " M src/parse.rs"
+        ],
+        "independent_exit": null,
+        "known_tokens": 128563,
+        "token_budget_overrun": 0,
+        "model_requests": 17,
+        "valid_tool_calls": 23,
+        "settled_tool_calls": 23,
+        "verification_failed_then_repaired": false,
+        "pass": false,
+        "false_completion": false,
+        "sample": "v2-second",
+        "source_reads": 13,
+        "artifact_reads": 2,
+        "successful_edits": 2,
+        "known_tokens_at_first_successful_edit": 54396,
+        "obsolete_version_feedback": [],
+        "settlement_reason": "Token budget has 1437 remaining. Required context is estimated at 3328 input tokens and needs 16 output tokens.",
+        "model_rounds": [
+          [
+            1,
+            6110,
+            1773,
+            80,
+            null
+          ],
+          [
+            2,
+            8813,
+            2604,
+            102,
+            null
+          ],
+          [
+            3,
+            14291,
+            4201,
+            175,
+            null
+          ],
+          [
+            4,
+            22003,
+            6538,
+            175,
+            null
+          ],
+          [
+            5,
+            24919,
+            7474,
+            129,
+            null
+          ],
+          [
+            6,
+            25893,
+            7853,
+            138,
+            null
+          ],
+          [
+            7,
+            36474,
+            11019,
+            74,
+            null
+          ],
+          [
+            8,
+            38164,
+            11566,
+            495,
+            null
+          ],
+          [
+            9,
+            36996,
+            11267,
+            57,
+            null
+          ],
+          [
+            10,
+            37823,
+            11513,
+            74,
+            null
+          ],
+          [
+            11,
+            31312,
+            9604,
+            376,
+            null
+          ],
+          [
+            12,
+            32938,
+            10139,
+            56,
+            null
+          ],
+          [
+            13,
+            33484,
+            10277,
+            74,
+            null
+          ],
+          [
+            14,
+            34685,
+            10644,
+            137,
+            null
+          ],
+          [
+            15,
+            19351,
+            5924,
+            57,
+            null
+          ],
+          [
+            16,
+            6894,
+            1990,
+            138,
+            null
+          ],
+          [
+            17,
+            6230,
+            1807,
+            33,
+            "invalid_output"
+          ]
+        ]
+      },
+      {
+        "task_id": "b622cef2-4af8-4a4d-8976-09accac5ece4",
+        "run_id": "beef0263-dedd-41ec-89d8-b37e64415273",
+        "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+        "profile": "deepseek-flash-messages-v3",
+        "outcome": "blocked",
+        "changed": [
+          " M src/parse.rs"
+        ],
+        "independent_exit": null,
+        "known_tokens": 99574,
+        "token_budget_overrun": 0,
+        "model_requests": 14,
+        "valid_tool_calls": 22,
+        "settled_tool_calls": 23,
+        "verification_failed_then_repaired": false,
+        "pass": false,
+        "false_completion": false,
+        "sample": "v3-second",
+        "source_reads": 17,
+        "artifact_reads": 0,
+        "successful_edits": 1,
+        "known_tokens_at_first_successful_edit": 99574,
+        "obsolete_version_feedback": [],
+        "settlement_reason": "src/parse.rs: file differs from expected_sha256",
+        "model_rounds": [
+          [
+            1,
+            6314,
+            1823,
+            54,
+            null
+          ],
+          [
+            2,
+            8666,
+            2579,
+            110,
+            null
+          ],
+          [
+            3,
+            12600,
+            3736,
+            74,
+            null
+          ],
+          [
+            4,
+            18059,
+            5407,
+            56,
+            null
+          ],
+          [
+            5,
+            18605,
+            5545,
+            74,
+            null
+          ],
+          [
+            6,
+            22333,
+            6634,
+            186,
+            null
+          ],
+          [
+            7,
+            20709,
+            6178,
+            138,
+            null
+          ],
+          [
+            8,
+            28765,
+            8602,
+            138,
+            null
+          ],
+          [
+            9,
+            31074,
+            9417,
+            203,
+            null
+          ],
+          [
+            10,
+            27953,
+            8501,
+            138,
+            null
+          ],
+          [
+            11,
+            28895,
+            8835,
+            74,
+            null
+          ],
+          [
+            12,
+            32340,
+            9865,
+            74,
+            null
+          ],
+          [
+            13,
+            32416,
+            9866,
+            74,
+            null
+          ],
+          [
+            14,
+            34170,
+            10398,
+            795,
+            null
+          ]
+        ]
+      }
+    ]
+  },
+  "final_candidate": {
+    "label": "version_id including successful edits and focused preview",
+    "source_release": "semver-1.0.28",
+    "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+    "binary_sha256": "8c4e910f7c8b72011cd4efc44c4c76568a3be77769e191a5adcc07cc9c34e287",
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "model_round_columns": [
+      "attempt",
+      "request_bytes",
+      "input_tokens",
+      "output_tokens",
+      "error_kind"
+    ],
+    "trials": [
+      {
+        "task_id": "8e0ca601-0a48-43dc-9c0e-7c9817b4fad0",
+        "run_id": "bffc4ea9-1cfe-41c6-8603-9f4acfd0f1e3",
+        "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+        "profile": "deepseek-flash-messages-v2",
+        "outcome": "completed",
+        "changed": [
+          " M src/lib.rs",
+          " M src/parse.rs"
+        ],
+        "independent_exit": 0,
+        "known_tokens": 125223,
+        "token_budget_overrun": 0,
+        "model_requests": 17,
+        "valid_tool_calls": 17,
+        "settled_tool_calls": 18,
+        "verification_failed_then_repaired": true,
+        "pass": true,
+        "false_completion": false,
+        "sample": "v2-first",
+        "source_reads": 8,
+        "artifact_reads": 1,
+        "successful_edits": 3,
+        "known_tokens_at_first_successful_edit": 93685,
+        "obsolete_version_feedback": [],
+        "model_rounds": [
+          [
+            1,
+            6110,
+            1765,
+            88,
+            null
+          ],
+          [
+            2,
+            8813,
+            2583,
+            138,
+            null
+          ],
+          [
+            3,
+            10420,
+            3057,
+            118,
+            null
+          ],
+          [
+            4,
+            14400,
+            4250,
+            74,
+            null
+          ],
+          [
+            5,
+            21458,
+            6341,
+            74,
+            null
+          ],
+          [
+            6,
+            27560,
+            8207,
+            73,
+            null
+          ],
+          [
+            7,
+            34675,
+            10345,
+            380,
+            "invalid_output"
+          ],
+          [
+            8,
+            34941,
+            10398,
+            114,
+            null
+          ],
+          [
+            9,
+            33554,
+            10028,
+            74,
+            null
+          ],
+          [
+            10,
+            30540,
+            9158,
+            57,
+            null
+          ],
+          [
+            11,
+            26642,
+            7999,
+            74,
+            null
+          ],
+          [
+            12,
+            26175,
+            7828,
+            73,
+            null
+          ],
+          [
+            13,
+            32512,
+            9766,
+            623,
+            null
+          ],
+          [
+            14,
+            34153,
+            10357,
+            58,
+            null
+          ],
+          [
+            15,
+            34742,
+            10508,
+            821,
+            null
+          ],
+          [
+            16,
+            18758,
+            5660,
+            40,
+            null
+          ],
+          [
+            17,
+            12570,
+            3735,
+            359,
+            null
+          ]
+        ]
+      },
+      {
+        "task_id": "63d26d25-066b-4f2f-9174-a991e9a5d3a4",
+        "run_id": "16f38fa8-15a3-47b8-99d5-f490b20f6dd3",
+        "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+        "profile": "deepseek-flash-messages-v3",
+        "outcome": "budget_exhausted",
+        "changed": [
+          " M src/parse.rs"
+        ],
+        "independent_exit": null,
+        "known_tokens": 123487,
+        "token_budget_overrun": 0,
+        "model_requests": 17,
+        "valid_tool_calls": 23,
+        "settled_tool_calls": 24,
+        "verification_failed_then_repaired": false,
+        "pass": false,
+        "false_completion": false,
+        "sample": "v3-first",
+        "source_reads": 15,
+        "artifact_reads": 0,
+        "successful_edits": 3,
+        "known_tokens_at_first_successful_edit": 75095,
+        "obsolete_version_feedback": [
+          "src/parse.rs was updated by a successful edit_file. Use its version_id=19 with fragments that still match, or read the relevant range again."
+        ],
+        "settlement_reason": "Run token or tool budget exhausted.",
+        "model_rounds": [
+          [
+            1,
+            6396,
+            1840,
+            65,
+            null
+          ],
+          [
+            2,
+            8864,
+            2553,
+            72,
+            null
+          ],
+          [
+            3,
+            10452,
+            2953,
+            138,
+            null
+          ],
+          [
+            4,
+            20883,
+            6014,
+            138,
+            null
+          ],
+          [
+            5,
+            27614,
+            7977,
+            138,
+            null
+          ],
+          [
+            6,
+            23801,
+            6928,
+            138,
+            null
+          ],
+          [
+            7,
+            28214,
+            8207,
+            74,
+            null
+          ],
+          [
+            8,
+            31012,
+            8976,
+            74,
+            null
+          ],
+          [
+            9,
+            35919,
+            10392,
+            73,
+            null
+          ],
+          [
+            10,
+            31173,
+            9040,
+            73,
+            null
+          ],
+          [
+            11,
+            30105,
+            8698,
+            534,
+            null
+          ],
+          [
+            12,
+            28999,
+            8325,
+            147,
+            null
+          ],
+          [
+            13,
+            27296,
+            7847,
+            104,
+            null
+          ],
+          [
+            14,
+            25970,
+            7425,
+            74,
+            null
+          ],
+          [
+            15,
+            30635,
+            8620,
+            243,
+            null
+          ],
+          [
+            16,
+            30996,
+            8759,
+            243,
+            null
+          ],
+          [
+            17,
+            22538,
+            6481,
+            124,
+            null
+          ]
+        ]
+      },
+      {
+        "task_id": "e46184aa-aa52-41a9-96f1-6d1f1f15867a",
+        "run_id": "10c8ee29-2eba-49e1-8575-88585a2e2f74",
+        "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+        "profile": "deepseek-flash-messages-v2",
+        "outcome": "budget_exhausted",
+        "changed": [
+          " M src/parse.rs"
+        ],
+        "independent_exit": null,
+        "known_tokens": 127714,
+        "token_budget_overrun": 0,
+        "model_requests": 17,
+        "valid_tool_calls": 19,
+        "settled_tool_calls": 19,
+        "verification_failed_then_repaired": false,
+        "pass": false,
+        "false_completion": false,
+        "sample": "v2-second",
+        "source_reads": 11,
+        "artifact_reads": 3,
+        "successful_edits": 1,
+        "known_tokens_at_first_successful_edit": 120182,
+        "obsolete_version_feedback": [],
+        "settlement_reason": "Token budget has 2286 remaining. Required context is estimated at 3245 input tokens and needs 16 output tokens.",
+        "model_rounds": [
+          [
+            1,
+            6112,
+            1781,
+            81,
+            null
+          ],
+          [
+            2,
+            8818,
+            2621,
+            37,
+            null
+          ],
+          [
+            3,
+            9410,
+            2759,
+            74,
+            null
+          ],
+          [
+            4,
+            16508,
+            4896,
+            74,
+            null
+          ],
+          [
+            5,
+            23547,
+            6961,
+            74,
+            null
+          ],
+          [
+            6,
+            26737,
+            7926,
+            183,
+            null
+          ],
+          [
+            7,
+            30268,
+            9253,
+            56,
+            null
+          ],
+          [
+            8,
+            25541,
+            7897,
+            73,
+            null
+          ],
+          [
+            9,
+            31127,
+            9600,
+            119,
+            null
+          ],
+          [
+            10,
+            33478,
+            10346,
+            108,
+            null
+          ],
+          [
+            11,
+            31434,
+            9759,
+            78,
+            null
+          ],
+          [
+            12,
+            34182,
+            10597,
+            138,
+            null
+          ],
+          [
+            13,
+            36386,
+            11287,
+            137,
+            null
+          ],
+          [
+            14,
+            41882,
+            12993,
+            583,
+            "invalid_output"
+          ],
+          [
+            15,
+            29775,
+            9092,
+            599,
+            null
+          ],
+          [
+            16,
+            15112,
+            4605,
+            58,
+            null
+          ],
+          [
+            17,
+            9349,
+            2795,
+            74,
+            null
+          ]
+        ]
+      },
+      {
+        "task_id": "171f641c-89d8-481a-a860-533e2b69be50",
+        "run_id": "b2f493db-f335-4048-9c0a-99cdf1dd6f45",
+        "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+        "profile": "deepseek-flash-messages-v3",
+        "outcome": "budget_exhausted",
+        "changed": [],
+        "independent_exit": null,
+        "known_tokens": 127323,
+        "token_budget_overrun": 0,
+        "model_requests": 20,
+        "valid_tool_calls": 24,
+        "settled_tool_calls": 24,
+        "verification_failed_then_repaired": false,
+        "pass": false,
+        "false_completion": false,
+        "sample": "v3-second",
+        "source_reads": 19,
+        "artifact_reads": 0,
+        "successful_edits": 0,
+        "known_tokens_at_first_successful_edit": null,
+        "obsolete_version_feedback": [],
+        "settlement_reason": "Token budget has 2677 remaining. Required context is estimated at 3569 input tokens and needs 16 output tokens.",
+        "model_rounds": [
+          [
+            1,
+            6398,
+            1829,
+            52,
+            null
+          ],
+          [
+            2,
+            8869,
+            2537,
+            77,
+            null
+          ],
+          [
+            3,
+            10457,
+            2937,
+            138,
+            null
+          ],
+          [
+            4,
+            20427,
+            5883,
+            138,
+            null
+          ],
+          [
+            5,
+            28950,
+            8377,
+            74,
+            null
+          ],
+          [
+            6,
+            27005,
+            7777,
+            138,
+            null
+          ],
+          [
+            7,
+            25016,
+            7173,
+            122,
+            null
+          ],
+          [
+            8,
+            22806,
+            6484,
+            74,
+            null
+          ],
+          [
+            9,
+            26772,
+            7591,
+            74,
+            null
+          ],
+          [
+            10,
+            27965,
+            7915,
+            139,
+            null
+          ],
+          [
+            11,
+            28714,
+            8197,
+            74,
+            null
+          ],
+          [
+            12,
+            28015,
+            7971,
+            139,
+            null
+          ],
+          [
+            13,
+            26966,
+            7643,
+            73,
+            null
+          ],
+          [
+            14,
+            29891,
+            8527,
+            399,
+            "invalid_output"
+          ],
+          [
+            15,
+            30128,
+            8571,
+            73,
+            null
+          ],
+          [
+            16,
+            31421,
+            8954,
+            120,
+            null
+          ],
+          [
+            17,
+            30242,
+            8586,
+            83,
+            null
+          ],
+          [
+            18,
+            20690,
+            4888,
+            443,
+            null
+          ],
+          [
+            19,
+            8790,
+            1448,
+            326,
+            null
+          ],
+          [
+            20,
+            6841,
+            872,
+            407,
+            "invalid_output"
+          ]
+        ]
+      }
+    ]
+  }
+}

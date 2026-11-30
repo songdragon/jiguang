@@ -1,0 +1,26 @@
+{
+  "target": "macOS arm64",
+  "binary_sha256": "16cdf4e2b9e5dd87416f44979c54898bca5dd057e825beeb912ad17c780937c4",
+  "locked_rust_tests": {
+    "rust_1_95": 47,
+    "rust_1_89": 47
+  },
+  "offline": {
+    "provider": "fake",
+    "cases": 20,
+    "actual_completions": 20,
+    "reported_completions": 20,
+    "false_completions": 0,
+    "interruption_cases": 4,
+    "recoveries": 4
+  },
+  "signed_recovery_cases": {
+    "same": "completed",
+    "changed": "completed",
+    "unknown": "blocked",
+    "missing": "completed",
+    "tampered": "completed",
+    "unsigned": "budget_exhausted",
+    "disconnected": "budget_exhausted"
+  }
+}

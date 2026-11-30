@@ -1,5 +1,8 @@
 use serde::{Deserialize, Serialize};
+use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
+
+use crate::model::CallReplay;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "tool", rename_all = "snake_case", deny_unknown_fields)]
@@ -18,8 +21,17 @@ pub enum ToolCall {
         query: String,
         path: Option<String>,
     },
+    ListFiles {
+        path: Option<String>,
+    },
     ApplyPatch {
         edits: Vec<FileEdit>,
+    },
+    EditFile {
+        path: String,
+        #[serde(alias = "read_id")]
+        version_id: usize,
+        edits: Vec<TextReplacement>,
     },
     WriteFile {
         path: String,
@@ -32,6 +44,13 @@ pub enum ToolCall {
     Verify {
         criterion_id: String,
     },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TextReplacement {
+    pub old: String,
+    pub new: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -61,6 +80,8 @@ pub struct FileChange {
     pub path: String,
     pub before: Option<String>,
     pub after: String,
+    #[serde(default)]
+    pub preserve_displaced: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -77,6 +98,26 @@ pub struct ToolResult {
     pub output: String,
     pub artifacts: Vec<Artifact>,
     pub verification: Option<Snapshot>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verification_evidence: Option<Box<VerificationEvidence>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_read_sha256: Option<Box<FileReadDigest>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct FileReadDigest(pub String);
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VerificationEvidence {
+    pub task_revision: u64,
+    pub criterion_id: String,
+    pub argv: Vec<String>,
+    pub exit_code: Option<i32>,
+    pub before: Snapshot,
+    pub after: Option<Snapshot>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub legacy: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -87,6 +128,7 @@ pub enum ToolStatus {
     NeedsApproval,
     Conflict,
     Uncertain,
+    Skipped,
 }
 
 impl ToolResult {
@@ -96,6 +138,8 @@ impl ToolResult {
             output: output.into(),
             artifacts: Vec::new(),
             verification: None,
+            verification_evidence: None,
+            file_read_sha256: None,
         }
     }
 }
@@ -103,8 +147,38 @@ impl ToolResult {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ToolIntent {
     pub execution_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub batch_id: Option<String>,
     pub call: ToolCall,
     pub effect: Effect,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replay: Option<CallReplay>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlannedTool {
+    pub execution_id: String,
+    pub call: ToolCall,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replay: Option<CallReplay>,
+}
+
+impl PlannedTool {
+    pub(crate) fn into_intent(self, batch_id: String, effect: Effect) -> ToolIntent {
+        ToolIntent {
+            execution_id: self.execution_id,
+            batch_id: Some(batch_id),
+            call: self.call,
+            effect,
+            replay: self.replay,
+        }
+    }
+
+    pub(crate) fn matches(&self, intent: &ToolIntent) -> bool {
+        self.execution_id == intent.execution_id
+            && self.call == intent.call
+            && self.replay == intent.replay
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -113,15 +187,75 @@ pub struct ToolExchange {
     pub result: ToolResult,
 }
 
+impl ToolExchange {
+    pub(crate) fn confirmed_single_file_edit(&self) -> Option<&FileChange> {
+        if self.result.status == ToolStatus::Ok
+            && matches!(
+                self.intent.call,
+                ToolCall::EditFile { .. }
+                    | ToolCall::WriteFile { .. }
+                    | ToolCall::ApplyPatch { .. }
+            )
+            && let Effect::Files(changes) = &self.intent.effect
+            && let [change] = changes.as_slice()
+        {
+            Some(change)
+        } else {
+            None
+        }
+    }
+}
+
 #[allow(async_fn_in_trait)]
 pub trait ToolExecutor {
-    fn project_instructions(&self) -> Result<Option<String>, String> {
+    fn project_instructions(&self, _work: &WorkControl) -> Result<Option<String>, String> {
         Ok(None)
     }
 
-    fn changes(&mut self) -> Result<Option<Artifact>, String>;
-    fn snapshot(&mut self) -> Result<Snapshot, String>;
-    fn prepare(&mut self, call: &ToolCall) -> Result<Effect, ToolResult>;
-    async fn execute(&mut self, intent: &ToolIntent, cancel: &CancellationToken) -> ToolResult;
+    async fn changes(&mut self, work: &WorkControl) -> Result<Option<Artifact>, String>;
+    async fn snapshot(&mut self, work: &WorkControl) -> Result<Snapshot, String>;
+    fn prepare(&mut self, call: &ToolCall, work: &WorkControl) -> Result<Effect, ToolResult>;
+    async fn execute(&mut self, intent: &ToolIntent, work: &WorkControl) -> ToolResult;
     fn reconcile(&mut self, intent: &ToolIntent) -> ToolResult;
+}
+
+/// A shared stop condition usable from both asynchronous and blocking work.
+#[derive(Clone, Default)]
+pub struct WorkControl {
+    pub cancel: CancellationToken,
+    pub deadline: Option<Instant>,
+}
+
+#[derive(Clone, Copy)]
+pub enum WorkStop {
+    Cancelled,
+    Deadline,
+}
+
+impl WorkStop {
+    pub fn message(self) -> &'static str {
+        match self {
+            Self::Cancelled => "Run cancelled.",
+            Self::Deadline => "Run time budget exhausted.",
+        }
+    }
+}
+
+impl WorkControl {
+    pub fn stopped(&self) -> Option<WorkStop> {
+        if self.cancel.is_cancelled() {
+            Some(WorkStop::Cancelled)
+        } else if self
+            .deadline
+            .is_some_and(|deadline| Instant::now() >= deadline)
+        {
+            Some(WorkStop::Deadline)
+        } else {
+            None
+        }
+    }
+
+    pub fn check(&self) -> Result<(), &'static str> {
+        self.stopped().map_or(Ok(()), |stop| Err(stop.message()))
+    }
 }

@@ -1,0 +1,126 @@
+[
+  {
+    "run": "loopback",
+    "binary_sha256": "b1fe763f1f961e6915f2a0518f1f31f9e0ddaebecd15c903c7bf48c1cda8da6b",
+    "cases": {
+      "same": {
+        "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+        "task_id": "f893e9e3-3981-4437-abd8-ef868579adf4",
+        "interrupted_run": "269598af-8794-46b8-898a-8f947b05639a",
+        "finished_run": "a6de4b14-7640-4801-8d6a-e23bddb7f393",
+        "original_model": "fixture-a",
+        "resumed_model": "fixture-a",
+        "execution_id": "c1aadb90-ae91-495c-9df7-ec87f144b297",
+        "call_id": "original_write",
+        "writes_started": 1,
+        "reconciliations": 1,
+        "outcome": "completed",
+        "external_pass": true,
+        "write_started_seq": 12,
+        "batch_position": 1,
+        "reconciled_seq": 15,
+        "first_resumed_request_seq": 19,
+        "wire_call_ids": [
+          "original_read",
+          "original_write",
+          "unstarted_write"
+        ],
+        "wire_result_statuses": [
+          "ok",
+          "ok",
+          "skipped"
+        ],
+        "blocked_with_smaller_budget": true
+      },
+      "changed": {
+        "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+        "task_id": "6c221008-ee5a-451a-84d1-794225a71d77",
+        "interrupted_run": "afe0bf3a-ab9f-4ec0-9919-3209d4c4c013",
+        "finished_run": "3aabe104-1b9d-4697-9cf2-299dcce41453",
+        "original_model": "fixture-a",
+        "resumed_model": "fixture-b",
+        "execution_id": "670a808b-7c5e-4930-89b2-70f7dff424f4",
+        "call_id": "original_write",
+        "writes_started": 1,
+        "reconciliations": 1,
+        "outcome": "completed",
+        "external_pass": true,
+        "write_started_seq": 12,
+        "batch_position": 1,
+        "reconciled_seq": 15,
+        "first_resumed_request_seq": 17,
+        "wire_call_ids": [],
+        "wire_result_statuses": [
+          "ok",
+          "ok",
+          "skipped"
+        ]
+      },
+      "unknown": {
+        "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+        "task_id": "46e9f305-decb-41b6-ac86-dfa86f282f4f",
+        "interrupted_run": "e7bde935-26a4-4759-ba30-fdb0d8042924",
+        "finished_run": "4f87727e-b428-4ab2-8ced-df419e19b8d4",
+        "original_model": "fixture-a",
+        "resumed_model": "fixture-a",
+        "execution_id": "34eb597c-9275-43a7-9358-f0f5b32c84bd",
+        "call_id": "original_write",
+        "writes_started": 1,
+        "reconciliations": 0,
+        "outcome": "blocked",
+        "external_pass": false,
+        "write_started_seq": 12,
+        "batch_position": 1,
+        "recovery_blocked_seq": 15
+      }
+    }
+  },
+  {
+    "run": "official-same",
+    "binary_sha256": "b1fe763f1f961e6915f2a0518f1f31f9e0ddaebecd15c903c7bf48c1cda8da6b",
+    "cases": {
+      "official": {
+        "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+        "task_id": "015bec8e-00c9-428c-b835-f76819c47f77",
+        "interrupted_run": "284d4936-96fc-46e7-86da-97983909cf11",
+        "finished_run": "ef8e5a83-8470-4717-92cd-465253855180",
+        "original_model": "deepseek-v4-pro",
+        "resumed_model": "deepseek-v4-pro",
+        "execution_id": "c6781939-f01d-4298-9651-be7c4a3de550",
+        "call_id": "call_00_uIMitYhWSOJ7HKVaHfQL7708",
+        "writes_started": 1,
+        "reconciliations": 1,
+        "outcome": "completed",
+        "external_pass": true,
+        "write_started_seq": 20,
+        "batch_position": 0,
+        "reconciled_seq": 23,
+        "first_resumed_request_seq": 24
+      }
+    }
+  },
+  {
+    "run": "official-model-switch",
+    "binary_sha256": "b1fe763f1f961e6915f2a0518f1f31f9e0ddaebecd15c903c7bf48c1cda8da6b",
+    "cases": {
+      "official": {
+        "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+        "task_id": "e383ccd2-e318-42c4-b3b3-893826c7bb68",
+        "interrupted_run": "cecc0dce-a410-4f29-824d-29740ee846e6",
+        "finished_run": "28ed93ff-2585-4b32-b62b-0b516efa2d31",
+        "original_model": "deepseek-v4-pro",
+        "resumed_model": "deepseek-flash",
+        "execution_id": "0af5cb62-9b77-4223-a0d5-aeaed4cb2db0",
+        "call_id": "call_00_KNWaNG0rRf1tdKl9Nb5l6548",
+        "writes_started": 1,
+        "reconciliations": 1,
+        "outcome": "completed",
+        "external_pass": true,
+        "write_started_seq": 20,
+        "batch_position": 0,
+        "reconciled_seq": 23,
+        "first_resumed_request_seq": 24
+      }
+    }
+  }
+]

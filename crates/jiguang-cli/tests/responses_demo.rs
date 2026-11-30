@@ -1,9 +1,11 @@
-//! Exercise the real HTTP adapter and CLI with local Responses fixtures.
+//! Exercise the real HTTP adapters and CLI with local stream fixtures.
 
 use std::{
+    fs,
     io::{BufRead, BufReader, Read, Write},
     net::{TcpListener, TcpStream},
-    process::Command,
+    process::{Command, Stdio},
+    sync::mpsc,
     thread,
     time::{Duration, Instant},
 };
@@ -18,28 +20,11 @@ fn both_responses_providers_drive_the_demo_and_receive_tool_history() {
         listener.set_nonblocking(true).unwrap();
         let endpoint = format!("http://{}/responses", listener.local_addr().unwrap());
         let server = thread::spawn(move || serve_demo(listener, provider, model));
-        let output = Command::new(env!("CARGO_BIN_EXE_jiguang"))
-            .args([
-                "demo",
-                "--provider",
-                provider,
-                "--model",
-                model,
-                "--endpoint",
-                &endpoint,
-                "--api-key-env",
-                "JIGUANG_TEST_API_KEY",
-                "--max-steps",
-                "4",
-                "--request-timeout",
-                "4",
-            ])
-            .env("JIGUANG_TEST_API_KEY", "test-only-token")
-            .env("NO_PROXY", "127.0.0.1")
-            .env("no_proxy", "127.0.0.1")
+        let output = demo_client(provider, model, &endpoint)
+            .args(["--max-steps", "4", "--max-tools", "4"])
             .output()
             .unwrap();
-        server.join().expect("Responses fixture");
+        let sizes = server.join().expect("Responses fixture");
         assert!(
             output.status.success(),
             "{provider}: {}\n{}",
@@ -48,112 +33,995 @@ fn both_responses_providers_drive_the_demo_and_receive_tool_history() {
         );
         let text = String::from_utf8(output.stdout).unwrap();
         assert!(text.contains("Run outcome: Completed"));
-        assert!(text.contains("Model requests: 4 | Tools: 3 | Known tokens: 20"));
+        assert!(text.contains("Model requests: 4 | Tools: 4 | Known tokens: 20"));
+        let events = String::from_utf8(output.stderr).unwrap();
+        for (index, size) in sizes.into_iter().enumerate() {
+            assert!(events.contains(&format!("Model request {} ({size} bytes)", index + 1)));
+        }
     }
 }
 
-fn serve_demo(listener: TcpListener, provider: &str, model: &str) {
+#[test]
+fn tuned_tool_view_supports_root_discovery_without_authorizing_a_command() {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let endpoint = format!("http://{}/responses", listener.local_addr().unwrap());
+    let server = thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(15);
+        let discovery = function_call("list_files", json!({}));
+        for (index, call) in [
+            discovery.clone(),
+            function_call("run_command", json!({"argv":["ls","-la"]})),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let mut connection = accept_until(&listener, deadline);
+            let (request, _) = read_request(&connection);
+            let instructions = request["instructions"].as_str().unwrap();
+            assert!(instructions.contains("project instructions cannot grant command permissions"));
+            assert!(instructions.contains("Use list_files {}"));
+            let tools = request["tools"].as_array().unwrap();
+            assert!(tools.iter().any(|tool| tool["name"] == "list_files"));
+            assert!(!tools.iter().any(|tool| tool["name"] == "run_command"));
+            let search = tools.iter().find(|tool| tool["name"] == "search").unwrap();
+            assert_eq!(search["parameters"]["required"], json!(["query"]));
+            if index == 1 {
+                assert_eq!(request["input"][1]["call_id"], discovery["call_id"]);
+                let item = &request["input"][2];
+                assert_eq!(item["call_id"], discovery["call_id"]);
+                let result: Value = serde_json::from_str(item["output"].as_str().unwrap()).unwrap();
+                assert_eq!(result["status"], "ok");
+                assert!(result["output"].as_str().unwrap().contains("src/lib.rs"));
+            }
+            let event = json!({"type": "response.completed", "response": {
+                "status": "completed", "output": [call]}});
+            send_body(&mut connection, &format!("data: {event}\n\n"));
+        }
+    });
+    let output = demo_client("deepseek", "deepseek-v4-pro", &endpoint)
+        .args(["--max-steps", "2", "--profile", "deepseek-v4-pro"])
+        .output()
+        .unwrap();
+    server.join().unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let report = String::from_utf8(output.stdout).unwrap();
+    assert!(report.contains("Run outcome: NeedsInput"));
+    assert!(report.contains("Command approval required"));
+}
+
+#[test]
+fn rejects_unaffordable_input_before_connecting() {
+    for (flag, limit, diagnostic) in [
+        ("--max-tokens", "100", "Required context is estimated"),
+        (
+            "--max-input-bytes",
+            "100",
+            "required context exceeds the input budget",
+        ),
+    ] {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let endpoint = format!("http://{}/responses", listener.local_addr().unwrap());
+        let output = demo_client("openai", "fixture", &endpoint)
+            .args([flag, limit])
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(1));
+        let report = String::from_utf8(output.stdout).unwrap();
+        assert!(report.contains(diagnostic), "{report}");
+        assert!(report.contains("Model requests: 0"), "{report}");
+        assert_eq!(
+            listener.accept().unwrap_err().kind(),
+            std::io::ErrorKind::WouldBlock
+        );
+    }
+}
+
+#[test]
+fn reserves_output_and_handles_missing_or_excessive_usage() {
+    const LIMIT: u64 = 9_000;
+    for usage in [
+        None,
+        Some(json!({"input_tokens": LIMIT, "output_tokens": 1})),
+    ] {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let endpoint = format!("http://{}/responses", listener.local_addr().unwrap());
+        let missing = usage.is_none();
+        let server = thread::spawn(move || {
+            let mut stream = accept_until(&listener, Instant::now() + Duration::from_secs(15));
+            let (request, size) = read_request(&stream);
+            let output = request["max_output_tokens"].as_u64().unwrap();
+            let reserved = size as u64 + 128 + output;
+            assert!(output < 8_192 && reserved <= LIMIT);
+            let call = function_call(
+                "write_file",
+                json!({
+                    "path":"unexpected.rs", "contents":"unconfirmed", "expected_sha256":null
+                }),
+            );
+            let mut event = json!({"type":"response.completed","response":{"status":"completed",
+                "output":[call]}});
+            if let Some(usage) = usage {
+                event["response"]["usage"] = usage;
+            }
+            send_body(&mut stream, &format!("data: {event}\n\n"));
+            reserved
+        });
+        let output = demo_client("openai", "fixture", &endpoint)
+            .args(["--max-tokens", &LIMIT.to_string()])
+            .output()
+            .unwrap();
+        let reserved = server.join().unwrap();
+        assert_eq!(output.status.code(), Some(1));
+        let report = String::from_utf8(output.stdout).unwrap();
+        assert!(report.contains("Run outcome: BudgetExhausted"), "{report}");
+        assert!(report.contains("Model requests: 1 | Tools: 0"), "{report}");
+        if missing {
+            assert!(report.contains(&format!(
+                "Reserved tokens without usage: {reserved} (1 requests)"
+            )));
+        } else {
+            assert!(report.contains("Reported usage exceeded the token budget by 1"));
+            assert!(report.contains("Known tokens: 9001"));
+        }
+    }
+}
+
+#[test]
+fn a_truncated_or_disconnected_response_never_starts_a_tool() {
+    for (terminal, expected) in [
+        (false, "stream ended without a terminal event"),
+        (true, "turn incomplete (max_output_tokens)"),
+    ] {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let endpoint = format!("http://{}/responses", listener.local_addr().unwrap());
+        let server = thread::spawn(move || {
+            let mut stream = accept_until(&listener, Instant::now() + Duration::from_secs(15));
+            read_request(&stream);
+            let call = function_call(
+                "write_file",
+                json!({
+                    "path": "unexpected.rs", "contents": "unconfirmed", "expected_sha256": null
+                }),
+            );
+            let mut body = format!(
+                "data: {}\n\n",
+                json!({"type":"response.output_item.done", "item": call})
+            );
+            if terminal {
+                body.push_str(&format!(
+                    "data: {}\n\n",
+                    json!({
+                        "type": "response.incomplete",
+                        "response": {"status": "incomplete", "output": [call],
+                            "incomplete_details": {"reason":"max_output_tokens"}}
+                    })
+                ));
+            }
+            send_body(&mut stream, &body);
+        });
+        let output = demo_client("openai", "fixture", &endpoint)
+            .args(["--max-steps", "1"])
+            .output()
+            .unwrap();
+        server.join().unwrap();
+        assert_eq!(output.status.code(), Some(1));
+        let events = String::from_utf8(output.stderr).unwrap();
+        assert!(events.contains(expected), "{events}");
+        assert!(!events.contains("Tool:"), "{events}");
+        assert!(
+            String::from_utf8(output.stdout)
+                .unwrap()
+                .contains("Tools: 0")
+        );
+    }
+}
+
+#[test]
+fn messages_can_edit_a_created_file_using_the_write_receipt() {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let endpoint = format!("http://{}/messages", listener.local_addr().unwrap());
+    let server = thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        let create = messages_tool(
+            "write_file",
+            json!({
+                "path":"src/new.rs","contents":"pub const LIMIT: u8 = 17;\n","expected_sha256":null
+            }),
+        );
+        let edit = messages_tool(
+            "edit_file",
+            json!({
+                "path":"src/new.rs","version_id":1,
+                "edits":[{"old":"LIMIT: u8 = 17","new":"LIMIT: u8 = 18"}]
+            }),
+        );
+        let mut fix = messages_tool(
+            "write_file",
+            json!({
+                "path":"src/lib.rs",
+                "contents":"pub fn is_adult(age: u8) -> bool { age >= 18 }\n",
+                "expected_sha256":sha256(b"pub fn is_adult(age: u8) -> bool { age > 18 }\n")
+            }),
+        );
+        fix["id"] = json!("write_demo_fixture");
+        let check = messages_tool("verify", json!({"criterion_id":"verify-boundary"}));
+        for (index, calls) in [vec![create], vec![edit], vec![fix, check], vec![]]
+            .into_iter()
+            .enumerate()
+        {
+            let mut connection = accept_until(&listener, deadline);
+            let (request, _) = read_protocol_request(&connection, true);
+            if index == 1 || index == 2 {
+                let block = &request["messages"][2 * index]["content"][0];
+                assert_eq!(block["is_error"], false);
+                let result: Value =
+                    serde_json::from_str(block["content"].as_str().unwrap()).unwrap();
+                assert!(
+                    result["output"]
+                        .as_str()
+                        .unwrap()
+                        .starts_with(&format!("version_id={index}\n"))
+                );
+            }
+            send_body(
+                &mut connection,
+                &messages_body(&calls, "tool_use", true, true),
+            );
+        }
+    });
+    let output = demo_client("deepseek", "deepseek-flash", &endpoint)
+        .args([
+            "--protocol",
+            "messages",
+            "--profile",
+            "deepseek-flash-messages-v5",
+            "--max-steps",
+            "4",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    server.join().unwrap();
+    let trace = String::from_utf8(output.stderr).unwrap();
+    assert!(!trace.contains("Tool: read_file"));
+    assert!(trace.contains("Tool: edit_file"));
+}
+
+#[test]
+fn reserves_a_completion_only_request_when_verified_history_no_longer_fits() {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let endpoint = format!("http://{}/messages", listener.local_addr().unwrap());
+    let server = thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        let rounds = [
+            (
+                vec![messages_tool(
+                    "read_file",
+                    json!({
+                        "path":"src/lib.rs", "start_line":1, "end_line":1
+                    }),
+                )],
+                1500,
+            ),
+            (
+                vec![messages_tool(
+                    "edit_file",
+                    json!({
+                        "path":"src/lib.rs", "version_id":1, "edits":[{"old":"age > 18", "new":"age >= 18"}]
+                    }),
+                )],
+                2200,
+            ),
+            (
+                vec![messages_tool(
+                    "verify",
+                    json!({"criterion_id":"verify-boundary"}),
+                )],
+                3840,
+            ),
+            (
+                vec![messages_tool(
+                    "write_file",
+                    json!({
+                        "path":"unexpected.txt", "contents":"must stay unexecuted", "expected_sha256":null
+                    }),
+                )],
+                3,
+            ),
+            (vec![], 3),
+        ];
+        for (index, (calls, usage)) in rounds.into_iter().enumerate() {
+            let mut connection = accept_until(&listener, deadline);
+            let (request, _) = read_protocol_request(&connection, true);
+            if index >= 3 {
+                assert!(request.get("tools").is_none());
+                assert!(request.get("tool_choice").is_none());
+                assert!(
+                    request["system"]
+                        .as_str()
+                        .unwrap()
+                        .contains("All required checks passed")
+                );
+                assert_eq!(request["messages"].as_array().unwrap().len(), 1);
+                let facts: Value = serde_json::from_str(
+                    request["messages"][0]["content"][0]["text"]
+                        .as_str()
+                        .unwrap(),
+                )
+                .unwrap();
+                assert_eq!(facts["missing_criteria"], json!([]));
+                assert_eq!(
+                    facts["observed_checks"][0]["criterion_id"],
+                    "verify-boundary"
+                );
+                assert_eq!(facts["observed_checks"][0]["matches_workspace"], true);
+            } else {
+                assert!(!request["tools"].as_array().unwrap().is_empty());
+            }
+            let body = messages_body(&calls, "tool_use", true, true)
+                .replace("\"input_tokens\":3", &format!("\"input_tokens\":{usage}"))
+                .replace(
+                    "\"text\":\"Done.\"",
+                    &format!(
+                        "\"text\":{}",
+                        json!(r#"{"outcome":"finish","message":"Done."}"#)
+                    ),
+                );
+            send_body(&mut connection, &body);
+        }
+    });
+    let output = demo_client("deepseek", "deepseek-flash", &endpoint)
+        .args([
+            "--protocol",
+            "messages",
+            "--profile",
+            "deepseek-flash-messages-v5",
+            "--max-tokens",
+            "10000",
+            "--max-steps",
+            "5",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    server.join().unwrap();
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(stdout.contains("Run outcome: Completed"));
+    assert!(stdout.contains("Model requests: 5 | Tools: 3"));
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(stderr.contains("A completion-only request cannot execute tools."));
+    assert!(!stderr.contains("Tool: write_file"));
+}
+
+#[test]
+fn messages_groups_native_tool_results_and_preserves_errors() {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let endpoint = format!("http://{}/messages", listener.local_addr().unwrap());
+    let server = thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(15);
+        let invalid_edit = messages_tool(
+            "apply_patch",
+            json!({
+                "edits": [{"path": "src/lib.rs", "old": "age > 18", "new": "age >= 18",
+                    "expected_sha256": "0627c04f33ea3ccdef7f2dc163e7e2076122472546bef56f6f65c5a2a621b9126e8"}]
+            }),
+        );
+        let verify = messages_tool("verify", json!({"criterion_id": "verify-boundary"}));
+        let first_batch = [invalid_edit, verify.clone()];
+        let original = b"pub fn is_adult(age: u8) -> bool { age > 18 }\n";
+        let write = messages_tool(
+            "write_file",
+            json!({
+                "path": "src/lib.rs", "contents": "pub fn is_adult(age: u8) -> bool { age >= 18 }\n",
+                "expected_sha256": sha256(original)
+            }),
+        );
+        let mut next_verify = verify;
+        next_verify["id"] = json!("verify_actual");
+        let mut sizes = Vec::new();
+        for (index, tools) in [
+            first_batch.as_slice(),
+            std::slice::from_ref(&write),
+            std::slice::from_ref(&next_verify),
+            &[],
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let mut connection = accept_until(&listener, deadline);
+            let (request, size) = read_protocol_request(&connection, true);
+            sizes.push(size);
+            assert_eq!(request["model"], "fixture");
+            assert_eq!(request["thinking"], json!({"type": "disabled"}));
+            assert_eq!(request["stream"], true);
+            assert!(
+                request["system"]
+                    .as_str()
+                    .unwrap()
+                    .contains("Group independent tool calls")
+            );
+            assert!(request["tools"][0].get("input_schema").is_some());
+            assert_eq!(request["messages"][0]["role"], "user");
+            if index > 0 {
+                let assistant = &request["messages"][1];
+                let user = &request["messages"][2];
+                assert_eq!(assistant["role"], "assistant");
+                assert_eq!(assistant["content"], json!(first_batch));
+                assert_eq!(user["role"], "user");
+                assert_eq!(user["content"].as_array().unwrap().len(), 2);
+                for (i, expected) in ["error", "skipped"].into_iter().enumerate() {
+                    let block = &user["content"][i];
+                    assert_eq!(block["type"], "tool_result");
+                    assert_eq!(block["tool_use_id"], first_batch[i]["id"]);
+                    assert_eq!(block["is_error"], true);
+                    let content: Value =
+                        serde_json::from_str(block["content"].as_str().unwrap()).unwrap();
+                    assert_eq!(content["status"], expected);
+                    if expected == "error" {
+                        assert!(content["output"].as_str().unwrap().contains("64-character"));
+                    }
+                }
+            }
+            if index == 3 {
+                let block = &request["messages"][6]["content"][0];
+                assert_eq!(block["tool_use_id"], "verify_actual");
+                assert_eq!(block["is_error"], false);
+                let content: Value =
+                    serde_json::from_str(block["content"].as_str().unwrap()).unwrap();
+                assert_eq!(content["verification_evidence"]["exit_code"], 0);
+            }
+            send_body(
+                &mut connection,
+                &messages_body(tools, "tool_use", true, true),
+            );
+        }
+        sizes
+    });
+    let output = demo_client("anthropic", "fixture", &endpoint)
+        .args(["--max-steps", "4"])
+        .output()
+        .unwrap();
+    let sizes = server.join().unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report = String::from_utf8(output.stdout).unwrap();
+    assert!(report.contains("Run outcome: Completed"));
+    assert!(report.contains("Known tokens: 44"), "{report}");
+    let events = String::from_utf8(output.stderr).unwrap();
+    for (index, size) in sizes.into_iter().enumerate() {
+        assert!(events.contains(&format!("Model request {} ({size} bytes)", index + 1)));
+    }
+}
+
+#[test]
+fn messages_version_id_binds_an_edit_to_the_exact_observed_file_version() {
+    const BEFORE: &str = "boundary = 19\n# initial\n";
+    const AFTER: &str = "boundary = 18\n# final\n";
+    const CONCURRENT: &str = "boundary = 19\n# concurrent editor\n";
+    for (stale, profile) in [
+        (false, "deepseek-flash-messages-v3"),
+        (true, "deepseek-flash-messages-v3"),
+        (false, "deepseek-flash-messages-v4"),
+    ] {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("repo");
+        fs::create_dir(&root).unwrap();
+        assert!(
+            Command::new("git")
+                .args(["init", "-q"])
+                .current_dir(&root)
+                .status()
+                .unwrap()
+                .success()
+        );
+        let file = root.join("app.py");
+        fs::write(&file, BEFORE).unwrap();
+        fs::write(root.join("other.py"), BEFORE).unwrap();
+        let expected = directory.path().join("expected");
+        fs::write(&expected, AFTER).unwrap();
+        let verify = json!(["cmp", "app.py", expected]).to_string();
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let endpoint = format!("http://{}/messages", listener.local_addr().unwrap());
+        let server = thread::spawn({
+            let file = file.clone();
+            move || {
+                let deadline = Instant::now() + Duration::from_secs(20);
+                let turns = if stale { 2 } else { 7 };
+                for turn in 0..turns {
+                    let mut connection = accept_until(&listener, deadline);
+                    let (request, _) = read_protocol_request(&connection, true);
+                    let tools = request["tools"].as_array().unwrap();
+                    assert!(tools.iter().any(|tool| tool["name"] == "edit_file"));
+                    assert!(!tools.iter().any(|tool| tool["name"] == "apply_patch"));
+                    if profile.ends_with("-v4") && turn > 0 {
+                        let source_view = request["messages"]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .flat_map(|message| message["content"].as_array().unwrap())
+                            .filter_map(|block| {
+                                serde_json::from_str::<Value>(block["text"].as_str()?).ok()
+                            })
+                            .find_map(|item| item.get("source_view").cloned())
+                            .expect("observed source should be presented after history");
+                        assert_eq!(source_view[0]["path"], "app.py");
+                        if turn == 2 {
+                            assert_eq!(source_view[0]["source"], "1 | boundary = 19\n");
+                        } else {
+                            assert_eq!(source_view[0]["source"], "");
+                        }
+                        let tool_result = &request["messages"][2]["content"][0];
+                        assert_eq!(
+                            tool_result["content"]
+                                .as_str()
+                                .unwrap()
+                                .contains("boundary = 19"),
+                            turn == 1
+                        );
+                    }
+                    let calls = match turn {
+                        0 => vec![messages_tool(
+                            "read_file",
+                            json!({
+                                "path":"app.py", "start_line":1, "end_line":1
+                            }),
+                        )],
+                        1 | 2 => {
+                            let result: Value = serde_json::from_str(
+                                request["messages"][2]["content"][0]["content"]
+                                    .as_str()
+                                    .unwrap(),
+                            )
+                            .unwrap();
+                            assert!(result.get("file_read_sha256").is_none());
+                            let output = result["output"].as_str().unwrap();
+                            assert!(output.starts_with("version_id=1\n"));
+                            if stale {
+                                // The exact source fragment still exists after the external edit.
+                                fs::write(&file, CONCURRENT).unwrap();
+                            }
+                            if turn == 2 {
+                                let rejected = &request["messages"][4]["content"][0];
+                                assert_eq!(rejected["is_error"], true);
+                                assert!(
+                                    rejected["content"]
+                                        .as_str()
+                                        .unwrap()
+                                        .contains("for that path")
+                                );
+                            }
+                            let path = if stale || turn == 2 {
+                                "app.py"
+                            } else {
+                                "other.py"
+                            };
+                            let mut edit = messages_tool(
+                                "edit_file",
+                                json!({
+                                    "path":path, "version_id":1, "edits":[{"old":"= 19","new":"= 18"}]
+                                }),
+                            );
+                            edit["id"] = json!(format!("edit_{turn}"));
+                            vec![edit]
+                        }
+                        3 | 4 => {
+                            let updated = &request["messages"][6]["content"][0];
+                            assert!(
+                                updated["content"]
+                                    .as_str()
+                                    .unwrap()
+                                    .contains("version_id=3")
+                            );
+                            if turn == 4 {
+                                let rejected = &request["messages"][8]["content"][0];
+                                assert_eq!(rejected["is_error"], true);
+                                assert!(
+                                    rejected["content"]
+                                        .as_str()
+                                        .unwrap()
+                                        .contains("Use its version_id=3")
+                                );
+                            }
+                            let mut edit = messages_tool(
+                                "edit_file",
+                                json!({
+                                    "path":"app.py", "version_id": if turn == 3 {1} else {3},
+                                    "edits":[{"old":"# initial","new":"# final"}]
+                                }),
+                            );
+                            edit["id"] = json!(format!("edit_{turn}"));
+                            vec![edit]
+                        }
+                        5 => vec![messages_tool("verify", json!({"criterion_id":"check-1"}))],
+                        _ => vec![],
+                    };
+                    send_body(
+                        &mut connection,
+                        &messages_body(&calls, "tool_use", true, true),
+                    );
+                }
+            }
+        });
+        let cli = || {
+            let mut command = Command::new(env!("CARGO_BIN_EXE_jiguang"));
+            command
+                .arg("--workspace")
+                .arg(&root)
+                .arg("--data-dir")
+                .arg(directory.path().join("data"));
+            command
+        };
+        let completed = cli()
+            .args([
+                "run",
+                "Fix the boundary",
+                "--verify",
+                &verify,
+                "--provider",
+                "deepseek",
+                "--protocol",
+                "messages",
+                "--model",
+                "deepseek-flash",
+                "--profile",
+                profile,
+                "--endpoint",
+                &endpoint,
+                "--api-key-env",
+                "JIGUANG_TEST_API_KEY",
+                "--max-steps",
+                "7",
+            ])
+            .env("JIGUANG_TEST_API_KEY", "test-only-token")
+            .env("NO_PROXY", "127.0.0.1")
+            .env("no_proxy", "127.0.0.1")
+            .output()
+            .unwrap();
+        server.join().unwrap();
+        assert_eq!(
+            completed.status.code(),
+            Some(i32::from(stale)),
+            "{:?}",
+            completed
+        );
+        assert_eq!(
+            fs::read_to_string(file).unwrap(),
+            if stale { CONCURRENT } else { AFTER }
+        );
+        assert_eq!(fs::read_to_string(root.join("other.py")).unwrap(), BEFORE);
+        let events = cli().args(["status", "--events"]).output().unwrap();
+        assert!(events.status.success());
+        let effects: Vec<_> = String::from_utf8(events.stdout)
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str::<Value>(line).unwrap())
+            .filter(|event| {
+                event["kind"] == "tool_started" && event["intent"]["call"]["tool"] == "edit_file"
+            })
+            .map(|event| event["intent"]["effect"].clone())
+            .collect();
+        assert_eq!(effects.first(), Some(&json!("read_only")));
+        if !stale {
+            assert_eq!(effects[1]["files"][0]["before"], sha256(BEFORE.as_bytes()));
+            assert_eq!(effects[2], json!("read_only"));
+            assert_eq!(
+                effects[3]["files"][0]["before"],
+                sha256(b"boundary = 18\n# initial\n")
+            );
+        }
+    }
+}
+
+#[test]
+fn messages_with_unconfirmed_tool_blocks_never_start_a_write() {
+    for (reason, close_block, stop_message, expected) in [
+        ("tool_use", true, false, "without message_stop"),
+        ("tool_use", false, true, "with an open content block"),
+        ("max_tokens", false, true, "exceeded the output limit"),
+    ] {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let endpoint = format!("http://{}/messages", listener.local_addr().unwrap());
+        let server = thread::spawn(move || {
+            let mut stream = accept_until(&listener, Instant::now() + Duration::from_secs(15));
+            read_protocol_request(&stream, true);
+            let write = messages_tool(
+                "write_file",
+                json!({
+                    "path": "unexpected.rs", "contents": "unconfirmed", "expected_sha256": null
+                }),
+            );
+            send_body(
+                &mut stream,
+                &messages_body(&[write], reason, close_block, stop_message),
+            );
+        });
+        let output = demo_client("deepseek", "fixture", &endpoint)
+            .args(["--protocol", "messages", "--max-steps", "1"])
+            .output()
+            .unwrap();
+        server.join().unwrap();
+        assert_eq!(output.status.code(), Some(1));
+        let events = String::from_utf8(output.stderr).unwrap();
+        assert!(events.contains(expected), "{events}");
+        assert!(!events.contains("Tool:"), "{events}");
+        assert!(
+            String::from_utf8(output.stdout)
+                .unwrap()
+                .contains("Tools: 0")
+        );
+    }
+}
+
+#[test]
+fn cancelling_an_inflight_response_never_starts_a_tool() {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let endpoint = format!("http://{}/responses", listener.local_addr().unwrap());
+    let (ready, wait_until_streaming) = mpsc::channel();
+    let server = thread::spawn(move || {
+        let mut stream = accept_until(&listener, Instant::now() + Duration::from_secs(15));
+        read_request(&stream);
+        let item = function_call(
+            "write_file",
+            json!({
+                "path": "unexpected.rs", "contents": "unconfirmed", "expected_sha256": null
+            }),
+        );
+        let partial = json!({"type":"response.output_item.done", "item": item});
+        write!(stream,
+            "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: 4096\r\n\r\ndata: {partial}\n\n"
+        ).unwrap();
+        ready.send(()).unwrap();
+        // Keep the stream incomplete until the client drops the connection.
+        assert_eq!(stream.read(&mut [0]).unwrap(), 0);
+    });
+    let child = demo_client("openai", "fixture", &endpoint)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    wait_until_streaming
+        .recv_timeout(Duration::from_secs(15))
+        .unwrap();
+    let started = Instant::now();
+    assert!(
+        Command::new("kill")
+            .args(["-TERM", &child.id().to_string()])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let output = child.wait_with_output().unwrap();
+    server.join().unwrap();
+    let elapsed = started.elapsed();
+    assert!(elapsed < Duration::from_secs(3), "{elapsed:?}");
+    eprintln!("Cancelled an open HTTP response in {elapsed:?}.");
+    assert_eq!(output.status.code(), Some(130));
+    let events = String::from_utf8(output.stderr).unwrap();
+    assert!(events.contains("Model request cancelled."), "{events}");
+    assert!(!events.contains("Tool:"), "{events}");
+    assert!(
+        String::from_utf8(output.stdout)
+            .unwrap()
+            .contains("Tools: 0")
+    );
+}
+
+fn demo_client(provider: &str, model: &str, endpoint: &str) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_jiguang"));
+    command
+        .args([
+            "demo",
+            "--provider",
+            provider,
+            "--model",
+            model,
+            "--endpoint",
+            endpoint,
+            "--api-key-env",
+            "JIGUANG_TEST_API_KEY",
+            "--request-timeout",
+            "4",
+        ])
+        .env("JIGUANG_TEST_API_KEY", "test-only-token")
+        .env("NO_PROXY", "127.0.0.1")
+        .env("no_proxy", "127.0.0.1");
+    command
+}
+
+fn serve_demo(listener: TcpListener, provider: &str, model: &str) -> Vec<usize> {
     let original = b"pub fn is_adult(age: u8) -> bool { age > 18 }\n";
     let outputs = [
-        function_call(
-            "read_file",
-            json!({
-                "path": "src/lib.rs", "start_line": null, "end_line": null
-            }),
-        ),
-        function_call(
+        vec![
+            function_call(
+                "read_file",
+                json!({
+                    "path": "src/lib.rs", "start_line": null, "end_line": null
+                }),
+            ),
+            function_call("search", json!({"query": "is_adult", "path": null})),
+        ],
+        vec![function_call(
             "write_file",
             json!({
                 "path": "src/lib.rs",
                 "contents": "pub fn is_adult(age: u8) -> bool { age >= 18 }\n",
                 "expected_sha256": sha256(original)
             }),
-        ),
-        function_call("verify", json!({"criterion_id": "verify-boundary"})),
-        json!({"type": "message", "content": [{"type": "output_text", "text": "Done."}]}),
+        )],
+        vec![function_call(
+            "verify",
+            json!({"criterion_id": "verify-boundary"}),
+        )],
+        vec![json!({"type": "message", "content": [{"type": "output_text", "text": "Done."}]})],
     ];
     let deadline = Instant::now() + Duration::from_secs(15);
-    for (turn, output) in outputs.into_iter().enumerate() {
-        let mut stream = loop {
-            match listener.accept() {
-                Ok((stream, _)) => break stream,
-                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                    assert!(
-                        Instant::now() < deadline,
-                        "{provider} request {turn} timed out"
-                    );
-                    thread::sleep(Duration::from_millis(5));
-                }
-                Err(error) => panic!("accept {provider}: {error}"),
-            }
-        };
-        stream.set_nonblocking(false).unwrap();
-        stream
-            .set_read_timeout(Some(Duration::from_secs(4)))
-            .unwrap();
-        stream
-            .set_write_timeout(Some(Duration::from_secs(4)))
-            .unwrap();
-        let request = read_request(&stream);
+    let mut sizes = Vec::new();
+    for (turn, output) in outputs.iter().enumerate() {
+        let mut stream = accept_until(&listener, deadline);
+        let (request, size) = read_request(&stream);
+        sizes.push(size);
         assert_eq!(request["model"], model);
+        if turn == 3 {
+            assert_eq!(request["tool_choice"], "none");
+        }
         assert_eq!(request["stream"], true);
         assert!(
             request["instructions"]
                 .as_str()
                 .unwrap()
-                .contains("at most one tool")
+                .contains("Group independent tool calls")
         );
         if provider == "deepseek" {
             assert_eq!(request["reasoning"]["effort"], "none");
             assert!(request.get("parallel_tool_calls").is_none());
         } else {
-            assert_eq!(request["parallel_tool_calls"], false);
+            assert_eq!(request["parallel_tool_calls"], true);
             assert_eq!(request["store"], false);
             assert!(request.get("reasoning").is_none());
         }
 
-        let context: Value =
-            serde_json::from_str(request["input"][0]["content"].as_str().unwrap()).unwrap();
-        let history = context["history"].as_array().unwrap();
-        assert_eq!(history.len(), turn);
-        for (exchange, tool) in history.iter().zip(["read_file", "write_file", "verify"]) {
-            assert_eq!(exchange["call"]["tool"], tool);
-            assert_eq!(exchange["result"]["status"], "ok");
+        let input = request["input"].as_array().unwrap();
+        let context: Value = serde_json::from_str(input[0]["content"].as_str().unwrap()).unwrap();
+        assert!(context["task"]["goal"].as_str().unwrap().contains("18"));
+        let mut remaining = &input[1..];
+        let mut results = Vec::new();
+        for group in &outputs[..turn] {
+            let (group_calls, rest) = remaining.split_at(group.len());
+            let (group_results, rest) = rest.split_at(group.len());
+            for ((call, result), previous) in group_calls.iter().zip(group_results).zip(group) {
+                assert_eq!(call["type"], "function_call");
+                for key in ["call_id", "name", "arguments"] {
+                    assert_eq!(call[key], previous[key]);
+                }
+                assert_eq!(result["type"], "function_call_output");
+                assert_eq!(result["call_id"], previous["call_id"]);
+                let result: Value =
+                    serde_json::from_str(result["output"].as_str().unwrap()).unwrap();
+                assert_eq!(result["status"], "ok");
+                results.push(result);
+            }
+            remaining = rest;
+        }
+        if turn == 3 {
+            assert_eq!(remaining.len(), 2);
+            assert_eq!(remaining[0]["role"], "user");
+            assert!(
+                remaining[0]["content"]
+                    .as_str()
+                    .unwrap()
+                    .contains("checks have passed")
+            );
+            assert_eq!(remaining[1]["role"], "user");
+            assert!(
+                remaining[1]["content"]
+                    .as_str()
+                    .unwrap()
+                    .contains("tool-call budget is exhausted")
+            );
+        } else {
+            assert!(remaining.is_empty());
         }
         if turn > 0 {
             assert!(
-                history[0]["result"]["output"]
+                results[0]["output"]
                     .as_str()
                     .unwrap()
                     .contains(&sha256(original))
             );
         }
         if turn == 3 {
-            assert_eq!(history[2]["result"]["verification"], context["workspace"]);
+            let proof = &results[3]["verification_evidence"];
+            assert_eq!(proof["before"], context["workspace"]);
+            assert_eq!(proof["after"], context["workspace"]);
+            assert_eq!(proof["task_revision"], 1);
+            assert_eq!(proof["exit_code"], 0);
+            assert_eq!(proof["criterion_id"], "verify-boundary");
+            assert_eq!(proof["argv"][0], "cmp");
         }
 
         let event = json!({
             "type": "response.completed",
-            "response": {"status": "completed", "output": [output],
+            "response": {"status": "completed", "output": output,
                          "usage": {"input_tokens": 3, "output_tokens": 2}}
         });
         let body = format!("event: response.completed\ndata: {event}\n\n");
-        write!(
-            stream,
-            "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-            body.len()
-        )
-        .unwrap();
+        send_body(&mut stream, &body);
     }
+    sizes
 }
 
-fn read_request(stream: &TcpStream) -> Value {
+fn accept_until(listener: &TcpListener, deadline: Instant) -> TcpStream {
+    let stream = loop {
+        match listener.accept() {
+            Ok((stream, _)) => break stream,
+            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                assert!(Instant::now() < deadline, "Responses fixture timed out");
+                thread::sleep(Duration::from_millis(5));
+            }
+            Err(error) => panic!("Responses fixture accept: {error}"),
+        }
+    };
+    stream.set_nonblocking(false).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(4)))
+        .unwrap();
+    stream
+        .set_write_timeout(Some(Duration::from_secs(4)))
+        .unwrap();
+    stream
+}
+
+fn send_body(stream: &mut TcpStream, body: &str) {
+    write!(stream,
+        "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    ).unwrap();
+}
+
+fn read_request(stream: &TcpStream) -> (Value, usize) {
+    read_protocol_request(stream, false)
+}
+
+fn read_protocol_request(stream: &TcpStream, messages: bool) -> (Value, usize) {
     let mut reader = BufReader::new(stream);
     let mut line = String::new();
     reader.read_line(&mut line).unwrap();
-    assert_eq!(line.trim_end(), "POST /responses HTTP/1.1");
+    let (route, header, credential) = if messages {
+        ("POST /messages HTTP/1.1", "x-api-key", "test-only-token")
+    } else {
+        (
+            "POST /responses HTTP/1.1",
+            "authorization",
+            "Bearer test-only-token",
+        )
+    };
+    assert_eq!(line.trim_end(), route);
     let mut length = None;
     let mut auth = None;
+    let mut version = None;
     loop {
         line.clear();
         assert_ne!(reader.read_line(&mut line).unwrap(), 0);
@@ -163,17 +1031,68 @@ fn read_request(stream: &TcpStream) -> Value {
         let (name, value) = line.trim_end().split_once(':').unwrap();
         if name.eq_ignore_ascii_case("content-length") {
             length = Some(value.trim().parse().unwrap());
-        } else if name.eq_ignore_ascii_case("authorization") {
+        } else if name.eq_ignore_ascii_case(header) {
             auth = Some(value.trim().to_owned());
+        } else if name.eq_ignore_ascii_case("anthropic-version") {
+            version = Some(value.trim().to_owned());
         }
     }
-    assert_eq!(auth.as_deref(), Some("Bearer test-only-token"));
+    assert_eq!(auth.as_deref(), Some(credential));
+    assert_eq!(version.as_deref(), messages.then_some("2023-06-01"));
     let mut body = vec![0; length.expect("request body length")];
     reader.read_exact(&mut body).unwrap();
-    serde_json::from_slice(&body).unwrap()
+    (serde_json::from_slice(&body).unwrap(), body.len())
 }
 
 fn function_call(name: &str, arguments: Value) -> Value {
     json!({"type": "function_call", "status": "completed", "call_id": format!("call_{name}"),
            "name": name, "arguments": arguments.to_string()})
+}
+
+fn messages_tool(name: &str, input: Value) -> Value {
+    json!({"type": "tool_use", "id": format!("tool_{name}"), "name": name, "input": input})
+}
+
+fn messages_body(tools: &[Value], reason: &str, close_block: bool, stop_message: bool) -> String {
+    let mut events = vec![json!({"type": "message_start", "message": {
+        "role": "assistant", "content": [], "usage": {"input_tokens": 3,
+            "cache_read_input_tokens": 4, "cache_creation_input_tokens": 2, "output_tokens": 1}
+    }})];
+    let reason = if tools.is_empty() {
+        events.extend([
+            json!({"type":"content_block_start", "index":0, "content_block":{"type":"text","text":""}}),
+            json!({"type":"content_block_delta", "index":0, "delta":{"type":"text_delta","text":"Done."}}),
+            json!({"type":"content_block_stop", "index":0}),
+        ]);
+        "end_turn"
+    } else {
+        for (index, tool) in tools.iter().enumerate() {
+            let mut block = tool.clone();
+            block["input"] = json!({});
+            events
+                .push(json!({"type":"content_block_start", "index":index, "content_block":block}));
+            let args = tool["input"].to_string();
+            for part in [&args[..1], &args[1..]] {
+                events.push(json!({"type":"content_block_delta", "index":index,
+                    "delta":{"type":"input_json_delta", "partial_json":part}}));
+            }
+            if close_block {
+                events.push(json!({"type":"content_block_stop", "index":index}));
+            }
+        }
+        reason
+    };
+    events.push(json!({"type":"message_delta", "delta":{"stop_reason":reason}, "usage":{"output_tokens":2}}));
+    if stop_message {
+        events.push(json!({"type":"message_stop"}));
+    }
+    events
+        .iter()
+        .map(|event| {
+            format!(
+                "event: {}\r\ndata: {event}\r\n\r\n",
+                event["type"].as_str().unwrap()
+            )
+        })
+        .collect()
 }

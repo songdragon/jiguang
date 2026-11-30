@@ -27,6 +27,99 @@ fn demo_early_stop_reports_the_missing_check() {
 }
 
 #[test]
+fn signal_and_deadline_stop_the_initial_workspace_scan() {
+    use std::{
+        fs,
+        io::{BufRead, BufReader, Read},
+        process::Stdio,
+        time::{Duration, Instant},
+    };
+
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().join("repo");
+    fs::create_dir(&root).unwrap();
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(&root)
+            .status()
+            .unwrap()
+            .success()
+    );
+    fs::File::create(root.join("slow-input.bin"))
+        .unwrap()
+        .set_len(16 * 1024 * 1024 * 1024)
+        .unwrap();
+    let script = directory.path().join("script.json");
+    fs::write(&script, r#"[{"action":"finish","message":"finished"}]"#).unwrap();
+
+    for signal in [true, false] {
+        let state = directory
+            .path()
+            .join(if signal { "signal" } else { "deadline" });
+        let cli = || {
+            let mut command = Command::new(env!("CARGO_BIN_EXE_jiguang"));
+            command
+                .args(["--workspace"])
+                .arg(&root)
+                .arg("--data-dir")
+                .arg(&state);
+            command
+        };
+        let mut child = cli()
+            .args([
+                "run",
+                "Check the scan",
+                "--verify",
+                r#"["true"]"#,
+                "--fake-script",
+            ])
+            .arg(&script)
+            .args(["--timeout", if signal { "8" } else { "1" }])
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut stderr = BufReader::new(child.stderr.take().unwrap());
+        let mut trace = String::new();
+        stderr.read_line(&mut trace).unwrap();
+        assert!(trace.contains("Task:"), "{trace}");
+        if signal {
+            std::thread::sleep(Duration::from_millis(150));
+        }
+        let started = Instant::now();
+        if signal {
+            assert!(
+                Command::new("kill")
+                    .args(["-INT", &child.id().to_string()])
+                    .status()
+                    .unwrap()
+                    .success()
+            );
+        }
+        stderr.read_to_string(&mut trace).unwrap();
+        let exit = child.wait().unwrap();
+        assert_eq!(exit.code(), Some(if signal { 130 } else { 1 }), "{trace}");
+        assert!(started.elapsed() < Duration::from_secs(3), "{trace}");
+        let expected = if signal {
+            "Run cancelled."
+        } else {
+            "Run time budget exhausted."
+        };
+        assert!(trace.contains(expected), "{trace}");
+        let events = cli().args(["status", "--events"]).output().unwrap();
+        assert!(events.status.success());
+        let kinds: Vec<_> = String::from_utf8(events.stdout)
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap()["kind"].clone())
+            .collect();
+        assert_eq!(kinds, ["task_created"]);
+        eprintln!("{expected} CLI exited in {:?}.", started.elapsed());
+    }
+}
+
+#[test]
 fn exact_command_approval_is_required_before_the_process_starts() {
     use serde_json::json;
     use std::fs;
@@ -42,9 +135,12 @@ fn exact_command_approval_is_required_before_the_process_starts() {
             .unwrap()
             .success()
     );
-    let marker = workspace.join("ran");
+    let literal = "ran;literal";
+    let marker = workspace.join(literal);
+    let outside_marker = directory.path().join("approved-outside-marker");
     let script = directory.path().join("script.json");
-    let argv = json!(["touch", "ran"]);
+    let argv = json!(["touch", literal, outside_marker]);
+    let verify = json!(["test", "-f", literal]).to_string();
     fs::write(
         &script,
         json!([
@@ -71,7 +167,7 @@ fn exact_command_approval_is_required_before_the_process_starts() {
             "run",
             "Create the marker",
             "--verify",
-            r#"["test","-f","ran"]"#,
+            &verify,
             "--fake-script",
         ])
         .arg(&script)
@@ -79,6 +175,7 @@ fn exact_command_approval_is_required_before_the_process_starts() {
         .unwrap();
     assert_eq!(run.status.code(), Some(1));
     assert!(!marker.exists());
+    assert!(!outside_marker.exists());
     let status = cli().args(["status", "--json"]).output().unwrap();
     assert!(status.status.success());
     let status: serde_json::Value = serde_json::from_slice(&status.stdout).unwrap();
@@ -91,6 +188,7 @@ fn exact_command_approval_is_required_before_the_process_starts() {
         .unwrap();
     assert_eq!(different.status.code(), Some(1));
     assert!(!marker.exists());
+    assert!(!outside_marker.exists());
     assert!(!workspace.join("other").exists());
 
     let resumed = cli()
@@ -103,5 +201,6 @@ fn exact_command_approval_is_required_before_the_process_starts() {
         String::from_utf8_lossy(&resumed.stderr)
     );
     assert!(marker.exists());
+    assert!(outside_marker.exists());
     assert!(String::from_utf8_lossy(&resumed.stdout).contains("Verified check-1"));
 }

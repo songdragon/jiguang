@@ -1,0 +1,406 @@
+{
+  "source_release": "semver-1.0.28",
+  "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+  "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+  "binary_sha256": "16cdf4e2b9e5dd87416f44979c54898bca5dd057e825beeb912ad17c780937c4",
+  "budget_cli": [
+    "--max-steps",
+    "22",
+    "--max-tools",
+    "24",
+    "--max-tokens",
+    "130000",
+    "--max-output-tokens",
+    "6000",
+    "--max-input-bytes",
+    "110000",
+    "--request-timeout",
+    "45",
+    "--timeout",
+    "220"
+  ],
+  "provider": "deepseek",
+  "protocol": "messages",
+  "model": "deepseek-flash",
+  "requested_thinking": "disabled",
+  "estimated_tokens": 0,
+  "token_budget_overrun": 0,
+  "task_id": "17c7d31d-0f83-490c-b3f8-2e1038c2ff1c",
+  "run_id": "c749a4e1-cbf6-4865-b5a7-8c3b218899eb",
+  "profile": "deepseek-flash-messages-v2",
+  "client": "jiguang-messages-v1",
+  "thinking": null,
+  "baseline_exit": 101,
+  "cli_exit": 1,
+  "outcome": "budget_exhausted",
+  "changed": [
+    " M src/parse.rs"
+  ],
+  "scope_ok": false,
+  "independent_exit": null,
+  "pass": false,
+  "false_completion": false,
+  "seconds": 30.638,
+  "model_requests": 17,
+  "known_tokens": 127798,
+  "tools": [
+    [
+      "verify",
+      "error"
+    ],
+    [
+      "list_files",
+      "ok"
+    ],
+    [
+      "list_files",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "search",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "apply_patch",
+      "ok"
+    ],
+    [
+      "verify",
+      "ok"
+    ]
+  ],
+  "model_errors": [
+    {
+      "kind": "invalid_output",
+      "message": "Messages turn exceeded the output limit.",
+      "usage": {
+        "input_tokens": 3318,
+        "output_tokens": 142
+      }
+    }
+  ],
+  "valid_tool_calls": 17,
+  "settled_tool_calls": 17,
+  "verification_failed_then_repaired": true,
+  "attempts": [
+    {
+      "attempt": 1,
+      "input_bytes": 6112,
+      "reservation": {
+        "input": {
+          "tokens": 3184,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 1785,
+        "output_tokens": 84
+      },
+      "accounted_cumulative_tokens": 1869
+    },
+    {
+      "attempt": 2,
+      "input_bytes": 8818,
+      "reservation": {
+        "input": {
+          "tokens": 4537,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 2623,
+        "output_tokens": 49
+      },
+      "accounted_cumulative_tokens": 4541
+    },
+    {
+      "attempt": 3,
+      "input_bytes": 10348,
+      "reservation": {
+        "input": {
+          "tokens": 5302,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 2982,
+        "output_tokens": 74
+      },
+      "accounted_cumulative_tokens": 7597
+    },
+    {
+      "attempt": 4,
+      "input_bytes": 17446,
+      "reservation": {
+        "input": {
+          "tokens": 8851,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 5119,
+        "output_tokens": 74
+      },
+      "accounted_cumulative_tokens": 12790
+    },
+    {
+      "attempt": 5,
+      "input_bytes": 24485,
+      "reservation": {
+        "input": {
+          "tokens": 12371,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 7184,
+        "output_tokens": 74
+      },
+      "accounted_cumulative_tokens": 20048
+    },
+    {
+      "attempt": 6,
+      "input_bytes": 27675,
+      "reservation": {
+        "input": {
+          "tokens": 13966,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 8149,
+        "output_tokens": 56
+      },
+      "accounted_cumulative_tokens": 28253
+    },
+    {
+      "attempt": 7,
+      "input_bytes": 28336,
+      "reservation": {
+        "input": {
+          "tokens": 14296,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 8331,
+        "output_tokens": 73
+      },
+      "accounted_cumulative_tokens": 36657
+    },
+    {
+      "attempt": 8,
+      "input_bytes": 29760,
+      "reservation": {
+        "input": {
+          "tokens": 15008,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 8810,
+        "output_tokens": 74
+      },
+      "accounted_cumulative_tokens": 45541
+    },
+    {
+      "attempt": 9,
+      "input_bytes": 30648,
+      "reservation": {
+        "input": {
+          "tokens": 15452,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 9153,
+        "output_tokens": 74
+      },
+      "accounted_cumulative_tokens": 54768
+    },
+    {
+      "attempt": 10,
+      "input_bytes": 34011,
+      "reservation": {
+        "input": {
+          "tokens": 17134,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 10144,
+        "output_tokens": 74
+      },
+      "accounted_cumulative_tokens": 64986
+    },
+    {
+      "attempt": 11,
+      "input_bytes": 35745,
+      "reservation": {
+        "input": {
+          "tokens": 18001,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 10710,
+        "output_tokens": 74
+      },
+      "accounted_cumulative_tokens": 75770
+    },
+    {
+      "attempt": 12,
+      "input_bytes": 32887,
+      "reservation": {
+        "input": {
+          "tokens": 16572,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 9847,
+        "output_tokens": 73
+      },
+      "accounted_cumulative_tokens": 85690
+    },
+    {
+      "attempt": 13,
+      "input_bytes": 34005,
+      "reservation": {
+        "input": {
+          "tokens": 17131,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 10229,
+        "output_tokens": 74
+      },
+      "accounted_cumulative_tokens": 95993
+    },
+    {
+      "attempt": 14,
+      "input_bytes": 31917,
+      "reservation": {
+        "input": {
+          "tokens": 16087,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 9642,
+        "output_tokens": 74
+      },
+      "accounted_cumulative_tokens": 105709
+    },
+    {
+      "attempt": 15,
+      "input_bytes": 34565,
+      "reservation": {
+        "input": {
+          "tokens": 17411,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 10442,
+        "output_tokens": 597
+      },
+      "accounted_cumulative_tokens": 116748
+    },
+    {
+      "attempt": 16,
+      "input_bytes": 24731,
+      "reservation": {
+        "input": {
+          "tokens": 12494,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 758
+      },
+      "usage": {
+        "input_tokens": 7550,
+        "output_tokens": 40
+      },
+      "accounted_cumulative_tokens": 124338
+    },
+    {
+      "attempt": 17,
+      "input_bytes": 10783,
+      "reservation": {
+        "input": {
+          "tokens": 5520,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 142
+      },
+      "usage": {
+        "input_tokens": 3318,
+        "output_tokens": 142
+      },
+      "accounted_cumulative_tokens": 127798
+    }
+  ],
+  "diff": "diff --git a/src/parse.rs b/src/parse.rs\nindex 12e8840..f0f1a68 100644\n--- a/src/parse.rs\n+++ b/src/parse.rs\n@@ -31,6 +31,7 @@ impl FromStr for Version {\n         }\n \n         let mut pos = Position::Major;\n+        let text = strip_leading_v(text);\n         let (major, text) = numeric_identifier(text, pos)?;\n         let text = dot(text, pos)?;\n \n@@ -183,6 +184,19 @@ fn numeric_identifier(input: &str, pos: Position) -> Result<(u64, &str), Error>\n     }\n }\n \n+/// Remove a single leading lowercase `v` prefix, as long as it is immediately\n+/// followed by a digit.\n+fn strip_leading_v(input: &str) -> &str {\n+    if let Some(rest) = input.strip_prefix('v') {\n+        if let Some(first) = rest.chars().next() {\n+            if first.is_ascii_digit() {\n+                return rest;\n+            }\n+        }\n+    }\n+    input\n+}\n+\n fn wildcard(input: &str) -> Option<(char, &str)> {\n     if let Some(rest) = input.strip_prefix('*') {\n         Some(('*', rest))\n@@ -288,6 +302,7 @@ fn comparator(input: &str) -> Result<(Comparator, Position, &str), Error> {\n     let (mut op, text) = op(input);\n     let default_op = input.len() == text.len();\n     let text = text.trim_start_matches(' ');\n+    let text = strip_leading_v(text);\n \n     let mut pos = Position::Major;\n     let (major, text) = numeric_identifier(text, pos)?;\n",
+  "stop_message": "Token budget has 2202 remaining. Required context is estimated at 3464 input tokens and needs 16 output tokens.",
+  "verified_checks": 1
+}

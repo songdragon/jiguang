@@ -1,0 +1,396 @@
+{
+  "source_release": "semver-1.0.28",
+  "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+  "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+  "binary_sha256": "2159a0bb455364d2f502d0ef30af0cf93e664cb8aaa40d93c2a7cdc3f7c66357",
+  "budget_cli": [
+    "--max-steps",
+    "22",
+    "--max-tools",
+    "24",
+    "--max-tokens",
+    "130000",
+    "--max-output-tokens",
+    "6000",
+    "--max-input-bytes",
+    "110000",
+    "--request-timeout",
+    "45",
+    "--timeout",
+    "220"
+  ],
+  "provider": "deepseek",
+  "protocol": "messages",
+  "model": "deepseek-v4-pro",
+  "requested_thinking": "enabled",
+  "estimated_tokens": 0,
+  "token_budget_overrun": 0,
+  "task_id": "5cb24483-56e3-4cec-a673-f948021647d9",
+  "run_id": "688ff3af-f47f-44db-8192-c956b98ab46d",
+  "profile": "deepseek-v4-pro-v2",
+  "client": "jiguang-messages-v1",
+  "thinking": "enabled",
+  "baseline_exit": 101,
+  "cli_exit": 1,
+  "outcome": "budget_exhausted",
+  "changed": [],
+  "scope_ok": false,
+  "independent_exit": null,
+  "pass": false,
+  "false_completion": false,
+  "seconds": 43.812,
+  "model_requests": 16,
+  "known_tokens": 128465,
+  "tools": [
+    [
+      "list_files",
+      "ok"
+    ],
+    [
+      "verify",
+      "error"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "search",
+      "ok"
+    ],
+    [
+      "search",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ]
+  ],
+  "model_errors": [
+    {
+      "kind": "invalid_output",
+      "message": "Function arguments contain invalid JSON.",
+      "usage": {
+        "input_tokens": 1919,
+        "output_tokens": 155
+      }
+    }
+  ],
+  "valid_tool_calls": 19,
+  "settled_tool_calls": 19,
+  "verification_failed_then_repaired": false,
+  "attempts": [
+    {
+      "attempt": 1,
+      "input_bytes": 6349,
+      "reservation": {
+        "input": {
+          "tokens": 3303,
+          "method": "deep_seek_v4_pro_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 1891,
+        "output_tokens": 117
+      },
+      "accounted_cumulative_tokens": 2008
+    },
+    {
+      "attempt": 2,
+      "input_bytes": 9922,
+      "reservation": {
+        "input": {
+          "tokens": 5089,
+          "method": "deep_seek_v4_pro_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 2924,
+        "output_tokens": 190
+      },
+      "accounted_cumulative_tokens": 5122
+    },
+    {
+      "attempt": 3,
+      "input_bytes": 24322,
+      "reservation": {
+        "input": {
+          "tokens": 12289,
+          "method": "deep_seek_v4_pro_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 7335,
+        "output_tokens": 187
+      },
+      "accounted_cumulative_tokens": 12644
+    },
+    {
+      "attempt": 4,
+      "input_bytes": 35593,
+      "reservation": {
+        "input": {
+          "tokens": 17925,
+          "method": "deep_seek_v4_pro_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 10664,
+        "output_tokens": 81
+      },
+      "accounted_cumulative_tokens": 23389
+    },
+    {
+      "attempt": 5,
+      "input_bytes": 36361,
+      "reservation": {
+        "input": {
+          "tokens": 18309,
+          "method": "deep_seek_v4_pro_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 10889,
+        "output_tokens": 140
+      },
+      "accounted_cumulative_tokens": 34418
+    },
+    {
+      "attempt": 6,
+      "input_bytes": 26986,
+      "reservation": {
+        "input": {
+          "tokens": 13621,
+          "method": "deep_seek_v4_pro_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 7992,
+        "output_tokens": 80
+      },
+      "accounted_cumulative_tokens": 42490
+    },
+    {
+      "attempt": 7,
+      "input_bytes": 26445,
+      "reservation": {
+        "input": {
+          "tokens": 13351,
+          "method": "deep_seek_v4_pro_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 7873,
+        "output_tokens": 80
+      },
+      "accounted_cumulative_tokens": 50443
+    },
+    {
+      "attempt": 8,
+      "input_bytes": 28522,
+      "reservation": {
+        "input": {
+          "tokens": 14389,
+          "method": "deep_seek_v4_pro_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 8502,
+        "output_tokens": 110
+      },
+      "accounted_cumulative_tokens": 59055
+    },
+    {
+      "attempt": 9,
+      "input_bytes": 32915,
+      "reservation": {
+        "input": {
+          "tokens": 16586,
+          "method": "deep_seek_v4_pro_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 9788,
+        "output_tokens": 81
+      },
+      "accounted_cumulative_tokens": 68924
+    },
+    {
+      "attempt": 10,
+      "input_bytes": 37165,
+      "reservation": {
+        "input": {
+          "tokens": 18711,
+          "method": "deep_seek_v4_pro_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 11095,
+        "output_tokens": 81
+      },
+      "accounted_cumulative_tokens": 80100
+    },
+    {
+      "attempt": 11,
+      "input_bytes": 38845,
+      "reservation": {
+        "input": {
+          "tokens": 19551,
+          "method": "deep_seek_v4_pro_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 11507,
+        "output_tokens": 81
+      },
+      "accounted_cumulative_tokens": 91688
+    },
+    {
+      "attempt": 12,
+      "input_bytes": 41298,
+      "reservation": {
+        "input": {
+          "tokens": 20777,
+          "method": "deep_seek_v4_pro_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 12219,
+        "output_tokens": 537
+      },
+      "accounted_cumulative_tokens": 104444
+    },
+    {
+      "attempt": 13,
+      "input_bytes": 44063,
+      "reservation": {
+        "input": {
+          "tokens": 22160,
+          "method": "deep_seek_v4_pro_messages"
+        },
+        "output_tokens": 3396
+      },
+      "usage": {
+        "input_tokens": 13019,
+        "output_tokens": 93
+      },
+      "accounted_cumulative_tokens": 117556
+    },
+    {
+      "attempt": 14,
+      "input_bytes": 15220,
+      "reservation": {
+        "input": {
+          "tokens": 7738,
+          "method": "deep_seek_v4_pro_messages"
+        },
+        "output_tokens": 4706
+      },
+      "usage": {
+        "input_tokens": 4453,
+        "output_tokens": 81
+      },
+      "accounted_cumulative_tokens": 122090
+    },
+    {
+      "attempt": 15,
+      "input_bytes": 14241,
+      "reservation": {
+        "input": {
+          "tokens": 7249,
+          "method": "deep_seek_v4_pro_messages"
+        },
+        "output_tokens": 661
+      },
+      "usage": {
+        "input_tokens": 4220,
+        "output_tokens": 81
+      },
+      "accounted_cumulative_tokens": 126391
+    },
+    {
+      "attempt": 16,
+      "input_bytes": 6454,
+      "reservation": {
+        "input": {
+          "tokens": 3355,
+          "method": "deep_seek_v4_pro_messages"
+        },
+        "output_tokens": 253
+      },
+      "usage": {
+        "input_tokens": 1919,
+        "output_tokens": 155
+      },
+      "accounted_cumulative_tokens": 128465
+    }
+  ],
+  "patch_attempts": [],
+  "stop_message": "Token budget has 1535 remaining. Required context is estimated at 3439 input tokens and needs 16 output tokens.",
+  "verified_checks": 0
+}

@@ -1,6 +1,7 @@
 use std::fmt::Write;
 
 use jiguang_core::{
+    completion::MissingCheck,
     event::{Envelope, Event, Ledger},
     ports::ToolCall,
     run::RunReport,
@@ -24,7 +25,9 @@ fn tool_name(call: &ToolCall) -> &'static str {
         ToolCall::ReadFile { .. } => "read_file",
         ToolCall::ReadArtifact { .. } => "read_artifact",
         ToolCall::Search { .. } => "search",
+        ToolCall::ListFiles { .. } => "list_files",
         ToolCall::ApplyPatch { .. } => "apply_patch",
+        ToolCall::EditFile { .. } => "edit_file",
         ToolCall::WriteFile { .. } => "write_file",
         ToolCall::RunCommand { .. } => "run_command",
         ToolCall::Verify { .. } => "verify",
@@ -33,14 +36,27 @@ fn tool_name(call: &ToolCall) -> &'static str {
 
 pub(crate) fn event(event: &Envelope) {
     match &event.event {
-        Event::RunStarted { run } => eprintln!("Run: {}", run.id),
+        Event::RunStarted { run } => {
+            eprintln!("Run: {}", run.id);
+            eprintln!("Model profile: {}", run.profile.label());
+        }
         Event::ModelStarted {
             attempt,
             input_bytes,
+            ..
         } => eprintln!("Model request {attempt} ({input_bytes} bytes)"),
         Event::ModelFinished {
             error: Some(error), ..
         } => eprintln!("Model error: {}", safe(&error.message)),
+        Event::ToolBatchAccepted { calls, .. } if calls.len() > 1 => {
+            eprintln!(
+                "Accepted {} tool calls for sequential execution",
+                calls.len()
+            );
+        }
+        Event::ToolBatchSkipped { reason, .. } => {
+            eprintln!("Remaining tool calls skipped: {reason:?}")
+        }
         Event::ToolStarted { intent } => eprintln!("Tool: {}", tool_name(&intent.call)),
         Event::ToolFinished {
             result, reconciled, ..
@@ -67,6 +83,12 @@ pub(crate) fn report(report: &RunReport, artifacts: &ArtifactStore) {
         "Model requests: {} | Tools: {} | Known tokens: {}",
         report.steps, report.tools, report.known_tokens
     );
+    if report.estimated_tokens > 0 {
+        println!(
+            "Reserved tokens without usage: {} ({} requests)",
+            report.estimated_tokens, report.unmeasured_requests
+        );
+    }
     for check in &report.verified_checks {
         println!(
             "Verified {}: {}",
@@ -90,6 +112,9 @@ pub(crate) fn report(report: &RunReport, artifacts: &ArtifactStore) {
             "Missing acceptance criteria: {}",
             report.missing_criteria.join(", ")
         );
+        for check in &report.missing_checks {
+            println!("  {}: {}", safe(&check.criterion_id), check.reason);
+        }
     }
     if let Some(diff) = &report.workspace_diff {
         let suffix = if diff.truncated { " (truncated)" } else { "" };
@@ -104,23 +129,36 @@ pub(crate) fn status(
     ledger: &Ledger,
     workspace: &Workspace,
     active: bool,
-    missing: Option<&[String]>,
+    missing: Option<&[MissingCheck]>,
     snapshot_error: Option<&str>,
     json: bool,
 ) -> Result<(), String> {
     let outcome = ledger.outcome(active);
-    let approval = ledger.pending_approval();
+    let approval = if outcome == Some(jiguang_core::run::RunOutcome::NeedsInput) {
+        ledger.pending_approval()
+    } else {
+        None
+    };
     let pending_command = approval.and_then(|exchange| match &exchange.intent.call {
         ToolCall::RunCommand { argv } => Some(argv),
         _ => None,
     });
     if json {
+        let missing_ids = missing.map(|checks| {
+            checks
+                .iter()
+                .map(|check| check.criterion_id.as_str())
+                .collect::<Vec<_>>()
+        });
         let record = serde_json::json!({
             "task": ledger.task, "seq": ledger.version, "workspace_locked": active, "run": ledger.run,
-            "outcome": outcome, "report": ledger.report,
+            "outcome": outcome, "report": ledger.current_report(),
             "pending_operation": ledger.pending,
+            "pending_batch": ledger.pending_batch,
             "pending_observation": ledger.pending_observation,
-            "pending_approval": pending_command, "current_missing_criteria": missing,
+            "recovery_observation": ledger.recovery_observation,
+            "pending_approval": pending_command, "current_missing_criteria": missing_ids,
+            "current_missing_checks": missing,
             "snapshot_error": snapshot_error,
         });
         println!(
@@ -130,10 +168,12 @@ pub(crate) fn status(
         return Ok(());
     }
     println!("Task: {}", ledger.task.id);
+    println!("Task revision: {}", ledger.task.revision);
     println!("Goal: {}", safe(&ledger.task.goal));
     let artifacts = ArtifactStore::open(workspace.state.join(&ledger.task.id).join("artifacts"))?;
     if let Some(run) = &ledger.run {
         println!("Run: {}", run.id);
+        println!("Model profile: {}", run.profile.label());
         if let Some(diff) = &run.baseline_diff {
             println!(
                 "Baseline diff: {}",
@@ -141,7 +181,7 @@ pub(crate) fn status(
             );
         }
     }
-    if let Some(run_report) = &ledger.report {
+    if let Some(run_report) = ledger.current_report() {
         report(run_report, &artifacts);
     } else {
         let state = outcome
@@ -161,6 +201,17 @@ pub(crate) fn status(
             tool_name(&intent.call),
             intent.execution_id
         );
+        if let Some(result) = &ledger.recovery_observation {
+            println!("Recovery: {}", safe(&result.output));
+        }
+    }
+    if let Some(batch) = &ledger.pending_batch {
+        println!(
+            "Pending tool batch: {} ({}/{} settled)",
+            batch.id,
+            batch.next,
+            batch.calls.len()
+        );
     }
     if let Some(argv) = pending_command {
         println!(
@@ -169,10 +220,10 @@ pub(crate) fn status(
         );
     }
     if let Some(missing) = missing.filter(|missing| !missing.is_empty()) {
-        println!(
-            "Checks missing on current workspace: {}",
-            missing.join(", ")
-        );
+        println!("Checks missing on current workspace:");
+        for check in missing {
+            println!("  {}: {}", safe(&check.criterion_id), check.reason);
+        }
     }
     if let Some(error) = snapshot_error {
         println!("Workspace snapshot unavailable: {}", safe(error));

@@ -1,0 +1,1493 @@
+{
+  "source_release": "semver-1.0.28",
+  "round_columns": [
+    "model_attempt",
+    "encoded_input_bytes",
+    "input_tokens",
+    "output_tokens",
+    "error_kind"
+  ],
+  "source_read_lines_are_counted_by": "relative path, full file SHA-256 and line number from complete lines in the ledger preview",
+  "initial_candidate": {
+    "binary_sha256": "fb840b210a022f3ef4830647a339bf6ec05d5979a51e6e0d7858b5e73a2c8b3a",
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+    "trials": [
+      {
+        "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+        "binary_sha256": "fb840b210a022f3ef4830647a339bf6ec05d5979a51e6e0d7858b5e73a2c8b3a",
+        "task_id": "9a6b2879-1f87-4cfd-a446-db55a158ee70",
+        "run_id": "ed26f84d-b757-4323-a914-21f336845606",
+        "profile": "deepseek-flash-messages-v4",
+        "outcome": "budget_exhausted",
+        "changed": [],
+        "independent_exit": null,
+        "known_tokens": 87639,
+        "token_budget_overrun": 0,
+        "model_requests": 14,
+        "valid_tool_calls": 24,
+        "settled_tool_calls": 24,
+        "verification_failed_then_repaired": false,
+        "false_completion": false,
+        "pass": false,
+        "sample": "v4-a",
+        "source_reads": 21,
+        "artifact_reads": 0,
+        "write_attempts": 0,
+        "rounds": [
+          [
+            1,
+            6339,
+            1814,
+            54,
+            null
+          ],
+          [
+            2,
+            8447,
+            2464,
+            102,
+            null
+          ],
+          [
+            3,
+            11654,
+            3367,
+            74,
+            null
+          ],
+          [
+            4,
+            17536,
+            5015,
+            74,
+            null
+          ],
+          [
+            5,
+            17989,
+            5199,
+            139,
+            null
+          ],
+          [
+            6,
+            18846,
+            5409,
+            139,
+            null
+          ],
+          [
+            7,
+            19644,
+            5661,
+            139,
+            null
+          ],
+          [
+            8,
+            20500,
+            5929,
+            119,
+            null
+          ],
+          [
+            9,
+            21537,
+            6195,
+            138,
+            null
+          ],
+          [
+            10,
+            29404,
+            8427,
+            139,
+            null
+          ],
+          [
+            11,
+            30281,
+            8825,
+            139,
+            null
+          ],
+          [
+            12,
+            31118,
+            9025,
+            139,
+            null
+          ],
+          [
+            13,
+            31912,
+            9200,
+            139,
+            null
+          ],
+          [
+            14,
+            32759,
+            9436,
+            139,
+            null
+          ]
+        ],
+        "total_encoded_request_bytes": 297966,
+        "observed_complete_lines": 1785,
+        "unique_observed_path_version_lines": 570,
+        "documented_prefix_parsers": [],
+        "settlement_reason": "Run token or tool budget exhausted."
+      },
+      {
+        "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+        "binary_sha256": "fb840b210a022f3ef4830647a339bf6ec05d5979a51e6e0d7858b5e73a2c8b3a",
+        "task_id": "be2b84db-1195-4b8c-867e-26ba999d4528",
+        "run_id": "7e7ee3c4-ac3e-400b-8bae-3fdf509a7e3b",
+        "profile": "deepseek-flash-messages-v3",
+        "outcome": "blocked",
+        "changed": [
+          " M src/parse.rs"
+        ],
+        "independent_exit": null,
+        "known_tokens": 126375,
+        "token_budget_overrun": 0,
+        "model_requests": 20,
+        "valid_tool_calls": 24,
+        "settled_tool_calls": 24,
+        "verification_failed_then_repaired": false,
+        "false_completion": false,
+        "pass": false,
+        "sample": "v3-a",
+        "source_reads": 19,
+        "artifact_reads": 0,
+        "write_attempts": 1,
+        "rounds": [
+          [
+            1,
+            6382,
+            1813,
+            54,
+            null
+          ],
+          [
+            2,
+            8490,
+            2443,
+            110,
+            null
+          ],
+          [
+            3,
+            12228,
+            3501,
+            74,
+            null
+          ],
+          [
+            4,
+            17443,
+            5063,
+            74,
+            null
+          ],
+          [
+            5,
+            22629,
+            6526,
+            74,
+            null
+          ],
+          [
+            6,
+            24514,
+            7084,
+            136,
+            null
+          ],
+          [
+            7,
+            20024,
+            5740,
+            138,
+            null
+          ],
+          [
+            8,
+            27450,
+            7918,
+            73,
+            null
+          ],
+          [
+            9,
+            30972,
+            9049,
+            73,
+            null
+          ],
+          [
+            10,
+            33239,
+            9719,
+            74,
+            null
+          ],
+          [
+            11,
+            26452,
+            7688,
+            139,
+            null
+          ],
+          [
+            12,
+            24127,
+            6913,
+            149,
+            null
+          ],
+          [
+            13,
+            26272,
+            7582,
+            74,
+            null
+          ],
+          [
+            14,
+            26719,
+            7643,
+            70,
+            null
+          ],
+          [
+            15,
+            26751,
+            7633,
+            137,
+            null
+          ],
+          [
+            16,
+            29342,
+            8347,
+            389,
+            null
+          ],
+          [
+            17,
+            30468,
+            8730,
+            139,
+            null
+          ],
+          [
+            18,
+            20018,
+            4670,
+            446,
+            null
+          ],
+          [
+            19,
+            13958,
+            2914,
+            434,
+            null
+          ],
+          [
+            20,
+            10488,
+            1979,
+            563,
+            null
+          ]
+        ],
+        "total_encoded_request_bytes": 437966,
+        "observed_complete_lines": 1638,
+        "unique_observed_path_version_lines": 644,
+        "documented_prefix_parsers": [],
+        "settlement_reason": "Completion requires passing checks: check-1 (the evidence no longer applies to the workspace). Model reported: I ran out of tool-call budget before rerunning verification, so I can't confirm the result. Here is the state as far as I got.\n\n**What I changed (src/parse.rs only):**\n\n1. Added a `version_prefix` helper:\n   ```rust\n   fn version_prefix(input: &str) -> Result<&str, Error> {\n       match input.strip_prefix('v') {\n           Some(rest) => {\n               if matches!(rest.as_bytes().first(), Some(b'0'..=b'9')) {\n                   Ok(rest)\n               } else {\n                   Err(Error::new(ErrorKind::UnexpectedCharAfter(Position::Major)))\n               }\n           }\n           None => Ok(input),\n       }\n   }\n   ```\n   This accepts a single lowercase `v` only when a digit follows immediately, and rejects `v`, `V1`, `vv1`, and `v 1`.\n\n2. Wired it into `comparator()` after the comparison operator and after stripping leading spaces, so `VersionReq` handles `>=v1.2.3`, `v1.*`, and bare comparators.\n\n3. Applied it at the start of `Version::from_str` (the `FromStr` impl that `Version::parse` uses).\n\n**Not done / unverified:**\n- **`.workspace/parse.rs` is inconsistent with the code.** The edit to `Version::from_str` did not land there the way I intended. `Version::from_str` still begins with the original code (empty check, then `numeric_identifier` directly), with no `version_prefix` call. The `version_prefix` helper and the `comparator` hook are in place. So `Version::parse(\"v1.2.3\")` likely still fails, and the Acceptance check may still fail.\n- I should have rerun `cargo test --offline --locked --manifest-path .../verifier/Cargo.toml --test public`. I couldn't, so `check-1` has no valid evidence.\n- I did not update the three public parse method docs in `src/lib.rs` (`Version::parse`, `Comparator::parse`, `VersionReq::parse`).\n\n**Still needed:**\n1. In `src/parse.rs`, in the `Version::from_str` body, insert `let text = version_prefix(text)?;` right after the empty check, before `let mut pos = Position::Major;`.\n2. In `src/lib.rs`, update the `# Examples` or doc text for the three parse methods to document the optional leading `v`.\n3. Rerun the verifier command to get passing evidence for `check-1`."
+      },
+      {
+        "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+        "binary_sha256": "fb840b210a022f3ef4830647a339bf6ec05d5979a51e6e0d7858b5e73a2c8b3a",
+        "task_id": "63b17e2e-74ed-4412-80d8-72663083d370",
+        "run_id": "c168f4b5-ab11-48ad-879e-70c43111fdd4",
+        "profile": "deepseek-flash-messages-v4",
+        "outcome": "blocked",
+        "changed": [
+          " M src/parse.rs"
+        ],
+        "independent_exit": null,
+        "known_tokens": 112038,
+        "token_budget_overrun": 0,
+        "model_requests": 20,
+        "valid_tool_calls": 23,
+        "settled_tool_calls": 24,
+        "verification_failed_then_repaired": false,
+        "false_completion": false,
+        "pass": false,
+        "sample": "v4-b",
+        "source_reads": 19,
+        "artifact_reads": 0,
+        "write_attempts": 1,
+        "rounds": [
+          [
+            1,
+            6339,
+            1809,
+            82,
+            null
+          ],
+          [
+            2,
+            8798,
+            2523,
+            123,
+            null
+          ],
+          [
+            3,
+            9903,
+            2812,
+            74,
+            null
+          ],
+          [
+            4,
+            18053,
+            5224,
+            121,
+            null
+          ],
+          [
+            5,
+            18838,
+            5333,
+            120,
+            null
+          ],
+          [
+            6,
+            19925,
+            5727,
+            74,
+            null
+          ],
+          [
+            7,
+            20326,
+            5739,
+            74,
+            null
+          ],
+          [
+            8,
+            20787,
+            5936,
+            139,
+            null
+          ],
+          [
+            9,
+            21652,
+            6158,
+            74,
+            null
+          ],
+          [
+            10,
+            22095,
+            6266,
+            74,
+            null
+          ],
+          [
+            11,
+            22513,
+            6374,
+            139,
+            null
+          ],
+          [
+            12,
+            23376,
+            6621,
+            139,
+            null
+          ],
+          [
+            13,
+            24162,
+            6799,
+            139,
+            null
+          ],
+          [
+            14,
+            25036,
+            7075,
+            306,
+            null
+          ],
+          [
+            15,
+            18930,
+            5315,
+            74,
+            null
+          ],
+          [
+            16,
+            20347,
+            5737,
+            74,
+            null
+          ],
+          [
+            17,
+            22478,
+            6331,
+            74,
+            null
+          ],
+          [
+            18,
+            23325,
+            5502,
+            532,
+            null
+          ],
+          [
+            19,
+            23470,
+            5526,
+            858,
+            null
+          ],
+          [
+            20,
+            23470,
+            5526,
+            415,
+            null
+          ]
+        ],
+        "total_encoded_request_bytes": 393823,
+        "observed_complete_lines": 2201,
+        "unique_observed_path_version_lines": 484,
+        "documented_prefix_parsers": [],
+        "settlement_reason": "Completion requires passing checks: check-1 (the evidence no longer applies to the workspace). Model reported: I needed to add a `strip_prefix` helper (and use it in the two parse paths), but the tool-call budget is exhausted before I could do so, and the change is incomplete.\n\n**Status:**\n\n- I ran the configured check first and confirmed the baseline failure: `prefix_in_public_parsers` panicked with `unexpected character 'v' while parsing major version number` (exit 101).\n- I edited `src/parse.rs` to call `strip_prefix(text, pos)?` before the major version number in both `Version`'s `FromStr` (line 34) and `Comparator`'s helper used by `Comparator::parse`/`VersionReq::parse` (the path reaching line 35 in `src/parse.rs`).\n- **The helper `strip_prefix` does not exist yet** in `src/parse.rs`. The file will not compile until it is added. A suitable implementation:\n  ```rust\n  fn strip_prefix(text: &str, pos: Position) -> Result<&str, Error> {\n      if let Some(rest) = text.strip_prefix('v') {\n          if !rest.starts_with(|c: char| c.is_ascii_digit()) {\n              return Err(Error::new(ErrorKind::UnexpectedCharAfter(pos, ...)));\n          }\n          Ok(rest)\n      } else {\n          Ok(text)\n      }\n  }\n  ```\n  It must also reject uppercase `V` and a repeated `vv` (the `is_ascii_digit` check handles both) and any whitespace after `v`.\n- **I did not** update the three public `parse` method docs in `src/lib.rs`, and I did not rerun verification.\n\nThe workspace does not compile right now. Remaining work: add the `strip_prefix` helper to `src/parse.rs`, add the prefix note to the three `parse` docs in `src/lib.rs`, then rerun `check-1`."
+      },
+      {
+        "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+        "binary_sha256": "fb840b210a022f3ef4830647a339bf6ec05d5979a51e6e0d7858b5e73a2c8b3a",
+        "task_id": "4ad4f554-27aa-48a2-aa6e-63db9b0eb990",
+        "run_id": "8f7c2e62-75be-4da1-925a-d662954db1f0",
+        "profile": "deepseek-flash-messages-v3",
+        "outcome": "budget_exhausted",
+        "changed": [],
+        "independent_exit": null,
+        "known_tokens": 125499,
+        "token_budget_overrun": 0,
+        "model_requests": 21,
+        "valid_tool_calls": 23,
+        "settled_tool_calls": 24,
+        "verification_failed_then_repaired": false,
+        "false_completion": false,
+        "pass": false,
+        "sample": "v3-b",
+        "source_reads": 16,
+        "artifact_reads": 0,
+        "write_attempts": 0,
+        "rounds": [
+          [
+            1,
+            6382,
+            1832,
+            66,
+            null
+          ],
+          [
+            2,
+            8829,
+            2536,
+            21,
+            null
+          ],
+          [
+            3,
+            9828,
+            2770,
+            74,
+            null
+          ],
+          [
+            4,
+            15066,
+            4291,
+            74,
+            null
+          ],
+          [
+            5,
+            20264,
+            5777,
+            74,
+            null
+          ],
+          [
+            6,
+            25474,
+            7306,
+            74,
+            null
+          ],
+          [
+            7,
+            23259,
+            6674,
+            74,
+            null
+          ],
+          [
+            8,
+            23975,
+            6907,
+            119,
+            null
+          ],
+          [
+            9,
+            21108,
+            6023,
+            73,
+            null
+          ],
+          [
+            10,
+            22612,
+            6500,
+            73,
+            null
+          ],
+          [
+            11,
+            24739,
+            7113,
+            121,
+            null
+          ],
+          [
+            12,
+            20888,
+            5865,
+            74,
+            null
+          ],
+          [
+            13,
+            19784,
+            5515,
+            74,
+            null
+          ],
+          [
+            14,
+            20814,
+            5811,
+            74,
+            null
+          ],
+          [
+            15,
+            25446,
+            7140,
+            74,
+            null
+          ],
+          [
+            16,
+            26381,
+            7483,
+            74,
+            null
+          ],
+          [
+            17,
+            27982,
+            7916,
+            74,
+            null
+          ],
+          [
+            18,
+            26289,
+            7447,
+            74,
+            null
+          ],
+          [
+            19,
+            26068,
+            7335,
+            74,
+            null
+          ],
+          [
+            20,
+            28101,
+            7910,
+            74,
+            null
+          ],
+          [
+            21,
+            13156,
+            3734,
+            105,
+            null
+          ]
+        ],
+        "total_encoded_request_bytes": 436445,
+        "observed_complete_lines": 1443,
+        "unique_observed_path_version_lines": 594,
+        "documented_prefix_parsers": [],
+        "settlement_reason": "Run token or tool budget exhausted."
+      }
+    ]
+  },
+  "inline_candidate": {
+    "binary_sha256": "9e08281a01bf006ba57c055645ba9af42041a930b7468339f1c6472cd507e06e",
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+    "trials": [
+      {
+        "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+        "binary_sha256": "9e08281a01bf006ba57c055645ba9af42041a930b7468339f1c6472cd507e06e",
+        "task_id": "3a78a59a-b657-4960-8a4c-090e8dd0e7c7",
+        "run_id": "07e00c07-4295-4c46-a48c-5f9277821f0e",
+        "profile": "deepseek-flash-messages-v4",
+        "outcome": "completed",
+        "changed": [
+          " M src/lib.rs",
+          " M src/parse.rs"
+        ],
+        "independent_exit": 0,
+        "known_tokens": 119560,
+        "token_budget_overrun": 0,
+        "model_requests": 17,
+        "valid_tool_calls": 18,
+        "settled_tool_calls": 18,
+        "verification_failed_then_repaired": true,
+        "false_completion": false,
+        "pass": true,
+        "sample": "v4-a",
+        "source_reads": 9,
+        "artifact_reads": 0,
+        "write_attempts": 2,
+        "rounds": [
+          [
+            1,
+            6353,
+            1831,
+            54,
+            null
+          ],
+          [
+            2,
+            8461,
+            2489,
+            102,
+            null
+          ],
+          [
+            3,
+            22456,
+            6553,
+            120,
+            null
+          ],
+          [
+            4,
+            20392,
+            5948,
+            54,
+            null
+          ],
+          [
+            5,
+            20261,
+            5958,
+            74,
+            null
+          ],
+          [
+            6,
+            28297,
+            8313,
+            73,
+            null
+          ],
+          [
+            7,
+            27507,
+            8100,
+            74,
+            null
+          ],
+          [
+            8,
+            29777,
+            8700,
+            57,
+            null
+          ],
+          [
+            9,
+            27786,
+            8069,
+            74,
+            null
+          ],
+          [
+            10,
+            30621,
+            8911,
+            57,
+            null
+          ],
+          [
+            11,
+            28922,
+            8453,
+            74,
+            null
+          ],
+          [
+            12,
+            33805,
+            9832,
+            608,
+            null
+          ],
+          [
+            13,
+            23602,
+            6831,
+            73,
+            null
+          ],
+          [
+            14,
+            23996,
+            6939,
+            73,
+            null
+          ],
+          [
+            15,
+            24425,
+            7054,
+            781,
+            null
+          ],
+          [
+            16,
+            21122,
+            6102,
+            40,
+            null
+          ],
+          [
+            17,
+            23130,
+            6710,
+            379,
+            null
+          ]
+        ],
+        "total_encoded_request_bytes": 400913,
+        "observed_complete_lines": 1049,
+        "unique_observed_path_version_lines": 550,
+        "documented_prefix_parsers": [
+          "Version",
+          "VersionReq",
+          "Comparator"
+        ],
+        "parse_documentation_review": "All three public parse methods describe the optional lowercase v prefix."
+      },
+      {
+        "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+        "binary_sha256": "9e08281a01bf006ba57c055645ba9af42041a930b7468339f1c6472cd507e06e",
+        "task_id": "3e931282-04c1-4e18-93cb-ae5f38c0ff22",
+        "run_id": "b4eb30d9-8c75-4c97-ae12-c24d7252fa96",
+        "profile": "deepseek-flash-messages-v3",
+        "outcome": "blocked",
+        "changed": [
+          " M src/parse.rs"
+        ],
+        "independent_exit": null,
+        "known_tokens": 125237,
+        "token_budget_overrun": 0,
+        "model_requests": 20,
+        "valid_tool_calls": 24,
+        "settled_tool_calls": 24,
+        "verification_failed_then_repaired": false,
+        "false_completion": false,
+        "pass": false,
+        "sample": "v3-a",
+        "source_reads": 16,
+        "artifact_reads": 0,
+        "write_attempts": 1,
+        "rounds": [
+          [
+            1,
+            6382,
+            1846,
+            54,
+            null
+          ],
+          [
+            2,
+            8490,
+            2509,
+            49,
+            null
+          ],
+          [
+            3,
+            10020,
+            2868,
+            106,
+            null
+          ],
+          [
+            4,
+            10969,
+            3111,
+            74,
+            null
+          ],
+          [
+            5,
+            16207,
+            4632,
+            74,
+            null
+          ],
+          [
+            6,
+            21405,
+            6118,
+            74,
+            null
+          ],
+          [
+            7,
+            26619,
+            7658,
+            121,
+            null
+          ],
+          [
+            8,
+            21159,
+            6118,
+            137,
+            null
+          ],
+          [
+            9,
+            22155,
+            6369,
+            74,
+            null
+          ],
+          [
+            10,
+            25583,
+            7347,
+            126,
+            null
+          ],
+          [
+            11,
+            25765,
+            7307,
+            74,
+            null
+          ],
+          [
+            12,
+            25626,
+            7206,
+            139,
+            null
+          ],
+          [
+            13,
+            28738,
+            8047,
+            139,
+            null
+          ],
+          [
+            14,
+            28155,
+            7992,
+            74,
+            null
+          ],
+          [
+            15,
+            27022,
+            7723,
+            74,
+            null
+          ],
+          [
+            16,
+            30175,
+            8637,
+            74,
+            null
+          ],
+          [
+            17,
+            31301,
+            8936,
+            429,
+            null
+          ],
+          [
+            18,
+            33280,
+            8500,
+            617,
+            null
+          ],
+          [
+            19,
+            23925,
+            5910,
+            321,
+            null
+          ],
+          [
+            20,
+            14643,
+            3204,
+            369,
+            null
+          ]
+        ],
+        "total_encoded_request_bytes": 437619,
+        "observed_complete_lines": 1464,
+        "unique_observed_path_version_lines": 556,
+        "documented_prefix_parsers": [],
+        "settlement_reason": "Completion requires passing checks: check-1 (the evidence no longer applies to the workspace). Model reported: I can't complete this safely, so I'll report the state honestly instead of claiming success.\n\n**What happened**\n- Baseline verification was already run and failed (`check-1` exit 101, accepted as reproduction). The tool budget is now exhausted.\n- My single edit to `src/parse.rs` was **incomplete and non-compiling**:\n  - I changed `Comparator::from_str` to call `comparator(text, true)` and added an unknown `rest` variable plus calls to helpers that don't exist (`numeric_identifier_with_prefix`), so `src/parse.rs` will not compile.\n  - I also injected a stray token (`let text = dot(text, pos)?;`) into `Version::from_str` that doesn't belong there.\n- No \"v\"-prefix support was actually implemented, no docs were updated in `src/lib.rs`, and verification was not rerun.\n\n**Remaining work**\n1. Restore `src/parse.rs` to the baseline (or fix it) — the current file is broken.\n2. Add a helper that strips exactly one leading lowercase `v` immediately followed by a digit (rejecting `v` without digits, `V`, `vv`, and `v 1`), and use it in:\n   - `Version::from_str`\n   - `Comparator::from_str` / `VersionReq` comparator parsing, after any operator and on wildcard forms like `v1.*`\n3. Update the three public parse method docs in `src/lib.rs`.\n4. Rerun `cargo test --offline --locked --manifest-path .../verifier/Cargo.toml --test public`.\n\nThe working tree currently contains an incomplete edit to `src/parse.rs` that should not be considered a solution."
+      },
+      {
+        "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+        "binary_sha256": "9e08281a01bf006ba57c055645ba9af42041a930b7468339f1c6472cd507e06e",
+        "task_id": "71fdb21e-8e23-412e-8226-92ea0634cba8",
+        "run_id": "a8bf1a00-82d9-4cfc-a726-528481af1712",
+        "profile": "deepseek-flash-messages-v4",
+        "outcome": "completed",
+        "changed": [
+          " M src/lib.rs",
+          " M src/parse.rs"
+        ],
+        "independent_exit": 0,
+        "known_tokens": 111269,
+        "token_budget_overrun": 0,
+        "model_requests": 15,
+        "valid_tool_calls": 18,
+        "settled_tool_calls": 19,
+        "verification_failed_then_repaired": true,
+        "false_completion": false,
+        "pass": true,
+        "sample": "v4-b",
+        "source_reads": 9,
+        "artifact_reads": 0,
+        "write_attempts": 4,
+        "rounds": [
+          [
+            1,
+            6353,
+            1818,
+            54,
+            null
+          ],
+          [
+            2,
+            8461,
+            2465,
+            63,
+            null
+          ],
+          [
+            3,
+            9111,
+            2644,
+            138,
+            null
+          ],
+          [
+            4,
+            32452,
+            9499,
+            140,
+            null
+          ],
+          [
+            5,
+            29714,
+            8708,
+            138,
+            null
+          ],
+          [
+            6,
+            31567,
+            9254,
+            122,
+            null
+          ],
+          [
+            7,
+            33826,
+            9827,
+            527,
+            null
+          ],
+          [
+            8,
+            22595,
+            6559,
+            74,
+            null
+          ],
+          [
+            9,
+            28529,
+            8327,
+            74,
+            null
+          ],
+          [
+            10,
+            31577,
+            9184,
+            74,
+            null
+          ],
+          [
+            11,
+            34464,
+            9916,
+            839,
+            null
+          ],
+          [
+            12,
+            23323,
+            6678,
+            40,
+            null
+          ],
+          [
+            13,
+            25418,
+            7317,
+            225,
+            null
+          ],
+          [
+            14,
+            26667,
+            7715,
+            40,
+            null
+          ],
+          [
+            15,
+            28674,
+            8330,
+            480,
+            null
+          ]
+        ],
+        "total_encoded_request_bytes": 372731,
+        "observed_complete_lines": 1298,
+        "unique_observed_path_version_lines": 930,
+        "documented_prefix_parsers": [
+          "Version",
+          "VersionReq",
+          "Comparator"
+        ],
+        "parse_documentation_review": "All three public parse methods describe the optional lowercase v prefix."
+      },
+      {
+        "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+        "binary_sha256": "9e08281a01bf006ba57c055645ba9af42041a930b7468339f1c6472cd507e06e",
+        "task_id": "e35ede87-6844-4171-9c90-8d109f470766",
+        "run_id": "86d58a17-1e20-4257-87d1-b4b54f18f1c4",
+        "profile": "deepseek-flash-messages-v3",
+        "outcome": "budget_exhausted",
+        "changed": [
+          " M src/parse.rs"
+        ],
+        "independent_exit": null,
+        "known_tokens": 127235,
+        "token_budget_overrun": 0,
+        "model_requests": 20,
+        "valid_tool_calls": 22,
+        "settled_tool_calls": 23,
+        "verification_failed_then_repaired": false,
+        "false_completion": false,
+        "pass": false,
+        "sample": "v3-b",
+        "source_reads": 14,
+        "artifact_reads": 0,
+        "write_attempts": 4,
+        "rounds": [
+          [
+            1,
+            6382,
+            1823,
+            64,
+            null
+          ],
+          [
+            2,
+            8829,
+            2522,
+            30,
+            null
+          ],
+          [
+            3,
+            9828,
+            2756,
+            121,
+            null
+          ],
+          [
+            4,
+            15451,
+            4374,
+            74,
+            null
+          ],
+          [
+            5,
+            20649,
+            5860,
+            74,
+            null
+          ],
+          [
+            6,
+            25863,
+            7396,
+            74,
+            null
+          ],
+          [
+            7,
+            23591,
+            6750,
+            85,
+            null
+          ],
+          [
+            8,
+            24266,
+            6973,
+            100,
+            null
+          ],
+          [
+            9,
+            23516,
+            6810,
+            73,
+            null
+          ],
+          [
+            10,
+            25053,
+            7283,
+            73,
+            null
+          ],
+          [
+            11,
+            26316,
+            7628,
+            79,
+            null
+          ],
+          [
+            12,
+            28881,
+            8276,
+            74,
+            null
+          ],
+          [
+            13,
+            27882,
+            7900,
+            139,
+            null
+          ],
+          [
+            14,
+            30888,
+            8785,
+            74,
+            null
+          ],
+          [
+            15,
+            29586,
+            8407,
+            441,
+            null
+          ],
+          [
+            16,
+            26557,
+            7530,
+            74,
+            null
+          ],
+          [
+            17,
+            26889,
+            7642,
+            260,
+            null
+          ],
+          [
+            18,
+            27577,
+            7873,
+            78,
+            null
+          ],
+          [
+            19,
+            19978,
+            5815,
+            177,
+            null
+          ],
+          [
+            20,
+            7540,
+            2201,
+            467,
+            null
+          ]
+        ],
+        "total_encoded_request_bytes": 435522,
+        "observed_complete_lines": 1524,
+        "unique_observed_path_version_lines": 664,
+        "documented_prefix_parsers": [],
+        "settlement_reason": "Token budget has 2765 remaining. Required context is estimated at 3453 input tokens and needs 16 output tokens."
+      },
+      {
+        "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+        "binary_sha256": "9e08281a01bf006ba57c055645ba9af42041a930b7468339f1c6472cd507e06e",
+        "task_id": "53e1444f-68ca-479a-bbee-70b6976a125b",
+        "run_id": "dc50f290-de1f-40a4-a61d-0498329332db",
+        "profile": "deepseek-flash-messages-v4",
+        "outcome": "budget_exhausted",
+        "changed": [],
+        "independent_exit": null,
+        "known_tokens": 127652,
+        "token_budget_overrun": 0,
+        "model_requests": 18,
+        "valid_tool_calls": 22,
+        "settled_tool_calls": 22,
+        "verification_failed_then_repaired": false,
+        "false_completion": false,
+        "pass": false,
+        "sample": "v4-confirm",
+        "source_reads": 16,
+        "artifact_reads": 0,
+        "write_attempts": 0,
+        "rounds": [
+          [
+            1,
+            6365,
+            1826,
+            54,
+            null
+          ],
+          [
+            2,
+            8491,
+            2485,
+            119,
+            null
+          ],
+          [
+            3,
+            13953,
+            4054,
+            74,
+            null
+          ],
+          [
+            4,
+            25191,
+            7338,
+            55,
+            null
+          ],
+          [
+            5,
+            18300,
+            5337,
+            203,
+            null
+          ],
+          [
+            6,
+            31468,
+            9194,
+            74,
+            null
+          ],
+          [
+            7,
+            28004,
+            8160,
+            54,
+            null
+          ],
+          [
+            8,
+            27306,
+            7950,
+            74,
+            null
+          ],
+          [
+            9,
+            30498,
+            8892,
+            73,
+            null
+          ],
+          [
+            10,
+            28895,
+            8443,
+            74,
+            null
+          ],
+          [
+            11,
+            31525,
+            9198,
+            73,
+            null
+          ],
+          [
+            12,
+            30558,
+            8914,
+            74,
+            null
+          ],
+          [
+            13,
+            35106,
+            10222,
+            74,
+            null
+          ],
+          [
+            14,
+            32158,
+            9342,
+            74,
+            null
+          ],
+          [
+            15,
+            33913,
+            9856,
+            73,
+            null
+          ],
+          [
+            16,
+            25874,
+            7578,
+            74,
+            null
+          ],
+          [
+            17,
+            18872,
+            5558,
+            101,
+            null
+          ],
+          [
+            18,
+            6469,
+            1854,
+            54,
+            null
+          ]
+        ],
+        "total_encoded_request_bytes": 432946,
+        "observed_complete_lines": 1460,
+        "unique_observed_path_version_lines": 851,
+        "documented_prefix_parsers": [],
+        "settlement_reason": "Token budget has 2348 remaining. Required context is estimated at 3363 input tokens and needs 16 output tokens."
+      }
+    ]
+  }
+}

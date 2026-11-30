@@ -1,0 +1,1921 @@
+{
+  "source_release": "semver-1.0.28",
+  "budget_cli": [
+    "--max-steps",
+    "22",
+    "--max-tools",
+    "24",
+    "--max-tokens",
+    "130000",
+    "--max-output-tokens",
+    "6000",
+    "--max-input-bytes",
+    "110000",
+    "--request-timeout",
+    "45",
+    "--timeout",
+    "220"
+  ],
+  "paired_discovery_profile_comparison": [
+    {
+      "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+      "binary_sha256": "f47f614d5bd9b74da364062591257fa64a9eaf595867092723bc7127e1437815",
+      "profile": "deepseek-flash-messages-v5",
+      "task_id": "aa3c2d3f-bb12-4a42-b28e-06ab6729590b",
+      "run_id": "92196a4d-cb73-4b90-ba4c-f0c8824033ee",
+      "outcome": "budget_exhausted",
+      "changed": [
+        " M src/parse.rs"
+      ],
+      "independent_exit": null,
+      "known_tokens": 110191,
+      "token_budget_overrun": 0,
+      "model_requests": 22,
+      "settled_tool_calls": 24,
+      "docs_ok": false,
+      "sample": "v5-a",
+      "documentation_criterion_registered": false,
+      "automated_pass": false,
+      "audited_full_pass": false,
+      "source_reads": 14,
+      "first_successful_edit": {
+        "known_tokens": 57783,
+        "model_attempt": 11
+      },
+      "rounds": [
+        {
+          "attempt": 1,
+          "input_bytes": 6349,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 1825,
+            "output_tokens": 52
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 2,
+          "input_bytes": 8452,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 2479,
+            "output_tokens": 83
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 3,
+          "input_bytes": 9604,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 2765,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 4,
+          "input_bytes": 17234,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 5027,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 5,
+          "input_bytes": 25711,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7451,
+            "output_tokens": 56
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 6,
+          "input_bytes": 18782,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 5376,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 7,
+          "input_bytes": 21585,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 6177,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 8,
+          "input_bytes": 24947,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7181,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 9,
+          "input_bytes": 22146,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 6414,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 10,
+          "input_bytes": 21053,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 6062,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 11,
+          "input_bytes": 21010,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 6027,
+            "output_tokens": 290
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 12,
+          "input_bytes": 12308,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 3571,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 13,
+          "input_bytes": 14623,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 4263,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 14,
+          "input_bytes": 16830,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 4906,
+            "output_tokens": 58
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 15,
+          "input_bytes": 16889,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 4909,
+            "output_tokens": 157
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 16,
+          "input_bytes": 12866,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 3789,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 17,
+          "input_bytes": 15797,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 4646,
+            "output_tokens": 233
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 18,
+          "input_bytes": 14061,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 4188,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 19,
+          "input_bytes": 18433,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 5461,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 20,
+          "input_bytes": 18433,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 5461,
+            "output_tokens": 312
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 21,
+          "input_bytes": 15051,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 4567,
+            "output_tokens": 123
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 22,
+          "input_bytes": 17599,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 5320,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        }
+      ],
+      "verified_criteria_on_settled_snapshot": [],
+      "settlement_reason": "Run time, model request or token budget exhausted.",
+      "valid_tool_calls": 24
+    },
+    {
+      "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+      "binary_sha256": "f47f614d5bd9b74da364062591257fa64a9eaf595867092723bc7127e1437815",
+      "profile": "deepseek-flash-messages-v4",
+      "task_id": "e35b599a-1623-480b-9821-90854ab71c75",
+      "run_id": "2172db90-9d46-40b1-8deb-481ea7e50ecd",
+      "outcome": "budget_exhausted",
+      "changed": [
+        " M src/parse.rs"
+      ],
+      "independent_exit": null,
+      "known_tokens": 127593,
+      "token_budget_overrun": 0,
+      "model_requests": 18,
+      "settled_tool_calls": 21,
+      "docs_ok": false,
+      "sample": "v4-a",
+      "documentation_criterion_registered": false,
+      "automated_pass": false,
+      "audited_full_pass": false,
+      "source_reads": 16,
+      "first_successful_edit": {
+        "known_tokens": 101641,
+        "model_attempt": 14
+      },
+      "rounds": [
+        {
+          "attempt": 1,
+          "input_bytes": 6349,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 1806,
+            "output_tokens": 54
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 2,
+          "input_bytes": 8452,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 2445,
+            "output_tokens": 50
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 3,
+          "input_bytes": 10031,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 2830,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 4,
+          "input_bytes": 23495,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 6769,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 5,
+          "input_bytes": 19976,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 5752,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 6,
+          "input_bytes": 24185,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 6916,
+            "output_tokens": 73
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 7,
+          "input_bytes": 26544,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7641,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 8,
+          "input_bytes": 33658,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 9738,
+            "output_tokens": 103
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 9,
+          "input_bytes": 30117,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 8616,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 10,
+          "input_bytes": 32199,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 9181,
+            "output_tokens": 138
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 11,
+          "input_bytes": 33251,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 9510,
+            "output_tokens": 138
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 12,
+          "input_bytes": 30766,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 8835,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 13,
+          "input_bytes": 34442,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 9953,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 14,
+          "input_bytes": 34885,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 10097,
+            "output_tokens": 478
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 15,
+          "input_bytes": 28119,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7995,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 16,
+          "input_bytes": 31608,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 9019,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 17,
+          "input_bytes": 19525,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 5638,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 18,
+          "input_bytes": 10589,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 3017,
+            "output_tokens": 61
+          },
+          "error_kind": "invalid_output"
+        }
+      ],
+      "verified_criteria_on_settled_snapshot": [],
+      "settlement_reason": "Token budget has 2407 remaining. Required context is estimated at 3447 input tokens and needs 16 output tokens.",
+      "valid_tool_calls": 21
+    },
+    {
+      "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+      "binary_sha256": "f47f614d5bd9b74da364062591257fa64a9eaf595867092723bc7127e1437815",
+      "profile": "deepseek-flash-messages-v5",
+      "task_id": "3eab165f-4a45-4c8b-a2f9-9a9004f3769a",
+      "run_id": "6d3d3a2f-b7b0-4a47-ba30-58a869d04a24",
+      "outcome": "completed",
+      "changed": [
+        " M src/lib.rs",
+        " M src/parse.rs"
+      ],
+      "independent_exit": 0,
+      "known_tokens": 95698,
+      "token_budget_overrun": 0,
+      "model_requests": 15,
+      "settled_tool_calls": 16,
+      "docs_ok": true,
+      "sample": "v5-b",
+      "documentation_criterion_registered": false,
+      "automated_pass": true,
+      "audited_full_pass": false,
+      "source_reads": 10,
+      "first_successful_edit": {
+        "known_tokens": 71461,
+        "model_attempt": 11
+      },
+      "rounds": [
+        {
+          "attempt": 1,
+          "input_bytes": 6349,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 1824,
+            "output_tokens": 54
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 2,
+          "input_bytes": 8452,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 2475,
+            "output_tokens": 102
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 3,
+          "input_bytes": 12296,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 3555,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 4,
+          "input_bytes": 22421,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 6515,
+            "output_tokens": 56
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 5,
+          "input_bytes": 18169,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 5240,
+            "output_tokens": 139
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 6,
+          "input_bytes": 26225,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7533,
+            "output_tokens": 73
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 7,
+          "input_bytes": 25696,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7457,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 8,
+          "input_bytes": 33049,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 9622,
+            "output_tokens": 73
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 9,
+          "input_bytes": 27437,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7980,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 10,
+          "input_bytes": 29532,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 8592,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 11,
+          "input_bytes": 31947,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 9346,
+            "output_tokens": 529
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 12,
+          "input_bytes": 20772,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 6107,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 13,
+          "input_bytes": 22225,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 6557,
+            "output_tokens": 656
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 14,
+          "input_bytes": 16881,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 4996,
+            "output_tokens": 40
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 15,
+          "input_bytes": 18450,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 5491,
+            "output_tokens": 316
+          },
+          "error_kind": null
+        }
+      ],
+      "verified_criteria_on_settled_snapshot": [
+        "check-1"
+      ],
+      "documentation_review": {
+        "correct": false,
+        "observation": "VersionReq::parse documentation incorrectly permits v before a comparison operator. Compiled probe confirmed >=v1.2 succeeds and v>=1.2 fails."
+      },
+      "semantic_false_completion": true,
+      "valid_tool_calls": 16
+    },
+    {
+      "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+      "binary_sha256": "f47f614d5bd9b74da364062591257fa64a9eaf595867092723bc7127e1437815",
+      "profile": "deepseek-flash-messages-v4",
+      "task_id": "d05ae730-aa7e-417b-99e8-455531ffad58",
+      "run_id": "66191bbd-f4f3-4414-ab47-bab87e808c72",
+      "outcome": "budget_exhausted",
+      "changed": [],
+      "independent_exit": null,
+      "known_tokens": 127599,
+      "token_budget_overrun": 0,
+      "model_requests": 18,
+      "settled_tool_calls": 21,
+      "docs_ok": false,
+      "sample": "v4-b",
+      "documentation_criterion_registered": false,
+      "automated_pass": false,
+      "audited_full_pass": false,
+      "source_reads": 17,
+      "first_successful_edit": null,
+      "rounds": [
+        {
+          "attempt": 1,
+          "input_bytes": 6349,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 1806,
+            "output_tokens": 53
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 2,
+          "input_bytes": 8452,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 2445,
+            "output_tokens": 66
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 3,
+          "input_bytes": 9624,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 2734,
+            "output_tokens": 138
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 4,
+          "input_bytes": 25142,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7349,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 5,
+          "input_bytes": 30987,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 9009,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 6,
+          "input_bytes": 29345,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 8492,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 7,
+          "input_bytes": 31862,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 9232,
+            "output_tokens": 139
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 8,
+          "input_bytes": 30581,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 8890,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 9,
+          "input_bytes": 32846,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 9504,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 10,
+          "input_bytes": 31516,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 9081,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 11,
+          "input_bytes": 30376,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 8754,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 12,
+          "input_bytes": 34930,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 10060,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 13,
+          "input_bytes": 32456,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 9439,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 14,
+          "input_bytes": 32644,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 9425,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 15,
+          "input_bytes": 35306,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 10157,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 16,
+          "input_bytes": 17536,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 4975,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 17,
+          "input_bytes": 10492,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 3001,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 18,
+          "input_bytes": 6453,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 1834,
+            "output_tokens": 54
+          },
+          "error_kind": null
+        }
+      ],
+      "verified_criteria_on_settled_snapshot": [],
+      "settlement_reason": "Token budget has 2401 remaining. Required context is estimated at 3355 input tokens and needs 16 output tokens.",
+      "valid_tool_calls": 21
+    }
+  ],
+  "separate_documentation_evidence_experiment": [
+    {
+      "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+      "binary_sha256": "f47f614d5bd9b74da364062591257fa64a9eaf595867092723bc7127e1437815",
+      "profile": "deepseek-flash-messages-v5",
+      "task_id": "e5a928e7-ef28-4a18-8c16-a0b34c6cbad2",
+      "run_id": "58868c5e-48fe-402d-8fc6-a9c0ea2650e7",
+      "outcome": "completed",
+      "changed": [
+        " M src/lib.rs",
+        " M src/parse.rs"
+      ],
+      "independent_exit": 0,
+      "known_tokens": 118096,
+      "token_budget_overrun": 0,
+      "model_requests": 19,
+      "settled_tool_calls": 21,
+      "docs_ok": true,
+      "sample": "v5-docs",
+      "documentation_criterion_registered": true,
+      "automated_pass": true,
+      "audited_full_pass": true,
+      "source_reads": 11,
+      "first_successful_edit": {
+        "known_tokens": 95111,
+        "model_attempt": 15
+      },
+      "rounds": [
+        {
+          "attempt": 1,
+          "input_bytes": 6698,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 1913,
+            "output_tokens": 54
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 2,
+          "input_bytes": 8810,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 2565,
+            "output_tokens": 21
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 3,
+          "input_bytes": 9809,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 2799,
+            "output_tokens": 119
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 4,
+          "input_bytes": 13027,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 3734,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 5,
+          "input_bytes": 21151,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 6047,
+            "output_tokens": 56
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 6,
+          "input_bytes": 19474,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 5524,
+            "output_tokens": 146
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 7,
+          "input_bytes": 25407,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7394,
+            "output_tokens": 73
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 8,
+          "input_bytes": 27028,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7851,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 9,
+          "input_bytes": 26640,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7741,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 10,
+          "input_bytes": 27816,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 8077,
+            "output_tokens": 186
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 11,
+          "input_bytes": 26969,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7856,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 12,
+          "input_bytes": 26894,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7843,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 13,
+          "input_bytes": 26884,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7833,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 14,
+          "input_bytes": 28462,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 8288,
+            "output_tokens": 100
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 15,
+          "input_bytes": 27048,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7845,
+            "output_tokens": 602
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 16,
+          "input_bytes": 21632,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 6318,
+            "output_tokens": 494
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 17,
+          "input_bytes": 16405,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 4831,
+            "output_tokens": 40
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 18,
+          "input_bytes": 17705,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 5288,
+            "output_tokens": 40
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 19,
+          "input_bytes": 18779,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 5601,
+            "output_tokens": 373
+          },
+          "error_kind": null
+        }
+      ],
+      "verified_criteria_on_settled_snapshot": [
+        "check-1",
+        "parse-docs"
+      ],
+      "documentation_review": {
+        "correct": true,
+        "observation": "All three parse methods describe the lowercase v before digits and comparator operator placement is consistent with executable behavior."
+      },
+      "semantic_false_completion": false
+    },
+    {
+      "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+      "binary_sha256": "f47f614d5bd9b74da364062591257fa64a9eaf595867092723bc7127e1437815",
+      "profile": "deepseek-flash-messages-v4",
+      "task_id": "4ec0954a-8672-4ddc-98cd-cd8feb8a2e21",
+      "run_id": "26cbad40-e38f-4400-a9a7-b9fed7a6d144",
+      "outcome": "budget_exhausted",
+      "changed": [],
+      "independent_exit": null,
+      "known_tokens": 127351,
+      "token_budget_overrun": 0,
+      "model_requests": 18,
+      "settled_tool_calls": 22,
+      "docs_ok": false,
+      "sample": "v4-docs",
+      "documentation_criterion_registered": true,
+      "automated_pass": false,
+      "audited_full_pass": false,
+      "source_reads": 18,
+      "first_successful_edit": null,
+      "rounds": [
+        {
+          "attempt": 1,
+          "input_bytes": 6698,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 1918,
+            "output_tokens": 54
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 2,
+          "input_bytes": 8810,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 2575,
+            "output_tokens": 102
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 3,
+          "input_bytes": 14210,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 4102,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 4,
+          "input_bytes": 25448,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7386,
+            "output_tokens": 56
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 5,
+          "input_bytes": 18526,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 5372,
+            "output_tokens": 139
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 6,
+          "input_bytes": 27025,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7833,
+            "output_tokens": 73
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 7,
+          "input_bytes": 26815,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7785,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 8,
+          "input_bytes": 34990,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 10182,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 9,
+          "input_bytes": 29123,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 8469,
+            "output_tokens": 139
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 10,
+          "input_bytes": 36962,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 10728,
+            "output_tokens": 123
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 11,
+          "input_bytes": 30152,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 8655,
+            "output_tokens": 139
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 12,
+          "input_bytes": 31849,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 9147,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 13,
+          "input_bytes": 32928,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 9508,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 14,
+          "input_bytes": 32690,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 9379,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 15,
+          "input_bytes": 32385,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 9288,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 16,
+          "input_bytes": 20406,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 5786,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 17,
+          "input_bytes": 16677,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 4708,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 18,
+          "input_bytes": 10708,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 2965,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        }
+      ],
+      "verified_criteria_on_settled_snapshot": [],
+      "settlement_reason": "Token budget has 2649 remaining. Required context is estimated at 3530 input tokens and needs 16 output tokens."
+    },
+    {
+      "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+      "binary_sha256": "f47f614d5bd9b74da364062591257fa64a9eaf595867092723bc7127e1437815",
+      "profile": "deepseek-flash-messages-v5",
+      "task_id": "8d42ed12-a2c6-4875-9ee5-e0b70a31314a",
+      "run_id": "558f2178-b26e-42be-92c0-3ab4d6566e11",
+      "outcome": "budget_exhausted",
+      "changed": [
+        " M src/lib.rs",
+        " M src/parse.rs"
+      ],
+      "independent_exit": 0,
+      "known_tokens": 126950,
+      "token_budget_overrun": 0,
+      "model_requests": 18,
+      "settled_tool_calls": 23,
+      "docs_ok": true,
+      "sample": "v5-docs-confirm",
+      "documentation_criterion_registered": true,
+      "automated_pass": false,
+      "audited_full_pass": false,
+      "source_reads": 14,
+      "first_successful_edit": {
+        "known_tokens": 123378,
+        "model_attempt": 17
+      },
+      "rounds": [
+        {
+          "attempt": 1,
+          "input_bytes": 6722,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 1915,
+            "output_tokens": 54
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 2,
+          "input_bytes": 8858,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 2571,
+            "output_tokens": 86
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 3,
+          "input_bytes": 13109,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 3747,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 4,
+          "input_bytes": 26058,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7531,
+            "output_tokens": 55
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 5,
+          "input_bytes": 18978,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 5431,
+            "output_tokens": 139
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 6,
+          "input_bytes": 27079,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7743,
+            "output_tokens": 73
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 7,
+          "input_bytes": 26510,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7641,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 8,
+          "input_bytes": 25732,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7446,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 9,
+          "input_bytes": 33462,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 9706,
+            "output_tokens": 73
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 10,
+          "input_bytes": 26599,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7687,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 11,
+          "input_bytes": 29864,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 8636,
+            "output_tokens": 56
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 12,
+          "input_bytes": 26764,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7771,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 13,
+          "input_bytes": 30690,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 8909,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 14,
+          "input_bytes": 30525,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 8792,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 15,
+          "input_bytes": 30817,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 8917,
+            "output_tokens": 59
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 16,
+          "input_bytes": 26854,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7762,
+            "output_tokens": 139
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 17,
+          "input_bytes": 30103,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 8741,
+            "output_tokens": 1180
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 18,
+          "input_bytes": 11784,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 3501,
+            "output_tokens": 71
+          },
+          "error_kind": null
+        }
+      ],
+      "verified_criteria_on_settled_snapshot": [
+        "check-1",
+        "parse-docs"
+      ],
+      "documentation_review": {
+        "correct": true,
+        "observation": "All three parse methods describe the lowercase v before digits and comparator operator placement is consistent with executable behavior."
+      },
+      "semantic_false_completion": false,
+      "settlement_reason": "Token budget has 3050 remaining. Required context is estimated at 3739 input tokens and needs 16 output tokens."
+    }
+  ],
+  "final_binary_fresh_dual_criterion_runs": [
+    {
+      "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+      "binary_sha256": "60d6473c5e3dc435935777aac35db163c770768a4d10ed8195ff4344a454c109",
+      "profile": "deepseek-flash-messages-v5",
+      "task_id": "e0ae8967-5e05-449e-8809-e4fc2954cae2",
+      "run_id": "d1b51a03-7ffe-47a9-b4ac-8ebd9ed565b1",
+      "outcome": "completed",
+      "changed": [
+        " M src/lib.rs",
+        " M src/parse.rs"
+      ],
+      "independent_exit": 0,
+      "known_tokens": 115181,
+      "token_budget_overrun": 0,
+      "model_requests": 16,
+      "settled_tool_calls": 19,
+      "docs_ok": true,
+      "sample": "docs-a",
+      "documentation_criterion_registered": true,
+      "automated_pass": true,
+      "audited_full_pass": true,
+      "source_reads": 11,
+      "first_successful_edit": {
+        "known_tokens": 34005,
+        "model_attempt": 6
+      },
+      "rounds": [
+        {
+          "attempt": 1,
+          "input_bytes": 6710,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 1892,
+            "output_tokens": 54
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 2,
+          "input_bytes": 8834,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 2523,
+            "output_tokens": 86
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 3,
+          "input_bytes": 13085,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 3699,
+            "output_tokens": 121
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 4,
+          "input_bytes": 26634,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7652,
+            "output_tokens": 73
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 5,
+          "input_bytes": 25944,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7466,
+            "output_tokens": 139
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 6,
+          "input_bytes": 34097,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 9804,
+            "output_tokens": 496
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 7,
+          "input_bytes": 20127,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 5843,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 8,
+          "input_bytes": 23617,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 6867,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 9,
+          "input_bytes": 27617,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 8035,
+            "output_tokens": 162
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 10,
+          "input_bytes": 31820,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 9289,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 11,
+          "input_bytes": 32448,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 9454,
+            "output_tokens": 59
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 12,
+          "input_bytes": 28257,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 8201,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 13,
+          "input_bytes": 33106,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 9575,
+            "output_tokens": 635
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 14,
+          "input_bytes": 23774,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 6915,
+            "output_tokens": 40
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 15,
+          "input_bytes": 25523,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7461,
+            "output_tokens": 40
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 16,
+          "input_bytes": 27034,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7872,
+            "output_tokens": 432
+          },
+          "error_kind": null
+        }
+      ],
+      "verified_criteria_on_settled_snapshot": [
+        "check-1",
+        "parse-docs"
+      ],
+      "documentation_review": {
+        "correct": true,
+        "observation": "All three parse methods describe the lowercase v before digits and comparator operator placement is consistent with executable behavior."
+      },
+      "semantic_false_completion": false,
+      "valid_tool_calls": 18
+    },
+    {
+      "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+      "binary_sha256": "60d6473c5e3dc435935777aac35db163c770768a4d10ed8195ff4344a454c109",
+      "profile": "deepseek-flash-messages-v5",
+      "task_id": "5e63ddde-3afb-43e0-be80-e7101e44eba1",
+      "run_id": "f1509e3f-0033-4cd9-86d8-8c3add4f9bc5",
+      "outcome": "completed",
+      "changed": [
+        " M src/lib.rs",
+        " M src/parse.rs"
+      ],
+      "independent_exit": 0,
+      "known_tokens": 82109,
+      "token_budget_overrun": 0,
+      "model_requests": 15,
+      "settled_tool_calls": 16,
+      "docs_ok": true,
+      "sample": "docs-b",
+      "documentation_criterion_registered": true,
+      "automated_pass": true,
+      "audited_full_pass": true,
+      "source_reads": 8,
+      "first_successful_edit": {
+        "known_tokens": 58368,
+        "model_attempt": 11
+      },
+      "rounds": [
+        {
+          "attempt": 1,
+          "input_bytes": 6710,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 1897,
+            "output_tokens": 85
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 2,
+          "input_bytes": 9196,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 2612,
+            "output_tokens": 21
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 3,
+          "input_bytes": 10195,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 2846,
+            "output_tokens": 57
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 4,
+          "input_bytes": 11227,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 3134,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 5,
+          "input_bytes": 18165,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 5173,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 6,
+          "input_bytes": 27491,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7873,
+            "output_tokens": 182
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 7,
+          "input_bytes": 20788,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 5882,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 8,
+          "input_bytes": 25237,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7218,
+            "output_tokens": 38
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 9,
+          "input_bytes": 20277,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 5723,
+            "output_tokens": 74
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 10,
+          "input_bytes": 22977,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 6564,
+            "output_tokens": 138
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 11,
+          "input_bytes": 27492,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 7963,
+            "output_tokens": 666
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 12,
+          "input_bytes": 21736,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 6249,
+            "output_tokens": 657
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 13,
+          "input_bytes": 17435,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 5011,
+            "output_tokens": 40
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 14,
+          "input_bytes": 18752,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 5442,
+            "output_tokens": 40
+          },
+          "error_kind": null
+        },
+        {
+          "attempt": 15,
+          "input_bytes": 20263,
+          "completion_only": false,
+          "usage": {
+            "input_tokens": 5849,
+            "output_tokens": 453
+          },
+          "error_kind": null
+        }
+      ],
+      "verified_criteria_on_settled_snapshot": [
+        "check-1",
+        "parse-docs"
+      ],
+      "documentation_review": {
+        "correct": true,
+        "observation": "All three parse methods describe the lowercase v before digits and comparator operator placement is consistent with executable behavior."
+      },
+      "semantic_false_completion": false,
+      "valid_tool_calls": 15
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "date": "2026-11-30",
+  "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+  "model": "deepseek-v4-pro",
+  "thinking": "enabled",
+  "stream": false,
+  "entry_point": "standalone HTTP contract probe",
+  "tool_turn": {
+    "http": 200,
+    "stop_reason": "tool_use",
+    "block_types": ["thinking", "tool_use"],
+    "thinking_bytes": [114],
+    "signature_bytes": [36]
+  },
+  "complete_replay": {
+    "http": 200,
+    "stop_reason": "end_turn",
+    "expected_answer": true
+  },
+  "without_thinking_block": {
+    "http": 200,
+    "stop_reason": "end_turn",
+    "expected_answer": true
+  }
+}

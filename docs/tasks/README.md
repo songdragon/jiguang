@@ -1,26 +1,32 @@
 # 吉光开发任务
 
-每个任务有一个目录。点击任务 ID 查看它的背景、验收条件、过程与验证结果。
-这里维护执行状态，阶段目标见 [技术架构](../architecture.md#8-第一阶段开发计划)。
+本轮按 [生产级 Agent Loop 设计](../production-agent-loop.md) 与 [可行性评估](../agent-loop-feasibility.md) 重新编号。旧编号对应的研究、回归和 review 记录可通过 Git 历史查阅。
 
 ## 任务索引
 
 | ID | 任务 | 优先级 | 状态 | 依赖 |
 | --- | --- | --- | --- | --- |
-| [JG-0001](JG-0001-p0-1-agent-loop/README.md) | P0-1 最小 agent loop | — | 已完成 | — |
-| [JG-0002](JG-0002-preserve-concurrent-edits/README.md) | 保留文件覆盖期间的并发编辑 | 高 | 待办 | — |
-| [JG-0003](JG-0003-git-filter-trust/README.md) | 明确 Git 过滤器的执行边界 | 高 | 待办 | — |
-| [JG-0004](JG-0004-workspace-scan-cancellation/README.md) | 工作区扫描响应超时和取消 | 中 | 待办 | — |
-| [JG-0005](JG-0005-demo-artifacts/README.md) | 使命令退出后的 demo 证据可查 | 低 | 待办 | — |
-| [JG-0006](JG-0006-p0-1-model-providers/README.md) | P0-1 补齐 Fake、OpenAI 和 DeepSeek | 高 | 已完成 | JG-0001 |
-| [JG-0007](JG-0007-model-interface-and-research/README.md) | P0-1 模型接口设计与支持调研 | 高 | 已完成 | JG-0006 |
-| [JG-0008](JG-0008-replaceable-ai-client-design/README.md) | 可替换 AI 客户端架构设计 | 高 | 已完成 | JG-0007 |
+| [JG-0001](JG-0001-real-loop-baseline/README.md) | 真实模型 Agent Loop 基线 | 最高 | 已完成 | — |
+| [JG-0002](JG-0002-model-turn-contract/README.md) | 有序 Prompt 与模型协议契约 | P0 | 已完成 | JG-0001 |
+| [JG-0003](JG-0003-tool-batch-runtime/README.md) | 成组工具调用与运行预算 | P0 | 已完成 | JG-0002 |
+| [JG-0004](JG-0004-model-profiles/README.md) | 按模型配置 Prompt 与工具呈现 | P0 | 已完成 | JG-0002 |
+| [JG-0005](JG-0005-completion-evidence/README.md) | 任务版本与行为验收证据 | P0 | 已完成 | JG-0002 |
+| [JG-0006](JG-0006-durable-resume/README.md) | 写入中断与跨模型恢复 | P0 | 已完成 | JG-0003、JG-0005 |
+| [JG-0007](JG-0007-workspace-integrity/README.md) | 保留用户并发编辑 | P0 | 已完成 | — |
+| [JG-0008](JG-0008-git-tool-boundary/README.md) | 内部 Git 与命令授权边界 | P0 | 已完成 | — |
+| [JG-0009](JG-0009-cancellation/README.md) | 扫描、进程与取消边界 | P0 | 已完成 | — |
+| [JG-0010](JG-0010-messages-adapter/README.md) | 接入独立的 Anthropic Messages 协议 | P0 | 阻塞 | JG-0003、JG-0004 |
+| [JG-0011](JG-0011-production-evaluation/README.md) | 生产候选评估与可复现交付 | P0 | 阻塞 | JG-0004、JG-0006、JG-0007、JG-0008、JG-0009、JG-0010、JG-0012、JG-0013、JG-0014 |
+| [JG-0012](JG-0012-live-loop-acceptance/README.md) | P0-1 真实 Agent Loop 端到端验收 | 最高 | 阻塞 | JG-0003、JG-0005、JG-0006 |
+| [JG-0013](JG-0013-context-token-budget/README.md) | 真实任务的上下文回放与 token 预算 | P0 | 已完成 | JG-0003、JG-0004 |
+| [JG-0014](JG-0014-cross-project-live-evaluation/README.md) | 第二个公开 Rust 项目的真实循环验收 | P0 | 已完成 | JG-0012、JG-0013 |
+| [JG-0015](JG-0015-anthropic-prefix-replay/README.md) | Claude 请求前缀兼容 | P1 | 阻塞 | JG-0010、JG-0013 |
+
+JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 
 ## 更新方式
 
 从 [模板目录](_template/README.md) 创建 `JG-NNNN-<slug>/`，使用下一个可用编号并在上表登记。
-编号和目录路径随任务保留，优先级和依赖按工作需要更新。状态使用「待办」「进行中」「阻塞」「已完成」。
-阻塞原因和关键取舍记录在任务首页。
-
-已完成任务保留原始目标和验收记录。后续工作有独立目标时创建新任务，并从原任务链接过去。
-可运行的 agent 评估用例见 [评估目录](../../evals/README.md)。
+依赖指验收所需的上游工作。可独立开展的用例准备与源码研究可提前进行。
+状态使用「待办」「进行中」「阻塞」「已完成」。验证结果与关键决定记录在任务首页。
+可运行的回归见 [评估目录](../../evals/README.md)。

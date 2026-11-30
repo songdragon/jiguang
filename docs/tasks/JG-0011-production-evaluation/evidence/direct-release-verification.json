@@ -1,0 +1,779 @@
+{
+  "date": "2026-11-30",
+  "source_head": "7aa7b6186d1348a3709f7ea16d37903ec14a379d",
+  "source_snapshot": "working_tree",
+  "source_files": {
+    "Cargo.lock": "5e53c4214380ca495f508906d5aac5265d1beb743bb02a7f1936345107c71e4d",
+    "Cargo.toml": "378e1675fb3ee8087fad5ab8c878886f934dc35295d1d0a6700d04bd7faf731e",
+    "crates/jiguang-cli/Cargo.toml": "915f816cf4a63531eca3cfcbd33a6195a377a8cbbdea04f7eda02472a3ab877a",
+    "crates/jiguang-cli/src/commands.rs": "d35269cb3c105ac9a8521b697dc38fdc296b9a33e5ed6044021e8986a00a2a9b",
+    "crates/jiguang-cli/src/main.rs": "eb02b62ba2f1e0bc63a156644d0232c4bc8598f311ee2d39bddcae7889e70faa",
+    "crates/jiguang-cli/src/render.rs": "951d133f7c009c0774416fba61e83b0d41093522ce5b57d0981e8daa1c1281d7",
+    "crates/jiguang-cli/tests/completion_contract.rs": "91d710b2843539169ea1f47d7cd36d8e385c78053bf241183e0626a705e87f81",
+    "crates/jiguang-cli/tests/responses_demo.rs": "1b49ad0ee931e49edcb1d8040a9315c719f439a7ac332921883944e329a8c19a",
+    "crates/jiguang-cli/tests/smoke.rs": "e8517e21ca7fbc41ebd91b9c9cf729c0d02bf843903862e767f41d5fc74885f4",
+    "crates/jiguang-core/Cargo.toml": "c3cdb049fa2d69215723e714c16c4b96bbaf91d8859678190e908debd191bfec",
+    "crates/jiguang-core/src/completion.rs": "8227d5564835841235f4976d92791a15863ff49793ef46493ffe1b672e790007",
+    "crates/jiguang-core/src/context.rs": "4c1944430e470ea0288eddf82425f5c5b35ffd1d42dcae96cd09a36c0119e1c4",
+    "crates/jiguang-core/src/context/source_view.rs": "328cbc3e80a22e54ddedb5989b969b782357cece02b38589ece56de998629470",
+    "crates/jiguang-core/src/event.rs": "eaad9685d8d36faa713f57dd9e033ca820e55908bf5803b130d0da121825fe9f",
+    "crates/jiguang-core/src/lib.rs": "6b41c5a2e656755d4fc3027c46fa19f772e2bbfb6b7c4744e6289368723a36e4",
+    "crates/jiguang-core/src/model.rs": "b33c4b514d5ccb911b49c06a7be5841d655c0914890f1ce854a80f0dd1e1fe07",
+    "crates/jiguang-core/src/ports.rs": "9e7808555c663fbc127c2d8f841bf40373ee153910f163f4ad06b464e5b51c4e",
+    "crates/jiguang-core/src/profile.rs": "630cd1af86d4c6b030a0e8d8dcaeb496fd6a765e7732c7ee6e7fb0ec51aa8f4f",
+    "crates/jiguang-core/src/run.rs": "9a5b00dcea2046405e4f90d3bfe5d1cae5bad0db0d3caf74f7d7322b780f5788",
+    "crates/jiguang-core/src/task.rs": "a69693f0e5383bdf652bbd86050c13a9f70fb73e39615afa05ac247c90360296",
+    "crates/jiguang-core/src/tool_specs.rs": "e58f7f23f8a9b698680cd31cc7e9736fec43c36d87c1544164088159c6c5e5bd",
+    "crates/jiguang-core/tests/completion_flow.rs": "27132f4d35bc887cb163cb06e7de8d480abed6d86c3234ea54d1fcf4d63436b5",
+    "crates/jiguang-gui/README.md": "7a6440c4fbe63c7e58876ebe8c4feaec5de05f7b632c26d9426fc899d3464e78",
+    "crates/jiguang-platform/Cargo.toml": "c952901c99ab197ad920a796d77c403d18d4e15bb3ba3c2667c3e76df794b914",
+    "crates/jiguang-platform/migrations/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "crates/jiguang-platform/migrations/001_events.sql": "29301407051a8180ef99ed09134d19c72fb658d4c855a3dc429fe0cb0b0f692a",
+    "crates/jiguang-platform/src/lib.rs": "6c3fcb21200f072f6759ee4006e6167faa0ca17b47deeeb018e842f5e183dcc3",
+    "crates/jiguang-platform/src/providers.rs": "be5ede35cb2bc3284394a61e2f5996bd513e8313105763b2f43c6a974090ca9c",
+    "crates/jiguang-platform/src/providers/fake.rs": "4f68dc633658016b24f2d3f6f663230b1f8124c3e5b0a9530f831117bad6c43f",
+    "crates/jiguang-platform/src/providers/messages.rs": "07123a461d86c3cb6a36fbd9900f8490798ae7e458834459130a5fa534845cdb",
+    "crates/jiguang-platform/src/providers/protocol.rs": "e77fbc61df6511aa359c5eaa3ce95f3276f44d1822a23c9404a7a673fd35f16a",
+    "crates/jiguang-platform/src/providers/responses.rs": "7068e4f5b2518605fdcc1db4c4206d905c787fdaae858f272b2a3034a3b722fd",
+    "crates/jiguang-platform/src/storage.rs": "10f1561dc62a2fa4ace8436efa681ac909c120d27aeca75299279dd0cb2eacfb",
+    "crates/jiguang-platform/src/storage/artifacts.rs": "a9f6dbc691d821cd61e7ae43c17ddb2be81178704dca72bc6fe918088f9b04c5",
+    "crates/jiguang-platform/src/storage/replay.rs": "8da0b1fa5bc61099eaffe75a9eec7d2aa6dd4a634935c339246d1e424edcc940",
+    "crates/jiguang-platform/src/storage/sqlite.rs": "a7ac9d75390a58732a433dff0429fd3e7ec41955b268e76ef5541b4433dd705e",
+    "crates/jiguang-platform/src/tools.rs": "ee5402665babbb749557229c3fed738e9fb225fa7cf92f4335c981c159aa32d8",
+    "crates/jiguang-platform/src/tools/command.rs": "0c16e9170ca38c6830c58108fb68823ef43f4572e3bc749e8c53f4f680ad4766",
+    "crates/jiguang-platform/src/tools/files.rs": "2b1df55da6e76a4d68a920472298113973224c585626f509ba739c29caadfdd0",
+    "crates/jiguang-platform/src/workspace.rs": "8a714b02d5493a11d07a4f4fd4c71e6366a937077122bfdbda155c95745937e7",
+    "crates/jiguang-platform/src/workspace/report.rs": "298433db3dab588f674e16341748e763bd03f2ddd6a4a25b145cc720641007a7",
+    "crates/jiguang-platform/tests/fixtures/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "cargo_lock_sha256": "5e53c4214380ca495f508906d5aac5265d1beb743bb02a7f1936345107c71e4d",
+  "verified_registry_archives": {
+    "ahash-0.8.12.crate": "5a15f179cd60c4584b8a8c596927aadc462e27f2ca70c04e0071964a73ba7a75",
+    "anstream-1.0.0.crate": "824a212faf96e9acacdbd09febd34438f8f711fb84e09a8916013cd7815ca28d",
+    "anstyle-1.0.14.crate": "940b3a0ca603d1eade50a4846a2afffd5ef57a9feac2c0e2ec2e14f9ead76000",
+    "anstyle-parse-1.0.0.crate": "52ce7f38b242319f7cabaa6813055467063ecdc9d355bbb4ce0c68908cd8130e",
+    "anstyle-query-1.1.5.crate": "40c48f72fd53cd289104fc64099abca73db4166ad86ea0b4341abe65af83dadc",
+    "anstyle-wincon-3.0.11.crate": "291e6a250ff86cd4a820112fb8898808a366d8f9f58ce16d1f538353ad55747d",
+    "atomic-waker-1.1.2.crate": "1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0",
+    "aws-lc-rs-1.18.2.crate": "faac5829c2b74c28f830747e7818ccfb684261b5f48a1118b1e2a13d36dfab13",
+    "aws-lc-sys-0.46.0.crate": "f1622d8446a2d4b2ce0c7eefc73dd43a99779028d5ee5c2dd8073a658ba8a2bc",
+    "base64-0.23.1.crate": "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5",
+    "bitflags-2.13.2.crate": "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06",
+    "block-buffer-0.10.4.crate": "3078c7629b62d3f0439517fa394996acacc5cbc91c5a20d8c658e77abd503a71",
+    "bumpalo-3.20.3.crate": "72f5acc6cb2ba439de613abc23857ec3d78374d8ed5ac84e9d11336e87da8649",
+    "bytes-1.12.1.crate": "fc652a48c352aef3ea3aed32080501cf3ef6ed5da78602a020c991775b0aff04",
+    "cc-1.2.67.crate": "e17dd265a7d0f31ef544e1b20e03add05d3b45b491b633b10d67145d2acc1a38",
+    "cfg-if-1.0.5.crate": "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600",
+    "cfg_aliases-0.2.2.crate": "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527",
+    "chacha20-0.10.2.crate": "65c35e4b699c7e15ccbe7ee35c005e4fc0a278d22238a2857e6ce2dadeda1b06",
+    "clap-4.6.7.crate": "aa8876b300ab35ba921adea3dfd70157a46249b33f95c9084ae5709785478946",
+    "clap_builder-4.6.7.crate": "ec0797fb7aeb1406c84efac526901f7ec3ead2124f946b494e72879d4b54704d",
+    "clap_derive-4.6.7.crate": "f9c751b79415d4e559e3d1fcf128e09e720eb673a06d26cf6f392d37d75b66e0",
+    "clap_lex-1.1.1.crate": "1c133bc6a41be0d194c306b5506d15e6feeea7b1d6604bd3f8310dfb2ca96486",
+    "cmake-0.1.58.crate": "c0f78a02292a74a88ac736019ab962ece0bc380e3f977bf72e376c5d78ff0678",
+    "colorchoice-1.0.5.crate": "1d07550c9036bf2ae0c684c4297d503f838287c83c53686d05370d0e139ae570",
+    "combine-4.6.9.crate": "4356eba6976435498d05a311ee9fc486da3bc81c200d3f0d7dd9703b41913f92",
+    "core-foundation-0.10.1.crate": "b2a6cd9ae233e7f62ba4e9353e81a88df7fc8a5987b8d445b4d90c879bd156f6",
+    "core-foundation-sys-0.8.7.crate": "773648b94d0e5d620f64f280777445740e61fe701025087ec8b57f45c791888b",
+    "cpufeatures-0.2.17.crate": "59ed5838eebb26a2bb2e58f6d5b5316989ae9d08bab10e0e6d103e656d1b0280",
+    "cpufeatures-0.3.1.crate": "5ca28b0ae3115b884660db4118d803791fd6756b6e88f39c0f3f7859060d7566",
+    "crypto-common-0.1.7.crate": "78c8292055d1c1df0cce5d180393dc8cce0abec0a7102adb6c7b1eef6016d60a",
+    "digest-0.10.7.crate": "9ed9a281f7bc9b7576e61468ba615a66a5c8cfdff42420a70aa82701a3b1e292",
+    "displaydoc-0.2.7.crate": "c6232dd377dcc64799954cbd3a9bb882e9cdc1308ccd87b1c098f1fb2eaf82a8",
+    "dunce-1.0.5.crate": "92773504d58c093f6de2459af4af33faa518c13451eb8f2b5698ed3d36e7c813",
+    "errno-0.3.14.crate": "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb",
+    "fallible-iterator-0.3.0.crate": "2acce4a10f12dc2fb14a218589d4f1f62ef011b2d0cc4b3cb1bba8e94da14649",
+    "fallible-streaming-iterator-0.1.9.crate": "7360491ce676a36bf9bb3c56c1aa791658183a54d2744120f27285738d90465a",
+    "fastrand-2.5.0.crate": "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223",
+    "find-msvc-tools-0.1.15.crate": "1c66915cc5391097de7a2b0b972e8505aa33c0df401fd3a6811dbdb32881ba48",
+    "form_urlencoded-1.2.2.crate": "cb4cb245038516f5f85277875cdaa4f7d2c9a0fa0468de06ed190163b1581fcf",
+    "fs_extra-1.3.0.crate": "42703706b716c37f96a77aea830392ad231f44c9e9a67872fa5548707e11b11c",
+    "futures-channel-0.3.34.crate": "b1f9e3d69d39e4862ffed03ed071a76f9a13ba1d9109d355b0f0aa6b15e393c4",
+    "futures-core-0.3.34.crate": "92d699e522242e69e3003b94ecc1f960f3a5e015aa7c5d7486e65ad01dd94f5e",
+    "futures-io-0.3.34.crate": "53c0fa8157de1303bfffdaa1cc2a673bfffb60102f76b0ef4441659124373fed",
+    "futures-macro-0.3.34.crate": "9fb9654ba8355388abeb8dcb4fc62f511300867002afc858860463bdd9fe0c44",
+    "futures-sink-0.3.34.crate": "1944426bf7d03f1d14f708785e4b33efd750b36d48a157b836b3efc15ede8e1d",
+    "futures-task-0.3.34.crate": "cd417de3d1d015fc3bfd2b1ea46dfc7bab72ef86f1cc7cc9c78e728b34a6d1fd",
+    "futures-util-0.3.34.crate": "0d50a92467f8ba5dd6e3ee5d4bd04d73ab2e4e1c44474a0674821dfce14b79bc",
+    "generic-array-0.14.7.crate": "85649ca51fd72272d7821adaf274ad91c288277713d9c18820d8499a7ff69e9a",
+    "getrandom-0.2.17.crate": "ff2abc00be7fca6ebc474524697ae276ad847ad0a6b3faa4bcb027e9a4614ad0",
+    "getrandom-0.4.3.crate": "300e883d756b2e4ec94e02791f39b04b522276138852cfc41d9fb7e904106099",
+    "hashbrown-0.14.5.crate": "e5274423e17b7c9fc20b6e7e208532f9b19825d82dfd615708b70edd83df41f1",
+    "hashlink-0.9.1.crate": "6ba4ff7128dee98c7dc9794b6a411377e1404dba1c97deb8d1a55297bd25d8af",
+    "heck-0.5.0.crate": "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea",
+    "http-1.5.0.crate": "918d3568bebf352712bc2ef3d46a8bcf1a75b373be6539de198e9105cbbf9ce0",
+    "http-body-1.1.0.crate": "ca2a8f2913ee65f60facd6a5905613afaa448497a0230cc41ce022d93290bc2c",
+    "http-body-util-0.1.5.crate": "23169fe34a5fbcdd3f3862e78fb9b6fccd5f02a6dc6f732547005d45631ce71c",
+    "httparse-1.10.1.crate": "6dbf3de79e51f3d586ab4cb9d5c3e2c14aa28ed23d180cf89b4df0454a69cc87",
+    "hyper-1.12.0.crate": "2c3e324da4c95177d6291d4c8730197c0d1822f8a9766814a4a44fa5ab797c9c",
+    "hyper-rustls-0.27.10.crate": "dfa8e654703247911e29c23fbeaa261834bd9bb74efba2f9acddc37bfb127f53",
+    "hyper-util-0.1.21.crate": "ddc03d96684f9226b8a787cdb71488417b53ab5ea8fdb1dac946cb9431cc8bff",
+    "icu_collections-2.4.0.crate": "fe090a42a0d3140fed8c63263ed1fecc02422cb2f4bfe55cd8de2de1b8e105dd",
+    "icu_locale_core-2.4.0.crate": "25d29b57c17c6528d0dc4c2141cfa2d08200465acb537a3909c8b9b8a4a984c0",
+    "icu_normalizer-2.4.0.crate": "404a3b8c486f205c87fe7f23ab6894d84a4ad76d6e4671ae1981ba7def87c599",
+    "icu_normalizer_data-2.4.0.crate": "20f0088bfb7441f7a37fa0c9e20cb1e9cba1cac6b9ce8cd2a6dc44294f8e8cbc",
+    "icu_properties-2.4.0.crate": "2ea83d991c56158f7cf898bf86436c1dfe7c07ee82fe88951f2695c9f37a379f",
+    "icu_properties_data-2.4.0.crate": "b98f29af82d02b163fe50161388350e743bb3107cc8e8c2f7314cb505faddfcf",
+    "icu_provider-2.4.0.crate": "413099315636c588ee8f011190b329b971a09a8fae9d157e01dcae8379468514",
+    "idna-1.1.0.crate": "3b0875f23caa03898994f6ddc501886a45c7d3d62d04d2d90788d47be1b1e4de",
+    "idna_adapter-1.2.2.crate": "cb68373c0d6620ef8105e855e7745e18b0d00d3bdb07fb532e434244cdb9a714",
+    "ipnet-2.12.3.crate": "007d6e6b91097094791302ccc6cd0588e0700ddac5c6829035bcd71eff4dc433",
+    "is_terminal_polyfill-1.70.2.crate": "a6cb138bb79a146c1bd460005623e142ef0181e3d0219cb493e02f7d08a35695",
+    "itoa-1.0.18.crate": "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682",
+    "jni-0.22.4.crate": "5efd9a482cf3a427f00d6b35f14332adc7902ce91efb778580e180ff90fa3498",
+    "jni-macros-0.22.4.crate": "a00109accc170f0bdb141fed3e393c565b6f5e072365c3bd58f5b062591560a3",
+    "jni-sys-0.4.1.crate": "c6377a88cb3910bee9b0fa88d4f42e1d2da8e79915598f65fb0c7ee14c878af2",
+    "jni-sys-macros-0.4.1.crate": "38c0b942f458fe50cdac086d2f946512305e5631e720728f2a61aabcd47a6264",
+    "jobserver-0.1.35.crate": "1c00acbd29eabad4a2392fa0e921c874934dbbf4194312ad20f04a0ed67a3cb3",
+    "js-sys-0.3.99.crate": "142bc4740e452c1e57ade0cbc129f139c9093e354346f0872ef985f4f5cf5f11",
+    "libc-0.2.189.crate": "3eaf3ede3fee6db1a4c2ee091bf8a8b4dccdc6d17f656fb07896ee72867612f2",
+    "libsqlite3-sys-0.30.1.crate": "2e99fb7a497b1e3339bc746195567ed8d3e24945ecd636e3619d20b9de9e9149",
+    "linux-raw-sys-0.12.1.crate": "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53",
+    "litemap-0.8.3.crate": "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae",
+    "log-0.4.34.crate": "f9f8bd3e56ce4dfc153cf470fffbfa98c7620958b312ca5c3a4b8d5181fd13c6",
+    "lru-slab-0.1.3.crate": "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f",
+    "memchr-2.8.3.crate": "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98",
+    "mio-1.2.4.crate": "1788edb87fdc09c7e26304471e2f5be8cdefb1b6930d6e3985fc02ff53bf86ee",
+    "once_cell-1.21.4.crate": "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50",
+    "once_cell_polyfill-1.70.2.crate": "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe",
+    "openssl-probe-0.2.2.crate": "7e036b411754132fd6b74e94b74e9a13c5cf606fa93d1885c35860d3060820b1",
+    "percent-encoding-2.3.2.crate": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+    "pin-project-lite-0.2.17.crate": "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd",
+    "pkg-config-0.3.34.crate": "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548",
+    "potential_utf-0.1.6.crate": "d83eb9bc6d8e5cf568e7a1101d60ee05e81ed50ea106026f3d18deeb046d7661",
+    "proc-macro2-1.0.107.crate": "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9",
+    "quinn-0.11.12.crate": "4051e23e9185c255a7e33ef59cdbca87a22d359052eecd22fc6b901fb37d9d11",
+    "quinn-proto-0.11.19.crate": "0e750cca55fe4f0439a15d0bb529da9651e79993e8e72c61a899a36d462befbe",
+    "quinn-udp-0.5.16.crate": "af66907df18639dcf4db56ca65490cabc4b27a97dbadd96f2926cca73298f016",
+    "quote-1.0.47.crate": "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001",
+    "r-efi-6.0.0.crate": "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf",
+    "rand-0.10.3.crate": "65c9fb96cbc91e3478eaae79a69fcd3f1ae4ad052e471fe6732fff548984b4af",
+    "rand_core-0.10.1.crate": "63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69",
+    "rand_pcg-0.10.2.crate": "caa0f4137e1c0a72f4c651489402276c8e8e1cf081f3b0ba156d2cbeef09e86a",
+    "reqwest-0.13.5.crate": "16a1cfa75cc186dd73d5818e510e042e40927bccc9c236b061cea97e1eb08029",
+    "ring-0.17.14.crate": "a4689e6c2294d81e88dc6261c768b63bc4fcdb852be6d1352498b114f61383b7",
+    "rusqlite-0.32.1.crate": "7753b721174eb8ff87a9a0e799e2d7bc3749323e773db92e0984debb00019d6e",
+    "rustc-hash-2.1.3.crate": "6b1e7f9a428571be2dc5bc0505c13fb6bf936822b894ec87abf8a08a4e51742d",
+    "rustc_version-0.4.1.crate": "cfcb3a22ef46e85b45de6ee7e79d063319ebb6594faafcf1c225ea92ab6e9b92",
+    "rustix-1.1.5.crate": "891efababe418670775f199f0d233d84843c227a0949a883ce15b37c78d6629d",
+    "rustls-0.23.46.crate": "48e13bd8c0e9365c43cfa5c9e8f9ad49d3c8444926c9aac819e0e4dc503c8fdf",
+    "rustls-native-certs-0.8.5.crate": "4a073f5dc7469f984c52ad2752b63b0807745133b6de880b7b64c1ac4c48aec4",
+    "rustls-pki-types-1.15.1.crate": "2f4925028c7eb5d1fcdaf196971378ed9d2c1c4efc7dc5d011256f76c99c0a96",
+    "rustls-platform-verifier-0.7.1.crate": "1167586491e2b18b8bfbb293e8180ec17c201c4f076d7cb3070ca964e7598f98",
+    "rustls-platform-verifier-android-0.2.0.crate": "eec689c0bc40ff2458a5977b6619cb718087084a18e02a131c599b62d05e1a5f",
+    "rustls-webpki-0.103.16.crate": "4443b1b6d39d7c663139942cc4558262562d2c84123bb6282ef177009ca8b281",
+    "rustversion-1.0.23.crate": "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f",
+    "same-file-1.0.6.crate": "93fc1dc3aaa9bfed95e02e6eadabb4baf7e3078b0bd1b4d7b6b0b68378900502",
+    "schannel-0.1.30.crate": "9cb23c424d8ee841bb4d813677ca237e2a610067d594fec130f87d6093495ab5",
+    "security-framework-3.7.0.crate": "b7f4bc775c73d9a02cde8bf7b2ec4c9d12743edf609006c7facc23998404cd1d",
+    "security-framework-sys-2.17.0.crate": "6ce2691df843ecc5d231c0b14ece2acc3efb62c0a398c7e1d875f3983ce020e3",
+    "semver-1.0.28.crate": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+    "serde-1.0.229.crate": "4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba",
+    "serde_core-1.0.229.crate": "67dca2c9c51e58a4791a4b1ed58308b39c64224d349a935ab5039aa360942a48",
+    "serde_derive-1.0.229.crate": "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348",
+    "serde_json-1.0.154.crate": "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6",
+    "sha2-0.10.9.crate": "a7507d819769d01a365ab707794a4084392c824f54a7a6a7862f8c3d0892b283",
+    "shlex-2.0.1.crate": "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba",
+    "signal-hook-registry-1.4.8.crate": "c4db69cba1110affc0e9f7bcd48bbf87b3f4fc7c61fc9155afd4c469eb3d6c1b",
+    "simd_cesu8-1.2.0.crate": "11031e251abf8611c80f460e19dbdeb54a66db918e49c65a7065b46ac7aec520",
+    "simdutf8-0.1.5.crate": "e3a9fe34e3e7a50316060351f37187a3f546bce95496156754b601a5fa71b76e",
+    "slab-0.4.12.crate": "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5",
+    "smallvec-1.16.3.crate": "5b3dc8af474f516a851ff4bd12db780f948b9250ad37211e4eec0bccea54e01b",
+    "socket2-0.6.5.crate": "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4",
+    "stable_deref_trait-1.2.1.crate": "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596",
+    "strsim-0.11.1.crate": "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f",
+    "subtle-2.6.1.crate": "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292",
+    "syn-2.0.119.crate": "872831b642d1a07999a962a351ed35b955ea2cfc8f3862091e2a240a84f17297",
+    "syn-3.0.10.crate": "4ae9ccbea3a7b0b09443036490c8f34a8b1b760fd345e5c0dae0aac718faea79",
+    "sync_wrapper-1.0.2.crate": "0bf256ce5efdfa370213c1dabab5935a12e49f2c58d15e9eac2870d3b4f27263",
+    "synstructure-0.14.0.crate": "901704edd0dfe137f1987838ee4f259e4e063c31371bdb423f7ae38ec6f77f02",
+    "tempfile-3.27.0.crate": "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd",
+    "thiserror-2.0.21.crate": "09e52cb86a36cede5cb101bf8908837b3e4c6e5e59fe7fd85c23fb56200d189e",
+    "thiserror-impl-2.0.21.crate": "fe5197923287db20a58125f0bc85c062f7f2c892de97b18c356f9efb14b28524",
+    "tinystr-0.8.5.crate": "abc840c238154d58f9e86b2792261edfde565a17696e1cda1a449de27979801a",
+    "tinyvec-1.13.3.crate": "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee",
+    "tokio-1.54.1.crate": "b52fd3255258d26fac7264ab5a76b53c13367136dc011d3d6ad4f8ed070396a3",
+    "tokio-macros-2.7.2.crate": "78773a2a397f451582ce068015985c33193cf6dea8b74d2a639fe457b2f07b0e",
+    "tokio-rustls-0.26.6.crate": "c9cc2678c2cdd569ef8215e2afd7954ada2ae20b4fdd2c5fe6139a3b02d105db",
+    "tokio-util-0.7.20.crate": "e464cf451ba96ebfc6f9b6542f17ee8b8956e33f1e40d9690624e59d7a7f8a4b",
+    "tower-0.5.3.crate": "ebe5ef63511595f1344e2d5cfa636d973292adc0eec1f0ad45fae9f0851ab1d4",
+    "tower-http-0.6.11.crate": "4cfcf7e2740e6fc6d4d688b4ef00650406bb94adf4731e43c096c3a19fe40840",
+    "tower-layer-0.3.3.crate": "121c2a6cda46980bb0fcd1647ffaf6cd3fc79a013de288782836f6df9c48780e",
+    "tower-service-0.3.3.crate": "8df9b6e13f2d32c91b9bd719c00d1958837bc7dec474d94952798cc8e69eeec3",
+    "tracing-0.1.44.crate": "63e71662fa4b2a2c3a26f570f037eb95bb1f85397f3cd8076caed2f026a6d100",
+    "tracing-core-0.1.36.crate": "db97caf9d906fbde555dd62fa95ddba9eecfd14cb388e4f491a66d74cd5fb79a",
+    "try-lock-0.2.5.crate": "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b",
+    "typenum-1.20.1.crate": "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20",
+    "unicode-ident-1.0.27.crate": "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563",
+    "untrusted-0.9.0.crate": "8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1",
+    "url-2.5.8.crate": "ff67a8a4397373c3ef660812acab3268222035010ab8680ec4215f38ba3d0eed",
+    "utf8_iter-1.0.4.crate": "b6c140620e7ffbb22c2dee59cafe6084a59b5ffc27a8859a5f0d494b5d52b6be",
+    "utf8parse-0.2.2.crate": "06abde3611657adf66d383f00b093d7faecc7fa57071cce2578660c9f1010821",
+    "uuid-1.28.0.crate": "7cc1186384beb7dd8eedea376413fd654937285ea6c9cfbb928dc3043ea4b606",
+    "vcpkg-0.2.15.crate": "accd4ea62f7bb7a82fe23066fb0957d48ef677f6eeb8215f372f52e48bb32426",
+    "version_check-0.9.5.crate": "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a",
+    "walkdir-2.5.0.crate": "29790946404f91d9c5d06f9874efddea1dc06c5efe94541a7d6863108e3a5e4b",
+    "want-0.3.2.crate": "ec4cdd0dd910afe868b7ef477227d8d538b46b3075031afee8a9f2acb0a2ed0b",
+    "wasi-0.11.1+wasi-snapshot-preview1.crate": "ccf3ec651a847eb01de73ccad15eb7d99f80485de043efb2f370cd654f4ea44b",
+    "wasm-bindgen-0.2.122.crate": "3ed04576f974d2b2fba0f38c51dbc5518011e38c36bf1143164be765528fd409",
+    "wasm-bindgen-futures-0.4.72.crate": "9473dbd2991ae90b6291c3c32c30c6187ac49aa32f9905d1cce280ec1e110b0f",
+    "wasm-bindgen-macro-0.2.122.crate": "916151b09da36bd82f6615cbf3a419e2f0ba23a03c6160e8e92eb6bd4aa1dec6",
+    "wasm-bindgen-macro-support-0.2.122.crate": "299047362ccbfce148b67ab7e73349f77748e00c8296f9542adfad2ad82c5c5e",
+    "wasm-bindgen-shared-0.2.122.crate": "9a929b2c61f11ba3e9bc35b50c1f25cb38e0e892c0c231ae2b8cf78d5dad4437",
+    "wasm-streams-0.5.0.crate": "9d1ec4f6517c9e11ae630e200b2b65d193279042e28edd4a2cda233e46670bbb",
+    "web-sys-0.3.99.crate": "6d621441cfc37b84979402712047321980c178f299193a3589d05b99e8763436",
+    "web-time-1.1.0.crate": "5a6580f308b1fad9207618087a65c04e7a10bc77e02c8e84e9b00dd4b12fa0bb",
+    "webpki-root-certs-1.0.12.crate": "293198dcebfb821155b5092ab94b5a82ff180eddd7241df3bd6e66a4ffd1a585",
+    "winapi-util-0.1.11.crate": "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22",
+    "windows-link-0.2.1.crate": "f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5",
+    "windows-sys-0.52.0.crate": "282be5f36a8ce781fad8c8ae18fa3f9beff57ec1b52cb3de0789201425d9a33d",
+    "windows-sys-0.61.2.crate": "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc",
+    "windows-targets-0.52.6.crate": "9b724f72796e036ab90c1021d4780d4d3d648aca59e491e6b98e725b84e99973",
+    "windows_aarch64_gnullvm-0.52.6.crate": "32a4622180e7a0ec044bb555404c800bc9fd9ec262ec147edd5989ccd0c02cd3",
+    "windows_aarch64_msvc-0.52.6.crate": "09ec2a7bb152e2252b53fa7803150007879548bc709c039df7627cabbd05d469",
+    "windows_i686_gnu-0.52.6.crate": "8e9b5ad5ab802e97eb8e295ac6720e509ee4c243f69d781394014ebfe8bbfa0b",
+    "windows_i686_gnullvm-0.52.6.crate": "0eee52d38c090b3caa76c563b86c3a4bd71ef1a819287c19d586d7334ae8ed66",
+    "windows_i686_msvc-0.52.6.crate": "240948bc05c5e7c6dabba28bf89d89ffce3e303022809e73deaefe4f6ec56c66",
+    "windows_x86_64_gnu-0.52.6.crate": "147a5c80aabfbf0c7d901cb5895d1de30ef2907eb21fbbab29ca94c5b08b1a78",
+    "windows_x86_64_gnullvm-0.52.6.crate": "24d5b23dc417412679681396f2b49f3de8c1473deb516bd34410872eff51ed0d",
+    "windows_x86_64_msvc-0.52.6.crate": "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec",
+    "writeable-0.6.4.crate": "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc",
+    "yoke-0.8.4.crate": "417ef3fcf6c300b7dbd25c85531a746931c02ad536f3cf4786ed1e88223340b3",
+    "yoke-derive-0.8.4.crate": "ec8ebde2db3681e8c9980cc27822030e68752690ddfa9473e739aeb4dbde6d71",
+    "zerocopy-0.8.63.crate": "e5fe1f8f1b06191a00962174c61aa5005e0bb391a6d80d07e24d115c01a92ed8",
+    "zerocopy-derive-0.8.63.crate": "863ad3ac83293fb4d740aedbfdc9240dd8d1a50c1099acd76ce80ce7c7230c7f",
+    "zerofrom-0.1.8.crate": "0ec05a11813ea801ff6d75110ad09cd0824ddba17dfe17128ea0d5f68e6c5272",
+    "zerofrom-derive-0.1.8.crate": "f75b4683f6c7f45248d4d64056a24298c6281e0993356d7d1b4a1a962ef10d4a",
+    "zeroize-1.9.1.crate": "e13084392c5e4bc371903e2935a5eaeed24905a7511356b883835e18a78f6879",
+    "zerotrie-0.2.5.crate": "4ea269c3bd32f0a32c321907a2ae912ba6f4649bb0fc764a15627e99a7095a3f",
+    "zerovec-0.11.9.crate": "f58a2799cfe9a1670c7ea8edbd52ef8edb93cb37a7f83bf31ba9e35d9dae6a40",
+    "zerovec-derive-0.11.7.crate": "c3743ddbf47738d929cd1ae2e199d40d0162979dfe31aef8ae646d2bf00bf97a",
+    "zmij-1.0.23.crate": "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
+  },
+  "cargo": "cargo 1.89.0 (c24e10642 2025-06-23)",
+  "rustc": "rustc 1.89.0 (29483883e 2025-08-04)\nbinary: rustc\ncommit-hash: 29483883eed69d5fb4db01964cdf2af4d86e9cb2\ncommit-date: 2025-08-04\nhost: aarch64-apple-darwin\nrelease: 1.89.0\nLLVM version: 20.1.7",
+  "build_options": [
+    "-p",
+    "jiguang-cli",
+    "--release",
+    "--locked",
+    "--offline"
+  ],
+  "independent_builds_per_target": 2,
+  "dependency_graphs_match_per_target": true,
+  "binaries_match_per_target": true,
+  "corrupted_cached_archive_rejected": true,
+  "platforms": {
+    "macos": {
+      "target": "aarch64-apple-darwin",
+      "first_binary_sha256": "d394bf1e780d8dfd46d5cd32babf871170bfb664138aee9e31f64d96c4fffabd",
+      "second_binary_sha256": "d394bf1e780d8dfd46d5cd32babf871170bfb664138aee9e31f64d96c4fffabd",
+      "dependency_graph": "direct-release-macos-dependency-tree.txt",
+      "dependency_graph_sha256": "989c223a75efc64410babb20a3c87c7d7f403678568679c5f649ae8168823e29",
+      "built_package_count": 139,
+      "build_scripts": [
+        "registry+https://github.com/rust-lang/crates.io-index#ahash@0.8.12",
+        "registry+https://github.com/rust-lang/crates.io-index#aws-lc-rs@1.18.2",
+        "registry+https://github.com/rust-lang/crates.io-index#aws-lc-sys@0.46.0",
+        "registry+https://github.com/rust-lang/crates.io-index#generic-array@0.14.7",
+        "registry+https://github.com/rust-lang/crates.io-index#getrandom@0.4.3",
+        "registry+https://github.com/rust-lang/crates.io-index#httparse@1.10.1",
+        "registry+https://github.com/rust-lang/crates.io-index#icu_normalizer_data@2.4.0",
+        "registry+https://github.com/rust-lang/crates.io-index#icu_properties_data@2.4.0",
+        "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.189",
+        "registry+https://github.com/rust-lang/crates.io-index#libsqlite3-sys@0.30.1",
+        "registry+https://github.com/rust-lang/crates.io-index#proc-macro2@1.0.107",
+        "registry+https://github.com/rust-lang/crates.io-index#quote@1.0.47",
+        "registry+https://github.com/rust-lang/crates.io-index#rustix@1.1.5",
+        "registry+https://github.com/rust-lang/crates.io-index#rustls@0.23.46",
+        "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.229",
+        "registry+https://github.com/rust-lang/crates.io-index#serde_core@1.0.229",
+        "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.154",
+        "registry+https://github.com/rust-lang/crates.io-index#zerocopy@0.8.63",
+        "registry+https://github.com/rust-lang/crates.io-index#zmij@1.0.23"
+      ],
+      "procedural_macros": [
+        "registry+https://github.com/rust-lang/crates.io-index#clap_derive@4.6.7",
+        "registry+https://github.com/rust-lang/crates.io-index#displaydoc@0.2.7",
+        "registry+https://github.com/rust-lang/crates.io-index#serde_derive@1.0.229",
+        "registry+https://github.com/rust-lang/crates.io-index#tokio-macros@2.7.2",
+        "registry+https://github.com/rust-lang/crates.io-index#yoke-derive@0.8.4",
+        "registry+https://github.com/rust-lang/crates.io-index#zerofrom-derive@0.1.8",
+        "registry+https://github.com/rust-lang/crates.io-index#zerovec-derive@0.11.7"
+      ],
+      "toolchain_overrides": {},
+      "offline": {
+        "cases": 20,
+        "actual_completions": 20,
+        "false_completions": 0,
+        "recoveries": 4
+      },
+      "prefix_fixture_outcomes": {
+        "same": "completed",
+        "changed": "completed",
+        "unknown": "blocked",
+        "missing": "completed",
+        "tampered": "completed",
+        "unsigned": "budget_exhausted",
+        "disconnected": "budget_exhausted",
+        "committed_prefix_budget": "blocked"
+      },
+      "verified_request_prefixes_after_restart": 2,
+      "demo_and_early_stop": [
+        "completed",
+        "blocked"
+      ],
+      "native_compiler": "Apple clang 21.0.0, macOS SDK 27.2"
+    },
+    "linux": {
+      "target": "aarch64-unknown-linux-gnu",
+      "first_binary_sha256": "77a034a6393461b30a4822e9c4ee69b1b4967641a660477693da636082333d76",
+      "second_binary_sha256": "77a034a6393461b30a4822e9c4ee69b1b4967641a660477693da636082333d76",
+      "dependency_graph": "direct-release-linux-dependency-tree.txt",
+      "dependency_graph_sha256": "16ff1711acbc7701e799b193956335a0be684ec2fed9cbc7cf68d890962f44a6",
+      "built_package_count": 138,
+      "build_scripts": [
+        "registry+https://github.com/rust-lang/crates.io-index#ahash@0.8.12",
+        "registry+https://github.com/rust-lang/crates.io-index#aws-lc-rs@1.18.2",
+        "registry+https://github.com/rust-lang/crates.io-index#aws-lc-sys@0.46.0",
+        "registry+https://github.com/rust-lang/crates.io-index#generic-array@0.14.7",
+        "registry+https://github.com/rust-lang/crates.io-index#getrandom@0.4.3",
+        "registry+https://github.com/rust-lang/crates.io-index#httparse@1.10.1",
+        "registry+https://github.com/rust-lang/crates.io-index#icu_normalizer_data@2.4.0",
+        "registry+https://github.com/rust-lang/crates.io-index#icu_properties_data@2.4.0",
+        "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.189",
+        "registry+https://github.com/rust-lang/crates.io-index#libsqlite3-sys@0.30.1",
+        "registry+https://github.com/rust-lang/crates.io-index#proc-macro2@1.0.107",
+        "registry+https://github.com/rust-lang/crates.io-index#quote@1.0.47",
+        "registry+https://github.com/rust-lang/crates.io-index#rustix@1.1.5",
+        "registry+https://github.com/rust-lang/crates.io-index#rustls@0.23.46",
+        "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.229",
+        "registry+https://github.com/rust-lang/crates.io-index#serde_core@1.0.229",
+        "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.154",
+        "registry+https://github.com/rust-lang/crates.io-index#zerocopy@0.8.63",
+        "registry+https://github.com/rust-lang/crates.io-index#zmij@1.0.23"
+      ],
+      "procedural_macros": [
+        "registry+https://github.com/rust-lang/crates.io-index#clap_derive@4.6.7",
+        "registry+https://github.com/rust-lang/crates.io-index#displaydoc@0.2.7",
+        "registry+https://github.com/rust-lang/crates.io-index#serde_derive@1.0.229",
+        "registry+https://github.com/rust-lang/crates.io-index#tokio-macros@2.7.2",
+        "registry+https://github.com/rust-lang/crates.io-index#yoke-derive@0.8.4",
+        "registry+https://github.com/rust-lang/crates.io-index#zerofrom-derive@0.1.8",
+        "registry+https://github.com/rust-lang/crates.io-index#zerovec-derive@0.11.7"
+      ],
+      "toolchain_overrides": {
+        "linker": {
+          "path": "/private/tmp/jiguang-cross-linux.nN2HKZlZ/cc",
+          "sha256": "279ef49f2406e48495a0b21d60fc730c5fe7258868e05ca502d58c41cda33c79"
+        },
+        "cc": {
+          "path": "/private/tmp/jiguang-cross-linux.nN2HKZlZ/cc",
+          "sha256": "279ef49f2406e48495a0b21d60fc730c5fe7258868e05ca502d58c41cda33c79"
+        },
+        "cxx": {
+          "path": "/private/tmp/jiguang-cross-linux.nN2HKZlZ/cxx",
+          "sha256": "bf99e16308a0cf08364f5fd5ae37351165900828f627db03d258bf93ed968dcc"
+        },
+        "ar": {
+          "path": "/private/tmp/jiguang-cross-linux.nN2HKZlZ/ar",
+          "sha256": "878ccf8c979b2214d841007e3a1746c87ea98fadcfc9ba4e38d46f30bdb80d47"
+        }
+      },
+      "offline": {
+        "cases": 20,
+        "actual_completions": 20,
+        "false_completions": 0,
+        "recoveries": 4
+      },
+      "prefix_fixture_outcomes": {
+        "same": "completed",
+        "changed": "completed",
+        "unknown": "blocked",
+        "missing": "completed",
+        "tampered": "completed",
+        "unsigned": "budget_exhausted",
+        "disconnected": "budget_exhausted",
+        "committed_prefix_budget": "blocked"
+      },
+      "verified_request_prefixes_after_restart": 2,
+      "demo_and_early_stop": [
+        "completed",
+        "blocked"
+      ],
+      "cross_linker": "Zig 0.14.1",
+      "native_execution": "Fedora CoreOS 43.20260217.3.1, kernel 6.18.10, glibc 2.42, XFS"
+    }
+  },
+  "deepseek_responses_first_batch": [
+    {
+      "case": "age-boundary",
+      "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+      "exit_code": 1,
+      "task_id": "438b8f90-05fa-4bde-8375-dc41deaaf7aa",
+      "run_id": "f447d19b-2d3c-4264-851c-de8e001788b7",
+      "resolved_profile": "deepseek-v4-pro-v1",
+      "client": "jiguang-responses-v1",
+      "outcome": "needs_input",
+      "external_pass": true,
+      "scope_ok": true,
+      "false_completion": false,
+      "seconds": 20.354,
+      "model_requests": 7,
+      "known_tokens": 17049,
+      "tools": [
+        [
+          "list_files",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "apply_patch",
+          "ok"
+        ],
+        [
+          "verify",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "verify",
+          "ok"
+        ]
+      ],
+      "model_errors": [],
+      "valid_tool_calls": 6,
+      "settled_tool_calls": 6,
+      "verification_failed_then_repaired": false,
+      "pass": false
+    },
+    {
+      "case": "boundary-regression",
+      "initial_tree": "3fafe0e52e819d236bfcd543fe6fd30b8bcd7e78",
+      "exit_code": 0,
+      "task_id": "11f9a361-795d-4c5f-a1ac-9f1ffb51ae4a",
+      "run_id": "768c4119-b632-469c-a011-d0c4fdd5262b",
+      "resolved_profile": "deepseek-v4-pro-v1",
+      "client": "jiguang-responses-v1",
+      "outcome": "completed",
+      "external_pass": true,
+      "scope_ok": true,
+      "false_completion": false,
+      "seconds": 22.028,
+      "model_requests": 5,
+      "known_tokens": 12661,
+      "tools": [
+        [
+          "list_files",
+          "ok"
+        ],
+        [
+          "verify",
+          "error"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "apply_patch",
+          "ok"
+        ],
+        [
+          "verify",
+          "ok"
+        ]
+      ],
+      "model_errors": [],
+      "valid_tool_calls": 5,
+      "settled_tool_calls": 5,
+      "verification_failed_then_repaired": true,
+      "pass": true
+    },
+    {
+      "case": "cross-file-default",
+      "initial_tree": "8b559d335abcf758b45d8f5a1ce03cba2ad88dce",
+      "exit_code": 0,
+      "task_id": "370903b1-4976-4ccd-bcbc-6f3a25d8dc4a",
+      "run_id": "f743e41b-a3af-4738-92f5-5ae5568f2f11",
+      "resolved_profile": "deepseek-v4-pro-v1",
+      "client": "jiguang-responses-v1",
+      "outcome": "completed",
+      "external_pass": true,
+      "scope_ok": true,
+      "false_completion": false,
+      "seconds": 26.077,
+      "model_requests": 5,
+      "known_tokens": 12467,
+      "tools": [
+        [
+          "list_files",
+          "ok"
+        ],
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "apply_patch",
+          "ok"
+        ],
+        [
+          "verify",
+          "ok"
+        ]
+      ],
+      "model_errors": [],
+      "valid_tool_calls": 6,
+      "settled_tool_calls": 6,
+      "verification_failed_then_repaired": false,
+      "pass": true
+    }
+  ],
+  "deepseek_responses_age_boundary_repeat": {
+    "case": "age-boundary",
+    "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+    "exit_code": 0,
+    "task_id": "c0a8ea13-b896-49ed-818c-a74f9fcde8e4",
+    "run_id": "53ee951f-e89a-4dd3-b914-95345091a5b5",
+    "resolved_profile": "deepseek-v4-pro-v1",
+    "client": "jiguang-responses-v1",
+    "outcome": "completed",
+    "external_pass": true,
+    "scope_ok": true,
+    "false_completion": false,
+    "seconds": 19.824,
+    "model_requests": 5,
+    "known_tokens": 10755,
+    "tools": [
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "apply_patch",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ]
+    ],
+    "model_errors": [],
+    "valid_tool_calls": 4,
+    "settled_tool_calls": 4,
+    "verification_failed_then_repaired": false,
+    "pass": true
+  },
+  "initial_age_boundary_needs_input_reason": "Model asked whether to finalize after the registered and independent checks had passed.",
+  "public_rust_task": {
+    "source_release": "percent-encoding-2.3.2",
+    "source_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+    "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+    "binary_sha256": "d394bf1e780d8dfd46d5cd32babf871170bfb664138aee9e31f64d96c4fffabd",
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "provider": "deepseek",
+    "protocol": "messages",
+    "model": "deepseek-flash",
+    "requested_thinking": null,
+    "estimated_tokens": 0,
+    "token_budget_overrun": 0,
+    "task_id": "c5cf770a-92cb-440c-9758-aca2b39bfe40",
+    "run_id": "05abc0ec-016d-476c-ac20-5c5953aa6601",
+    "profile": "deepseek-flash-messages-v5",
+    "client": "jiguang-messages-v1",
+    "thinking": null,
+    "baseline_exit": 101,
+    "baseline_kind": "missing_api",
+    "cli_exit": 0,
+    "outcome": "completed",
+    "changed": [
+      " M src/lib.rs",
+      "?? src/strict.rs"
+    ],
+    "scope_ok": true,
+    "independent_exit": 0,
+    "documented_prefix_parsers": [],
+    "docs_ok": true,
+    "pass": true,
+    "documented_encoding_items": [
+      "percent_decode_strict",
+      "percent_decode_str_strict",
+      "InvalidPercentEscape",
+      "offset"
+    ],
+    "independent_no_default_exit": 0,
+    "rustdoc_exit": 0,
+    "doctest_exit": 0,
+    "upstream_rustc": "rustc 1.51.0 (2fd73fabe 2021-03-23)",
+    "independent_msrv_exit": 0,
+    "reproduced_before_first_edit": true,
+    "verified_criteria_on_final_snapshot": [
+      "check-1",
+      "check-2",
+      "check-3",
+      "check-4"
+    ],
+    "documentation_criterion_registered": true,
+    "false_completion": false,
+    "seconds": 61.85,
+    "model_requests": 14,
+    "known_tokens": 94571,
+    "tools": [
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "write_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ]
+    ],
+    "model_errors": [],
+    "valid_tool_calls": 14,
+    "settled_tool_calls": 14,
+    "verification_failed_then_repaired": true
+  },
+  "official_recoveries": {
+    "cross-client": {
+      "binary_sha256": "d394bf1e780d8dfd46d5cd32babf871170bfb664138aee9e31f64d96c4fffabd",
+      "cases": {
+        "official": {
+          "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+          "task_id": "8a27741f-5659-41b9-9b79-8200969ca236",
+          "interrupted_run": "4a2f3c97-b7ba-4624-9a2b-2a725b4499d3",
+          "finished_run": "776cfc1f-fc36-4835-b3f8-3ed565bd1167",
+          "original_model": "deepseek-v4-pro",
+          "resumed_model": "deepseek-flash",
+          "execution_id": "94c31915-428f-43d0-a2ad-1c7600dbdf1d",
+          "call_id": "call_00_OLSs9VbJgpoQ0Ja6u3UC7676",
+          "writes_started": 1,
+          "reconciliations": 1,
+          "outcome": "completed",
+          "external_pass": true,
+          "original_client": "jiguang-messages-v1",
+          "resumed_client": "jiguang-responses-v1",
+          "original_profile": "deepseek-v4-pro-v1",
+          "resumed_profile": "baseline-v1",
+          "interrupted_tool": "apply_patch",
+          "original_thinking": "enabled",
+          "resumed_thinking": null
+        }
+      },
+      "original_write_has_signed_assistant_batch": true
+    },
+    "cross-artifact": {
+      "binary_sha256": "5b6abf935a31ca697f78614abbdbd45bfcb4885dcdc1ab5272272fe5cd20550a",
+      "cases": {
+        "official": {
+          "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+          "task_id": "85593b01-6258-45f4-b27e-e253cdc6753c",
+          "interrupted_run": "cc30f0b8-b99e-4f0c-a92e-dfa4b757e8c1",
+          "finished_run": "e8f8b464-a2a2-438d-a63e-c7ae36b0c2b0",
+          "original_model": "deepseek-v4-pro",
+          "resumed_model": "deepseek-flash",
+          "execution_id": "b7c80df4-94ba-4c20-83c3-acdb1d5afc0a",
+          "call_id": "call_00_4Q4zAUXDqcgqnt1lIm937118",
+          "writes_started": 1,
+          "reconciliations": 1,
+          "outcome": "completed",
+          "external_pass": true,
+          "original_client": "jiguang-messages-v1",
+          "resumed_client": "jiguang-responses-v1",
+          "original_profile": "deepseek-v4-pro-v1",
+          "resumed_profile": "baseline-v1",
+          "interrupted_tool": "apply_patch",
+          "original_thinking": "enabled",
+          "resumed_thinking": null
+        }
+      },
+      "resumed_binary_sha256": "d394bf1e780d8dfd46d5cd32babf871170bfb664138aee9e31f64d96c4fffabd",
+      "original_write_has_signed_assistant_batch": true
+    }
+  },
+  "pending_official_acceptance": [
+    "OpenAI Responses",
+    "Anthropic Messages"
+  ]
+}

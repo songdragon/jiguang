@@ -1,4 +1,8 @@
-use std::{fs, io::Write, path::PathBuf};
+use std::{
+    fs, io,
+    io::Write,
+    path::{Path, PathBuf},
+};
 
 use jiguang_core::ports::Artifact;
 use sha2::{Digest, Sha256};
@@ -21,18 +25,8 @@ impl ArtifactStore {
         let id = sha256(bytes);
         let path = self.0.join(&id);
         if !path.exists() {
-            let write = || -> std::io::Result<()> {
-                let mut file = tempfile::NamedTempFile::new_in(&self.0)?;
-                file.write_all(bytes)?;
-                file.as_file().sync_all()?;
-                match file.persist_noclobber(&path) {
-                    Ok(_) => {}
-                    Err(error) if error.error.kind() == std::io::ErrorKind::AlreadyExists => {}
-                    Err(error) => return Err(error.error),
-                }
-                fs::File::open(&self.0)?.sync_all()
-            };
-            write().map_err(|error| format!("Save artifact: {error}"))?;
+            persist_blob(&self.0, &path, bytes)
+                .map_err(|error| format!("Save artifact: {error}"))?;
         }
         Ok(Artifact {
             id,
@@ -51,4 +45,16 @@ impl ArtifactStore {
     pub fn path(&self, artifact: &Artifact) -> PathBuf {
         self.0.join(&artifact.id)
     }
+}
+
+pub(super) fn persist_blob(root: &Path, path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let mut file = tempfile::NamedTempFile::new_in(root)?;
+    file.write_all(bytes)?;
+    file.as_file().sync_all()?;
+    match file.persist_noclobber(path) {
+        Ok(_) => {}
+        Err(error) if error.error.kind() == io::ErrorKind::AlreadyExists => {}
+        Err(error) => return Err(error.error),
+    }
+    fs::File::open(root)?.sync_all()
 }

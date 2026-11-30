@@ -1,0 +1,14 @@
+{
+  "binary_sha256": "0267cf28ac531f88de872b48ebbc0d5da6c1ff7c2ff1076358431a2b6510dc07",
+  "task_id": "0f08cf07-c9ab-4bcc-af86-284fe4313257",
+  "interrupted_run": "0c0ab7d6-2392-4108-a74d-56f375f3f1f0",
+  "resumed_run": "1ba325ed-07ad-4477-bd08-b259df0aae71",
+  "original_execution_id": "e1fc0157-382b-4007-b0f1-602fffd81cd6",
+  "original_outcome": "reconciled",
+  "blocked_attempt_execution_id": "f7331f9e-d537-40b8-86da-2a365a21ed0b",
+  "blocked_attempt_effect": "read_only",
+  "outcome": "blocked",
+  "message": "app.py: file differs from expected_sha256",
+  "actual_writes": 1,
+  "reconciliations": 1
+}

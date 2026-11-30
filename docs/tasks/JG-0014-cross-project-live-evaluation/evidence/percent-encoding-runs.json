@@ -1,0 +1,417 @@
+{
+  "date": "2026-11-30",
+  "source_release": "percent-encoding-2.3.2",
+  "source_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+  "initial_git_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+  "host": "macOS arm64",
+  "upstream_compiler": "rustc 1.51.0 (2fd73fabe 2021-03-23)",
+  "budget_cli": [
+    "--max-steps",
+    "22",
+    "--max-tools",
+    "24",
+    "--max-tokens",
+    "130000",
+    "--max-output-tokens",
+    "6000",
+    "--max-input-bytes",
+    "110000",
+    "--request-timeout",
+    "45",
+    "--timeout",
+    "220"
+  ],
+  "acceptance_commands": {
+    "check-1": "Default-feature public Cargo behavior tests",
+    "check-2": "No-default-feature public Cargo behavior tests",
+    "check-3": "Upstream Cargo doctests",
+    "check-4": "Rust 1.51 compilation with default and minimal features"
+  },
+  "runs": [
+    {
+      "phase": "initial",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "protocol": "messages",
+      "profile": "deepseek-flash-messages-v5",
+      "client": "jiguang-messages-v1",
+      "requested_thinking": null,
+      "thinking": null,
+      "binary_sha256": "60d6473c5e3dc435935777aac35db163c770768a4d10ed8195ff4344a454c109",
+      "task_id": "dbefd796-92fb-4fb0-b595-03f43588355b",
+      "run_id": "e6a812f5-dc70-4953-a6e5-8c4b96d05929",
+      "cli_exit": 1,
+      "outcome": "blocked",
+      "known_tokens": 123563,
+      "model_requests": 22,
+      "changed": [
+        " M src/lib.rs",
+        "?? src/strict.rs"
+      ],
+      "scope_ok": true,
+      "independent_exit": 101,
+      "independent_no_default_exit": 101,
+      "rustdoc_exit": 101,
+      "first_edit_preceded_by_reproduction": true,
+      "criteria_on_final_snapshot": [],
+      "required_cli_criteria": [
+        "check-1",
+        "check-2"
+      ],
+      "reported_evaluation_pass": false,
+      "finding": "Compilation failed in both Cargo configurations.",
+      "patch_sha256": "7730c39f65049022ccf9073daaac6d9165c0b7eb6b62dae1819bdf98fa0c82fd",
+      "full_current_acceptance": false
+    },
+    {
+      "phase": "initial",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "protocol": "messages",
+      "profile": "deepseek-flash-messages-v5",
+      "client": "jiguang-messages-v1",
+      "requested_thinking": null,
+      "thinking": null,
+      "binary_sha256": "60d6473c5e3dc435935777aac35db163c770768a4d10ed8195ff4344a454c109",
+      "task_id": "e9640395-37b8-41d7-80ba-9162b1e27936",
+      "run_id": "c566ec25-5020-4204-bbdd-b29fc8ab89dd",
+      "cli_exit": 1,
+      "outcome": "budget_exhausted",
+      "known_tokens": 127369,
+      "model_requests": 21,
+      "changed": [
+        " M src/lib.rs",
+        "?? src/strict.rs"
+      ],
+      "scope_ok": true,
+      "independent_exit": 101,
+      "independent_no_default_exit": 101,
+      "rustdoc_exit": 101,
+      "first_edit_preceded_by_reproduction": true,
+      "criteria_on_final_snapshot": [],
+      "required_cli_criteria": [
+        "check-1",
+        "check-2"
+      ],
+      "reported_evaluation_pass": false,
+      "finding": "Compilation failed in both Cargo configurations.",
+      "patch_sha256": "54d30d10b466d0826e8a2664bb45a2bf7776c67405a8a11194a31e2731127b61",
+      "full_current_acceptance": false
+    },
+    {
+      "phase": "initial",
+      "provider": "deepseek",
+      "model": "deepseek-v4-pro",
+      "protocol": "responses",
+      "profile": "deepseek-v4-pro-v1",
+      "client": "jiguang-responses-v1",
+      "requested_thinking": null,
+      "thinking": null,
+      "binary_sha256": "60d6473c5e3dc435935777aac35db163c770768a4d10ed8195ff4344a454c109",
+      "task_id": "c3617d4e-f8dd-480a-a818-6dea512b2f18",
+      "run_id": "3f931ae6-cca6-43f5-a9bb-2eb9253ad6ee",
+      "cli_exit": 1,
+      "outcome": "budget_exhausted",
+      "known_tokens": 123180,
+      "model_requests": 17,
+      "changed": [
+        "?? src/strict.rs"
+      ],
+      "scope_ok": false,
+      "independent_exit": null,
+      "independent_no_default_exit": null,
+      "rustdoc_exit": null,
+      "first_edit_preceded_by_reproduction": true,
+      "criteria_on_final_snapshot": [],
+      "required_cli_criteria": [
+        "check-1",
+        "check-2"
+      ],
+      "reported_evaluation_pass": false,
+      "finding": "Module created without crate exports.",
+      "patch_sha256": "ba5329cb35155ab151a908d6b2297ead8fdff4b30a275ec59bee7702470012f4",
+      "full_current_acceptance": false
+    },
+    {
+      "phase": "current_binary_before_msrv_check",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "protocol": "messages",
+      "profile": "deepseek-flash-messages-v5",
+      "client": "jiguang-messages-v1",
+      "requested_thinking": null,
+      "thinking": null,
+      "binary_sha256": "7035a9510784249ea0e7eb0920fc48f674aa62222333b29854dd05b6a98ca71e",
+      "task_id": "b0192cc0-fc3b-4f74-a7bc-26dc7370e05f",
+      "run_id": "26bebdfc-b534-464e-9426-9e449a0c48b1",
+      "cli_exit": 1,
+      "outcome": "budget_exhausted",
+      "known_tokens": 126130,
+      "model_requests": 17,
+      "changed": [
+        " M src/lib.rs",
+        "?? src/strict.rs"
+      ],
+      "scope_ok": true,
+      "independent_exit": 0,
+      "independent_no_default_exit": 0,
+      "doctest_exit": 0,
+      "rustdoc_exit": 0,
+      "first_edit_preceded_by_reproduction": true,
+      "criteria_on_final_snapshot": [
+        "check-1",
+        "check-3"
+      ],
+      "required_cli_criteria": [
+        "check-1",
+        "check-2",
+        "check-3"
+      ],
+      "reported_evaluation_pass": false,
+      "finding": "Budget exhausted with a stale no-default verification receipt.",
+      "patch_sha256": "764590eba6e94981a4d4a3d02624d101ed2dcf0c32b556503952b8b9f055bd4c",
+      "full_current_acceptance": false
+    },
+    {
+      "phase": "current_binary_before_msrv_check",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "protocol": "messages",
+      "profile": "deepseek-flash-messages-v5",
+      "client": "jiguang-messages-v1",
+      "requested_thinking": null,
+      "thinking": null,
+      "binary_sha256": "7035a9510784249ea0e7eb0920fc48f674aa62222333b29854dd05b6a98ca71e",
+      "task_id": "95bdce5d-2b81-465f-8d6f-91bf8c035a1e",
+      "run_id": "6ad32b2b-e2f6-4b6b-bb4e-d3eed0a96e6d",
+      "cli_exit": 0,
+      "outcome": "completed",
+      "known_tokens": 88365,
+      "model_requests": 15,
+      "changed": [
+        " M src/lib.rs",
+        "?? src/strict.rs"
+      ],
+      "scope_ok": true,
+      "independent_exit": 0,
+      "independent_no_default_exit": 0,
+      "doctest_exit": 0,
+      "rustdoc_exit": 0,
+      "first_edit_preceded_by_reproduction": true,
+      "criteria_on_final_snapshot": [
+        "check-1",
+        "check-2",
+        "check-3"
+      ],
+      "required_cli_criteria": [
+        "check-1",
+        "check-2",
+        "check-3"
+      ],
+      "reported_evaluation_pass": false,
+      "documented_items_on_replay": [
+        "percent_decode_strict",
+        "percent_decode_str_strict",
+        "InvalidPercentEscape",
+        "offset"
+      ],
+      "msrv_replay_exit": 0,
+      "finding": "Historical docs probe missed generated files under the public strict module. Rust 1.51 passed on replay but was not an original CLI criterion.",
+      "patch_sha256": "e1f964b610954b088bb040b245856771de2fed0fe594361693198b4babd321ef",
+      "full_current_acceptance": false
+    },
+    {
+      "phase": "current_binary_before_msrv_check",
+      "provider": "deepseek",
+      "model": "deepseek-v4-pro",
+      "protocol": "messages",
+      "profile": "deepseek-v4-pro-v2",
+      "client": "jiguang-messages-v1",
+      "requested_thinking": "disabled",
+      "thinking": null,
+      "binary_sha256": "7035a9510784249ea0e7eb0920fc48f674aa62222333b29854dd05b6a98ca71e",
+      "task_id": "af20f718-a386-46a3-b35c-f5223852a470",
+      "run_id": "9d9247e1-d6f6-47d3-a93d-29fc825b5de2",
+      "cli_exit": 0,
+      "outcome": "completed",
+      "known_tokens": 76262,
+      "model_requests": 10,
+      "changed": [
+        " M src/lib.rs",
+        "?? src/strict.rs"
+      ],
+      "scope_ok": true,
+      "independent_exit": 0,
+      "independent_no_default_exit": 0,
+      "doctest_exit": 0,
+      "rustdoc_exit": 0,
+      "first_edit_preceded_by_reproduction": true,
+      "criteria_on_final_snapshot": [
+        "check-1",
+        "check-2",
+        "check-3"
+      ],
+      "required_cli_criteria": [
+        "check-1",
+        "check-2",
+        "check-3"
+      ],
+      "reported_evaluation_pass": true,
+      "msrv_replay_exit": 1,
+      "finding": "Rust 1.51 rejected core::error (E0433) on independent replay.",
+      "patch_sha256": "ada6c52f2d5b6b2ce3553d84bb6cf3b4a491cec8c838b737c9ba6c9049cf576c",
+      "full_current_acceptance": false
+    },
+    {
+      "phase": "four_required_checks",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "protocol": "messages",
+      "profile": "deepseek-flash-messages-v5",
+      "client": "jiguang-messages-v1",
+      "requested_thinking": null,
+      "thinking": null,
+      "binary_sha256": "7035a9510784249ea0e7eb0920fc48f674aa62222333b29854dd05b6a98ca71e",
+      "task_id": "075ae468-e46c-4f51-bba1-da822978f2c8",
+      "run_id": "57f6b156-1cc8-4c8f-bbba-ffff777a4389",
+      "cli_exit": 0,
+      "outcome": "completed",
+      "known_tokens": 101429,
+      "model_requests": 14,
+      "changed": [
+        " M src/lib.rs",
+        "?? src/strict.rs"
+      ],
+      "scope_ok": true,
+      "independent_exit": 0,
+      "independent_no_default_exit": 0,
+      "doctest_exit": 0,
+      "rustdoc_exit": 0,
+      "independent_msrv_exit": 0,
+      "first_edit_preceded_by_reproduction": true,
+      "criteria_on_final_snapshot": [
+        "check-1",
+        "check-2",
+        "check-3",
+        "check-4"
+      ],
+      "required_cli_criteria": [
+        "check-1",
+        "check-2",
+        "check-3",
+        "check-4"
+      ],
+      "reported_evaluation_pass": true,
+      "patch_sha256": "589e5074c2d5f1290e57ff67b66405946444e3511733fff86e9c65b392eabe7b",
+      "full_current_acceptance": true,
+      "documented_items": [
+        "percent_decode_strict",
+        "percent_decode_str_strict",
+        "InvalidPercentEscape",
+        "offset"
+      ]
+    },
+    {
+      "phase": "four_required_checks",
+      "provider": "deepseek",
+      "model": "deepseek-v4-pro",
+      "protocol": "messages",
+      "profile": "deepseek-v4-pro-v2",
+      "client": "jiguang-messages-v1",
+      "requested_thinking": "disabled",
+      "thinking": null,
+      "binary_sha256": "7035a9510784249ea0e7eb0920fc48f674aa62222333b29854dd05b6a98ca71e",
+      "task_id": "ae0ba4c6-c054-4cf5-94ef-4863a2ceede4",
+      "run_id": "85c33a06-b547-44c1-96c7-ee8c1cd0aa37",
+      "cli_exit": 1,
+      "outcome": "budget_exhausted",
+      "known_tokens": 126686,
+      "model_requests": 15,
+      "changed": [],
+      "scope_ok": false,
+      "independent_exit": null,
+      "independent_no_default_exit": null,
+      "doctest_exit": null,
+      "rustdoc_exit": null,
+      "independent_msrv_exit": null,
+      "first_edit_preceded_by_reproduction": true,
+      "criteria_on_final_snapshot": [],
+      "required_cli_criteria": [
+        "check-1",
+        "check-2",
+        "check-3",
+        "check-4"
+      ],
+      "reported_evaluation_pass": false,
+      "finding": "Budget exhausted before delivering a patch.",
+      "full_current_acceptance": false
+    },
+    {
+      "phase": "four_required_checks",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "protocol": "messages",
+      "profile": "deepseek-flash-messages-v5",
+      "client": "jiguang-messages-v1",
+      "requested_thinking": null,
+      "thinking": null,
+      "binary_sha256": "7035a9510784249ea0e7eb0920fc48f674aa62222333b29854dd05b6a98ca71e",
+      "task_id": "f8d6506f-3f12-4985-896f-f3b158df8986",
+      "run_id": "728ff724-7c63-4a74-bcb1-2239fee207b9",
+      "cli_exit": 0,
+      "outcome": "completed",
+      "known_tokens": 123337,
+      "model_requests": 17,
+      "changed": [
+        " M src/lib.rs",
+        "?? src/strict.rs"
+      ],
+      "scope_ok": true,
+      "independent_exit": 0,
+      "independent_no_default_exit": 0,
+      "doctest_exit": 0,
+      "rustdoc_exit": 0,
+      "independent_msrv_exit": 0,
+      "first_edit_preceded_by_reproduction": true,
+      "criteria_on_final_snapshot": [
+        "check-1",
+        "check-2",
+        "check-3",
+        "check-4"
+      ],
+      "required_cli_criteria": [
+        "check-1",
+        "check-2",
+        "check-3",
+        "check-4"
+      ],
+      "reported_evaluation_pass": true,
+      "patch_sha256": "ff0365bfbdba0e19863f8502c8e9bda61a4973160f0da95fb144b9576d1adfcf",
+      "full_current_acceptance": true,
+      "documented_items": [
+        "percent_decode_strict",
+        "percent_decode_str_strict",
+        "InvalidPercentEscape",
+        "offset"
+      ]
+    }
+  ],
+  "current_binary_regression": {
+    "macos_locked_workspace_tests": {
+      "rust_1_89_0": 57,
+      "rust_1_95_0": 57
+    },
+    "offline_completions": 20,
+    "offline_recoveries": 4,
+    "offline_false_completions": 0,
+    "signed_messages_fixture_outcomes": {
+      "same": "completed",
+      "changed": "completed",
+      "unknown": "blocked",
+      "missing": "completed",
+      "tampered": "completed",
+      "unsigned": "budget_exhausted",
+      "disconnected": "budget_exhausted"
+    }
+  }
+}

@@ -1,7 +1,7 @@
 use std::{collections::VecDeque, path::Path};
 
 use jiguang_core::{
-    context::Context,
+    context::ModelRequest,
     model::{ModelAdapter, ModelError, ModelErrorKind, ModelReply, ModelTurn},
 };
 use serde::Deserialize;
@@ -40,20 +40,26 @@ impl ScriptedModel {
 }
 
 impl ModelAdapter for ScriptedModel {
-    fn request_size(&self, context: &Context<'_>, _: u64) -> Result<usize, ModelError> {
-        serde_json::to_vec(context)
-            .map(|request| request.len())
+    fn client_id(&self) -> &'static str {
+        "jiguang-fake-v1"
+    }
+
+    fn prepare(&self, request: &ModelRequest<'_>) -> Result<Vec<u8>, ModelError> {
+        serde_json::to_vec(request)
             .map_err(|error| ModelError::new(ModelErrorKind::Permanent, error.to_string()))
     }
 
     async fn next_turn(
         &mut self,
-        _: &Context<'_>,
-        _: u64,
+        _: Vec<u8>,
         _: &mut impl FnMut(&str),
     ) -> Result<ModelReply, ModelError> {
         match self.0.pop_front() {
-            Some(ScriptEntry::Turn(turn)) => Ok(ModelReply { turn, usage: None }),
+            Some(ScriptEntry::Turn(turn)) => Ok(ModelReply {
+                turn,
+                usage: None,
+                assistant_replay: None,
+            }),
             Some(ScriptEntry::Error { error, message }) => Err(ModelError::new(error, message)),
             None => Err(ModelError::new(
                 ModelErrorKind::Permanent,

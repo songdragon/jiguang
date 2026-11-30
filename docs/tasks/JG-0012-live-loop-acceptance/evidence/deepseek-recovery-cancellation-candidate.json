@@ -1,0 +1,23 @@
+{
+  "binary_sha256": "df73746d3212b6dfb838c31dafcd431f91f69e436f3080c1c4def137b6e1eeeb",
+  "cases": {
+    "official": {
+      "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+      "task_id": "9acf10b4-3c59-45a7-a8c8-4b21fafc1d55",
+      "interrupted_run": "5a760717-ea87-4dd8-81fb-903c572fed95",
+      "finished_run": "2f1946c4-4872-4403-81a9-a90d54bc5682",
+      "original_model": "deepseek-v4-pro",
+      "resumed_model": "deepseek-v4-pro",
+      "execution_id": "567742ea-84a0-45f5-b413-f8f11967104e",
+      "call_id": "call_00_bGOssvwfSyJL4uBrQUyq1368",
+      "writes_started": 1,
+      "reconciliations": 1,
+      "outcome": "completed",
+      "external_pass": true,
+      "original_client": "jiguang-responses-v1",
+      "resumed_client": "jiguang-responses-v1",
+      "original_thinking": null,
+      "resumed_thinking": null
+    }
+  }
+}

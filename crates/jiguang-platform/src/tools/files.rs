@@ -2,10 +2,11 @@ use std::{
     ffi::OsStr,
     fs::File,
     io::{self, Read, Write},
-    path::{Component, Path},
+    os::unix::fs::MetadataExt,
+    path::{Component, Path, PathBuf},
 };
 
-use jiguang_core::ports::{FileChange, ToolResult, ToolStatus};
+use jiguang_core::ports::{FileChange, ToolResult, ToolStatus, WorkControl};
 use rustix::fs::{self, AtFlags, CWD, FileType, Mode, OFlags};
 use sha2::{Digest, Sha256};
 
@@ -102,7 +103,7 @@ fn read_entry(dir: &File, name: &OsStr) -> io::Result<(Vec<u8>, u32)> {
     Ok((bytes, mode))
 }
 
-pub(crate) fn hash_entry(root: &Path, path: &Path) -> io::Result<Vec<u8>> {
+pub(crate) fn hash_entry(root: &Path, path: &Path, work: &WorkControl) -> io::Result<Vec<u8>> {
     let (dir, name) = match parent(root, path, false) {
         Ok(value) => value,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(vec![0]),
@@ -119,7 +120,15 @@ pub(crate) fn hash_entry(root: &Path, path: &Path) -> io::Result<Vec<u8>> {
             let mut hash = Sha256::new();
             let mut bytes = vec![1];
             bytes.extend(file_mode(&file)?.to_le_bytes());
-            io::copy(&mut file, &mut hash)?;
+            let mut buffer = [0; 64 * 1024];
+            loop {
+                work.check().map_err(io::Error::other)?;
+                let count = file.read(&mut buffer)?;
+                if count == 0 {
+                    break;
+                }
+                hash.update(&buffer[..count]);
+            }
             bytes.extend_from_slice(&hash.finalize());
             Ok(bytes)
         }
@@ -160,6 +169,10 @@ fn staging_name(id: &str, name: &OsStr) -> io::Result<String> {
     Ok(format!(".jiguang-{id}-{}.tmp", &target[..16]))
 }
 
+fn recovery_slot(id: &str, path: &Path) -> io::Result<String> {
+    staging_name(id, path.as_os_str()).map(|name| name.replace(".tmp", ".swap"))
+}
+
 pub(super) fn discard_staging(root: &Path, path: &Path, id: &str) -> io::Result<()> {
     let (dir, name) = match parent(root, path, false) {
         Ok(value) => value,
@@ -174,67 +187,336 @@ pub(super) fn discard_staging(root: &Path, path: &Path, id: &str) -> io::Result<
     }
 }
 
+#[derive(Debug, PartialEq, Eq)]
+struct FileVersion {
+    digest: String,
+    mode: u32,
+    dev: u64,
+    inode: u64,
+    uid: u32,
+    gid: u32,
+}
+
+fn version(dir: &File, name: &OsStr) -> io::Result<Option<FileVersion>> {
+    let file = match open_file(dir, name) {
+        Ok(file) => file,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    let metadata = file.metadata()?;
+    let mut bytes = Vec::new();
+    file.take(FILE_LIMIT as u64 + 1).read_to_end(&mut bytes)?;
+    if bytes.len() > FILE_LIMIT {
+        return Err(path_error("Text file exceeds the 1 MiB tool limit."));
+    }
+    Ok(Some(FileVersion {
+        digest: sha256(&bytes),
+        mode: metadata.mode() & 0o7777,
+        dev: metadata.dev(),
+        inode: metadata.ino(),
+        uid: metadata.uid(),
+        gid: metadata.gid(),
+    }))
+}
+
+fn recovery_dir(path: &Path, create: bool) -> io::Result<File> {
+    let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+    let parent = path
+        .parent()
+        .ok_or_else(|| path_error("Missing Git directory."))?;
+    let name = path
+        .file_name()
+        .ok_or_else(|| path_error("Missing recovery directory."))?;
+    let metadata = File::from(fs::openat(CWD, parent, flags, Mode::empty()).map_err(io_error)?);
+    if create {
+        match fs::mkdirat(&metadata, name, Mode::from_raw_mode(0o700)) {
+            Ok(()) => metadata.sync_all()?,
+            Err(rustix::io::Errno::EXIST) => {}
+            Err(error) => return Err(io_error(error)),
+        }
+    }
+    let dir = File::from(fs::openat(&metadata, name, flags, Mode::empty()).map_err(io_error)?);
+    if file_mode(&dir)? & 0o077 != 0 {
+        return Err(path_error("The Git recovery directory must be private."));
+    }
+    Ok(dir)
+}
+
+fn replacement_supported(target: &File, recovery: &File) -> io::Result<()> {
+    if target.metadata()?.dev() != recovery.metadata()?.dev() {
+        return Err(path_error(
+            "Atomic replacement requires the Git directory and target on the same filesystem.",
+        ));
+    }
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::fd::AsRawFd;
+        let mut stat = std::mem::MaybeUninit::<libc::statfs>::uninit();
+        // fstatfs initializes the struct on success.
+        let fs = unsafe {
+            if libc::fstatfs(target.as_raw_fd(), stat.as_mut_ptr()) != 0 {
+                return Err(io::Error::last_os_error());
+            }
+            stat.assume_init()
+        };
+        if !fs
+            .f_fstypename
+            .iter()
+            .map(|&c| c as u8)
+            .take(5)
+            .eq(*b"apfs\0")
+        {
+            return Err(path_error("Safe replacement on macOS requires local APFS."));
+        }
+    }
+    Ok(())
+}
+
+fn stage(dir: &File, name: &str, contents: &[u8], mode: u32) -> io::Result<File> {
+    let flags = OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+    let mut file =
+        File::from(fs::openat(dir, name, flags, Mode::RUSR | Mode::WUSR).map_err(io_error)?);
+    let result = (|| {
+        file.write_all(contents)?;
+        fs::fchmod(&file, Mode::from_raw_mode(mode as _)).map_err(io_error)?;
+        file.sync_all()?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = fs::unlinkat(dir, name, AtFlags::empty());
+    }
+    result.map(|()| file)
+}
+
 pub(super) fn write(
     root: &Path,
+    recovery: &Path,
     change: &FileChange,
     contents: &[u8],
     id: &str,
-) -> Result<(), ToolResult> {
-    let path = Path::new(&change.path);
-    let (dir, name) =
-        parent(root, path, change.before.is_none()).map_err(|error| conflict(path, error))?;
+) -> Result<Option<PathBuf>, ToolResult> {
+    write_before_publish(root, recovery, change, contents, id, || {})
+}
 
-    let read_current = || match read_entry(&dir, name) {
-        Ok((bytes, mode)) => Ok((Some(sha256(&bytes)), mode)),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok((None, 0o644)),
-        Err(error) => Err(conflict(path, error)),
-    };
-    let (observed, mode) = read_current()?;
-    if observed != change.before {
+fn write_before_publish(
+    root: &Path,
+    recovery: &Path,
+    change: &FileChange,
+    contents: &[u8],
+    id: &str,
+    before_publish: impl FnOnce(),
+) -> Result<Option<PathBuf>, ToolResult> {
+    let path = Path::new(&change.path);
+    let (target, name) =
+        parent(root, path, change.before.is_none()).map_err(|e| conflict(path, e))?;
+    let observed = version(&target, name).map_err(|e| conflict(path, e))?;
+    if observed.as_ref().map(|v| &v.digest) != change.before.as_ref() {
         return Err(conflict(
             path,
             "file no longer matches the recorded precondition",
         ));
     }
-    if observed.as_deref() == Some(change.after.as_str()) {
-        return Ok(());
+    let Some(original) = observed else {
+        let temp = staging_name(id, name).map_err(|e| tool_io(path, e))?;
+        stage(&target, &temp, contents, 0o644).map_err(|e| tool_io(path, e))?;
+        before_publish();
+        let result = fs::linkat(&target, temp.as_str(), &target, name, AtFlags::empty());
+        let _ = fs::unlinkat(&target, temp.as_str(), AtFlags::empty());
+        if let Err(failure) = result {
+            if failure == rustix::io::Errno::EXIST {
+                let observed = version(&target, name).ok().flatten();
+                let evidence =
+                    observed.map_or_else(String::new, |v| format!(" SHA-256 {}.", v.digest));
+                return Err(conflict(
+                    path,
+                    format!("another process created this path; its entry was retained.{evidence}"),
+                ));
+            }
+            return Err(conflict(path, failure));
+        }
+        target.sync_all().map_err(|e| {
+            uncertain(
+                path,
+                format!("new file published but directory sync failed: {e}"),
+            )
+        })?;
+        return Ok(None);
+    };
+    if original.digest == change.after {
+        return Ok(None);
     }
-    let temp = staging_name(id, name).map_err(|error| tool_io(path, error))?;
-    let flags = OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC;
-    let mut file = File::from(
-        fs::openat(&dir, temp.as_str(), flags, Mode::RUSR | Mode::WUSR)
-            .map_err(|error| tool_io(path, error))?,
-    );
-    let write = (|| {
-        file.write_all(contents)
-            .map_err(|error| tool_io(path, error))?;
-        fs::fchmod(&file, Mode::from_raw_mode(mode as _)).map_err(|error| tool_io(path, error))?;
-        file.sync_all().map_err(|error| tool_io(path, error))?;
-        if read_current()? != (observed, mode) {
+    if original.mode & 0o7000 != 0 {
+        return Err(conflict(
+            path,
+            "safe replacement does not support special POSIX permission bits",
+        ));
+    }
+
+    let backup_dir = recovery_dir(recovery, true).map_err(|e| tool_io(path, e))?;
+    replacement_supported(&target, &backup_dir).map_err(|e| tool_io(path, e))?;
+    let slot = recovery_slot(id, path).map_err(|e| tool_io(path, e))?;
+    let backup = recovery.join(&slot);
+    let staged =
+        stage(&backup_dir, &slot, contents, original.mode).map_err(|e| tool_io(path, e))?;
+    let check = (|| {
+        let staged = staged.metadata().map_err(|e| tool_io(path, e))?;
+        if staged.uid() != original.uid || staged.gid() != original.gid {
+            return Err(conflict(path, "replacement would change file ownership"));
+        }
+        backup_dir.sync_all().map_err(|e| tool_io(path, e))?;
+        if version(&target, name)
+            .map_err(|e| conflict(path, e))?
+            .as_ref()
+            != Some(&original)
+        {
             return Err(conflict(
                 path,
                 "file changed while the replacement was prepared",
             ));
         }
-        if change.before.is_none() {
-            fs::linkat(&dir, temp.as_str(), &dir, name, AtFlags::empty())
-                .map_err(|error| conflict(path, error))?;
-        } else {
-            fs::renameat(&dir, temp.as_str(), &dir, name).map_err(|error| conflict(path, error))?;
-        }
-        Ok(())
+        Ok((staged.dev(), staged.ino()))
     })();
-    let _ = fs::unlinkat(&dir, temp.as_str(), AtFlags::empty());
-    write?;
-    dir.sync_all().map_err(|error| {
-        ToolResult::new(
-            ToolStatus::Uncertain,
+    let staged_id = match check {
+        Ok(id) => id,
+        Err(error) => {
+            let _ = fs::unlinkat(&backup_dir, slot.as_str(), AtFlags::empty());
+            return Err(error);
+        }
+    };
+
+    before_publish();
+    if let Err(error) = fs::renameat_with(
+        &backup_dir,
+        slot.as_str(),
+        &target,
+        name,
+        fs::RenameFlags::EXCHANGE,
+    ) {
+        let message = format!(
+            "atomic exchange failed: {error}. Recovery slot retained at {}",
+            backup.display()
+        );
+        return Err(match error {
+            rustix::io::Errno::INVAL
+            | rustix::io::Errno::OPNOTSUPP
+            | rustix::io::Errno::NOSYS
+            | rustix::io::Errno::XDEV
+            | rustix::io::Errno::NOENT => conflict(path, message),
+            _ => uncertain(path, message),
+        });
+    }
+
+    target
+        .sync_all()
+        .and_then(|_| backup_dir.sync_all())
+        .map_err(|e| {
+            uncertain(
+                path,
+                format!(
+                    "directory sync failed after exchange: {e}. Inspect {}",
+                    backup.display()
+                ),
+            )
+        })?;
+    let displaced = version(&backup_dir, OsStr::new(&slot));
+    let published = version(&target, name);
+    if !matches!(published, Ok(Some(ref v)) if (v.dev, v.inode) == staged_id
+        && v.digest == change.after && v.mode == original.mode && v.uid == original.uid && v.gid == original.gid)
+        || !matches!(displaced, Ok(Some(_)))
+    {
+        return Err(uncertain(
+            path,
             format!(
-                "{} was written but directory sync failed: {error}",
-                path.display()
+                "could not confirm both entries after exchange. Inspect {}",
+                backup.display()
             ),
-        )
-    })
+        ));
+    }
+    if let Ok(Some(displaced)) = displaced
+        && displaced != original
+    {
+        return Err(conflict(
+            path,
+            format!(
+                "concurrent replacement detected. Displaced SHA-256 {}. Inspect the current file and the displaced entry at {}",
+                displaced.digest,
+                backup.display()
+            ),
+        ));
+    }
+    Ok(Some(backup))
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Recovery {
+    Before,
+    After,
+    Uncertain,
+}
+
+pub(super) fn reconcile(
+    root: &Path,
+    recovery: &Path,
+    change: &FileChange,
+    id: &str,
+) -> (Recovery, Option<PathBuf>) {
+    let path = Path::new(&change.path);
+    if !change.preserve_displaced {
+        let observed = discard_staging(root, path, id).and_then(|()| current(root, path));
+        let state = match observed {
+            Ok(value) if value.as_deref() == Some(&change.after) => Recovery::After,
+            Ok(value) if value == change.before => Recovery::Before,
+            _ => Recovery::Uncertain,
+        };
+        return (state, None);
+    }
+    let Ok((target, name)) = parent(root, path, false) else {
+        return (Recovery::Uncertain, Some(recovery.to_owned()));
+    };
+    let Ok(slot) = recovery_slot(id, path) else {
+        return (Recovery::Uncertain, Some(recovery.to_owned()));
+    };
+    let backup = recovery.join(&slot);
+    let displaced = match recovery_dir(recovery, false) {
+        Ok(dir) => version(&dir, OsStr::new(&slot)),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    };
+    let observed = version(&target, name);
+    match (observed, displaced) {
+        (Ok(Some(current)), Ok(None)) if Some(&current.digest) == change.before.as_ref() => (
+            if current.digest == change.after {
+                Recovery::After
+            } else {
+                Recovery::Before
+            },
+            None,
+        ),
+        (Ok(Some(current)), Ok(Some(old)))
+            if current.mode == old.mode && current.uid == old.uid && current.gid == old.gid =>
+        {
+            let state = if current.digest == change.after
+                && Some(&old.digest) == change.before.as_ref()
+            {
+                Recovery::After
+            } else if Some(&current.digest) == change.before.as_ref() && old.digest == change.after
+            {
+                Recovery::Before
+            } else {
+                Recovery::Uncertain
+            };
+            (state, Some(backup))
+        }
+        (_, Ok(None)) => (Recovery::Uncertain, None),
+        _ => (Recovery::Uncertain, Some(backup)),
+    }
+}
+
+fn uncertain(path: &Path, message: impl std::fmt::Display) -> ToolResult {
+    ToolResult::new(
+        ToolStatus::Uncertain,
+        format!("{}: {message}", path.display()),
+    )
 }
 
 pub(super) fn conflict(path: &Path, error: impl std::fmt::Display) -> ToolResult {
@@ -267,4 +549,203 @@ pub(super) fn lines(
         let _ = write!(&mut result, "{} | {line}", index + 1);
     }
     Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{fs as std_fs, os::unix::fs::PermissionsExt};
+
+    const ID: &str = "00000000-0000-4000-8000-000000000007";
+    const OLD: &[u8] = b"original content\n";
+    const NEW: &[u8] = b"agent replacement\n";
+    const USER: &[u8] = b"concurrent editor save\n";
+
+    struct Fixture {
+        _base: tempfile::TempDir,
+        recovery: PathBuf,
+        root: PathBuf,
+        target: PathBuf,
+    }
+
+    impl Fixture {
+        fn new(existing: bool) -> Self {
+            let base = tempfile::tempdir().unwrap();
+            let root = base.path().join("worktree");
+            let git = root.join(".git");
+            std_fs::create_dir_all(&git).unwrap();
+            let recovery = git.join("jiguang-recovery");
+            let target = root.join("file.txt");
+            if existing {
+                std_fs::write(&target, OLD).unwrap();
+                std_fs::set_permissions(&target, std_fs::Permissions::from_mode(0o751)).unwrap();
+            }
+            Self {
+                _base: base,
+                recovery,
+                root,
+                target,
+            }
+        }
+
+        fn change(&self, existing: bool) -> FileChange {
+            FileChange {
+                path: "file.txt".into(),
+                before: existing.then(|| sha256(OLD)),
+                after: sha256(NEW),
+                preserve_displaced: existing,
+            }
+        }
+
+        fn backup(&self) -> PathBuf {
+            self.recovery
+                .join(recovery_slot(ID, Path::new("file.txt")).unwrap())
+        }
+    }
+
+    #[test]
+    fn overwrite_keeps_mode_and_displaced_inode_available_to_late_editor() {
+        let fixture = Fixture::new(true);
+        let change = fixture.change(true);
+        let mut editor = std_fs::OpenOptions::new()
+            .write(true)
+            .open(&fixture.target)
+            .unwrap();
+        let old_inode = editor.metadata().unwrap().ino();
+        let retained = write(&fixture.root, &fixture.recovery, &change, NEW, ID)
+            .unwrap()
+            .unwrap();
+        assert_eq!(std_fs::read(&fixture.target).unwrap(), NEW);
+        assert_eq!(
+            std_fs::metadata(&fixture.target).unwrap().mode() & 0o777,
+            0o751
+        );
+        assert_eq!(std_fs::metadata(&retained).unwrap().ino(), old_inode);
+        assert_eq!(std_fs::read(&retained).unwrap(), OLD);
+        assert_eq!(
+            reconcile(&fixture.root, &fixture.recovery, &change, ID),
+            (Recovery::After, Some(retained.clone()))
+        );
+        editor.set_len(0).unwrap();
+        editor.write_all(USER).unwrap();
+        editor.sync_all().unwrap();
+        assert_eq!(std_fs::read(&retained).unwrap(), USER);
+        assert_eq!(std_fs::read(&fixture.target).unwrap(), NEW);
+        assert_eq!(
+            reconcile(&fixture.root, &fixture.recovery, &change, ID),
+            (Recovery::Uncertain, Some(retained))
+        );
+    }
+
+    #[test]
+    fn overwrite_retains_an_editor_rename_after_the_last_check() {
+        let fixture = Fixture::new(true);
+        let change = fixture.change(true);
+        let saved = fixture.root.join("editor.tmp");
+        std_fs::write(&saved, USER).unwrap();
+        let outcome =
+            write_before_publish(&fixture.root, &fixture.recovery, &change, NEW, ID, || {
+                std_fs::rename(saved, &fixture.target).unwrap();
+            })
+            .unwrap_err();
+        let backup = fixture.backup();
+        assert_eq!(outcome.status, ToolStatus::Conflict);
+        assert!(outcome.output.contains(backup.to_str().unwrap()));
+        assert!(outcome.output.contains(&sha256(USER)));
+        assert_eq!(std_fs::read(&backup).unwrap(), USER);
+        assert_eq!(
+            reconcile(&fixture.root, &fixture.recovery, &change, ID),
+            (Recovery::Uncertain, Some(backup.clone()))
+        );
+        assert_eq!(std_fs::read(&backup).unwrap(), USER);
+    }
+
+    #[test]
+    fn new_file_publication_never_overwrites_a_concurrent_creator() {
+        let fixture = Fixture::new(false);
+        let change = fixture.change(false);
+        let result =
+            write_before_publish(&fixture.root, &fixture.recovery, &change, NEW, ID, || {
+                std_fs::write(&fixture.target, USER).unwrap();
+            })
+            .unwrap_err();
+        assert_eq!(result.status, ToolStatus::Conflict);
+        assert!(result.output.contains("file.txt"));
+        assert_eq!(std_fs::read(&fixture.target).unwrap(), USER);
+        assert_eq!(
+            reconcile(&fixture.root, &fixture.recovery, &change, ID),
+            (Recovery::Uncertain, None)
+        );
+        assert_eq!(std_fs::read(&fixture.target).unwrap(), USER);
+    }
+
+    #[test]
+    fn interruption_before_exchange_keeps_the_original_at_the_target() {
+        let fixture = Fixture::new(true);
+        let change = fixture.change(true);
+        let slot = fixture.backup();
+        let directory = recovery_dir(&fixture.recovery, true).unwrap();
+        stage(
+            &directory,
+            slot.file_name().unwrap().to_str().unwrap(),
+            NEW,
+            0o751,
+        )
+        .unwrap();
+        assert_eq!(
+            reconcile(&fixture.root, &fixture.recovery, &change, ID),
+            (Recovery::Before, Some(slot.clone()))
+        );
+        assert_eq!(std_fs::read(&fixture.target).unwrap(), OLD);
+        assert_eq!(std_fs::read(&slot).unwrap(), NEW);
+    }
+
+    #[test]
+    fn normal_creation_and_recovery_do_not_need_a_backup() {
+        let fixture = Fixture::new(false);
+        let change = fixture.change(false);
+        assert_eq!(
+            write(&fixture.root, &fixture.recovery, &change, NEW, ID).unwrap(),
+            None
+        );
+        assert_eq!(std_fs::read(&fixture.target).unwrap(), NEW);
+        assert_eq!(
+            std_fs::metadata(&fixture.target).unwrap().mode() & 0o777,
+            0o644
+        );
+        assert_eq!(
+            reconcile(&fixture.root, &fixture.recovery, &change, ID),
+            (Recovery::After, None)
+        );
+    }
+
+    #[test]
+    fn one_execution_keeps_distinct_slots_for_equal_basenames() {
+        let fixture = Fixture::new(true);
+        let first = write(
+            &fixture.root,
+            &fixture.recovery,
+            &fixture.change(true),
+            NEW,
+            ID,
+        )
+        .unwrap()
+        .unwrap();
+        std_fs::create_dir(fixture.root.join("nested")).unwrap();
+        std_fs::write(fixture.root.join("nested/file.txt"), OLD).unwrap();
+        let second_change = FileChange {
+            path: "nested/file.txt".into(),
+            ..fixture.change(true)
+        };
+        let second = write(&fixture.root, &fixture.recovery, &second_change, NEW, ID)
+            .unwrap()
+            .unwrap();
+        assert_ne!(first, second);
+        assert_eq!(std_fs::read(first).unwrap(), OLD);
+        assert_eq!(std_fs::read(&second).unwrap(), OLD);
+        assert_eq!(
+            reconcile(&fixture.root, &fixture.recovery, &second_change, ID),
+            (Recovery::After, Some(second))
+        );
+    }
 }

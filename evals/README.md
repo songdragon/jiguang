@@ -15,3 +15,84 @@ python3 evals/run.py --case after-write
 结果包含任务集、初始树、终局、外部验收、恢复、耗时、模型调用数、工具调用数和可观察的 token 用量。Fake Provider 的用量记录为未知。该基线度量本地执行链；真实模型的任务完成率需要单独运行。保留集在同一开发仓库可见，盲测时应把它及独立验收器移到评估环境。
 
 [首轮离线结果](baseline.json)
+
+## 真实模型基线
+
+`live.py` 运行普通 Rust CLI，调用所选官方 API。默认跑单文件修复、用失败检查复现后修复、跨文件配置三题。每次提供新的 `--out` 目录，退出后可查看 argv、Task/Run 状态、事件、diff、工具产物和外部检查结果。工作区仅包含合成夹具。Python 检查器限制夹具代码使用的语法和能力，外部验收还使用不同输入。
+
+```sh
+cargo build -p jiguang-cli --locked
+python3 evals/live.py --provider deepseek --model deepseek-flash --out /tmp/jiguang-deepseek-baseline
+python3 evals/live.py --provider deepseek --protocol messages --model deepseek-v4-pro --out /tmp/jiguang-messages-baseline
+python3 evals/live.py --provider deepseek --protocol messages --model deepseek-v4-pro --thinking enabled --out /tmp/jiguang-messages-thinking
+python3 evals/live.py --provider anthropic --protocol messages --model claude-sonnet-5 --thinking adaptive --out /tmp/jiguang-anthropic-adaptive
+python3 evals/live.py --provider anthropic --protocol messages --model claude-sonnet-5-5 --thinking adaptive --out /tmp/jiguang-anthropic-prefix
+python3 evals/live.py --provider openai --model "$JIGUANG_OPENAI_MODEL" --out /tmp/jiguang-openai-baseline
+```
+
+对应的 API key 通过环境传入。`--case` 可重复选择用例。结果只保存模型、预算和运行证据。[DeepSeek 首次实跑](../docs/tasks/JG-0001-real-loop-baseline/README.md)
+
+### Profile 对照
+
+对同一二进制和模型分别加 `--profile baseline` 与 `--profile deepseek-v4-pro`，为每次运行提供新的 `--out`。DeepSeek Flash 的 Messages 对照使用 `--profile deepseek-flash-messages`。可用 `--profile auto` 验证默认选择。每题保存有效 Profile、客户端、初始树、终局、用量和耗时。有效调用以已结算工具为分母，成功工具和实际运行后返回非零退出码的验收调用计为有效。参数错误、待授权调用及模型响应错误另行检查。 [V4 Pro 对照](../docs/tasks/JG-0004-model-profiles/README.md)
+
+### 写后中断恢复
+
+`recover.py` 使用 SQLite 触发器拒绝合成仓库内首次写入的结果提交。默认启动本地 Responses 夹具，`--fixture-protocol messages` 从 Messages 开始。保存同配置与换配置的首个恢复请求，验证调用 ID、批次进度和未启动项。第三个场景模拟用户写入不同内容，确认恢复在模型请求前停下。
+
+```sh
+python3 evals/recover.py --out /tmp/jiguang-recovery-fixtures
+python3 evals/recover.py --fixture-protocol messages --out /tmp/jiguang-recovery-messages-fixtures
+python3 evals/recover.py --fixture-protocol messages --fixture-thinking --out /tmp/jiguang-recovery-thinking-fixtures
+python3 evals/recover.py --fixture-protocol messages --fixture-anthropic-adaptive --out /tmp/jiguang-recovery-anthropic-fixtures
+python3 evals/recover.py --fixture-protocol messages --fixture-anthropic-prefix --out /tmp/jiguang-recovery-anthropic-prefix-fixtures
+python3 evals/recover.py --official deepseek --model deepseek-v4-pro --out /tmp/jiguang-recovery-same
+python3 evals/recover.py --official deepseek --model deepseek-v4-pro --resume-model deepseek-flash --out /tmp/jiguang-recovery-switch
+python3 evals/recover.py --official deepseek --protocol messages --model deepseek-v4-pro --out /tmp/jiguang-recovery-messages
+python3 evals/recover.py --official deepseek --protocol messages --model deepseek-v4-pro --resume-protocol responses --out /tmp/jiguang-recovery-messages-to-responses
+python3 evals/recover.py --official deepseek --protocol messages --model deepseek-v4-pro --thinking enabled --out /tmp/jiguang-recovery-thinking
+python3 evals/recover.py --official anthropic --protocol messages --model claude-sonnet-5 --thinking adaptive --out /tmp/jiguang-recovery-anthropic
+python3 evals/recover.py --official anthropic --protocol messages --model claude-sonnet-5-5 --thinking adaptive --out /tmp/jiguang-recovery-anthropic-prefix
+python3 evals/recover.py --official deepseek --protocol messages --model deepseek-flash --profile deepseek-flash-messages-v3 --out /tmp/jiguang-recovery-version-id
+```
+
+官方模式使用相应 API key，并以独立行为检查和单次实际写入判断是否恢复成功。 [恢复验收记录](../docs/tasks/JG-0006-durable-resume/README.md)
+
+官方写后恢复可用 `--resume-binary /path/to/verified/jiguang` 在同一 Task 上切换 CLI 产物。`--binary` 用于初次写入，回执分别记录两个二进制摘要。可同时使用 `--resume-model` 和 `--resume-protocol` 复验模型和客户端更换。
+
+### 固定版本的真实 Rust 项目
+
+`rust_project.py` 校验并解包公开的 `semver 1.0.28`，在临时 Git 工作区给真实模型一个涉及解析与公共文档的任务。模型通过配置的 Cargo 验收复现、修改和复验。仓库外的独立验收检查 wildcard、预发行匹配、非法前缀、两个源码文件的改动范围，以及三个公开解析方法各自具备前缀说明。 [上游发行包](https://docs.rs/crate/semver/1.0.28)
+
+传入 `--documentation-criterion` 时，三个方法的前缀说明作为独立的 CLI 验收项，与 Cargo 行为检查共同绑定最终工作区快照。评估结果记录是否启用了该项。文档文字与行为是否一致仍需核对补丁。
+
+```sh
+python3 evals/rust_project.py --archive /path/to/semver-1.0.28.crate \
+  --out /tmp/jiguang-semver-real-loop
+```
+
+默认选择 DeepSeek V4 Pro Messages 思考模式并读取 `DEEPSEEK_API_KEY`。用 `--thinking disabled` 进行同题模式对照。验收依据带实际 diff、Task/Run、CLI 终局和外部 Cargo 结果的回执。 [生产候选验收](../docs/tasks/JG-0011-production-evaluation/README.md)
+
+`--project percent-encoding` 使用 `percent-encoding 2.3.2`，要求新增严格解码 API、保留宽松行为，并报告非法转义的原输入字节偏移。CLI 先以缺失 API 的编译错误复现基线。随后四项验收分别覆盖默认特性、关闭默认特性、文档测试及 Rust 1.51 编译。独立验证再核对保留用例、Rustdoc、两个源码路径和四项回执是否对应最终快照。`--upstream-rustc` 需传入实际的 Rust 1.51.0 编译器。 [上游发行包](https://docs.rs/crate/percent-encoding/2.3.2) · [运行记录](../docs/tasks/JG-0014-cross-project-live-evaluation/README.md)
+
+```sh
+python3 evals/rust_project.py --project percent-encoding \
+  --archive /path/to/percent-encoding-2.3.2.crate \
+  --upstream-rustc /path/to/rustc-1.51.0/bin/rustc \
+  --provider deepseek --model deepseek-flash --protocol messages \
+  --profile deepseek-flash-messages-v5 --out /tmp/jiguang-percent-encoding-real-loop
+```
+
+## 直连发布候选构建
+
+`release_candidate.py` 使用 Python 3.11 或更新版本。传入所选工具链的实际 Cargo 和 rustc、已缓存的 crates.io registry，以及一个不存在的输出目录。脚本快照当前工作树的构建输入，按锁文件校验缓存归档。在两个独立的源码、Cargo 和构建目录离线执行锁定的优化构建。每轮输出二进制、编译事件、普通与构建期依赖图。`manifest.json` 保存构建输入和产物的摘要，并核对两轮依赖图及二进制是否完全相同。
+
+```sh
+python3.11 evals/release_candidate.py \
+  --cargo "$(rustup which --toolchain 1.89.0 cargo)" \
+  --rustc "$(rustup which --toolchain 1.89.0 rustc)" \
+  --registry "${CARGO_HOME:-$HOME/.cargo}/registry" \
+  --out /tmp/jiguang-direct-release
+```
+
+交叉构建可传入 `--target`、目标链接器及相应的 `--cc`、`--cxx` 和 `--ar`，并在目标系统使用生成的 `jiguang` 运行独立验收。发布与运行回执见 [生产候选评估](../docs/tasks/JG-0011-production-evaluation/README.md)。

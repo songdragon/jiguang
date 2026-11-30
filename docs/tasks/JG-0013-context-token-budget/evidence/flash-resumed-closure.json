@@ -1,0 +1,12 @@
+{
+  "task_id": "4228bd7b-6c06-4ef1-b3ae-dea4858fd629",
+  "from_run": "f891f432-b681-4f00-80d5-adbe79814beb",
+  "run_id": "f42e8f1f-9ba7-4873-89ca-1cd4adc5cffb",
+  "source_build_sha256": "a56fd00035ae5d7aa80164872982fc3e99d356c6368dfa088bdef00789a98323",
+  "outcome": "completed",
+  "model_requests": 1,
+  "tool_calls": 0,
+  "known_tokens": 14550,
+  "snapshot_unchanged": true,
+  "independent_cargo_pass": true
+}

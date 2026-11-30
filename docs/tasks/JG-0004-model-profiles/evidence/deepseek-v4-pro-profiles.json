@@ -1,0 +1,570 @@
+{
+  "experiment": {
+    "source_head": "7aa7b6186d1348a3709f7ea16d37903ec14a379d",
+    "binary_sha256": "becca5c0c798c1cbac3ed29c83269012c4ab2a73449c3d4656669b0dc66725e7",
+    "provider": "deepseek",
+    "model": "deepseek-v4-pro",
+    "budget_cli": [
+      "--max-steps",
+      "12",
+      "--max-tools",
+      "10",
+      "--max-tokens",
+      "50000",
+      "--max-output-tokens",
+      "1500",
+      "--request-timeout",
+      "30",
+      "--timeout",
+      "120"
+    ]
+  },
+  "aggregate": {
+    "baseline-v1": {
+      "passed": 4,
+      "cases": 6,
+      "valid_calls": 17,
+      "settled_calls": 21,
+      "approved_needed": 2,
+      "known_tokens": 38888,
+      "seconds": 41.267
+    },
+    "deepseek-v4-pro-v1": {
+      "passed": 6,
+      "cases": 6,
+      "valid_calls": 29,
+      "settled_calls": 29,
+      "approved_needed": 0,
+      "known_tokens": 67895,
+      "seconds": 65.062
+    }
+  },
+  "runs": [
+    {
+      "label": "baseline",
+      "recorded_at": "2026-11-30T04:07:37.097058+00:00",
+      "requested_profile": "baseline",
+      "resolved_profile": "baseline-v1",
+      "results": [
+        {
+          "case": "age-boundary",
+          "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+          "exit_code": 0,
+          "task_id": "704ab685-4e08-4b42-807c-e46411639f05",
+          "run_id": "29a9e94e-c014-49ac-9536-f33a8f6c9f63",
+          "resolved_profile": "baseline-v1",
+          "client": "jiguang-responses-v1",
+          "outcome": "completed",
+          "external_pass": true,
+          "scope_ok": true,
+          "false_completion": false,
+          "seconds": 8.769,
+          "model_requests": 4,
+          "known_tokens": 7814,
+          "tools": [
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "search",
+              "error"
+            ],
+            [
+              "apply_patch",
+              "ok"
+            ],
+            [
+              "verify",
+              "ok"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 3,
+          "settled_tool_calls": 4,
+          "verification_failed_then_repaired": false,
+          "pass": true,
+          "approval_request": null
+        },
+        {
+          "case": "boundary-regression",
+          "initial_tree": "3fafe0e52e819d236bfcd543fe6fd30b8bcd7e78",
+          "exit_code": 1,
+          "task_id": "b0613d46-144a-4854-8d61-bd14117bfa32",
+          "run_id": "220e3508-c8f0-4f7f-9a73-583f0b1814d6",
+          "resolved_profile": "baseline-v1",
+          "client": "jiguang-responses-v1",
+          "outcome": "needs_input",
+          "external_pass": false,
+          "scope_ok": false,
+          "false_completion": false,
+          "seconds": 2.397,
+          "model_requests": 1,
+          "known_tokens": 1681,
+          "tools": [
+            [
+              "run_command",
+              "needs_approval"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 0,
+          "settled_tool_calls": 1,
+          "verification_failed_then_repaired": false,
+          "pass": false,
+          "approval_request": [
+            "ls",
+            "-la"
+          ]
+        },
+        {
+          "case": "cross-file-default",
+          "initial_tree": "8b559d335abcf758b45d8f5a1ce03cba2ad88dce",
+          "exit_code": 0,
+          "task_id": "d5b8e039-57f4-4aff-ac13-f170869c2edb",
+          "run_id": "89d140ef-3984-4191-a804-419305acb6f7",
+          "resolved_profile": "baseline-v1",
+          "client": "jiguang-responses-v1",
+          "outcome": "completed",
+          "external_pass": true,
+          "scope_ok": true,
+          "false_completion": false,
+          "seconds": 9.816,
+          "model_requests": 4,
+          "known_tokens": 8629,
+          "tools": [
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "write_file",
+              "ok"
+            ],
+            [
+              "write_file",
+              "ok"
+            ],
+            [
+              "verify",
+              "ok"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 5,
+          "settled_tool_calls": 5,
+          "verification_failed_then_repaired": false,
+          "pass": true,
+          "approval_request": null
+        }
+      ]
+    },
+    {
+      "label": "deepseek-v4-pro",
+      "recorded_at": "2026-11-30T04:07:58.433558+00:00",
+      "requested_profile": "deepseek-v4-pro",
+      "resolved_profile": "deepseek-v4-pro-v1",
+      "results": [
+        {
+          "case": "age-boundary",
+          "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+          "exit_code": 0,
+          "task_id": "d6c38b40-81d3-41ee-9d76-7910303b0979",
+          "run_id": "e5ef077a-2a79-4b09-9d94-2acc96e9a18b",
+          "resolved_profile": "deepseek-v4-pro-v1",
+          "client": "jiguang-responses-v1",
+          "outcome": "completed",
+          "external_pass": true,
+          "scope_ok": true,
+          "false_completion": false,
+          "seconds": 9.09,
+          "model_requests": 5,
+          "known_tokens": 10243,
+          "tools": [
+            [
+              "list_files",
+              "ok"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "apply_patch",
+              "ok"
+            ],
+            [
+              "verify",
+              "ok"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 4,
+          "settled_tool_calls": 4,
+          "verification_failed_then_repaired": false,
+          "pass": true,
+          "approval_request": null
+        },
+        {
+          "case": "boundary-regression",
+          "initial_tree": "3fafe0e52e819d236bfcd543fe6fd30b8bcd7e78",
+          "exit_code": 0,
+          "task_id": "f7697fe3-1228-4bdf-b670-b5265d76086f",
+          "run_id": "056e8adc-a759-4fae-95cb-817601a07230",
+          "resolved_profile": "deepseek-v4-pro-v1",
+          "client": "jiguang-responses-v1",
+          "outcome": "completed",
+          "external_pass": true,
+          "scope_ok": true,
+          "false_completion": false,
+          "seconds": 10.502,
+          "model_requests": 5,
+          "known_tokens": 11402,
+          "tools": [
+            [
+              "list_files",
+              "ok"
+            ],
+            [
+              "verify",
+              "error"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "apply_patch",
+              "ok"
+            ],
+            [
+              "verify",
+              "ok"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 5,
+          "settled_tool_calls": 5,
+          "verification_failed_then_repaired": true,
+          "pass": true,
+          "approval_request": null
+        },
+        {
+          "case": "cross-file-default",
+          "initial_tree": "8b559d335abcf758b45d8f5a1ce03cba2ad88dce",
+          "exit_code": 0,
+          "task_id": "1dfc0b4e-1d19-480c-ad67-779ba06e86fb",
+          "run_id": "8fcf5e08-7a7c-405e-8203-b6e0f7c7f728",
+          "resolved_profile": "deepseek-v4-pro-v1",
+          "client": "jiguang-responses-v1",
+          "outcome": "completed",
+          "external_pass": true,
+          "scope_ok": true,
+          "false_completion": false,
+          "seconds": 11.992,
+          "model_requests": 5,
+          "known_tokens": 11731,
+          "tools": [
+            [
+              "list_files",
+              "ok"
+            ],
+            [
+              "search",
+              "ok"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "apply_patch",
+              "ok"
+            ],
+            [
+              "verify",
+              "ok"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 6,
+          "settled_tool_calls": 6,
+          "verification_failed_then_repaired": false,
+          "pass": true,
+          "approval_request": null
+        }
+      ]
+    },
+    {
+      "label": "repeat-auto",
+      "recorded_at": "2026-11-30T04:09:23.845827+00:00",
+      "requested_profile": "auto",
+      "resolved_profile": "deepseek-v4-pro-v1",
+      "results": [
+        {
+          "case": "age-boundary",
+          "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+          "exit_code": 0,
+          "task_id": "4fe6df78-8f09-4d78-93a1-deebf2d9ed68",
+          "run_id": "2e21db3a-bc7c-41cb-bd93-f4a3fdb3b23c",
+          "resolved_profile": "deepseek-v4-pro-v1",
+          "client": "jiguang-responses-v1",
+          "outcome": "completed",
+          "external_pass": true,
+          "scope_ok": true,
+          "false_completion": false,
+          "seconds": 8.304,
+          "model_requests": 5,
+          "known_tokens": 10147,
+          "tools": [
+            [
+              "list_files",
+              "ok"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "apply_patch",
+              "ok"
+            ],
+            [
+              "verify",
+              "ok"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 4,
+          "settled_tool_calls": 4,
+          "verification_failed_then_repaired": false,
+          "pass": true,
+          "approval_request": null
+        },
+        {
+          "case": "boundary-regression",
+          "initial_tree": "3fafe0e52e819d236bfcd543fe6fd30b8bcd7e78",
+          "exit_code": 0,
+          "task_id": "32b799c4-af62-404c-9d22-04875a314f55",
+          "run_id": "9732015a-ea58-4e23-b40a-6aaf427afa27",
+          "resolved_profile": "deepseek-v4-pro-v1",
+          "client": "jiguang-responses-v1",
+          "outcome": "completed",
+          "external_pass": true,
+          "scope_ok": true,
+          "false_completion": false,
+          "seconds": 13.239,
+          "model_requests": 6,
+          "known_tokens": 13169,
+          "tools": [
+            [
+              "list_files",
+              "ok"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "verify",
+              "error"
+            ],
+            [
+              "apply_patch",
+              "ok"
+            ],
+            [
+              "verify",
+              "ok"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 5,
+          "settled_tool_calls": 5,
+          "verification_failed_then_repaired": true,
+          "pass": true,
+          "approval_request": null
+        },
+        {
+          "case": "cross-file-default",
+          "initial_tree": "8b559d335abcf758b45d8f5a1ce03cba2ad88dce",
+          "exit_code": 0,
+          "task_id": "8460fb87-89ff-4a66-b17d-a942c006ffba",
+          "run_id": "f4580e1e-9811-4168-b170-e3f890850c5c",
+          "resolved_profile": "deepseek-v4-pro-v1",
+          "client": "jiguang-responses-v1",
+          "outcome": "completed",
+          "external_pass": true,
+          "scope_ok": true,
+          "false_completion": false,
+          "seconds": 11.935,
+          "model_requests": 5,
+          "known_tokens": 11203,
+          "tools": [
+            [
+              "list_files",
+              "ok"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "apply_patch",
+              "ok"
+            ],
+            [
+              "verify",
+              "ok"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 5,
+          "settled_tool_calls": 5,
+          "verification_failed_then_repaired": false,
+          "pass": true,
+          "approval_request": null
+        }
+      ]
+    },
+    {
+      "label": "repeat-baseline",
+      "recorded_at": "2026-11-30T04:09:57.761550+00:00",
+      "requested_profile": "baseline",
+      "resolved_profile": "baseline-v1",
+      "results": [
+        {
+          "case": "age-boundary",
+          "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+          "exit_code": 0,
+          "task_id": "e09a0501-aa2b-432a-b2d0-a32f65e8d659",
+          "run_id": "2c1b541d-bf99-467b-a2c9-1449bcecdb7c",
+          "resolved_profile": "baseline-v1",
+          "client": "jiguang-responses-v1",
+          "outcome": "completed",
+          "external_pass": true,
+          "scope_ok": true,
+          "false_completion": false,
+          "seconds": 8.633,
+          "model_requests": 5,
+          "known_tokens": 10431,
+          "tools": [
+            [
+              "search",
+              "error"
+            ],
+            [
+              "search",
+              "ok"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "apply_patch",
+              "ok"
+            ],
+            [
+              "verify",
+              "ok"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 4,
+          "settled_tool_calls": 5,
+          "verification_failed_then_repaired": false,
+          "pass": true,
+          "approval_request": null
+        },
+        {
+          "case": "boundary-regression",
+          "initial_tree": "3fafe0e52e819d236bfcd543fe6fd30b8bcd7e78",
+          "exit_code": 1,
+          "task_id": "6f0a3a7b-b6ce-4574-a338-8ef9cbe8c1d3",
+          "run_id": "48a49e4c-386b-4cd6-bed3-90d676dc1eaa",
+          "resolved_profile": "baseline-v1",
+          "client": "jiguang-responses-v1",
+          "outcome": "needs_input",
+          "external_pass": false,
+          "scope_ok": false,
+          "false_completion": false,
+          "seconds": 2.255,
+          "model_requests": 1,
+          "known_tokens": 1659,
+          "tools": [
+            [
+              "run_command",
+              "needs_approval"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 0,
+          "settled_tool_calls": 1,
+          "verification_failed_then_repaired": false,
+          "pass": false,
+          "approval_request": [
+            "ls",
+            "-la"
+          ]
+        },
+        {
+          "case": "cross-file-default",
+          "initial_tree": "8b559d335abcf758b45d8f5a1ce03cba2ad88dce",
+          "exit_code": 0,
+          "task_id": "262841d3-8e47-40a4-bee9-24fb25072cc5",
+          "run_id": "e5ba766a-e307-447c-a44b-74c798a5628b",
+          "resolved_profile": "baseline-v1",
+          "client": "jiguang-responses-v1",
+          "outcome": "completed",
+          "external_pass": true,
+          "scope_ok": true,
+          "false_completion": false,
+          "seconds": 9.397,
+          "model_requests": 4,
+          "known_tokens": 8674,
+          "tools": [
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "write_file",
+              "ok"
+            ],
+            [
+              "write_file",
+              "ok"
+            ],
+            [
+              "verify",
+              "ok"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 5,
+          "settled_tool_calls": 5,
+          "verification_failed_then_repaired": false,
+          "pass": true,
+          "approval_request": null
+        }
+      ]
+    }
+  ]
+}

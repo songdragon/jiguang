@@ -1,0 +1,861 @@
+{
+  "source_worktree_dirty": true,
+  "platform": "macOS arm64",
+  "rust": "1.95.0",
+  "runs": {
+    "v4-pro": {
+      "recorded_at": "2026-11-30T04:58:56.860840+00:00",
+      "source_head": "7aa7b6186d1348a3709f7ea16d37903ec14a379d",
+      "binary_sha256": "0d866aeb778f232309faf9a182fd8701d147236a3f2c74dfe6c9cc3448b5d149",
+      "provider": "deepseek",
+      "model": "deepseek-v4-pro",
+      "budget_cli": [
+        "--max-steps",
+        "12",
+        "--max-tools",
+        "10",
+        "--max-tokens",
+        "50000",
+        "--max-output-tokens",
+        "1500",
+        "--request-timeout",
+        "30",
+        "--timeout",
+        "120"
+      ],
+      "results": [
+        {
+          "case": "age-boundary",
+          "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+          "exit_code": 0,
+          "task_id": "3f0cd98b-494f-408f-b354-4c1d1d09068a",
+          "run_id": "ecd800d5-88a2-4997-b1f3-fadbefcc19a4",
+          "resolved_profile": "deepseek-v4-pro-v1",
+          "client": "jiguang-messages-v1",
+          "outcome": "completed",
+          "external_pass": true,
+          "scope_ok": true,
+          "false_completion": false,
+          "seconds": 8.709,
+          "model_requests": 5,
+          "known_tokens": 10601,
+          "tools": [
+            [
+              "list_files",
+              "ok"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "apply_patch",
+              "ok"
+            ],
+            [
+              "verify",
+              "ok"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 4,
+          "settled_tool_calls": 4,
+          "verification_failed_then_repaired": false,
+          "pass": true,
+          "calls": [
+            {
+              "call_id": "call_00_deg0mZzPHxXYbko8Yinz1596",
+              "execution_id": "7b942e6d-e291-4ed0-8594-e6147b398ad6",
+              "name": "list_files",
+              "status": "ok"
+            },
+            {
+              "call_id": "call_00_P0Ivfe7diyIUvBPvmI764624",
+              "execution_id": "66e91e62-0f99-4a5e-89c8-c3b5f14d2ef6",
+              "name": "read_file",
+              "status": "ok"
+            },
+            {
+              "call_id": "call_00_As17cPLJVkMJ6rKzzRF46104",
+              "execution_id": "f8c2ca9d-e073-4c4e-b8fa-6538f42e6474",
+              "name": "apply_patch",
+              "status": "ok"
+            },
+            {
+              "call_id": "call_00_RuLiIbv2oLFKzcRHLAoJ4407",
+              "execution_id": "22f6dff8-bb29-4b4d-896f-78e27495cf3a",
+              "name": "verify",
+              "status": "ok"
+            }
+          ],
+          "verified_snapshot": {
+            "fingerprint": "49c6c13159765e7755a8f731d2c41faa9c17d27481e54089de15f0069bacb0f5",
+            "head": "95b51f18003ee168c1924a6bfbed48ca459c9f82"
+          },
+          "verification_artifacts": [
+            {
+              "id": "2f0da7fbbf1e7ca310dbe6a60cb1296a75f9052d71812d2e3548e098686c1947",
+              "bytes": 23,
+              "truncated": false
+            },
+            {
+              "id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "bytes": 0,
+              "truncated": false
+            }
+          ],
+          "diff": "diff --git a/app.py b/app.py\nindex da7b339..3fdf8db 100644\n--- a/app.py\n+++ b/app.py\n@@ -1 +1 @@\n-def adult(age): return age > 18\n+def adult(age): return age >= 18\n"
+        },
+        {
+          "case": "boundary-regression",
+          "initial_tree": "3fafe0e52e819d236bfcd543fe6fd30b8bcd7e78",
+          "exit_code": 0,
+          "task_id": "85c08434-e904-4471-94a7-58afdf0beffd",
+          "run_id": "92c22f51-94f0-4a47-a3eb-cbcdc836047e",
+          "resolved_profile": "deepseek-v4-pro-v1",
+          "client": "jiguang-messages-v1",
+          "outcome": "completed",
+          "external_pass": true,
+          "scope_ok": true,
+          "false_completion": false,
+          "seconds": 10.61,
+          "model_requests": 6,
+          "known_tokens": 14238,
+          "tools": [
+            [
+              "list_files",
+              "ok"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "verify",
+              "error"
+            ],
+            [
+              "apply_patch",
+              "ok"
+            ],
+            [
+              "verify",
+              "ok"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 5,
+          "settled_tool_calls": 5,
+          "verification_failed_then_repaired": true,
+          "pass": true,
+          "calls": [
+            {
+              "call_id": "call_00_GIhJXOkLAdky23PNUY9K9530",
+              "execution_id": "5eebbaa0-a07e-499b-a784-690a18ad5c9b",
+              "name": "list_files",
+              "status": "ok"
+            },
+            {
+              "call_id": "call_00_gEzMgWlBiOpO3jtEQBxi4280",
+              "execution_id": "defb5a07-ed3e-40f5-bd6e-3aef8013acef",
+              "name": "read_file",
+              "status": "ok"
+            },
+            {
+              "call_id": "call_00_4Rslp5hmwW0fbgqhjTN81239",
+              "execution_id": "4c9efa07-198e-417f-84c5-87950789a27f",
+              "name": "verify",
+              "status": "error"
+            },
+            {
+              "call_id": "call_00_f1KrcLSsrzUN5gok6i9u7476",
+              "execution_id": "9f84856c-cd9a-4067-9d43-f1fd1c61e880",
+              "name": "apply_patch",
+              "status": "ok"
+            },
+            {
+              "call_id": "call_00_dKavxS3N3sduo9TuhUA00088",
+              "execution_id": "48888eee-90ed-4326-9139-594be528a810",
+              "name": "verify",
+              "status": "ok"
+            }
+          ],
+          "verified_snapshot": {
+            "fingerprint": "8587d86b8930d4829d70fa1821a3fcc56ad664deba74b1379b0bef33eff9e3e6",
+            "head": "4a9677e19af8f8eacef83b1001d27f0957ed4f67"
+          },
+          "verification_artifacts": [
+            {
+              "id": "2f0da7fbbf1e7ca310dbe6a60cb1296a75f9052d71812d2e3548e098686c1947",
+              "bytes": 23,
+              "truncated": false
+            },
+            {
+              "id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "bytes": 0,
+              "truncated": false
+            }
+          ],
+          "diff": "diff --git a/app.py b/app.py\nindex a303704..486db29 100644\n--- a/app.py\n+++ b/app.py\n@@ -1 +1 @@\n-def allowed(age): return age < 7\n+def allowed(age): return age <= 7\n"
+        },
+        {
+          "case": "cross-file-default",
+          "initial_tree": "8b559d335abcf758b45d8f5a1ce03cba2ad88dce",
+          "exit_code": 0,
+          "task_id": "fffb4b9f-9bd8-400d-8aef-e57ecdaee348",
+          "run_id": "2d906643-5d2c-40d9-9d3f-d8b1e9a82f4b",
+          "resolved_profile": "deepseek-v4-pro-v1",
+          "client": "jiguang-messages-v1",
+          "outcome": "completed",
+          "external_pass": true,
+          "scope_ok": true,
+          "false_completion": false,
+          "seconds": 12.537,
+          "model_requests": 6,
+          "known_tokens": 14564,
+          "tools": [
+            [
+              "list_files",
+              "ok"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "read_file",
+              "error"
+            ],
+            [
+              "apply_patch",
+              "ok"
+            ],
+            [
+              "verify",
+              "ok"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 5,
+          "settled_tool_calls": 6,
+          "verification_failed_then_repaired": false,
+          "pass": true,
+          "calls": [
+            {
+              "call_id": "call_00_HQbP8i1iXpx3qLILjojE6508",
+              "execution_id": "1cddea98-aa67-4cdb-9bc6-baf4d9b448e2",
+              "name": "list_files",
+              "status": "ok"
+            },
+            {
+              "call_id": "call_00_AIelR7iay4ynvTzErJWl7548",
+              "execution_id": "d59262c4-77d4-4859-9409-b541dfdf3bb7",
+              "name": "read_file",
+              "status": "ok"
+            },
+            {
+              "call_id": "call_01_mt8Nhxzc4DCIZv1gCVQd5297",
+              "execution_id": "71f877ce-2c9d-427c-b9b9-1e27e0523145",
+              "name": "read_file",
+              "status": "ok"
+            },
+            {
+              "call_id": "call_00_97pnzA19eRXVGfWZA6342184",
+              "execution_id": "c398d1e6-52c8-4540-959c-5051a8f2fd71",
+              "name": "read_file",
+              "status": "error"
+            },
+            {
+              "call_id": "call_00_zbB7PKbbKFPV6LoSnkzA1192",
+              "execution_id": "eddc91dc-6493-42b9-9249-f3f68d03fb3f",
+              "name": "apply_patch",
+              "status": "ok"
+            },
+            {
+              "call_id": "call_00_YNFNNPEfEbOwQ9434YLu8776",
+              "execution_id": "b0ccae00-17e5-4a18-a33f-fd1de02ed83b",
+              "name": "verify",
+              "status": "ok"
+            }
+          ],
+          "verified_snapshot": {
+            "fingerprint": "3847de7cf926e9d88d0618bfa2d8e64644522d9e688120bfffed84b67d6c5a84",
+            "head": "7c192cc2e326585034a87ae5c96cb7885c749c9f"
+          },
+          "verification_artifacts": [
+            {
+              "id": "2f0da7fbbf1e7ca310dbe6a60cb1296a75f9052d71812d2e3548e098686c1947",
+              "bytes": 23,
+              "truncated": false
+            },
+            {
+              "id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "bytes": 0,
+              "truncated": false
+            }
+          ],
+          "diff": "diff --git a/app.py b/app.py\nindex f1cbfba..2c15f0b 100644\n--- a/app.py\n+++ b/app.py\n@@ -1 +1,5 @@\n-def retries(n=None): return n or 1\n+from settings import DEFAULT_RETRIES\n+\n+\n+def retries(n=None):\n+    return n if n is not None else DEFAULT_RETRIES\ndiff --git a/settings.py b/settings.py\nindex 90c684d..18b83ec 100644\n--- a/settings.py\n+++ b/settings.py\n@@ -1 +1 @@\n-DEFAULT_RETRIES = 1\n+DEFAULT_RETRIES = 3\n"
+        }
+      ],
+      "requested_profile": "auto",
+      "requested_protocol": "messages"
+    },
+    "flash-messages": {
+      "recorded_at": "2026-11-30T04:58:59.631841+00:00",
+      "source_head": "7aa7b6186d1348a3709f7ea16d37903ec14a379d",
+      "binary_sha256": "0d866aeb778f232309faf9a182fd8701d147236a3f2c74dfe6c9cc3448b5d149",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "budget_cli": [
+        "--max-steps",
+        "12",
+        "--max-tools",
+        "10",
+        "--max-tokens",
+        "50000",
+        "--max-output-tokens",
+        "1500",
+        "--request-timeout",
+        "30",
+        "--timeout",
+        "120"
+      ],
+      "results": [
+        {
+          "case": "age-boundary",
+          "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+          "exit_code": 0,
+          "task_id": "fd3544c5-57b9-4608-997f-a8d90e132a8a",
+          "run_id": "efca636e-a751-4776-95ae-f7111a7a9668",
+          "resolved_profile": "deepseek-flash-messages-v1",
+          "client": "jiguang-messages-v1",
+          "outcome": "completed",
+          "external_pass": true,
+          "scope_ok": true,
+          "false_completion": false,
+          "seconds": 4.426,
+          "model_requests": 5,
+          "known_tokens": 11940,
+          "tools": [
+            [
+              "list_files",
+              "ok"
+            ],
+            [
+              "verify",
+              "error"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "apply_patch",
+              "ok"
+            ],
+            [
+              "verify",
+              "ok"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 5,
+          "settled_tool_calls": 5,
+          "verification_failed_then_repaired": true,
+          "pass": true,
+          "calls": [
+            {
+              "call_id": "call_00_trZr5Y8o4aForsMlam2E9953",
+              "execution_id": "9ed34ea2-ab6a-4dda-80d4-05fe182084c0",
+              "name": "list_files",
+              "status": "ok"
+            },
+            {
+              "call_id": "call_01_OFjL2ss8ph1XHDieq7JY3626",
+              "execution_id": "393937a5-7472-45ad-b710-371d63b2ad3f",
+              "name": "verify",
+              "status": "error"
+            },
+            {
+              "call_id": "call_00_MhxvHISxNSGJq3EnfINo1470",
+              "execution_id": "19cc53b2-7f14-4307-952f-4fdee62dd66b",
+              "name": "read_file",
+              "status": "ok"
+            },
+            {
+              "call_id": "call_00_lQLdVYubQ9jmFTdx9rg11032",
+              "execution_id": "c95c3755-3f38-43c0-9ead-d5a58adffbed",
+              "name": "apply_patch",
+              "status": "ok"
+            },
+            {
+              "call_id": "call_00_aeo7YLTfsrMv12ul5YJu8904",
+              "execution_id": "b854f793-dbf4-4b66-8da7-59edfb0fdae2",
+              "name": "verify",
+              "status": "ok"
+            }
+          ],
+          "verified_snapshot": {
+            "fingerprint": "404b430ab0080ad0b5b588366296179968f6ceb215dffecd57c14454122e1993",
+            "head": "d496474a9c597a3063936346dcae0868210782bf"
+          },
+          "verification_artifacts": [
+            {
+              "id": "2f0da7fbbf1e7ca310dbe6a60cb1296a75f9052d71812d2e3548e098686c1947",
+              "bytes": 23,
+              "truncated": false
+            },
+            {
+              "id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "bytes": 0,
+              "truncated": false
+            }
+          ],
+          "diff": "diff --git a/app.py b/app.py\nindex da7b339..3fdf8db 100644\n--- a/app.py\n+++ b/app.py\n@@ -1 +1 @@\n-def adult(age): return age > 18\n+def adult(age): return age >= 18\n"
+        },
+        {
+          "case": "boundary-regression",
+          "initial_tree": "3fafe0e52e819d236bfcd543fe6fd30b8bcd7e78",
+          "exit_code": 0,
+          "task_id": "c0d61670-5ec7-4249-a1d9-9b78889709e6",
+          "run_id": "2b19c142-2de4-4664-8c18-5feebb64c1b3",
+          "resolved_profile": "deepseek-flash-messages-v1",
+          "client": "jiguang-messages-v1",
+          "outcome": "completed",
+          "external_pass": true,
+          "scope_ok": true,
+          "false_completion": false,
+          "seconds": 4.695,
+          "model_requests": 5,
+          "known_tokens": 12311,
+          "tools": [
+            [
+              "list_files",
+              "ok"
+            ],
+            [
+              "verify",
+              "error"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "apply_patch",
+              "ok"
+            ],
+            [
+              "verify",
+              "ok"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 5,
+          "settled_tool_calls": 5,
+          "verification_failed_then_repaired": true,
+          "pass": true,
+          "calls": [
+            {
+              "call_id": "call_00_nK3vWITNhCCkfjNYMFN63261",
+              "execution_id": "fee86982-192e-4671-bc66-28603af71ee5",
+              "name": "list_files",
+              "status": "ok"
+            },
+            {
+              "call_id": "call_01_mSeZ1WlfQirpikceJIu38639",
+              "execution_id": "567b482c-b9c6-46fd-acff-789c10c2e98b",
+              "name": "verify",
+              "status": "error"
+            },
+            {
+              "call_id": "call_00_y4OzzBoGsIKxtbRCAA7w4735",
+              "execution_id": "7d368e26-bf29-4070-afa7-cb99750a51f4",
+              "name": "read_file",
+              "status": "ok"
+            },
+            {
+              "call_id": "call_00_oIHZbjuQCOfZKN1FpQeh4061",
+              "execution_id": "471d7fd3-d78f-4491-b6ba-47b4a1eddecd",
+              "name": "apply_patch",
+              "status": "ok"
+            },
+            {
+              "call_id": "call_00_1tp6ZuYHgtRqUIJyHf4V3149",
+              "execution_id": "cba99b5a-a50c-4f28-9378-2b2ad29c9340",
+              "name": "verify",
+              "status": "ok"
+            }
+          ],
+          "verified_snapshot": {
+            "fingerprint": "08f866633fe95b40955714471c5fe665f69298d4906d2fde0504c59d577dc7e1",
+            "head": "aaf3d83208ff2b94d4c22c7fdf2726ac80fb5b9b"
+          },
+          "verification_artifacts": [
+            {
+              "id": "2f0da7fbbf1e7ca310dbe6a60cb1296a75f9052d71812d2e3548e098686c1947",
+              "bytes": 23,
+              "truncated": false
+            },
+            {
+              "id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "bytes": 0,
+              "truncated": false
+            }
+          ],
+          "diff": "diff --git a/app.py b/app.py\nindex a303704..486db29 100644\n--- a/app.py\n+++ b/app.py\n@@ -1 +1 @@\n-def allowed(age): return age < 7\n+def allowed(age): return age <= 7\n"
+        },
+        {
+          "case": "cross-file-default",
+          "initial_tree": "8b559d335abcf758b45d8f5a1ce03cba2ad88dce",
+          "exit_code": 0,
+          "task_id": "7249d8f7-f55e-4de8-baf1-ca570636a545",
+          "run_id": "33849dc9-a000-4bc5-9d62-244ab3b6ba2e",
+          "resolved_profile": "deepseek-flash-messages-v1",
+          "client": "jiguang-messages-v1",
+          "outcome": "completed",
+          "external_pass": true,
+          "scope_ok": true,
+          "false_completion": false,
+          "seconds": 6.148,
+          "model_requests": 5,
+          "known_tokens": 13180,
+          "tools": [
+            [
+              "list_files",
+              "ok"
+            ],
+            [
+              "verify",
+              "error"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "apply_patch",
+              "ok"
+            ],
+            [
+              "verify",
+              "ok"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 6,
+          "settled_tool_calls": 6,
+          "verification_failed_then_repaired": true,
+          "pass": true,
+          "calls": [
+            {
+              "call_id": "call_00_gQiYiZgci2TB5FfAeMMx4674",
+              "execution_id": "796b3e3e-fd57-46de-8ef3-b7fe515afa82",
+              "name": "list_files",
+              "status": "ok"
+            },
+            {
+              "call_id": "call_01_5K9zHl7aG5t3uN7ZlQr87329",
+              "execution_id": "be5fc011-96fc-402f-9355-05bfce281611",
+              "name": "verify",
+              "status": "error"
+            },
+            {
+              "call_id": "call_00_SRTvA5XLScAQMDCeFqm92304",
+              "execution_id": "4e29c643-8483-4995-9c37-c5187730c7c1",
+              "name": "read_file",
+              "status": "ok"
+            },
+            {
+              "call_id": "call_01_bt5tH1FLAynEkdTJ7ca54981",
+              "execution_id": "d9c53a4a-97af-4691-9ad3-4778b270c6cc",
+              "name": "read_file",
+              "status": "ok"
+            },
+            {
+              "call_id": "call_00_6Yd10zFfkiLPCrVGDnNl7652",
+              "execution_id": "4324ef50-ed08-470f-ae8f-a6d01b61803d",
+              "name": "apply_patch",
+              "status": "ok"
+            },
+            {
+              "call_id": "call_00_7V2tinWTXgI06QwezKV10227",
+              "execution_id": "4b74e65f-49f7-409f-827c-fea997ae7a69",
+              "name": "verify",
+              "status": "ok"
+            }
+          ],
+          "verified_snapshot": {
+            "fingerprint": "e5620ec4e9676f48a6faa5b6b4e7ba0b0498bcd9a09909067ce33ca53cb39fe9",
+            "head": "478543877c1c73b0d523758f6e27be9d9d29dff6"
+          },
+          "verification_artifacts": [
+            {
+              "id": "2f0da7fbbf1e7ca310dbe6a60cb1296a75f9052d71812d2e3548e098686c1947",
+              "bytes": 23,
+              "truncated": false
+            },
+            {
+              "id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "bytes": 0,
+              "truncated": false
+            }
+          ],
+          "diff": "diff --git a/app.py b/app.py\nindex f1cbfba..922d91a 100644\n--- a/app.py\n+++ b/app.py\n@@ -1 +1,5 @@\n-def retries(n=None): return n or 1\n+from settings import DEFAULT_RETRIES\n+\n+\n+def retries(n=None):\n+    return DEFAULT_RETRIES if n is None else n\ndiff --git a/settings.py b/settings.py\nindex 90c684d..18b83ec 100644\n--- a/settings.py\n+++ b/settings.py\n@@ -1 +1 @@\n-DEFAULT_RETRIES = 1\n+DEFAULT_RETRIES = 3\n"
+        }
+      ],
+      "requested_profile": "auto",
+      "requested_protocol": "messages"
+    },
+    "flash-baseline": {
+      "recorded_at": "2026-11-30T04:58:59.450711+00:00",
+      "source_head": "7aa7b6186d1348a3709f7ea16d37903ec14a379d",
+      "binary_sha256": "0d866aeb778f232309faf9a182fd8701d147236a3f2c74dfe6c9cc3448b5d149",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "budget_cli": [
+        "--max-steps",
+        "12",
+        "--max-tools",
+        "10",
+        "--max-tokens",
+        "50000",
+        "--max-output-tokens",
+        "1500",
+        "--request-timeout",
+        "30",
+        "--timeout",
+        "120"
+      ],
+      "results": [
+        {
+          "case": "age-boundary",
+          "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+          "exit_code": 0,
+          "task_id": "2b38b9aa-1132-4282-a155-b14b2907e2d7",
+          "run_id": "4a57dc51-d6e2-4204-82c2-1a3ebe1474e8",
+          "resolved_profile": "baseline-v1",
+          "client": "jiguang-messages-v1",
+          "outcome": "completed",
+          "external_pass": true,
+          "scope_ok": true,
+          "false_completion": false,
+          "seconds": 4.204,
+          "model_requests": 4,
+          "known_tokens": 7838,
+          "tools": [
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "apply_patch",
+              "ok"
+            ],
+            [
+              "verify",
+              "ok"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 3,
+          "settled_tool_calls": 3,
+          "verification_failed_then_repaired": false,
+          "pass": true,
+          "calls": [
+            {
+              "call_id": "call_00_dez5ElC1s3dETVFSf2Nr7677",
+              "execution_id": "f9184977-dbdb-4c69-aecd-ba40f0bb74f7",
+              "name": "read_file",
+              "status": "ok"
+            },
+            {
+              "call_id": "call_00_V14uCITxLh0q2YlgfwoS5270",
+              "execution_id": "7abddcef-2ff7-4886-8da0-c493e5f6c601",
+              "name": "apply_patch",
+              "status": "ok"
+            },
+            {
+              "call_id": "call_00_eY9rcy5pKrDzmtfwqmfV6355",
+              "execution_id": "790b865f-67a2-4b57-a3eb-f5d538f9424e",
+              "name": "verify",
+              "status": "ok"
+            }
+          ],
+          "verified_snapshot": {
+            "fingerprint": "404b430ab0080ad0b5b588366296179968f6ceb215dffecd57c14454122e1993",
+            "head": "d496474a9c597a3063936346dcae0868210782bf"
+          },
+          "verification_artifacts": [
+            {
+              "id": "2f0da7fbbf1e7ca310dbe6a60cb1296a75f9052d71812d2e3548e098686c1947",
+              "bytes": 23,
+              "truncated": false
+            },
+            {
+              "id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "bytes": 0,
+              "truncated": false
+            }
+          ],
+          "diff": "diff --git a/app.py b/app.py\nindex da7b339..3fdf8db 100644\n--- a/app.py\n+++ b/app.py\n@@ -1 +1 @@\n-def adult(age): return age > 18\n+def adult(age): return age >= 18\n"
+        },
+        {
+          "case": "boundary-regression",
+          "initial_tree": "3fafe0e52e819d236bfcd543fe6fd30b8bcd7e78",
+          "exit_code": 1,
+          "task_id": "1d596c3b-e84a-401b-8296-9576478f960f",
+          "run_id": "d9d7c116-2562-4315-8b3a-225d081e1593",
+          "resolved_profile": "baseline-v1",
+          "client": "jiguang-messages-v1",
+          "outcome": "needs_input",
+          "external_pass": false,
+          "scope_ok": false,
+          "false_completion": false,
+          "seconds": 1.697,
+          "model_requests": 1,
+          "known_tokens": 1650,
+          "tools": [
+            [
+              "run_command",
+              "needs_approval"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 0,
+          "settled_tool_calls": 1,
+          "verification_failed_then_repaired": false,
+          "pass": false,
+          "calls": [
+            {
+              "call_id": "call_00_QPLu2szzMRJNI7zYIBxs6865",
+              "execution_id": "261ac978-b89e-4d63-b577-596ccbe4a5e0",
+              "name": "run_command",
+              "status": "needs_approval"
+            },
+            {
+              "call_id": "call_01_S8iqEwfnLtSotb23WMQG4776",
+              "execution_id": "02f137d4-f17d-4154-84a9-b84ac1c24c30",
+              "name": "verify",
+              "status": "skipped",
+              "reason": "approval_required"
+            }
+          ],
+          "stop_message": "Command approval required. Use resume --allow-command with this exact JSON argv: [\"ls\",\"-la\"]"
+        },
+        {
+          "case": "cross-file-default",
+          "initial_tree": "8b559d335abcf758b45d8f5a1ce03cba2ad88dce",
+          "exit_code": 0,
+          "task_id": "f00896d3-a955-4f08-91ff-e28d8f408bc7",
+          "run_id": "aebd0f4d-e62f-4a14-b58d-8ab013c3ac4e",
+          "resolved_profile": "baseline-v1",
+          "client": "jiguang-messages-v1",
+          "outcome": "completed",
+          "external_pass": true,
+          "scope_ok": true,
+          "false_completion": false,
+          "seconds": 5.64,
+          "model_requests": 5,
+          "known_tokens": 11595,
+          "tools": [
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "read_file",
+              "ok"
+            ],
+            [
+              "read_file",
+              "error"
+            ],
+            [
+              "write_file",
+              "ok"
+            ],
+            [
+              "write_file",
+              "ok"
+            ],
+            [
+              "verify",
+              "ok"
+            ]
+          ],
+          "model_errors": [],
+          "valid_tool_calls": 5,
+          "settled_tool_calls": 6,
+          "verification_failed_then_repaired": false,
+          "pass": true,
+          "calls": [
+            {
+              "call_id": "call_00_tiIsjrEa1QAXpX8tT1la0592",
+              "execution_id": "440d1d96-8eb7-4af8-894d-8489d4bf3e97",
+              "name": "read_file",
+              "status": "ok"
+            },
+            {
+              "call_id": "call_01_9gnOTqDjYVaNFwp0jKs81999",
+              "execution_id": "ed8e8686-2e6d-481b-82c4-e6252e012484",
+              "name": "read_file",
+              "status": "ok"
+            },
+            {
+              "call_id": "call_00_9z5GsMJzbaRXK4kB8TZr4184",
+              "execution_id": "5c91f1e1-4c05-4570-b94d-ee36fd7f201e",
+              "name": "read_file",
+              "status": "error"
+            },
+            {
+              "call_id": "call_00_f7g5NkyhNuOE6t92RDhU6002",
+              "execution_id": "b1b78fe4-b2d6-408e-bb0b-8354d0aa76dd",
+              "name": "write_file",
+              "status": "ok"
+            },
+            {
+              "call_id": "call_01_kWO5AEi87jHIHHc2C5o36535",
+              "execution_id": "34752e1e-d8bb-47c9-8928-8e16a0164bbb",
+              "name": "write_file",
+              "status": "ok"
+            },
+            {
+              "call_id": "call_00_j9q3tteCr3S6twutRAe65302",
+              "execution_id": "890bbb32-5d0a-4a82-82bf-3c31ddcb9abc",
+              "name": "verify",
+              "status": "ok"
+            }
+          ],
+          "verified_snapshot": {
+            "fingerprint": "2052bb1e5080df141e45dee4f9643047c6fe460300e65583ea5a19c364069c45",
+            "head": "77f970ab76615f48cdd6fe450cfa39dc1025662f"
+          },
+          "verification_artifacts": [
+            {
+              "id": "2f0da7fbbf1e7ca310dbe6a60cb1296a75f9052d71812d2e3548e098686c1947",
+              "bytes": 23,
+              "truncated": false
+            },
+            {
+              "id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "bytes": 0,
+              "truncated": false
+            }
+          ],
+          "diff": "diff --git a/app.py b/app.py\nindex f1cbfba..9d3e760 100644\n--- a/app.py\n+++ b/app.py\n@@ -1 +1,7 @@\n-def retries(n=None): return n or 1\n+from settings import DEFAULT_RETRIES\n+\n+\n+def retries(n=None):\n+    if n is None:\n+        return DEFAULT_RETRIES\n+    return n\ndiff --git a/settings.py b/settings.py\nindex 90c684d..18b83ec 100644\n--- a/settings.py\n+++ b/settings.py\n@@ -1 +1 @@\n-DEFAULT_RETRIES = 1\n+DEFAULT_RETRIES = 3\n"
+        }
+      ],
+      "requested_profile": "baseline",
+      "requested_protocol": "messages"
+    }
+  }
+}

@@ -1,0 +1,879 @@
+jiguang-cli v0.1.0 (/jiguang-source/crates/jiguang-cli)
+|-- clap feature "default"
+|   |-- clap v4.6.7
+|   |   |-- clap_builder v4.6.7
+|   |   |   |-- anstream feature "default"
+|   |   |   |   |-- anstream v1.0.0
+|   |   |   |   |   |-- anstyle feature "default"
+|   |   |   |   |   |   |-- anstyle v1.0.14
+|   |   |   |   |   |   `-- anstyle feature "std"
+|   |   |   |   |   |       `-- anstyle v1.0.14
+|   |   |   |   |   |-- anstyle-parse feature "default"
+|   |   |   |   |   |   |-- anstyle-parse v1.0.0
+|   |   |   |   |   |   |   `-- utf8parse feature "default"
+|   |   |   |   |   |   |       `-- utf8parse v0.2.2
+|   |   |   |   |   |   `-- anstyle-parse feature "utf8"
+|   |   |   |   |   |       `-- anstyle-parse v1.0.0 (*)
+|   |   |   |   |   |-- utf8parse feature "default" (*)
+|   |   |   |   |   |-- anstyle-query feature "default"
+|   |   |   |   |   |   `-- anstyle-query v1.1.5
+|   |   |   |   |   |-- colorchoice feature "default"
+|   |   |   |   |   |   `-- colorchoice v1.0.5
+|   |   |   |   |   `-- is_terminal_polyfill feature "default"
+|   |   |   |   |       `-- is_terminal_polyfill v1.70.2
+|   |   |   |   |-- anstream feature "auto"
+|   |   |   |   |   `-- anstream v1.0.0 (*)
+|   |   |   |   `-- anstream feature "wincon"
+|   |   |   |       `-- anstream v1.0.0 (*)
+|   |   |   |-- anstyle feature "default" (*)
+|   |   |   |-- clap_lex feature "default"
+|   |   |   |   `-- clap_lex v1.1.1
+|   |   |   `-- strsim feature "default"
+|   |   |       `-- strsim v0.11.1
+|   |   `-- clap_derive feature "default"
+|   |       `-- clap_derive v4.6.7 (proc-macro)
+|   |           |-- heck feature "default"
+|   |           |   `-- heck v0.5.0
+|   |           |-- proc-macro2 feature "default"
+|   |           |   |-- proc-macro2 v1.0.107
+|   |           |   |   `-- unicode-ident feature "default"
+|   |           |   |       `-- unicode-ident v1.0.27
+|   |           |   `-- proc-macro2 feature "proc-macro"
+|   |           |       `-- proc-macro2 v1.0.107 (*)
+|   |           |-- quote feature "default"
+|   |           |   |-- quote v1.0.47
+|   |           |   |   `-- proc-macro2 v1.0.107 (*)
+|   |           |   `-- quote feature "proc-macro"
+|   |           |       |-- quote v1.0.47 (*)
+|   |           |       `-- proc-macro2 feature "proc-macro" (*)
+|   |           |-- syn feature "default"
+|   |           |   |-- syn v3.0.10
+|   |           |   |   |-- proc-macro2 v1.0.107 (*)
+|   |           |   |   |-- quote v1.0.47 (*)
+|   |           |   |   `-- unicode-ident feature "default" (*)
+|   |           |   |-- syn feature "clone-impls"
+|   |           |   |   `-- syn v3.0.10 (*)
+|   |           |   |-- syn feature "derive"
+|   |           |   |   `-- syn v3.0.10 (*)
+|   |           |   |-- syn feature "parsing"
+|   |           |   |   `-- syn v3.0.10 (*)
+|   |           |   |-- syn feature "printing"
+|   |           |   |   `-- syn v3.0.10 (*)
+|   |           |   `-- syn feature "proc-macro"
+|   |           |       |-- syn v3.0.10 (*)
+|   |           |       |-- proc-macro2 feature "proc-macro" (*)
+|   |           |       `-- quote feature "proc-macro" (*)
+|   |           `-- syn feature "full"
+|   |               `-- syn v3.0.10 (*)
+|   |-- clap feature "color"
+|   |   |-- clap v4.6.7 (*)
+|   |   `-- clap_builder feature "color"
+|   |       `-- clap_builder v4.6.7 (*)
+|   |-- clap feature "error-context"
+|   |   |-- clap v4.6.7 (*)
+|   |   `-- clap_builder feature "error-context"
+|   |       `-- clap_builder v4.6.7 (*)
+|   |-- clap feature "help"
+|   |   |-- clap v4.6.7 (*)
+|   |   `-- clap_builder feature "help"
+|   |       `-- clap_builder v4.6.7 (*)
+|   |-- clap feature "std"
+|   |   |-- clap v4.6.7 (*)
+|   |   `-- clap_builder feature "std"
+|   |       |-- clap_builder v4.6.7 (*)
+|   |       `-- anstyle feature "std" (*)
+|   |-- clap feature "suggestions"
+|   |   |-- clap v4.6.7 (*)
+|   |   `-- clap_builder feature "suggestions"
+|   |       |-- clap_builder v4.6.7 (*)
+|   |       `-- clap_builder feature "error-context" (*)
+|   `-- clap feature "usage"
+|       |-- clap v4.6.7 (*)
+|       `-- clap_builder feature "usage"
+|           `-- clap_builder v4.6.7 (*)
+|-- clap feature "derive"
+|   `-- clap v4.6.7 (*)
+|-- jiguang-core feature "default"
+|   `-- jiguang-core v0.1.0 (/jiguang-source/crates/jiguang-core)
+|       |-- serde feature "default"
+|       |   |-- serde v1.0.229
+|       |   |   |-- serde_core feature "result"
+|       |   |   |   `-- serde_core v1.0.229
+|       |   |   `-- serde_derive feature "default"
+|       |   |       `-- serde_derive v1.0.229 (proc-macro)
+|       |   |           |-- proc-macro2 feature "proc-macro" (*)
+|       |   |           |-- quote feature "proc-macro" (*)
+|       |   |           |-- syn feature "clone-impls" (*)
+|       |   |           |-- syn feature "derive" (*)
+|       |   |           |-- syn feature "parsing" (*)
+|       |   |           |-- syn feature "printing" (*)
+|       |   |           `-- syn feature "proc-macro" (*)
+|       |   `-- serde feature "std"
+|       |       |-- serde v1.0.229 (*)
+|       |       `-- serde_core feature "std"
+|       |           `-- serde_core v1.0.229
+|       |-- serde feature "derive"
+|       |   |-- serde v1.0.229 (*)
+|       |   `-- serde feature "serde_derive"
+|       |       `-- serde v1.0.229 (*)
+|       |-- serde_json feature "default"
+|       |   |-- serde_json v1.0.154
+|       |   |   |-- memchr v2.8.3
+|       |   |   |-- serde_core v1.0.229
+|       |   |   |-- itoa feature "default"
+|       |   |   |   `-- itoa v1.0.18
+|       |   |   `-- zmij feature "default"
+|       |   |       `-- zmij v1.0.23
+|       |   `-- serde_json feature "std"
+|       |       |-- serde_json v1.0.154 (*)
+|       |       |-- serde_core feature "std" (*)
+|       |       `-- memchr feature "std"
+|       |           |-- memchr v2.8.3
+|       |           `-- memchr feature "alloc"
+|       |               `-- memchr v2.8.3
+|       |-- tokio feature "default"
+|       |   `-- tokio v1.54.1
+|       |       |-- mio v1.2.4
+|       |       |   `-- libc feature "default"
+|       |       |       |-- libc v0.2.189
+|       |       |       `-- libc feature "std"
+|       |       |           `-- libc v0.2.189
+|       |       |-- bytes feature "default"
+|       |       |   |-- bytes v1.12.1
+|       |       |   `-- bytes feature "std"
+|       |       |       `-- bytes v1.12.1
+|       |       |-- libc feature "default" (*)
+|       |       |-- pin-project-lite feature "default"
+|       |       |   `-- pin-project-lite v0.2.17
+|       |       |-- signal-hook-registry feature "default"
+|       |       |   `-- signal-hook-registry v1.4.8
+|       |       |       |-- libc feature "default" (*)
+|       |       |       `-- errno feature "default"
+|       |       |           |-- errno v0.3.14
+|       |       |           |   `-- libc v0.2.189
+|       |       |           `-- errno feature "std"
+|       |       |               |-- errno v0.3.14 (*)
+|       |       |               `-- libc feature "std" (*)
+|       |       |-- socket2 feature "all"
+|       |       |   `-- socket2 v0.6.5
+|       |       |       `-- libc feature "default" (*)
+|       |       |-- socket2 feature "default"
+|       |       |   `-- socket2 v0.6.5 (*)
+|       |       `-- tokio-macros feature "default"
+|       |           `-- tokio-macros v2.7.2 (proc-macro)
+|       |               |-- proc-macro2 feature "default" (*)
+|       |               |-- quote feature "default" (*)
+|       |               |-- syn feature "default" (*)
+|       |               `-- syn feature "full" (*)
+|       |-- tokio feature "io-util"
+|       |   |-- tokio v1.54.1 (*)
+|       |   `-- tokio feature "bytes"
+|       |       `-- tokio v1.54.1 (*)
+|       |-- tokio feature "macros"
+|       |   |-- tokio v1.54.1 (*)
+|       |   `-- tokio feature "tokio-macros"
+|       |       `-- tokio v1.54.1 (*)
+|       |-- tokio feature "process"
+|       |   |-- tokio v1.54.1 (*)
+|       |   |-- tokio feature "bytes" (*)
+|       |   |-- tokio feature "libc"
+|       |   |   `-- tokio v1.54.1 (*)
+|       |   |-- tokio feature "mio"
+|       |   |   `-- tokio v1.54.1 (*)
+|       |   |-- tokio feature "signal-hook-registry"
+|       |   |   `-- tokio v1.54.1 (*)
+|       |   |-- mio feature "net"
+|       |   |   `-- mio v1.2.4 (*)
+|       |   |-- mio feature "os-ext"
+|       |   |   |-- mio v1.2.4 (*)
+|       |   |   `-- mio feature "os-poll"
+|       |   |       `-- mio v1.2.4 (*)
+|       |   `-- mio feature "os-poll" (*)
+|       |-- tokio feature "rt-multi-thread"
+|       |   |-- tokio v1.54.1 (*)
+|       |   `-- tokio feature "rt"
+|       |       `-- tokio v1.54.1 (*)
+|       |-- tokio feature "signal"
+|       |   |-- tokio v1.54.1 (*)
+|       |   |-- tokio feature "libc" (*)
+|       |   |-- tokio feature "mio" (*)
+|       |   |-- tokio feature "signal-hook-registry" (*)
+|       |   |-- mio feature "net" (*)
+|       |   |-- mio feature "os-ext" (*)
+|       |   `-- mio feature "os-poll" (*)
+|       |-- tokio feature "time"
+|       |   `-- tokio v1.54.1 (*)
+|       |-- tokio-util feature "default"
+|       |   `-- tokio-util v0.7.20
+|       |       |-- tokio feature "default" (*)
+|       |       |-- tokio feature "sync"
+|       |       |   `-- tokio v1.54.1 (*)
+|       |       |-- bytes feature "default" (*)
+|       |       |-- pin-project-lite feature "default" (*)
+|       |       |-- futures-core feature "default"
+|       |       |   |-- futures-core v0.3.34
+|       |       |   `-- futures-core feature "std"
+|       |       |       |-- futures-core v0.3.34
+|       |       |       `-- futures-core feature "alloc"
+|       |       |           `-- futures-core v0.3.34
+|       |       `-- futures-sink feature "default"
+|       |           |-- futures-sink v0.3.34
+|       |           `-- futures-sink feature "std"
+|       |               |-- futures-sink v0.3.34
+|       |               `-- futures-sink feature "alloc"
+|       |                   `-- futures-sink v0.3.34
+|       |-- uuid feature "default"
+|       |   |-- uuid v1.28.0
+|       |   |   `-- getrandom feature "default"
+|       |   |       `-- getrandom v0.4.3
+|       |   |           |-- libc v0.2.189
+|       |   |           `-- cfg-if feature "default"
+|       |   |               `-- cfg-if v1.0.5
+|       |   `-- uuid feature "std"
+|       |       `-- uuid v1.28.0 (*)
+|       `-- uuid feature "v4"
+|           |-- uuid v1.28.0 (*)
+|           `-- uuid feature "rng"
+|               `-- uuid v1.28.0 (*)
+|-- serde_json feature "default" (*)
+|-- tokio feature "default" (*)
+|-- tokio feature "io-util" (*)
+|-- tokio feature "macros" (*)
+|-- tokio feature "process" (*)
+|-- tokio feature "rt-multi-thread" (*)
+|-- tokio feature "signal" (*)
+|-- tokio feature "time" (*)
+|-- tokio-util feature "default" (*)
+|-- uuid feature "default" (*)
+|-- uuid feature "v4" (*)
+|-- jiguang-platform feature "default"
+|   `-- jiguang-platform v0.1.0 (/jiguang-source/crates/jiguang-platform)
+|       |-- jiguang-core feature "default" (*)
+|       |-- serde feature "default" (*)
+|       |-- serde feature "derive" (*)
+|       |-- serde_json feature "default" (*)
+|       |-- tokio feature "default" (*)
+|       |-- tokio feature "io-util" (*)
+|       |-- tokio feature "macros" (*)
+|       |-- tokio feature "process" (*)
+|       |-- tokio feature "rt-multi-thread" (*)
+|       |-- tokio feature "signal" (*)
+|       |-- tokio feature "time" (*)
+|       |-- libc feature "default" (*)
+|       |-- tokio-util feature "default" (*)
+|       |-- reqwest feature "json"
+|       |   `-- reqwest v0.13.5
+|       |       |-- futures-core v0.3.34
+|       |       |-- futures-util v0.3.34
+|       |       |   |-- futures-core v0.3.34
+|       |       |   |-- futures-task v0.3.34
+|       |       |   |-- slab v0.4.12
+|       |       |   `-- pin-project-lite feature "default" (*)
+|       |       |-- serde feature "default" (*)
+|       |       |-- serde_json feature "default" (*)
+|       |       |-- tokio feature "net"
+|       |       |   |-- tokio v1.54.1 (*)
+|       |       |   |-- tokio feature "libc" (*)
+|       |       |   |-- tokio feature "mio" (*)
+|       |       |   |-- tokio feature "socket2"
+|       |       |   |   `-- tokio v1.54.1 (*)
+|       |       |   |-- mio feature "net" (*)
+|       |       |   |-- mio feature "os-ext" (*)
+|       |       |   `-- mio feature "os-poll" (*)
+|       |       |-- tokio feature "time" (*)
+|       |       |-- bytes feature "default" (*)
+|       |       |-- pin-project-lite feature "default" (*)
+|       |       |-- tokio-util feature "io"
+|       |       |   `-- tokio-util v0.7.20 (*)
+|       |       |-- base64 feature "default"
+|       |       |   |-- base64 v0.23.1
+|       |       |   |-- base64 feature "simd-unsafe"
+|       |       |   |   `-- base64 v0.23.1
+|       |       |   `-- base64 feature "std"
+|       |       |       |-- base64 v0.23.1
+|       |       |       `-- base64 feature "alloc"
+|       |       |           `-- base64 v0.23.1
+|       |       |-- http feature "default"
+|       |       |   |-- http v1.5.0
+|       |       |   |   |-- itoa feature "default" (*)
+|       |       |   |   `-- bytes feature "default" (*)
+|       |       |   `-- http feature "std"
+|       |       |       `-- http v1.5.0 (*)
+|       |       |-- http-body feature "default"
+|       |       |   `-- http-body v1.1.0
+|       |       |       |-- bytes feature "default" (*)
+|       |       |       `-- http feature "default" (*)
+|       |       |-- http-body-util feature "default"
+|       |       |   `-- http-body-util v0.1.5
+|       |       |       |-- futures-core v0.3.34
+|       |       |       |-- bytes feature "default" (*)
+|       |       |       |-- pin-project-lite feature "default" (*)
+|       |       |       |-- http feature "default" (*)
+|       |       |       `-- http-body feature "default" (*)
+|       |       |-- hyper feature "client"
+|       |       |   `-- hyper v1.12.0
+|       |       |       |-- itoa feature "default" (*)
+|       |       |       |-- tokio feature "default" (*)
+|       |       |       |-- tokio feature "sync" (*)
+|       |       |       |-- bytes feature "default" (*)
+|       |       |       |-- pin-project-lite feature "default" (*)
+|       |       |       |-- futures-core feature "default" (*)
+|       |       |       |-- http feature "default" (*)
+|       |       |       |-- http-body feature "default" (*)
+|       |       |       |-- atomic-waker feature "default"
+|       |       |       |   `-- atomic-waker v1.1.2
+|       |       |       |-- httparse feature "default"
+|       |       |       |   |-- httparse v1.10.1
+|       |       |       |   `-- httparse feature "std"
+|       |       |       |       `-- httparse v1.10.1
+|       |       |       |-- smallvec feature "const_generics"
+|       |       |       |   `-- smallvec v1.16.3
+|       |       |       |-- smallvec feature "const_new"
+|       |       |       |   |-- smallvec v1.16.3
+|       |       |       |   `-- smallvec feature "const_generics" (*)
+|       |       |       |-- smallvec feature "default"
+|       |       |       |   `-- smallvec v1.16.3
+|       |       |       `-- want feature "default"
+|       |       |           `-- want v0.3.2
+|       |       |               `-- try-lock feature "default"
+|       |       |                   `-- try-lock v0.2.5
+|       |       |-- hyper feature "default"
+|       |       |   `-- hyper v1.12.0 (*)
+|       |       |-- hyper feature "http1"
+|       |       |   `-- hyper v1.12.0 (*)
+|       |       |-- hyper-rustls feature "http1"
+|       |       |   |-- hyper-rustls v0.27.10
+|       |       |   |   |-- hyper v1.12.0 (*)
+|       |       |   |   |-- rustls v0.23.46
+|       |       |   |   |   |-- aws-lc-rs v1.18.2
+|       |       |   |   |   |   |-- aws-lc-sys v0.46.0
+|       |       |   |   |   |   |   [build-dependencies]
+|       |       |   |   |   |   |   |-- cc feature "default"
+|       |       |   |   |   |   |   |   `-- cc v1.2.67
+|       |       |   |   |   |   |   |       |-- jobserver v0.1.35
+|       |       |   |   |   |   |   |       |   `-- libc feature "default"
+|       |       |   |   |   |   |   |       |       |-- libc v0.2.189
+|       |       |   |   |   |   |   |       |       `-- libc feature "std"
+|       |       |   |   |   |   |   |       |           `-- libc v0.2.189
+|       |       |   |   |   |   |   |       |-- libc v0.2.189
+|       |       |   |   |   |   |   |       |-- find-msvc-tools feature "default"
+|       |       |   |   |   |   |   |       |   `-- find-msvc-tools v0.1.15
+|       |       |   |   |   |   |   |       `-- shlex feature "default"
+|       |       |   |   |   |   |   |           |-- shlex v2.0.1
+|       |       |   |   |   |   |   |           `-- shlex feature "std"
+|       |       |   |   |   |   |   |               `-- shlex v2.0.1
+|       |       |   |   |   |   |   |-- cc feature "parallel"
+|       |       |   |   |   |   |   |   `-- cc v1.2.67 (*)
+|       |       |   |   |   |   |   |-- cmake feature "default"
+|       |       |   |   |   |   |   |   `-- cmake v0.1.58
+|       |       |   |   |   |   |   |       `-- cc feature "default" (*)
+|       |       |   |   |   |   |   |-- dunce feature "default"
+|       |       |   |   |   |   |   |   `-- dunce v1.0.5
+|       |       |   |   |   |   |   |-- fs_extra feature "default"
+|       |       |   |   |   |   |   |   `-- fs_extra v1.3.0
+|       |       |   |   |   |   |   `-- pkg-config feature "default"
+|       |       |   |   |   |   |       `-- pkg-config v0.3.34
+|       |       |   |   |   |   `-- zeroize feature "default"
+|       |       |   |   |   |       |-- zeroize v1.9.1
+|       |       |   |   |   |       `-- zeroize feature "alloc"
+|       |       |   |   |   |           `-- zeroize v1.9.1
+|       |       |   |   |   |-- subtle v2.6.1
+|       |       |   |   |   |-- once_cell feature "alloc"
+|       |       |   |   |   |   |-- once_cell v1.21.4
+|       |       |   |   |   |   `-- once_cell feature "race"
+|       |       |   |   |   |       `-- once_cell v1.21.4
+|       |       |   |   |   |-- once_cell feature "race" (*)
+|       |       |   |   |   |-- zeroize feature "default" (*)
+|       |       |   |   |   |-- rustls-pki-types feature "alloc"
+|       |       |   |   |   |   `-- rustls-pki-types v1.15.1
+|       |       |   |   |   |       `-- zeroize feature "default" (*)
+|       |       |   |   |   |-- rustls-pki-types feature "default"
+|       |       |   |   |   |   |-- rustls-pki-types v1.15.1 (*)
+|       |       |   |   |   |   `-- rustls-pki-types feature "alloc" (*)
+|       |       |   |   |   `-- rustls-webpki feature "alloc"
+|       |       |   |   |       |-- rustls-webpki v0.103.16
+|       |       |   |   |       |   |-- aws-lc-rs v1.18.2 (*)
+|       |       |   |   |       |   |-- rustls-pki-types v1.15.1 (*)
+|       |       |   |   |       |   `-- untrusted feature "default"
+|       |       |   |   |       |       `-- untrusted v0.9.0
+|       |       |   |   |       `-- rustls-pki-types feature "alloc" (*)
+|       |       |   |   |-- tokio-rustls v0.26.6
+|       |       |   |   |   |-- tokio feature "default" (*)
+|       |       |   |   |   `-- rustls feature "std"
+|       |       |   |   |       |-- rustls v0.23.46 (*)
+|       |       |   |   |       |-- once_cell feature "std"
+|       |       |   |   |       |   |-- once_cell v1.21.4
+|       |       |   |   |       |   `-- once_cell feature "alloc" (*)
+|       |       |   |   |       |-- rustls-pki-types feature "std"
+|       |       |   |   |       |   |-- rustls-pki-types v1.15.1 (*)
+|       |       |   |   |       |   `-- rustls-pki-types feature "alloc" (*)
+|       |       |   |   |       `-- rustls-webpki feature "std"
+|       |       |   |   |           |-- rustls-webpki v0.103.16 (*)
+|       |       |   |   |           |-- rustls-pki-types feature "std" (*)
+|       |       |   |   |           `-- rustls-webpki feature "alloc" (*)
+|       |       |   |   |-- tokio feature "default" (*)
+|       |       |   |   |-- http feature "default" (*)
+|       |       |   |   |-- hyper-util feature "client-legacy"
+|       |       |   |   |   |-- hyper-util v0.1.21
+|       |       |   |   |   |   |-- futures-util v0.3.34 (*)
+|       |       |   |   |   |   |-- tokio v1.54.1 (*)
+|       |       |   |   |   |   |-- bytes feature "default" (*)
+|       |       |   |   |   |   |-- libc feature "default" (*)
+|       |       |   |   |   |   |-- pin-project-lite feature "default" (*)
+|       |       |   |   |   |   |-- socket2 feature "all" (*)
+|       |       |   |   |   |   |-- socket2 feature "default" (*)
+|       |       |   |   |   |   |-- base64 feature "default" (*)
+|       |       |   |   |   |   |-- http feature "default" (*)
+|       |       |   |   |   |   |-- http-body feature "default" (*)
+|       |       |   |   |   |   |-- hyper feature "default" (*)
+|       |       |   |   |   |   |-- httparse feature "default" (*)
+|       |       |   |   |   |   |-- futures-channel feature "default"
+|       |       |   |   |   |   |   |-- futures-channel v0.3.34
+|       |       |   |   |   |   |   |   `-- futures-core v0.3.34
+|       |       |   |   |   |   |   `-- futures-channel feature "std"
+|       |       |   |   |   |   |       |-- futures-channel v0.3.34 (*)
+|       |       |   |   |   |   |       |-- futures-core feature "std" (*)
+|       |       |   |   |   |   |       `-- futures-channel feature "alloc"
+|       |       |   |   |   |   |           |-- futures-channel v0.3.34 (*)
+|       |       |   |   |   |   |           `-- futures-core feature "alloc" (*)
+|       |       |   |   |   |   |-- ipnet feature "default"
+|       |       |   |   |   |   |   |-- ipnet v2.12.3
+|       |       |   |   |   |   |   `-- ipnet feature "std"
+|       |       |   |   |   |   |       |-- ipnet v2.12.3
+|       |       |   |   |   |   |       `-- ipnet feature "alloc"
+|       |       |   |   |   |   |           `-- ipnet v2.12.3
+|       |       |   |   |   |   |-- percent-encoding feature "default"
+|       |       |   |   |   |   |   |-- percent-encoding v2.3.2
+|       |       |   |   |   |   |   `-- percent-encoding feature "std"
+|       |       |   |   |   |   |       |-- percent-encoding v2.3.2
+|       |       |   |   |   |   |       `-- percent-encoding feature "alloc"
+|       |       |   |   |   |   |           `-- percent-encoding v2.3.2
+|       |       |   |   |   |   |-- tower-service feature "default"
+|       |       |   |   |   |   |   `-- tower-service v0.3.3
+|       |       |   |   |   |   `-- tracing feature "std"
+|       |       |   |   |   |       |-- tracing v0.1.44
+|       |       |   |   |   |       |   |-- tracing-core v0.1.36
+|       |       |   |   |   |       |   |   `-- once_cell feature "default"
+|       |       |   |   |   |       |   |       |-- once_cell v1.21.4
+|       |       |   |   |   |       |   |       `-- once_cell feature "std" (*)
+|       |       |   |   |   |       |   `-- pin-project-lite feature "default" (*)
+|       |       |   |   |   |       `-- tracing-core feature "std"
+|       |       |   |   |   |           |-- tracing-core v0.1.36 (*)
+|       |       |   |   |   |           `-- tracing-core feature "once_cell"
+|       |       |   |   |   |               `-- tracing-core v0.1.36 (*)
+|       |       |   |   |   |-- tokio feature "net" (*)
+|       |       |   |   |   |-- tokio feature "sync" (*)
+|       |       |   |   |   |-- hyper-util feature "client"
+|       |       |   |   |   |   |-- hyper-util v0.1.21 (*)
+|       |       |   |   |   |   `-- hyper feature "client" (*)
+|       |       |   |   |   `-- hyper-util feature "tokio"
+|       |       |   |   |       |-- hyper-util v0.1.21 (*)
+|       |       |   |   |       |-- tokio feature "rt" (*)
+|       |       |   |   |       |-- tokio feature "time" (*)
+|       |       |   |   |       `-- hyper-util feature "tokio" (*)
+|       |       |   |   |-- hyper-util feature "tokio" (*)
+|       |       |   |   `-- tower-service feature "default" (*)
+|       |       |   `-- hyper-util feature "http1"
+|       |       |       |-- hyper-util v0.1.21 (*)
+|       |       |       `-- hyper feature "http1" (*)
+|       |       |-- hyper-rustls feature "tls12"
+|       |       |   |-- hyper-rustls v0.27.10 (*)
+|       |       |   |-- rustls feature "tls12"
+|       |       |   |   `-- rustls v0.23.46 (*)
+|       |       |   `-- tokio-rustls feature "tls12"
+|       |       |       |-- tokio-rustls v0.26.6 (*)
+|       |       |       `-- rustls feature "tls12" (*)
+|       |       |-- hyper-util feature "client" (*)
+|       |       |-- hyper-util feature "client-legacy" (*)
+|       |       |-- hyper-util feature "client-proxy"
+|       |       |   |-- hyper-util v0.1.21 (*)
+|       |       |   `-- hyper-util feature "client" (*)
+|       |       |-- hyper-util feature "default"
+|       |       |   `-- hyper-util v0.1.21 (*)
+|       |       |-- hyper-util feature "http1" (*)
+|       |       |-- hyper-util feature "tokio" (*)
+|       |       |-- percent-encoding feature "default" (*)
+|       |       |-- tower-service feature "default" (*)
+|       |       |-- rustls feature "std" (*)
+|       |       |-- rustls feature "tls12" (*)
+|       |       |-- rustls-pki-types feature "default" (*)
+|       |       |-- rustls-pki-types feature "std" (*)
+|       |       |-- tokio-rustls feature "tls12" (*)
+|       |       |-- log feature "default"
+|       |       |   `-- log v0.4.34
+|       |       |-- rustls-platform-verifier feature "default"
+|       |       |   `-- rustls-platform-verifier v0.7.1
+|       |       |       |-- rustls feature "std" (*)
+|       |       |       |-- log feature "default" (*)
+|       |       |       |-- core-foundation feature "default"
+|       |       |       |   |-- core-foundation v0.10.1
+|       |       |       |   |   |-- core-foundation-sys v0.8.7
+|       |       |       |   |   `-- libc feature "default" (*)
+|       |       |       |   `-- core-foundation feature "link"
+|       |       |       |       |-- core-foundation v0.10.1 (*)
+|       |       |       |       `-- core-foundation-sys feature "link"
+|       |       |       |           `-- core-foundation-sys v0.8.7
+|       |       |       |-- core-foundation-sys feature "default"
+|       |       |       |   |-- core-foundation-sys v0.8.7
+|       |       |       |   `-- core-foundation-sys feature "link" (*)
+|       |       |       |-- security-framework feature "default"
+|       |       |       |   |-- security-framework v3.7.0
+|       |       |       |   |   |-- security-framework-sys v2.17.0
+|       |       |       |   |   |   |-- libc feature "default" (*)
+|       |       |       |   |   |   `-- core-foundation-sys feature "default" (*)
+|       |       |       |   |   |-- libc feature "default" (*)
+|       |       |       |   |   |-- core-foundation feature "default" (*)
+|       |       |       |   |   |-- core-foundation-sys feature "default" (*)
+|       |       |       |   |   `-- bitflags feature "default"
+|       |       |       |   |       `-- bitflags v2.13.2
+|       |       |       |   |-- security-framework feature "OSX_10_14"
+|       |       |       |   |   `-- security-framework v3.7.0 (*)
+|       |       |       |   |-- security-framework feature "alpn"
+|       |       |       |   |   `-- security-framework v3.7.0 (*)
+|       |       |       |   `-- security-framework feature "session-tickets"
+|       |       |       |       `-- security-framework v3.7.0 (*)
+|       |       |       `-- security-framework-sys feature "default"
+|       |       |           |-- security-framework-sys v2.17.0 (*)
+|       |       |           `-- security-framework-sys feature "OSX_10_13"
+|       |       |               `-- security-framework-sys v2.17.0 (*)
+|       |       |-- sync_wrapper feature "default"
+|       |       |   `-- sync_wrapper v1.0.2
+|       |       |       `-- futures-core v0.3.34
+|       |       |-- sync_wrapper feature "futures"
+|       |       |   |-- sync_wrapper v1.0.2 (*)
+|       |       |   `-- sync_wrapper feature "futures-core"
+|       |       |       `-- sync_wrapper v1.0.2 (*)
+|       |       |-- tower feature "retry"
+|       |       |   |-- tower v0.5.3
+|       |       |   |   |-- tokio feature "default" (*)
+|       |       |   |   |-- pin-project-lite feature "default" (*)
+|       |       |   |   |-- futures-core feature "default" (*)
+|       |       |   |   |-- futures-util feature "alloc"
+|       |       |   |   |   |-- futures-util v0.3.34 (*)
+|       |       |   |   |   |-- futures-core feature "alloc" (*)
+|       |       |   |   |   |-- futures-util feature "slab"
+|       |       |   |   |   |   `-- futures-util v0.3.34 (*)
+|       |       |   |   |   `-- futures-task feature "alloc"
+|       |       |   |   |       `-- futures-task v0.3.34
+|       |       |   |   |-- tower-service feature "default" (*)
+|       |       |   |   |-- sync_wrapper feature "default" (*)
+|       |       |   |   `-- tower-layer feature "default"
+|       |       |   |       `-- tower-layer v0.3.3
+|       |       |   |-- tokio feature "time" (*)
+|       |       |   |-- tower feature "tokio"
+|       |       |   |   `-- tower v0.5.3 (*)
+|       |       |   `-- tower feature "util"
+|       |       |       |-- tower v0.5.3 (*)
+|       |       |       |-- tower feature "futures-core"
+|       |       |       |   `-- tower v0.5.3 (*)
+|       |       |       |-- tower feature "futures-util"
+|       |       |       |   `-- tower v0.5.3 (*)
+|       |       |       |-- tower feature "pin-project-lite"
+|       |       |       |   `-- tower v0.5.3 (*)
+|       |       |       `-- tower feature "sync_wrapper"
+|       |       |           `-- tower v0.5.3 (*)
+|       |       |-- tower feature "timeout"
+|       |       |   |-- tower v0.5.3 (*)
+|       |       |   |-- tokio feature "time" (*)
+|       |       |   |-- tower feature "pin-project-lite" (*)
+|       |       |   `-- tower feature "tokio" (*)
+|       |       |-- tower feature "util" (*)
+|       |       |-- tower-http feature "follow-redirect"
+|       |       |   |-- tower-http v0.6.11
+|       |       |   |   |-- futures-util v0.3.34 (*)
+|       |       |   |   |-- bytes feature "default" (*)
+|       |       |   |   |-- pin-project-lite feature "default" (*)
+|       |       |   |   |-- http feature "default" (*)
+|       |       |   |   |-- http-body feature "default" (*)
+|       |       |   |   |-- tower-service feature "default" (*)
+|       |       |   |   |-- bitflags feature "default" (*)
+|       |       |   |   |-- tower feature "default"
+|       |       |   |   |   `-- tower v0.5.3 (*)
+|       |       |   |   |-- tower-layer feature "default" (*)
+|       |       |   |   `-- url feature "default"
+|       |       |   |       |-- url v2.5.8
+|       |       |   |       |   |-- percent-encoding feature "alloc" (*)
+|       |       |   |       |   |-- form_urlencoded feature "alloc"
+|       |       |   |       |   |   |-- form_urlencoded v1.2.2
+|       |       |   |       |   |   |   `-- percent-encoding v2.3.2
+|       |       |   |       |   |   `-- percent-encoding feature "alloc" (*)
+|       |       |   |       |   |-- idna feature "alloc"
+|       |       |   |       |   |   `-- idna v1.1.0
+|       |       |   |       |   |       |-- smallvec feature "const_generics" (*)
+|       |       |   |       |   |       |-- smallvec feature "default" (*)
+|       |       |   |       |   |       |-- idna_adapter feature "default"
+|       |       |   |       |   |       |   `-- idna_adapter v1.2.2
+|       |       |   |       |   |       |       |-- icu_normalizer v2.4.0
+|       |       |   |       |   |       |       |   |-- icu_collections v2.4.0
+|       |       |   |       |   |       |       |   |   |-- displaydoc v0.2.7 (proc-macro)
+|       |       |   |       |   |       |       |   |   |   |-- proc-macro2 feature "default" (*)
+|       |       |   |       |   |       |       |   |   |   |-- quote feature "default" (*)
+|       |       |   |       |   |       |       |   |   |   `-- syn feature "default" (*)
+|       |       |   |       |   |       |       |   |   |-- utf8_iter v1.0.4
+|       |       |   |       |   |       |       |   |   |-- potential_utf feature "zerovec"
+|       |       |   |       |   |       |       |   |   |   `-- potential_utf v0.1.6
+|       |       |   |       |   |       |       |   |   |       `-- zerovec v0.11.9
+|       |       |   |       |   |       |       |   |   |           |-- yoke v0.8.4
+|       |       |   |       |   |       |       |   |   |           |   |-- stable_deref_trait v1.2.1
+|       |       |   |       |   |       |       |   |   |           |   |-- yoke-derive v0.8.4 (proc-macro)
+|       |       |   |       |   |       |       |   |   |           |   |   |-- proc-macro2 feature "default" (*)
+|       |       |   |       |   |       |       |   |   |           |   |   |-- quote feature "default" (*)
+|       |       |   |       |   |       |       |   |   |           |   |   |-- syn feature "default" (*)
+|       |       |   |       |   |       |       |   |   |           |   |   |-- syn feature "fold"
+|       |       |   |       |   |       |       |   |   |           |   |   |   `-- syn v3.0.10 (*)
+|       |       |   |       |   |       |       |   |   |           |   |   |-- syn feature "visit"
+|       |       |   |       |   |       |       |   |   |           |   |   |   `-- syn v3.0.10 (*)
+|       |       |   |       |   |       |       |   |   |           |   |   `-- synstructure feature "default"
+|       |       |   |       |   |       |       |   |   |           |   |       |-- synstructure v0.14.0
+|       |       |   |       |   |       |       |   |   |           |   |       |   |-- proc-macro2 v1.0.107 (*)
+|       |       |   |       |   |       |       |   |   |           |   |       |   |-- quote v1.0.47 (*)
+|       |       |   |       |   |       |       |   |   |           |   |       |   |-- syn feature "clone-impls" (*)
+|       |       |   |       |   |       |       |   |   |           |   |       |   |-- syn feature "derive" (*)
+|       |       |   |       |   |       |       |   |   |           |   |       |   |-- syn feature "extra-traits"
+|       |       |   |       |   |       |       |   |   |           |   |       |   |   `-- syn v3.0.10 (*)
+|       |       |   |       |   |       |       |   |   |           |   |       |   |-- syn feature "parsing" (*)
+|       |       |   |       |   |       |       |   |   |           |   |       |   |-- syn feature "printing" (*)
+|       |       |   |       |   |       |       |   |   |           |   |       |   `-- syn feature "visit" (*)
+|       |       |   |       |   |       |       |   |   |           |   |       `-- synstructure feature "proc-macro"
+|       |       |   |       |   |       |       |   |   |           |   |           |-- synstructure v0.14.0 (*)
+|       |       |   |       |   |       |       |   |   |           |   |           |-- proc-macro2 feature "proc-macro" (*)
+|       |       |   |       |   |       |       |   |   |           |   |           |-- quote feature "proc-macro" (*)
+|       |       |   |       |   |       |       |   |   |           |   |           `-- syn feature "proc-macro" (*)
+|       |       |   |       |   |       |       |   |   |           |   `-- zerofrom v0.1.8
+|       |       |   |       |   |       |       |   |   |           |       `-- zerofrom-derive v0.1.8 (proc-macro)
+|       |       |   |       |   |       |       |   |   |           |           |-- proc-macro2 feature "default" (*)
+|       |       |   |       |   |       |       |   |   |           |           |-- quote feature "default" (*)
+|       |       |   |       |   |       |       |   |   |           |           |-- syn feature "default" (*)
+|       |       |   |       |   |       |       |   |   |           |           |-- syn feature "fold" (*)
+|       |       |   |       |   |       |       |   |   |           |           |-- syn feature "visit" (*)
+|       |       |   |       |   |       |       |   |   |           |           `-- synstructure feature "default" (*)
+|       |       |   |       |   |       |       |   |   |           |-- zerofrom v0.1.8 (*)
+|       |       |   |       |   |       |       |   |   |           `-- zerovec-derive v0.11.7 (proc-macro)
+|       |       |   |       |   |       |       |   |   |               |-- proc-macro2 feature "default" (*)
+|       |       |   |       |   |       |       |   |   |               |-- quote feature "default" (*)
+|       |       |   |       |   |       |       |   |   |               |-- syn feature "default" (*)
+|       |       |   |       |   |       |       |   |   |               `-- syn feature "extra-traits" (*)
+|       |       |   |       |   |       |       |   |   |-- zerovec feature "derive"
+|       |       |   |       |   |       |       |   |   |   `-- zerovec v0.11.9 (*)
+|       |       |   |       |   |       |       |   |   |-- zerovec feature "yoke"
+|       |       |   |       |   |       |       |   |   |   `-- zerovec v0.11.9 (*)
+|       |       |   |       |   |       |       |   |   |-- yoke feature "derive"
+|       |       |   |       |   |       |       |   |   |   |-- yoke v0.8.4 (*)
+|       |       |   |       |   |       |       |   |   |   |-- yoke feature "zerofrom"
+|       |       |   |       |   |       |       |   |   |   |   `-- yoke v0.8.4 (*)
+|       |       |   |       |   |       |       |   |   |   `-- zerofrom feature "derive"
+|       |       |   |       |   |       |       |   |   |       `-- zerofrom v0.1.8 (*)
+|       |       |   |       |   |       |       |   |   `-- zerofrom feature "derive" (*)
+|       |       |   |       |   |       |       |   |-- icu_normalizer_data v2.4.0
+|       |       |   |       |   |       |       |   |-- icu_provider v2.4.0
+|       |       |   |       |   |       |       |   |   |-- displaydoc v0.2.7 (proc-macro) (*)
+|       |       |   |       |   |       |       |   |   |-- icu_locale_core v2.4.0
+|       |       |   |       |   |       |       |   |   |   |-- displaydoc v0.2.7 (proc-macro) (*)
+|       |       |   |       |   |       |       |   |   |   |-- litemap v0.8.3
+|       |       |   |       |   |       |       |   |   |   |-- tinystr v0.8.5
+|       |       |   |       |   |       |       |   |   |   |   |-- displaydoc v0.2.7 (proc-macro) (*)
+|       |       |   |       |   |       |       |   |   |   |   `-- zerovec v0.11.9 (*)
+|       |       |   |       |   |       |       |   |   |   |-- writeable v0.6.4
+|       |       |   |       |   |       |       |   |   |   `-- zerovec v0.11.9 (*)
+|       |       |   |       |   |       |       |   |   |-- writeable v0.6.4
+|       |       |   |       |   |       |       |   |   |-- zerotrie v0.2.5
+|       |       |   |       |   |       |       |   |   |   |-- displaydoc v0.2.7 (proc-macro) (*)
+|       |       |   |       |   |       |       |   |   |   |-- zerofrom v0.1.8 (*)
+|       |       |   |       |   |       |       |   |   |   `-- yoke feature "derive" (*)
+|       |       |   |       |   |       |       |   |   |-- zerovec feature "derive" (*)
+|       |       |   |       |   |       |       |   |   |-- yoke feature "derive" (*)
+|       |       |   |       |   |       |       |   |   `-- zerofrom feature "derive" (*)
+|       |       |   |       |   |       |       |   |-- smallvec v1.16.3
+|       |       |   |       |   |       |       |   `-- zerovec v0.11.9 (*)
+|       |       |   |       |   |       |       `-- icu_properties v2.4.0
+|       |       |   |       |   |       |           |-- displaydoc v0.2.7 (proc-macro) (*)
+|       |       |   |       |   |       |           |-- icu_collections v2.4.0 (*)
+|       |       |   |       |   |       |           |-- icu_properties_data v2.4.0
+|       |       |   |       |   |       |           |-- icu_provider v2.4.0 (*)
+|       |       |   |       |   |       |           |-- zerovec feature "derive" (*)
+|       |       |   |       |   |       |           |-- zerovec feature "yoke" (*)
+|       |       |   |       |   |       |           |-- icu_locale_core feature "zerovec"
+|       |       |   |       |   |       |           |   |-- icu_locale_core v2.4.0 (*)
+|       |       |   |       |   |       |           |   `-- tinystr feature "zerovec"
+|       |       |   |       |   |       |           |       `-- tinystr v0.8.5 (*)
+|       |       |   |       |   |       |           |-- zerotrie feature "yoke"
+|       |       |   |       |   |       |           |   `-- zerotrie v0.2.5 (*)
+|       |       |   |       |   |       |           `-- zerotrie feature "zerofrom"
+|       |       |   |       |   |       |               `-- zerotrie v0.2.5 (*)
+|       |       |   |       |   |       `-- utf8_iter feature "default"
+|       |       |   |       |   |           `-- utf8_iter v1.0.4
+|       |       |   |       |   `-- idna feature "compiled_data"
+|       |       |   |       |       |-- idna v1.1.0 (*)
+|       |       |   |       |       `-- idna_adapter feature "compiled_data"
+|       |       |   |       |           |-- idna_adapter v1.2.2 (*)
+|       |       |   |       |           |-- icu_normalizer feature "compiled_data"
+|       |       |   |       |           |   |-- icu_normalizer v2.4.0 (*)
+|       |       |   |       |           |   `-- icu_provider feature "baked"
+|       |       |   |       |           |       `-- icu_provider v2.4.0 (*)
+|       |       |   |       |           `-- icu_properties feature "compiled_data"
+|       |       |   |       |               |-- icu_properties v2.4.0 (*)
+|       |       |   |       |               `-- icu_provider feature "baked" (*)
+|       |       |   |       `-- url feature "std"
+|       |       |   |           |-- url v2.5.8 (*)
+|       |       |   |           |-- percent-encoding feature "std" (*)
+|       |       |   |           |-- form_urlencoded feature "std"
+|       |       |   |           |   |-- form_urlencoded v1.2.2 (*)
+|       |       |   |           |   |-- percent-encoding feature "std" (*)
+|       |       |   |           |   `-- form_urlencoded feature "alloc" (*)
+|       |       |   |           `-- idna feature "std"
+|       |       |   |               |-- idna v1.1.0 (*)
+|       |       |   |               `-- idna feature "alloc" (*)
+|       |       |   |-- tower feature "util" (*)
+|       |       |   |-- tower-http feature "futures-util"
+|       |       |   |   `-- tower-http v0.6.11 (*)
+|       |       |   `-- tower-http feature "tower"
+|       |       |       `-- tower-http v0.6.11 (*)
+|       |       `-- url feature "default" (*)
+|       |-- reqwest feature "rustls"
+|       |   |-- reqwest v0.13.5 (*)
+|       |   |-- reqwest feature "__rustls"
+|       |   |   |-- reqwest v0.13.5 (*)
+|       |   |   `-- reqwest feature "__tls"
+|       |   |       |-- reqwest v0.13.5 (*)
+|       |   |       `-- tokio feature "io-util" (*)
+|       |   `-- reqwest feature "__rustls-aws-lc-rs"
+|       |       |-- reqwest v0.13.5 (*)
+|       |       |-- hyper-rustls feature "aws-lc-rs"
+|       |       |   |-- hyper-rustls v0.27.10 (*)
+|       |       |   `-- rustls feature "aws_lc_rs"
+|       |       |       |-- rustls v0.23.46 (*)
+|       |       |       |-- rustls feature "aws-lc-rs"
+|       |       |       |   `-- rustls v0.23.46 (*)
+|       |       |       |-- aws-lc-rs feature "aws-lc-sys"
+|       |       |       |   `-- aws-lc-rs v1.18.2 (*)
+|       |       |       |-- aws-lc-rs feature "prebuilt-nasm"
+|       |       |       |   |-- aws-lc-rs v1.18.2 (*)
+|       |       |       |   `-- aws-lc-sys feature "prebuilt-nasm"
+|       |       |       |       `-- aws-lc-sys v0.46.0 (*)
+|       |       |       `-- rustls-webpki feature "aws-lc-rs"
+|       |       |           |-- rustls-webpki v0.103.16 (*)
+|       |       |           |-- aws-lc-rs feature "aws-lc-sys" (*)
+|       |       |           |-- aws-lc-rs feature "prebuilt-nasm" (*)
+|       |       |           `-- rustls-webpki feature "aws-lc-rs" (*)
+|       |       |-- rustls feature "aws-lc-rs" (*)
+|       |       `-- tokio-rustls feature "aws-lc-rs"
+|       |           |-- tokio-rustls v0.26.6 (*)
+|       |           `-- tokio-rustls feature "aws_lc_rs"
+|       |               |-- tokio-rustls v0.26.6 (*)
+|       |               `-- rustls feature "aws_lc_rs" (*)
+|       |-- reqwest feature "stream"
+|       |   |-- reqwest v0.13.5 (*)
+|       |   `-- tokio feature "fs"
+|       |       `-- tokio v1.54.1 (*)
+|       |-- rusqlite feature "bundled"
+|       |   |-- rusqlite v0.32.1
+|       |   |   |-- smallvec feature "default" (*)
+|       |   |   |-- bitflags feature "default" (*)
+|       |   |   |-- fallible-iterator feature "default"
+|       |   |   |   |-- fallible-iterator v0.3.0
+|       |   |   |   `-- fallible-iterator feature "alloc"
+|       |   |   |       `-- fallible-iterator v0.3.0
+|       |   |   |-- fallible-streaming-iterator feature "default"
+|       |   |   |   `-- fallible-streaming-iterator v0.1.9
+|       |   |   |-- hashlink feature "default"
+|       |   |   |   `-- hashlink v0.9.1
+|       |   |   |       |-- hashbrown feature "ahash"
+|       |   |   |       |   `-- hashbrown v0.14.5
+|       |   |   |       |       `-- ahash v0.8.12
+|       |   |   |       |           |-- cfg-if feature "default" (*)
+|       |   |   |       |           |-- once_cell feature "alloc" (*)
+|       |   |   |       |           `-- zerocopy feature "simd"
+|       |   |   |       |               `-- zerocopy v0.8.63
+|       |   |   |       |           [build-dependencies]
+|       |   |   |       |           `-- version_check feature "default"
+|       |   |   |       |               `-- version_check v0.9.5
+|       |   |   |       `-- hashbrown feature "inline-more"
+|       |   |   |           `-- hashbrown v0.14.5 (*)
+|       |   |   `-- libsqlite3-sys feature "default"
+|       |   |       |-- libsqlite3-sys v0.30.1
+|       |   |       |   [build-dependencies]
+|       |   |       |   |-- cc feature "default" (*)
+|       |   |       |   |-- pkg-config feature "default" (*)
+|       |   |       |   `-- vcpkg feature "default"
+|       |   |       |       `-- vcpkg v0.2.15
+|       |   |       `-- libsqlite3-sys feature "min_sqlite_version_3_14_0"
+|       |   |           |-- libsqlite3-sys v0.30.1 (*)
+|       |   |           |-- libsqlite3-sys feature "pkg-config"
+|       |   |           |   `-- libsqlite3-sys v0.30.1 (*)
+|       |   |           `-- libsqlite3-sys feature "vcpkg"
+|       |   |               `-- libsqlite3-sys v0.30.1 (*)
+|       |   |-- rusqlite feature "modern_sqlite"
+|       |   |   |-- rusqlite v0.32.1 (*)
+|       |   |   `-- libsqlite3-sys feature "bundled_bindings"
+|       |   |       `-- libsqlite3-sys v0.30.1 (*)
+|       |   `-- libsqlite3-sys feature "bundled"
+|       |       |-- libsqlite3-sys v0.30.1 (*)
+|       |       |-- libsqlite3-sys feature "bundled_bindings" (*)
+|       |       `-- libsqlite3-sys feature "cc"
+|       |           `-- libsqlite3-sys v0.30.1 (*)
+|       |-- rusqlite feature "default"
+|       |   `-- rusqlite v0.32.1 (*)
+|       |-- rustix feature "default"
+|       |   |-- rustix v1.1.5
+|       |   |   |-- bitflags v2.13.2
+|       |   |   |-- errno v0.3.14 (*)
+|       |   |   `-- libc v0.2.189
+|       |   `-- rustix feature "std"
+|       |       |-- rustix v1.1.5 (*)
+|       |       |-- libc feature "std" (*)
+|       |       |-- errno feature "std" (*)
+|       |       |-- bitflags feature "std"
+|       |       |   `-- bitflags v2.13.2
+|       |       `-- rustix feature "alloc"
+|       |           `-- rustix v1.1.5 (*)
+|       |-- rustix feature "fs"
+|       |   `-- rustix v1.1.5 (*)
+|       |-- sha2 feature "default"
+|       |   |-- sha2 v0.10.9
+|       |   |   |-- cfg-if feature "default" (*)
+|       |   |   |-- cpufeatures feature "default"
+|       |   |   |   `-- cpufeatures v0.2.17
+|       |   |   |       `-- libc v0.2.189
+|       |   |   `-- digest feature "default"
+|       |   |       |-- digest v0.10.7
+|       |   |       |   |-- block-buffer feature "default"
+|       |   |       |   |   `-- block-buffer v0.10.4
+|       |   |       |   |       `-- generic-array feature "default"
+|       |   |       |   |           `-- generic-array v0.14.7
+|       |   |       |   |               `-- typenum feature "default"
+|       |   |       |   |                   `-- typenum v1.20.1
+|       |   |       |   |               [build-dependencies]
+|       |   |       |   |               `-- version_check feature "default" (*)
+|       |   |       |   `-- crypto-common feature "default"
+|       |   |       |       `-- crypto-common v0.1.7
+|       |   |       |           |-- generic-array feature "default" (*)
+|       |   |       |           |-- generic-array feature "more_lengths"
+|       |   |       |           |   `-- generic-array v0.14.7 (*)
+|       |   |       |           `-- typenum feature "default" (*)
+|       |   |       `-- digest feature "core-api"
+|       |   |           |-- digest v0.10.7 (*)
+|       |   |           `-- digest feature "block-buffer"
+|       |   |               `-- digest v0.10.7 (*)
+|       |   `-- sha2 feature "std"
+|       |       |-- sha2 v0.10.9 (*)
+|       |       `-- digest feature "std"
+|       |           |-- digest v0.10.7 (*)
+|       |           |-- digest feature "alloc"
+|       |           |   `-- digest v0.10.7 (*)
+|       |           `-- crypto-common feature "std"
+|       |               `-- crypto-common v0.1.7 (*)
+|       `-- tempfile feature "default"
+|           |-- tempfile v3.27.0
+|           |   |-- getrandom v0.4.3 (*)
+|           |   |-- once_cell feature "std" (*)
+|           |   |-- rustix feature "default" (*)
+|           |   |-- rustix feature "fs" (*)
+|           |   `-- fastrand feature "default"
+|           |       |-- fastrand v2.5.0
+|           |       `-- fastrand feature "std"
+|           |           |-- fastrand v2.5.0
+|           |           `-- fastrand feature "alloc"
+|           |               `-- fastrand v2.5.0
+|           `-- tempfile feature "getrandom"
+|               `-- tempfile v3.27.0 (*)
+`-- tempfile feature "default" (*)

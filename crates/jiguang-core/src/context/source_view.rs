@@ -1,0 +1,276 @@
+use std::{
+    collections::{BTreeMap, BTreeSet, HashMap},
+    path::Path,
+};
+
+use serde::Serialize;
+
+use crate::ports::{Effect, ToolCall, ToolExchange, ToolStatus};
+
+const FILE_BYTES: usize = 7 * 1024;
+const TOTAL_BYTES: usize = 14 * 1024;
+const MAX_FILES: usize = 8;
+const INLINE_BYTES: usize = 8 * 1024;
+
+#[derive(Serialize)]
+pub struct SourceView<'a> {
+    source_view: Vec<ObservedSource<'a>>,
+}
+
+#[derive(Serialize)]
+struct ObservedSource<'a> {
+    path: &'a str,
+    version_id: usize,
+    source: String,
+}
+
+struct FileLines<'a> {
+    path: &'a str,
+    version: Option<(&'a str, usize)>,
+    bytes: usize,
+    lines: BTreeMap<usize, &'a str>,
+    inline_lines: BTreeSet<usize>,
+}
+
+impl<'a> SourceView<'a> {
+    pub(super) fn from_history(
+        history: &'a [ToolExchange],
+        omitted: usize,
+        inline_start: usize,
+        inline_limit: Option<usize>,
+    ) -> Option<Self> {
+        let mut positions = HashMap::new();
+        let mut files: Vec<FileLines<'_>> = Vec::new();
+        let mut entry = |files: &mut Vec<FileLines<'a>>, path: &'a str, version| {
+            *positions.entry(Path::new(path)).or_insert_with(|| {
+                files.push(FileLines {
+                    path,
+                    version,
+                    bytes: 0,
+                    lines: BTreeMap::new(),
+                    inline_lines: BTreeSet::new(),
+                });
+                files.len() - 1
+            })
+        };
+        for (index_of_exchange, exchange) in history.iter().enumerate().rev() {
+            let version_id = omitted + index_of_exchange + 1;
+            if let Some((path, digest, source)) = observed_read(exchange) {
+                // The most recent observation or file effect establishes the version.
+                let index = entry(&mut files, path, Some((digest, version_id)));
+                let current = &mut files[index];
+                if current
+                    .version
+                    .is_some_and(|(version, _)| version == digest)
+                {
+                    let limit = inline_limit.filter(|_| index_of_exchange >= inline_start);
+                    current.add(source, limit);
+                }
+            } else if let Some(change) = exchange.confirmed_single_file_edit() {
+                entry(&mut files, &change.path, Some((&change.after, version_id)));
+            } else if let Effect::Files(changes) = &exchange.intent.effect
+                && exchange.result.status != ToolStatus::Skipped
+            {
+                for change in changes {
+                    entry(&mut files, &change.path, None);
+                }
+            } else if exchange.intent.effect == Effect::Command
+                && exchange.result.status != ToolStatus::Skipped
+                && exchange
+                    .result
+                    .verification_evidence
+                    .as_ref()
+                    .is_none_or(|evidence| evidence.after.as_ref() != Some(&evidence.before))
+            {
+                // A command without matching before/after snapshots may have changed any file.
+                break;
+            }
+        }
+
+        let mut remaining = TOTAL_BYTES;
+        let source_view: Vec<_> = files
+            .into_iter()
+            .filter_map(|file| {
+                let (_, version_id) = file.version?;
+                let mut source = String::new();
+                for line in file.lines.into_values() {
+                    let size = line.len();
+                    if size > remaining {
+                        break;
+                    }
+                    source.push_str(line);
+                    remaining -= size;
+                }
+                Some(ObservedSource {
+                    path: file.path,
+                    version_id,
+                    source,
+                })
+            })
+            .take(MAX_FILES)
+            .collect();
+        (!source_view.is_empty()).then_some(Self { source_view })
+    }
+}
+
+impl<'a> FileLines<'a> {
+    fn add(&mut self, source: &'a str, inline_limit: Option<usize>) {
+        let inline = inline_limit.map_or("", |limit| complete_prefix(source, limit));
+        for line in inline.split_inclusive('\n') {
+            if let Some(number) = line_number(line) {
+                self.inline_lines.insert(number);
+                if let Some(previous) = self.lines.remove(&number) {
+                    self.bytes -= previous.len();
+                }
+            }
+        }
+        for line in source[inline.len()..].split_inclusive('\n') {
+            let Some(number) = line_number(line) else {
+                continue;
+            };
+            let size = line.len();
+            if self.bytes + size <= FILE_BYTES
+                && !self.inline_lines.contains(&number)
+                && let std::collections::btree_map::Entry::Vacant(entry) = self.lines.entry(number)
+            {
+                entry.insert(line);
+                self.bytes += size;
+            }
+        }
+    }
+}
+
+fn line_number(line: &str) -> Option<usize> {
+    line.split_once(" | ")?.0.parse().ok()
+}
+
+pub(super) fn inline_limit(group: &[ToolExchange]) -> Option<usize> {
+    let reads = group
+        .iter()
+        .filter(|exchange| observed_read(exchange).is_some())
+        .count();
+    INLINE_BYTES.checked_div(reads)
+}
+
+pub(super) fn complete_prefix(source: &str, limit: usize) -> &str {
+    if source.len() <= limit {
+        return source;
+    }
+    let end = source.as_bytes()[..limit]
+        .iter()
+        .rposition(|byte| *byte == b'\n')
+        .map_or(0, |index| index + 1);
+    &source[..end]
+}
+
+pub(super) fn observed_read(exchange: &ToolExchange) -> Option<(&str, &str, &str)> {
+    let ToolCall::ReadFile { path, .. } = &exchange.intent.call else {
+        return None;
+    };
+    if exchange.result.status != ToolStatus::Ok {
+        return None;
+    }
+    let digest = &exchange.result.file_read_sha256.as_ref()?.0;
+    let header = format!("{path} sha256={digest}\n");
+    let output = exchange.result.output.strip_prefix(&header)?;
+    let source = output
+        .strip_suffix("\n[preview truncated]")
+        .map_or(output, |prefix| {
+            // Drop the final line when its end was not recorded, including a clipped UTF-8 line.
+            prefix.rfind('\n').map_or("", |offset| &prefix[..=offset])
+        });
+    Some((path, digest, source))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ports::{FileChange, FileReadDigest, ToolIntent, ToolResult};
+
+    fn exchange(call: ToolCall, effect: Effect, output: impl Into<String>) -> ToolExchange {
+        ToolExchange {
+            intent: ToolIntent {
+                execution_id: "fixture".into(),
+                batch_id: None,
+                call,
+                effect,
+                replay: None,
+            },
+            result: ToolResult::new(ToolStatus::Ok, output),
+        }
+    }
+
+    fn read(path: &str, digest: &str, source: &str) -> ToolExchange {
+        let mut observation = exchange(
+            ToolCall::ReadFile {
+                path: path.into(),
+                start_line: None,
+                end_line: None,
+            },
+            Effect::ReadOnly,
+            format!("{path} sha256={digest}\n{source}"),
+        );
+        observation.result.file_read_sha256 = Some(Box::new(FileReadDigest(digest.into())));
+        observation
+    }
+
+    #[test]
+    fn coalesces_complete_lines_of_one_version_under_the_latest_receipt() {
+        let history = [
+            read("src/a.rs", "a", "1 | first\n2 | second\n"),
+            read("src/b.rs", "before", "1 | obsolete\n"),
+            read("src/b.rs", "after", "1 | latest\n"),
+            read(
+                "src/a.rs",
+                "a",
+                "2 | second\n3 | third\n4 | cut\n[preview truncated]",
+            ),
+        ];
+        let view = SourceView::from_history(&history, 8, history.len(), None).unwrap();
+        assert_eq!(view.source_view.len(), 2);
+        assert_eq!(view.source_view[0].version_id, 12);
+        assert_eq!(
+            view.source_view[0].source,
+            "1 | first\n2 | second\n3 | third\n"
+        );
+        assert_eq!(view.source_view[1].version_id, 11);
+        assert_eq!(view.source_view[1].source, "1 | latest\n");
+        let inline = SourceView::from_history(&history, 8, 3, Some(100)).unwrap();
+        assert_eq!(inline.source_view[0].source, "1 | first\n");
+    }
+
+    #[test]
+    fn file_edits_and_unobserved_command_effects_stop_older_source_replay() {
+        let history = [
+            read("src/a.rs", "a", "1 | obsolete\n"),
+            exchange(
+                ToolCall::EditFile {
+                    path: "src/a.rs".into(),
+                    version_id: 1,
+                    edits: vec![],
+                },
+                Effect::Files(vec![FileChange {
+                    path: "src/a.rs".into(),
+                    before: Some("a".into()),
+                    after: "b".into(),
+                    preserve_displaced: true,
+                }]),
+                "Changed",
+            ),
+            exchange(
+                ToolCall::RunCommand {
+                    argv: vec!["fixture".into()],
+                },
+                Effect::Command,
+                "Exited",
+            ),
+            read("src/b.rs", "c", "1 | latest\n"),
+        ];
+        let edited = SourceView::from_history(&history[..2], 0, 2, None).unwrap();
+        assert_eq!(edited.source_view[0].version_id, 2);
+        assert!(edited.source_view[0].source.is_empty());
+        let current = SourceView::from_history(&history, 0, history.len(), None).unwrap();
+        assert_eq!(current.source_view.len(), 1);
+        assert_eq!(current.source_view[0].path, "src/b.rs");
+    }
+}

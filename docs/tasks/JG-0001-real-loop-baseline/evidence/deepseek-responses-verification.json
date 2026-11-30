@@ -1,0 +1,63 @@
+[
+  {
+    "case": "age-boundary",
+    "run_id": "284a2f37-e3ad-4e0b-bcca-6e206a0a9a9a",
+    "checks": [
+      {
+        "event_seq": 18,
+        "execution_id": "28f77386-c117-4f59-ad14-771b75e2b4bd",
+        "exit_status": 0,
+        "snapshot": {
+          "fingerprint": "7718e797d4c19a23f7989f5ea869d2910c996766aad68fed77fddae95a63d932",
+          "head": "4fe75e33c257d3053dd6f8e821b764ca6d236d28"
+        },
+        "output": "stdout:\nBehavior checks passed\n\nstderr:"
+      }
+    ],
+    "independent_check": "Behavior checks passed",
+    "diff": "diff --git a/app.py b/app.py\nindex da7b339..3fdf8db 100644\n--- a/app.py\n+++ b/app.py\n@@ -1 +1 @@\n-def adult(age): return age > 18\n+def adult(age): return age >= 18\n"
+  },
+  {
+    "case": "boundary-regression",
+    "run_id": "c91ff889-b1c7-4296-bdf7-10949b917478",
+    "checks": [
+      {
+        "event_seq": 12,
+        "execution_id": "640971bb-665f-45ef-b66a-bfc75a464771",
+        "exit_status": 1,
+        "snapshot": null,
+        "output": "stdout:\n\nstderr:\nWrong classification for age 7"
+      },
+      {
+        "event_seq": 24,
+        "execution_id": "8210724f-2a4a-402e-ada8-1210ca4cffb9",
+        "exit_status": 0,
+        "snapshot": {
+          "fingerprint": "7fd53ead8cb2b2889badd2d5840b9f8d210525af0b351f21f9fec81afb0fbaed",
+          "head": "ec1201133e1b5fdd837c5cb824551efc4d8107b7"
+        },
+        "output": "stdout:\nBehavior checks passed\n\nstderr:"
+      }
+    ],
+    "independent_check": "Behavior checks passed",
+    "diff": "diff --git a/app.py b/app.py\nindex a303704..486db29 100644\n--- a/app.py\n+++ b/app.py\n@@ -1 +1 @@\n-def allowed(age): return age < 7\n+def allowed(age): return age <= 7\n"
+  },
+  {
+    "case": "cross-file-default",
+    "run_id": "effeb6bf-d8c9-4762-81e3-3afc8a4d2f8a",
+    "checks": [
+      {
+        "event_seq": 30,
+        "execution_id": "5d199e9d-d295-497e-9043-70f4952f586d",
+        "exit_status": 0,
+        "snapshot": {
+          "fingerprint": "435e918f59b0e5a4387cebb36c23221f52816fe88c787b5169ec56044bb74f94",
+          "head": "3e11d994608ebfb0ef6aa41312f085ed2eadd63b"
+        },
+        "output": "stdout:\nBehavior checks passed\n\nstderr:"
+      }
+    ],
+    "independent_check": "Behavior checks passed",
+    "diff": "diff --git a/app.py b/app.py\nindex f1cbfba..922d91a 100644\n--- a/app.py\n+++ b/app.py\n@@ -1 +1,5 @@\n-def retries(n=None): return n or 1\n+from settings import DEFAULT_RETRIES\n+\n+\n+def retries(n=None):\n+    return DEFAULT_RETRIES if n is None else n\ndiff --git a/settings.py b/settings.py\nindex 90c684d..18b83ec 100644\n--- a/settings.py\n+++ b/settings.py\n@@ -1 +1 @@\n-DEFAULT_RETRIES = 1\n+DEFAULT_RETRIES = 3\n"
+  }
+]

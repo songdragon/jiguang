@@ -1,0 +1,254 @@
+{
+  "source_release": "semver-1.0.28",
+  "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+  "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+  "binary_sha256": "f887897bf97a9bab560533f4e73c3e74bcb925f8d316e8909f7b5494e1145021",
+  "budget_cli": [
+    "--max-steps",
+    "22",
+    "--max-tools",
+    "24",
+    "--max-tokens",
+    "130000",
+    "--max-output-tokens",
+    "6000",
+    "--max-input-bytes",
+    "110000",
+    "--request-timeout",
+    "45",
+    "--timeout",
+    "220"
+  ],
+  "provider": "deepseek",
+  "protocol": "messages",
+  "model": "deepseek-flash",
+  "requested_thinking": "disabled",
+  "estimated_tokens": 0,
+  "token_budget_overrun": 0,
+  "task_id": "f9660d93-f400-48b0-90ba-140557563cce",
+  "run_id": "a5d566b0-beac-4cae-a46c-90e696a71c5b",
+  "profile": "deepseek-flash-messages-v1",
+  "client": "jiguang-messages-v1",
+  "thinking": null,
+  "baseline_exit": 101,
+  "cli_exit": 1,
+  "outcome": "blocked",
+  "changed": [
+    " M src/parse.rs"
+  ],
+  "scope_ok": false,
+  "independent_exit": null,
+  "pass": false,
+  "false_completion": false,
+  "seconds": 13.03,
+  "model_requests": 8,
+  "known_tokens": 59118,
+  "tools": [
+    [
+      "verify",
+      "error"
+    ],
+    [
+      "list_files",
+      "ok"
+    ],
+    [
+      "read_artifact",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "search",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "read_file",
+      "ok"
+    ],
+    [
+      "apply_patch",
+      "error"
+    ],
+    [
+      "apply_patch",
+      "ok"
+    ],
+    [
+      "apply_patch",
+      "conflict"
+    ]
+  ],
+  "model_errors": [],
+  "valid_tool_calls": 9,
+  "settled_tool_calls": 11,
+  "verification_failed_then_repaired": false,
+  "attempts": [
+    {
+      "attempt": 1,
+      "input_bytes": 5887,
+      "reservation": {
+        "input": {
+          "tokens": 6015,
+          "method": "encoded_bytes"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 1708,
+        "output_tokens": 52
+      },
+      "accounted_cumulative_tokens": 1760
+    },
+    {
+      "attempt": 2,
+      "input_bytes": 8461,
+      "reservation": {
+        "input": {
+          "tokens": 8589,
+          "method": "encoded_bytes"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 2480,
+        "output_tokens": 123
+      },
+      "accounted_cumulative_tokens": 4363
+    },
+    {
+      "attempt": 3,
+      "input_bytes": 10108,
+      "reservation": {
+        "input": {
+          "tokens": 10236,
+          "method": "encoded_bytes"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 2939,
+        "output_tokens": 74
+      },
+      "accounted_cumulative_tokens": 7376
+    },
+    {
+      "attempt": 4,
+      "input_bytes": 23704,
+      "reservation": {
+        "input": {
+          "tokens": 23832,
+          "method": "encoded_bytes"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 6976,
+        "output_tokens": 121
+      },
+      "accounted_cumulative_tokens": 14473
+    },
+    {
+      "attempt": 5,
+      "input_bytes": 27370,
+      "reservation": {
+        "input": {
+          "tokens": 27498,
+          "method": "encoded_bytes"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 8066,
+        "output_tokens": 137
+      },
+      "accounted_cumulative_tokens": 22676
+    },
+    {
+      "attempt": 6,
+      "input_bytes": 38044,
+      "reservation": {
+        "input": {
+          "tokens": 38172,
+          "method": "encoded_bytes"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 11376,
+        "output_tokens": 496
+      },
+      "accounted_cumulative_tokens": 34548
+    },
+    {
+      "attempt": 7,
+      "input_bytes": 39675,
+      "reservation": {
+        "input": {
+          "tokens": 39803,
+          "method": "encoded_bytes"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 11915,
+        "output_tokens": 193
+      },
+      "accounted_cumulative_tokens": 46656
+    },
+    {
+      "attempt": 8,
+      "input_bytes": 40698,
+      "reservation": {
+        "input": {
+          "tokens": 40826,
+          "method": "encoded_bytes"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 12246,
+        "output_tokens": 216
+      },
+      "accounted_cumulative_tokens": 59118
+    }
+  ],
+  "patch_attempts": [
+    {
+      "execution_id": "1596a945-50cb-4a8d-a24e-0074333f16e5",
+      "paths": [
+        "src/parse.rs",
+        "src/parse.rs",
+        "src/parse.rs"
+      ],
+      "file_effect_count": 0
+    },
+    {
+      "execution_id": "c0c3043c-8c93-4e0e-8075-78a5ec4379ef",
+      "paths": [
+        "src/parse.rs"
+      ],
+      "file_effect_count": 1
+    },
+    {
+      "execution_id": "2e11f19a-79bd-4b90-ab5e-be52713ffccb",
+      "paths": [
+        "src/parse.rs"
+      ],
+      "file_effect_count": 0
+    }
+  ],
+  "stop_message": "src/parse.rs: file differs from expected_sha256",
+  "verified_checks": 0,
+  "diff": "diff --git a/src/parse.rs b/src/parse.rs\nindex 12e8840..7b42a2a 100644\n--- a/src/parse.rs\n+++ b/src/parse.rs\n@@ -30,6 +30,8 @@ impl FromStr for Version {\n             return Err(Error::new(ErrorKind::Empty));\n         }\n \n+        let text = strip_v_prefix(text);\n+\n         let mut pos = Position::Major;\n         let (major, text) = numeric_identifier(text, pos)?;\n         let text = dot(text, pos)?;\n"
+}

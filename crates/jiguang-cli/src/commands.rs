@@ -4,52 +4,81 @@ use std::{
     io::{self, IsTerminal},
     path::Path,
     process::Command,
+    time::Duration,
 };
 
 use jiguang_core::{
     completion,
-    event::{EventStore, Ledger},
-    model::{ModelAdapter, ModelBinding, ModelTurn},
-    ports::{ToolCall, ToolExecutor},
+    event::{Event, EventStore, Ledger},
+    model::{MessagesThinking, MessagesVendor, ModelAdapter, ModelBinding, ModelTurn},
+    ports::{ToolCall, ToolExecutor, WorkControl, WorkStop},
+    profile::ProfileId,
     run::{Budget, Run, RunControl, RunOutcome, RunReport, run_task},
     task::{AcceptanceCriterion, Task},
 };
 use jiguang_platform::{
     providers::{
         fake::ScriptedModel,
+        messages::{ANTHROPIC_ENDPOINT, DEEPSEEK_MESSAGES_ENDPOINT, Messages},
         responses::{DEEPSEEK_ENDPOINT, OPENAI_ENDPOINT, Responses},
     },
     storage::{
         artifacts::{ArtifactStore, sha256},
+        replay::PrivateReplayStore,
         sqlite::SqliteStore,
     },
     tools::WorkspaceTools,
     workspace::Workspace,
 };
-use tokio_util::sync::CancellationToken;
+use tokio::time::Instant;
 
-use crate::{Action, BudgetOptions, Cli, CommandArgs, ModelOptions, Provider, render};
+use crate::{
+    Action, BudgetOptions, Cli, CommandArgs, ModelOptions, ProfileChoice, ProtocolChoice, Provider,
+    ThinkingChoice, render,
+};
 
 pub(crate) async fn dispatch(cli: Cli) -> Result<Option<RunOutcome>, String> {
+    let work = WorkControl::default();
+    let mut interrupt = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::interrupt())
+        .map_err(|error| format!("Install interrupt handler: {error}"))?;
+    let mut terminate = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        .map_err(|error| format!("Install termination handler: {error}"))?;
+    let listener = tokio::spawn({
+        let cancel = work.cancel.clone();
+        async move {
+            tokio::select! { _ = interrupt.recv() => {}, _ = terminate.recv() => {} }
+            cancel.cancel();
+        }
+    });
+    let result = dispatch_with_control(cli, &work).await;
+    listener.abort();
+    match result {
+        Err(_) if work.cancel.is_cancelled() => Ok(Some(early_stop(WorkStop::Cancelled))),
+        result => result,
+    }
+}
+
+async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<RunOutcome>, String> {
     if let Action::Demo {
         early_stop,
         model,
         budget,
     } = cli.action
     {
-        return demo(early_stop, model, budget).await.map(Some);
+        return demo(early_stop, model, budget, work).await.map(Some);
     }
     let from = match cli.workspace {
         Some(path) => path,
         None => env::current_dir().map_err(|error| error.to_string())?,
     };
-    let workspace = Workspace::discover(&from, cli.data_dir.as_deref())?;
+    let workspace = Workspace::discover(&from, cli.data_dir.as_deref(), work)?;
     let mut store = SqliteStore::open(&workspace.state.join("tasks.sqlite3"))?;
     match cli.action {
         Action::Run {
             goal,
             constraint,
             verify,
+            accept,
             allow_command,
             model,
             budget,
@@ -63,27 +92,22 @@ pub(crate) async fn dispatch(cli: Cli) -> Result<Option<RunOutcome>, String> {
                 revision: 1,
                 goal,
                 constraints: constraint,
-                acceptance_criteria: verify
-                    .into_iter()
-                    .enumerate()
-                    .map(|(index, CommandArgs(argv))| AcceptanceCriterion {
-                        id: format!("check-{}", index + 1),
-                        requirement: format!("Successful exit for {argv:?}"),
-                        argv,
-                    })
-                    .collect(),
+                acceptance_criteria: checks(verify, accept),
                 allowed_commands: allow_command.into_iter().map(|args| args.0).collect(),
             };
+            let profile_choice = model.profile;
             let model = model.binding(None)?;
+            let profile = resolve_profile(profile_choice, &model, None)?;
             let mut ledger = Ledger::create(&mut store, task)?;
             let run = NewRun {
                 model,
+                profile,
                 budget: budget.apply(Budget::default()),
                 user_input: String::new(),
                 grants: Vec::new(),
                 acknowledge_uncertain: false,
             };
-            execute(&workspace, &mut store, &mut ledger, run, None)
+            execute(&workspace, &mut store, &mut ledger, run, None, work)
                 .await
                 .map(Some)
         }
@@ -98,16 +122,10 @@ pub(crate) async fn dispatch(cli: Cli) -> Result<Option<RunOutcome>, String> {
             let _lock = acquire(&workspace)?;
             let id = task_id(&store, task)?;
             let mut ledger = Ledger::replay(store.read(&id, 0)?)?;
-            if ledger.outcome(false) == Some(RunOutcome::Completed)
-                && completion::missing(&ledger.task, &ledger.history, &workspace.snapshot()?)
-                    .is_empty()
-            {
-                return Err(
-                    "This task already has passing checks on the current workspace.".into(),
-                );
-            }
             let previous = ledger.run.as_ref();
+            let profile_choice = model.profile;
             let model = model.binding(previous.map(|run| &run.model))?;
+            let profile = resolve_profile(profile_choice, &model, previous)?;
             let budget = budget.apply(previous.map(|run| run.budget.clone()).unwrap_or_default());
             let mut user_input = previous
                 .map(|run| run.user_input.clone())
@@ -120,14 +138,55 @@ pub(crate) async fn dispatch(cli: Cli) -> Result<Option<RunOutcome>, String> {
             }
             let run = NewRun {
                 model,
+                profile,
                 budget,
                 user_input,
                 acknowledge_uncertain,
                 grants: allow_command.into_iter().map(|args| args.0).collect(),
             };
-            execute(&workspace, &mut store, &mut ledger, run, None)
+            execute(&workspace, &mut store, &mut ledger, run, None, work)
                 .await
                 .map(Some)
+        }
+        Action::Revise {
+            task,
+            goal,
+            constraint,
+            clear_constraints,
+            verify,
+            accept,
+        } => {
+            let _lock = acquire(&workspace)?;
+            let id = task_id(&store, task)?;
+            let mut ledger = Ledger::replay(store.read(&id, 0)?)?;
+            let mut updated = ledger.task.clone();
+            if let Some(goal) = goal {
+                updated.goal = goal;
+            }
+            if clear_constraints || !constraint.is_empty() {
+                updated.constraints = constraint;
+            }
+            if !verify.is_empty() || !accept.is_empty() {
+                updated.acceptance_criteria = checks(verify, accept);
+            }
+            if updated == ledger.task {
+                return Err("No task changes specified.".into());
+            }
+            updated.revision = updated
+                .revision
+                .checked_add(1)
+                .ok_or("Task revision exhausted.")?;
+            ledger.record(
+                &mut store,
+                Event::TaskRevised { task: updated },
+                &mut |_| {},
+            )?;
+            println!(
+                "Revised task {} to revision {}.",
+                render::safe(&ledger.task.id),
+                ledger.task.revision
+            );
+            Ok(None)
         }
         Action::Status {
             task,
@@ -148,24 +207,23 @@ pub(crate) async fn dispatch(cli: Cli) -> Result<Option<RunOutcome>, String> {
             let probe = workspace.lock()?;
             let active = probe.is_none();
             let ledger = Ledger::replay(store.read(&id, 0)?)?;
-            let (missing, snapshot_error) = match workspace.snapshot() {
-                Ok(_) if ledger.pending.is_some() => (
+            let (missing, snapshot_error) = match workspace.snapshot(work).await {
+                Ok(_) if ledger.pending.is_some() || ledger.pending_batch.is_some() => (
                     Some(
                         ledger
                             .task
                             .acceptance_criteria
                             .iter()
-                            .map(|criterion| criterion.id.clone())
+                            .map(|criterion| completion::MissingCheck {
+                                criterion_id: criterion.id.clone(),
+                                reason: completion::MissingReason::EvidenceUnavailable,
+                            })
                             .collect(),
                     ),
                     None,
                 ),
                 Ok(snapshot) => (
-                    Some(completion::missing(
-                        &ledger.task,
-                        &ledger.history,
-                        &snapshot,
-                    )),
+                    Some(completion::gaps(&ledger.task, &ledger.history, &snapshot)),
                     None,
                 ),
                 Err(error) => (None, Some(error)),
@@ -182,6 +240,19 @@ pub(crate) async fn dispatch(cli: Cli) -> Result<Option<RunOutcome>, String> {
         }
         Action::Demo { .. } => unreachable!(),
     }
+}
+
+fn checks(verify: Vec<CommandArgs>, accept: Vec<AcceptanceCriterion>) -> Vec<AcceptanceCriterion> {
+    verify
+        .into_iter()
+        .enumerate()
+        .map(|(index, CommandArgs(argv))| AcceptanceCriterion {
+            id: format!("check-{}", index + 1),
+            requirement: format!("Successful exit for {argv:?}"),
+            argv,
+        })
+        .chain(accept)
+        .collect()
 }
 
 impl ModelOptions {
@@ -214,18 +285,72 @@ impl ModelOptions {
             });
         };
 
-        let deepseek = self.provider == Some(Provider::DeepSeek);
-        let (default_endpoint, default_key) = if deepseek {
-            (DEEPSEEK_ENDPOINT, "DEEPSEEK_API_KEY")
-        } else {
-            (OPENAI_ENDPOINT, "OPENAI_API_KEY")
+        let provider = self.provider.unwrap_or(Provider::OpenAi);
+        let (default_endpoint, default_key, messages_vendor) = match (provider, self.protocol) {
+            (Provider::OpenAi, None | Some(ProtocolChoice::Responses)) => {
+                (OPENAI_ENDPOINT, "OPENAI_API_KEY", None)
+            }
+            (Provider::DeepSeek, None | Some(ProtocolChoice::Responses)) => {
+                (DEEPSEEK_ENDPOINT, "DEEPSEEK_API_KEY", None)
+            }
+            (Provider::DeepSeek, Some(ProtocolChoice::Messages)) => (
+                DEEPSEEK_MESSAGES_ENDPOINT,
+                "DEEPSEEK_API_KEY",
+                Some(MessagesVendor::DeepSeek),
+            ),
+            (Provider::Anthropic, None | Some(ProtocolChoice::Messages)) => (
+                ANTHROPIC_ENDPOINT,
+                "ANTHROPIC_API_KEY",
+                Some(MessagesVendor::Anthropic),
+            ),
+            _ => return Err("The selected provider does not support this protocol.".into()),
         };
         let endpoint = self.endpoint.unwrap_or_else(|| default_endpoint.into());
         // A custom endpoint receives only credentials explicitly selected by the caller.
         let api_key_env = self
             .api_key_env
             .or_else(|| (endpoint == default_endpoint).then(|| default_key.into()));
-        if deepseek {
+        if let Some(vendor) = messages_vendor {
+            let prefix_bound = Messages::requires_prefix_replay(vendor, &model);
+            let thinking = match self.thinking {
+                Some(ThinkingChoice::Enabled)
+                    if vendor == MessagesVendor::DeepSeek && model == "deepseek-v4-pro" =>
+                {
+                    MessagesThinking::Enabled
+                }
+                Some(ThinkingChoice::Enabled) => {
+                    return Err("Enabled thinking requires DeepSeek V4 Pro on Messages.".into());
+                }
+                Some(ThinkingChoice::Adaptive)
+                    if prefix_bound
+                        || (vendor == MessagesVendor::Anthropic && model == "claude-sonnet-5") =>
+                {
+                    MessagesThinking::Adaptive
+                }
+                Some(ThinkingChoice::Adaptive) => {
+                    return Err(
+                        "Adaptive thinking requires Claude Sonnet 5 or Sonnet 5.5 on Anthropic Messages.".into(),
+                    );
+                }
+                None if prefix_bound => MessagesThinking::Adaptive,
+                Some(ThinkingChoice::Disabled) if prefix_bound => {
+                    return Err(
+                        "Claude Sonnet 5.5 requires adaptive thinking on Anthropic Messages."
+                            .into(),
+                    );
+                }
+                None | Some(ThinkingChoice::Disabled) => MessagesThinking::Disabled,
+            };
+            Ok(ModelBinding::Messages {
+                vendor,
+                model,
+                endpoint,
+                api_key_env,
+                thinking,
+            })
+        } else if self.thinking.is_some() {
+            Err("Select Messages to customize thinking mode.".into())
+        } else if provider == Provider::DeepSeek {
             Ok(ModelBinding::DeepSeek {
                 model,
                 endpoint,
@@ -257,8 +382,72 @@ impl BudgetOptions {
     }
 }
 
+fn resolve_profile(
+    choice: Option<ProfileChoice>,
+    binding: &ModelBinding,
+    previous: Option<&Run>,
+) -> Result<ProfileId, String> {
+    let automatic = || match binding {
+        ModelBinding::DeepSeek {
+            model, endpoint, ..
+        } if model == "deepseek-v4-pro" && endpoint == DEEPSEEK_ENDPOINT => {
+            ProfileId::DeepSeekV4ProV1
+        }
+        ModelBinding::Messages {
+            vendor: MessagesVendor::DeepSeek,
+            model,
+            endpoint,
+            ..
+        } if model == "deepseek-v4-pro" && endpoint == DEEPSEEK_MESSAGES_ENDPOINT => {
+            ProfileId::DeepSeekV4ProV1
+        }
+        ModelBinding::Messages {
+            vendor: MessagesVendor::DeepSeek,
+            model,
+            endpoint,
+            ..
+        } if model == "deepseek-flash" && endpoint == DEEPSEEK_MESSAGES_ENDPOINT => {
+            ProfileId::DeepSeekFlashMessagesV1
+        }
+        _ => ProfileId::BaselineV1,
+    };
+    let profile = match choice {
+        Some(ProfileChoice::Auto) => automatic(),
+        Some(ProfileChoice::Baseline) => ProfileId::BaselineV1,
+        Some(ProfileChoice::DeepSeekV4Pro) => ProfileId::DeepSeekV4ProV1,
+        Some(ProfileChoice::DeepSeekV4ProV2) => ProfileId::DeepSeekV4ProV2,
+        Some(ProfileChoice::DeepSeekFlashMessages) => ProfileId::DeepSeekFlashMessagesV1,
+        Some(ProfileChoice::DeepSeekFlashMessagesV2) => ProfileId::DeepSeekFlashMessagesV2,
+        Some(ProfileChoice::DeepSeekFlashMessagesV3) => ProfileId::DeepSeekFlashMessagesV3,
+        Some(ProfileChoice::DeepSeekFlashMessagesV4) => ProfileId::DeepSeekFlashMessagesV4,
+        Some(ProfileChoice::DeepSeekFlashMessagesV5) => ProfileId::DeepSeekFlashMessagesV5,
+        None => previous
+            .filter(|run| run.model == *binding)
+            .map_or_else(automatic, |run| run.profile),
+    };
+    if !profile.supports(binding) {
+        return Err(format!(
+            "Model binding does not support profile {}.",
+            profile.label()
+        ));
+    }
+    Ok(profile)
+}
+
+fn model_key(env_name: Option<&str>) -> Result<Option<String>, String> {
+    env_name
+        .map(|name| {
+            env::var(name)
+                .ok()
+                .filter(|key| !key.trim().is_empty())
+                .ok_or_else(|| format!("Set {name} to use this model endpoint."))
+        })
+        .transpose()
+}
+
 struct NewRun {
     model: ModelBinding,
+    profile: ProfileId,
     budget: Budget,
     user_input: String,
     grants: Vec<Vec<String>>,
@@ -271,8 +460,14 @@ async fn execute(
     ledger: &mut Ledger,
     options: NewRun,
     demo_model: Option<ScriptedModel>,
+    invocation: &WorkControl,
 ) -> Result<RunOutcome, String> {
-    let artifacts = ArtifactStore::open(workspace.state.join(&ledger.task.id).join("artifacts"))?;
+    let work = WorkControl {
+        cancel: invocation.cancel.clone(),
+        deadline: Some(Instant::now() + Duration::from_secs(options.budget.seconds)),
+    };
+    let task_state = workspace.state.join(&ledger.task.id);
+    let artifacts = ArtifactStore::open(task_state.join("artifacts"))?;
     eprintln!("Task: {}", ledger.task.id);
     let task = ledger.task.clone();
     let mut tools = WorkspaceTools {
@@ -290,13 +485,29 @@ async fn execute(
             .baseline
             .clone()
     } else {
-        workspace.snapshot()?
+        let snapshot = tools.snapshot(&work).await;
+        if let Some(stop) = work.stopped() {
+            return Ok(early_stop(stop));
+        }
+        snapshot?
     };
+    if ledger.outcome(false) == Some(RunOutcome::Completed)
+        && completion::missing(&ledger.task, &ledger.history, &baseline).is_empty()
+    {
+        return Err("This task already has passing checks on the current workspace.".into());
+    }
     let baseline_diff = if reconciles_pending {
         None
     } else {
-        tools.changes()?
+        let diff = tools.changes(&work).await;
+        if let Some(stop) = work.stopped() {
+            return Ok(early_stop(stop));
+        }
+        diff?
     };
+    if let Some(stop) = work.stopped() {
+        return Ok(early_stop(stop));
+    }
     let run = Run {
         id: new_id(),
         resumed_from: ledger.run.as_ref().map(|run| run.id.clone()),
@@ -304,6 +515,8 @@ async fn execute(
         baseline,
         baseline_diff,
         model: options.model,
+        profile: options.profile,
+        client: None,
         budget: options.budget,
         user_input: options.user_input,
         granted_commands: options.grants.clone(),
@@ -315,7 +528,7 @@ async fn execute(
                 Some(model) => model,
                 None => ScriptedModel::load(Path::new(script))?,
             };
-            drive(ledger, store, run, &mut adapter, &mut tools).await?
+            drive(ledger, store, run, &mut adapter, &mut tools, &work).await?
         }
         ModelBinding::Responses {
             model,
@@ -327,25 +540,43 @@ async fn execute(
             endpoint,
             api_key_env,
         } => {
-            let key = api_key_env
-                .as_ref()
-                .map(|name| {
-                    env::var(name)
-                        .ok()
-                        .filter(|key| !key.trim().is_empty())
-                        .ok_or_else(|| format!("Set {name} to use this Responses endpoint."))
-                })
-                .transpose()?;
+            let key = model_key(api_key_env.as_deref())?;
             let mut adapter = if matches!(run.model, ModelBinding::DeepSeek { .. }) {
                 Responses::for_deepseek(endpoint, model, key)?
             } else {
                 Responses::new(endpoint, model, key)?
             };
-            drive(ledger, store, run, &mut adapter, &mut tools).await?
+            drive(ledger, store, run, &mut adapter, &mut tools, &work).await?
+        }
+        ModelBinding::Messages {
+            vendor,
+            model,
+            endpoint,
+            api_key_env,
+            thinking,
+        } => {
+            let key = model_key(api_key_env.as_deref())?;
+            let replay = if thinking.is_disabled() {
+                None
+            } else {
+                Some(PrivateReplayStore::open(
+                    task_state.join("private-model-replay"),
+                )?)
+            };
+            let mut adapter = Messages::new(*vendor, endpoint, model, key, *thinking, replay)?;
+            drive(ledger, store, run, &mut adapter, &mut tools, &work).await?
         }
     };
     render::report(&report, &artifacts);
     Ok(report.outcome)
+}
+
+fn early_stop(stop: WorkStop) -> RunOutcome {
+    eprintln!("{}", stop.message());
+    match stop {
+        WorkStop::Cancelled => RunOutcome::Cancelled,
+        WorkStop::Deadline => RunOutcome::BudgetExhausted,
+    }
 }
 
 async fn drive(
@@ -354,19 +585,8 @@ async fn drive(
     run: Run,
     model: &mut impl ModelAdapter,
     tools: &mut WorkspaceTools<'_>,
+    work: &WorkControl,
 ) -> Result<RunReport, String> {
-    let cancel = CancellationToken::new();
-    let mut interrupt = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::interrupt())
-        .map_err(|error| format!("Install interrupt handler: {error}"))?;
-    let mut terminate = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
-        .map_err(|error| format!("Install termination handler: {error}"))?;
-    let listener = tokio::spawn({
-        let cancel = cancel.clone();
-        async move {
-            tokio::select! { _ = interrupt.recv() => {}, _ = terminate.recv() => {} }
-            cancel.cancel();
-        }
-    });
     let interactive = io::stderr().is_terminal();
     let result = run_task(
         ledger,
@@ -375,7 +595,7 @@ async fn drive(
         model,
         tools,
         RunControl {
-            cancel: &cancel,
+            work,
             on_event: render::event,
             on_text: |fragment: &str| {
                 if interactive {
@@ -385,7 +605,6 @@ async fn drive(
         },
     )
     .await;
-    listener.abort();
     if interactive {
         eprintln!();
     }
@@ -410,6 +629,7 @@ async fn demo(
     early_stop: bool,
     model: ModelOptions,
     budget: BudgetOptions,
+    work: &WorkControl,
 ) -> Result<RunOutcome, String> {
     let builtin = matches!(model.provider, None | Some(Provider::Fake))
         && model.model.is_none()
@@ -417,6 +637,7 @@ async fn demo(
     if early_stop && !builtin {
         return Err("--early-stop is specific to the built-in Fake demo.".into());
     }
+    let profile_choice = model.profile;
     let binding = if builtin {
         ModelBinding::Fake {
             script: "demo".into(),
@@ -424,6 +645,7 @@ async fn demo(
     } else {
         model.binding(None)?
     };
+    let profile = resolve_profile(profile_choice, &binding, None)?;
     let dir = tempfile::tempdir().map_err(|error| error.to_string())?;
     let root = dir.path().join("fixture");
     std::fs::create_dir(&root).map_err(|error| error.to_string())?;
@@ -445,7 +667,7 @@ async fn demo(
     let expected = dir.path().join("expected");
     std::fs::write(&expected, AFTER).map_err(|error| error.to_string())?;
 
-    let workspace = Workspace::discover(&root, Some(&dir.path().join("data")))?;
+    let workspace = Workspace::discover(&root, Some(&dir.path().join("data")), work)?;
     let _lock = acquire(&workspace)?;
     let mut store = SqliteStore::open(&workspace.state.join("tasks.sqlite3"))?;
     let mut ledger = Ledger::create(
@@ -469,27 +691,21 @@ async fn demo(
     )?;
     let demo_model = builtin.then(|| {
         let mut script = vec![
-            ModelTurn::Tool {
-                call: ToolCall::ReadFile {
-                    path: FILE.into(),
-                    start_line: None,
-                    end_line: None,
-                },
-            },
-            ModelTurn::Tool {
-                call: ToolCall::WriteFile {
-                    path: FILE.into(),
-                    contents: AFTER.into(),
-                    expected_sha256: Some(sha256(BEFORE.as_bytes())),
-                },
-            },
+            ModelTurn::tool(ToolCall::ReadFile {
+                path: FILE.into(),
+                start_line: None,
+                end_line: None,
+            }),
+            ModelTurn::tool(ToolCall::WriteFile {
+                path: FILE.into(),
+                contents: AFTER.into(),
+                expected_sha256: Some(sha256(BEFORE.as_bytes())),
+            }),
         ];
         if !early_stop {
-            script.push(ModelTurn::Tool {
-                call: ToolCall::Verify {
-                    criterion_id: CHECK.into(),
-                },
-            });
+            script.push(ModelTurn::tool(ToolCall::Verify {
+                criterion_id: CHECK.into(),
+            }));
         }
         script.extend((0..3).map(|_| ModelTurn::Finish {
             message: "The boundary fix is complete.".into(),
@@ -498,12 +714,13 @@ async fn demo(
     });
     let run = NewRun {
         model: binding,
+        profile,
         budget: budget.apply(Budget::default()),
         user_input: String::new(),
         grants: Vec::new(),
         acknowledge_uncertain: false,
     };
-    let outcome = execute(&workspace, &mut store, &mut ledger, run, demo_model).await?;
+    let outcome = execute(&workspace, &mut store, &mut ledger, run, demo_model, work).await?;
     if outcome == RunOutcome::Completed {
         println!("Fixture contents match the expected change.");
     }
@@ -513,6 +730,52 @@ async fn demo(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn profile_selection_distinguishes_official_connections_from_model_aliases() {
+        let binding = ModelBinding::DeepSeek {
+            model: "deepseek-v4-pro".into(),
+            endpoint: DEEPSEEK_ENDPOINT.into(),
+            api_key_env: None,
+        };
+        let gateway = ModelBinding::DeepSeek {
+            model: "deepseek-v4-pro".into(),
+            endpoint: "https://example.invalid/responses".into(),
+            api_key_env: None,
+        };
+        let other = ModelBinding::Responses {
+            model: "deepseek-v4-pro".into(),
+            endpoint: OPENAI_ENDPOINT.into(),
+            api_key_env: None,
+        };
+        assert_eq!(
+            resolve_profile(None, &binding, None).unwrap(),
+            ProfileId::DeepSeekV4ProV1
+        );
+        assert_eq!(
+            resolve_profile(Some(ProfileChoice::Baseline), &binding, None).unwrap(),
+            ProfileId::BaselineV1
+        );
+        assert_eq!(
+            resolve_profile(None, &gateway, None).unwrap(),
+            ProfileId::BaselineV1
+        );
+        assert!(resolve_profile(Some(ProfileChoice::DeepSeekV4Pro), &other, None).is_err());
+        let flash = ModelBinding::Messages {
+            vendor: MessagesVendor::DeepSeek,
+            model: "deepseek-flash".into(),
+            endpoint: DEEPSEEK_MESSAGES_ENDPOINT.into(),
+            api_key_env: Some("DEEPSEEK_API_KEY".into()),
+            thinking: MessagesThinking::Disabled,
+        };
+        assert_eq!(
+            resolve_profile(None, &flash, None).unwrap(),
+            ProfileId::DeepSeekFlashMessagesV1
+        );
+        assert!(
+            resolve_profile(Some(ProfileChoice::DeepSeekFlashMessages), &binding, None).is_err()
+        );
+    }
 
     #[test]
     fn provider_binding_uses_the_matching_endpoint_and_key() {
@@ -533,7 +796,10 @@ mod tests {
         ] {
             let options = ModelOptions {
                 provider,
+                protocol: None,
+                thinking: None,
                 model: Some("fixture".into()),
+                profile: None,
                 endpoint: None,
                 api_key_env: None,
                 fake_script: None,
@@ -550,7 +816,10 @@ mod tests {
     fn custom_endpoint_requires_explicit_credential_selection() {
         let options = ModelOptions {
             provider: Some(Provider::DeepSeek),
+            protocol: None,
+            thinking: None,
             model: Some("fixture".into()),
+            profile: None,
             endpoint: Some("https://example.invalid/responses".into()),
             api_key_env: None,
             fake_script: None,

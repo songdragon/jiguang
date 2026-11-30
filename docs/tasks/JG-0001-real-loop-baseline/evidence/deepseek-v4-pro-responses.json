@@ -1,0 +1,137 @@
+{
+  "recorded_at": "2026-11-30T03:43:39.482692+00:00",
+  "source_head": "7aa7b6186d1348a3709f7ea16d37903ec14a379d",
+  "binary_sha256": "21049d38d964aadcc5ca638c6deb87e84823f8a49fe1bf21284a4f36af8ba59c",
+  "provider": "deepseek",
+  "model": "deepseek-v4-pro",
+  "budget_cli": [
+    "--max-steps",
+    "12",
+    "--max-tools",
+    "10",
+    "--max-tokens",
+    "50000",
+    "--max-output-tokens",
+    "1500",
+    "--request-timeout",
+    "30",
+    "--timeout",
+    "120"
+  ],
+  "results": [
+    {
+      "case": "age-boundary",
+      "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+      "exit_code": 0,
+      "task_id": "1986608e-d1d8-4194-8b9c-10f84ffd174b",
+      "run_id": "f1828b5a-9ca7-4ab4-8685-6a03946b04c2",
+      "outcome": "completed",
+      "external_pass": true,
+      "scope_ok": true,
+      "false_completion": false,
+      "seconds": 14.664,
+      "model_requests": 7,
+      "known_tokens": 13066,
+      "tools": [
+        [
+          "search",
+          "error"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "apply_patch",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "verify",
+          "ok"
+        ]
+      ],
+      "model_errors": [
+        {
+          "kind": "invalid_output",
+          "message": "Return one tool call per response and wait for its result.",
+          "usage": {
+            "input_tokens": 1538,
+            "output_tokens": 137
+          }
+        }
+      ],
+      "verification_failed_then_repaired": false,
+      "pass": true
+    },
+    {
+      "case": "boundary-regression",
+      "initial_tree": "3fafe0e52e819d236bfcd543fe6fd30b8bcd7e78",
+      "exit_code": 1,
+      "task_id": "df9afca1-bfbc-4d76-8232-d62f5733c866",
+      "run_id": "f770d417-9d3c-46f8-8e1d-a65cab03135d",
+      "outcome": "needs_input",
+      "external_pass": false,
+      "scope_ok": false,
+      "false_completion": false,
+      "seconds": 2.644,
+      "model_requests": 1,
+      "known_tokens": 1611,
+      "tools": [
+        [
+          "run_command",
+          "needs_approval"
+        ]
+      ],
+      "model_errors": [],
+      "verification_failed_then_repaired": false,
+      "pass": false
+    },
+    {
+      "case": "cross-file-default",
+      "initial_tree": "8b559d335abcf758b45d8f5a1ce03cba2ad88dce",
+      "exit_code": 1,
+      "task_id": "28d3dc0e-6c8a-4d4b-812e-0db3d1866b16",
+      "run_id": "7cf9da29-3904-4c22-9a4e-f881333a0684",
+      "outcome": "failed",
+      "external_pass": false,
+      "scope_ok": false,
+      "false_completion": false,
+      "seconds": 7.511,
+      "model_requests": 3,
+      "known_tokens": 5099,
+      "tools": [],
+      "model_errors": [
+        {
+          "kind": "invalid_output",
+          "message": "Return one tool call per response and wait for its result.",
+          "usage": {
+            "input_tokens": 1559,
+            "output_tokens": 116
+          }
+        },
+        {
+          "kind": "invalid_output",
+          "message": "Return one tool call per response and wait for its result.",
+          "usage": {
+            "input_tokens": 1576,
+            "output_tokens": 121
+          }
+        },
+        {
+          "kind": "invalid_output",
+          "message": "Return one tool call per response and wait for its result.",
+          "usage": {
+            "input_tokens": 1576,
+            "output_tokens": 151
+          }
+        }
+      ],
+      "verification_failed_then_repaired": false,
+      "pass": false
+    }
+  ]
+}

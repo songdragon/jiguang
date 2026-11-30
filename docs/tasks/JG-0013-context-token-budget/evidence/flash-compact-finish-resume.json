@@ -1,0 +1,41 @@
+{
+  "binary_sha256": "60d6473c5e3dc435935777aac35db163c770768a4d10ed8195ff4344a454c109",
+  "provider": "deepseek",
+  "model": "deepseek-flash",
+  "profile": "deepseek-flash-messages-v5",
+  "task_id": "8d42ed12-a2c6-4875-9ee5-e0b70a31314a",
+  "previous_run": "558f2178-b26e-42be-92c0-3ab4d6566e11",
+  "final_run": "872164e7-45bd-484b-8ebc-2f70ff0a3493",
+  "previous_outcome": "budget_exhausted",
+  "final_outcome": "completed",
+  "unchanged_snapshot": {
+    "fingerprint": "c98d7610521943e01e7f0553aa179f02db52dda2f6d2c82d97f561946554b6c0",
+    "head": "9769e7da3d0c6338f26d448fb196bc35610a5347"
+  },
+  "verified_criteria": [
+    "check-1",
+    "parse-docs"
+  ],
+  "max_tokens": 1800,
+  "known_tokens": 766,
+  "model_requests": 1,
+  "tools_started": 0,
+  "completion_only_request": {
+    "schema_version": 1,
+    "task_id": "8d42ed12-a2c6-4875-9ee5-e0b70a31314a",
+    "seq": 105,
+    "at_ms": 1796021424171,
+    "run_id": "872164e7-45bd-484b-8ebc-2f70ff0a3493",
+    "kind": "model_started",
+    "attempt": 1,
+    "input_bytes": 2828,
+    "completion_only": true,
+    "token_reservation": {
+      "input": {
+        "tokens": 1542,
+        "method": "deep_seek_flash_messages"
+      },
+      "output_tokens": 257
+    }
+  }
+}

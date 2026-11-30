@@ -1,0 +1,154 @@
+{
+  "recorded_at": "2026-11-30T03:59:58.867209+00:00",
+  "source_head": "7aa7b6186d1348a3709f7ea16d37903ec14a379d",
+  "binary_sha256": "49e45999de1c9d3a42452c30c69da87e41833324524fdd1b8aa474eccc83a7a8",
+  "provider": "deepseek",
+  "model": "deepseek-v4-pro",
+  "budget_cli": [
+    "--max-steps",
+    "12",
+    "--max-tools",
+    "10",
+    "--max-tokens",
+    "50000",
+    "--max-output-tokens",
+    "1500",
+    "--request-timeout",
+    "30",
+    "--timeout",
+    "120"
+  ],
+  "results": [
+    {
+      "case": "cross-file-default",
+      "initial_tree": "8b559d335abcf758b45d8f5a1ce03cba2ad88dce",
+      "exit_code": 0,
+      "task_id": "39f216e2-2afa-427c-a099-9bb855f62a74",
+      "run_id": "081caf72-aeb3-40eb-b998-82e87352c5aa",
+      "outcome": "completed",
+      "external_pass": true,
+      "scope_ok": true,
+      "false_completion": false,
+      "seconds": 12.433,
+      "model_requests": 4,
+      "known_tokens": 8873,
+      "tools": [
+        [
+          "search",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "apply_patch",
+          "ok"
+        ],
+        [
+          "verify",
+          "ok"
+        ]
+      ],
+      "model_errors": [],
+      "verification_failed_then_repaired": false,
+      "pass": true
+    }
+  ],
+  "before": {
+    "outcome": "failed",
+    "model_requests": 3,
+    "model_errors": [
+      {
+        "kind": "invalid_output",
+        "message": "Return one tool call per response and wait for its result.",
+        "usage": {
+          "input_tokens": 1559,
+          "output_tokens": 116
+        }
+      },
+      {
+        "kind": "invalid_output",
+        "message": "Return one tool call per response and wait for its result.",
+        "usage": {
+          "input_tokens": 1576,
+          "output_tokens": 121
+        }
+      },
+      {
+        "kind": "invalid_output",
+        "message": "Return one tool call per response and wait for its result.",
+        "usage": {
+          "input_tokens": 1576,
+          "output_tokens": 151
+        }
+      }
+    ]
+  },
+  "batches": [
+    {
+      "batch_id": "2fe2d97a-9cd6-44e9-8b0e-596b07259c11",
+      "accepted": 5,
+      "calls": [
+        {
+          "execution_id": "4679f7e7-7404-43ec-895b-be515d34f3c5",
+          "call_id": "call_00_jjk200LHigbsbqAZEHKs2702",
+          "tool": "search",
+          "started": 6,
+          "finished": 7,
+          "status": "ok"
+        },
+        {
+          "execution_id": "75d87c66-be48-478b-a3b4-09be0bd99171",
+          "call_id": "call_01_3ESRK6GEZv9B3vqwkrly4792",
+          "tool": "read_file",
+          "started": 8,
+          "finished": 9,
+          "status": "ok"
+        },
+        {
+          "execution_id": "0a6694b5-6d1c-4951-9420-4678466318d5",
+          "call_id": "call_02_nIuP5CKdcg5a592ZHsM00765",
+          "tool": "read_file",
+          "started": 10,
+          "finished": 11,
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "batch_id": "f20ed120-3793-4a3d-8d46-0bc951fcfc14",
+      "accepted": 14,
+      "calls": [
+        {
+          "execution_id": "8638c89d-2ba8-47d6-a9e8-837e9bcf6d3a",
+          "call_id": "call_00_bkuKaE5aSsUFhQgpZRUr0960",
+          "tool": "apply_patch",
+          "started": 15,
+          "finished": 16,
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "batch_id": "49f46805-2e1f-42e2-90b3-1dc94f3d53c6",
+      "accepted": 19,
+      "calls": [
+        {
+          "execution_id": "e63080d8-a7f3-4f14-a6ab-2c25ec257c34",
+          "call_id": "call_00_l5G44nRcvr0s3MLExuw46020",
+          "tool": "verify",
+          "started": 20,
+          "finished": 21,
+          "status": "ok"
+        }
+      ]
+    }
+  ],
+  "diff": "diff --git a/app.py b/app.py\nindex f1cbfba..2c15f0b 100644\n--- a/app.py\n+++ b/app.py\n@@ -1 +1,5 @@\n-def retries(n=None): return n or 1\n+from settings import DEFAULT_RETRIES\n+\n+\n+def retries(n=None):\n+    return n if n is not None else DEFAULT_RETRIES\ndiff --git a/settings.py b/settings.py\nindex 90c684d..18b83ec 100644\n--- a/settings.py\n+++ b/settings.py\n@@ -1 +1 @@\n-DEFAULT_RETRIES = 1\n+DEFAULT_RETRIES = 3\n",
+  "independent_check": "Behavior checks passed"
+}
