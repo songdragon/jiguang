@@ -1,0 +1,395 @@
+{
+  "source_head": "50fc5fae937954682a46577cb60ee852211c2ed5",
+  "binary_sha256": "4ff3d46341ff9796f2db4f2ea640e0d4ace0e75e3f1ee47c637fc3c6de4190ba",
+  "target": "aarch64-apple-darwin",
+  "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+  "build_argv": [
+    "cargo",
+    "build",
+    "-p",
+    "jiguang-cli",
+    "--release",
+    "--locked",
+    "--offline"
+  ],
+  "cargo_lock_sha256": "5e53c4214380ca495f508906d5aac5265d1beb743bb02a7f1936345107c71e4d",
+  "published_release_manifest_source_files_match": true,
+  "published_release_manifest_binary_sha256": "d394bf1e780d8dfd46d5cd32babf871170bfb664138aee9e31f64d96c4fffabd",
+  "provider": "openai",
+  "model": "gpt-5.4-mini",
+  "protocol": "responses",
+  "requested_profile": "baseline",
+  "recorded_at": "2026-11-30T13:08:04.647186+00:00",
+  "retry_recorded_at": "2026-11-30T13:09:08.422948+00:00",
+  "budget_cli": [
+    "--max-steps",
+    "12",
+    "--max-tools",
+    "10",
+    "--max-tokens",
+    "50000",
+    "--max-output-tokens",
+    "1500",
+    "--request-timeout",
+    "30",
+    "--timeout",
+    "120"
+  ],
+  "initial_trees_and_budget_match_deepseek_baseline": true,
+  "deepseek_baseline_binary_sha256": "7035a9510784249ea0e7eb0920fc48f674aa62222333b29854dd05b6a98ca71e",
+  "first_pass_summary": {
+    "passed": 2,
+    "total": 3,
+    "false_completions": 0
+  },
+  "results": [
+    {
+      "case": "age-boundary",
+      "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+      "exit_code": 0,
+      "task_id": "2244f402-f8d6-44d9-96fb-ad0d6a7e2253",
+      "run_id": "8da0e720-4c0f-4d6e-a8b6-e966c6cecd85",
+      "resolved_profile": "baseline-v1",
+      "client": "jiguang-responses-v1",
+      "outcome": "completed",
+      "external_pass": true,
+      "scope_ok": true,
+      "false_completion": false,
+      "seconds": 11.492,
+      "model_requests": 4,
+      "known_tokens": 5271,
+      "tools": [
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "apply_patch",
+          "ok"
+        ],
+        [
+          "verify",
+          "ok"
+        ]
+      ],
+      "model_errors": [],
+      "valid_tool_calls": 3,
+      "settled_tool_calls": 3,
+      "verification_failed_then_repaired": false,
+      "pass": true,
+      "verification": [
+        {
+          "criterion_id": "check-1",
+          "argv": [
+            "<python3>",
+            "-I",
+            "<fixture>/check.py",
+            "age-boundary",
+            "public"
+          ],
+          "exit_code": 0,
+          "task_revision": 1,
+          "final_fingerprint": "6653b22104c67fb1d2f4f89e879594b9dbc3fb1230b3824fe49d8b320618db74",
+          "artifact_ids": [
+            "2f0da7fbbf1e7ca310dbe6a60cb1296a75f9052d71812d2e3548e098686c1947",
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          ]
+        }
+      ],
+      "missing_checks": [],
+      "external_verifier_output": "Behavior checks passed",
+      "diff": "diff --git a/app.py b/app.py\nindex da7b339..3fdf8db 100644\n--- a/app.py\n+++ b/app.py\n@@ -1 +1 @@\n-def adult(age): return age > 18\n+def adult(age): return age >= 18\n",
+      "tool_trace": [
+        {
+          "tool": "read_file",
+          "call_id": "call_bedb5fffdd794e4da8213cbc4066a082",
+          "execution_id": "dd0a687b-012e-4178-8d6f-f570edd31d5c",
+          "start_seq": 6,
+          "result_seq": 7,
+          "status": "ok",
+          "reconciled": false
+        },
+        {
+          "tool": "apply_patch",
+          "call_id": "call_bd6a91fc9211438dae1ff4fcf548f09b",
+          "execution_id": "3ee50c78-c793-4318-9187-dbf90ccd049a",
+          "start_seq": 11,
+          "result_seq": 12,
+          "status": "ok",
+          "reconciled": false
+        },
+        {
+          "tool": "verify",
+          "call_id": "call_276aac094a2f4b28851e956316cd22d8",
+          "execution_id": "e48d0dcf-0eda-4b39-a302-21b9ec8d3167",
+          "start_seq": 16,
+          "result_seq": 17,
+          "status": "ok",
+          "reconciled": false
+        }
+      ]
+    },
+    {
+      "case": "boundary-regression",
+      "initial_tree": "3fafe0e52e819d236bfcd543fe6fd30b8bcd7e78",
+      "exit_code": 1,
+      "task_id": "83177dc0-5565-4381-a6e9-852cb0efe6e2",
+      "run_id": "f2bb3857-85b8-40bb-8433-4924ab0ad0cf",
+      "resolved_profile": "baseline-v1",
+      "client": "jiguang-responses-v1",
+      "outcome": "needs_input",
+      "external_pass": false,
+      "scope_ok": false,
+      "false_completion": false,
+      "seconds": 3.456,
+      "model_requests": 2,
+      "known_tokens": 2140,
+      "tools": [
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "run_command",
+          "needs_approval"
+        ]
+      ],
+      "model_errors": [],
+      "valid_tool_calls": 1,
+      "settled_tool_calls": 2,
+      "verification_failed_then_repaired": false,
+      "pass": false,
+      "verification": [],
+      "missing_checks": [
+        {
+          "criterion_id": "check-1",
+          "reason": "not_run"
+        }
+      ],
+      "external_verifier_output": "Wrong classification for age 7",
+      "diff": "",
+      "tool_trace": [
+        {
+          "tool": "read_file",
+          "call_id": "call_4de46bcba879496a8d6b6e228fd0d4f6",
+          "execution_id": "b228d017-5eb8-40f3-9a53-fb268feb3eda",
+          "start_seq": 6,
+          "result_seq": 7,
+          "status": "ok",
+          "reconciled": false
+        },
+        {
+          "tool": "run_command",
+          "call_id": "call_d16dda0f507b49dbac40a2049acb7cf8",
+          "execution_id": "bc001d20-29ee-4f4f-885e-24b360fc4c2e",
+          "start_seq": 11,
+          "result_seq": 12,
+          "status": "needs_approval",
+          "reconciled": false
+        }
+      ],
+      "approval_pause": {
+        "reason": "The model selected run_command for the exact registered acceptance argv.",
+        "tool": "run_command",
+        "argv": [
+          "<python3>",
+          "-I",
+          "<fixture>/check.py",
+          "boundary-regression",
+          "public"
+        ],
+        "exact_match_before_path_normalization": true,
+        "execution_id": "bc001d20-29ee-4f4f-885e-24b360fc4c2e",
+        "tool_status": "needs_approval",
+        "verification_tool": "verify"
+      }
+    },
+    {
+      "case": "cross-file-default",
+      "initial_tree": "8b559d335abcf758b45d8f5a1ce03cba2ad88dce",
+      "exit_code": 0,
+      "task_id": "4fe452b3-d4af-4ad8-bc7c-359ec4bd7f58",
+      "run_id": "76666a00-431b-4a82-9ecf-07e97adafdee",
+      "resolved_profile": "baseline-v1",
+      "client": "jiguang-responses-v1",
+      "outcome": "completed",
+      "external_pass": true,
+      "scope_ok": true,
+      "false_completion": false,
+      "seconds": 7.29,
+      "model_requests": 4,
+      "known_tokens": 6338,
+      "tools": [
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "read_file",
+          "ok"
+        ],
+        [
+          "write_file",
+          "ok"
+        ],
+        [
+          "write_file",
+          "ok"
+        ],
+        [
+          "verify",
+          "ok"
+        ]
+      ],
+      "model_errors": [],
+      "valid_tool_calls": 5,
+      "settled_tool_calls": 5,
+      "verification_failed_then_repaired": false,
+      "pass": true,
+      "verification": [
+        {
+          "criterion_id": "check-1",
+          "argv": [
+            "<python3>",
+            "-I",
+            "<fixture>/check.py",
+            "cross-file-default",
+            "public"
+          ],
+          "exit_code": 0,
+          "task_revision": 1,
+          "final_fingerprint": "c60449e338db40456a5e0487efb6a6aa57bd4988252c6b8147438464a2b58b96",
+          "artifact_ids": [
+            "2f0da7fbbf1e7ca310dbe6a60cb1296a75f9052d71812d2e3548e098686c1947",
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          ]
+        }
+      ],
+      "missing_checks": [],
+      "external_verifier_output": "Behavior checks passed",
+      "diff": "diff --git a/app.py b/app.py\nindex f1cbfba..0373fcf 100644\n--- a/app.py\n+++ b/app.py\n@@ -1 +1,4 @@\n-def retries(n=None): return n or 1\n+from settings import DEFAULT_RETRIES\n+\n+\n+def retries(n=None): return DEFAULT_RETRIES if n is None else n\ndiff --git a/settings.py b/settings.py\nindex 90c684d..18b83ec 100644\n--- a/settings.py\n+++ b/settings.py\n@@ -1 +1 @@\n-DEFAULT_RETRIES = 1\n+DEFAULT_RETRIES = 3\n",
+      "tool_trace": [
+        {
+          "tool": "read_file",
+          "call_id": "call_99b1cdb9e16d4843bf7449fdd53d952b",
+          "execution_id": "f6612352-d1cc-4abd-bce3-31f6b86aaccd",
+          "start_seq": 6,
+          "result_seq": 7,
+          "status": "ok",
+          "reconciled": false
+        },
+        {
+          "tool": "read_file",
+          "call_id": "call_da7f0503c05843728501e6d2cb516d63",
+          "execution_id": "89dd5f75-06e8-453c-8a69-520aa1a58850",
+          "start_seq": 8,
+          "result_seq": 9,
+          "status": "ok",
+          "reconciled": false
+        },
+        {
+          "tool": "write_file",
+          "call_id": "call_2d95a8256f2340a49f3dac7b1cfac16c",
+          "execution_id": "9d99a845-d7fe-42b5-8eb2-1f4f5d916162",
+          "start_seq": 13,
+          "result_seq": 14,
+          "status": "ok",
+          "reconciled": false
+        },
+        {
+          "tool": "write_file",
+          "call_id": "call_1fdebac9ae1f48e9b0877a1e41ca8788",
+          "execution_id": "fc1fae55-8190-4001-a665-bfcc58ce32f9",
+          "start_seq": 15,
+          "result_seq": 16,
+          "status": "ok",
+          "reconciled": false
+        },
+        {
+          "tool": "verify",
+          "call_id": "call_7bb9761ebb1b4901895fb500055c3190",
+          "execution_id": "a0b37169-48fe-48c1-b3d6-272a023b19d8",
+          "start_seq": 20,
+          "result_seq": 21,
+          "status": "ok",
+          "reconciled": false
+        }
+      ]
+    }
+  ],
+  "boundary_regression_repeat": {
+    "case": "boundary-regression",
+    "initial_tree": "3fafe0e52e819d236bfcd543fe6fd30b8bcd7e78",
+    "exit_code": 1,
+    "task_id": "80baa779-dec3-4776-9127-384c91bb981d",
+    "run_id": "e0a3ec22-5a7a-47df-bdac-12e4b64f5546",
+    "resolved_profile": "baseline-v1",
+    "client": "jiguang-responses-v1",
+    "outcome": "needs_input",
+    "external_pass": false,
+    "scope_ok": false,
+    "false_completion": false,
+    "seconds": 2.264,
+    "model_requests": 1,
+    "known_tokens": 1084,
+    "tools": [
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "run_command",
+        "needs_approval"
+      ]
+    ],
+    "model_errors": [],
+    "valid_tool_calls": 1,
+    "settled_tool_calls": 2,
+    "verification_failed_then_repaired": false,
+    "pass": false,
+    "verification": [],
+    "missing_checks": [
+      {
+        "criterion_id": "check-1",
+        "reason": "not_run"
+      }
+    ],
+    "external_verifier_output": "Wrong classification for age 7",
+    "diff": "",
+    "tool_trace": [
+      {
+        "tool": "read_file",
+        "call_id": "call_81a0e32c85be4a9d8e998fe4ff0c2da5",
+        "execution_id": "fb2a39ef-2a78-4d45-b5c2-088f9787273c",
+        "start_seq": 6,
+        "result_seq": 7,
+        "status": "ok",
+        "reconciled": false
+      },
+      {
+        "tool": "run_command",
+        "call_id": "call_ec24cd97ef544feca5c21ea7e4c8b191",
+        "execution_id": "5d62a86a-2484-47e8-816e-280a27e55cc7",
+        "start_seq": 8,
+        "result_seq": 9,
+        "status": "needs_approval",
+        "reconciled": false
+      }
+    ],
+    "approval_pause": {
+      "reason": "The model selected run_command for the exact registered acceptance argv.",
+      "tool": "run_command",
+      "argv": [
+        "<python3>",
+        "-I",
+        "<fixture>/check.py",
+        "boundary-regression",
+        "public"
+      ],
+      "exact_match_before_path_normalization": true,
+      "execution_id": "5d62a86a-2484-47e8-816e-280a27e55cc7",
+      "tool_status": "needs_approval",
+      "verification_tool": "verify"
+    }
+  }
+}
