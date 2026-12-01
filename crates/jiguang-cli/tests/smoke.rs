@@ -322,6 +322,46 @@ fn automatic_continuation_keeps_resume_grants_in_the_first_run() {
 }
 
 #[test]
+fn registered_verify_mistaken_for_a_command_recovers_in_the_same_run() {
+    let fixture = WorkspaceFixture::new();
+    let script = fixture.dir.path().join("verify-via-command.json");
+    std::fs::write(
+        &script,
+        r#"[
+            {"action":"tool","call":{"tool":"run_command","argv":["verify","check-1"]}},
+            {"action":"tool","call":{"tool":"verify","criterion_id":"check-1"}},
+            {"action":"finish","message":"Checked."}
+        ]"#,
+    )
+    .unwrap();
+
+    let output = fixture
+        .command("data")
+        .args([
+            "run",
+            "Verify once",
+            "--verify",
+            r#"["true"]"#,
+            "--fake-script",
+        ])
+        .arg(&script)
+        .output()
+        .unwrap();
+    let trace = String::from_utf8(output.stdout).unwrap();
+    assert!(output.status.success(), "{trace}");
+    let events = String::from_utf8(output.stderr).unwrap();
+    assert!(
+        events
+            .contains(r#"Call the built-in verify tool directly with {"criterion_id":"check-1"}"#),
+        "{events}"
+    );
+    assert!(trace.contains("Verified check-1"));
+    let status = fixture.status();
+    assert_eq!(status["outcome"], "completed");
+    assert!(status["pending_approval"].is_null());
+}
+
+#[test]
 fn automatic_continuation_stops_at_an_uncertain_command() {
     let fixture = WorkspaceFixture::new();
     std::fs::write(fixture.dir.path().join("repo/file.txt"), "content\n").unwrap();

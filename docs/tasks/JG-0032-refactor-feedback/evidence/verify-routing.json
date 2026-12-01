@@ -1,0 +1,24 @@
+[
+  {
+    "runner": "original",
+    "exit_code": 1,
+    "outcome": "needs_input",
+    "pending_approval": [
+      "verify",
+      "check-1"
+    ],
+    "observations": [
+      "Tool result: NeedsApproval (Command approval required. Use resume --allow-command with this exact JSON argv: [\"verify\",\"check-1\"])"
+    ]
+  },
+  {
+    "runner": "updated",
+    "exit_code": 0,
+    "outcome": "completed",
+    "pending_approval": null,
+    "observations": [
+      "Tool result: Error (Call the built-in verify tool directly with {\"criterion_id\":\"check-1\"} to run the registered check and record acceptance evidence.)",
+      "Tool result: Ok (Command [\"true\"] exited with exit status: 0.)"
+    ]
+  }
+]

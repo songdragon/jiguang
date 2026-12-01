@@ -60,31 +60,7 @@ impl ToolExecutor for WorkspaceTools<'_> {
                     .collect(),
             )),
             ToolCall::EditFile { .. } => Err(error("edit_file requires a resolved read version.")),
-            ToolCall::RunCommand { argv } => {
-                validate_argv(argv)?;
-                if !self.task.allowed_commands.contains(argv) && !self.grants.contains(argv) {
-                    let criterion_ids: Vec<_> = self
-                        .task
-                        .acceptance_criteria
-                        .iter()
-                        .filter(|criterion| &criterion.argv == argv)
-                        .map(|criterion| criterion.id.as_str())
-                        .collect();
-                    if !criterion_ids.is_empty() {
-                        return Err(error(format!(
-                            "The command was rejected before execution. Call verify with criterion_id from {criterion_ids:?} to run the registered check and record acceptance evidence. If the task asks to reproduce a failure, call verify now, before editing, and inspect its result."
-                        )));
-                    }
-                    return Err(ToolResult::new(
-                        ToolStatus::NeedsApproval,
-                        format!(
-                            "Command approval required. Use resume --allow-command with this exact JSON argv: {}",
-                            serde_json::to_string(argv).unwrap_or_default(),
-                        ),
-                    ));
-                }
-                Ok(Effect::Command)
-            }
+            ToolCall::RunCommand { argv } => self.prepare_command(argv),
             ToolCall::Verify { criterion_id } => {
                 self.criterion(criterion_id)?;
                 Ok(Effect::Command)
@@ -152,6 +128,47 @@ impl ToolExecutor for WorkspaceTools<'_> {
 type Edit = (FileChange, Vec<u8>);
 
 impl WorkspaceTools<'_> {
+    fn prepare_command(&self, argv: &[String]) -> Result<Effect, ToolResult> {
+        validate_argv(argv)?;
+        if self
+            .task
+            .allowed_commands
+            .iter()
+            .chain(self.grants)
+            .any(|allowed| allowed == argv)
+        {
+            return Ok(Effect::Command);
+        }
+        let criterion_ids: Vec<_> = self
+            .task
+            .acceptance_criteria
+            .iter()
+            .filter(|criterion| criterion.argv == argv)
+            .map(|criterion| criterion.id.as_str())
+            .collect();
+        if !criterion_ids.is_empty() {
+            return Err(error(format!(
+                "The command was rejected before execution. Call verify with criterion_id from {criterion_ids:?} to run the registered check and record acceptance evidence. If the task asks to reproduce a failure, call verify now, before editing, and inspect its result."
+            )));
+        }
+        if let [program, id] = argv
+            && program == "verify"
+            && self.task.criterion(id).is_some()
+        {
+            let args = serde_json::json!({"criterion_id": id});
+            return Err(error(format!(
+                "Call the built-in verify tool directly with {args} to run the registered check and record acceptance evidence."
+            )));
+        }
+        Err(ToolResult::new(
+            ToolStatus::NeedsApproval,
+            format!(
+                "Command approval required. Use resume --allow-command with this exact JSON argv: {}",
+                serde_json::to_string(argv).unwrap_or_default(),
+            ),
+        ))
+    }
+
     fn check_scope(&self, path: &Path, work: &WorkControl) -> Result<(), ToolResult> {
         files::validate_path(path).map_err(|error| files::tool_io(path, error))?;
         if self.workspace.ignored(path, work).map_err(error)? {

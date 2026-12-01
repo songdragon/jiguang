@@ -1,0 +1,97 @@
+{
+  "base_commit": "6482388aa94628d529b1b0a9ac1998fd29a6b7bb",
+  "runner_sha256": "f59b35e02b55dbca6872166cbbf0a497dff6ba6845bd109e20954cdf9b574eca",
+  "runs": [
+    {
+      "provider": "openai",
+      "model": "gpt-6.1-sol",
+      "protocol": "responses",
+      "profile": "openai-responses-v2",
+      "task_id": "f2f63003-f255-425a-8c24-9d0ddd9110ae",
+      "run_id": "1fe37b52-5b0b-49a0-8b10-bbf2b2ef3c94",
+      "fixture_head_tree": "c97c53907cb388cedd6d0d9af93a7503c998409a",
+      "exit_code": 0,
+      "outcome": "completed",
+      "pending_approval": null,
+      "model_requests": 5,
+      "tool_calls": 6,
+      "known_tokens": 24577,
+      "seconds": 32.0,
+      "registered_checks": [
+        {
+          "criterion_id": "revise-equivalence",
+          "exit_code": 0,
+          "snapshot_unchanged": true
+        }
+      ],
+      "independent_checks": {
+        "format_and_strict_clippy": "passed",
+        "workspace_tests_passed": 92,
+        "external_check_output": [
+          "PASS refactor shape and formatting",
+          "PASS no changes",
+          "PASS same goal",
+          "PASS unknown task",
+          "PASS goal only",
+          "PASS replace constraints",
+          "PASS clear constraints",
+          "PASS replace checks",
+          "PASS combined revision",
+          "PASS empty goal",
+          "PASS conflicting constraints",
+          "PASS invalid argv",
+          "PASS duplicate check ID"
+        ]
+      },
+      "patch_sha256": "e68d31694169aee49328d1e6cf4ed38efad063f047dd5937704d89deb82ffdc4"
+    },
+    {
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "protocol": "messages",
+      "profile": "deepseek-flash-messages-v5",
+      "task_id": "24c0fcaf-0b38-4a78-82b6-2270dee11710",
+      "run_id": "7ee1ad7c-7ec7-4a19-adc1-154c35bf1d6d",
+      "fixture_head_tree": "c97c53907cb388cedd6d0d9af93a7503c998409a",
+      "exit_code": 0,
+      "outcome": "completed",
+      "pending_approval": null,
+      "model_requests": 12,
+      "tool_calls": 11,
+      "known_tokens": 80990,
+      "seconds": 67.0,
+      "registered_checks": [
+        {
+          "criterion_id": "revise-equivalence",
+          "exit_code": 0,
+          "snapshot_unchanged": true
+        },
+        {
+          "criterion_id": "revise-equivalence",
+          "exit_code": 0,
+          "snapshot_unchanged": true
+        }
+      ],
+      "independent_checks": {
+        "format_and_strict_clippy": "passed",
+        "workspace_tests_passed": 92,
+        "external_check_output": [
+          "PASS refactor shape and formatting",
+          "PASS no changes",
+          "PASS same goal",
+          "PASS unknown task",
+          "PASS goal only",
+          "PASS replace constraints",
+          "PASS clear constraints",
+          "PASS replace checks",
+          "PASS combined revision",
+          "PASS empty goal",
+          "PASS conflicting constraints",
+          "PASS invalid argv",
+          "PASS duplicate check ID"
+        ]
+      },
+      "patch_sha256": "11e09c74e30cc93c40d809034facf0de71fa7726a5df19984dda960ef622645a"
+    }
+  ]
+}

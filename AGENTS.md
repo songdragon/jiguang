@@ -9,6 +9,7 @@
 按需阅读 [技术架构](docs/architecture.md) 和 [目录结构](docs/repository-layout.md)。
 
 编写、重构或 review Rust 代码前，阅读并遵循[代码设计与评审约定](docs/code-design.md)。
+提取单个分支的计算时，优先复用现有类型和原模块内的私有函数。
 
 ## 开发任务管理
 
@@ -27,8 +28,10 @@
 
 ## 验证
 
-- Rust 改动运行 `cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets --locked`
-  和 `cargo test --workspace --locked`。
+- 吉光运行中的验证入口是调用方登记的验收。直接调用内置工具 `verify`，参数为
+  `{"criterion_id":"登记的 ID"}`。`run_command` 用于已授权的外部程序。
+- Rust 改动的交付检查包括 `cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets --locked`
+  和 `cargo test --workspace --locked`。调用方可统一执行；吉光在交付中列出登记或授权范围外的检查。
 - 涉及循环、验收或恢复行为时，运行对应 demo 或 [离线评估](evals/README.md)。
   回归验证使用 Fake Provider 与临时 Git 仓库。
 - 文档改动检查链接、任务状态与当前实现的对应关系。

@@ -37,6 +37,7 @@
 | [JG-0029](JG-0029-task-inspection-refactor/README.md) | 自开发重构：收敛只读任务查询 | P0 | 已完成 | JG-0024 |
 | [JG-0030](JG-0030-self-development-interruption/README.md) | 自开发验收：写后跨进程续跑与证据追溯 | P0 | 已完成 | JG-0023、JG-0028、JG-0029 |
 | [JG-0031](JG-0031-self-development-integration/README.md) | 自开发候选补丁合入预检 | P0 | 已完成 | JG-0028、JG-0029 |
+| [JG-0032](JG-0032-refactor-feedback/README.md) | 观察吉光重构并改进执行引导 | P0 | 已完成 | JG-0031 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 
