@@ -16,6 +16,18 @@ python3 evals/run.py --case after-write
 
 [首轮离线结果](baseline.json)
 
+## 历史任务列表兼容性
+
+使用支持任务账本且尚未提供 `tasks` 的旧版二进制创建账本，再用当前二进制读取。检查覆盖任务修订、
+并列时间戳、默认和显式上限、未启动任务、终端转义以及工作区隔离。
+
+```sh
+python3 evals/task_list_check.py --baseline /path/to/older/jiguang \
+  --candidate target/debug/jiguang --build
+```
+
+`--build` 使用锁定的离线依赖构建当前 CLI。测试基线与结果见 [JG-0024](../docs/tasks/JG-0024-task-list/README.md)。
+
 ## 真实模型基线
 
 `live.py` 运行普通 Rust CLI，调用所选官方 API。默认跑单文件修复、用失败检查复现后修复、跨文件配置三题。每次提供新的 `--out` 目录，退出后可查看 argv、Task/Run 状态、事件、diff、工具产物和外部检查结果。工作区仅包含合成夹具。Python 检查器限制夹具代码使用的语法和能力，外部验收还使用不同输入。

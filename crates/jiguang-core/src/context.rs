@@ -55,6 +55,8 @@ pub struct Context<'a> {
     pub granted_commands: &'a [Vec<String>],
     pub user_input: &'a str,
     #[serde(skip)]
+    pub(crate) trailing_user_input: &'a str,
+    #[serde(skip)]
     pub profile: ProfileId,
     #[serde(skip)]
     pub tools: &'a [ToolSpec],
@@ -71,11 +73,13 @@ pub struct Context<'a> {
 
 impl Context<'_> {
     pub(crate) fn completion_request(&self, max_output_tokens: u64) -> ModelRequest<'_> {
+        let mut items = vec![
+            PromptItem::Instructions(COMPACT_COMPLETION_INSTRUCTIONS),
+            PromptItem::Task(self),
+        ];
+        self.append_user_input(&mut items);
         ModelRequest {
-            items: vec![
-                PromptItem::Instructions(COMPACT_COMPLETION_INSTRUCTIONS),
-                PromptItem::Task(self),
-            ],
+            items,
             tools: &[],
             max_output_tokens,
             allow_tools: false,
@@ -227,11 +231,20 @@ impl Context<'_> {
         if self.remaining_tool_calls == 0 {
             items.push(PromptItem::Feedback(TOOLS_EXHAUSTED_INSTRUCTIONS.into()));
         }
+        self.append_user_input(&mut items);
         ModelRequest {
             items,
             tools: self.tools,
             max_output_tokens,
             allow_tools: self.remaining_tool_calls > 0,
+        }
+    }
+
+    fn append_user_input<'a>(&'a self, items: &mut Vec<PromptItem<'a>>) {
+        if !self.trailing_user_input.trim().is_empty() {
+            items.push(PromptItem::Feedback(
+                format!("User guidance for this run:\n{}", self.trailing_user_input).into(),
+            ));
         }
     }
 
@@ -407,6 +420,59 @@ impl Serialize for PriorObservation<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn compact_completion_preserves_trailing_user_input_once() {
+        let profile = ProfileId::OpenAiResponsesV2;
+        let guidance = "Carry the previous edit forward.";
+        let (user_input, trailing_user_input) = profile.place_user_input(guidance);
+        let task = Task {
+            id: "task".into(),
+            revision: 1,
+            goal: "Deliver the patch.".into(),
+            constraints: vec![],
+            acceptance_criteria: vec![],
+            allowed_commands: vec![],
+        };
+        let snapshot = Snapshot {
+            fingerprint: "current".into(),
+            head: None,
+        };
+        let context = Context {
+            task: &task,
+            project_instructions: None,
+            baseline: &snapshot,
+            workspace: &snapshot,
+            changed_paths: &[],
+            missing_criteria: &[],
+            observed_checks: &[],
+            remaining_tool_calls: 0,
+            remaining_tokens: 500,
+            discovery_streak: 0,
+            granted_commands: &[],
+            user_input,
+            trailing_user_input,
+            profile,
+            tools: &[],
+            feedback: "",
+            omitted_tool_exchanges: 0,
+            history: &[],
+            assistant_replays: &HashMap::new(),
+            recovery_start: None,
+        };
+        let request = context.completion_request(32);
+        let prompt = serde_json::to_value(request).unwrap();
+        assert_eq!(prompt["items"][1]["value"]["user_input"], "");
+        assert_eq!(
+            prompt["items"][2]["value"],
+            format!("User guidance for this run:\n{guidance}")
+        );
+        assert_eq!(prompt.to_string().matches(guidance).count(), 1);
+        assert_eq!(
+            ProfileId::OpenAiResponsesV1.place_user_input(guidance),
+            (guidance, "")
+        );
+    }
     use crate::{
         model::{CallReplay, MessagesThinking, MessagesVendor, ModelBinding},
         ports::{Artifact, FileReadDigest, ToolIntent},
@@ -506,6 +572,7 @@ mod tests {
             discovery_streak: 8,
             granted_commands: &[],
             user_input: "",
+            trailing_user_input: "",
             profile,
             tools: &profile.tools(false),
             feedback: "",
@@ -689,6 +756,7 @@ mod tests {
             discovery_streak: 0,
             granted_commands: &[],
             user_input: "",
+            trailing_user_input: "",
             profile: ProfileId::BaselineV1,
             tools: &tools,
             feedback: "Keep this correction",

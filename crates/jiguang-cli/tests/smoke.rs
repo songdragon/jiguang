@@ -1,4 +1,4 @@
-//! Run both demo scripts through the installed command's entry point.
+//! Exercise commands against the built CLI and temporary Git workspaces.
 
 use std::process::Command;
 
@@ -24,6 +24,44 @@ fn demo_early_stop_reports_the_missing_check() {
     let trace = String::from_utf8(output.stdout).expect("UTF-8 trace");
     assert!(trace.contains("Run outcome: Blocked"));
     assert!(trace.contains("Missing acceptance criteria: verify-boundary"));
+}
+
+#[test]
+fn automatic_continuation_honors_progress_and_run_limit() {
+    let fixture = WorkspaceFixture::new();
+    std::fs::write(fixture.dir.path().join("repo/file.txt"), "content\n").unwrap();
+    let script = fixture.dir.path().join("read.json");
+    for (path, report_count) in [("missing.txt", 1), ("file.txt", 2)] {
+        std::fs::write(
+            &script,
+            serde_json::json!([{"action":"tool", "call":{"tool":"read_file", "path":path}}])
+                .to_string(),
+        )
+        .unwrap();
+        let output = fixture
+            .command(path)
+            .args([
+                "run",
+                "Read the workspace",
+                "--verify",
+                r#"["true"]"#,
+                "--max-steps",
+                "1",
+                "--max-runs",
+                "2",
+                "--fake-script",
+            ])
+            .arg(&script)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(1));
+        let trace = String::from_utf8(output.stdout).unwrap();
+        assert_eq!(
+            trace.matches("Run outcome: BudgetExhausted").count(),
+            report_count,
+            "{trace}"
+        );
+    }
 }
 
 #[test]
@@ -80,7 +118,12 @@ fn signal_and_deadline_stop_the_initial_workspace_scan() {
                 "--fake-script",
             ])
             .arg(&script)
-            .args(["--timeout", if signal { "8" } else { "1" }])
+            .args([
+                "--timeout",
+                if signal { "8" } else { "1" },
+                "--max-runs",
+                "2",
+            ])
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
             .spawn()
@@ -225,4 +268,136 @@ fn exact_command_approval_is_required_before_the_process_starts() {
     assert!(marker.exists());
     assert!(outside_marker.exists());
     assert!(String::from_utf8_lossy(&resumed.stdout).contains("Verified check-1"));
+}
+
+#[test]
+fn automatic_continuation_keeps_resume_grants_in_the_first_run() {
+    let fixture = WorkspaceFixture::new();
+    let marker = fixture.dir.path().join("repo/marker");
+    let script = fixture.dir.path().join("command.json");
+    let argv = serde_json::json!(["touch", "marker"]);
+    std::fs::write(
+        &script,
+        serde_json::json!([{"action":"tool", "call":{"tool":"run_command", "argv":argv}}])
+            .to_string(),
+    )
+    .unwrap();
+    let cli = || fixture.command("data");
+    let start = cli()
+        .args([
+            "run",
+            "Request a command",
+            "--verify",
+            r#"["true"]"#,
+            "--fake-script",
+        ])
+        .arg(script)
+        .output()
+        .unwrap();
+    assert_eq!(start.status.code(), Some(1));
+    assert!(!marker.exists());
+
+    let resumed = cli()
+        .args([
+            "resume",
+            "--allow-command",
+            &argv.to_string(),
+            "--acknowledge-uncertain",
+            "--max-steps",
+            "1",
+            "--max-runs",
+            "2",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(resumed.status.code(), Some(1));
+    assert!(marker.exists());
+    let trace = String::from_utf8(resumed.stdout).unwrap();
+    assert!(trace.contains("Run outcome: BudgetExhausted"), "{trace}");
+    assert!(trace.contains("Run outcome: NeedsInput"), "{trace}");
+    let status = fixture.status();
+    assert_eq!(status["run"]["granted_commands"], serde_json::json!([]));
+    assert_eq!(status["run"]["acknowledge_uncertain"], false);
+    assert_eq!(status["pending_approval"], argv);
+}
+
+#[test]
+fn automatic_continuation_stops_at_an_uncertain_command() {
+    let fixture = WorkspaceFixture::new();
+    std::fs::write(fixture.dir.path().join("repo/file.txt"), "content\n").unwrap();
+    let script = fixture.dir.path().join("sleep.json");
+    std::fs::write(
+        &script,
+        r#"[{"action":"tool","call":{"tool":"read_file","path":"file.txt"}},
+            {"action":"tool","call":{"tool":"run_command","argv":["sleep","30"]}}]"#,
+    )
+    .unwrap();
+    let output = fixture
+        .command("data")
+        .args([
+            "run",
+            "Read then run an approved command",
+            "--verify",
+            r#"["true"]"#,
+            "--allow-command",
+            r#"["sleep","30"]"#,
+            "--timeout",
+            "3",
+            "--max-runs",
+            "2",
+            "--fake-script",
+        ])
+        .arg(script)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let trace = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(
+        trace.matches("Run outcome: BudgetExhausted").count(),
+        1,
+        "{trace}"
+    );
+    let status = fixture.status();
+    assert_eq!(status["pending_operation"]["call"]["tool"], "run_command");
+    assert_eq!(status["pending_observation"]["status"], "uncertain");
+    assert!(status["run"]["resumed_from"].is_null());
+}
+
+struct WorkspaceFixture {
+    dir: tempfile::TempDir,
+}
+
+impl WorkspaceFixture {
+    fn new() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(
+            Command::new("git")
+                .args(["init", "-q", "repo"])
+                .current_dir(dir.path())
+                .status()
+                .unwrap()
+                .success()
+        );
+        Self { dir }
+    }
+
+    fn command(&self, state: &str) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_jiguang"));
+        command
+            .arg("--workspace")
+            .arg(self.dir.path().join("repo"))
+            .arg("--data-dir")
+            .arg(self.dir.path().join(state));
+        command
+    }
+
+    fn status(&self) -> serde_json::Value {
+        let output = self
+            .command("data")
+            .args(["status", "--json"])
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        serde_json::from_slice(&output.stdout).unwrap()
+    }
 }

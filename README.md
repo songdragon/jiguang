@@ -15,7 +15,8 @@ target/debug/jiguang run "修复配置解析的空值处理" \
   --constraint "保留现有配置格式" \
   --verify '["cargo","test","--workspace"]'
 
-# 查看当前工作区最近的任务，或在命令后指定任务 ID
+# 列出当前工作区的任务，或查看其中一个任务的详情
+target/debug/jiguang tasks --limit 20
 target/debug/jiguang status
 target/debug/jiguang status --events --after 0
 
@@ -25,9 +26,13 @@ target/debug/jiguang resume --input "空配置应使用默认值"
 
 从其他目录运行时可通过 `--workspace PATH` 指定仓库。默认状态目录为 `$XDG_DATA_HOME/jiguang`，未设时使用 `~/.local/share/jiguang`。可用 `--data-dir PATH` 指定工作区之外的目录。同一次任务的 `run`、`status` 和 `resume` 使用同一状态目录。
 
+`tasks` 按更新时间从新到旧排列，默认列出 20 条。可用 `--json` 获取 ID、目标、修订版本和更新时间，再将选中的 ID 传给 `status` 或 `resume`。
+
 - `--provider openai` 使用 OpenAI Responses 和 `OPENAI_API_KEY`。`--provider deepseek` 使用 `DEEPSEEK_API_KEY`，默认走 Responses，加 `--protocol messages` 可走 DeepSeek Messages。用 `--model` 指定支持工具调用的模型 ID，单独使用时默认选择 OpenAI。`--endpoint` 可指定完整的协议 URL，替代端点仅在显式指定 `--api-key-env` 时收到对应凭证。模型会收到任务描述、选取的代码和工具输出。
+- 回环模型端点直接连接。例如可以用 `--endpoint http://127.0.0.1:1234/v1/responses` 连接本机兼容服务。
 - `--profile` 可选择 `auto`、`baseline`、`deepseek-v4-pro` 或 `deepseek-flash-messages`。新 Run 默认自动选择。官方 DeepSeek V4 Pro 和 Messages 上的 Flash 使用各自的定向提示及只读目录发现工具。对同一连接和模型执行 `resume` 时默认沿用上次生效的版本。`status --json` 保存生效的 Profile 和实际客户端标识。可用 `--profile baseline` 复跑通用配置。
 - OpenAI Responses 可显式选择 `--profile openai-responses-v1`。使用按文件版本归并的源码视图、有前置条件的局部编辑和可重放的验收观察。已用 `gpt-6.2-sol` 完成公开 Rust 发行包的跨文件任务。[实跑与对照](docs/tasks/JG-0018-openai-source-context/README.md)
+- 实验配置 `--profile openai-responses-v2` 沿用 V1 工具，将 `resume --input` 放在历史工具观察之后。 [续跑提示验收](docs/tasks/JG-0027-resume-steering/README.md)
 - Messages 的实验 Profile 可显式选择 `deepseek-v4-pro-v2` 或 `deepseek-flash-messages-v2`。它们缩短有产物可回读的旧工具结果，并保留最近的验收事实。 [同题模型实跑](docs/tasks/JG-0013-context-token-budget/README.md)
 - DeepSeek Flash 和 V4 Pro 的 Messages 连接可加 `--thinking enabled`。恢复默认沿用该模式。带思考的工具回合存入任务的私有回放目录，普通事件保存引用。Flash 可配合 `--profile deepseek-flash-messages-v5`。[真实任务与恢复](docs/tasks/JG-0019-focused-source-budget/README.md)
 - Anthropic Messages 的 Claude Sonnet 5 可加 `--thinking adaptive`。签名回放通过本地夹具验证，官方端点验收见 [Messages 任务](docs/tasks/JG-0010-messages-adapter/README.md)。
@@ -39,6 +44,7 @@ target/debug/jiguang resume --input "空配置应使用默认值"
 - Ctrl-C 或 SIGTERM 取消当前运行。恢复会先对账已记账的文件写入。对于结果无法确认的中断操作，检查工作区和进程状态后可用 `resume --acknowledge-uncertain` 继续。
 - 如果首次扫描工作区时被取消、超时，或启动时缺少模型凭据，原任务会保留初始模型、Profile 和预算。处理阻碍后用 `resume` 继续，可通过 `--timeout` 等选项调整预算。`status --json` 的 `initial_run_settings` 可查看首轮启动配置。
 - `--max-steps`、`--max-tools`、`--max-tokens`、`--timeout`、`--request-timeout`、`--max-input-bytes` 和 `--max-output-tokens` 控制单次运行。请求前预留输入估算和输出上限，回执后按实际用量结算。缺失用量时保留预留，服务回执越界时记录差额并结束本 Run。
+- `run` 和 `resume` 可用 `--max-runs N` 在同一调用中续跑长任务，默认一轮，最多 20 轮。当前轮因预算终止、有新的工具观察且副作用都已结算时，同一任务才开始下一轮。每轮继续使用指定的时间、步数和 token 上限。
 - 模型服务返回 429 或 503 且带有效 `Retry-After` 时，吉光按服务提示和本地退避中较长的时间等待。运行预算容不下再次请求时结束当前 Run，已完成的工作可通过 `resume` 续跑。
 
 报告包含验收命令、日志与工作区 diff 的本地路径。Git 指纹涵盖 HEAD、索引、跟踪文件及非忽略的未跟踪文件。内置文件工具接受工作区内的常规文件，覆盖时要求匹配 SHA-256。根目录下未被 Git 忽略的常规 `AGENTS.md` 会作为项目指令载入。授权命令以当前用户权限运行，可访问其账户原本有权访问的文件和网络。验证依赖外部输入时，验收命令应自行核对这些输入。

@@ -11,7 +11,7 @@ use jiguang_core::{
     completion,
     event::{Event, EventStore, Ledger},
     model::{MessagesThinking, MessagesVendor, ModelAdapter, ModelBinding, ModelTurn},
-    ports::{ToolCall, ToolExecutor, WorkControl, WorkStop},
+    ports::{ToolCall, ToolExecutor, ToolStatus, WorkControl, WorkStop},
     profile::ProfileId,
     run::{Budget, Run, RunControl, RunOutcome, RunReport, RunSettings, run_task},
     task::{AcceptanceCriterion, Task},
@@ -80,6 +80,7 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
             verify,
             accept,
             allow_command,
+            max_runs,
             model,
             budget,
         } => {
@@ -110,7 +111,7 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
                 grants: Vec::new(),
                 acknowledge_uncertain: false,
             };
-            execute(&workspace, &mut store, &mut ledger, run, None, work)
+            execute_runs(&workspace, &mut store, &mut ledger, run, max_runs, work)
                 .await
                 .map(Some)
         }
@@ -119,6 +120,7 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
             input,
             allow_command,
             acknowledge_uncertain,
+            max_runs,
             model,
             budget,
         } => {
@@ -151,7 +153,7 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
                 acknowledge_uncertain,
                 grants: allow_command.into_iter().map(|args| args.0).collect(),
             };
-            execute(&workspace, &mut store, &mut ledger, run, None, work)
+            execute_runs(&workspace, &mut store, &mut ledger, run, max_runs, work)
                 .await
                 .map(Some)
         }
@@ -243,6 +245,10 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
                 snapshot_error.as_deref(),
                 json,
             )?;
+            Ok(None)
+        }
+        Action::Tasks { limit, json } => {
+            render::tasks(&store.recent_tasks(limit)?, json)?;
             Ok(None)
         }
         Action::Demo { .. } => unreachable!(),
@@ -425,6 +431,7 @@ fn resolve_profile(
         Some(ProfileChoice::Auto) => automatic(),
         Some(ProfileChoice::Baseline) => ProfileId::BaselineV1,
         Some(ProfileChoice::OpenAiResponsesV1) => ProfileId::OpenAiResponsesV1,
+        Some(ProfileChoice::OpenAiResponsesV2) => ProfileId::OpenAiResponsesV2,
         Some(ProfileChoice::DeepSeekV4Pro) => ProfileId::DeepSeekV4ProV1,
         Some(ProfileChoice::DeepSeekV4ProV2) => ProfileId::DeepSeekV4ProV2,
         Some(ProfileChoice::DeepSeekFlashMessages) => ProfileId::DeepSeekFlashMessagesV1,
@@ -461,6 +468,56 @@ struct NewRun {
     user_input: String,
     grants: Vec<Vec<String>>,
     acknowledge_uncertain: bool,
+}
+
+async fn execute_runs(
+    workspace: &Workspace,
+    store: &mut SqliteStore,
+    ledger: &mut Ledger,
+    mut options: NewRun,
+    max_runs: u8,
+    work: &WorkControl,
+) -> Result<RunOutcome, String> {
+    for remaining in (1..max_runs).rev() {
+        let history_start = ledger.history.len();
+        let next = NewRun {
+            settings: options.settings.clone(),
+            user_input: options.user_input.clone(),
+            grants: std::mem::take(&mut options.grants),
+            acknowledge_uncertain: std::mem::take(&mut options.acknowledge_uncertain),
+        };
+        let outcome = execute(workspace, store, ledger, next, None, work).await?;
+        if outcome != RunOutcome::BudgetExhausted || !can_continue(ledger, history_start) {
+            return Ok(outcome);
+        }
+        if work.cancel.is_cancelled() {
+            return Ok(early_stop(WorkStop::Cancelled));
+        }
+        eprintln!("Continuing after budget exhaustion ({remaining} additional runs left).");
+    }
+    execute(workspace, store, ledger, options, None, work).await
+}
+
+fn can_continue(ledger: &Ledger, history_start: usize) -> bool {
+    if ledger.pending.is_some() || ledger.pending_batch.is_some() {
+        return false;
+    }
+    let mut results = ledger.history[history_start..]
+        .iter()
+        .map(|exchange| &exchange.result);
+    let stop = results.clone().any(|result| {
+        matches!(
+            result.status,
+            ToolStatus::NeedsApproval | ToolStatus::Conflict | ToolStatus::Uncertain
+        )
+    });
+    !stop
+        && results.any(|result| {
+            result.status == ToolStatus::Ok
+                || result.verification_evidence.as_ref().is_some_and(|check| {
+                    check.exit_code.is_some() && check.after.as_ref() == Some(&check.before)
+                })
+        })
 }
 
 async fn execute(

@@ -122,6 +122,10 @@ fn both_responses_providers_drive_the_demo_and_receive_tool_history() {
         let server = thread::spawn(move || serve_demo(listener, provider, model));
         let output = demo_client(provider, model, &endpoint)
             .args(["--max-steps", "4", "--max-tools", "4"])
+            .env_remove("NO_PROXY")
+            .env_remove("no_proxy")
+            .env("HTTP_PROXY", "http://127.0.0.1:1")
+            .env("http_proxy", "http://127.0.0.1:1")
             .output()
             .unwrap();
         let sizes = server.join().expect("Responses fixture");
@@ -139,6 +143,230 @@ fn both_responses_providers_drive_the_demo_and_receive_tool_history() {
             assert!(events.contains(&format!("Model request {} ({size} bytes)", index + 1)));
         }
     }
+}
+
+#[test]
+fn remote_https_model_endpoint_still_uses_the_environment_proxy() {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let proxy = format!("http://{}", listener.local_addr().unwrap());
+    let server = thread::spawn(move || {
+        let mut stream = accept_until(&listener, Instant::now() + Duration::from_secs(10));
+        let mut line = String::new();
+        BufReader::new(&stream).read_line(&mut line).unwrap();
+        assert_eq!(line.trim_end(), "CONNECT provider.invalid:443 HTTP/1.1");
+        stream
+            .write_all(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n")
+            .unwrap();
+    });
+    let result = demo_client("openai", "fixture", "https://provider.invalid/responses")
+        .args(["--max-steps", "1"])
+        .env("HTTPS_PROXY", &proxy)
+        .env("https_proxy", &proxy)
+        .output()
+        .unwrap();
+    server.join().unwrap();
+    assert_eq!(result.status.code(), Some(1));
+}
+
+#[test]
+fn budget_continuation_resumes_the_task_with_passed_checks() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().join("repo");
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .arg(&root)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let data = directory.path().join("state");
+    let cli = || {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_jiguang"));
+        command
+            .arg("--workspace")
+            .arg(&root)
+            .arg("--data-dir")
+            .arg(&data);
+        command
+    };
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let endpoint = format!("http://{}/responses", listener.local_addr().unwrap());
+    let server = thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        for (index, output) in [
+            function_call("verify", json!({"criterion_id": "check-1"})),
+            json!({"type":"message","content":[{"type":"output_text","text":"Checked."}]}),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let mut stream = accept_until(&listener, deadline);
+            let (request, _) = read_request(&stream);
+            let input = request["input"].as_array().unwrap();
+            let context: Value =
+                serde_json::from_str(input[0]["content"].as_str().unwrap()).unwrap();
+            let expected = if index == 0 {
+                json!(["check-1"])
+            } else {
+                json!([])
+            };
+            assert_eq!(context["missing_criteria"], expected);
+            let event = json!({"type":"response.completed","response":{"status":"completed","output":[output]}});
+            send_body(&mut stream, &format!("data: {event}\n\n"));
+        }
+    });
+    let output = cli()
+        .args([
+            "run",
+            "Check the workspace",
+            "--verify",
+            r#"["true"]"#,
+            "--model",
+            "continuation-fixture",
+            "--endpoint",
+            &endpoint,
+            "--api-key-env",
+            "JIGUANG_TEST_API_KEY",
+            "--max-steps",
+            "1",
+            "--max-runs",
+            "2",
+            "--request-timeout",
+            "4",
+        ])
+        .env("JIGUANG_TEST_API_KEY", "test-only-token")
+        .output()
+        .unwrap();
+    server.join().unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let output = cli().args(["status", "--events"]).output().unwrap();
+    assert!(output.status.success());
+    let events: Vec<Value> = String::from_utf8(output.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    let starts: Vec<_> = events
+        .iter()
+        .filter(|event| event["kind"] == "run_started")
+        .collect();
+    let reports: Vec<_> = events
+        .iter()
+        .filter(|event| event["kind"] == "run_settled")
+        .collect();
+    assert_eq!(starts.len(), 2);
+    assert_eq!(reports.len(), 2);
+    assert_eq!(starts[1]["run"]["resumed_from"], starts[0]["run"]["id"]);
+    assert_eq!(reports[0]["report"]["outcome"], "budget_exhausted");
+    assert_eq!(reports[1]["report"]["outcome"], "completed");
+    assert_eq!(
+        reports[1]["report"]["verified_checks"][0]["criterion_id"],
+        "check-1"
+    );
+}
+
+#[test]
+fn responses_v2_places_resume_input_after_prior_observations() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("repo");
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .arg(&root)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let cli = || {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_jiguang"));
+        command
+            .arg("--workspace")
+            .arg(&root)
+            .arg("--data-dir")
+            .arg(dir.path().join("data"));
+        command
+    };
+    let script = dir.path().join("verify.json");
+    fs::write(
+        &script,
+        r#"[{"action":"tool","call":{"tool":"verify","criterion_id":"check-1"}}]"#,
+    )
+    .unwrap();
+    let started = cli()
+        .args([
+            "run",
+            "Deliver this task",
+            "--verify",
+            r#"["true"]"#,
+            "--max-steps",
+            "1",
+            "--fake-script",
+        ])
+        .arg(script)
+        .output()
+        .unwrap();
+    assert_eq!(started.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&started.stdout).contains("Run outcome: BudgetExhausted"));
+
+    const GUIDANCE: &str = "Retain the validated result without editing.";
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let endpoint = format!("http://{}/responses", listener.local_addr().unwrap());
+    let server = thread::spawn(move || {
+        let mut stream = accept_until(&listener, Instant::now() + Duration::from_secs(10));
+        let (request, _) = read_request(&stream);
+        let input = request["input"].as_array().unwrap();
+        let context: Value = serde_json::from_str(input[0]["content"].as_str().unwrap()).unwrap();
+        assert_eq!(context["user_input"], "");
+        assert_eq!(context["missing_criteria"], json!([]));
+        assert!(
+            input[1]["content"]
+                .as_str()
+                .unwrap()
+                .contains("Prior tool observation")
+        );
+        assert_eq!(
+            input.last().unwrap(),
+            &json!({"role":"user", "content":format!("User guidance for this run:\n{GUIDANCE}")})
+        );
+        assert_eq!(request.to_string().matches(GUIDANCE).count(), 1);
+        let event = json!({"type":"response.completed","response":{"status":"completed","output":[
+            {"type":"message","content":[{"type":"output_text","text":"Checked."}]}
+        ]}});
+        send_body(&mut stream, &format!("data: {event}\n\n"));
+    });
+    let resumed = cli()
+        .args([
+            "resume",
+            "--model",
+            "steering-fixture",
+            "--endpoint",
+            &endpoint,
+            "--api-key-env",
+            "JIGUANG_TEST_API_KEY",
+            "--profile",
+            "openai-responses-v2",
+            "--input",
+            GUIDANCE,
+        ])
+        .env("JIGUANG_TEST_API_KEY", "test-only-token")
+        .output()
+        .unwrap();
+    server.join().unwrap();
+    assert!(
+        resumed.status.success(),
+        "{}",
+        String::from_utf8_lossy(&resumed.stderr)
+    );
+    assert!(String::from_utf8_lossy(&resumed.stdout).contains("Verified check-1"));
 }
 
 #[test]

@@ -109,8 +109,11 @@ pub(super) fn connect(
     if model.trim().is_empty() {
         return Err("Provide a model ID.".into());
     }
-    let client = Client::builder()
-        .redirect(reqwest::redirect::Policy::none())
+    let mut builder = Client::builder().redirect(reqwest::redirect::Policy::none());
+    if loopback {
+        builder = builder.no_proxy();
+    }
+    let client = builder
         .build()
         .map_err(|error| format!("{protocol} client: {error}"))?;
     Ok((client, url))

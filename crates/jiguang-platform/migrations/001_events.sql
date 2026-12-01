@@ -14,3 +14,9 @@ CREATE TABLE IF NOT EXISTS events (
     envelope TEXT NOT NULL,
     PRIMARY KEY (task_id, seq)
 ) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS tasks_updated_at ON tasks (updated_at);
+
+CREATE INDEX IF NOT EXISTS task_definition_events
+    ON events (task_id, seq DESC)
+    WHERE json_extract(envelope, '$.kind') IN ('task_created', 'task_revised');

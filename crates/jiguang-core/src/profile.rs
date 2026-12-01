@@ -14,6 +14,8 @@ pub enum ProfileId {
     BaselineV1,
     #[serde(rename = "openai-responses-v1")]
     OpenAiResponsesV1,
+    #[serde(rename = "openai-responses-v2")]
+    OpenAiResponsesV2,
     #[serde(rename = "deepseek-v4-pro-v1")]
     DeepSeekV4ProV1,
     #[serde(rename = "deepseek-v4-pro-v2")]
@@ -35,6 +37,7 @@ impl ProfileId {
         match self {
             Self::BaselineV1 => "baseline-v1",
             Self::OpenAiResponsesV1 => "openai-responses-v1",
+            Self::OpenAiResponsesV2 => "openai-responses-v2",
             Self::DeepSeekV4ProV1 => "deepseek-v4-pro-v1",
             Self::DeepSeekV4ProV2 => "deepseek-v4-pro-v2",
             Self::DeepSeekFlashMessagesV1 => "deepseek-flash-messages-v1",
@@ -48,7 +51,9 @@ impl ProfileId {
     pub fn supports(self, binding: &ModelBinding) -> bool {
         match self {
             Self::BaselineV1 => true,
-            Self::OpenAiResponsesV1 => matches!(binding, ModelBinding::Responses { .. }),
+            Self::OpenAiResponsesV1 | Self::OpenAiResponsesV2 => {
+                matches!(binding, ModelBinding::Responses { .. })
+            }
             Self::DeepSeekV4ProV1 => {
                 matches!(binding,
                     ModelBinding::DeepSeek { model, .. }
@@ -71,7 +76,7 @@ impl ProfileId {
     pub(crate) fn instructions(self) -> Option<&'static str> {
         match self {
             Self::BaselineV1 => None,
-            Self::OpenAiResponsesV1 => Some(concat!(
+            Self::OpenAiResponsesV1 | Self::OpenAiResponsesV2 => Some(concat!(
                 "Run the registered verify check first when the task asks to reproduce a failure. ",
                 "Use search with a literal symbol and path=null for the entire repository. Use list_files with path=null for the root. ",
                 "Read short line ranges around the target. Use the retained source_view to avoid reading the same lines again. ",
@@ -127,7 +132,7 @@ impl ProfileId {
     pub(crate) fn invalid_output_hint(self) -> &'static str {
         match self {
             Self::BaselineV1 => "",
-            Self::OpenAiResponsesV1 => {
+            Self::OpenAiResponsesV1 | Self::OpenAiResponsesV2 => {
                 " Issue one focused tool call using the schema. Pass null for a root search or listing path."
             }
             Self::DeepSeekV4ProV1
@@ -158,6 +163,7 @@ impl ProfileId {
         matches!(
             self,
             Self::OpenAiResponsesV1
+                | Self::OpenAiResponsesV2
                 | Self::DeepSeekFlashMessagesV3
                 | Self::DeepSeekFlashMessagesV4
                 | Self::DeepSeekFlashMessagesV5
@@ -167,20 +173,31 @@ impl ProfileId {
     pub(crate) fn uses_source_view(self) -> bool {
         matches!(
             self,
-            Self::OpenAiResponsesV1 | Self::DeepSeekFlashMessagesV4 | Self::DeepSeekFlashMessagesV5
+            Self::OpenAiResponsesV1
+                | Self::OpenAiResponsesV2
+                | Self::DeepSeekFlashMessagesV4
+                | Self::DeepSeekFlashMessagesV5
         )
     }
 
     pub(crate) fn compacts_discovery(self) -> bool {
         matches!(
             self,
-            Self::OpenAiResponsesV1 | Self::DeepSeekFlashMessagesV5
+            Self::OpenAiResponsesV1 | Self::OpenAiResponsesV2 | Self::DeepSeekFlashMessagesV5
         )
     }
 
     pub(crate) fn shows_check_history(self) -> bool {
         matches!(self, Self::DeepSeekV4ProV2 | Self::DeepSeekFlashMessagesV2)
             || self.uses_version_id()
+    }
+
+    pub(crate) fn place_user_input(self, input: &str) -> (&str, &str) {
+        if self == Self::OpenAiResponsesV2 {
+            ("", input)
+        } else {
+            (input, "")
+        }
     }
 
     pub(crate) fn tools(self, commands_granted: bool) -> Vec<ToolSpec> {
@@ -211,7 +228,7 @@ impl ProfileId {
         }
         for tool in &mut tools {
             match tool.name {
-                "search" if self != Self::OpenAiResponsesV1 => {
+                "search" if !self.uses_strict_paths() => {
                     tool.description = "Search a literal in source files. Example for the whole workspace: {\"query\":\"retries\"}. Omit path for the root.";
                     tool.parameters["required"] = json!(["query"]);
                 }
@@ -251,13 +268,17 @@ impl ProfileId {
                 "path":{"type":["string","null"],"description":"Relative child directory. Omit for workspace root."}
             }, "additionalProperties":false}),
         };
-        if self == Self::OpenAiResponsesV1 {
+        if self.uses_strict_paths() {
             tool.description = "List Git workspace paths without a shell. Set path to null for the root or a relative subdirectory such as src.";
             tool.parameters["required"] = json!(["path"]);
             tool.parameters["properties"]["path"]["description"] =
                 json!("Relative child directory, or null for the workspace root.");
         }
         tool
+    }
+
+    fn uses_strict_paths(self) -> bool {
+        matches!(self, Self::OpenAiResponsesV1 | Self::OpenAiResponsesV2)
     }
 }
 
@@ -270,6 +291,10 @@ mod tests {
         let profile = ProfileId::OpenAiResponsesV1;
         assert!(profile.uses_source_view() && profile.shows_check_history());
         let tools = profile.tools(false);
+        assert_eq!(
+            serde_json::to_value(&tools).unwrap(),
+            serde_json::to_value(ProfileId::OpenAiResponsesV2.tools(false)).unwrap()
+        );
         assert!(tools.iter().any(|tool| tool.name == "edit_file"));
         assert!(!tools.iter().any(|tool| tool.name == "run_command"));
         for tool in &tools {

@@ -323,6 +323,7 @@ async fn drive(
         let missing = completion::missing(&ledger.task, &ledger.history, &workspace);
         let changed_paths = request::changed_paths(ledger);
         let observed_checks = request::observed_checks(ledger, run, &workspace);
+        let (user_input, trailing_user_input) = run.profile.place_user_input(&run.user_input);
         let mut context = Context {
             task: &ledger.task,
             project_instructions: project_instructions.as_deref(),
@@ -343,7 +344,8 @@ async fn drive(
             } else {
                 0
             },
-            user_input: &run.user_input,
+            user_input,
+            trailing_user_input,
             profile: run.profile,
             tools: &model_tools,
             granted_commands: &run.granted_commands,

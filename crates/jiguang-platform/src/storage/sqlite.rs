@@ -5,6 +5,15 @@ use std::{
 
 use jiguang_core::event::{Envelope, Event, EventStore};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
+use serde::Serialize;
+
+#[derive(Debug, Serialize)]
+pub struct TaskSummary {
+    pub id: String,
+    pub goal: String,
+    pub revision: u64,
+    pub updated_at_ms: u64,
+}
 
 pub struct SqliteStore(Connection);
 
@@ -30,6 +39,40 @@ impl SqliteStore {
             .optional()
             .map_err(db_error)?
             .ok_or_else(|| "This workspace has no tasks.".into())
+    }
+
+    pub fn recent_tasks(&self, limit: u32) -> Result<Vec<TaskSummary>, String> {
+        let mut query = self
+            .0
+            .prepare(
+                "SELECT recent.id, json_extract(definition.envelope, '$.task.goal'),
+                        json_extract(definition.envelope, '$.task.revision'), recent.updated_at
+                 FROM (
+                     SELECT id, updated_at, rowid AS insertion_order
+                     FROM tasks ORDER BY updated_at DESC, rowid DESC LIMIT ?1
+                 ) AS recent
+                 LEFT JOIN events AS definition ON definition.task_id = recent.id
+                     AND definition.seq = (
+                         SELECT seq FROM events INDEXED BY task_definition_events
+                         WHERE task_id = recent.id
+                           AND json_extract(envelope, '$.kind') IN ('task_created', 'task_revised')
+                         ORDER BY seq DESC LIMIT 1
+                     )
+                 ORDER BY recent.updated_at DESC, recent.insertion_order DESC",
+            )
+            .map_err(db_error)?;
+        query
+            .query_map([limit], |row| {
+                Ok(TaskSummary {
+                    id: row.get(0)?,
+                    goal: row.get(1)?,
+                    revision: row.get(2)?,
+                    updated_at_ms: row.get(3)?,
+                })
+            })
+            .map_err(db_error)?
+            .collect::<Result<_, _>>()
+            .map_err(db_error)
     }
 }
 

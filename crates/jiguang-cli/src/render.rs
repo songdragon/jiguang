@@ -6,7 +6,10 @@ use jiguang_core::{
     ports::ToolCall,
     run::RunReport,
 };
-use jiguang_platform::{storage::artifacts::ArtifactStore, workspace::Workspace};
+use jiguang_platform::{
+    storage::{artifacts::ArtifactStore, sqlite::TaskSummary},
+    workspace::Workspace,
+};
 
 pub(crate) fn safe(text: &str) -> String {
     let mut safe = String::new();
@@ -238,6 +241,23 @@ pub(crate) fn status(
     }
     if let Some(error) = snapshot_error {
         println!("Workspace snapshot unavailable: {}", safe(error));
+    }
+    Ok(())
+}
+
+pub(crate) fn tasks(tasks: &[TaskSummary], json: bool) -> Result<(), String> {
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(tasks).map_err(|error| error.to_string())?
+        );
+    } else if tasks.is_empty() {
+        println!("This workspace has no tasks.");
+    } else {
+        for task in tasks {
+            let goal = task.goal.replace(['\n', '\t'], " ");
+            println!("{}  r{}  {}", safe(&task.id), task.revision, safe(&goal));
+        }
     }
     Ok(())
 }

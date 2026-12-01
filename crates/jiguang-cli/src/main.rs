@@ -33,10 +33,22 @@ enum Action {
         /// Permit an additional exact command for the task.
         #[arg(long, value_name = "JSON_ARGV", value_parser = parse_argv)]
         allow_command: Vec<CommandArgs>,
+        /// Bound the number of runs in this invocation, including budget continuations.
+        #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u8).range(1..=20))]
+        max_runs: u8,
         #[command(flatten)]
         model: ModelOptions,
         #[command(flatten)]
         budget: BudgetOptions,
+    },
+    /// List recently updated tasks in this workspace.
+    Tasks {
+        /// Maximum number of tasks to list.
+        #[arg(long, default_value_t = 20, value_parser = clap::value_parser!(u32).range(1..=100))]
+        limit: u32,
+        /// Print task summaries as a JSON array.
+        #[arg(long)]
+        json: bool,
     },
     /// Report the latest task or one selected by ID.
     Status {
@@ -61,6 +73,9 @@ enum Action {
         /// Confirm that you inspected an ambiguous interrupted operation.
         #[arg(long)]
         acknowledge_uncertain: bool,
+        /// Bound the number of runs in this invocation, including budget continuations.
+        #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u8).range(1..=20))]
+        max_runs: u8,
         #[command(flatten)]
         model: ModelOptions,
         #[command(flatten)]
@@ -124,6 +139,8 @@ enum ProfileChoice {
     Baseline,
     #[value(name = "openai-responses-v1")]
     OpenAiResponsesV1,
+    #[value(name = "openai-responses-v2")]
+    OpenAiResponsesV2,
     #[value(name = "deepseek-v4-pro")]
     DeepSeekV4Pro,
     #[value(name = "deepseek-v4-pro-v2")]
