@@ -4,7 +4,15 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use jiguang_core::{run::RunOutcome, task::AcceptanceCriterion};
 
 mod commands;
+mod inspection;
 mod render;
+
+fn parse_query(s: &str) -> Result<String, String> {
+    if s.trim().is_empty() {
+        return Err("Query cannot be empty or whitespace only.".into());
+    }
+    Ok(s.to_string())
+}
 
 #[derive(Parser)]
 #[command(about = "Run, inspect and resume a local coding agent in a Git workspace.")]
@@ -49,6 +57,9 @@ enum Action {
         /// Print task summaries as a JSON array.
         #[arg(long)]
         json: bool,
+        /// Filter tasks by their current goal.
+        #[arg(long, value_parser = parse_query)]
+        query: Option<String>,
     },
     /// Report the latest task or one selected by ID.
     Status {

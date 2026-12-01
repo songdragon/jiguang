@@ -28,11 +28,15 @@
 | [JG-0020](JG-0020-http-retry-after/README.md) | 在模型服务限流窗口之后继续运行 | P0 | 已完成 | JG-0017、JG-0019 |
 | [JG-0021](JG-0021-cross-provider-write-recovery/README.md) | 双向跨模型服务商的写后中断恢复 | P0 | 已完成 | JG-0006、JG-0018、JG-0019、JG-0020 |
 | [JG-0022](JG-0022-resume-before-first-run/README.md) | 首次运行启动失败后的任务恢复 | P0 | 已完成 | JG-0006、JG-0021 |
-| [JG-0023](JG-0023-self-development/README.md) | 用吉光开发吉光并续跑验收 | P0 | 进行中 | JG-0022、JG-0024 |
+| [JG-0023](JG-0023-self-development/README.md) | 用吉光开发吉光并续跑验收 | P0 | 已完成 | JG-0022、JG-0024 |
 | [JG-0024](JG-0024-task-list/README.md) | 在 CLI 找回当前工作区的历史任务 | P0 | 已完成 | JG-0022 |
 | [JG-0025](JG-0025-loopback-model-proxy/README.md) | 直连本机模型端点 | P0 | 已完成 | — |
 | [JG-0026](JG-0026-bounded-continuation/README.md) | 在同一调用内续跑已结算的长任务 | P0 | 已完成 | JG-0022 |
 | [JG-0027](JG-0027-resume-steering/README.md) | 在 Responses 续跑中突出当前用户提示 | P0 | 进行中 | JG-0018、JG-0023 |
+| [JG-0028](JG-0028-search-task-goals/README.md) | 自开发功能：按当前目标查找历史任务 | P0 | 已完成 | JG-0024 |
+| [JG-0029](JG-0029-task-inspection-refactor/README.md) | 自开发重构：收敛只读任务查询 | P0 | 已完成 | JG-0024 |
+| [JG-0030](JG-0030-self-development-interruption/README.md) | 自开发验收：写后跨进程续跑与证据追溯 | P0 | 已完成 | JG-0023、JG-0028、JG-0029 |
+| [JG-0031](JG-0031-self-development-integration/README.md) | 自开发候选补丁合入预检 | P0 | 已完成 | JG-0028、JG-0029 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

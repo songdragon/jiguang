@@ -1,0 +1,66 @@
+{
+  "candidate_diff_sha256": "141c97f6ab9260b34ac53d8ef4fc7e0fab0aa098c3187e88bb766fb121fa1435",
+  "sqlite_version": "3.46.0",
+  "dependency_versions": {
+    "rusqlite": "0.32.1",
+    "libsqlite3-sys": "0.30.1"
+  },
+  "limit": 20,
+  "events_per_task": 2,
+  "baseline_and_candidate_return_equal_ordered_rows": true,
+  "older_literal_match_count": 2,
+  "candidate_plan": [
+    "SCAN tasks USING INDEX tasks_updated_at",
+    "SEARCH definition USING PRIMARY KEY (task_id=? AND seq=?) LEFT-JOIN",
+    "CORRELATED SCALAR SUBQUERY 1",
+    "SEARCH events USING INDEX task_definition_events (task_id=?)"
+  ],
+  "observations": [
+    {
+      "tasks": 100,
+      "baseline": {
+        "vm_steps": 1062,
+        "fullscan_steps": 19,
+        "sorts": 1
+      },
+      "candidate": {
+        "vm_steps": 777,
+        "fullscan_steps": 19,
+        "sorts": 0
+      },
+      "no_match": {
+        "vm_steps": 3419,
+        "fullscan_steps": 99,
+        "sorts": 0
+      },
+      "older_match": {
+        "vm_steps": 3435,
+        "fullscan_steps": 99,
+        "sorts": 0
+      }
+    },
+    {
+      "tasks": 20000,
+      "baseline": {
+        "vm_steps": 1062,
+        "fullscan_steps": 19,
+        "sorts": 1
+      },
+      "candidate": {
+        "vm_steps": 777,
+        "fullscan_steps": 19,
+        "sorts": 0
+      },
+      "no_match": {
+        "vm_steps": 680019,
+        "fullscan_steps": 19999,
+        "sorts": 0
+      },
+      "older_match": {
+        "vm_steps": 680035,
+        "fullscan_steps": 19999,
+        "sorts": 0
+      }
+    }
+  ]
+}

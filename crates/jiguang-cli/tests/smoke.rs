@@ -363,6 +363,54 @@ fn automatic_continuation_stops_at_an_uncertain_command() {
     assert!(status["run"]["resumed_from"].is_null());
 }
 
+#[test]
+fn tasks_query_filters_current_goals_before_limiting() {
+    let fixture = WorkspaceFixture::new();
+    let cli = || fixture.command("data");
+    let script = fixture.dir.path().join("verify.json");
+    std::fs::write(
+        &script,
+        r#"[
+            {"action":"tool","call":{"tool":"verify","criterion_id":"check-1"}},
+            {"action":"finish","message":"Fixture finished."}
+        ]"#,
+    )
+    .unwrap();
+    let run = |goal| {
+        let output = cli()
+            .args(["run", goal, "--verify", r#"["true"]"#, "--fake-script"])
+            .arg(&script)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{:?}", output);
+    };
+    let goal = "Update 进度%_ report";
+    run("Original goal");
+    let revised = cli().args(["revise", "--goal", goal]).output().unwrap();
+    assert!(revised.status.success(), "{:?}", revised);
+    run("Newer 进度AB report");
+
+    let search = |query| {
+        let output = cli()
+            .args(["tasks", "--json", "--limit", "1", "--query", query])
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{:?}", output);
+        serde_json::from_slice::<Vec<serde_json::Value>>(&output.stdout).unwrap()
+    };
+    let matches = search("进度%_");
+    assert_eq!(matches.len(), 1);
+    assert_eq!(matches[0]["goal"], goal);
+    assert_eq!(matches[0]["revision"], 2);
+    assert!(search("Original goal").is_empty());
+    assert!(search("update").is_empty());
+    let blank = cli()
+        .args(["tasks", "--query", " \t\u{3000}"])
+        .output()
+        .unwrap();
+    assert_eq!(blank.status.code(), Some(2));
+}
+
 struct WorkspaceFixture {
     dir: tempfile::TempDir,
 }

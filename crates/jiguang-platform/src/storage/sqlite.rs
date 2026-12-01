@@ -41,38 +41,39 @@ impl SqliteStore {
             .ok_or_else(|| "This workspace has no tasks.".into())
     }
 
-    pub fn recent_tasks(&self, limit: u32) -> Result<Vec<TaskSummary>, String> {
-        let mut query = self
+    pub fn recent_tasks(
+        &self,
+        limit: u32,
+        query: Option<&str>,
+    ) -> Result<Vec<TaskSummary>, String> {
+        let mut stmt = self
             .0
             .prepare(
-                "SELECT recent.id, json_extract(definition.envelope, '$.task.goal'),
-                        json_extract(definition.envelope, '$.task.revision'), recent.updated_at
-                 FROM (
-                     SELECT id, updated_at, rowid AS insertion_order
-                     FROM tasks ORDER BY updated_at DESC, rowid DESC LIMIT ?1
-                 ) AS recent
-                 LEFT JOIN events AS definition ON definition.task_id = recent.id
+                "SELECT tasks.id, json_extract(definition.envelope, '$.task.goal'),
+                        json_extract(definition.envelope, '$.task.revision'), tasks.updated_at
+                 FROM tasks
+                 LEFT JOIN events AS definition ON definition.task_id = tasks.id
                      AND definition.seq = (
                          SELECT seq FROM events INDEXED BY task_definition_events
-                         WHERE task_id = recent.id
+                         WHERE task_id = tasks.id
                            AND json_extract(envelope, '$.kind') IN ('task_created', 'task_revised')
                          ORDER BY seq DESC LIMIT 1
                      )
-                 ORDER BY recent.updated_at DESC, recent.insertion_order DESC",
+                 WHERE ?2 IS NULL OR instr(json_extract(definition.envelope, '$.task.goal'), ?2) > 0
+                 ORDER BY tasks.updated_at DESC, tasks.rowid DESC LIMIT ?1",
             )
             .map_err(db_error)?;
-        query
-            .query_map([limit], |row| {
-                Ok(TaskSummary {
-                    id: row.get(0)?,
-                    goal: row.get(1)?,
-                    revision: row.get(2)?,
-                    updated_at_ms: row.get(3)?,
-                })
+        stmt.query_map(params![limit, query], |row| {
+            Ok(TaskSummary {
+                id: row.get(0)?,
+                goal: row.get(1)?,
+                revision: row.get(2)?,
+                updated_at_ms: row.get(3)?,
             })
-            .map_err(db_error)?
-            .collect::<Result<_, _>>()
-            .map_err(db_error)
+        })
+        .map_err(db_error)?
+        .collect::<Result<_, _>>()
+        .map_err(db_error)
     }
 }
 

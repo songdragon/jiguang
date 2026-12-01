@@ -34,7 +34,7 @@ use tokio::time::Instant;
 
 use crate::{
     Action, BudgetOptions, Cli, CommandArgs, ModelOptions, ProfileChoice, ProtocolChoice, Provider,
-    ThinkingChoice, render,
+    ThinkingChoice, inspection, render,
 };
 
 pub(crate) async fn dispatch(cli: Cli) -> Result<Option<RunOutcome>, String> {
@@ -204,51 +204,11 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
             json,
         } => {
             let id = task_id(&store, task)?;
-            if events {
-                for event in store.read(&id, after)? {
-                    println!(
-                        "{}",
-                        serde_json::to_string(&event).map_err(|error| error.to_string())?
-                    );
-                }
-                return Ok(None);
-            }
-            let probe = workspace.lock()?;
-            let active = probe.is_none();
-            let ledger = Ledger::replay(store.read(&id, 0)?)?;
-            let (missing, snapshot_error) = match workspace.snapshot(work).await {
-                Ok(_) if ledger.pending.is_some() || ledger.pending_batch.is_some() => (
-                    Some(
-                        ledger
-                            .task
-                            .acceptance_criteria
-                            .iter()
-                            .map(|criterion| completion::MissingCheck {
-                                criterion_id: criterion.id.clone(),
-                                reason: completion::MissingReason::EvidenceUnavailable,
-                            })
-                            .collect(),
-                    ),
-                    None,
-                ),
-                Ok(snapshot) => (
-                    Some(completion::gaps(&ledger.task, &ledger.history, &snapshot)),
-                    None,
-                ),
-                Err(error) => (None, Some(error)),
-            };
-            render::status(
-                &ledger,
-                &workspace,
-                active,
-                missing.as_deref(),
-                snapshot_error.as_deref(),
-                json,
-            )?;
+            inspection::status(&store, &workspace, id, events, after, json, work).await?;
             Ok(None)
         }
-        Action::Tasks { limit, json } => {
-            render::tasks(&store.recent_tasks(limit)?, json)?;
+        Action::Tasks { limit, json, query } => {
+            inspection::tasks(&store, limit, json, query.as_deref())?;
             Ok(None)
         }
         Action::Demo { .. } => unreachable!(),

@@ -1,0 +1,51 @@
+{
+  "baseline": "930375341e1174905147b1e7ed80f82c3b5315f4",
+  "baseline_tree": "bfe688342c66b85fddaaba0ad5159188f3cc37b6",
+  "runner_sha256": "eedfc1b4a4a71c9c5c2ed18e3c216e026292fcc3744be2894d6ad92fc5966b31",
+  "verifier_sha256": "d1bc04f25a528de3e0ced87fa0acb84581cda2288ab6cc0af49d7f93059af323",
+  "auto_merge_tree": "f46590e136a9c63dce924187a7443f41d3edefb5",
+  "auto_merge_exit": 1,
+  "conflict_path": "crates/jiguang-cli/src/commands.rs",
+  "agent_edited_paths": [
+    "crates/jiguang-cli/src/commands.rs",
+    "crates/jiguang-cli/src/inspection.rs"
+  ],
+  "task_id": "5ce5b555-e2ec-41ab-ac24-bb4bf281d9c3",
+  "run_id": "4e5a493f-965f-4934-b9fa-c9ffc1991a9e",
+  "outcome": "completed",
+  "model": "gpt-6.2-sol",
+  "profile": "openai-responses-v2",
+  "model_requests": 6,
+  "known_tokens": 32779,
+  "run_settled_sequence": 51,
+  "verification": {
+    "search": {
+      "sequence": 39,
+      "fingerprint": "117d10ee8825e62ca749f43b212dd3f2a74adac7e06093493070edbff2e58c25",
+      "exit_code": 0
+    },
+    "inspection": {
+      "sequence": 41,
+      "fingerprint": "117d10ee8825e62ca749f43b212dd3f2a74adac7e06093493070edbff2e58c25",
+      "exit_code": 0
+    },
+    "format": {
+      "sequence": 43,
+      "fingerprint": "117d10ee8825e62ca749f43b212dd3f2a74adac7e06093493070edbff2e58c25",
+      "exit_code": 0
+    },
+    "lint": {
+      "sequence": 45,
+      "fingerprint": "117d10ee8825e62ca749f43b212dd3f2a74adac7e06093493070edbff2e58c25",
+      "exit_code": 0
+    },
+    "tests": {
+      "sequence": 47,
+      "fingerprint": "117d10ee8825e62ca749f43b212dd3f2a74adac7e06093493070edbff2e58c25",
+      "exit_code": 0
+    }
+  },
+  "independent_workspace_tests": 92,
+  "candidate_diff_sha256": "141c97f6ab9260b34ac53d8ef4fc7e0fab0aa098c3187e88bb766fb121fa1435",
+  "full_baseline_reapplication_matches": true
+}

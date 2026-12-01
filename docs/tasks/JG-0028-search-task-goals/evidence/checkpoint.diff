@@ -1,0 +1,164 @@
+diff --git a/crates/jiguang-cli/src/commands.rs b/crates/jiguang-cli/src/commands.rs
+index e2b0436..a270956 100644
+--- a/crates/jiguang-cli/src/commands.rs
++++ b/crates/jiguang-cli/src/commands.rs
+@@ -247,8 +247,8 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
+             )?;
+             Ok(None)
+         }
+-        Action::Tasks { limit, json } => {
+-            render::tasks(&store.recent_tasks(limit)?, json)?;
++        Action::Tasks { limit, json, query } => {
++            render::tasks(&store.recent_tasks(limit, query.as_deref())?, json)?;
+             Ok(None)
+         }
+         Action::Demo { .. } => unreachable!(),
+diff --git a/crates/jiguang-cli/src/main.rs b/crates/jiguang-cli/src/main.rs
+index 233bdcb..1796cbb 100644
+--- a/crates/jiguang-cli/src/main.rs
++++ b/crates/jiguang-cli/src/main.rs
+@@ -6,6 +6,13 @@ use jiguang_core::{run::RunOutcome, task::AcceptanceCriterion};
+ mod commands;
+ mod render;
+ 
++fn parse_query(s: &str) -> Result<String, String> {
++    if s.trim().is_empty() {
++        return Err("Query cannot be empty or whitespace only.".into());
++    }
++    Ok(s.to_string())
++}
++
+ #[derive(Parser)]
+ #[command(about = "Run, inspect and resume a local coding agent in a Git workspace.")]
+ struct Cli {
+@@ -49,6 +56,9 @@ enum Action {
+         /// Print task summaries as a JSON array.
+         #[arg(long)]
+         json: bool,
++        /// Filter tasks by their current goal.
++        #[arg(long, value_parser = parse_query)]
++        query: Option<String>,
+     },
+     /// Report the latest task or one selected by ID.
+     Status {
+diff --git a/crates/jiguang-cli/tests/smoke.rs b/crates/jiguang-cli/tests/smoke.rs
+index e54a41d..a6a5a5f 100644
+--- a/crates/jiguang-cli/tests/smoke.rs
++++ b/crates/jiguang-cli/tests/smoke.rs
+@@ -363,6 +363,50 @@ fn automatic_continuation_stops_at_an_uncertain_command() {
+     assert!(status["run"]["resumed_from"].is_null());
+ }
+ 
++#[test]
++fn tasks_query_filters_current_goals_before_limiting() {
++    let fixture = WorkspaceFixture::new();
++    let cli = || fixture.command("data");
++    let goal = "Update 进度%_ report";
++    for args in [
++        vec!["run", "Original goal", "--fake-script"],
++        vec!["revise", "--goal", goal],
++        vec!["run", "Newer 进度AB report", "--fake-script"],
++    ] {
++        let mut command = cli();
++        command.args(&args);
++        if args[0] == "run" {
++            let script = fixture.dir.path().join("stop.json");
++            std::fs::write(&script, "[]").unwrap();
++            command.arg(script);
++        }
++        let output = command.output().unwrap();
++        if args[0] == "revise" {
++            assert!(output.status.success(), "{:?}", output);
++        }
++    }
++
++    let search = |query| {
++        let output = cli()
++            .args(["tasks", "--json", "--limit", "1", "--query", query])
++            .output()
++            .unwrap();
++        assert!(output.status.success(), "{:?}", output);
++        serde_json::from_slice::<Vec<serde_json::Value>>(&output.stdout).unwrap()
++    };
++    let matches = search("进度%_");
++    assert_eq!(matches.len(), 1);
++    assert_eq!(matches[0]["goal"], goal);
++    assert_eq!(matches[0]["revision"], 2);
++    assert!(search("Original goal").is_empty());
++    assert!(search("update").is_empty());
++    let blank = cli()
++        .args(["tasks", "--query", " \t\u{3000}"])
++        .output()
++        .unwrap();
++    assert_eq!(blank.status.code(), Some(2));
++}
++
+ struct WorkspaceFixture {
+     dir: tempfile::TempDir,
+ }
+diff --git a/crates/jiguang-platform/src/storage/sqlite.rs b/crates/jiguang-platform/src/storage/sqlite.rs
+index 4545ffc..77d6d8c 100644
+--- a/crates/jiguang-platform/src/storage/sqlite.rs
++++ b/crates/jiguang-platform/src/storage/sqlite.rs
+@@ -41,38 +41,39 @@ impl SqliteStore {
+             .ok_or_else(|| "This workspace has no tasks.".into())
+     }
+ 
+-    pub fn recent_tasks(&self, limit: u32) -> Result<Vec<TaskSummary>, String> {
+-        let mut query = self
++    pub fn recent_tasks(
++        &self,
++        limit: u32,
++        query: Option<&str>,
++    ) -> Result<Vec<TaskSummary>, String> {
++        let mut stmt = self
+             .0
+             .prepare(
+-                "SELECT recent.id, json_extract(definition.envelope, '$.task.goal'),
+-                        json_extract(definition.envelope, '$.task.revision'), recent.updated_at
+-                 FROM (
+-                     SELECT id, updated_at, rowid AS insertion_order
+-                     FROM tasks ORDER BY updated_at DESC, rowid DESC LIMIT ?1
+-                 ) AS recent
+-                 LEFT JOIN events AS definition ON definition.task_id = recent.id
++                "SELECT tasks.id, json_extract(definition.envelope, '$.task.goal'),
++                        json_extract(definition.envelope, '$.task.revision'), tasks.updated_at
++                 FROM tasks
++                 LEFT JOIN events AS definition ON definition.task_id = tasks.id
+                      AND definition.seq = (
+                          SELECT seq FROM events INDEXED BY task_definition_events
+-                         WHERE task_id = recent.id
++                         WHERE task_id = tasks.id
+                            AND json_extract(envelope, '$.kind') IN ('task_created', 'task_revised')
+                          ORDER BY seq DESC LIMIT 1
+                      )
+-                 ORDER BY recent.updated_at DESC, recent.insertion_order DESC",
++                 WHERE ?2 IS NULL OR instr(json_extract(definition.envelope, '$.task.goal'), ?2) > 0
++                 ORDER BY tasks.updated_at DESC, tasks.rowid DESC LIMIT ?1",
+             )
+             .map_err(db_error)?;
+-        query
+-            .query_map([limit], |row| {
+-                Ok(TaskSummary {
+-                    id: row.get(0)?,
+-                    goal: row.get(1)?,
+-                    revision: row.get(2)?,
+-                    updated_at_ms: row.get(3)?,
+-                })
++        stmt.query_map(params![limit, query], |row| {
++            Ok(TaskSummary {
++                id: row.get(0)?,
++                goal: row.get(1)?,
++                revision: row.get(2)?,
++                updated_at_ms: row.get(3)?,
+             })
+-            .map_err(db_error)?
+-            .collect::<Result<_, _>>()
+-            .map_err(db_error)
++        })
++        .map_err(db_error)?
++        .collect::<Result<_, _>>()
++        .map_err(db_error)
+     }
+ }
+ 

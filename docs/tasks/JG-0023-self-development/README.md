@@ -7,7 +7,7 @@
 固定夹具与公开 Rust 发行包覆盖了工具循环、独立验收和恢复。首个自开发里程碑使用吉光仓库
 的一项日常功能，检验同一任务跨进程续跑、分层修改、项目规则和交付证据。
 
-## 目标与验收
+## 首轮 JG-0024 试跑验收
 
 - [x] 从固定 Git 提交创建无远端的临时工作区，使用现有吉光二进制和已配置的真实模型运行。
 - [x] 首轮耗尽步数预算后，通过原任务 ID 续跑，沿用模型绑定和已落盘的观察或编辑。
@@ -41,3 +41,20 @@ Ollama 0.40.19 使用本地 `qwen3.5:9b-q4_K_M`、Responses 和 `openai-response
 推进过程中发现续跑提示埋在工具历史之前，登记 [JG-0027](../JG-0027-resume-steering/README.md) 做显式策略对照。
 按用户要求暂停时，最后一轮以 `Cancelled` 结算，无待处理操作，模型尚未生成补丁。
 本机日志、复跑脚本和账本位于 `target/self-development.e6MkpA/`，可从原任务 ID 恢复。
+
+## 自开发验收拆解
+
+以 `9303753` 为固定运行器与源码基线，在两个独立 Git 仓库执行一项新功能与一项行为保持型重构。
+外置验收器和记录由验收方准备。两份 Rust 修改由吉光生成并验证。
+进度与产物分别记在 [任务目标查询](../JG-0028-search-task-goals/README.md)、
+[任务查询重构](../JG-0029-task-inspection-refactor/README.md) 和
+[写后跨进程恢复](../JG-0030-self-development-interruption/README.md)。
+
+## 里程碑交付
+
+- [x] 固定版吉光在两个隔离工作区完成跨模块功能和行为保持型重构。
+- [x] 功能任务写后中断并沿同一 Task 恢复，保留改动及验收历史。两案的 Task、Run 和最终快照可追溯。
+- [x] 两份补丁及合并候选通过外置行为验收、格式、Clippy 和锁定工作区测试。
+
+开发已验收，人工审核安排在交付之后。[恢复与审核入口](../JG-0030-self-development-interruption/README.md) ·
+[合并候选](../JG-0031-self-development-integration/README.md)

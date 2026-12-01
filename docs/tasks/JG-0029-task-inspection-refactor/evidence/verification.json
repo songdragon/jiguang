@@ -1,0 +1,97 @@
+{
+  "source_commit": "930375341e1174905147b1e7ed80f82c3b5315f4",
+  "source_tree": "bfe688342c66b85fddaaba0ad5159188f3cc37b6",
+  "runner_sha256": "eedfc1b4a4a71c9c5c2ed18e3c216e026292fcc3744be2894d6ad92fc5966b31",
+  "verifier_sha256": "d1bc04f25a528de3e0ced87fa0acb84581cda2288ab6cc0af49d7f93059af323",
+  "task_id": "27280f33-bb07-4967-bcad-ea63547529ce",
+  "run_id": "1385b642-61fb-49d2-ab70-b2c4a5af6c55",
+  "outcome": "completed",
+  "runs": [
+    {
+      "id": "e9042aae-4009-4d6a-9a28-012472d9c393",
+      "resumed_from": null,
+      "model": "gemma4:26b",
+      "endpoint": "http://127.0.0.1:11439/v1/responses",
+      "profile": "openai-responses-v2",
+      "outcome": "cancelled",
+      "steps": 10,
+      "known_tokens": 65939
+    },
+    {
+      "id": "e31d70b0-d98a-4686-8cda-1f87a96ce843",
+      "resumed_from": "e9042aae-4009-4d6a-9a28-012472d9c393",
+      "model": "gemma4:26b",
+      "endpoint": "http://127.0.0.1:11439/v1/responses",
+      "profile": "openai-responses-v2",
+      "outcome": "cancelled",
+      "steps": 8,
+      "known_tokens": 82424
+    },
+    {
+      "id": "a96aad02-51ed-48b9-b5a4-8930c3939113",
+      "resumed_from": "e31d70b0-d98a-4686-8cda-1f87a96ce843",
+      "model": "gemma4:26b",
+      "endpoint": "http://127.0.0.1:11440/v1/responses",
+      "profile": "openai-responses-v2",
+      "outcome": "cancelled",
+      "steps": 10,
+      "known_tokens": 105978
+    },
+    {
+      "id": "b5930131-75ab-4903-9694-d74b97b36f0d",
+      "resumed_from": "a96aad02-51ed-48b9-b5a4-8930c3939113",
+      "model": "gemma4:26b",
+      "endpoint": "http://127.0.0.1:11440/v1/responses",
+      "profile": "openai-responses-v2",
+      "outcome": "cancelled",
+      "steps": 6,
+      "known_tokens": 94500
+    },
+    {
+      "id": "1385b642-61fb-49d2-ab70-b2c4a5af6c55",
+      "resumed_from": "b5930131-75ab-4903-9694-d74b97b36f0d",
+      "model": "gpt-6.2-sol",
+      "endpoint": "https://api.openai.com/v1/responses",
+      "profile": "openai-responses-v2",
+      "outcome": "completed",
+      "steps": 12,
+      "known_tokens": 152792
+    }
+  ],
+  "run_settled_seq": 246,
+  "verification": {
+    "behavior": {
+      "sequence": 227,
+      "run_id": "1385b642-61fb-49d2-ab70-b2c4a5af6c55",
+      "exit_code": 0,
+      "snapshot": "d0a26398a292e16d4370d05df9486ffb678f566fbb985c802ddd4e80c2509bd2"
+    },
+    "format": {
+      "sequence": 232,
+      "run_id": "1385b642-61fb-49d2-ab70-b2c4a5af6c55",
+      "exit_code": 0,
+      "snapshot": "d0a26398a292e16d4370d05df9486ffb678f566fbb985c802ddd4e80c2509bd2"
+    },
+    "lint": {
+      "sequence": 237,
+      "run_id": "1385b642-61fb-49d2-ab70-b2c4a5af6c55",
+      "exit_code": 0,
+      "snapshot": "d0a26398a292e16d4370d05df9486ffb678f566fbb985c802ddd4e80c2509bd2"
+    },
+    "tests": {
+      "sequence": 242,
+      "run_id": "1385b642-61fb-49d2-ab70-b2c4a5af6c55",
+      "exit_code": 0,
+      "snapshot": "d0a26398a292e16d4370d05df9486ffb678f566fbb985c802ddd4e80c2509bd2"
+    }
+  },
+  "rust_tests": 91,
+  "patch_sha256": "d99242e0d238a704362c3111cffd3e03f8626f04dd2917c4b7f1b960f3439cf4",
+  "changed_paths": [
+    "crates/jiguang-cli/src/commands.rs",
+    "crates/jiguang-cli/src/inspection.rs",
+    "crates/jiguang-cli/src/main.rs"
+  ],
+  "reapplied_to_baseline": true,
+  "agent_file_writes": 8
+}

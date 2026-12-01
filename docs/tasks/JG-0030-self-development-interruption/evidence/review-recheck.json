@@ -1,0 +1,33 @@
+{
+  "runner_sha256": "eedfc1b4a4a71c9c5c2ed18e3c216e026292fcc3744be2894d6ad92fc5966b31",
+  "legacy_binary_sha256": "bc5f6ef2dfe3c0f29e57f2b8524eef308fb2cab2a0915cf54c70223b1bb4855a",
+  "feature_binary_sha256": "f780b8cc72b80ee0f47aedacfbacfe0c57414114d8873a8436410ebf4f473a7d",
+  "refactor_binary_sha256": "d2f2f63d263aa78ea514680aaf1eea8f1849fcd7b5baa8c5854890b016bce5a9",
+  "legacy_search": {
+    "schema_index_created": true,
+    "ledger_unchanged": true,
+    "source_initial_run_settings": false,
+    "matched_revision": 2
+  },
+  "active_refactor": {
+    "equal_cli_calls": 4,
+    "workspace_locked": true,
+    "pending": "verify",
+    "missing_check_reason": "evidence_unavailable",
+    "ledger_unchanged": true
+  },
+  "feature_live_ledger": {
+    "task_id": "acc3737a-511c-4754-ae36-f86a10c6f2a3",
+    "run_id": "948ca2c4-82ab-4478-84d9-e4c6f36cefea",
+    "snapshot": "ba904f8cb3794bde3b4b25b6e1948d6fed3d4c05b954046fd6114f2a983e0d6d",
+    "verified_checks": 4,
+    "ledger_events": 379
+  },
+  "refactor_live_ledger": {
+    "task_id": "27280f33-bb07-4967-bcad-ea63547529ce",
+    "run_id": "1385b642-61fb-49d2-ab70-b2c4a5af6c55",
+    "snapshot": "d0a26398a292e16d4370d05df9486ffb678f566fbb985c802ddd4e80c2509bd2",
+    "verified_checks": 4,
+    "ledger_events": 246
+  }
+}
