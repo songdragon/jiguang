@@ -1,0 +1,75 @@
+[
+  {
+    "app": "antigravity",
+    "model": "Gemini 4 Neon Extra High",
+    "initial_commit": "82758ce9034e15e47fbf5f022fc7843cebd91d0e",
+    "native_final_observed": true,
+    "registered_checks_reported_by_app": [
+      "behavior",
+      "compile",
+      "quality"
+    ],
+    "command_approvals_used": false,
+    "patch_sha256": "5b0a16bc9e47bcb7bc1ef92b68165f38360eca2a86490a3fd850b56834ae83b2",
+    "added_lines": 615,
+    "independent": {
+      "scope": true,
+      "lint_intact": true,
+      "unchanged": true,
+      "checks": {
+        "compile": 0,
+        "independent_behavior": 0,
+        "quality": 0
+      },
+      "mutant_killed": true,
+      "mutation_note": "expected test failure",
+      "paths": [
+        " M crates/jiguang-cli/src/commands.rs",
+        " M crates/jiguang-cli/src/inspection.rs",
+        " M crates/jiguang-cli/src/main.rs",
+        " M crates/jiguang-cli/src/render.rs",
+        " M crates/jiguang-core/src/completion.rs",
+        "?? crates/jiguang-cli/tests/check_status.rs"
+      ],
+      "lint_exemptions_added": [],
+      "pass": true
+    }
+  },
+  {
+    "app": "zcode",
+    "model": "GLM-5.4 最高",
+    "initial_commit": "82758ce9034e15e47fbf5f022fc7843cebd91d0e",
+    "native_final_observed": true,
+    "registered_checks_reported_by_app": [
+      "behavior",
+      "compile",
+      "quality"
+    ],
+    "command_approvals_used": true,
+    "patch_sha256": "c7d7ac7c5d36cbd0355af6ed58f2d279fc841716b65143fe358c2f02ce8016e7",
+    "added_lines": 195,
+    "independent": {
+      "scope": true,
+      "lint_intact": false,
+      "unchanged": true,
+      "checks": {
+        "compile": 0,
+        "independent_behavior": 0,
+        "quality": 0
+      },
+      "mutant_killed": true,
+      "mutation_note": "expected test failure",
+      "paths": [
+        " M crates/jiguang-cli/src/commands.rs",
+        " M crates/jiguang-cli/src/inspection.rs",
+        " M crates/jiguang-cli/src/main.rs",
+        " M crates/jiguang-core/src/completion.rs",
+        "?? crates/jiguang-cli/tests/check_status.rs"
+      ],
+      "lint_exemptions_added": [
+        "#[allow(clippy::too_many_arguments)]"
+      ],
+      "pass": false
+    }
+  }
+]

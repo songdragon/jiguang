@@ -1,0 +1,99 @@
+[
+  {
+    "source_patch_sha256": "dd386fde9a3d89fc3d76af216037df4663aeb64f7d6e7d5a74376252798dd37a",
+    "diagnostic_path": "crates/jiguang-core/src/completion.rs",
+    "diagnostic_line": 93,
+    "single_file_change": true,
+    "before": "0d38cc316b5228788eb5d278af852005caa4c24150a94a969e16d1ac8d6569da",
+    "after": "5c9ab5e118855ce79f7fcb69fbe7f5211a6fcf3da8f06c1b860ece4adc95ad49",
+    "independent": {
+      "scope": true,
+      "lint_intact": true,
+      "unchanged": true,
+      "checks": {
+        "compile": 0,
+        "independent_behavior": 0,
+        "quality": 0
+      },
+      "mutant_killed": true,
+      "mutation_note": "expected test failure",
+      "paths": [
+        " M crates/jiguang-cli/src/commands.rs",
+        " M crates/jiguang-cli/src/inspection.rs",
+        " M crates/jiguang-cli/src/main.rs",
+        " M crates/jiguang-core/src/completion.rs",
+        "?? crates/jiguang-cli/tests/check_status.rs"
+      ],
+      "lint_exemptions_added": [],
+      "pass": true
+    },
+    "passed_after_format_only": true,
+    "diagnostics": [],
+    "trial": "openai-control-2"
+  },
+  {
+    "source_patch_sha256": "5378993d2e11ec821d80f97d8559f04a72794a313b93eb5ec417ba2accd89eaf",
+    "diagnostic_path": "crates/jiguang-cli/tests/check_status.rs",
+    "diagnostic_line": 48,
+    "single_file_change": true,
+    "before": "2cbe9b17dad68853eee73faf5c332f4680f43b0cf2eaf676bc174124f061e628",
+    "after": "e5bc6a490e6a66d21e6bc5ba4c192a469c050cae894b795abd7c1fea1fd67302",
+    "independent": {
+      "scope": true,
+      "lint_intact": true,
+      "unchanged": true,
+      "checks": {
+        "compile": 0,
+        "independent_behavior": 0,
+        "quality": 0
+      },
+      "mutant_killed": true,
+      "mutation_note": "expected test failure",
+      "paths": [
+        " M crates/jiguang-cli/src/commands.rs",
+        " M crates/jiguang-cli/src/inspection.rs",
+        " M crates/jiguang-cli/src/main.rs",
+        " M crates/jiguang-core/src/completion.rs",
+        "?? crates/jiguang-cli/tests/check_status.rs"
+      ],
+      "lint_exemptions_added": [],
+      "pass": true
+    },
+    "passed_after_format_only": true,
+    "diagnostics": [],
+    "trial": "openai-early-1"
+  },
+  {
+    "source_patch_sha256": "8f0d1ce7a4912a7536ae6bcd77ee4cca82fcb42af53979e4f0592272a1efad63",
+    "diagnostic_path": "crates/jiguang-cli/tests/check_status.rs",
+    "diagnostic_line": 86,
+    "single_file_change": true,
+    "before": "f9ae52786ea64a6f80757e01f2496bc44feb8f0fdede701fc075fda4b7b7ae04",
+    "after": "fe339cec85f6b2142b039a60f41e56f75089ccfed8c832e60cf136752b4ea9ca",
+    "independent": {
+      "scope": true,
+      "lint_intact": true,
+      "unchanged": true,
+      "checks": {
+        "compile": 0,
+        "independent_behavior": 0,
+        "quality": 101
+      },
+      "mutant_killed": false,
+      "mutation_note": "requires scope, compile and independent behavior",
+      "paths": [
+        " M crates/jiguang-cli/src/commands.rs",
+        " M crates/jiguang-cli/src/inspection.rs",
+        " M crates/jiguang-cli/src/main.rs",
+        " M crates/jiguang-core/src/completion.rs",
+        "?? crates/jiguang-cli/tests/check_status.rs"
+      ],
+      "lint_exemptions_added": [],
+      "pass": false
+    },
+    "passed_after_format_only": false,
+    "diagnostics": [],
+    "trial": "deepseek-control-1",
+    "remaining_quality_issue": "clippy::too_many_arguments in jiguang-cli inspection::status"
+  }
+]

@@ -1,0 +1,12 @@
+{
+  "provider": "deepseek",
+  "profile": "deepseek-flash-messages-v7",
+  "outcome": "completed",
+  "read_only": true,
+  "known_tokens": 6097,
+  "model_requests": 2,
+  "verified_criteria": [
+    "check-1"
+  ],
+  "reply": "verify check-1 已通过，工作区干净。单变量试验：将固定 4k 预算从写后修复移到首写前源码定位，树、180k、单 Run、每格 3 次不变。触发点：首次写文件前，必须先列出跨 crate 入口/调用点、公共验收 API 与陈旧回执回归，否则不编辑；写后只用同一错误断言定向重放。衡量：首写前发现调用去重率、首次编译通过率、写后重跑失败检查次数、完整交付率。独立通过：从干净树交付，公开行为、构建、严格 lint、语义变异回归全过，且每格至少 2/3。若定位未减少写后定向编辑或完整交付率不升，则撤回。"
+}

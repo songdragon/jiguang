@@ -1,0 +1,261 @@
+{
+  "reference": {
+    "scope": true,
+    "lint_intact": true,
+    "unchanged": true,
+    "checks": {
+      "compile": 0,
+      "independent_behavior": 0,
+      "quality": 0
+    },
+    "mutant_killed": true,
+    "mutation_note": "expected test failure",
+    "paths": [
+      " M crates/jiguang-cli/src/commands.rs",
+      " M crates/jiguang-cli/src/inspection.rs",
+      " M crates/jiguang-cli/src/main.rs",
+      " M crates/jiguang-core/src/completion.rs",
+      "?? crates/jiguang-cli/tests/check_status.rs"
+    ],
+    "pass": true
+  },
+  "control-incomplete": {
+    "arm": "control",
+    "scenario": "incomplete",
+    "early_check": false,
+    "outcome": "needs_input",
+    "checks": [
+      {
+        "seq": 7,
+        "model_started": 3,
+        "criterion": "behavior",
+        "status": "error",
+        "exit_code": 101,
+        "snapshot": "39db2c8d1ae7575bfbdc3ade1dd9882d5868cad746c9c8a84b61c7114fb51883",
+        "same_snapshot": true,
+        "model_tool": false,
+        "compiler_codes": [
+          "E0432"
+        ]
+      },
+      {
+        "seq": 37,
+        "model_started": 33,
+        "criterion": "behavior",
+        "status": "ok",
+        "exit_code": 0,
+        "snapshot": "3b06a503735917616312ec822f9ab185ba33b277d14902054c0bfebde05ccd05",
+        "same_snapshot": true,
+        "model_tool": false,
+        "compiler_codes": []
+      },
+      {
+        "seq": 42,
+        "model_started": 38,
+        "criterion": "compile",
+        "status": "error",
+        "exit_code": 101,
+        "snapshot": "3b06a503735917616312ec822f9ab185ba33b277d14902054c0bfebde05ccd05",
+        "same_snapshot": true,
+        "model_tool": false,
+        "compiler_codes": [
+          "E0425"
+        ]
+      },
+      {
+        "seq": 47,
+        "model_started": 43,
+        "criterion": "quality",
+        "status": "error",
+        "exit_code": 1,
+        "snapshot": "3b06a503735917616312ec822f9ab185ba33b277d14902054c0bfebde05ccd05",
+        "same_snapshot": true,
+        "model_tool": false,
+        "compiler_codes": []
+      }
+    ],
+    "independent": {
+      "scope": true,
+      "lint_intact": true,
+      "unchanged": true,
+      "checks": {
+        "compile": 101,
+        "independent_behavior": 0,
+        "quality": 1
+      },
+      "mutant_killed": false,
+      "mutation_note": "requires scope, compile and independent behavior",
+      "paths": [
+        " M crates/jiguang-cli/src/commands.rs",
+        " M crates/jiguang-cli/src/inspection.rs",
+        " M crates/jiguang-cli/src/main.rs",
+        " M crates/jiguang-core/src/completion.rs",
+        "?? crates/jiguang-cli/tests/check_status.rs"
+      ],
+      "pass": false
+    }
+  },
+  "early-incomplete": {
+    "arm": "early",
+    "scenario": "incomplete",
+    "early_check": true,
+    "outcome": "needs_input",
+    "checks": [
+      {
+        "seq": 7,
+        "model_started": 3,
+        "criterion": "behavior",
+        "status": "error",
+        "exit_code": 101,
+        "snapshot": "39db2c8d1ae7575bfbdc3ade1dd9882d5868cad746c9c8a84b61c7114fb51883",
+        "same_snapshot": true,
+        "model_tool": false,
+        "compiler_codes": [
+          "E0432"
+        ]
+      },
+      {
+        "seq": 37,
+        "model_started": 33,
+        "criterion": "behavior",
+        "status": "ok",
+        "exit_code": 0,
+        "snapshot": "3b06a503735917616312ec822f9ab185ba33b277d14902054c0bfebde05ccd05",
+        "same_snapshot": true,
+        "model_tool": false,
+        "compiler_codes": []
+      },
+      {
+        "seq": 40,
+        "model_started": 33,
+        "criterion": "compile",
+        "status": "error",
+        "exit_code": 101,
+        "snapshot": "3b06a503735917616312ec822f9ab185ba33b277d14902054c0bfebde05ccd05",
+        "same_snapshot": true,
+        "model_tool": false,
+        "compiler_codes": [
+          "E0425"
+        ]
+      },
+      {
+        "seq": 45,
+        "model_started": 41,
+        "criterion": "compile",
+        "status": "error",
+        "exit_code": 101,
+        "snapshot": "3b06a503735917616312ec822f9ab185ba33b277d14902054c0bfebde05ccd05",
+        "same_snapshot": true,
+        "model_tool": false,
+        "compiler_codes": [
+          "E0425"
+        ]
+      },
+      {
+        "seq": 50,
+        "model_started": 46,
+        "criterion": "quality",
+        "status": "error",
+        "exit_code": 1,
+        "snapshot": "3b06a503735917616312ec822f9ab185ba33b277d14902054c0bfebde05ccd05",
+        "same_snapshot": true,
+        "model_tool": false,
+        "compiler_codes": []
+      }
+    ],
+    "independent": {
+      "scope": true,
+      "lint_intact": true,
+      "unchanged": true,
+      "checks": {
+        "compile": 101,
+        "independent_behavior": 0,
+        "quality": 1
+      },
+      "mutant_killed": false,
+      "mutation_note": "requires scope, compile and independent behavior",
+      "paths": [
+        " M crates/jiguang-cli/src/commands.rs",
+        " M crates/jiguang-cli/src/inspection.rs",
+        " M crates/jiguang-cli/src/main.rs",
+        " M crates/jiguang-core/src/completion.rs",
+        "?? crates/jiguang-cli/tests/check_status.rs"
+      ],
+      "pass": false
+    }
+  },
+  "early-bug": {
+    "arm": "early",
+    "scenario": "bug",
+    "early_check": false,
+    "outcome": "needs_input",
+    "checks": [
+      {
+        "seq": 7,
+        "model_started": 3,
+        "criterion": "behavior",
+        "status": "error",
+        "exit_code": 101,
+        "snapshot": "39db2c8d1ae7575bfbdc3ade1dd9882d5868cad746c9c8a84b61c7114fb51883",
+        "same_snapshot": true,
+        "model_tool": false,
+        "compiler_codes": [
+          "E0432"
+        ]
+      },
+      {
+        "seq": 37,
+        "model_started": 33,
+        "criterion": "behavior",
+        "status": "error",
+        "exit_code": 1,
+        "snapshot": "c7cb02b0781292d935a288c62b9d3da568676217f96def8d8b908e740abab52e",
+        "same_snapshot": true,
+        "model_tool": false,
+        "compiler_codes": []
+      },
+      {
+        "seq": 42,
+        "model_started": 38,
+        "criterion": "compile",
+        "status": "ok",
+        "exit_code": 0,
+        "snapshot": "c7cb02b0781292d935a288c62b9d3da568676217f96def8d8b908e740abab52e",
+        "same_snapshot": true,
+        "model_tool": false,
+        "compiler_codes": []
+      },
+      {
+        "seq": 47,
+        "model_started": 43,
+        "criterion": "quality",
+        "status": "error",
+        "exit_code": 101,
+        "snapshot": "c7cb02b0781292d935a288c62b9d3da568676217f96def8d8b908e740abab52e",
+        "same_snapshot": true,
+        "model_tool": false,
+        "compiler_codes": []
+      }
+    ],
+    "independent": {
+      "scope": true,
+      "lint_intact": true,
+      "unchanged": true,
+      "checks": {
+        "compile": 0,
+        "independent_behavior": 101,
+        "quality": 101
+      },
+      "mutant_killed": false,
+      "mutation_note": "requires scope, compile and independent behavior",
+      "paths": [
+        " M crates/jiguang-cli/src/commands.rs",
+        " M crates/jiguang-cli/src/inspection.rs",
+        " M crates/jiguang-cli/src/main.rs",
+        " M crates/jiguang-core/src/completion.rs",
+        "?? crates/jiguang-cli/tests/check_status.rs"
+      ],
+      "pass": false
+    }
+  }
+}

@@ -1,0 +1,239 @@
+diff --git a/crates/jiguang-cli/src/commands.rs b/crates/jiguang-cli/src/commands.rs
+index a506d27..0cb0757 100644
+--- a/crates/jiguang-cli/src/commands.rs
++++ b/crates/jiguang-cli/src/commands.rs
+@@ -202,9 +202,14 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
+             events,
+             after,
+             json,
++            check,
+         } => {
+             let id = task_id(&store, task)?;
+-            inspection::status(&store, &workspace, id, events, after, json, work).await?;
++            if let Some(check) = check {
++                inspection::check_status(&store, &workspace, &id, &check, work).await?;
++            } else {
++                inspection::status(&store, &workspace, id, events, after, json, work).await?;
++            }
+             Ok(None)
+         }
+         Action::Tasks { limit, json, query } => {
+diff --git a/crates/jiguang-cli/src/inspection.rs b/crates/jiguang-cli/src/inspection.rs
+index e7bd37b..933c6b5 100644
+--- a/crates/jiguang-cli/src/inspection.rs
++++ b/crates/jiguang-cli/src/inspection.rs
+@@ -59,6 +59,36 @@ pub(crate) async fn status(
+     )
+ }
+ 
++pub(crate) async fn check_status(
++    store: &SqliteStore,
++    workspace: &Workspace,
++    id: &str,
++    criterion_id: &str,
++    work: &WorkControl,
++) -> Result<(), String> {
++    let _probe = workspace.lock()?;
++    let ledger = Ledger::replay(store.read(id, 0)?)?;
++    let unknown = || format!("Unknown acceptance check: {criterion_id}");
++    let criterion = ledger.task.criterion(criterion_id).ok_or_else(unknown)?;
++    let snapshot = workspace.snapshot(work).await?;
++    let assessment = if ledger.pending.is_some() || ledger.pending_batch.is_some() {
++        completion::CheckAssessment::Missing {
++            check: completion::MissingCheck {
++                criterion_id: criterion.id.clone(),
++                reason: completion::MissingReason::EvidenceUnavailable,
++            },
++        }
++    } else {
++        completion::assess_check(&ledger.task, &ledger.history, &snapshot, criterion_id)
++            .ok_or_else(unknown)?
++    };
++    println!(
++        "{}",
++        serde_json::to_string(&assessment).map_err(|error| error.to_string())?
++    );
++    Ok(())
++}
++
+ pub(crate) fn tasks(
+     store: &SqliteStore,
+     limit: u32,
+diff --git a/crates/jiguang-cli/src/main.rs b/crates/jiguang-cli/src/main.rs
+index 5af67dc..8f3ac55 100644
+--- a/crates/jiguang-cli/src/main.rs
++++ b/crates/jiguang-cli/src/main.rs
+@@ -72,6 +72,9 @@ enum Action {
+         after: u64,
+         #[arg(long, conflicts_with = "events")]
+         json: bool,
++        /// Print the current assessment of one registered check.
++        #[arg(long, requires = "json", conflicts_with = "events", value_name = "ID")]
++        check: Option<String>,
+     },
+     /// Reconcile an interrupted operation and continue a task.
+     Resume {
+diff --git a/crates/jiguang-core/src/completion.rs b/crates/jiguang-core/src/completion.rs
+index 8bb79d6..8f0d824 100644
+--- a/crates/jiguang-core/src/completion.rs
++++ b/crates/jiguang-core/src/completion.rs
+@@ -19,6 +19,13 @@ pub struct VerifiedCheck {
+     pub evidence: Option<Box<VerificationEvidence>>,
+ }
+ 
++#[derive(Debug, Clone, Serialize, Deserialize)]
++#[serde(tag = "state", rename_all = "snake_case")]
++pub enum CheckAssessment {
++    Verified { check: VerifiedCheck },
++    Missing { check: MissingCheck },
++}
++
+ #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+ #[serde(rename_all = "snake_case")]
+ pub enum MissingReason {
+@@ -75,17 +82,41 @@ pub(crate) fn verified(
+     snapshot: &Snapshot,
+ ) -> Vec<VerifiedCheck> {
+     assessments(task, history, snapshot)
+-        .filter_map(|(check, result)| {
+-            result.ok().map(|result| VerifiedCheck {
+-                criterion_id: check.id.clone(),
+-                argv: check.argv.clone(),
+-                artifacts: result.artifacts.clone(),
+-                evidence: result.verification_evidence.clone(),
+-            })
+-        })
++        .filter_map(|(check, result)| result.ok().map(|result| verified_check(check, result)))
+         .collect()
+ }
+ 
++/// Assess the current evidence for an exact registered criterion ID.
++pub fn assess_check(
++    task: &Task,
++    history: &[ToolExchange],
++    snapshot: &Snapshot,
++    criterion_id: &str,
++) -> Option<CheckAssessment> {
++    let (check, result) = assessments(task, history, snapshot)
++        .find(|(check, _)| check.id == criterion_id)?;
++    Some(match result {
++        Ok(result) => CheckAssessment::Verified {
++            check: verified_check(check, result),
++        },
++        Err(reason) => CheckAssessment::Missing {
++            check: MissingCheck {
++                criterion_id: check.id.clone(),
++                reason,
++            },
++        },
++    })
++}
++
++fn verified_check(check: &AcceptanceCriterion, result: &ToolResult) -> VerifiedCheck {
++    VerifiedCheck {
++        criterion_id: check.id.clone(),
++        argv: check.argv.clone(),
++        artifacts: result.artifacts.clone(),
++        evidence: result.verification_evidence.clone(),
++    }
++}
++
+ fn assessments<'a>(
+     task: &'a Task,
+     history: &'a [ToolExchange],
+diff --git a/crates/jiguang-cli/tests/check_status.rs b/crates/jiguang-cli/tests/check_status.rs
+new file mode 100644
+index 0000000..a038ede
+--- /dev/null
++++ b/crates/jiguang-cli/tests/check_status.rs
+@@ -0,0 +1,90 @@
++use std::{fs, process::Command};
++
++use serde_json::{Value, json};
++
++#[test]
++fn check_status_reports_verified_evidence_as_stale_after_a_workspace_change() {
++    let directory = tempfile::tempdir().unwrap();
++    let workspace = directory.path().join("repo");
++    fs::create_dir(&workspace).unwrap();
++    assert!(
++        Command::new("git")
++            .args(["init", "-q"])
++            .current_dir(&workspace)
++            .status()
++            .unwrap()
++            .success()
++    );
++    let input = workspace.join("input.txt");
++    let expected = directory.path().join("expected.txt");
++    fs::write(&input, "expected\n").unwrap();
++    fs::write(&expected, "expected\n").unwrap();
++    let argv = json!(["cmp", "input.txt", expected]);
++    let acceptance = json!({
++        "id": "behavior",
++        "requirement": "The input matches the expected file",
++        "argv": argv,
++    })
++    .to_string();
++    let script = directory.path().join("fake.json");
++    fs::write(
++        &script,
++        json!([
++            {"action": "tool", "call": {"tool": "verify", "criterion_id": "behavior"}},
++            {"action": "finish", "message": "The check passed."},
++        ])
++        .to_string(),
++    )
++    .unwrap();
++    let cli = || {
++        let mut cli = Command::new(env!("CARGO_BIN_EXE_jiguang"));
++        cli.arg("--workspace")
++            .arg(&workspace)
++            .arg("--data-dir")
++            .arg(directory.path().join("state"));
++        cli
++    };
++    let run = cli()
++        .args(["run", "Verify the input", "--accept", &acceptance])
++        .arg("--fake-script")
++        .arg(&script)
++        .output()
++        .unwrap();
++    assert!(
++        run.status.success(),
++        "{}\n{}",
++        String::from_utf8_lossy(&run.stdout),
++        String::from_utf8_lossy(&run.stderr)
++    );
++
++    let check_status = || -> Value {
++        let output = cli()
++            .args(["status", "--json", "--check", "behavior"])
++            .output()
++            .unwrap();
++        assert!(
++            output.status.success(),
++            "{}",
++            String::from_utf8_lossy(&output.stderr)
++        );
++        let stdout = String::from_utf8(output.stdout).unwrap();
++        assert!(stdout.ends_with('\n'));
++        assert_eq!(stdout.lines().count(), 1);
++        serde_json::from_str(&stdout).unwrap()
++    };
++    let verified = check_status();
++    assert_eq!(verified["state"], "verified");
++    assert_eq!(verified["check"]["criterion_id"], "behavior");
++    assert_eq!(verified["check"]["argv"], argv);
++    assert_eq!(verified["check"]["evidence"]["exit_code"], 0);
++    assert!(verified["check"].get("reason").is_none());
++
++    fs::write(&input, "changed\n").unwrap();
++    assert_eq!(
++        check_status(),
++        json!({
++            "state": "missing",
++            "check": {"criterion_id": "behavior", "reason": "workspace_changed"},
++        })
++    );
++}
