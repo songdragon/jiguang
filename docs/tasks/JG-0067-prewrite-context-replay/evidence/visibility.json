@@ -1,0 +1,799 @@
+{
+  "pilot-deepseek-percent-encoding-16000": {
+    "reference": {
+      "label": "pilot-deepseek-percent-encoding-16000",
+      "wire_requests": 20,
+      "wire_bytes": 168139,
+      "byte_length_matches": 20,
+      "reads": 8,
+      "lines_returned": 1826,
+      "lines_already_observed": 1344,
+      "lines_already_visible_in_request": 0,
+      "fully_previously_observed_reads": 5,
+      "fully_visible_reads": 0,
+      "fully_repeated_reads_restoring_missing_lines": 5,
+      "historical_repeat_examples": [
+        {
+          "request_seq": 26,
+          "tool_result_seq": 32,
+          "path": "src/lib.rs",
+          "returned_lines": 200,
+          "previously_visible_lines": 0
+        },
+        {
+          "request_seq": 59,
+          "tool_result_seq": 63,
+          "path": "src/lib.rs",
+          "returned_lines": 180,
+          "previously_visible_lines": 0
+        },
+        {
+          "request_seq": 66,
+          "tool_result_seq": 70,
+          "path": "src/lib.rs",
+          "returned_lines": 200,
+          "previously_visible_lines": 0
+        },
+        {
+          "request_seq": 83,
+          "tool_result_seq": 87,
+          "path": "src/lib.rs",
+          "returned_lines": 311,
+          "previously_visible_lines": 0
+        },
+        {
+          "request_seq": 96,
+          "tool_result_seq": 100,
+          "path": "src/lib.rs",
+          "returned_lines": 311,
+          "previously_visible_lines": 0
+        }
+      ]
+    },
+    "source": {
+      "label": "pilot-deepseek-percent-encoding-16000",
+      "wire_requests": 20,
+      "wire_bytes": 264825,
+      "byte_length_matches": 4,
+      "reads": 8,
+      "lines_returned": 1826,
+      "lines_already_observed": 1344,
+      "lines_already_visible_in_request": 339,
+      "fully_previously_observed_reads": 5,
+      "fully_visible_reads": 0,
+      "fully_repeated_reads_restoring_missing_lines": 5,
+      "historical_repeat_examples": [
+        {
+          "request_seq": 26,
+          "tool_result_seq": 32,
+          "path": "src/lib.rs",
+          "returned_lines": 200,
+          "previously_visible_lines": 150
+        },
+        {
+          "request_seq": 59,
+          "tool_result_seq": 63,
+          "path": "src/lib.rs",
+          "returned_lines": 180,
+          "previously_visible_lines": 1
+        },
+        {
+          "request_seq": 66,
+          "tool_result_seq": 70,
+          "path": "src/lib.rs",
+          "returned_lines": 200,
+          "previously_visible_lines": 0
+        },
+        {
+          "request_seq": 83,
+          "tool_result_seq": 87,
+          "path": "src/lib.rs",
+          "returned_lines": 311,
+          "previously_visible_lines": 94
+        },
+        {
+          "request_seq": 96,
+          "tool_result_seq": 100,
+          "path": "src/lib.rs",
+          "returned_lines": 311,
+          "previously_visible_lines": 94
+        }
+      ]
+    },
+    "repeated": {
+      "label": "pilot-deepseek-percent-encoding-16000",
+      "wire_requests": 20,
+      "wire_bytes": 168139,
+      "byte_length_matches": 20,
+      "reads": 8,
+      "lines_returned": 1826,
+      "lines_already_observed": 1344,
+      "lines_already_visible_in_request": 0,
+      "fully_previously_observed_reads": 5,
+      "fully_visible_reads": 0,
+      "fully_repeated_reads_restoring_missing_lines": 5,
+      "historical_repeat_examples": [
+        {
+          "request_seq": 26,
+          "tool_result_seq": 32,
+          "path": "src/lib.rs",
+          "returned_lines": 200,
+          "previously_visible_lines": 0
+        },
+        {
+          "request_seq": 59,
+          "tool_result_seq": 63,
+          "path": "src/lib.rs",
+          "returned_lines": 180,
+          "previously_visible_lines": 0
+        },
+        {
+          "request_seq": 66,
+          "tool_result_seq": 70,
+          "path": "src/lib.rs",
+          "returned_lines": 200,
+          "previously_visible_lines": 0
+        },
+        {
+          "request_seq": 83,
+          "tool_result_seq": 87,
+          "path": "src/lib.rs",
+          "returned_lines": 311,
+          "previously_visible_lines": 0
+        },
+        {
+          "request_seq": 96,
+          "tool_result_seq": 100,
+          "path": "src/lib.rs",
+          "returned_lines": 311,
+          "previously_visible_lines": 0
+        }
+      ]
+    }
+  },
+  "pilot-deepseek-semver-16000": {
+    "reference": {
+      "label": "pilot-deepseek-semver-16000",
+      "wire_requests": 20,
+      "wire_bytes": 203426,
+      "byte_length_matches": 20,
+      "reads": 7,
+      "lines_returned": 808,
+      "lines_already_observed": 246,
+      "lines_already_visible_in_request": 0,
+      "fully_previously_observed_reads": 1,
+      "fully_visible_reads": 0,
+      "fully_repeated_reads_restoring_missing_lines": 1,
+      "historical_repeat_examples": [
+        {
+          "request_seq": 102,
+          "tool_result_seq": 110,
+          "path": "tests/test_version.rs",
+          "returned_lines": 60,
+          "previously_visible_lines": 0
+        }
+      ]
+    },
+    "source": {
+      "label": "pilot-deepseek-semver-16000",
+      "wire_requests": 20,
+      "wire_bytes": 266012,
+      "byte_length_matches": 5,
+      "reads": 7,
+      "lines_returned": 808,
+      "lines_already_observed": 246,
+      "lines_already_visible_in_request": 2,
+      "fully_previously_observed_reads": 1,
+      "fully_visible_reads": 0,
+      "fully_repeated_reads_restoring_missing_lines": 1,
+      "historical_repeat_examples": [
+        {
+          "request_seq": 102,
+          "tool_result_seq": 110,
+          "path": "tests/test_version.rs",
+          "returned_lines": 60,
+          "previously_visible_lines": 2
+        }
+      ]
+    },
+    "repeated": {
+      "label": "pilot-deepseek-semver-16000",
+      "wire_requests": 20,
+      "wire_bytes": 202727,
+      "byte_length_matches": 19,
+      "reads": 7,
+      "lines_returned": 808,
+      "lines_already_observed": 246,
+      "lines_already_visible_in_request": 0,
+      "fully_previously_observed_reads": 1,
+      "fully_visible_reads": 0,
+      "fully_repeated_reads_restoring_missing_lines": 1,
+      "historical_repeat_examples": [
+        {
+          "request_seq": 102,
+          "tool_result_seq": 110,
+          "path": "tests/test_version.rs",
+          "returned_lines": 60,
+          "previously_visible_lines": 0
+        }
+      ]
+    }
+  },
+  "pilot-openai-percent-encoding-16000": {
+    "reference": {
+      "label": "pilot-openai-percent-encoding-16000",
+      "wire_requests": 7,
+      "wire_bytes": 74540,
+      "byte_length_matches": 7,
+      "reads": 3,
+      "lines_returned": 350,
+      "lines_already_observed": 94,
+      "lines_already_visible_in_request": 1,
+      "fully_previously_observed_reads": 1,
+      "fully_visible_reads": 0,
+      "fully_repeated_reads_restoring_missing_lines": 1,
+      "historical_repeat_examples": [
+        {
+          "request_seq": 28,
+          "tool_result_seq": 32,
+          "path": "src/lib.rs",
+          "returned_lines": 93,
+          "previously_visible_lines": 0
+        }
+      ]
+    },
+    "source": {
+      "label": "pilot-openai-percent-encoding-16000",
+      "wire_requests": 7,
+      "wire_bytes": 80218,
+      "byte_length_matches": 3,
+      "reads": 3,
+      "lines_returned": 350,
+      "lines_already_observed": 94,
+      "lines_already_visible_in_request": 55,
+      "fully_previously_observed_reads": 1,
+      "fully_visible_reads": 0,
+      "fully_repeated_reads_restoring_missing_lines": 1,
+      "historical_repeat_examples": [
+        {
+          "request_seq": 28,
+          "tool_result_seq": 32,
+          "path": "src/lib.rs",
+          "returned_lines": 93,
+          "previously_visible_lines": 55
+        }
+      ]
+    },
+    "repeated": {
+      "label": "pilot-openai-percent-encoding-16000",
+      "wire_requests": 7,
+      "wire_bytes": 74540,
+      "byte_length_matches": 7,
+      "reads": 3,
+      "lines_returned": 350,
+      "lines_already_observed": 94,
+      "lines_already_visible_in_request": 1,
+      "fully_previously_observed_reads": 1,
+      "fully_visible_reads": 0,
+      "fully_repeated_reads_restoring_missing_lines": 1,
+      "historical_repeat_examples": [
+        {
+          "request_seq": 28,
+          "tool_result_seq": 32,
+          "path": "src/lib.rs",
+          "returned_lines": 93,
+          "previously_visible_lines": 0
+        }
+      ]
+    }
+  },
+  "pilot-openai-semver-16000": {
+    "reference": {
+      "label": "pilot-openai-semver-16000",
+      "wire_requests": 4,
+      "wire_bytes": 41534,
+      "byte_length_matches": 4,
+      "reads": 3,
+      "lines_returned": 162,
+      "lines_already_observed": 0,
+      "lines_already_visible_in_request": 0,
+      "historical_repeat_examples": []
+    },
+    "source": {
+      "label": "pilot-openai-semver-16000",
+      "wire_requests": 4,
+      "wire_bytes": 41534,
+      "byte_length_matches": 4,
+      "reads": 3,
+      "lines_returned": 162,
+      "lines_already_observed": 0,
+      "lines_already_visible_in_request": 0,
+      "historical_repeat_examples": []
+    },
+    "repeated": {
+      "label": "pilot-openai-semver-16000",
+      "wire_requests": 4,
+      "wire_bytes": 41534,
+      "byte_length_matches": 4,
+      "reads": 3,
+      "lines_returned": 162,
+      "lines_already_observed": 0,
+      "lines_already_visible_in_request": 0,
+      "historical_repeat_examples": []
+    }
+  },
+  "pilot-deepseek-percent-encoding-96000": {
+    "reference": {
+      "label": "pilot-deepseek-percent-encoding-96000",
+      "wire_requests": 5,
+      "wire_bytes": 68272,
+      "byte_length_matches": 5,
+      "reads": 2,
+      "lines_returned": 283,
+      "lines_already_observed": 1,
+      "lines_already_visible_in_request": 1,
+      "historical_repeat_examples": []
+    },
+    "source": {
+      "label": "pilot-deepseek-percent-encoding-96000",
+      "wire_requests": 5,
+      "wire_bytes": 68272,
+      "byte_length_matches": 5,
+      "reads": 2,
+      "lines_returned": 283,
+      "lines_already_observed": 1,
+      "lines_already_visible_in_request": 1,
+      "historical_repeat_examples": []
+    },
+    "repeated": {
+      "label": "pilot-deepseek-percent-encoding-96000",
+      "wire_requests": 5,
+      "wire_bytes": 68272,
+      "byte_length_matches": 5,
+      "reads": 2,
+      "lines_returned": 283,
+      "lines_already_observed": 1,
+      "lines_already_visible_in_request": 1,
+      "historical_repeat_examples": []
+    }
+  },
+  "pilot-deepseek-semver-96000": {
+    "reference": {
+      "label": "pilot-deepseek-semver-96000",
+      "wire_requests": 9,
+      "wire_bytes": 152044,
+      "byte_length_matches": 9,
+      "reads": 4,
+      "lines_returned": 312,
+      "lines_already_observed": 0,
+      "lines_already_visible_in_request": 0,
+      "historical_repeat_examples": []
+    },
+    "source": {
+      "label": "pilot-deepseek-semver-96000",
+      "wire_requests": 9,
+      "wire_bytes": 152044,
+      "byte_length_matches": 9,
+      "reads": 4,
+      "lines_returned": 312,
+      "lines_already_observed": 0,
+      "lines_already_visible_in_request": 0,
+      "historical_repeat_examples": []
+    },
+    "repeated": {
+      "label": "pilot-deepseek-semver-96000",
+      "wire_requests": 9,
+      "wire_bytes": 152044,
+      "byte_length_matches": 9,
+      "reads": 4,
+      "lines_returned": 312,
+      "lines_already_observed": 0,
+      "lines_already_visible_in_request": 0,
+      "historical_repeat_examples": []
+    }
+  },
+  "pilot-openai-percent-encoding-96000": {
+    "reference": {
+      "label": "pilot-openai-percent-encoding-96000",
+      "wire_requests": 5,
+      "wire_bytes": 65592,
+      "byte_length_matches": 5,
+      "reads": 2,
+      "lines_returned": 224,
+      "lines_already_observed": 0,
+      "lines_already_visible_in_request": 0,
+      "historical_repeat_examples": []
+    },
+    "source": {
+      "label": "pilot-openai-percent-encoding-96000",
+      "wire_requests": 5,
+      "wire_bytes": 65592,
+      "byte_length_matches": 5,
+      "reads": 2,
+      "lines_returned": 224,
+      "lines_already_observed": 0,
+      "lines_already_visible_in_request": 0,
+      "historical_repeat_examples": []
+    },
+    "repeated": {
+      "label": "pilot-openai-percent-encoding-96000",
+      "wire_requests": 5,
+      "wire_bytes": 65592,
+      "byte_length_matches": 5,
+      "reads": 2,
+      "lines_returned": 224,
+      "lines_already_observed": 0,
+      "lines_already_visible_in_request": 0,
+      "historical_repeat_examples": []
+    }
+  },
+  "pilot-openai-semver-96000": {
+    "reference": {
+      "label": "pilot-openai-semver-96000",
+      "wire_requests": 4,
+      "wire_bytes": 49882,
+      "byte_length_matches": 4,
+      "reads": 2,
+      "lines_returned": 261,
+      "lines_already_observed": 0,
+      "lines_already_visible_in_request": 0,
+      "historical_repeat_examples": []
+    },
+    "source": {
+      "label": "pilot-openai-semver-96000",
+      "wire_requests": 4,
+      "wire_bytes": 49882,
+      "byte_length_matches": 4,
+      "reads": 2,
+      "lines_returned": 261,
+      "lines_already_observed": 0,
+      "lines_already_visible_in_request": 0,
+      "historical_repeat_examples": []
+    },
+    "repeated": {
+      "label": "pilot-openai-semver-96000",
+      "wire_requests": 4,
+      "wire_bytes": 49882,
+      "byte_length_matches": 4,
+      "reads": 2,
+      "lines_returned": 261,
+      "lines_already_observed": 0,
+      "lines_already_visible_in_request": 0,
+      "historical_repeat_examples": []
+    }
+  },
+  "alias-deepseek-percent-encoding-96000": {
+    "reference": {
+      "label": "alias-deepseek-percent-encoding-96000",
+      "wire_requests": 7,
+      "wire_bytes": 152093,
+      "byte_length_matches": 7,
+      "reads": 3,
+      "lines_returned": 490,
+      "lines_already_observed": 8,
+      "lines_already_visible_in_request": 8,
+      "historical_repeat_examples": []
+    },
+    "source": {
+      "label": "alias-deepseek-percent-encoding-96000",
+      "wire_requests": 7,
+      "wire_bytes": 152093,
+      "byte_length_matches": 7,
+      "reads": 3,
+      "lines_returned": 490,
+      "lines_already_observed": 8,
+      "lines_already_visible_in_request": 8,
+      "historical_repeat_examples": []
+    },
+    "repeated": {
+      "label": "alias-deepseek-percent-encoding-96000",
+      "wire_requests": 7,
+      "wire_bytes": 152093,
+      "byte_length_matches": 7,
+      "reads": 3,
+      "lines_returned": 490,
+      "lines_already_observed": 8,
+      "lines_already_visible_in_request": 8,
+      "historical_repeat_examples": []
+    }
+  },
+  "alias-deepseek-semver-96000": {
+    "reference": {
+      "label": "alias-deepseek-semver-96000",
+      "wire_requests": 8,
+      "wire_bytes": 141607,
+      "byte_length_matches": 8,
+      "reads": 4,
+      "lines_returned": 364,
+      "lines_already_observed": 5,
+      "lines_already_visible_in_request": 5,
+      "historical_repeat_examples": []
+    },
+    "source": {
+      "label": "alias-deepseek-semver-96000",
+      "wire_requests": 8,
+      "wire_bytes": 141607,
+      "byte_length_matches": 8,
+      "reads": 4,
+      "lines_returned": 364,
+      "lines_already_observed": 5,
+      "lines_already_visible_in_request": 5,
+      "historical_repeat_examples": []
+    },
+    "repeated": {
+      "label": "alias-deepseek-semver-96000",
+      "wire_requests": 8,
+      "wire_bytes": 141607,
+      "byte_length_matches": 8,
+      "reads": 4,
+      "lines_returned": 364,
+      "lines_already_observed": 5,
+      "lines_already_visible_in_request": 5,
+      "historical_repeat_examples": []
+    }
+  },
+  "alias-openai-percent-encoding-96000": {
+    "reference": {
+      "label": "alias-openai-percent-encoding-96000",
+      "wire_requests": 4,
+      "wire_bytes": 44506,
+      "byte_length_matches": 4,
+      "reads": 1,
+      "lines_returned": 186,
+      "lines_already_observed": 0,
+      "lines_already_visible_in_request": 0,
+      "historical_repeat_examples": []
+    },
+    "source": {
+      "label": "alias-openai-percent-encoding-96000",
+      "wire_requests": 4,
+      "wire_bytes": 44506,
+      "byte_length_matches": 4,
+      "reads": 1,
+      "lines_returned": 186,
+      "lines_already_observed": 0,
+      "lines_already_visible_in_request": 0,
+      "historical_repeat_examples": []
+    },
+    "repeated": {
+      "label": "alias-openai-percent-encoding-96000",
+      "wire_requests": 4,
+      "wire_bytes": 44506,
+      "byte_length_matches": 4,
+      "reads": 1,
+      "lines_returned": 186,
+      "lines_already_observed": 0,
+      "lines_already_visible_in_request": 0,
+      "historical_repeat_examples": []
+    }
+  },
+  "alias-openai-semver-96000": {
+    "reference": {
+      "label": "alias-openai-semver-96000",
+      "wire_requests": 4,
+      "wire_bytes": 47826,
+      "byte_length_matches": 4,
+      "reads": 2,
+      "lines_returned": 216,
+      "lines_already_observed": 0,
+      "lines_already_visible_in_request": 0,
+      "historical_repeat_examples": []
+    },
+    "source": {
+      "label": "alias-openai-semver-96000",
+      "wire_requests": 4,
+      "wire_bytes": 47826,
+      "byte_length_matches": 4,
+      "reads": 2,
+      "lines_returned": 216,
+      "lines_already_observed": 0,
+      "lines_already_visible_in_request": 0,
+      "historical_repeat_examples": []
+    },
+    "repeated": {
+      "label": "alias-openai-semver-96000",
+      "wire_requests": 4,
+      "wire_bytes": 47826,
+      "byte_length_matches": 4,
+      "reads": 2,
+      "lines_returned": 216,
+      "lines_already_observed": 0,
+      "lines_already_visible_in_request": 0,
+      "historical_repeat_examples": []
+    }
+  },
+  "clean-openai-semver": {
+    "reference": {
+      "label": "clean-openai-semver",
+      "wire_requests": 4,
+      "wire_bytes": 45020,
+      "byte_length_matches": 4,
+      "reads": 2,
+      "lines_returned": 216,
+      "lines_already_observed": 0,
+      "lines_already_visible_in_request": 0,
+      "historical_repeat_examples": []
+    },
+    "source": {
+      "label": "clean-openai-semver",
+      "wire_requests": 4,
+      "wire_bytes": 45020,
+      "byte_length_matches": 4,
+      "reads": 2,
+      "lines_returned": 216,
+      "lines_already_observed": 0,
+      "lines_already_visible_in_request": 0,
+      "historical_repeat_examples": []
+    },
+    "repeated": {
+      "label": "clean-openai-semver",
+      "wire_requests": 4,
+      "wire_bytes": 45020,
+      "byte_length_matches": 4,
+      "reads": 2,
+      "lines_returned": 216,
+      "lines_already_observed": 0,
+      "lines_already_visible_in_request": 0,
+      "historical_repeat_examples": []
+    }
+  },
+  "clean-openai-percent-encoding": {
+    "reference": {
+      "label": "clean-openai-percent-encoding",
+      "wire_requests": 5,
+      "wire_bytes": 65320,
+      "byte_length_matches": 5,
+      "reads": 2,
+      "lines_returned": 266,
+      "lines_already_observed": 1,
+      "lines_already_visible_in_request": 1,
+      "historical_repeat_examples": []
+    },
+    "source": {
+      "label": "clean-openai-percent-encoding",
+      "wire_requests": 5,
+      "wire_bytes": 65320,
+      "byte_length_matches": 5,
+      "reads": 2,
+      "lines_returned": 266,
+      "lines_already_observed": 1,
+      "lines_already_visible_in_request": 1,
+      "historical_repeat_examples": []
+    },
+    "repeated": {
+      "label": "clean-openai-percent-encoding",
+      "wire_requests": 5,
+      "wire_bytes": 65320,
+      "byte_length_matches": 5,
+      "reads": 2,
+      "lines_returned": 266,
+      "lines_already_observed": 1,
+      "lines_already_visible_in_request": 1,
+      "historical_repeat_examples": []
+    }
+  },
+  "clean-deepseek-semver": {
+    "reference": {
+      "label": "clean-deepseek-semver",
+      "wire_requests": 10,
+      "wire_bytes": 202329,
+      "byte_length_matches": 10,
+      "reads": 7,
+      "lines_returned": 947,
+      "lines_already_observed": 127,
+      "lines_already_visible_in_request": 10,
+      "fully_previously_observed_reads": 2,
+      "fully_visible_reads": 0,
+      "fully_repeated_reads_restoring_missing_lines": 2,
+      "historical_repeat_examples": [
+        {
+          "request_seq": 41,
+          "tool_result_seq": 45,
+          "path": "src/lib.rs",
+          "returned_lines": 41,
+          "previously_visible_lines": 4
+        },
+        {
+          "request_seq": 51,
+          "tool_result_seq": 57,
+          "path": "tests/test_version.rs",
+          "returned_lines": 80,
+          "previously_visible_lines": 0
+        }
+      ]
+    },
+    "source": {
+      "label": "clean-deepseek-semver",
+      "wire_requests": 10,
+      "wire_bytes": 205649,
+      "byte_length_matches": 8,
+      "reads": 7,
+      "lines_returned": 947,
+      "lines_already_observed": 127,
+      "lines_already_visible_in_request": 12,
+      "fully_previously_observed_reads": 2,
+      "fully_visible_reads": 0,
+      "fully_repeated_reads_restoring_missing_lines": 2,
+      "historical_repeat_examples": [
+        {
+          "request_seq": 41,
+          "tool_result_seq": 45,
+          "path": "src/lib.rs",
+          "returned_lines": 41,
+          "previously_visible_lines": 4
+        },
+        {
+          "request_seq": 51,
+          "tool_result_seq": 57,
+          "path": "tests/test_version.rs",
+          "returned_lines": 80,
+          "previously_visible_lines": 2
+        }
+      ]
+    },
+    "repeated": {
+      "label": "clean-deepseek-semver",
+      "wire_requests": 10,
+      "wire_bytes": 202329,
+      "byte_length_matches": 10,
+      "reads": 7,
+      "lines_returned": 947,
+      "lines_already_observed": 127,
+      "lines_already_visible_in_request": 10,
+      "fully_previously_observed_reads": 2,
+      "fully_visible_reads": 0,
+      "fully_repeated_reads_restoring_missing_lines": 2,
+      "historical_repeat_examples": [
+        {
+          "request_seq": 41,
+          "tool_result_seq": 45,
+          "path": "src/lib.rs",
+          "returned_lines": 41,
+          "previously_visible_lines": 4
+        },
+        {
+          "request_seq": 51,
+          "tool_result_seq": 57,
+          "path": "tests/test_version.rs",
+          "returned_lines": 80,
+          "previously_visible_lines": 0
+        }
+      ]
+    }
+  },
+  "clean-deepseek-percent-encoding": {
+    "reference": {
+      "label": "clean-deepseek-percent-encoding",
+      "wire_requests": 6,
+      "wire_bytes": 136759,
+      "byte_length_matches": 6,
+      "reads": 3,
+      "lines_returned": 493,
+      "lines_already_observed": 11,
+      "lines_already_visible_in_request": 11,
+      "historical_repeat_examples": []
+    },
+    "source": {
+      "label": "clean-deepseek-percent-encoding",
+      "wire_requests": 6,
+      "wire_bytes": 136759,
+      "byte_length_matches": 6,
+      "reads": 3,
+      "lines_returned": 493,
+      "lines_already_observed": 11,
+      "lines_already_visible_in_request": 11,
+      "historical_repeat_examples": []
+    },
+    "repeated": {
+      "label": "clean-deepseek-percent-encoding",
+      "wire_requests": 6,
+      "wire_bytes": 136759,
+      "byte_length_matches": 6,
+      "reads": 3,
+      "lines_returned": 493,
+      "lines_already_observed": 11,
+      "lines_already_visible_in_request": 11,
+      "historical_repeat_examples": []
+    }
+  }
+}

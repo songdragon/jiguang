@@ -1,0 +1,489 @@
+diff --git a/crates/jiguang-core/src/context.rs b/crates/jiguang-core/src/context.rs
+index aabc8b6..67daedc 100644
+--- a/crates/jiguang-core/src/context.rs
++++ b/crates/jiguang-core/src/context.rs
+@@ -1,4 +1,7 @@
+-use std::{borrow::Cow, collections::HashMap};
++use std::{
++    borrow::Cow,
++    collections::{HashMap, HashSet},
++};
+ 
+ use serde::{Serialize, Serializer};
+ use serde_json::json;
+@@ -39,6 +42,12 @@ const ARTIFACT_PREVIEW_NOTE: &str =
+ const FILE_PREVIEW_NOTE: &str = "\n[Earlier source preview shortened.]";
+ const RECENT_DISCOVERY_CALLS: usize = 6;
+ 
++#[derive(Clone, Copy, Default)]
++pub(crate) struct RequestProjection<'a> {
++    pub retained_source: Option<(&'a [ToolExchange], usize)>,
++    pub fold_repeated_failures: bool,
++}
++
+ #[derive(Serialize)]
+ pub struct Context<'a> {
+     pub task: &'a Task,
+@@ -161,12 +170,13 @@ impl Context<'_> {
+             && self.missing_criteria.is_empty()
+     }
+ 
+-    pub(crate) fn request(
+-        &self,
++    pub(crate) fn request<'a>(
++        &'a self,
+         scope: ReplayScope<'_>,
+         max_output_tokens: u64,
+         preserves_request_prefix: bool,
+-    ) -> ModelRequest<'_> {
++        projection: RequestProjection<'a>,
++    ) -> ModelRequest<'a> {
+         let mut items = vec![PromptItem::Instructions(
+             if self.profile.uses_version_id() {
+                 FILE_VERSION_INSTRUCTIONS
+@@ -186,8 +196,15 @@ impl Context<'_> {
+             .chunk_by(same_batch)
+             .next_back()
+             .unwrap_or_default();
++        let source_archive = projection.retained_source;
+         let inline_limit = if self.profile.uses_source_view() {
+-            source_view::inline_limit(latest)
++            source_view::inline_limit(latest).map(|limit| {
++                if source_archive.is_some() {
++                    limit.min(2048)
++                } else {
++                    limit
++                }
++            })
+         } else {
+             None
+         };
+@@ -196,6 +213,16 @@ impl Context<'_> {
+         let mut condensed_calls = 0;
+         let compact_replayed_discovery =
+             self.profile == ProfileId::DeepSeekFlashMessagesV7 && !preserves_request_prefix;
++        let duplicate_failures = if projection.fold_repeated_failures {
++            duplicate_verifier_failures(
++                self.history,
++                self.task,
++                self.workspace,
++                self.omitted_tool_exchanges,
++            )
++        } else {
++            HashSet::new()
++        };
+         for group in self.history.chunk_by(same_batch) {
+             newer_calls -= group.len();
+             let assistant_replay = group[0]
+@@ -217,7 +244,13 @@ impl Context<'_> {
+                 continue;
+             }
+             let limit = self.profile.replay_preview_limit(newer_calls);
+-            let present = |offset, exchange| {
++            let present = |offset, exchange: &'a ToolExchange| {
++                if duplicate_failures.contains(&(previous_calls + offset + 1)) {
++                    let mut condensed = exchange.result.clone();
++                    condensed.output = "This registered check failed with the same result as its newer receipt on the current snapshot. See the newer verification result.".into();
++                    condensed.artifacts.clear();
++                    return Cow::Owned(condensed);
++                }
+                 present_exchange_result(
+                     exchange,
+                     limit,
+@@ -254,13 +287,16 @@ impl Context<'_> {
+             }
+             previous_calls += group.len();
+         }
++        let (source_history, source_offset) =
++            source_archive.unwrap_or((self.history, self.omitted_tool_exchanges));
+         if self.profile.uses_source_view()
+             && let Some(source) = SourceView::from_history(
+-                self.history,
+-                self.omitted_tool_exchanges,
+-                self.history.len() - latest.len(),
++                source_history,
++                source_offset,
++                source_history.len() - latest.len(),
+                 inline_limit,
+                 self.profile,
++                source_archive.is_some(),
+             )
+         {
+             items.push(PromptItem::SourceView(source));
+@@ -331,6 +367,36 @@ impl Context<'_> {
+     }
+ }
+ 
++fn duplicate_verifier_failures(
++    history: &[ToolExchange],
++    task: &Task,
++    workspace: &Snapshot,
++    omitted: usize,
++) -> HashSet<usize> {
++    let mut newer = HashMap::new();
++    let mut duplicates = HashSet::new();
++    for (index, exchange) in history.iter().enumerate().rev() {
++        let ToolCall::Verify { criterion_id } = &exchange.intent.call else {
++            continue;
++        };
++        let previous: Option<&ToolExchange> = newer.insert(criterion_id, exchange);
++        let Some((check, previous)) = task.criterion(criterion_id).zip(previous) else {
++            continue;
++        };
++        let Some(proof) = exchange.failed_verification(check, task.revision) else {
++            continue;
++        };
++        if proof.before == *workspace
++            && previous.failed_verification(check, task.revision) == Some(proof)
++            && exchange.result.output == previous.result.output
++            && exchange.result.artifacts == previous.result.artifacts
++        {
++            duplicates.insert(omitted + index + 1);
++        }
++    }
++    duplicates
++}
++
+ pub(crate) fn successful_discovery(exchange: &ToolExchange) -> bool {
+     exchange.result.status == ToolStatus::Ok
+         && exchange.intent.effect == Effect::ReadOnly
+@@ -766,7 +832,7 @@ mod tests {
+             assistant_replays: &HashMap::from([("signed".into(), ReplayRef("private-ref".into()))]),
+             recovery_start: Some(4),
+         };
+-        let request = context.request(scope, 32, prefix_bound);
++        let request = context.request(scope, 32, prefix_bound, RequestProjection::default());
+         let pairs: Vec<_> = request
+             .items
+             .iter()
+@@ -793,6 +859,32 @@ mod tests {
+         assert!(encoded.contains("\"version_id\":1"));
+         assert!(encoded.contains("8 successful discovery calls"));
+         assert!(encoded.contains("12 tool calls and 45000 tokens remain"));
++
++        let shortened = Context {
++            history: &history[8..],
++            omitted_tool_exchanges: 8,
++            recovery_start: None,
++            ..context
++        };
++        let plain = shortened.request(scope, 32, prefix_bound, RequestProjection::default());
++        assert!(
++            !serde_json::to_string(&plain)
++                .unwrap()
++                .contains("retained source")
++        );
++        let protected = shortened.request(
++            scope,
++            32,
++            prefix_bound,
++            RequestProjection {
++                retained_source: Some((&history, 0)),
++                ..RequestProjection::default()
++            },
++        );
++        let encoded = serde_json::to_string(&protected).unwrap();
++        assert!(encoded.contains("retained source"));
++        assert!(encoded.contains("\"version_id\":1"));
++        assert!(!encoded.contains("call_0"));
+     }
+ 
+     #[test]
+@@ -845,6 +937,89 @@ mod tests {
+         assert!(exchange.result.file_read_sha256.is_some());
+     }
+ 
++    #[test]
++    fn folds_only_equivalent_verifier_failures_on_the_current_snapshot() {
++        let check = crate::task::AcceptanceCriterion {
++            id: "behavior".into(),
++            requirement: "check behavior".into(),
++            argv: vec!["cargo".into(), "test".into()],
++        };
++        let task = Task {
++            id: "test".into(),
++            revision: 2,
++            goal: "fix behavior".into(),
++            constraints: vec![],
++            acceptance_criteria: vec![check.clone()],
++            allowed_commands: vec![],
++        };
++        let snapshot = Snapshot {
++            fingerprint: "fixture".into(),
++            head: None,
++        };
++        let fail = || {
++            let mut result = ToolResult::new(ToolStatus::Error, "failure at current source");
++            result.verification_evidence = Some(Box::new(crate::ports::VerificationEvidence {
++                task_revision: task.revision,
++                criterion_id: check.id.clone(),
++                argv: check.argv.clone(),
++                exit_code: Some(101),
++                before: snapshot.clone(),
++                after: Some(snapshot.clone()),
++                legacy: false,
++            }));
++            ToolExchange {
++                intent: ToolIntent {
++                    execution_id: "fixture".into(),
++                    batch_id: None,
++                    call: ToolCall::Verify {
++                        criterion_id: check.id.clone(),
++                    },
++                    effect: Effect::Command,
++                    replay: None,
++                },
++                result,
++            }
++        };
++        let mut changed = fail();
++        changed.result.output = "different diagnostic".into();
++        let mut stale = fail();
++        stale
++            .result
++            .verification_evidence
++            .as_mut()
++            .unwrap()
++            .task_revision = 1;
++        let mut side_effect = fail();
++        side_effect
++            .result
++            .verification_evidence
++            .as_mut()
++            .unwrap()
++            .after = None;
++        let mut passed = fail();
++        passed.result.status = ToolStatus::Ok;
++        passed
++            .result
++            .verification_evidence
++            .as_mut()
++            .unwrap()
++            .exit_code = Some(0);
++        let history = [
++            fail(),
++            changed,
++            stale,
++            side_effect,
++            fail(),
++            fail(),
++            passed,
++            fail(),
++        ];
++        assert_eq!(
++            duplicate_verifier_failures(&history, &task, &snapshot, 3),
++            HashSet::from([8]),
++        );
++    }
++
+     #[test]
+     fn compact_tool_result_keeps_the_artifact_and_original_evidence() {
+         let mut result = ToolResult::new(ToolStatus::Error, "ok é source");
+@@ -968,7 +1143,7 @@ mod tests {
+                 ..scope
+             },
+         ] {
+-            let request = context.request(changed, 16, false);
++            let request = context.request(changed, 16, false, RequestProjection::default());
+             assert!(matches!(
+                 request.items.as_slice(),
+                 [
+@@ -985,7 +1160,9 @@ mod tests {
+             }
+         }
+         assert!(context.shorten());
+-        let serialized = serde_json::to_value(context.request(scope, 16, false)).unwrap();
++        let serialized =
++            serde_json::to_value(context.request(scope, 16, false, RequestProjection::default()))
++                .unwrap();
+         let items = serialized["items"].as_array().unwrap();
+         assert_eq!(items.len(), 5);
+         assert_eq!(items[1]["value"]["omitted_tool_exchanges"], 1);
+@@ -993,7 +1170,9 @@ mod tests {
+         assert_eq!(items[3]["value"]["call_id"], "provider-id");
+         assert!(context.shorten());
+         assert!(!context.shorten());
+-        let serialized = serde_json::to_string(&context.request(scope, 16, false)).unwrap();
++        let serialized =
++            serde_json::to_string(&context.request(scope, 16, false, RequestProjection::default()))
++                .unwrap();
+         for mandatory in [
+             INSTRUCTIONS,
+             "Preserve this goal",
+@@ -1013,10 +1192,22 @@ mod tests {
+             omitted_tool_exchanges: 0,
+             ..context
+         };
+-        assert_eq!(grouped.request(scope, 16, false).items.len(), 7);
++        assert_eq!(
++            grouped
++                .request(scope, 16, false, RequestProjection::default())
++                .items
++                .len(),
++            7
++        );
+         assert!(grouped.shorten());
+         assert_eq!(grouped.omitted_tool_exchanges, 2);
+-        assert_eq!(grouped.request(scope, 16, false).items.len(), 3);
++        assert_eq!(
++            grouped
++                .request(scope, 16, false, RequestProjection::default())
++                .items
++                .len(),
++            3
++        );
+ 
+         grouped.profile = ProfileId::DeepSeekV4ProV1;
+         grouped.history = &group;
+@@ -1029,6 +1220,7 @@ mod tests {
+             },
+             16,
+             false,
++            RequestProjection::default(),
+         );
+         assert!(matches!(
+             switched.items.as_slice(),
+diff --git a/crates/jiguang-core/src/context/source_view.rs b/crates/jiguang-core/src/context/source_view.rs
+index 75e15c3..0322e0e 100644
+--- a/crates/jiguang-core/src/context/source_view.rs
++++ b/crates/jiguang-core/src/context/source_view.rs
+@@ -40,8 +40,11 @@ impl<'a> SourceView<'a> {
+         inline_start: usize,
+         inline_limit: Option<usize>,
+         profile: ProfileId,
++        compact: bool,
+     ) -> Option<Self> {
+-        let (file_bytes, total_bytes) = if profile == ProfileId::DeepSeekFlashMessagesV7 {
++        let (file_bytes, total_bytes) = if compact {
++            (4 * 1024, 6 * 1024)
++        } else if profile == ProfileId::DeepSeekFlashMessagesV7 {
+             (20 * 1024, 40 * 1024)
+         } else {
+             (7 * 1024, 14 * 1024)
+@@ -232,7 +235,7 @@ mod tests {
+             read("src/b.rs", "b", "1 | current read\n"),
+         ];
+         let source = |profile| {
+-            SourceView::from_history(&history, 0, 2, Some(100), profile)
++            SourceView::from_history(&history, 0, 2, Some(100), profile, false)
+                 .unwrap()
+                 .source_view
+                 .into_iter()
+@@ -259,9 +262,15 @@ mod tests {
+                 "2 | second\n3 | third\n4 | cut\n[preview truncated]",
+             ),
+         ];
+-        let view =
+-            SourceView::from_history(&history, 8, history.len(), None, ProfileId::BaselineV1)
+-                .unwrap();
++        let view = SourceView::from_history(
++            &history,
++            8,
++            history.len(),
++            None,
++            ProfileId::BaselineV1,
++            false,
++        )
++        .unwrap();
+         assert_eq!(view.source_view.len(), 2);
+         assert_eq!(view.source_view[0].version_id, 12);
+         assert_eq!(
+@@ -271,7 +280,8 @@ mod tests {
+         assert_eq!(view.source_view[1].version_id, 11);
+         assert_eq!(view.source_view[1].source, "1 | latest\n");
+         let inline =
+-            SourceView::from_history(&history, 8, 3, Some(100), ProfileId::BaselineV1).unwrap();
++            SourceView::from_history(&history, 8, 3, Some(100), ProfileId::BaselineV1, false)
++                .unwrap();
+         assert_eq!(inline.source_view[0].source, "1 | first\n");
+     }
+ 
+@@ -303,12 +313,19 @@ mod tests {
+             read("src/b.rs", "c", "1 | latest\n"),
+         ];
+         let edited =
+-            SourceView::from_history(&history[..2], 0, 2, None, ProfileId::BaselineV1).unwrap();
++            SourceView::from_history(&history[..2], 0, 2, None, ProfileId::BaselineV1, false)
++                .unwrap();
+         assert_eq!(edited.source_view[0].version_id, 2);
+         assert!(edited.source_view[0].source.is_empty());
+-        let current =
+-            SourceView::from_history(&history, 0, history.len(), None, ProfileId::BaselineV1)
+-                .unwrap();
++        let current = SourceView::from_history(
++            &history,
++            0,
++            history.len(),
++            None,
++            ProfileId::BaselineV1,
++            false,
++        )
++        .unwrap();
+         assert_eq!(current.source_view.len(), 1);
+         assert_eq!(current.source_view[0].path, "src/b.rs");
+     }
+diff --git a/crates/jiguang-core/src/run/request.rs b/crates/jiguang-core/src/run/request.rs
+index 77667de..d55c4e1 100644
+--- a/crates/jiguang-core/src/run/request.rs
++++ b/crates/jiguang-core/src/run/request.rs
+@@ -1,7 +1,7 @@
+ use crate::{
+     context::{
+         Context, HistoricalBaselineFailure, ObservedCheck, PreEditFailure, PromptItem,
+-        RepeatedFailure,
++        RepeatedFailure, RequestProjection,
+     },
+     event::Ledger,
+     model::{ModelAdapter, ModelErrorKind, ReplayScope, TokenReservation},
+@@ -255,9 +255,33 @@ pub(super) fn prepare_request(
+     let mut output_tokens = preferred_output;
+     let mut mode = repair.map_or(RequestMode::Full, RequestMode::Repair);
+     let preserves_request_prefix = model.preserves_request_prefix();
++    let experiment = std::env::var("JIGUANG_JG0067_EXPERIMENT").ok();
++    let prewrite = !preserves_request_prefix
++        && matches!(
++            context.profile,
++            ProfileId::OpenAiResponsesV2 | ProfileId::DeepSeekFlashMessagesV7
++        )
++        && context.recovery_start.is_none()
++        && context.workspace == context.baseline
++        && !context
++            .history
++            .iter()
++            .any(ToolExchange::may_change_workspace);
++    let mut source = (prewrite && experiment.as_deref() == Some("source"))
++        .then_some((context.history, context.omitted_tool_exchanges));
++    let fold_repeated_failures = prewrite && experiment.as_deref() == Some("repeated");
+     loop {
++        let retained_source = source.filter(|(_, offset)| context.omitted_tool_exchanges > *offset);
+         let input = match mode {
+-            RequestMode::Full => context.request(scope, output_tokens, preserves_request_prefix),
++            RequestMode::Full => context.request(
++                scope,
++                output_tokens,
++                preserves_request_prefix,
++                RequestProjection {
++                    retained_source,
++                    fold_repeated_failures,
++                },
++            ),
+             RequestMode::Repair(repair) => repair.request(context, output_tokens),
+             RequestMode::Completion => context.completion_request(output_tokens),
+             RequestMode::VerifiedCloseout => context.minimal_completion_request(output_tokens),
+@@ -317,9 +341,13 @@ pub(super) fn prepare_request(
+                 minimum_output,
+             }
+         };
+-        mode = mode
+-            .reduce(context, preserves_prefix)
+-            .ok_or_else(|| limit.outcome(context, remaining_tokens))?;
++        if let Some(smaller) = mode.reduce(context, preserves_prefix) {
++            mode = smaller;
++        } else if retained_source.is_some() && matches!(mode, RequestMode::Full) {
++            source = None;
++        } else {
++            return Err(limit.outcome(context, remaining_tokens));
++        }
+         output_tokens = preferred_output;
+     }
+ }

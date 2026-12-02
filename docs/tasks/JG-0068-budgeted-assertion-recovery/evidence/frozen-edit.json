@@ -1,0 +1,15 @@
+{
+  "path": "src/lib.rs",
+  "before": "641903d385581e76f31ef8c991d83c2a5d7fbbc2879d93909c539037e4e1e3e2",
+  "after": "98d7466f810f33d1cd18f9f874f78ea769b1192eff4c2ebff5144bd121f59d59",
+  "edits": [
+    {
+      "old": "impl<'a> PercentDecode<'a> {\n    /// If the percent-decoding is different from the input, return it as a new bytes vector.",
+      "new": "impl<'a> PercentDecode<'a> {\n    /// Return the number of bytes that percent-decoding the remaining input\n    /// will yield.\n    ///\n    /// This does not modify the iterator or allocate memory.\n    ///\n    /// # Examples\n    ///\n    /// ```\n    /// use percent_encoding::percent_decode;\n    ///\n    /// let mut iter = percent_decode(b\"foo%20bar\");\n    /// assert_eq!(iter.remaining_decoded_len(), 7);\n    ///\n    /// assert_eq!(iter.next(), Some(b'f'));\n    /// assert_eq!(iter.remaining_decoded_len(), 6);\n    /// ```\n    pub fn remaining_decoded_len(&self) -> usize {\n        let mut bytes = self.bytes.clone();\n        let mut len = 0;\n        while let Some(&byte) = bytes.next() {\n            len += 1;\n            if byte == b'%' {\n                // A valid escape consumes two more input bytes but yields no\n                // additional decoded bytes. An invalid or incomplete escape\n                // leaves the input untouched, so those bytes are counted by\n                // subsequent iterations, just as `next()` would yield them.\n                let _ = after_percent_sign(&mut bytes);\n            }\n        }\n        len\n    }\n\n    /// If the percent-decoding is different from the input, return it as a new bytes vector."
+    },
+    {
+      "old": "    #[test]\n    fn percent_decode_utf8_lossy_invalid_utf8() {\n        assert_eq!(\n            super::percent_decode(b\"%00%9F%92%96\").decode_utf8_lossy(),\n            \"\\u{0}\ufffd\ufffd\ufffd\"\n        );\n    }\n}",
+      "new": "    #[test]\n    fn percent_decode_utf8_lossy_invalid_utf8() {\n        assert_eq!(\n            super::percent_decode(b\"%00%9F%92%96\").decode_utf8_lossy(),\n            \"\\u{0}\ufffd\ufffd\ufffd\"\n        );\n    }\n\n    #[test]\n    fn percent_decode_remaining_decoded_len() {\n        let mut decoded = super::percent_decode(b\"foo%20bar%2\");\n        assert_eq!(decoded.remaining_decoded_len(), 9);\n        assert_eq!(decoded.next(), Some(b'f'));\n        assert_eq!(decoded.remaining_decoded_len(), 8);\n        assert_eq!(decoded.collect::<Vec<u8>>(), b\"foo bar%2\");\n\n        let decoded = super::percent_decode(b\"\");\n        assert_eq!(decoded.remaining_decoded_len(), 0);\n    }\n}"
+    }
+  ]
+}
