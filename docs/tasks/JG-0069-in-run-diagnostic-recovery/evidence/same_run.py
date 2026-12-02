@@ -69,7 +69,11 @@ def relay(provider, actions, remaining, before_official):
             turn = len(requests)
             data = self.rfile.read(int(self.headers["Content-Length"]))
             source = "fixture" if turn < len(actions) else "official"
-            row = {"source": source, "bytes": len(data)}
+            wire = json.loads(data)
+            row = {
+                "source": source, "bytes": len(data),
+                "output_ceiling": wire.get("max_tokens", wire.get("max_output_tokens")),
+            }
             requests.append(row)
             if source == "fixture":
                 body, code = fixture_reply(provider, actions, turn, charges[turn]), 200
@@ -88,6 +92,13 @@ def relay(provider, actions, remaining, before_official):
                         body, code = reply.read(), reply.status
                 except HTTPError as error:
                     body, code = error.read(), error.code
+                    try:
+                        details = json.loads(body).get("error", {})
+                        message = details.get("message", "").lower()
+                        row["error_kind"] = details.get("type") or details.get("code")
+                        row["output_limit_in_error"] = "max_tokens" in message or "max_output_tokens" in message
+                    except (AttributeError, ValueError):
+                        pass
             row["status"] = code
             self.send_response(code)
             self.send_header("Content-Type", "text/event-stream" if code == 200 else "application/json")

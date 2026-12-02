@@ -20,7 +20,7 @@ GOAL = (
 REGRESSION = ["cargo", "test", "--offline", "--locked", "-p", "jiguang-cli", "--test", "check_status"]
 
 
-def transfer(case, reference, binary, provider, remaining):
+def transfer(case, reference, binary, provider, remaining, early_route=False):
     grade.prepare(case, preflight=False)
     repo = case / "workspace"
     _, patch = grade.migration.paths_and_patch(reference)
@@ -43,6 +43,8 @@ def transfer(case, reference, binary, provider, remaining):
     env = live_pair.models.common.local_env()
     env["JIGUANG_REPLAY_TOKEN"] = "frozen-prefix-only"
     env["NO_PROXY"] = "127.0.0.1"
+    if early_route:
+        env["JIGUANG_EVAL_PREFER_REPAIR"] = "1"
     base = [binary, "--workspace", repo, "--data-dir", case / "state"]
     with relay(provider, actions, remaining, lambda: None) as (port, requests):
         env["JIGUANG_EVAL_RELAY_PORT"] = str(port)
@@ -79,6 +81,9 @@ def transfer(case, reference, binary, provider, remaining):
     record = {
         "provider": provider, "model": final["run"]["model"]["model"], "same_run": True,
         "requests": requests, "official_tokens": report["known_tokens"] - (65000 - remaining),
+        "early_route": early_route,
+        "route_triggered": "Evaluation: prefer scoped repair" in (case / "run.log").read_text(),
+        "runner_sha256": live_pair.models.common.sha(binary),
         "remaining": remaining, "input_bytes": [event["input_bytes"] for event in attempts],
         "host_reads": reads, "actual_writes": writes, "checks": observed,
         "outcome": final["outcome"], "matched_criteria": matched,
@@ -97,9 +102,10 @@ def main():
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--provider", choices=("openai", "deepseek"), required=True)
     parser.add_argument("--remaining", type=int, default=5200)
+    parser.add_argument("--early-route", action="store_true")
     args = parser.parse_args()
     transfer(args.out.resolve(), args.reference.resolve(), args.binary.resolve(),
-             args.provider, args.remaining)
+             args.provider, args.remaining, args.early_route)
 
 
 if __name__ == "__main__":

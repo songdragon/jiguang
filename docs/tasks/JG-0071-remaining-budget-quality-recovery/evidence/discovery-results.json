@@ -1,0 +1,161 @@
+{
+  "cases": [
+    {
+      "case": "full-deepseek-control-1",
+      "six": {
+        "label": "full-deepseek-control-1",
+        "wire_requests": 9,
+        "wire_bytes": 357837,
+        "byte_length_matches": 9,
+        "reads": 6,
+        "lines_returned": 1015,
+        "lines_already_observed": 1,
+        "lines_already_visible_in_request": 1,
+        "historical_repeat_examples": [],
+        "first_edit": {
+          "tool": "edit_file",
+          "fragments": 1,
+          "fragments_visible": 1
+        }
+      },
+      "two": {
+        "label": "full-deepseek-control-1",
+        "wire_requests": 9,
+        "wire_bytes": 342839,
+        "byte_length_matches": 3,
+        "reads": 6,
+        "lines_returned": 1015,
+        "lines_already_observed": 1,
+        "lines_already_visible_in_request": 1,
+        "historical_repeat_examples": [],
+        "first_edit": {
+          "tool": "edit_file",
+          "fragments": 1,
+          "fragments_visible": 1
+        }
+      },
+      "saved_wire_bytes": 14998,
+      "one_extra_request_at_last_observed_size": 65913
+    },
+    {
+      "case": "full-deepseek-scoped-1",
+      "six": {
+        "label": "full-deepseek-scoped-1",
+        "wire_requests": 11,
+        "wire_bytes": 441418,
+        "byte_length_matches": 11,
+        "reads": 8,
+        "lines_returned": 964,
+        "lines_already_observed": 4,
+        "lines_already_visible_in_request": 4,
+        "historical_repeat_examples": [],
+        "first_edit": {
+          "tool": "edit_file",
+          "fragments": 3,
+          "fragments_visible": 3
+        }
+      },
+      "two": {
+        "label": "full-deepseek-scoped-1",
+        "wire_requests": 11,
+        "wire_bytes": 411181,
+        "byte_length_matches": 5,
+        "reads": 8,
+        "lines_returned": 964,
+        "lines_already_observed": 4,
+        "lines_already_visible_in_request": 4,
+        "historical_repeat_examples": [],
+        "first_edit": {
+          "tool": "edit_file",
+          "fragments": 3,
+          "fragments_visible": 3
+        }
+      },
+      "saved_wire_bytes": 30237,
+      "one_extra_request_at_last_observed_size": 63778
+    },
+    {
+      "case": "full-openai-scoped-1",
+      "six": {
+        "label": "full-openai-scoped-1",
+        "wire_requests": 4,
+        "wire_bytes": 101720,
+        "byte_length_matches": 4,
+        "reads": 6,
+        "lines_returned": 614,
+        "lines_already_observed": 0,
+        "lines_already_visible_in_request": 0,
+        "historical_repeat_examples": [],
+        "first_edit": {
+          "tool": "edit_file",
+          "fragments": 2,
+          "fragments_visible": 2
+        }
+      },
+      "two": {
+        "label": "full-openai-scoped-1",
+        "wire_requests": 4,
+        "wire_bytes": 99735,
+        "byte_length_matches": 3,
+        "reads": 6,
+        "lines_returned": 614,
+        "lines_already_observed": 0,
+        "lines_already_visible_in_request": 0,
+        "historical_repeat_examples": [],
+        "first_edit": {
+          "tool": "edit_file",
+          "fragments": 2,
+          "fragments_visible": 2
+        }
+      },
+      "saved_wire_bytes": 1985,
+      "one_extra_request_at_last_observed_size": 45829
+    },
+    {
+      "case": "deepseek-early-3",
+      "six": {
+        "label": "deepseek-early-3",
+        "wire_requests": 11,
+        "wire_bytes": 401979,
+        "byte_length_matches": 11,
+        "reads": 7,
+        "lines_returned": 876,
+        "lines_already_observed": 1,
+        "lines_already_visible_in_request": 1,
+        "historical_repeat_examples": [],
+        "first_edit": {
+          "tool": "edit_file",
+          "fragments": 2,
+          "fragments_visible": 2
+        }
+      },
+      "two": {
+        "label": "deepseek-early-3",
+        "wire_requests": 11,
+        "wire_bytes": 381485,
+        "byte_length_matches": 3,
+        "reads": 7,
+        "lines_returned": 876,
+        "lines_already_observed": 1,
+        "lines_already_visible_in_request": 1,
+        "historical_repeat_examples": [],
+        "first_edit": {
+          "tool": "edit_file",
+          "fragments": 2,
+          "fragments_visible": 2
+        }
+      },
+      "saved_wire_bytes": 20494,
+      "one_extra_request_at_last_observed_size": 61239
+    }
+  ],
+  "historical_required_reread": {
+    "request_seq": 102,
+    "tool_result_seq": 110,
+    "path": "tests/test_version.rs",
+    "returned_lines": 60,
+    "previously_visible_lines": 0,
+    "wire_bytes": 11402,
+    "case": "JG-0067/pilot-deepseek-semver-16000"
+  }
+}

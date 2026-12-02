@@ -1,0 +1,270 @@
+diff --git a/crates/jiguang-core/src/context.rs b/crates/jiguang-core/src/context.rs
+index 0c40ba6..54944e1 100644
+--- a/crates/jiguang-core/src/context.rs
++++ b/crates/jiguang-core/src/context.rs
+@@ -196,6 +196,11 @@ impl Context<'_> {
+         let mut condensed_calls = 0;
+         let compact_replayed_discovery =
+             self.profile == ProfileId::DeepSeekFlashMessagesV7 && !preserves_request_prefix;
++        let discovery_window = if std::env::var_os("JIGUANG_EVAL_DISCOVERY_TWO").is_some() {
++            2
++        } else {
++            RECENT_DISCOVERY_CALLS
++        };
+         for group in self.history.chunk_by(same_batch) {
+             newer_calls -= group.len();
+             let assistant_replay = group[0]
+@@ -207,7 +212,7 @@ impl Context<'_> {
+                 .recovery_start
+                 .is_some_and(|start| self.history.len() - newer_calls > start);
+             if self.profile.compacts_discovery()
+-                && newer_calls >= RECENT_DISCOVERY_CALLS
++                && newer_calls >= discovery_window
+                 && (assistant_replay.is_none() || compact_replayed_discovery)
+                 && !recovery_group
+                 && group.iter().all(successful_discovery)
+diff --git a/crates/jiguang-core/src/run.rs b/crates/jiguang-core/src/run.rs
+index 373ff7a..4090612 100644
+--- a/crates/jiguang-core/src/run.rs
++++ b/crates/jiguang-core/src/run.rs
+@@ -19,11 +19,14 @@ use crate::{
+     profile::ProfileId,
+ };
+ 
++mod diagnostic_prewrite;
+ mod diagnostic_repair;
+ mod failure;
+ mod file_version;
+ mod request;
+ 
++pub use diagnostic_prewrite::reconstruct_prewrite_requests;
++
+ use diagnostic_repair::{Recovery, RecoveryEntry};
+ use failure::{FailureAction, decide_model_failure, retry_delay};
+ use file_version::bind_file_version;
+diff --git a/crates/jiguang-core/src/run/diagnostic_prewrite.rs b/crates/jiguang-core/src/run/diagnostic_prewrite.rs
+new file mode 100644
+index 0000000..bcbf2f4
+--- /dev/null
++++ b/crates/jiguang-core/src/run/diagnostic_prewrite.rs
+@@ -0,0 +1,146 @@
++use super::*;
++
++/// Reconstructs a single-run, unchanged-workspace trace before its first attempted write.
++pub fn reconstruct_prewrite_requests(
++    events: Vec<Envelope>,
++    model: &impl ModelAdapter,
++    project_instructions: Option<&str>,
++) -> Result<Vec<(u64, usize, Vec<u8>)>, String> {
++    let mut events = events.into_iter();
++    let first = events.next().ok_or("missing creation event")?;
++    let mut ledger = Ledger::replay(vec![first])?;
++    let mut requests = Vec::new();
++    let mut feedback = String::new();
++    for event in events {
++        match &event.event {
++            Event::ModelStarted {
++                input_bytes,
++                completion_only,
++                token_reservation,
++                ..
++            } => {
++                let run = ledger.run.as_ref().ok_or("missing run")?;
++                let rebuilt = reconstruct(&ledger, run, model, &feedback, project_instructions)
++                    .map_err(|message| format!("request {}: {message}", event.seq))?;
++                if std::env::var_os("JIGUANG_DIAGNOSTIC_ALLOW_CHANGED_LENGTH").is_none()
++                    && (rebuilt.completion_only != *completion_only
++                        || serde_json::to_value(rebuilt.token_reservation).ok()
++                            != serde_json::to_value(token_reservation).ok())
++                {
++                    return Err(format!(
++                        "request {}: preparation does not match ledger",
++                        event.seq
++                    ));
++                }
++                requests.push((event.seq, *input_bytes, rebuilt.bytes));
++            }
++            Event::ToolStarted { intent } if matches!(intent.effect, Effect::Files(_)) => break,
++            Event::ToolStarted { intent }
++                if matches!(intent.call, crate::ports::ToolCall::RunCommand { .. }) =>
++            {
++                return Err("trace contains a command with unverified workspace effects".into());
++            }
++            Event::ModelFinished { error: Some(_), .. } => {
++                return Err("trace contains model errors".into());
++            }
++            Event::CompletionEvaluated {
++                missing,
++                missing_checks,
++                ..
++            } if !missing.is_empty() => {
++                let explanation = missing_checks
++                    .iter()
++                    .map(|check| format!("{} ({})", check.criterion_id, check.reason))
++                    .collect::<Vec<_>>()
++                    .join(", ");
++                feedback = format!(
++                    "Completion rejected. Run verify for missing or stale checks: {explanation}."
++                );
++            }
++            Event::ToolBatchAccepted { .. } => feedback.clear(),
++            Event::ToolFinished { result, .. } => {
++                if let Some(evidence) = result.verification_evidence.as_deref() {
++                    let baseline = &ledger.run.as_ref().ok_or("missing run")?.baseline;
++                    if &evidence.before != baseline || evidence.after.as_ref() != Some(baseline) {
++                        return Err("verifier changed workspace before first write".into());
++                    }
++                }
++            }
++            _ => {}
++        }
++        ledger.apply(event)?;
++    }
++    Ok(requests)
++}
++
++fn reconstruct(
++    ledger: &Ledger,
++    run: &Run,
++    model: &impl ModelAdapter,
++    feedback: &str,
++    project_instructions: Option<&str>,
++) -> Result<PreparedRequest, String> {
++    let workspace = run.baseline.clone();
++    let remaining_tokens = run.budget.tokens.saturating_sub(ledger.accounted_tokens());
++    let model_tools = run
++        .profile
++        .tools(!ledger.task.allowed_commands.is_empty() || !run.granted_commands.is_empty());
++    let scope = ReplayScope {
++        binding: &run.model,
++        version: model.replay_version(),
++        profile: run.profile,
++        client: model.client_id(),
++    };
++    let progress = ToolProgress {
++        history_start: 0,
++        repeats: 0,
++    };
++    let input_bytes = run.budget.input_bytes;
++    let missing = completion::missing(&ledger.task, &ledger.history, &workspace);
++    let changed_paths = request::changed_paths(ledger);
++    let observed_checks = request::observed_checks(ledger, run, &workspace);
++    let historical_baseline_failures = request::historical_baseline_failures(ledger, run);
++    let (user_input, trailing_user_input) = run.profile.place_user_input(&run.user_input);
++    let mut context = Context {
++        task: &ledger.task,
++        project_instructions,
++        baseline: &run.baseline,
++        workspace: &workspace,
++        changed_paths: &changed_paths,
++        missing_criteria: &missing,
++        observed_checks: &observed_checks,
++        historical_baseline_failures: &historical_baseline_failures,
++        remaining_tool_calls: run.budget.tools.saturating_sub(ledger.run_tools),
++        remaining_tokens,
++        discovery_streak: if run.profile.compacts_discovery() {
++            ledger.history[progress.history_start..]
++                .iter()
++                .rev()
++                .take_while(|exchange| exchange.intent.effect == Effect::ReadOnly)
++                .filter(|exchange| successful_discovery(exchange))
++                .count()
++        } else {
++            0
++        },
++        user_input,
++        trailing_user_input,
++        profile: run.profile,
++        tools: &model_tools,
++        granted_commands: &run.granted_commands,
++        feedback,
++        omitted_tool_exchanges: 0,
++        history: &ledger.history,
++        assistant_replays: &ledger.assistant_replays,
++        recovery_start: ledger.recovery_start,
++    };
++    request::prepare_request(
++        &mut context,
++        None,
++        scope,
++        model,
++        input_bytes,
++        remaining_tokens,
++        run.budget.output_tokens,
++    )
++    .map_err(|(_, message)| message)
++}
+diff --git a/crates/jiguang-platform/examples/trace_request_visibility.rs b/crates/jiguang-platform/examples/trace_request_visibility.rs
+new file mode 100644
+index 0000000..ea7d2f9
+--- /dev/null
++++ b/crates/jiguang-platform/examples/trace_request_visibility.rs
+@@ -0,0 +1,68 @@
++use std::{env, fs, path::Path};
++
++use jiguang_core::{
++    event::{Envelope, Event},
++    model::ModelBinding,
++    run::reconstruct_prewrite_requests,
++};
++use jiguang_platform::{
++    providers::{messages::Messages, responses::Responses},
++    storage::replay::PrivateReplayStore,
++};
++
++fn main() -> Result<(), String> {
++    let args: Vec<_> = env::args_os().collect();
++    let [_, events_path, replay_path, request_dir, instructions_path] = args.as_slice() else {
++        return Err(
++            "usage: trace_request_visibility EVENTS REPLAY_DIR OUTPUT_DIR AGENTS_FILE".into(),
++        );
++    };
++    let instructions = fs::read_to_string(instructions_path).map_err(|error| error.to_string())?;
++    let events = fs::read_to_string(events_path).map_err(|error| error.to_string())?;
++    let events: Vec<Envelope> = events
++        .lines()
++        .map(serde_json::from_str)
++        .collect::<Result<_, _>>()
++        .map_err(|error| error.to_string())?;
++    let binding = events
++        .iter()
++        .find_map(|event| match &event.event {
++            Event::RunStarted { run } => Some(run.model.clone()),
++            _ => None,
++        })
++        .ok_or("missing recorded model")?;
++    let requests = match binding {
++        ModelBinding::Responses {
++            endpoint, model, ..
++        } => reconstruct_prewrite_requests(
++            events,
++            &Responses::new(&endpoint, &model, None)?,
++            Some(&instructions),
++        )?,
++        ModelBinding::Messages {
++            vendor,
++            endpoint,
++            model,
++            thinking,
++            ..
++        } => {
++            let replay = PrivateReplayStore::open(replay_path.into())?;
++            let adapter = Messages::new(vendor, &endpoint, &model, None, thinking, Some(replay))?;
++            reconstruct_prewrite_requests(events, &adapter, Some(&instructions))?
++        }
++        _ => return Err("unsupported recorded model".into()),
++    };
++    for (seq, expected, body) in requests {
++        if env::var_os("JIGUANG_DIAGNOSTIC_ALLOW_CHANGED_LENGTH").is_none()
++            && body.len() != expected
++        {
++            return Err(format!(
++                "request {seq}: expected {expected}, rebuilt {}",
++                body.len()
++            ));
++        }
++        fs::write(Path::new(request_dir).join(format!("{seq}.json")), body)
++            .map_err(|error| error.to_string())?;
++    }
++    Ok(())
++}

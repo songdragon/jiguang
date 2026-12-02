@@ -129,17 +129,26 @@ def prewrite_usage(events, first_write):
     }
 
 
-def run(case, runner, provider, arm):
+def run(case, runner, provider, arm, quality_arm=None):
     grade.prepare(case, preflight=False)
     repo = case / "workspace"
     base = [runner, "--workspace", repo, "--data-dir", case / "state"]
     bindings = models.provider_args(provider)
-    args = [*base, "run", grade.GOAL.read_text(), *bindings, *BUDGET]
-    for check in grade.registered(case):
+    goal = grade.GOAL.read_text()
+    checks = grade.registered(case)
+    if quality_arm:
+        goal += "\nRun the registered standalone format check before the final quality check.\n"
+        checks.insert(2, {"id": "format", "requirement": "Run Rustfmt in check mode.",
+                          "argv": ["cargo", "fmt", "--all", "--", "--check"]})
+    args = [*base, "run", goal, *bindings, *BUDGET]
+    for check in checks:
         args.extend(["--accept", json.dumps(check)])
     env = models.model_env(provider)
     if arm == "early":
         env[FLAG] = "1"
+    if quality_arm == "scoped":
+        env["JIGUANG_EVAL_PREFER_REPAIR"] = "1"
+        env["JIGUANG_EVAL_SCOPED_FORMAT"] = "1"
     started = time.monotonic()
     code = models.common.run_live(args, case / "run.log", repo, env)
     seconds = round(time.monotonic() - started, 2)
@@ -151,6 +160,15 @@ def run(case, runner, provider, arm):
     results = grade.run([sys.executable, "-I", grade.HERE / "grade.py", "judge", "--case", case],
                         repo, timeout=850)
     (case / "judge.log").write_text(results.stdout + results.stderr)
+    assert (results.returncode == 0) == json.loads((case / "grade.json").read_text())["pass"]
+    record_receipt(case, runner, provider, arm, quality_arm, code, seconds)
+
+
+def record_receipt(case, runner, provider, arm, quality_arm, code, seconds):
+    final = json.loads((case / "status.json").read_text())
+    events = [json.loads(line) for line in (case / "events.jsonl").read_text().splitlines()]
+    required = {item["id"] for item in final["task"]["acceptance_criteria"]}
+    goal = final["task"]["goal"]
     grade_ok = json.loads((case / "grade.json").read_text())
     writes, checks = activity(events)
     report, run = final["report"], final["run"]
@@ -161,19 +179,29 @@ def run(case, runner, provider, arm):
     proof = report["workspace_snapshot"]
     verified = [check["criterion_id"] for check in report["verified_checks"]
                 if check["evidence"]["before"] == check["evidence"]["after"] == proof]
-    mark = (case / "run.log").read_text().count(MARK)
+    activity_log = (case / "run.log").read_text()
+    mark = activity_log.count(MARK)
     assert mark <= 1 and (arm == "early" or mark == 0)
     receipt = {
         "arm": arm, "provider": provider, "model": run["model"]["model"], "profile": run["profile"],
         "pin": grade.PIN, "initial_tree": grade.TREE, "runner_sha256": models.common.sha(runner),
-        "goal_sha256": hashlib.sha256(grade.GOAL.read_bytes()).hexdigest(), "budget": run["budget"],
+        "goal_sha256": hashlib.sha256(goal.encode()).hexdigest(), "budget": run["budget"],
+        "quality_arm": quality_arm,
+        "early_routes": activity_log.count("Evaluation: prefer scoped repair"),
+        "service_billing_error": "HTTP 402 Payment Required" in activity_log,
+        "run_event_seconds": round((events[-1]["at_ms"] - events[0]["at_ms"]) / 1000, 3),
+        "focused_source_reads": [
+            call["call"]["path"] for event in events if event["kind"] == "tool_batch_accepted"
+            for call in event["calls"] if call["call"]["tool"] == "read_file"
+            and not call.get("replay")
+        ],
         "outcome": report["outcome"], "exit_code": code, "seconds": seconds,
         "known_tokens": report["known_tokens"], "tools": report["tools"], "model_requests": report["steps"],
         "runtime_early_check": mark == 1, "reproduced": reproduced, "writes": writes, "checks": checks,
         **prewrite_usage(events, first_write),
         "verified_final_snapshot": verified, "independent": grade_ok,
-        "delivered": results.returncode == 0 and code == 0 and reproduced
-        and report["outcome"] == "completed" and set(verified) == {"behavior", "compile", "quality"},
+        "delivered": grade_ok["pass"] and code == 0 and reproduced
+        and report["outcome"] == "completed" and set(verified) == required,
     }
     grade.write(case / "receipt.json", receipt)
     print(json.dumps({key: receipt[key] for key in (
@@ -188,13 +216,17 @@ def main():
     parser.add_argument("--runner", type=Path)
     parser.add_argument("--provider", choices=("openai", "deepseek"))
     parser.add_argument("--arm", choices=("control", "early"))
+    parser.add_argument("--quality-arm", choices=("control", "scoped"))
     args = parser.parse_args()
     if args.action == "build":
         build(args.out.resolve())
     elif not all((args.runner, args.provider, args.arm)):
         parser.error("run requires --runner, --provider and --arm")
+    elif args.quality_arm and args.arm != "control":
+        parser.error("Run the quality routing experiment with --arm control")
     else:
-        run(args.out.resolve(), args.runner.resolve(strict=True), args.provider, args.arm)
+        run(args.out.resolve(), args.runner.resolve(strict=True), args.provider, args.arm,
+            args.quality_arm)
 
 
 if __name__ == "__main__":
