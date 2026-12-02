@@ -57,6 +57,14 @@
 该 GPT 样本经过 4 次，已知输入 24,771 tokens。
 [历史样本与回执](../JG-0071-remaining-budget-quality-recovery/README.md#干净树的完整任务)
 
+## 当前阻塞
+
+2026-12-03 约 00:42（上海时间）重新调用 Computer Use 连接 ZCode，桌面仍返回
+Mac 锁屏，原会话未能读取。相同的 DeepSeek Flash 官方绑定做一次轻量探测，
+首个请求再次返回 `402 billing_error`，没有执行工具。两款桌面和两款吉光模型
+的八份首次同题工作区保持干净，题面与评分器已经验证。桌面恢复后从原会话读取续接。
+四方对比仍需要 DeepSeek 官方 API 可用。
+
 ## 用法
 
 [prepare](evidence/grade.py) 的参数为 `prepare --task events|search --case CASE`。

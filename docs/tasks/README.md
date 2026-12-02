@@ -78,7 +78,7 @@
 | [JG-0070](JG-0070-cross-crate-early-build/README.md) | 提前验证跨 crate 全目标构建 | P0 | 已完成 | JG-0069、JG-0061 |
 | [JG-0071](JG-0071-remaining-budget-quality-recovery/README.md) | 验证预算紧张时的定向质量修复 | P0 | 进行中 | JG-0069、JG-0070 |
 | [JG-0072](JG-0072-final-verification/README.md) | 在原 Run 补齐最后一项验收 | P0 | 进行中 | JG-0071 |
-| [JG-0073](JG-0073-blind-self-development/README.md) | 两道自开发同题的独立验收 | P0 | 进行中 | JG-0071、JG-0072 |
+| [JG-0073](JG-0073-blind-self-development/README.md) | 两道自开发同题的独立验收 | P0 | 阻塞 | JG-0071、JG-0072 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 
