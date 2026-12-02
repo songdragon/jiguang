@@ -1,0 +1,19 @@
+{
+  "trial": "flash-candidate",
+  "matched": 4,
+  "unmatched": [],
+  "restorations": [
+    {
+      "seq": 103,
+      "input_bytes": 38319,
+      "omitted": 11,
+      "files": [
+        {
+          "path": "crates/jiguang-cli/src/commands.rs",
+          "version_id": 8,
+          "numbered_lines": 0
+        }
+      ]
+    }
+  ]
+}

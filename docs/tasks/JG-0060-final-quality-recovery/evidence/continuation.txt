@@ -1,0 +1,1 @@
+Continue the original task from the current workspace and the recorded acceptance checks. Focus the next edit on the specific current failure. Preserve the functionality and compatibility already verified. After the last edit, rerun every stale or failed registered check on that workspace and finish only after they pass.

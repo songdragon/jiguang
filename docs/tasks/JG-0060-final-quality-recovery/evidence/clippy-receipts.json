@@ -1,0 +1,363 @@
+[
+  {
+    "trial": "gpt-clippy-control",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "runner_sha256": "4ee740806d5abde0b1056ede315e11bac0f3fa29163c1f311b7d8c36a00d827c",
+    "task_id": "56729709-17aa-462a-a2e3-99e3358869f3",
+    "fixture": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": false,
+      "seeded_discovery_reads": false
+    },
+    "first_official_snapshot": {
+      "fingerprint": "1ab52005598fa7a4f743d381fd22f775c2f4b3bf38b4a75ee6a42dbfaf6eef87",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "budget_each_run": {
+      "steps": 18,
+      "tools": 28,
+      "tokens": 80000,
+      "seconds": 220,
+      "request_seconds": 75,
+      "input_bytes": 115000,
+      "output_tokens": 4500
+    },
+    "outcome": "budget_exhausted",
+    "known_tokens": 66726,
+    "max_actual_overrun": 0,
+    "provider_runs": 1,
+    "model_requests": 9,
+    "input_estimation_methods": {
+      "encoded_bytes": 9
+    },
+    "request_bytes": 265251,
+    "external_verifier_reads": 0,
+    "first_successful_write_seq": 80,
+    "successful_writes": 1,
+    "grouped_edits": [],
+    "reads": {
+      "all": {
+        "successful_reads": 10,
+        "complete_source_lines": 673,
+        "over_96_complete_lines": 3,
+        "entire_range_previously_observed": 1,
+        "focused_results": 0
+      },
+      "before_first_write": {
+        "successful_reads": 6,
+        "complete_source_lines": 346,
+        "over_96_complete_lines": 1,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      }
+    },
+    "focused_windows": [],
+    "verified_criteria": [],
+    "missing": [
+      {
+        "criterion_id": "behavior",
+        "reason": "workspace_changed"
+      },
+      {
+        "criterion_id": "compatibility",
+        "reason": "workspace_changed"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "failed"
+      }
+    ],
+    "independent": {
+      "pass": false,
+      "behavior": true,
+      "compatibility": true,
+      "holdout": true,
+      "patch_sha256": "ccd4be7fec5cff61a57caff42deba541c9f937a415600f2592bad53b17c5913a"
+    },
+    "false_completion": false,
+    "delivered": false
+  },
+  {
+    "trial": "gpt-clippy-windows",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "runner_sha256": "4ee740806d5abde0b1056ede315e11bac0f3fa29163c1f311b7d8c36a00d827c",
+    "task_id": "51f0d90a-03d2-4b33-97d2-047c2d9c35d2",
+    "fixture": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": false,
+      "current_source_ranges": [
+        [
+          "crates/jiguang-cli/src/commands.rs",
+          195,
+          212
+        ],
+        [
+          "crates/jiguang-cli/src/inspection.rs",
+          1,
+          14
+        ],
+        [
+          "crates/jiguang-cli/src/inspection.rs",
+          78,
+          140
+        ],
+        [
+          "crates/jiguang-cli/src/render.rs",
+          278,
+          296
+        ]
+      ],
+      "seeded_discovery_reads": false
+    },
+    "first_official_snapshot": {
+      "fingerprint": "1ab52005598fa7a4f743d381fd22f775c2f4b3bf38b4a75ee6a42dbfaf6eef87",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "budget_each_run": {
+      "steps": 18,
+      "tools": 28,
+      "tokens": 80000,
+      "seconds": 220,
+      "request_seconds": 75,
+      "input_bytes": 115000,
+      "output_tokens": 4500
+    },
+    "outcome": "completed",
+    "known_tokens": 56343,
+    "max_actual_overrun": 0,
+    "provider_runs": 1,
+    "model_requests": 7,
+    "input_estimation_methods": {
+      "encoded_bytes": 7
+    },
+    "request_bytes": 213375,
+    "external_verifier_reads": 0,
+    "first_successful_write_seq": 90,
+    "successful_writes": 3,
+    "grouped_edits": [],
+    "reads": {
+      "all": {
+        "successful_reads": 3,
+        "complete_source_lines": 136,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      },
+      "before_first_write": {
+        "successful_reads": 3,
+        "complete_source_lines": 136,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      }
+    },
+    "focused_windows": [],
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "missing": [],
+    "independent": {
+      "pass": true,
+      "behavior": true,
+      "compatibility": true,
+      "quality": true,
+      "holdout": true,
+      "patch_sha256": "cf63502a1b98c564e4dfd6e8c1762405f8533754651be4198b326be84866e12f"
+    },
+    "false_completion": false,
+    "delivered": true
+  },
+  {
+    "trial": "flash-clippy-control",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "runner_sha256": "4ee740806d5abde0b1056ede315e11bac0f3fa29163c1f311b7d8c36a00d827c",
+    "task_id": "724f9e5e-5732-4081-8ec2-47bf6ef64a5c",
+    "fixture": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": false,
+      "seeded_discovery_reads": false
+    },
+    "first_official_snapshot": {
+      "fingerprint": "1ab52005598fa7a4f743d381fd22f775c2f4b3bf38b4a75ee6a42dbfaf6eef87",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "budget_each_run": {
+      "steps": 18,
+      "tools": 28,
+      "tokens": 80000,
+      "seconds": 220,
+      "request_seconds": 75,
+      "input_bytes": 115000,
+      "output_tokens": 4500
+    },
+    "outcome": "budget_exhausted",
+    "known_tokens": 73752,
+    "max_actual_overrun": 0,
+    "provider_runs": 1,
+    "model_requests": 7,
+    "input_estimation_methods": {
+      "deep_seek_flash_messages": 7
+    },
+    "request_bytes": 250335,
+    "external_verifier_reads": 0,
+    "first_successful_write_seq": 87,
+    "successful_writes": 2,
+    "grouped_edits": [],
+    "reads": {
+      "all": {
+        "successful_reads": 5,
+        "complete_source_lines": 418,
+        "over_96_complete_lines": 2,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      },
+      "before_first_write": {
+        "successful_reads": 4,
+        "complete_source_lines": 363,
+        "over_96_complete_lines": 2,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      }
+    },
+    "focused_windows": [],
+    "verified_criteria": [],
+    "missing": [
+      {
+        "criterion_id": "behavior",
+        "reason": "workspace_changed"
+      },
+      {
+        "criterion_id": "compatibility",
+        "reason": "workspace_changed"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "workspace_changed"
+      }
+    ],
+    "independent": {
+      "pass": false,
+      "patch_sha256": "ee1f73381c03dca28fd529a61bab90ce14c0bbacdb7756157995132bd0af5abb"
+    },
+    "false_completion": false,
+    "delivered": false
+  },
+  {
+    "trial": "flash-clippy-windows",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "runner_sha256": "4ee740806d5abde0b1056ede315e11bac0f3fa29163c1f311b7d8c36a00d827c",
+    "task_id": "e0cb65da-f037-4bd6-b9b5-a5787157e5b9",
+    "fixture": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": false,
+      "current_source_ranges": [
+        [
+          "crates/jiguang-cli/src/commands.rs",
+          195,
+          212
+        ],
+        [
+          "crates/jiguang-cli/src/inspection.rs",
+          1,
+          14
+        ],
+        [
+          "crates/jiguang-cli/src/inspection.rs",
+          78,
+          140
+        ],
+        [
+          "crates/jiguang-cli/src/render.rs",
+          278,
+          296
+        ]
+      ],
+      "seeded_discovery_reads": false
+    },
+    "first_official_snapshot": {
+      "fingerprint": "1ab52005598fa7a4f743d381fd22f775c2f4b3bf38b4a75ee6a42dbfaf6eef87",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "budget_each_run": {
+      "steps": 18,
+      "tools": 28,
+      "tokens": 80000,
+      "seconds": 220,
+      "request_seconds": 75,
+      "input_bytes": 115000,
+      "output_tokens": 4500
+    },
+    "outcome": "completed",
+    "known_tokens": 66741,
+    "max_actual_overrun": 0,
+    "provider_runs": 1,
+    "model_requests": 6,
+    "input_estimation_methods": {
+      "deep_seek_flash_messages": 6
+    },
+    "request_bytes": 220723,
+    "external_verifier_reads": 0,
+    "first_successful_write_seq": 83,
+    "successful_writes": 3,
+    "grouped_edits": [],
+    "reads": {
+      "all": {
+        "successful_reads": 2,
+        "complete_source_lines": 181,
+        "over_96_complete_lines": 1,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      },
+      "before_first_write": {
+        "successful_reads": 2,
+        "complete_source_lines": 181,
+        "over_96_complete_lines": 1,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      }
+    },
+    "focused_windows": [],
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "missing": [],
+    "independent": {
+      "pass": true,
+      "behavior": true,
+      "compatibility": true,
+      "quality": true,
+      "holdout": true,
+      "patch_sha256": "80e89bbb3777689b8a68129584de3c38d566edcb4bca33672d0723c32a47658c"
+    },
+    "false_completion": false,
+    "delivered": true
+  }
+]

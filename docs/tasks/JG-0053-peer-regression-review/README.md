@@ -13,7 +13,7 @@ DeepSeek Flash 仍有整轮未写入及兼容性失败的样本。复验公开�
 - [x] 用同一评分器复验四份历史桌面补丁及四份新吉光补丁，保留运行轮次和快照依据。
 - [ ] 用 Computer Use 复查 ZCode 原会话终局。在四个隔离项目中重新运行两款桌面代理，
   再用同一评分器核验。此前读到的[原会话最终反馈](../JG-0034-cross-agent-performance/evidence/zcode-original-review.md)
-  已保留，2026-12-02 本轮重连时两次返回锁屏。
+  已保留，2026-12-02 12:48 再用 Computer Use 重连仍返回原生桌面锁定。
 - [x] 用同一证据让两款吉光模型各做一次只读复盘，给出可反证的优化方向。
 - [ ] 收集桌面本轮复盘意见，复核优先级。
 
@@ -79,6 +79,10 @@ GPT 用标准库 `is_ascii_hexdigit` 校验，Flash 又实现了返回数值的�
 随后已运行两项独立对照。[JG-0054](../JG-0054-standalone-verifier-feedback/README.md)
 复验 GPT 重复失败提示和回执压缩。[JG-0055](../JG-0055-versioned-edit-checkpoint/README.md)
 复验 Flash 的版本化编辑提示。桌面同题新跑仍登记在本任务。
+
+[JG-0060](../JG-0060-final-quality-recovery/README.md) 从同一实际工程断点发现，
+两款吉光模型在加入当前诊断位置和调用处的真实源码窗口后均完成独立验收。
+这项结果用于后续四方复盘。两款桌面的同题新跑仍待原生会话可用。
 
 ## 复现
 
