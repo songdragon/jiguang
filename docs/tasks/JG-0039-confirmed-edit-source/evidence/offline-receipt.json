@@ -1,0 +1,42 @@
+{
+  "matrix_control_sha256": "db055f6532623b273a088b539288b6ad6cbbe6daa780396fc8917f2000db0000",
+  "matrix_receipt_sha256": "bfd5e0fa1fdf650bff58c151f2cd8e93987840f44f350414ee40308fdaa83249",
+  "archived_patch_sha256": "1567ddafc76d718fc7802f1d42917e3158fc313ca22446e85030d882e92cf4fd",
+  "strict_offline_binary_sha256": "ac6c1d5ce74741d8f6bef49528b1697bb2eedd927b44f67702f5842c42421a68",
+  "workspace_tests": {
+    "passed": 101,
+    "failed": 0
+  },
+  "formatting": "passed",
+  "clippy": "passed with -D warnings",
+  "fake_suite": {
+    "provider": "fake",
+    "cases": 20,
+    "actual_completions": 20,
+    "reported_completions": 20,
+    "false_completions": 0,
+    "interruption_cases": 4,
+    "recoveries": 4
+  },
+  "recovery_fixtures": {
+    "messages": {
+      "same": "completed",
+      "changed": "completed",
+      "unknown": "blocked",
+      "missing": "completed",
+      "tampered": "completed",
+      "unsigned": "budget_exhausted",
+      "disconnected": "budget_exhausted"
+    },
+    "prefix": {
+      "same": "completed",
+      "changed": "completed",
+      "unknown": "blocked",
+      "missing": "completed",
+      "tampered": "completed",
+      "unsigned": "budget_exhausted",
+      "disconnected": "budget_exhausted",
+      "committed_prefix_budget": "blocked"
+    }
+  }
+}

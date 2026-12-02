@@ -1,0 +1,459 @@
+diff --git a/crates/jiguang-core/src/context.rs b/crates/jiguang-core/src/context.rs
+index 8ee2274f62cd398bf7636368190f49e4a8752ba2..abeacfff3780127ab175ede6d0421fcdf8ffda4f 100644
+--- a/crates/jiguang-core/src/context.rs
++++ b/crates/jiguang-core/src/context.rs
+@@ -350,0 +351,4 @@ fn present_exchange_result(
++    if result.confirmed_edit_source.is_some() {
++        // Only SourceView publishes these lines, under the current version and request budget.
++        result.to_mut().confirmed_edit_source = None;
++    }
+@@ -691 +695 @@ mod tests {
+-        result.verification = Some(snapshot);
++        result.verification = Some(Box::new(snapshot));
+diff --git a/crates/jiguang-core/src/context/source_view.rs b/crates/jiguang-core/src/context/source_view.rs
+index 75e15c3cd64b0e9db9dec875cc949e0c86fe1acb..e73d4f44d2dea20604342b57755bd734582de3ad 100644
+--- a/crates/jiguang-core/src/context/source_view.rs
++++ b/crates/jiguang-core/src/context/source_view.rs
+@@ -9 +9 @@ use crate::{
+-    ports::{Effect, ToolCall, ToolExchange, ToolStatus},
++    ports::{ConfirmedEditSource, Effect, ToolCall, ToolExchange, ToolStatus},
+@@ -77 +77,15 @@ impl<'a> SourceView<'a> {
+-                entry(&mut files, &change.path, Some((&change.after, version_id)));
++                let index = entry(&mut files, &change.path, Some((&change.after, version_id)));
++                let current = &mut files[index];
++                if matches!(
++                    profile,
++                    ProfileId::OpenAiResponsesV2 | ProfileId::DeepSeekFlashMessagesV7
++                ) && let Some(source) = exchange.result.confirmed_edit_source.as_deref()
++                    && change.before.as_deref() != Some(change.after.as_str())
++                    && source.sha256 == change.after
++                    && source.lines.len() <= ConfirmedEditSource::MAX_BYTES
++                    && current
++                        .version
++                        .is_some_and(|(digest, _)| digest == source.sha256)
++                {
++                    current.add(&source.lines, None, file_bytes);
++                }
+@@ -223,0 +238,74 @@ mod tests {
++    fn edit(before: &str, after: &str, lines: &str) -> ToolExchange {
++        let mut receipt = exchange(
++            ToolCall::EditFile {
++                path: "src/a.rs".into(),
++                version_id: 1,
++                edits: vec![],
++            },
++            Effect::Files(vec![FileChange {
++                path: "src/a.rs".into(),
++                before: Some(before.into()),
++                after: after.into(),
++                preserve_displaced: true,
++            }]),
++            "Changed",
++        );
++        receipt.result.confirmed_edit_source = Some(Box::new(ConfirmedEditSource {
++            sha256: after.into(),
++            lines: lines.into(),
++        }));
++        receipt
++    }
++
++    #[test]
++    fn edit_source_is_visible_once_at_the_latest_confirmed_version() {
++        let history = [
++            read("src/a.rs", "a", "2 | obsolete\n"),
++            edit("a", "b", "2 | first write\n"),
++            edit("b", "c", "2 | second write\n3 | new line\n"),
++            read("src/a.rs", "c", "2 | second write\n"),
++            read("src/a.rs", "external", "3 | user's edit\n"),
++        ];
++        for profile in [
++            ProfileId::OpenAiResponsesV2,
++            ProfileId::DeepSeekFlashMessagesV7,
++        ] {
++            let view = SourceView::from_history(&history[..3], 0, 3, None, profile).unwrap();
++            assert_eq!(view.source_view[0].version_id, 3);
++            assert_eq!(
++                view.source_view[0].source,
++                "2 | second write\n3 | new line\n"
++            );
++            let view = SourceView::from_history(&history[..4], 0, 3, Some(100), profile).unwrap();
++            assert_eq!(view.source_view[0].version_id, 4);
++            assert_eq!(view.source_view[0].source, "3 | new line\n");
++            let view = SourceView::from_history(&history, 0, 4, None, profile).unwrap();
++            assert_eq!(view.source_view[0].source, "3 | user's edit\n");
++        }
++    }
++
++    #[test]
++    fn edit_source_needs_a_matching_digest_and_confirmed_change() {
++        let mut mismatched = edit("a", "b", "2 | invalid\n");
++        mismatched
++            .result
++            .confirmed_edit_source
++            .as_mut()
++            .unwrap()
++            .sha256 = "c".into();
++        let mut interrupted = edit("a", "b", "2 | interrupted\n");
++        interrupted.result.status = ToolStatus::Uncertain;
++        let oversized = edit("a", "b", &format!("1 | {}\n", "x".repeat(2048)));
++        let same = edit("a", "a", "2 | no effect\n");
++        for receipt in [mismatched, oversized, same] {
++            let history = [receipt];
++            let view = SourceView::from_history(&history, 0, 1, None, ProfileId::OpenAiResponsesV2)
++                .unwrap();
++            assert!(view.source_view[0].source.is_empty());
++        }
++        assert!(
++            SourceView::from_history(&[interrupted], 0, 1, None, ProfileId::OpenAiResponsesV2)
++                .is_none()
++        );
++    }
++
+diff --git a/crates/jiguang-core/src/event/tool_projection.rs b/crates/jiguang-core/src/event/tool_projection.rs
+index 3bae6b13c851a2271c7aaae9a16b0e2cb6c2d2b2..11878c8a7ca54fe1716ab038201c8954728d4b3f 100644
+--- a/crates/jiguang-core/src/event/tool_projection.rs
++++ b/crates/jiguang-core/src/event/tool_projection.rs
+@@ -119 +119 @@ impl Ledger {
+-                &result.verification,
++                result.verification.as_deref(),
+diff --git a/crates/jiguang-core/src/ports.rs b/crates/jiguang-core/src/ports.rs
+index b8952663ffdd8d3ba7f32b6bee3b1087bb1e41a6..c41e9310f9b08035b85d879292c00edecfb58b5b 100644
+--- a/crates/jiguang-core/src/ports.rs
++++ b/crates/jiguang-core/src/ports.rs
+@@ -100 +100 @@ pub struct ToolResult {
+-    pub verification: Option<Snapshot>,
++    pub verification: Option<Box<Snapshot>>,
+@@ -104,0 +105,2 @@ pub struct ToolResult {
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub confirmed_edit_source: Option<Box<ConfirmedEditSource>>,
+@@ -110,0 +113,11 @@ pub struct FileReadDigest(pub String);
++/// Numbered lines from the bytes committed by a single-file edit.
++#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
++pub struct ConfirmedEditSource {
++    pub sha256: String,
++    pub lines: String,
++}
++
++impl ConfirmedEditSource {
++    pub const MAX_BYTES: usize = 2 * 1024;
++}
++
+@@ -142,0 +156 @@ impl ToolResult {
++            confirmed_edit_source: None,
+diff --git a/crates/jiguang-core/tests/completion_flow.rs b/crates/jiguang-core/tests/completion_flow.rs
+index ef812eb32e73e38e251caea41d435fb4e3260311..208ebd55e87f3b0a4a867ac4f29fa6156bdc58aa 100644
+--- a/crates/jiguang-core/tests/completion_flow.rs
++++ b/crates/jiguang-core/tests/completion_flow.rs
+@@ -208 +208,6 @@ async fn replays_legacy_single_tool_verification_with_snapshot_evidence() {
+-                    result.verification = result.verification_evidence.take().unwrap().after;
++                    result.verification = result
++                        .verification_evidence
++                        .take()
++                        .unwrap()
++                        .after
++                        .map(Box::new);
+diff --git a/crates/jiguang-platform/src/tools.rs b/crates/jiguang-platform/src/tools.rs
+index 0cf3fb90b5959ab0bffaeb3a3ac63fda19432603..48156b047ab6f873d4d4ce5dd5a53f170fa29767 100644
+--- a/crates/jiguang-platform/src/tools.rs
++++ b/crates/jiguang-platform/src/tools.rs
+@@ -5,2 +5,2 @@ use jiguang_core::{
+-        Effect, FileChange, FileEdit, FileReadDigest, Snapshot, ToolCall, ToolExecutor, ToolIntent,
+-        ToolResult, ToolStatus, VerificationEvidence, WorkControl,
++        ConfirmedEditSource, Effect, FileChange, FileEdit, FileReadDigest, Snapshot, ToolCall,
++        ToolExecutor, ToolIntent, ToolResult, ToolStatus, VerificationEvidence, WorkControl,
+@@ -59 +59 @@ impl ToolExecutor for WorkspaceTools<'_> {
+-                    .map(|(change, _)| change)
++                    .map(|edit| edit.change)
+@@ -128 +128,5 @@ impl ToolExecutor for WorkspaceTools<'_> {
+-type Edit = (FileChange, Vec<u8>);
++struct Edit {
++    change: FileChange,
++    bytes: Vec<u8>,
++    source: Option<String>,
++}
+@@ -209,4 +213,5 @@ impl WorkspaceTools<'_> {
+-                vec![(
+-                    file_change(path, current, contents.as_bytes()),
+-                    contents.as_bytes().to_vec(),
+-                )]
++                vec![Edit {
++                    change: file_change(path, current, contents.as_bytes()),
++                    bytes: contents.as_bytes().to_vec(),
++                    source: None,
++                }]
+@@ -229 +234,2 @@ impl WorkspaceTools<'_> {
+-                let mut pending: Vec<Edit> = Vec::new();
++                let single_file = groups.len() == 1;
++                let mut pending = Vec::new();
+@@ -248,2 +254,11 @@ impl WorkspaceTools<'_> {
+-                    let changed = patch_file(text, &group)?.into_bytes();
+-                    pending.push((file_change(name, Some(hash), &changed), changed));
++                    let changed = patch_file(text, &group)?;
++                    let source = if single_file && text != changed {
++                        edited_source(text, &changed)
++                    } else {
++                        None
++                    };
++                    pending.push(Edit {
++                        change: file_change(name, Some(hash), changed.as_bytes()),
++                        bytes: changed.into_bytes(),
++                        source,
++                    });
+@@ -257 +272 @@ impl WorkspaceTools<'_> {
+-            .any(|(_, bytes)| bytes.len() > files::FILE_LIMIT)
++            .any(|edit| edit.bytes.len() > files::FILE_LIMIT)
+@@ -313,39 +328 @@ impl WorkspaceTools<'_> {
+-                let edits = self.edits(&intent.call, work)?;
+-                let changes: Vec<_> = edits.iter().map(|(change, _)| change.clone()).collect();
+-                if intent.effect != Effect::Files(changes) {
+-                    return Err(ToolResult::new(
+-                        ToolStatus::Conflict,
+-                        "File edit changed after preparation.",
+-                    ));
+-                }
+-                let mut applied = Vec::new();
+-                let mut fingerprints = String::new();
+-                let recovery = self.workspace.recovery_dir();
+-                let mut retained = Vec::new();
+-                for (change, bytes) in edits {
+-                    if let Err(reason) = work.check() {
+-                        return Err(with_recovery_paths(
+-                            error(format!("{reason} Applied: {applied:?}.")),
+-                            &retained,
+-                        ));
+-                    }
+-                    match files::write(
+-                        &self.workspace.root,
+-                        &recovery,
+-                        &change,
+-                        &bytes,
+-                        &intent.execution_id,
+-                    ) {
+-                        Ok(backup) => retained.extend(backup),
+-                        Err(mut result) => {
+-                            result.output = format!("{} Applied: {applied:?}.", result.output);
+-                            return Err(with_recovery_paths(result, &retained));
+-                        }
+-                    }
+-                    fingerprints.push_str(&format!("\n{} sha256={}", change.path, change.after));
+-                    applied.push(change.path);
+-                }
+-                Ok(with_recovery_paths(
+-                    ok(format!("Updated {applied:?}.{fingerprints}")),
+-                    &retained,
+-                ))
++                self.apply_file_edits(intent, work)
+@@ -361,0 +339,57 @@ impl WorkspaceTools<'_> {
++    fn apply_file_edits(
++        &self,
++        intent: &ToolIntent,
++        work: &WorkControl,
++    ) -> Result<ToolResult, ToolResult> {
++        let edits = self.edits(&intent.call, work)?;
++        let changes = edits.iter().map(|edit| edit.change.clone()).collect();
++        if intent.effect != Effect::Files(changes) {
++            return Err(ToolResult::new(
++                ToolStatus::Conflict,
++                "File edit changed after preparation.",
++            ));
++        }
++        let mut applied = Vec::new();
++        let mut fingerprints = String::new();
++        let recovery = self.workspace.recovery_dir();
++        let mut retained = Vec::new();
++        let mut confirmed_source = None;
++        for Edit {
++            change,
++            bytes,
++            source,
++        } in edits
++        {
++            if let Err(reason) = work.check() {
++                return Err(with_recovery_paths(
++                    error(format!("{reason} Applied: {applied:?}.")),
++                    &retained,
++                ));
++            }
++            match files::write(
++                &self.workspace.root,
++                &recovery,
++                &change,
++                &bytes,
++                &intent.execution_id,
++            ) {
++                Ok(backup) => retained.extend(backup),
++                Err(mut result) => {
++                    result.output = format!("{} Applied: {applied:?}.", result.output);
++                    return Err(with_recovery_paths(result, &retained));
++                }
++            }
++            if let Some(lines) = source {
++                confirmed_source = Some(Box::new(ConfirmedEditSource {
++                    sha256: change.after.clone(),
++                    lines,
++                }));
++            }
++            fingerprints.push_str(&format!("\n{} sha256={}", change.path, change.after));
++            applied.push(change.path);
++        }
++        let mut result = ok(format!("Updated {applied:?}.{fingerprints}"));
++        result.confirmed_edit_source = confirmed_source;
++        Ok(with_recovery_paths(result, &retained))
++    }
++
+@@ -634,0 +669,38 @@ fn patch_file(text: &str, edits: &[&FileEdit]) -> Result<String, ToolResult> {
++fn edited_source(before: &str, after: &str) -> Option<String> {
++    const NEIGHBOR_LINES: usize = 2;
++    let old = before.split_inclusive('\n');
++    let new = after.split_inclusive('\n');
++    let prefix = old
++        .clone()
++        .zip(new.clone())
++        .take_while(|(old, new)| old == new)
++        .count();
++    let max_suffix = old.skip(prefix).zip(new.clone().skip(prefix)).count();
++    // Compare the tails separately because the edit may have added or removed lines.
++    let suffix = before
++        .split_inclusive('\n')
++        .rev()
++        .zip(after.split_inclusive('\n').rev())
++        .take(max_suffix)
++        .take_while(|(old, new)| old == new)
++        .count();
++    let visible_end = new
++        .count()
++        .saturating_sub(suffix.saturating_sub(NEIGHBOR_LINES));
++    let start = prefix.saturating_sub(NEIGHBOR_LINES);
++    let mut excerpt = String::new();
++    for (index, line) in after
++        .split_inclusive('\n')
++        .enumerate()
++        .take(visible_end)
++        .skip(start)
++    {
++        let numbered = format!("{} | {line}", index + 1);
++        if numbered.len() > ConfirmedEditSource::MAX_BYTES - excerpt.len() {
++            break;
++        }
++        excerpt.push_str(&numbered);
++    }
++    (!excerpt.is_empty()).then_some(excerpt)
++}
++
+@@ -672,0 +745,116 @@ fn error(output: impl Into<String>) -> ToolResult {
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn edited_source_numbers_insertions_deletions_and_nearby_changes() {
++        let old = "top\na\nb\nc\nd\ne\nf\nend\n";
++        let new = "top\na\nb\ninserted\nc\nchanged\nf\nend\n";
++        assert_eq!(
++            edited_source(old, new).unwrap(),
++            "2 | a\n3 | b\n4 | inserted\n5 | c\n6 | changed\n7 | f\n8 | end\n",
++        );
++        assert_eq!(
++            edited_source("a\nb\nremoved", "a\nb\n").unwrap(),
++            "1 | a\n2 | b\n",
++        );
++        assert_eq!(edited_source("removed", ""), None);
++    }
++
++    #[test]
++    fn edited_source_never_exposes_a_partial_utf8_line() {
++        let wide = "界".repeat(1000);
++        let new = format!("before\nchanged\n{wide}\n");
++        assert_eq!(
++            edited_source("before\nold\n", &new).unwrap(),
++            "1 | before\n2 | changed\n",
++        );
++        assert_eq!(edited_source("old", &wide), None);
++        assert_eq!(edited_source("old", "新").unwrap(), "1 | 新");
++    }
++
++    #[tokio::test]
++    async fn edit_receipt_requires_actual_commit_and_recovery_keeps_digest_only() {
++        use std::{fs, process::Command};
++
++        let temp = tempfile::tempdir().unwrap();
++        let root = temp.path().join("repo");
++        fs::create_dir(&root).unwrap();
++        assert!(
++            Command::new("git")
++                .args(["init", "-q", "--template="])
++                .current_dir(&root)
++                .status()
++                .unwrap()
++                .success()
++        );
++        let file = root.join("sample.txt");
++        fs::write(&file, "top\nold\nend\n").unwrap();
++        let work = WorkControl::default();
++        let workspace =
++            Workspace::discover(&root, Some(&temp.path().join("state")), &work).unwrap();
++        let artifacts = ArtifactStore::open(workspace.state.join("artifacts")).unwrap();
++        let task = Task {
++            id: "test".into(),
++            revision: 1,
++            goal: "Change the middle line.".into(),
++            constraints: vec![],
++            acceptance_criteria: vec![],
++            allowed_commands: vec![],
++        };
++        let mut tools = WorkspaceTools {
++            workspace: &workspace,
++            artifacts: &artifacts,
++            task: &task,
++            grants: &[],
++        };
++
++        let make_call = |old: &str, new: &str| ToolCall::ApplyPatch {
++            edits: vec![FileEdit {
++                path: "sample.txt".into(),
++                expected_sha256: sha256(&fs::read(&file).unwrap()),
++                old: old.into(),
++                new: new.into(),
++            }],
++        };
++        let call = make_call("old", "new");
++        let intent = ToolIntent {
++            effect: tools.prepare(&call, &work).unwrap(),
++            call,
++            execution_id: "00000000-0000-4000-8000-000000000101".into(),
++            batch_id: None,
++            replay: None,
++        };
++        let applied = tools.execute(&intent, &work).await;
++        assert_eq!(applied.status, ToolStatus::Ok);
++        let excerpt = applied.confirmed_edit_source.as_ref().unwrap();
++        assert_eq!(excerpt.sha256, sha256(&fs::read(&file).unwrap()));
++        assert_eq!(excerpt.lines, "1 | top\n2 | new\n3 | end\n");
++        let json = serde_json::to_string(&applied).unwrap();
++        assert_eq!(serde_json::from_str::<ToolResult>(&json).unwrap(), applied);
++        let recovered = tools.reconcile(&intent);
++        assert_eq!(recovered.status, ToolStatus::Ok);
++        assert!(recovered.confirmed_edit_source.is_none());
++
++        let call = make_call("new", "new");
++        let noop = ToolIntent {
++            effect: tools.prepare(&call, &work).unwrap(),
++            call,
++            execution_id: "00000000-0000-4000-8000-000000000102".into(),
++            batch_id: None,
++            replay: None,
++        };
++        let noop_result = tools.execute(&noop, &work).await;
++        assert_eq!(noop_result.status, ToolStatus::Ok);
++        assert!(noop_result.confirmed_edit_source.is_none());
++
++        fs::write(&file, "editor saved another version\n").unwrap();
++        let result = tools.execute(&noop, &work).await;
++        assert_eq!(result.status, ToolStatus::Conflict);
++        assert!(result.confirmed_edit_source.is_none());
++        let recovered = tools.reconcile(&intent);
++        assert_eq!(recovered.status, ToolStatus::Uncertain);
++        assert!(recovered.confirmed_edit_source.is_none());
++    }
++}
