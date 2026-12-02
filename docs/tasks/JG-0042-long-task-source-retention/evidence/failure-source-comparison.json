@@ -1,0 +1,525 @@
+{
+  "summary": {
+    "requests": 45,
+    "previously_observed": 22,
+    "diagnostic_with_declaration": 5,
+    "diagnostic_with_diagnostic": 31,
+    "diagnostic_with_both": 5,
+    "diagnostic_bytes": 1119496,
+    "diagnostic_output_allowance": 149358,
+    "diagnostic_lower_output_allowance": 0,
+    "source_with_declaration": 5,
+    "source_with_diagnostic": 31,
+    "source_with_both": 5,
+    "source_bytes": 1119496,
+    "source_output_allowance": 149358,
+    "source_lower_output_allowance": 0,
+    "joint_with_declaration": 5,
+    "joint_with_diagnostic": 36,
+    "joint_with_both": 5,
+    "joint_bytes": 1155377,
+    "joint_output_allowance": 139684,
+    "joint_lower_output_allowance": 6
+  },
+  "by_provider": {
+    "deepseek": {
+      "requests": 19,
+      "previously_observed": 10,
+      "diagnostic_with_declaration": 3,
+      "diagnostic_with_diagnostic": 12,
+      "diagnostic_with_both": 3,
+      "diagnostic_bytes": 568301,
+      "diagnostic_output_allowance": 57894,
+      "diagnostic_lower_output_allowance": 0,
+      "source_with_declaration": 3,
+      "source_with_diagnostic": 12,
+      "source_with_both": 3,
+      "source_bytes": 568301,
+      "source_output_allowance": 57894,
+      "source_lower_output_allowance": 0,
+      "joint_with_declaration": 5,
+      "joint_with_diagnostic": 16,
+      "joint_with_both": 5,
+      "joint_bytes": 589938,
+      "joint_output_allowance": 53362,
+      "joint_lower_output_allowance": 3
+    },
+    "openai": {
+      "requests": 26,
+      "previously_observed": 12,
+      "diagnostic_with_declaration": 2,
+      "diagnostic_with_diagnostic": 19,
+      "diagnostic_with_both": 2,
+      "diagnostic_bytes": 551195,
+      "diagnostic_output_allowance": 91464,
+      "diagnostic_lower_output_allowance": 0,
+      "source_with_declaration": 2,
+      "source_with_diagnostic": 19,
+      "source_with_both": 2,
+      "source_bytes": 551195,
+      "source_output_allowance": 91464,
+      "source_lower_output_allowance": 0,
+      "joint_with_declaration": 0,
+      "joint_with_diagnostic": 20,
+      "joint_with_both": 0,
+      "joint_bytes": 565439,
+      "joint_output_allowance": 86322,
+      "joint_lower_output_allowance": 3
+    }
+  },
+  "cases": [
+    {
+      "case": "checkpoint-deepseek-control-1",
+      "provider": "deepseek",
+      "summary": {
+        "requests": 4,
+        "previously_observed": 2,
+        "diagnostic_with_declaration": 1,
+        "diagnostic_with_diagnostic": 3,
+        "diagnostic_with_both": 1,
+        "diagnostic_bytes": 132908,
+        "diagnostic_output_allowance": 15253,
+        "diagnostic_lower_output_allowance": 0,
+        "source_with_declaration": 1,
+        "source_with_diagnostic": 3,
+        "source_with_both": 1,
+        "source_bytes": 132908,
+        "source_output_allowance": 15253,
+        "source_lower_output_allowance": 0,
+        "joint_with_declaration": 1,
+        "joint_with_diagnostic": 4,
+        "joint_with_both": 1,
+        "joint_bytes": 132745,
+        "joint_output_allowance": 15335,
+        "joint_lower_output_allowance": 0
+      },
+      "differences": [
+        {
+          "seq": 102,
+          "variants": {
+            "diagnostic": {
+              "declaration": false,
+              "diagnostic": false,
+              "output_allowance": 1753,
+              "bytes": 19963
+            },
+            "source": {
+              "declaration": false,
+              "diagnostic": false,
+              "output_allowance": 1753,
+              "bytes": 19963
+            },
+            "joint": {
+              "declaration": false,
+              "diagnostic": true,
+              "output_allowance": 1835,
+              "bytes": 19800
+            }
+          }
+        }
+      ]
+    },
+    {
+      "case": "checkpoint-deepseek-control-2",
+      "provider": "deepseek",
+      "summary": {
+        "requests": 5,
+        "previously_observed": 0,
+        "diagnostic_with_declaration": 0,
+        "diagnostic_with_diagnostic": 4,
+        "diagnostic_with_both": 0,
+        "diagnostic_bytes": 145707,
+        "diagnostic_output_allowance": 14627,
+        "diagnostic_lower_output_allowance": 0,
+        "source_with_declaration": 0,
+        "source_with_diagnostic": 4,
+        "source_with_both": 0,
+        "source_bytes": 145707,
+        "source_output_allowance": 14627,
+        "source_lower_output_allowance": 0,
+        "joint_with_declaration": 0,
+        "joint_with_diagnostic": 4,
+        "joint_with_both": 0,
+        "joint_bytes": 145707,
+        "joint_output_allowance": 14627,
+        "joint_lower_output_allowance": 0
+      },
+      "differences": []
+    },
+    {
+      "case": "checkpoint-deepseek-detailed-1",
+      "provider": "deepseek",
+      "summary": {
+        "requests": 5,
+        "previously_observed": 4,
+        "diagnostic_with_declaration": 1,
+        "diagnostic_with_diagnostic": 2,
+        "diagnostic_with_both": 1,
+        "diagnostic_bytes": 143027,
+        "diagnostic_output_allowance": 14568,
+        "diagnostic_lower_output_allowance": 0,
+        "source_with_declaration": 1,
+        "source_with_diagnostic": 2,
+        "source_with_both": 1,
+        "source_bytes": 143027,
+        "source_output_allowance": 14568,
+        "source_lower_output_allowance": 0,
+        "joint_with_declaration": 1,
+        "joint_with_diagnostic": 4,
+        "joint_with_both": 1,
+        "joint_bytes": 153885,
+        "joint_output_allowance": 12728,
+        "joint_lower_output_allowance": 1
+      },
+      "differences": [
+        {
+          "seq": 96,
+          "variants": {
+            "diagnostic": {
+              "declaration": false,
+              "diagnostic": false,
+              "output_allowance": 4500,
+              "bytes": 12232
+            },
+            "source": {
+              "declaration": false,
+              "diagnostic": false,
+              "output_allowance": 4500,
+              "bytes": 12232
+            },
+            "joint": {
+              "declaration": false,
+              "diagnostic": true,
+              "output_allowance": 4500,
+              "bytes": 19410
+            }
+          }
+        },
+        {
+          "seq": 103,
+          "variants": {
+            "diagnostic": {
+              "declaration": false,
+              "diagnostic": false,
+              "output_allowance": 3099,
+              "bytes": 16013
+            },
+            "source": {
+              "declaration": false,
+              "diagnostic": false,
+              "output_allowance": 3099,
+              "bytes": 16013
+            },
+            "joint": {
+              "declaration": false,
+              "diagnostic": true,
+              "output_allowance": 1259,
+              "bytes": 19693
+            }
+          }
+        }
+      ]
+    },
+    {
+      "case": "checkpoint-deepseek-detailed-2",
+      "provider": "deepseek",
+      "summary": {
+        "requests": 5,
+        "previously_observed": 4,
+        "diagnostic_with_declaration": 1,
+        "diagnostic_with_diagnostic": 3,
+        "diagnostic_with_both": 1,
+        "diagnostic_bytes": 146659,
+        "diagnostic_output_allowance": 13446,
+        "diagnostic_lower_output_allowance": 0,
+        "source_with_declaration": 1,
+        "source_with_diagnostic": 3,
+        "source_with_both": 1,
+        "source_bytes": 146659,
+        "source_output_allowance": 13446,
+        "source_lower_output_allowance": 0,
+        "joint_with_declaration": 3,
+        "joint_with_diagnostic": 4,
+        "joint_with_both": 3,
+        "joint_bytes": 157601,
+        "joint_output_allowance": 10672,
+        "joint_lower_output_allowance": 2
+      },
+      "differences": [
+        {
+          "seq": 95,
+          "variants": {
+            "diagnostic": {
+              "declaration": false,
+              "diagnostic": false,
+              "output_allowance": 4500,
+              "bytes": 15026
+            },
+            "source": {
+              "declaration": false,
+              "diagnostic": false,
+              "output_allowance": 4500,
+              "bytes": 15026
+            },
+            "joint": {
+              "declaration": true,
+              "diagnostic": true,
+              "output_allowance": 3679,
+              "bytes": 22063
+            }
+          }
+        },
+        {
+          "seq": 102,
+          "variants": {
+            "diagnostic": {
+              "declaration": false,
+              "diagnostic": true,
+              "output_allowance": 2291,
+              "bytes": 16570
+            },
+            "source": {
+              "declaration": false,
+              "diagnostic": true,
+              "output_allowance": 2291,
+              "bytes": 16570
+            },
+            "joint": {
+              "declaration": true,
+              "diagnostic": true,
+              "output_allowance": 338,
+              "bytes": 20475
+            }
+          }
+        }
+      ]
+    },
+    {
+      "case": "checkpoint-openai-control-1",
+      "provider": "openai",
+      "summary": {
+        "requests": 7,
+        "previously_observed": 4,
+        "diagnostic_with_declaration": 0,
+        "diagnostic_with_diagnostic": 4,
+        "diagnostic_with_both": 0,
+        "diagnostic_bytes": 138548,
+        "diagnostic_output_allowance": 26116,
+        "diagnostic_lower_output_allowance": 0,
+        "source_with_declaration": 0,
+        "source_with_diagnostic": 4,
+        "source_with_both": 0,
+        "source_bytes": 138548,
+        "source_output_allowance": 26116,
+        "source_lower_output_allowance": 0,
+        "joint_with_declaration": 0,
+        "joint_with_diagnostic": 5,
+        "joint_with_both": 0,
+        "joint_bytes": 146596,
+        "joint_output_allowance": 23688,
+        "joint_lower_output_allowance": 1
+      },
+      "differences": [
+        {
+          "seq": 108,
+          "variants": {
+            "diagnostic": {
+              "declaration": false,
+              "diagnostic": false,
+              "output_allowance": 4500,
+              "bytes": 12718
+            },
+            "source": {
+              "declaration": false,
+              "diagnostic": false,
+              "output_allowance": 4500,
+              "bytes": 12718
+            },
+            "joint": {
+              "declaration": false,
+              "diagnostic": true,
+              "output_allowance": 2072,
+              "bytes": 20766
+            }
+          }
+        }
+      ]
+    },
+    {
+      "case": "checkpoint-openai-control-2",
+      "provider": "openai",
+      "summary": {
+        "requests": 7,
+        "previously_observed": 0,
+        "diagnostic_with_declaration": 0,
+        "diagnostic_with_diagnostic": 6,
+        "diagnostic_with_both": 0,
+        "diagnostic_bytes": 142729,
+        "diagnostic_output_allowance": 24589,
+        "diagnostic_lower_output_allowance": 0,
+        "source_with_declaration": 0,
+        "source_with_diagnostic": 6,
+        "source_with_both": 0,
+        "source_bytes": 142729,
+        "source_output_allowance": 24589,
+        "source_lower_output_allowance": 0,
+        "joint_with_declaration": 0,
+        "joint_with_diagnostic": 6,
+        "joint_with_both": 0,
+        "joint_bytes": 149711,
+        "joint_output_allowance": 21725,
+        "joint_lower_output_allowance": 1
+      },
+      "differences": [
+        {
+          "seq": 102,
+          "variants": {
+            "diagnostic": {
+              "declaration": false,
+              "diagnostic": true,
+              "output_allowance": 4500,
+              "bytes": 14748
+            },
+            "source": {
+              "declaration": false,
+              "diagnostic": true,
+              "output_allowance": 4500,
+              "bytes": 14748
+            },
+            "joint": {
+              "declaration": false,
+              "diagnostic": true,
+              "output_allowance": 1636,
+              "bytes": 21730
+            }
+          }
+        }
+      ]
+    },
+    {
+      "case": "checkpoint-openai-detailed-1",
+      "provider": "openai",
+      "summary": {
+        "requests": 6,
+        "previously_observed": 4,
+        "diagnostic_with_declaration": 1,
+        "diagnostic_with_diagnostic": 6,
+        "diagnostic_with_both": 1,
+        "diagnostic_bytes": 134943,
+        "diagnostic_output_allowance": 20990,
+        "diagnostic_lower_output_allowance": 0,
+        "source_with_declaration": 1,
+        "source_with_diagnostic": 6,
+        "source_with_both": 1,
+        "source_bytes": 134943,
+        "source_output_allowance": 20990,
+        "source_lower_output_allowance": 0,
+        "joint_with_declaration": 0,
+        "joint_with_diagnostic": 6,
+        "joint_with_both": 0,
+        "joint_bytes": 137350,
+        "joint_output_allowance": 19013,
+        "joint_lower_output_allowance": 1
+      },
+      "differences": [
+        {
+          "seq": 103,
+          "variants": {
+            "diagnostic": {
+              "declaration": true,
+              "diagnostic": true,
+              "output_allowance": 3271,
+              "bytes": 23641
+            },
+            "source": {
+              "declaration": true,
+              "diagnostic": true,
+              "output_allowance": 3271,
+              "bytes": 23641
+            },
+            "joint": {
+              "declaration": false,
+              "diagnostic": true,
+              "output_allowance": 4500,
+              "bytes": 20323
+            }
+          }
+        },
+        {
+          "seq": 108,
+          "variants": {
+            "diagnostic": {
+              "declaration": false,
+              "diagnostic": true,
+              "output_allowance": 4500,
+              "bytes": 14312
+            },
+            "source": {
+              "declaration": false,
+              "diagnostic": true,
+              "output_allowance": 4500,
+              "bytes": 14312
+            },
+            "joint": {
+              "declaration": false,
+              "diagnostic": true,
+              "output_allowance": 1294,
+              "bytes": 20037
+            }
+          }
+        }
+      ]
+    },
+    {
+      "case": "checkpoint-openai-detailed-2",
+      "provider": "openai",
+      "summary": {
+        "requests": 6,
+        "previously_observed": 4,
+        "diagnostic_with_declaration": 1,
+        "diagnostic_with_diagnostic": 3,
+        "diagnostic_with_both": 1,
+        "diagnostic_bytes": 134975,
+        "diagnostic_output_allowance": 19769,
+        "diagnostic_lower_output_allowance": 0,
+        "source_with_declaration": 1,
+        "source_with_diagnostic": 3,
+        "source_with_both": 1,
+        "source_bytes": 134975,
+        "source_output_allowance": 19769,
+        "source_lower_output_allowance": 0,
+        "joint_with_declaration": 0,
+        "joint_with_diagnostic": 3,
+        "joint_with_both": 0,
+        "joint_bytes": 131782,
+        "joint_output_allowance": 21896,
+        "joint_lower_output_allowance": 0
+      },
+      "differences": [
+        {
+          "seq": 104,
+          "variants": {
+            "diagnostic": {
+              "declaration": true,
+              "diagnostic": true,
+              "output_allowance": 2373,
+              "bytes": 23712
+            },
+            "source": {
+              "declaration": true,
+              "diagnostic": true,
+              "output_allowance": 2373,
+              "bytes": 23712
+            },
+            "joint": {
+              "declaration": false,
+              "diagnostic": true,
+              "output_allowance": 4500,
+              "bytes": 20519
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

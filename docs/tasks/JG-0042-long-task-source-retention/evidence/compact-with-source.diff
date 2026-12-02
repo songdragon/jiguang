@@ -1,0 +1,388 @@
+--- a/crates/jiguang-core/src/context.rs
++++ b/crates/jiguang-core/src/context.rs
+@@ -15,0 +16 @@
++use source_view::SourceHistory;
+@@ -42 +43 @@
+-#[derive(Serialize)]
++#[derive(Clone, Serialize)]
+@@ -70,0 +72,2 @@
++    #[serde(skip)]
++    pub(crate) failure_source_history: &'a [ToolExchange],
+@@ -209,10 +212,8 @@
+-        if self.profile.uses_source_view()
+-            && let Some(source) = SourceView::from_history(
+-                self.history,
+-                self.omitted_tool_exchanges,
+-                self.history.len() - latest.len(),
+-                inline_limit,
+-                self.profile,
+-            )
+-        {
+-            items.push(PromptItem::SourceView(source));
++        if self.profile.uses_source_view() {
++            let history = self.source_history();
++            let inline_start = history.exchanges.len() - latest.len();
++            if let Some(source) =
++                SourceView::from_history(history, inline_start, inline_limit, self.profile)
++            {
++                items.push(PromptItem::SourceView(source));
++            }
+@@ -256,0 +258,37 @@
++    }
++
++    fn source_history(&self) -> SourceHistory<'_> {
++        if !self.failed_checks.is_empty()
++            && let Some(offset) = self.failure_source_start()
++        {
++            return SourceHistory {
++                exchanges: &self.failure_source_history[offset..],
++                offset,
++                restored_prefix: self.omitted_tool_exchanges - offset,
++            };
++        }
++        SourceHistory {
++            exchanges: self.history,
++            offset: self.omitted_tool_exchanges,
++            restored_prefix: 0,
++        }
++    }
++
++    fn failure_source_start(&self) -> Option<usize> {
++        // Keep reads after the first proof for this snapshot, even if the same check
++        // is run again. SourceView still checks newer file and command effects.
++        self.failure_source_history
++            .iter()
++            .take(self.omitted_tool_exchanges.saturating_sub(1))
++            .position(|exchange| {
++                exchange
++                    .result
++                    .verification_evidence
++                    .as_ref()
++                    .is_some_and(|proof| {
++                        proof.task_revision == self.task.revision
++                            && proof.before == *self.workspace
++                            && proof.after.as_ref() == Some(self.workspace)
++                    })
++            })
++            .map(|index| index + 1)
+@@ -579,0 +618 @@
++            failure_source_history: &[],
+@@ -711,0 +751 @@
++            failure_source_history: &[],
+@@ -899,0 +940 @@
++            failure_source_history: &[],
+--- a/crates/jiguang-core/src/context/source_view.rs
++++ b/crates/jiguang-core/src/context/source_view.rs
+@@ -14,0 +15 @@
++const RESTORED_BYTES: usize = 6 * 1024;
+@@ -18,0 +20,8 @@
++    #[serde(skip)]
++    pub(crate) restored_lines: bool,
++}
++
++pub(super) struct SourceHistory<'a> {
++    pub(super) exchanges: &'a [ToolExchange],
++    pub(super) offset: usize,
++    pub(super) restored_prefix: usize,
+@@ -38,2 +47 @@
+-        history: &'a [ToolExchange],
+-        omitted: usize,
++        history: SourceHistory<'a>,
+@@ -63,2 +71,7 @@
+-        for (index_of_exchange, exchange) in history.iter().enumerate().rev() {
+-            let version_id = omitted + index_of_exchange + 1;
++        let mut restore_remaining = RESTORED_BYTES;
++        for (index_of_exchange, exchange) in history.exchanges.iter().enumerate().rev() {
++            let restored = index_of_exchange < history.restored_prefix;
++            if restored && restore_remaining == 0 {
++                break;
++            }
++            let version_id = history.offset + index_of_exchange + 1;
+@@ -74 +87,7 @@
+-                    current.add(source, limit, file_bytes);
++                    if restored {
++                        let previous = current.bytes;
++                        current.add(source, None, file_bytes.min(previous + restore_remaining));
++                        restore_remaining -= current.bytes - previous;
++                    } else {
++                        current.add(source, limit, file_bytes);
++                    }
+@@ -111,5 +130,6 @@
+-                Some(ObservedSource {
+-                    path: file.path,
+-                    version_id,
+-                    source,
+-                })
++                (!source.is_empty() || version_id > history.offset + history.restored_prefix)
++                    .then_some(ObservedSource {
++                        path: file.path,
++                        version_id,
++                        source,
++                    })
+@@ -119 +139,4 @@
+-        (!source_view.is_empty()).then_some(Self { source_view })
++        (!source_view.is_empty()).then_some(Self {
++            source_view,
++            restored_lines: restore_remaining != RESTORED_BYTES,
++        })
+@@ -223,0 +247,20 @@
++    fn view<'a>(
++        exchanges: &'a [ToolExchange],
++        offset: usize,
++        inline_start: usize,
++        inline_limit: Option<usize>,
++        profile: ProfileId,
++    ) -> SourceView<'a> {
++        SourceView::from_history(
++            SourceHistory {
++                exchanges,
++                offset,
++                restored_prefix: 0,
++            },
++            inline_start,
++            inline_limit,
++            profile,
++        )
++        .unwrap()
++    }
++
+@@ -235,2 +278 @@
+-            SourceView::from_history(&history, 0, 2, Some(100), profile)
+-                .unwrap()
++            view(&history, 0, 2, Some(100), profile)
+@@ -262,5 +304,3 @@
+-        let view =
+-            SourceView::from_history(&history, 8, history.len(), None, ProfileId::BaselineV1)
+-                .unwrap();
+-        assert_eq!(view.source_view.len(), 2);
+-        assert_eq!(view.source_view[0].version_id, 12);
++        let all = view(&history, 8, history.len(), None, ProfileId::BaselineV1);
++        assert_eq!(all.source_view.len(), 2);
++        assert_eq!(all.source_view[0].version_id, 12);
+@@ -268 +308 @@
+-            view.source_view[0].source,
++            all.source_view[0].source,
+@@ -271,4 +311,3 @@
+-        assert_eq!(view.source_view[1].version_id, 11);
+-        assert_eq!(view.source_view[1].source, "1 | latest\n");
+-        let inline =
+-            SourceView::from_history(&history, 8, 3, Some(100), ProfileId::BaselineV1).unwrap();
++        assert_eq!(all.source_view[1].version_id, 11);
++        assert_eq!(all.source_view[1].source, "1 | latest\n");
++        let inline = view(&history, 8, 3, Some(100), ProfileId::BaselineV1);
+@@ -305,2 +344 @@
+-        let edited =
+-            SourceView::from_history(&history[..2], 0, 2, None, ProfileId::BaselineV1).unwrap();
++        let edited = view(&history[..2], 0, 2, None, ProfileId::BaselineV1);
+@@ -309,3 +347 @@
+-        let current =
+-            SourceView::from_history(&history, 0, history.len(), None, ProfileId::BaselineV1)
+-                .unwrap();
++        let current = view(&history, 0, history.len(), None, ProfileId::BaselineV1);
+@@ -315 +351,58 @@
+-}
++
++    #[test]
++    fn restores_omitted_current_lines_without_reissuing_their_receipt() {
++        let history = [
++            read("src/a.rs", "old", "1 | obsolete\n"),
++            read("src/a.rs", "current", "1 | target\n2 | inline\n"),
++            read("src/a.rs", "current", "2 | inline\n"),
++        ];
++        let source = SourceView::from_history(
++            SourceHistory {
++                exchanges: &history,
++                offset: 7,
++                restored_prefix: 2,
++            },
++            2,
++            Some(200),
++            ProfileId::OpenAiResponsesV2,
++        )
++        .unwrap();
++        assert!(source.restored_lines);
++        assert_eq!(source.source_view[0].source, "1 | target\n");
++        assert_eq!(source.source_view[0].version_id, 10);
++    }
++
++    #[test]
++    fn restored_source_is_bounded_and_cannot_cross_unknown_commands() {
++        let long: String = (1..300)
++            .map(|i| format!("{i} | {}\n", "a".repeat(48)))
++            .collect();
++        let history = [
++            read("src/a.rs", "a", &long),
++            exchange(
++                ToolCall::RunCommand {
++                    argv: vec!["fixture".into()],
++                },
++                Effect::Command,
++                "Unknown effects",
++            ),
++        ];
++        let restore = |exchanges| {
++            SourceView::from_history(
++                SourceHistory {
++                    exchanges,
++                    offset: 0,
++                    restored_prefix: 1,
++                },
++                exchanges.len(),
++                None,
++                ProfileId::DeepSeekFlashMessagesV7,
++            )
++        };
++        let source = restore(&history[..1]).unwrap();
++        assert!(source.restored_lines);
++        assert!(source.source_view[0].source.len() <= RESTORED_BYTES);
++        assert!(source.source_view[0].source.ends_with('\n'));
++        assert!(restore(&history).is_none());
++    }
++}
+--- a/crates/jiguang-core/src/run.rs
++++ b/crates/jiguang-core/src/run.rs
+@@ -360,0 +361 @@
++            failure_source_history: &ledger.history,
+@@ -367,0 +369 @@
++            ..
+--- a/crates/jiguang-core/src/run/request.rs
++++ b/crates/jiguang-core/src/run/request.rs
+@@ -120,0 +121 @@
++    restored_source: bool,
+@@ -161,0 +163,41 @@
++    let failure_source_history = std::mem::take(&mut context.failure_source_history);
++    let failed_checks = context.failed_checks;
++    let normal = prepare_with_budget(
++        context,
++        scope,
++        model,
++        input_bytes,
++        remaining_tokens,
++        output_budget,
++    )?;
++    if !failed_checks.is_empty()
++        && !failure_source_history.is_empty()
++        && context.omitted_tool_exchanges != 0
++        && !model.preserves_request_prefix()
++    {
++        let mut focused = context.clone();
++        focused.failed_checks = failed_checks;
++        focused.failure_source_history = failure_source_history;
++        if let Ok(request) = prepare_with_budget(
++            &mut focused,
++            scope,
++            model,
++            input_bytes,
++            remaining_tokens,
++            output_budget,
++        ) && request.restored_source
++        {
++            return Ok(request);
++        }
++    }
++    Ok(normal)
++}
++
++fn prepare_with_budget(
++    context: &mut Context<'_>,
++    scope: ReplayScope<'_>,
++    model: &impl ModelAdapter,
++    input_bytes: usize,
++    remaining_tokens: u64,
++    output_budget: u64,
++) -> Result<PreparedRequest, (RunOutcome, String)> {
+@@ -180,0 +223,4 @@
++        let contains_restored_lines = input
++            .items
++            .iter()
++            .any(|item| matches!(item, PromptItem::SourceView(source) if source.restored_lines));
+@@ -196,0 +243 @@
++                    restored_source: contains_restored_lines,
+@@ -222,0 +270 @@
++                    restored_source: contains_restored_lines,
+@@ -230,2 +278,3 @@
+-        // Optional diagnostics cannot consume the last affordable model turn.
+-        if contains_check_diagnostics {
++        // The optional source attempt starts from an already affordable request.
++        // Try a shorter replay here and fall back to that request if this attempt fails.
++        if contains_check_diagnostics && context.failure_source_history.is_empty() {
+@@ -265 +314 @@
+-        ports::{FileChange, ToolIntent, ToolResult, VerificationEvidence},
++        ports::{FileChange, FileReadDigest, ToolIntent, ToolResult, VerificationEvidence},
+@@ -281 +330,8 @@
+-            Ok(vec![0; if diagnostics { 40 } else { 3 }])
++            let restored_source = request.items.iter().any(
++                |item| matches!(item, PromptItem::SourceView(source) if source.restored_lines),
++            );
++            Ok(vec![
++                0;
++                3 + usize::from(diagnostics) * 37
++                    + usize::from(restored_source) * 20
++            ])
+@@ -325 +381,47 @@
+-        for (byte_limit, remaining_tokens) in [(8, 100), (100, 21), (100, 100)] {
++        let mut result = ToolResult::new(ToolStatus::Ok, "src.rs sha256=known\n1 | current\n");
++        result.file_read_sha256 = Some(Box::new(FileReadDigest("known".into())));
++        let mut check = ToolResult::new(ToolStatus::Error, "Expected exit 2");
++        check.verification_evidence = Some(Box::new(VerificationEvidence {
++            task_revision: 1,
++            criterion_id: "compat".into(),
++            argv: vec![],
++            exit_code: Some(1),
++            before: snapshot.clone(),
++            after: Some(snapshot.clone()),
++            legacy: false,
++        }));
++        let history = [
++            ToolExchange {
++                intent: ToolIntent {
++                    execution_id: "seed".into(),
++                    batch_id: None,
++                    call: ToolCall::Verify {
++                        criterion_id: "compat".into(),
++                    },
++                    effect: Effect::Command,
++                    replay: None,
++                },
++                result: check,
++            },
++            ToolExchange {
++                intent: ToolIntent {
++                    execution_id: "read".into(),
++                    batch_id: None,
++                    call: ToolCall::ReadFile {
++                        path: "src.rs".into(),
++                        start_line: None,
++                        end_line: None,
++                    },
++                    effect: Effect::ReadOnly,
++                    replay: None,
++                },
++                result,
++            },
++        ];
++        for (byte_limit, remaining_tokens, expected) in [
++            (8, 100, 3),
++            (100, 21, 3),
++            (50, 100, 40),
++            (100, 57, 40),
++            (100, 100, 60),
++        ] {
+@@ -344 +446 @@
+-                omitted_tool_exchanges: 1,
++                omitted_tool_exchanges: 2,
+@@ -345,0 +448 @@
++                failure_source_history: &history,
+@@ -363,0 +467 @@
++            assert_eq!(request.bytes.len(), expected);
+@@ -365,6 +469,2 @@
+-                request.bytes.len(),
+-                if byte_limit < 40 || remaining_tokens < 56 {
+-                    3
+-                } else {
+-                    40
+-                }
++                request.token_reservation.unwrap().output_tokens,
++                18.min(remaining_tokens - expected as u64)
+@@ -372 +471,0 @@
+-            assert_eq!(request.token_reservation.unwrap().output_tokens, 18);

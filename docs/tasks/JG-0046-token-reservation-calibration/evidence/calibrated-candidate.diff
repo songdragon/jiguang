@@ -1,0 +1,83 @@
+--- a/crates/jiguang-core/src/model.rs
++++ b/crates/jiguang-core/src/model.rs
+@@ -205,0 +206,2 @@
++    OpenAiGpt62SolResponsesCalibrated,
++    DeepSeekFlashMessagesCalibrated,
+--- a/crates/jiguang-platform/src/providers/responses.rs
++++ b/crates/jiguang-platform/src/providers/responses.rs
+@@ -27,0 +28 @@
++    input_estimate_method: InputEstimateMethod,
+@@ -45,0 +47,6 @@
++        let input_estimate_method = match (provider, endpoint, model) {
++            (Provider::OpenAi, OPENAI_ENDPOINT, "gpt-6.2-sol") => {
++                InputEstimateMethod::OpenAiGpt62SolResponsesCalibrated
++            }
++            _ => InputEstimateMethod::EncodedBytes,
++        };
+@@ -51,0 +59 @@
++            input_estimate_method,
+@@ -62 +70 @@
+-        Some(input_estimate(prepared, InputEstimateMethod::EncodedBytes))
++        Some(input_estimate(prepared, self.input_estimate_method))
+@@ -382,0 +391,15 @@
++
++    #[test]
++    fn calibrates_only_the_official_gpt_sol_connection() {
++        for (endpoint, model, estimate) in [
++            (OPENAI_ENDPOINT, "gpt-6.2-sol", 1512),
++            (OPENAI_ENDPOINT, "other-model", 2128),
++            ("http://127.0.0.1/v1/responses", "gpt-6.2-sol", 2128),
++        ] {
++            let binding = Responses::new(endpoint, model, None).unwrap();
++            assert_eq!(
++                binding.estimate_input_tokens(&[b'x'; 2000]).unwrap().tokens,
++                estimate
++            );
++        }
++    }
+--- a/crates/jiguang-platform/src/providers/messages.rs
++++ b/crates/jiguang-platform/src/providers/messages.rs
+@@ -60 +60 @@
+-                    "deepseek-flash" => InputEstimateMethod::DeepSeekFlashMessages,
++                    "deepseek-flash" => InputEstimateMethod::DeepSeekFlashMessagesCalibrated,
+@@ -858,0 +859,23 @@
++    fn calibrates_only_the_official_flash_connection() {
++        for (endpoint, model, estimate) in [
++            (DEEPSEEK_MESSAGES_ENDPOINT, "deepseek-flash", 912),
++            (DEEPSEEK_MESSAGES_ENDPOINT, "deepseek-v4-pro", 628),
++            ("http://127.0.0.1/v1/messages", "deepseek-flash", 1128),
++        ] {
++            let binding = Messages::new(
++                MessagesVendor::DeepSeek,
++                endpoint,
++                model,
++                None,
++                MessagesThinking::Disabled,
++                None,
++            )
++            .unwrap();
++            assert_eq!(
++                binding.estimate_input_tokens(&[b'x'; 1000]).unwrap().tokens,
++                estimate
++            );
++        }
++    }
++
++    #[test]
+--- a/crates/jiguang-platform/src/providers/protocol.rs
++++ b/crates/jiguang-platform/src/providers/protocol.rs
+@@ -78,2 +78,2 @@
+-    let tokens = match method {
+-        InputEstimateMethod::EncodedBytes => bytes,
++    let (tokens, margin) = match method {
++        InputEstimateMethod::EncodedBytes => (bytes, 128),
+@@ -82 +82,5 @@
+-            bytes.div_ceil(2)
++            (bytes.div_ceil(2), 128)
++        }
++        InputEstimateMethod::OpenAiGpt62SolResponsesCalibrated => (bytes.div_ceil(2), 512),
++        InputEstimateMethod::DeepSeekFlashMessagesCalibrated => {
++            (bytes.saturating_mul(2).div_ceil(5), 512)
+@@ -86 +90 @@
+-        tokens: tokens.saturating_add(128),
++        tokens: tokens.saturating_add(margin),

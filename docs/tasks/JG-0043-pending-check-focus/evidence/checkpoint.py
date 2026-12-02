@@ -27,6 +27,7 @@ READS = (
     ("crates/jiguang-core/src/completion.rs", 1, 180),
     ("crates/jiguang-cli/tests/completion_contract.rs", 1, 200),
 )
+SOURCE_SAMPLES = {"declaration": (45, 83), "earlier-lines": (1, 39)}
 
 
 def tool(name, **arguments):
@@ -47,7 +48,7 @@ def frozen_edits(repo):
             for path, text in final_text.items()]
 
 
-def seed(out, baseline, runner, *, argument_diagnostics=False):
+def seed(out, baseline, runner, *, argument_diagnostics=False, source_sample=None):
     common.prepare(out, baseline, argument_diagnostics=argument_diagnostics)
     repo, state = out / "workspace", out / "state"
     criteria = []
@@ -61,6 +62,13 @@ def seed(out, baseline, runner, *, argument_diagnostics=False):
                    for path, start, end in READS)
     actions.extend(frozen_edits(repo))
     actions.extend(tool("verify", criterion_id=name) for name in ("behavior", "quality", "compatibility"))
+    if source_sample is not None:
+        start, end = SOURCE_SAMPLES[source_sample]
+        path = "crates/jiguang-cli/src/main.rs"
+        actions.append(tool("read_file", path=path, start_line=start, end_line=end))
+        manifest = json.loads((out / "manifest.json").read_text())
+        manifest["current_source_sample"] = {"name": source_sample, "path": path, "lines": [start, end]}
+        common.write_json(out / "manifest.json", manifest)
     actions.append({"action": "needs_input", "message": "Resume this patch from the recorded check results."})
     script = out / "seed.json"
     common.write_json(script, actions)
@@ -86,6 +94,7 @@ def main():
     parser.add_argument("--argument-diagnostics", action="store_true")
     parser.add_argument("--max-tokens", type=int, default=45_000)
     parser.add_argument("--thinking", choices=("enabled", "disabled"))
+    parser.add_argument("--source-sample", choices=SOURCE_SAMPLES)
     args = parser.parse_args()
     model, profile, *protocol = common.SETTINGS[args.provider]
     if args.thinking is not None:
@@ -93,7 +102,8 @@ def main():
             parser.error("--thinking requires the DeepSeek Messages provider")
         protocol[protocol.index("--thinking") + 1] = args.thinking
     out, baseline, runner = [path.resolve() for path in (args.out, args.baseline, args.runner)]
-    checkpoint = seed(out, baseline, runner, argument_diagnostics=args.argument_diagnostics)
+    checkpoint = seed(out, baseline, runner, argument_diagnostics=args.argument_diagnostics,
+                      source_sample=args.source_sample)
     task = checkpoint["task"]["id"]
     resume = [runner, "--workspace", out / "workspace", "--data-dir", out / "state",
               "resume", task, "--provider", args.provider, "--model", model, "--profile", profile,

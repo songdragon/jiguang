@@ -1,0 +1,45 @@
+{
+  "source": "JG-0045 finalized Jiguang trial ledgers",
+  "cohorts": [
+    {
+      "model": "deepseek-flash",
+      "fixture": "frozen-checkpoint",
+      "samples": 19,
+      "minimum_ratio": 0.26347,
+      "median_ratio": 0.27751,
+      "maximum_ratio": 0.28833,
+      "estimated_inputs_below_actual": 0,
+      "calibrated_estimates_below_actual_on_same_encoded_request": 0
+    },
+    {
+      "model": "deepseek-flash",
+      "fixture": "full",
+      "samples": 83,
+      "minimum_ratio": 0.24528,
+      "median_ratio": 0.26475,
+      "maximum_ratio": 0.2972,
+      "estimated_inputs_below_actual": 0,
+      "calibrated_estimates_below_actual_on_same_encoded_request": 0
+    },
+    {
+      "model": "gpt-6.2-sol",
+      "fixture": "frozen-checkpoint",
+      "samples": 26,
+      "minimum_ratio": 0.22072,
+      "median_ratio": 0.22874,
+      "maximum_ratio": 0.25892,
+      "estimated_inputs_below_actual": 0,
+      "calibrated_estimates_below_actual_on_same_encoded_request": 0
+    },
+    {
+      "model": "gpt-6.2-sol",
+      "fixture": "full",
+      "samples": 82,
+      "minimum_ratio": 0.21902,
+      "median_ratio": 0.24371,
+      "maximum_ratio": 0.25548,
+      "estimated_inputs_below_actual": 0,
+      "calibrated_estimates_below_actual_on_same_encoded_request": 0
+    }
+  ]
+}

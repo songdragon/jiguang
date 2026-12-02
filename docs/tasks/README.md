@@ -51,6 +51,7 @@
 | [JG-0043](JG-0043-pending-check-focus/README.md) | 只差一项验收时的修复与收尾 | P0 | 暂缓 | JG-0036、JG-0040 |
 | [JG-0044](JG-0044-pre-edit-proof/README.md) | 跨 Run 保留编辑前的验证失败 | P0 | 已完成 | JG-0036、JG-0040、JG-0041 |
 | [JG-0045](JG-0045-argument-diagnostics/README.md) | 验收失败诊断对照 | P0 | 已完成 | JG-0040、JG-0043、JG-0044 |
+| [JG-0046](JG-0046-token-reservation-calibration/README.md) | 官方模型输入预留校准 | P0 | 暂缓 | JG-0013、JG-0042、JG-0045 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

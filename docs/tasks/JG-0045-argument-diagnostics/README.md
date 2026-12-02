@@ -93,7 +93,7 @@ GPT 在两个候选版本的检查点各有一次实际修复并通过独立验�
 [请求重放补丁](evidence/checkpoint-replay.diff)
 
 在 981455c 上用 `git apply --unidiff-zero` 依次应用第二版与重放补丁。编译
-`jiguang-cli` 的 `trace_request_visibility` 示例，输入本地事件账本、私有重放目录、
+`jiguang-platform` 的 `trace_request_visibility` 示例，输入本地事件账本、私有重放目录、
 预先创建的输出目录和工作区的 `AGENTS.md`。默认复核原编码长度。打开
 `JIGUANG_TRACE_RETAIN_FAILURES=1` 和 `JIGUANG_DIAGNOSTIC_ALLOW_CHANGED_LENGTH=1`
 重建保留版，再用计量脚本比较。归档只保存统计和摘要，原请求及私有重放留在本地。
