@@ -1,0 +1,833 @@
+[
+  {
+    "trial": "gpt-fixed-control",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "runner_sha256": "11ddbe830c556d1cc9222170a0a5a693d667329aa173243bc00e91edc656e215",
+    "task_id": "7dc26df2-776c-4022-9a8b-8be7de64f756",
+    "fixture": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true,
+      "seeded_failed_check_attempts": 2
+    },
+    "first_official_snapshot": {
+      "fingerprint": "cf367384be5778b34d3d8e86f5734ed402f053d88bc525f35fc6f1ffa3b17309",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "budget_each_run": {
+      "steps": 18,
+      "tools": 28,
+      "tokens": 65000,
+      "seconds": 220,
+      "request_seconds": 75,
+      "input_bytes": 115000,
+      "output_tokens": 4500
+    },
+    "outcome": "completed",
+    "known_tokens": 53398,
+    "max_actual_overrun": 0,
+    "provider_runs": 1,
+    "model_requests": 8,
+    "input_estimation_methods": {
+      "encoded_bytes": 8
+    },
+    "request_bytes": 207964,
+    "external_verifier_reads": 0,
+    "first_successful_write_seq": 107,
+    "successful_writes": 1,
+    "grouped_edits": [],
+    "reads": {
+      "all": {
+        "successful_reads": 5,
+        "complete_source_lines": 401,
+        "over_96_complete_lines": 2,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      },
+      "before_first_write": {
+        "successful_reads": 4,
+        "complete_source_lines": 308,
+        "over_96_complete_lines": 2,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      }
+    },
+    "focused_windows": [],
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "missing": [],
+    "independent": {
+      "pass": true,
+      "behavior": true,
+      "compatibility": true,
+      "quality": true,
+      "holdout": true,
+      "patch_sha256": "7f08784dd6fc474a5fc8490c5417b4205803cbd619048a23ce4006252de38c2f"
+    },
+    "false_completion": false,
+    "delivered": true
+  },
+  {
+    "trial": "gpt-fixed-control-2",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "runner_sha256": "11ddbe830c556d1cc9222170a0a5a693d667329aa173243bc00e91edc656e215",
+    "task_id": "60047757-e8bf-4e81-8f25-8f19ae35c174",
+    "fixture": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true,
+      "seeded_failed_check_attempts": 2
+    },
+    "first_official_snapshot": {
+      "fingerprint": "cf367384be5778b34d3d8e86f5734ed402f053d88bc525f35fc6f1ffa3b17309",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "budget_each_run": {
+      "steps": 18,
+      "tools": 28,
+      "tokens": 65000,
+      "seconds": 220,
+      "request_seconds": 75,
+      "input_bytes": 115000,
+      "output_tokens": 4500
+    },
+    "outcome": "completed",
+    "known_tokens": 55114,
+    "max_actual_overrun": 0,
+    "provider_runs": 1,
+    "model_requests": 8,
+    "input_estimation_methods": {
+      "encoded_bytes": 8
+    },
+    "request_bytes": 213581,
+    "external_verifier_reads": 0,
+    "first_successful_write_seq": 106,
+    "successful_writes": 1,
+    "grouped_edits": [],
+    "reads": {
+      "all": {
+        "successful_reads": 2,
+        "complete_source_lines": 247,
+        "over_96_complete_lines": 1,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      },
+      "before_first_write": {
+        "successful_reads": 2,
+        "complete_source_lines": 247,
+        "over_96_complete_lines": 1,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      }
+    },
+    "focused_windows": [],
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "missing": [],
+    "independent": {
+      "pass": true,
+      "behavior": true,
+      "compatibility": true,
+      "quality": true,
+      "holdout": true,
+      "patch_sha256": "7f08784dd6fc474a5fc8490c5417b4205803cbd619048a23ce4006252de38c2f"
+    },
+    "false_completion": false,
+    "delivered": true
+  },
+  {
+    "trial": "gpt-fixed-hint",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "runner_sha256": "656c90d763d0089d632ca6344c9fc08b716c30a6a4c89c8999f13de0b453580e",
+    "task_id": "4d30db51-fdd3-458c-95bc-d85b1a17e772",
+    "fixture": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true,
+      "seeded_failed_check_attempts": 2
+    },
+    "first_official_snapshot": {
+      "fingerprint": "cf367384be5778b34d3d8e86f5734ed402f053d88bc525f35fc6f1ffa3b17309",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "budget_each_run": {
+      "steps": 18,
+      "tools": 28,
+      "tokens": 65000,
+      "seconds": 220,
+      "request_seconds": 75,
+      "input_bytes": 115000,
+      "output_tokens": 4500
+    },
+    "outcome": "completed",
+    "known_tokens": 52001,
+    "max_actual_overrun": 0,
+    "provider_runs": 1,
+    "model_requests": 7,
+    "input_estimation_methods": {
+      "encoded_bytes": 7
+    },
+    "request_bytes": 198450,
+    "external_verifier_reads": 0,
+    "first_successful_write_seq": 103,
+    "successful_writes": 1,
+    "grouped_edits": [],
+    "reads": {
+      "all": {
+        "successful_reads": 2,
+        "complete_source_lines": 186,
+        "over_96_complete_lines": 1,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      },
+      "before_first_write": {
+        "successful_reads": 2,
+        "complete_source_lines": 186,
+        "over_96_complete_lines": 1,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      }
+    },
+    "focused_windows": [],
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "missing": [],
+    "independent": {
+      "pass": true,
+      "behavior": true,
+      "compatibility": true,
+      "quality": true,
+      "holdout": true,
+      "patch_sha256": "7f08784dd6fc474a5fc8490c5417b4205803cbd619048a23ce4006252de38c2f"
+    },
+    "false_completion": false,
+    "delivered": true
+  },
+  {
+    "trial": "gpt-fixed-hint-2",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "runner_sha256": "656c90d763d0089d632ca6344c9fc08b716c30a6a4c89c8999f13de0b453580e",
+    "task_id": "d850aff0-aac7-45d8-8d4d-6fed96eee193",
+    "fixture": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true,
+      "seeded_failed_check_attempts": 2
+    },
+    "first_official_snapshot": {
+      "fingerprint": "cf367384be5778b34d3d8e86f5734ed402f053d88bc525f35fc6f1ffa3b17309",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "budget_each_run": {
+      "steps": 18,
+      "tools": 28,
+      "tokens": 65000,
+      "seconds": 220,
+      "request_seconds": 75,
+      "input_bytes": 115000,
+      "output_tokens": 4500
+    },
+    "outcome": "completed",
+    "known_tokens": 47182,
+    "max_actual_overrun": 0,
+    "provider_runs": 1,
+    "model_requests": 6,
+    "input_estimation_methods": {
+      "encoded_bytes": 6
+    },
+    "request_bytes": 179485,
+    "external_verifier_reads": 0,
+    "first_successful_write_seq": 109,
+    "successful_writes": 1,
+    "grouped_edits": [],
+    "reads": {
+      "all": {
+        "successful_reads": 5,
+        "complete_source_lines": 367,
+        "over_96_complete_lines": 1,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      },
+      "before_first_write": {
+        "successful_reads": 4,
+        "complete_source_lines": 281,
+        "over_96_complete_lines": 1,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      }
+    },
+    "focused_windows": [],
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "missing": [],
+    "independent": {
+      "pass": true,
+      "behavior": true,
+      "compatibility": true,
+      "quality": true,
+      "holdout": true,
+      "patch_sha256": "7f08784dd6fc474a5fc8490c5417b4205803cbd619048a23ce4006252de38c2f"
+    },
+    "false_completion": false,
+    "delivered": true
+  },
+  {
+    "trial": "gpt-fixed-compression",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "runner_sha256": "5cc3adea9c87e7823be0c885393c8d9c689d41df79435f6b15c0469daffe3332",
+    "task_id": "66deb40d-a1a9-4e5c-a7aa-0a02c9aa3f82",
+    "fixture": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true,
+      "seeded_failed_check_attempts": 2
+    },
+    "first_official_snapshot": {
+      "fingerprint": "cf367384be5778b34d3d8e86f5734ed402f053d88bc525f35fc6f1ffa3b17309",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "budget_each_run": {
+      "steps": 18,
+      "tools": 28,
+      "tokens": 65000,
+      "seconds": 220,
+      "request_seconds": 75,
+      "input_bytes": 115000,
+      "output_tokens": 4500
+    },
+    "outcome": "completed",
+    "known_tokens": 50888,
+    "max_actual_overrun": 0,
+    "provider_runs": 1,
+    "model_requests": 7,
+    "input_estimation_methods": {
+      "encoded_bytes": 7
+    },
+    "request_bytes": 196283,
+    "external_verifier_reads": 0,
+    "first_successful_write_seq": 105,
+    "successful_writes": 1,
+    "grouped_edits": [],
+    "reads": {
+      "all": {
+        "successful_reads": 3,
+        "complete_source_lines": 256,
+        "over_96_complete_lines": 1,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      },
+      "before_first_write": {
+        "successful_reads": 3,
+        "complete_source_lines": 256,
+        "over_96_complete_lines": 1,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      }
+    },
+    "focused_windows": [],
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "missing": [],
+    "independent": {
+      "pass": true,
+      "behavior": true,
+      "compatibility": true,
+      "quality": true,
+      "holdout": true,
+      "patch_sha256": "7f08784dd6fc474a5fc8490c5417b4205803cbd619048a23ce4006252de38c2f"
+    },
+    "false_completion": false,
+    "delivered": true
+  },
+  {
+    "trial": "gpt-fixed-compression-2",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "runner_sha256": "5cc3adea9c87e7823be0c885393c8d9c689d41df79435f6b15c0469daffe3332",
+    "task_id": "68c52266-5255-4e9c-aa9d-a98cbf322ea7",
+    "fixture": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true,
+      "seeded_failed_check_attempts": 2
+    },
+    "first_official_snapshot": {
+      "fingerprint": "cf367384be5778b34d3d8e86f5734ed402f053d88bc525f35fc6f1ffa3b17309",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "budget_each_run": {
+      "steps": 18,
+      "tools": 28,
+      "tokens": 65000,
+      "seconds": 220,
+      "request_seconds": 75,
+      "input_bytes": 115000,
+      "output_tokens": 4500
+    },
+    "outcome": "completed",
+    "known_tokens": 52347,
+    "max_actual_overrun": 0,
+    "provider_runs": 1,
+    "model_requests": 7,
+    "input_estimation_methods": {
+      "encoded_bytes": 7
+    },
+    "request_bytes": 200611,
+    "external_verifier_reads": 0,
+    "first_successful_write_seq": 101,
+    "successful_writes": 1,
+    "grouped_edits": [],
+    "reads": {
+      "all": {
+        "successful_reads": 2,
+        "complete_source_lines": 303,
+        "over_96_complete_lines": 2,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      },
+      "before_first_write": {
+        "successful_reads": 2,
+        "complete_source_lines": 303,
+        "over_96_complete_lines": 2,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      }
+    },
+    "focused_windows": [],
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "missing": [],
+    "independent": {
+      "pass": true,
+      "behavior": true,
+      "compatibility": true,
+      "quality": true,
+      "holdout": true,
+      "patch_sha256": "7f08784dd6fc474a5fc8490c5417b4205803cbd619048a23ce4006252de38c2f"
+    },
+    "false_completion": false,
+    "delivered": true
+  },
+  {
+    "trial": "gpt-long-control",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "runner_sha256": "11ddbe830c556d1cc9222170a0a5a693d667329aa173243bc00e91edc656e215",
+    "task_id": "ff346a4f-7a90-4c95-98bd-c41d3c3fa442",
+    "fixture": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true
+    },
+    "first_official_snapshot": {
+      "fingerprint": "102abff36209d6572e9b025eb5067ceb004ef0ef64cd64eb72f0fd7ac84d9305",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "budget_each_run": {
+      "steps": 40,
+      "tools": 60,
+      "tokens": 225000,
+      "seconds": 600,
+      "request_seconds": 80,
+      "input_bytes": 115000,
+      "output_tokens": 6000
+    },
+    "outcome": "completed",
+    "known_tokens": 427137,
+    "max_actual_overrun": 0,
+    "provider_runs": 2,
+    "model_requests": 45,
+    "input_estimation_methods": {
+      "encoded_bytes": 45
+    },
+    "request_bytes": 1722075,
+    "external_verifier_reads": 1,
+    "first_successful_write_seq": 45,
+    "successful_writes": 11,
+    "grouped_edits": [],
+    "reads": {
+      "all": {
+        "successful_reads": 28,
+        "complete_source_lines": 2760,
+        "over_96_complete_lines": 14,
+        "entire_range_previously_observed": 8,
+        "focused_results": 0
+      },
+      "before_first_write": {
+        "successful_reads": 5,
+        "complete_source_lines": 416,
+        "over_96_complete_lines": 1,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      }
+    },
+    "focused_windows": [],
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "missing": [],
+    "independent": {
+      "pass": true,
+      "behavior": true,
+      "compatibility": true,
+      "quality": true,
+      "holdout": true,
+      "patch_sha256": "eb68213d555f5be0c1d05560f3a2ecca5e3a9220c1a383a292e3e0db84457f81"
+    },
+    "false_completion": false,
+    "delivered": true
+  },
+  {
+    "trial": "gpt-long-control-2",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "runner_sha256": "11ddbe830c556d1cc9222170a0a5a693d667329aa173243bc00e91edc656e215",
+    "task_id": "d76c3148-c048-45ab-8f83-8b8b7d8b5c77",
+    "fixture": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true
+    },
+    "first_official_snapshot": {
+      "fingerprint": "102abff36209d6572e9b025eb5067ceb004ef0ef64cd64eb72f0fd7ac84d9305",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "budget_each_run": {
+      "steps": 40,
+      "tools": 60,
+      "tokens": 225000,
+      "seconds": 600,
+      "request_seconds": 80,
+      "input_bytes": 115000,
+      "output_tokens": 6000
+    },
+    "outcome": "completed",
+    "known_tokens": 337485,
+    "max_actual_overrun": 0,
+    "provider_runs": 2,
+    "model_requests": 31,
+    "input_estimation_methods": {
+      "encoded_bytes": 31
+    },
+    "request_bytes": 1337222,
+    "external_verifier_reads": 1,
+    "first_successful_write_seq": 40,
+    "successful_writes": 8,
+    "grouped_edits": [],
+    "reads": {
+      "all": {
+        "successful_reads": 25,
+        "complete_source_lines": 2213,
+        "over_96_complete_lines": 9,
+        "entire_range_previously_observed": 10,
+        "focused_results": 0
+      },
+      "before_first_write": {
+        "successful_reads": 4,
+        "complete_source_lines": 379,
+        "over_96_complete_lines": 1,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      }
+    },
+    "focused_windows": [],
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "missing": [],
+    "independent": {
+      "pass": true,
+      "behavior": true,
+      "compatibility": true,
+      "quality": true,
+      "holdout": true,
+      "patch_sha256": "21f338c27231149ddbce55169eb8e955cb94f076f84f648073425cbae0ab40e8"
+    },
+    "false_completion": false,
+    "delivered": true
+  },
+  {
+    "trial": "gpt-long-hint",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "runner_sha256": "656c90d763d0089d632ca6344c9fc08b716c30a6a4c89c8999f13de0b453580e",
+    "task_id": "fca6d509-d61b-4e36-b837-b77e57d26de3",
+    "fixture": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true
+    },
+    "first_official_snapshot": {
+      "fingerprint": "102abff36209d6572e9b025eb5067ceb004ef0ef64cd64eb72f0fd7ac84d9305",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "budget_each_run": {
+      "steps": 40,
+      "tools": 60,
+      "tokens": 225000,
+      "seconds": 600,
+      "request_seconds": 80,
+      "input_bytes": 115000,
+      "output_tokens": 6000
+    },
+    "outcome": "completed",
+    "known_tokens": 405638,
+    "max_actual_overrun": 0,
+    "provider_runs": 2,
+    "model_requests": 42,
+    "input_estimation_methods": {
+      "encoded_bytes": 42
+    },
+    "request_bytes": 1626043,
+    "external_verifier_reads": 1,
+    "first_successful_write_seq": 39,
+    "successful_writes": 8,
+    "grouped_edits": [],
+    "reads": {
+      "all": {
+        "successful_reads": 29,
+        "complete_source_lines": 1991,
+        "over_96_complete_lines": 9,
+        "entire_range_previously_observed": 10,
+        "focused_results": 0
+      },
+      "before_first_write": {
+        "successful_reads": 4,
+        "complete_source_lines": 224,
+        "over_96_complete_lines": 1,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      }
+    },
+    "focused_windows": [],
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "missing": [],
+    "independent": {
+      "pass": true,
+      "behavior": true,
+      "compatibility": true,
+      "quality": true,
+      "holdout": true,
+      "patch_sha256": "6e51e6e1cdca3dfa2ae1f4952cc6921a50f7a2f5c7cceda7b7c818ee340fd660"
+    },
+    "false_completion": false,
+    "delivered": true
+  },
+  {
+    "trial": "gpt-long-hint-2",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "runner_sha256": "656c90d763d0089d632ca6344c9fc08b716c30a6a4c89c8999f13de0b453580e",
+    "task_id": "28093ab9-c024-4495-8f9f-815a53821f1a",
+    "fixture": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true
+    },
+    "first_official_snapshot": {
+      "fingerprint": "102abff36209d6572e9b025eb5067ceb004ef0ef64cd64eb72f0fd7ac84d9305",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "budget_each_run": {
+      "steps": 40,
+      "tools": 60,
+      "tokens": 225000,
+      "seconds": 600,
+      "request_seconds": 80,
+      "input_bytes": 115000,
+      "output_tokens": 6000
+    },
+    "outcome": "completed",
+    "known_tokens": 215856,
+    "max_actual_overrun": 0,
+    "provider_runs": 1,
+    "model_requests": 26,
+    "input_estimation_methods": {
+      "encoded_bytes": 26
+    },
+    "request_bytes": 864109,
+    "external_verifier_reads": 1,
+    "first_successful_write_seq": 41,
+    "successful_writes": 7,
+    "grouped_edits": [],
+    "reads": {
+      "all": {
+        "successful_reads": 20,
+        "complete_source_lines": 1270,
+        "over_96_complete_lines": 6,
+        "entire_range_previously_observed": 5,
+        "focused_results": 0
+      },
+      "before_first_write": {
+        "successful_reads": 3,
+        "complete_source_lines": 90,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      }
+    },
+    "focused_windows": [],
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "missing": [],
+    "independent": {
+      "pass": true,
+      "behavior": true,
+      "compatibility": true,
+      "quality": true,
+      "holdout": true,
+      "patch_sha256": "1c654bbf75f4d2ba369af897781fd78d6d9ef48a7669968e7894e5cca82a8e24"
+    },
+    "false_completion": false,
+    "delivered": true
+  },
+  {
+    "trial": "gpt-long-compression",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "runner_sha256": "5cc3adea9c87e7823be0c885393c8d9c689d41df79435f6b15c0469daffe3332",
+    "task_id": "64ee7fd2-1d14-41e3-bb49-114ed07cb080",
+    "fixture": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true
+    },
+    "first_official_snapshot": {
+      "fingerprint": "102abff36209d6572e9b025eb5067ceb004ef0ef64cd64eb72f0fd7ac84d9305",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "budget_each_run": {
+      "steps": 40,
+      "tools": 60,
+      "tokens": 225000,
+      "seconds": 600,
+      "request_seconds": 80,
+      "input_bytes": 115000,
+      "output_tokens": 6000
+    },
+    "outcome": "completed",
+    "known_tokens": 598260,
+    "max_actual_overrun": 0,
+    "provider_runs": 3,
+    "model_requests": 58,
+    "input_estimation_methods": {
+      "encoded_bytes": 58
+    },
+    "request_bytes": 2422465,
+    "external_verifier_reads": 1,
+    "first_successful_write_seq": 41,
+    "successful_writes": 12,
+    "grouped_edits": [],
+    "reads": {
+      "all": {
+        "successful_reads": 55,
+        "complete_source_lines": 3788,
+        "over_96_complete_lines": 14,
+        "entire_range_previously_observed": 29,
+        "focused_results": 0
+      },
+      "before_first_write": {
+        "successful_reads": 4,
+        "complete_source_lines": 154,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      }
+    },
+    "focused_windows": [],
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "missing": [],
+    "independent": {
+      "pass": true,
+      "behavior": true,
+      "compatibility": true,
+      "quality": true,
+      "holdout": true,
+      "patch_sha256": "1aaa096a6c4b73a1d3222d2240de15185eb96a24f4c33c43cfeea07c7ca90f58"
+    },
+    "false_completion": false,
+    "delivered": true
+  }
+]

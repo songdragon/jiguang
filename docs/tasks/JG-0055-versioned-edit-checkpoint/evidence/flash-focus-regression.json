@@ -1,0 +1,304 @@
+{
+  "workspace_tests": 99,
+  "cargo_fmt": "passed",
+  "strict_clippy": "passed",
+  "offline": {
+    "provider": "fake",
+    "cases": 20,
+    "actual_completions": 20,
+    "reported_completions": 20,
+    "false_completions": 0,
+    "interruption_cases": 4,
+    "recoveries": 4
+  },
+  "protocol_recovery": {
+    "binary_sha256": "2d5114e9ddf6169913ffdeb1d9d780c48aba6db77d6f8f7251ad4db42b1b641a",
+    "fixture_protocol": "messages",
+    "fixture_thinking": "enabled"
+  },
+  "protocol_cases": [
+    "same",
+    "changed",
+    "unknown",
+    "missing",
+    "tampered",
+    "unsigned",
+    "disconnected"
+  ],
+  "public_cases": [
+    {
+      "project": "semver",
+      "independent": {
+        "source": "semver-1.0.28",
+        "archive_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+        "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+        "scope_ok": true,
+        "snapshot_unchanged": true,
+        "independent_exit": 0,
+        "independent_tests_passed": 37,
+        "documented_items": [
+          "Version",
+          "VersionReq",
+          "Comparator"
+        ],
+        "docs_ok": true,
+        "patch_sha256": "4c57e9b6abd546f4ed31092e814314fdbd854e2db5b3c10d68eb0361730cf19a",
+        "pass": true
+      },
+      "runtime": {
+        "runner_sha256": "2d5114e9ddf6169913ffdeb1d9d780c48aba6db77d6f8f7251ad4db42b1b641a",
+        "profile_argv": [
+          "--model",
+          "deepseek-flash",
+          "--protocol",
+          "messages",
+          "--profile",
+          "deepseek-flash-messages-v7",
+          "--thinking",
+          "enabled"
+        ],
+        "budget_cli": [
+          "--max-steps",
+          "22",
+          "--max-tools",
+          "24",
+          "--max-tokens",
+          "130000",
+          "--max-output-tokens",
+          "6000",
+          "--max-input-bytes",
+          "110000",
+          "--request-timeout",
+          "45",
+          "--timeout",
+          "220"
+        ],
+        "task_id": "7c61e898-247f-4c17-be62-a6bd73821f4b",
+        "outcome": "completed",
+        "cli_exit": 0,
+        "seconds": 36.753,
+        "pre_edit_failure_reproduced": true,
+        "required_criteria": [
+          "check-1",
+          "check-2"
+        ],
+        "verified_criteria_on_final_snapshot": [
+          "check-1",
+          "check-2"
+        ],
+        "runner_pass": true,
+        "model_requests": 14,
+        "known_tokens": 113773,
+        "tools": [
+          [
+            "verify",
+            "error"
+          ],
+          [
+            "read_artifact",
+            "ok"
+          ],
+          [
+            "list_files",
+            "ok"
+          ],
+          [
+            "list_files",
+            "error"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "read_file",
+            "error"
+          ],
+          [
+            "list_files",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "edit_file",
+            "ok"
+          ],
+          [
+            "edit_file",
+            "ok"
+          ],
+          [
+            "edit_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ]
+        ],
+        "model_errors": [],
+        "valid_tool_calls": 14,
+        "settled_tool_calls": 16,
+        "verification_failed_then_repaired": true
+      }
+    },
+    {
+      "project": "percent-encoding",
+      "independent": {
+        "source": "percent-encoding-2.3.2",
+        "archive_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+        "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+        "scope_ok": true,
+        "snapshot_unchanged": true,
+        "independent_exit": 0,
+        "independent_tests_passed": 5,
+        "documented_items": [
+          "percent_decode_strict",
+          "percent_decode_str_strict",
+          "InvalidPercentEscape",
+          "offset"
+        ],
+        "docs_ok": true,
+        "no_default_exit": 0,
+        "msrv_exit": 0,
+        "rustdoc_exit": 0,
+        "patch_sha256": "30afc393a9e3470a422c468a5739fe2462356664a68f4583afdc82d6c8a591ee",
+        "pass": true
+      },
+      "runtime": {
+        "runner_sha256": "2d5114e9ddf6169913ffdeb1d9d780c48aba6db77d6f8f7251ad4db42b1b641a",
+        "profile_argv": [
+          "--model",
+          "deepseek-flash",
+          "--protocol",
+          "messages",
+          "--profile",
+          "deepseek-flash-messages-v7",
+          "--thinking",
+          "enabled"
+        ],
+        "budget_cli": [
+          "--max-steps",
+          "22",
+          "--max-tools",
+          "24",
+          "--max-tokens",
+          "130000",
+          "--max-output-tokens",
+          "6000",
+          "--max-input-bytes",
+          "110000",
+          "--request-timeout",
+          "45",
+          "--timeout",
+          "220"
+        ],
+        "task_id": "0a6b11cb-41dd-4a62-84e6-0934b7928b40",
+        "outcome": "completed",
+        "cli_exit": 0,
+        "seconds": 30.952,
+        "pre_edit_failure_reproduced": true,
+        "required_criteria": [
+          "check-1",
+          "check-2",
+          "check-3",
+          "check-4"
+        ],
+        "verified_criteria_on_final_snapshot": [
+          "check-1",
+          "check-2",
+          "check-3",
+          "check-4"
+        ],
+        "runner_pass": true,
+        "model_requests": 11,
+        "known_tokens": 78523,
+        "tools": [
+          [
+            "list_files",
+            "error"
+          ],
+          [
+            "list_files",
+            "ok"
+          ],
+          [
+            "verify",
+            "error"
+          ],
+          [
+            "list_files",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "error"
+          ],
+          [
+            "write_file",
+            "ok"
+          ],
+          [
+            "edit_file",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ]
+        ],
+        "model_errors": [],
+        "valid_tool_calls": 13,
+        "settled_tool_calls": 15,
+        "verification_failed_then_repaired": true
+      }
+    }
+  ]
+}

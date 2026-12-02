@@ -59,6 +59,8 @@
 | [JG-0051](JG-0051-repeated-verifier-failure/README.md) | 提示同一工作区的重复验收失败 | P0 | 进行中 | JG-0048、JG-0050 |
 | [JG-0052](JG-0052-flash-source-view-allocation/README.md) | Flash 源码视图的按需保留 | P0 | 暂缓 | JG-0040、JG-0042、JG-0048 |
 | [JG-0053](JG-0053-peer-regression-review/README.md) | 四方公开题复验与长任务优化复盘 | P0 | 进行中 | JG-0034、JG-0040、JG-0051、JG-0052 |
+| [JG-0054](JG-0054-standalone-verifier-feedback/README.md) | 独立验证重复验收反馈 | P0 | 已完成 | JG-0040、JG-0051、JG-0053 |
+| [JG-0055](JG-0055-versioned-edit-checkpoint/README.md) | Flash 的版本化编辑提示 | P0 | 暂缓 | JG-0040、JG-0052、JG-0053 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

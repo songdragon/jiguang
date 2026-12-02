@@ -76,6 +76,10 @@ GPT 用标准库 `is_ascii_hexdigit` 校验，Flash 又实现了返回数值的�
 [复盘共同输入](evidence/discussion-input.md) · [两款模型的实际回复](evidence/discussion.json) ·
 [Flash 源码窗口反证](../JG-0052-flash-source-view-allocation/README.md)
 
+随后已运行两项独立对照。[JG-0054](../JG-0054-standalone-verifier-feedback/README.md)
+复验 GPT 重复失败提示和回执压缩。[JG-0055](../JG-0055-versioned-edit-checkpoint/README.md)
+复验 Flash 的版本化编辑提示。桌面同题新跑仍登记在本任务。
+
 ## 复现
 
 从任务索引引用的共同评分器用 `prepare` 生成独立工作区。桌面打开工作区并投递

@@ -1,0 +1,99 @@
+[
+  {
+    "trial": "flash-long-focus",
+    "matched": 27,
+    "unmatched": [],
+    "feedback": []
+  },
+  {
+    "trial": "flash-long-ready",
+    "matched": 44,
+    "unmatched": [],
+    "feedback": [
+      {
+        "seq": 57,
+        "bytes": 46565,
+        "edit_checkpoint": true,
+        "repeated_failure": false,
+        "compacted_verifier": false
+      },
+      {
+        "seq": 62,
+        "bytes": 55936,
+        "edit_checkpoint": true,
+        "repeated_failure": false,
+        "compacted_verifier": false
+      },
+      {
+        "seq": 69,
+        "bytes": 63523,
+        "edit_checkpoint": true,
+        "repeated_failure": false,
+        "compacted_verifier": false
+      },
+      {
+        "seq": 83,
+        "bytes": 69275,
+        "edit_checkpoint": true,
+        "repeated_failure": false,
+        "compacted_verifier": false
+      },
+      {
+        "seq": 165,
+        "bytes": 97999,
+        "edit_checkpoint": true,
+        "repeated_failure": false,
+        "compacted_verifier": false
+      },
+      {
+        "seq": 170,
+        "bytes": 92762,
+        "edit_checkpoint": true,
+        "repeated_failure": false,
+        "compacted_verifier": false
+      },
+      {
+        "seq": 177,
+        "bytes": 93074,
+        "edit_checkpoint": true,
+        "repeated_failure": false,
+        "compacted_verifier": false
+      },
+      {
+        "seq": 182,
+        "bytes": 76765,
+        "edit_checkpoint": true,
+        "repeated_failure": false,
+        "compacted_verifier": false
+      },
+      {
+        "seq": 226,
+        "bytes": 79289,
+        "edit_checkpoint": true,
+        "repeated_failure": false,
+        "compacted_verifier": false
+      },
+      {
+        "seq": 249,
+        "bytes": 80983,
+        "edit_checkpoint": true,
+        "repeated_failure": false,
+        "compacted_verifier": false
+      },
+      {
+        "seq": 256,
+        "bytes": 80511,
+        "edit_checkpoint": true,
+        "repeated_failure": false,
+        "compacted_verifier": false
+      },
+      {
+        "seq": 263,
+        "bytes": 82291,
+        "edit_checkpoint": true,
+        "repeated_failure": false,
+        "compacted_verifier": false
+      }
+    ]
+  }
+]

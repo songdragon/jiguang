@@ -1,0 +1,124 @@
+{
+  "controlled_counterfactual": {
+    "compact": 37931,
+    "disable_only_compaction": 41762,
+    "saved": 3831,
+    "sequence": 87,
+    "changed_input_items": 1,
+    "projected_artifacts_compact": 2,
+    "projected_artifacts_without_compaction": 0,
+    "verification_evidence_unchanged": true
+  },
+  "live_reconstructions": [
+    {
+      "trial": "gpt-fixed-compression",
+      "matched": 6,
+      "unmatched": [],
+      "feedback": [
+        {
+          "seq": 87,
+          "bytes": 37931,
+          "edit_checkpoint": false,
+          "repeated_failure": true,
+          "compacted_verifier": true
+        },
+        {
+          "seq": 96,
+          "bytes": 47732,
+          "edit_checkpoint": false,
+          "repeated_failure": true,
+          "compacted_verifier": true
+        },
+        {
+          "seq": 101,
+          "bytes": 38617,
+          "edit_checkpoint": false,
+          "repeated_failure": true,
+          "compacted_verifier": true
+        }
+      ]
+    },
+    {
+      "trial": "gpt-long-compression",
+      "matched": 20,
+      "unmatched": [],
+      "feedback": [
+        {
+          "seq": 349,
+          "bytes": 60827,
+          "edit_checkpoint": false,
+          "repeated_failure": true,
+          "compacted_verifier": true
+        }
+      ]
+    },
+    {
+      "trial": "gpt-fixed-hint",
+      "matched": 6,
+      "unmatched": [],
+      "feedback": [
+        {
+          "seq": 87,
+          "bytes": 41587,
+          "edit_checkpoint": false,
+          "repeated_failure": true,
+          "compacted_verifier": false
+        },
+        {
+          "seq": 94,
+          "bytes": 46945,
+          "edit_checkpoint": false,
+          "repeated_failure": true,
+          "compacted_verifier": false
+        },
+        {
+          "seq": 99,
+          "bytes": 38116,
+          "edit_checkpoint": false,
+          "repeated_failure": true,
+          "compacted_verifier": false
+        }
+      ]
+    },
+    {
+      "trial": "gpt-fixed-hint-2",
+      "matched": 4,
+      "unmatched": [],
+      "feedback": [
+        {
+          "seq": 87,
+          "bytes": 41637,
+          "edit_checkpoint": false,
+          "repeated_failure": true,
+          "compacted_verifier": false
+        },
+        {
+          "seq": 96,
+          "bytes": 50119,
+          "edit_checkpoint": false,
+          "repeated_failure": true,
+          "compacted_verifier": false
+        },
+        {
+          "seq": 105,
+          "bytes": 22944,
+          "edit_checkpoint": false,
+          "repeated_failure": true,
+          "compacted_verifier": false
+        }
+      ]
+    },
+    {
+      "trial": "gpt-long-hint",
+      "matched": 17,
+      "unmatched": [],
+      "feedback": []
+    },
+    {
+      "trial": "gpt-long-hint-2",
+      "matched": 11,
+      "unmatched": [],
+      "feedback": []
+    }
+  ]
+}

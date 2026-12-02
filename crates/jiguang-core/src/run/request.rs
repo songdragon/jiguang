@@ -1,5 +1,5 @@
 use crate::{
-    context::{Context, ObservedCheck, PreEditFailure, PromptItem},
+    context::{Context, ObservedCheck, PreEditFailure, PromptItem, RepeatedFailure},
     event::Ledger,
     model::{ModelAdapter, ModelErrorKind, ReplayScope, TokenReservation},
     ports::{Effect, Snapshot, ToolCall, ToolExchange, ToolStatus},
@@ -32,10 +32,9 @@ pub(super) fn observed_checks<'a>(
     if !run.profile.shows_check_history() {
         return Vec::new();
     }
-    let prior_edits = if matches!(
-        run.profile,
-        ProfileId::OpenAiResponsesV2 | ProfileId::DeepSeekFlashMessagesV7
-    ) {
+    let show_repeated_failures = run.profile == ProfileId::OpenAiResponsesV2;
+    let prior_edits = if show_repeated_failures || run.profile == ProfileId::DeepSeekFlashMessagesV7
+    {
         pre_edit_history(&ledger.history)
     } else {
         &[]
@@ -66,6 +65,17 @@ pub(super) fn observed_checks<'a>(
                                 criterion,
                                 run.task_revision,
                             ),
+                            repeated_failure: if show_repeated_failures && exit_code != 0 {
+                                repeated_failure(
+                                    &ledger.history,
+                                    criterion,
+                                    run.task_revision,
+                                    workspace,
+                                    exit_code,
+                                )
+                            } else {
+                                None
+                            },
                         })
                 })
         })
@@ -73,26 +83,61 @@ pub(super) fn observed_checks<'a>(
 }
 
 fn pre_edit_history(history: &[ToolExchange]) -> &[ToolExchange] {
-    let end = history.iter().position(|entry| {
-        if entry.result.status == ToolStatus::Skipped {
-            return false;
-        }
-        if entry.result.status == ToolStatus::Uncertain {
-            return true;
-        }
-        match &entry.intent.effect {
-            Effect::ReadOnly => false,
-            Effect::Files(changes) => changes
-                .iter()
-                .any(|change| change.before.as_deref() != Some(change.after.as_str())),
-            Effect::Command => entry
-                .result
-                .verification_evidence
-                .as_ref()
-                .is_none_or(|proof| proof.after.as_ref() != Some(&proof.before)),
-        }
-    });
+    let end = history.iter().position(may_change_workspace);
     &history[..end.unwrap_or(history.len())]
+}
+
+fn may_change_workspace(entry: &ToolExchange) -> bool {
+    match entry.result.status {
+        ToolStatus::Skipped => return false,
+        ToolStatus::Uncertain => return true,
+        _ => {}
+    }
+    match &entry.intent.effect {
+        Effect::ReadOnly => false,
+        Effect::Files(changes) => changes
+            .iter()
+            .any(|change| change.before.as_deref() != Some(change.after.as_str())),
+        Effect::Command => entry
+            .result
+            .verification_evidence
+            .as_ref()
+            .is_none_or(|proof| proof.after.as_ref() != Some(&proof.before)),
+    }
+}
+
+fn repeated_failure<'a>(
+    history: &'a [ToolExchange],
+    criterion: &AcceptanceCriterion,
+    revision: u64,
+    current: &Snapshot,
+    exit_code: i32,
+) -> Option<RepeatedFailure<'a>> {
+    let mut failed = history.iter().rev()
+        .take_while(|entry| !may_change_workspace(entry))
+        .filter(|entry| entry.result.status != ToolStatus::Skipped
+            && matches!(&entry.intent.call, ToolCall::Verify{criterion_id} if *criterion_id == criterion.id))
+        .take_while(|entry| entry.result.status == ToolStatus::Error
+            && entry.intent.effect == Effect::Command
+            && entry.result.verification_evidence.as_deref().is_some_and(|proof| {
+                !proof.legacy
+                    && proof.criterion_id == criterion.id && proof.task_revision == revision
+                    && proof.argv == criterion.argv && proof.exit_code == Some(exit_code)
+                    && proof.before == *current && proof.after.as_ref() == Some(current)
+            }));
+    let latest = &failed.next()?.result.output;
+    let attempts = 1 + failed.count();
+    if attempts < 2 {
+        return None;
+    }
+    let mut start = latest.len().saturating_sub(640);
+    while !latest.is_char_boundary(start) {
+        start += 1;
+    }
+    Some(RepeatedFailure {
+        attempts,
+        latest_untrusted_log_tail: &latest[start..],
+    })
 }
 
 fn first_failure<'a>(
@@ -288,6 +333,128 @@ mod tests {
             },
             result,
         }
+    }
+
+    #[test]
+    fn repeated_failure_survives_different_logs_at_the_same_snapshot() {
+        let check = AcceptanceCriterion {
+            id: "quality".into(),
+            requirement: "Pass quality checks".into(),
+            argv: vec!["fixture".into()],
+        };
+        let current = Snapshot {
+            fingerprint: "current".into(),
+            head: None,
+        };
+        let first = verification(&check, &current, 1);
+        let mut latest = first.clone();
+        latest.result.output = format!("{}\nfailed test", "时序".repeat(400));
+        let history = [first.clone(), latest.clone()];
+        let observed = repeated_failure(&history, &check, 1, &current, 1).unwrap();
+        assert_eq!(observed.attempts, 2);
+        assert!(observed.latest_untrusted_log_tail.ends_with("failed test"));
+        assert!(observed.latest_untrusted_log_tail.len() <= 640);
+
+        let other_snapshot = Snapshot {
+            fingerprint: "different".into(),
+            head: None,
+        };
+        assert!(repeated_failure(&history, &check, 1, &other_snapshot, 1).is_none());
+        assert!(repeated_failure(&history, &check, 2, &current, 1).is_none());
+        let other_check = AcceptanceCriterion {
+            argv: vec!["different".into()],
+            ..check.clone()
+        };
+        assert!(repeated_failure(&history, &other_check, 1, &current, 1).is_none());
+        let passed = verification(&check, &current, 0);
+        assert!(
+            repeated_failure(
+                &[first.clone(), passed, latest.clone()],
+                &check,
+                1,
+                &current,
+                1
+            )
+            .is_none()
+        );
+        let mut uncertain = latest.clone();
+        uncertain.result.status = ToolStatus::Uncertain;
+        assert!(
+            repeated_failure(
+                &[first.clone(), uncertain, latest.clone()],
+                &check,
+                1,
+                &current,
+                1
+            )
+            .is_none()
+        );
+        latest.result.verification_evidence.as_mut().unwrap().legacy = true;
+        assert!(repeated_failure(&[first, latest], &check, 1, &current, 1).is_none());
+    }
+
+    #[test]
+    fn only_gpt_v2_projects_repeated_failure_without_replacing_check_evidence() {
+        let check = AcceptanceCriterion {
+            id: "quality".into(),
+            requirement: "Pass quality checks".into(),
+            argv: vec!["fixture".into()],
+        };
+        let snapshot = Snapshot {
+            fingerprint: "current".into(),
+            head: None,
+        };
+        let task = Task {
+            id: "task".into(),
+            revision: 1,
+            goal: "Fix the code".into(),
+            constraints: vec![],
+            acceptance_criteria: vec![check.clone()],
+            allowed_commands: vec![],
+        };
+        let mut ledger = Ledger::replay(vec![Envelope {
+            schema_version: 1,
+            seq: 1,
+            at_ms: 0,
+            task_id: task.id.clone(),
+            run_id: None,
+            event: Event::TaskCreated {
+                task,
+                initial_run_settings: None,
+            },
+        }])
+        .unwrap();
+        ledger.history = vec![
+            verification(&check, &snapshot, 1),
+            verification(&check, &snapshot, 1),
+        ];
+        let mut run = Run {
+            id: "resumed".into(),
+            resumed_from: Some("prior".into()),
+            task_revision: 1,
+            baseline: snapshot.clone(),
+            baseline_diff: None,
+            model: ModelBinding::Fake {
+                script: "fixture".into(),
+            },
+            profile: ProfileId::OpenAiResponsesV2,
+            client: None,
+            budget: Budget::default(),
+            user_input: String::new(),
+            granted_commands: vec![],
+            acknowledge_uncertain: false,
+        };
+        let gpt = serde_json::to_value(&observed_checks(&ledger, &run, &snapshot)[0]).unwrap();
+        run.profile = ProfileId::DeepSeekFlashMessagesV7;
+        let flash = serde_json::to_value(&observed_checks(&ledger, &run, &snapshot)[0]).unwrap();
+        assert_eq!(gpt["repeated_failure"]["attempts"], 2);
+        assert!(flash.get("repeated_failure").is_none());
+        assert_eq!(
+            gpt["failure_before_first_recorded_edit"],
+            flash["failure_before_first_recorded_edit"]
+        );
+        assert_eq!(gpt["matches_workspace"], true);
+        assert_eq!(flash["matches_workspace"], true);
     }
 
     #[test]

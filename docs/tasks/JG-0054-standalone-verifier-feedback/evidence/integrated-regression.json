@@ -1,0 +1,577 @@
+{
+  "cargo_fmt": "passed",
+  "strict_clippy": "passed",
+  "workspace_tests": 99,
+  "offline": {
+    "provider": "fake",
+    "cases": 20,
+    "actual_completions": 20,
+    "reported_completions": 20,
+    "false_completions": 0,
+    "interruption_cases": 4,
+    "recoveries": 4
+  },
+  "fixed_checkpoint_projection": {
+    "trial": "gpt-fixed-integrated",
+    "matched": 4,
+    "unmatched": [],
+    "feedback": [
+      {
+        "seq": 87,
+        "bytes": 41737,
+        "edit_checkpoint": false,
+        "repeated_failure": true,
+        "compacted_verifier": false
+      },
+      {
+        "seq": 96,
+        "bytes": 41133,
+        "edit_checkpoint": false,
+        "repeated_failure": true,
+        "compacted_verifier": false
+      },
+      {
+        "seq": 101,
+        "bytes": 33949,
+        "edit_checkpoint": false,
+        "repeated_failure": true,
+        "compacted_verifier": false
+      }
+    ]
+  },
+  "protocol_recovery": [
+    {
+      "binary_sha256": "c4806c947e0a64cdb3ed00d22de249ab14fe6a51e33d40bade8010ad545249bd",
+      "fixture_protocol": "responses",
+      "cases": [
+        "same",
+        "changed",
+        "unknown"
+      ]
+    },
+    {
+      "binary_sha256": "c4806c947e0a64cdb3ed00d22de249ab14fe6a51e33d40bade8010ad545249bd",
+      "fixture_protocol": "messages",
+      "fixture_thinking": "enabled",
+      "cases": [
+        "same",
+        "changed",
+        "unknown",
+        "missing",
+        "tampered",
+        "unsigned",
+        "disconnected"
+      ]
+    }
+  ],
+  "public_cases": [
+    {
+      "project": "semver",
+      "provider": "openai",
+      "run": {
+        "runner_sha256": "c4806c947e0a64cdb3ed00d22de249ab14fe6a51e33d40bade8010ad545249bd",
+        "profile_argv": [
+          "--model",
+          "gpt-6.2-sol",
+          "--protocol",
+          "responses",
+          "--profile",
+          "openai-responses-v2"
+        ],
+        "budget_cli": [
+          "--max-steps",
+          "22",
+          "--max-tools",
+          "24",
+          "--max-tokens",
+          "130000",
+          "--max-output-tokens",
+          "6000",
+          "--max-input-bytes",
+          "110000",
+          "--request-timeout",
+          "45",
+          "--timeout",
+          "220"
+        ],
+        "task_id": "026ed801-1f9e-437b-bc5b-e6b81411bad1",
+        "outcome": "completed",
+        "cli_exit": 0,
+        "seconds": 19.456,
+        "pre_edit_failure_reproduced": true,
+        "required_criteria": [
+          "check-1",
+          "check-2"
+        ],
+        "verified_criteria_on_final_snapshot": [
+          "check-1",
+          "check-2"
+        ],
+        "runner_pass": true,
+        "model_requests": 6,
+        "known_tokens": 26640,
+        "tools": [
+          [
+            "verify",
+            "error"
+          ],
+          [
+            "read_artifact",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "edit_file",
+            "ok"
+          ],
+          [
+            "edit_file",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ]
+        ],
+        "model_errors": [],
+        "valid_tool_calls": 11,
+        "settled_tool_calls": 11,
+        "verification_failed_then_repaired": true
+      },
+      "independent": {
+        "source": "semver-1.0.28",
+        "archive_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+        "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+        "scope_ok": true,
+        "snapshot_unchanged": true,
+        "independent_exit": 0,
+        "independent_tests_passed": 37,
+        "documented_items": [
+          "Version",
+          "VersionReq",
+          "Comparator"
+        ],
+        "docs_ok": true,
+        "patch_sha256": "d910ff8a514bd00b8db1757b69c3157e024fe733f6693e81921cf36791935fdf",
+        "pass": true
+      }
+    },
+    {
+      "project": "semver",
+      "provider": "deepseek",
+      "run": {
+        "runner_sha256": "c4806c947e0a64cdb3ed00d22de249ab14fe6a51e33d40bade8010ad545249bd",
+        "profile_argv": [
+          "--model",
+          "deepseek-flash",
+          "--protocol",
+          "messages",
+          "--profile",
+          "deepseek-flash-messages-v7",
+          "--thinking",
+          "enabled"
+        ],
+        "budget_cli": [
+          "--max-steps",
+          "22",
+          "--max-tools",
+          "24",
+          "--max-tokens",
+          "130000",
+          "--max-output-tokens",
+          "6000",
+          "--max-input-bytes",
+          "110000",
+          "--request-timeout",
+          "45",
+          "--timeout",
+          "220"
+        ],
+        "task_id": "69f410b6-c39f-4e93-94e3-560a202c4de7",
+        "outcome": "completed",
+        "cli_exit": 0,
+        "seconds": 40.289,
+        "pre_edit_failure_reproduced": true,
+        "required_criteria": [
+          "check-1",
+          "check-2"
+        ],
+        "verified_criteria_on_final_snapshot": [
+          "check-1",
+          "check-2"
+        ],
+        "runner_pass": true,
+        "model_requests": 14,
+        "known_tokens": 110699,
+        "tools": [
+          [
+            "verify",
+            "error"
+          ],
+          [
+            "read_artifact",
+            "ok"
+          ],
+          [
+            "list_files",
+            "error"
+          ],
+          [
+            "list_files",
+            "ok"
+          ],
+          [
+            "list_files",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "error"
+          ],
+          [
+            "read_artifact",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "edit_file",
+            "ok"
+          ],
+          [
+            "edit_file",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ]
+        ],
+        "model_errors": [],
+        "valid_tool_calls": 14,
+        "settled_tool_calls": 16,
+        "verification_failed_then_repaired": true
+      },
+      "independent": {
+        "source": "semver-1.0.28",
+        "archive_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+        "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+        "scope_ok": true,
+        "snapshot_unchanged": true,
+        "independent_exit": 0,
+        "independent_tests_passed": 37,
+        "documented_items": [
+          "Version",
+          "VersionReq",
+          "Comparator"
+        ],
+        "docs_ok": true,
+        "patch_sha256": "757525d2ce4d3b0307b505b1928a23125c438c1fafa84236c59879d744877c02",
+        "pass": true
+      }
+    },
+    {
+      "project": "percent-encoding",
+      "provider": "openai",
+      "run": {
+        "runner_sha256": "c4806c947e0a64cdb3ed00d22de249ab14fe6a51e33d40bade8010ad545249bd",
+        "profile_argv": [
+          "--model",
+          "gpt-6.2-sol",
+          "--protocol",
+          "responses",
+          "--profile",
+          "openai-responses-v2"
+        ],
+        "budget_cli": [
+          "--max-steps",
+          "22",
+          "--max-tools",
+          "24",
+          "--max-tokens",
+          "130000",
+          "--max-output-tokens",
+          "6000",
+          "--max-input-bytes",
+          "110000",
+          "--request-timeout",
+          "45",
+          "--timeout",
+          "220"
+        ],
+        "task_id": "dfe25149-931f-420b-a6f5-8523349d088a",
+        "outcome": "completed",
+        "cli_exit": 0,
+        "seconds": 23.409,
+        "pre_edit_failure_reproduced": true,
+        "required_criteria": [
+          "check-1",
+          "check-2",
+          "check-3",
+          "check-4"
+        ],
+        "verified_criteria_on_final_snapshot": [
+          "check-1",
+          "check-2",
+          "check-3",
+          "check-4"
+        ],
+        "runner_pass": true,
+        "model_requests": 6,
+        "known_tokens": 26912,
+        "tools": [
+          [
+            "verify",
+            "error"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "edit_file",
+            "ok"
+          ],
+          [
+            "write_file",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ]
+        ],
+        "model_errors": [],
+        "valid_tool_calls": 10,
+        "settled_tool_calls": 10,
+        "verification_failed_then_repaired": true
+      },
+      "independent": {
+        "source": "percent-encoding-2.3.2",
+        "archive_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+        "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+        "scope_ok": true,
+        "snapshot_unchanged": true,
+        "independent_exit": 0,
+        "independent_tests_passed": 5,
+        "documented_items": [
+          "percent_decode_strict",
+          "percent_decode_str_strict",
+          "InvalidPercentEscape",
+          "offset"
+        ],
+        "docs_ok": true,
+        "no_default_exit": 0,
+        "msrv_exit": 0,
+        "rustdoc_exit": 0,
+        "patch_sha256": "c8b86a7dfb77e0e61649fa7ac0317cdc762917e54d0519980370f50eaca3818b",
+        "pass": true
+      }
+    },
+    {
+      "project": "percent-encoding",
+      "provider": "deepseek",
+      "run": {
+        "runner_sha256": "c4806c947e0a64cdb3ed00d22de249ab14fe6a51e33d40bade8010ad545249bd",
+        "profile_argv": [
+          "--model",
+          "deepseek-flash",
+          "--protocol",
+          "messages",
+          "--profile",
+          "deepseek-flash-messages-v7",
+          "--thinking",
+          "enabled"
+        ],
+        "budget_cli": [
+          "--max-steps",
+          "22",
+          "--max-tools",
+          "24",
+          "--max-tokens",
+          "130000",
+          "--max-output-tokens",
+          "6000",
+          "--max-input-bytes",
+          "110000",
+          "--request-timeout",
+          "45",
+          "--timeout",
+          "220"
+        ],
+        "task_id": "50d1039c-e6e6-4ae3-87ee-9f8a53df256a",
+        "outcome": "completed",
+        "cli_exit": 0,
+        "seconds": 35.151,
+        "pre_edit_failure_reproduced": true,
+        "required_criteria": [
+          "check-1",
+          "check-2",
+          "check-3",
+          "check-4"
+        ],
+        "verified_criteria_on_final_snapshot": [
+          "check-1",
+          "check-2",
+          "check-3",
+          "check-4"
+        ],
+        "runner_pass": true,
+        "model_requests": 13,
+        "known_tokens": 110799,
+        "tools": [
+          [
+            "verify",
+            "error"
+          ],
+          [
+            "list_files",
+            "ok"
+          ],
+          [
+            "read_file",
+            "error"
+          ],
+          [
+            "list_files",
+            "error"
+          ],
+          [
+            "list_files",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "error"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "write_file",
+            "ok"
+          ],
+          [
+            "edit_file",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ]
+        ],
+        "model_errors": [],
+        "valid_tool_calls": 12,
+        "settled_tool_calls": 15,
+        "verification_failed_then_repaired": true
+      },
+      "independent": {
+        "source": "percent-encoding-2.3.2",
+        "archive_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+        "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+        "scope_ok": true,
+        "snapshot_unchanged": true,
+        "independent_exit": 0,
+        "independent_tests_passed": 5,
+        "documented_items": [
+          "percent_decode_strict",
+          "percent_decode_str_strict",
+          "InvalidPercentEscape",
+          "offset"
+        ],
+        "docs_ok": true,
+        "no_default_exit": 0,
+        "msrv_exit": 0,
+        "rustdoc_exit": 0,
+        "patch_sha256": "785bcaec198f3a2b544a5f7ad154a28a0147cae3cc72e5724eaa4d26895d1cdf",
+        "pass": true
+      }
+    }
+  ]
+}

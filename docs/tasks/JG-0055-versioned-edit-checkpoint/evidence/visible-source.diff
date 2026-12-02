@@ -1,0 +1,272 @@
+diff --git a/crates/jiguang-core/src/context.rs b/crates/jiguang-core/src/context.rs
+index 048fe42..3b6a3bb 100644
+--- a/crates/jiguang-core/src/context.rs
++++ b/crates/jiguang-core/src/context.rs
+@@ -11,6 +11,7 @@ use crate::{
+     tool_specs::ToolSpec,
+ };
+ 
++mod discovery;
+ mod source_view;
+ pub use source_view::SourceView;
+ 
+@@ -222,15 +223,10 @@ impl Context<'_> {
+         if !self.feedback.is_empty() {
+             items.push(PromptItem::Feedback(self.feedback.into()));
+         }
+-        if self.profile.compacts_discovery()
+-            && self.discovery_streak >= RECENT_DISCOVERY_CALLS
+-            && self.remaining_tool_calls > 0
+-            && !self.missing_criteria.is_empty()
++        if let Some(feedback) =
++            self.discovery_feedback(latest, inline_limit, preserves_request_prefix)
+         {
+-            items.push(PromptItem::Feedback(format!(
+-                "{} successful discovery calls since the last edit or command. {} tool calls and {} tokens remain. If the task requires a change and the exact target is visible, make one small edit now. If a specific detail is missing, read only that detail before acting.",
+-                self.discovery_streak, self.remaining_tool_calls, self.remaining_tokens
+-            ).into()));
++            items.push(PromptItem::Feedback(feedback.into()));
+         }
+         if !self.task.acceptance_criteria.is_empty() && self.missing_criteria.is_empty() {
+             items.push(PromptItem::Feedback(VERIFIED_INSTRUCTIONS.into()));
+diff --git a/crates/jiguang-core/src/context/discovery.rs b/crates/jiguang-core/src/context/discovery.rs
+new file mode 100644
+index 0000000..8ff56bf
+--- /dev/null
++++ b/crates/jiguang-core/src/context/discovery.rs
+@@ -0,0 +1,222 @@
++use crate::{ports::ToolExchange, profile::ProfileId};
++
++use super::{Context, RECENT_DISCOVERY_CALLS, source_view};
++
++impl Context<'_> {
++    pub(super) fn discovery_feedback(
++        &self,
++        latest: &[ToolExchange],
++        inline_limit: Option<usize>,
++        preserves_prefix: bool,
++    ) -> Option<String> {
++        if !self.profile.compacts_discovery()
++            || self.discovery_streak < RECENT_DISCOVERY_CALLS
++            || self.remaining_tool_calls == 0
++            || self.missing_criteria.is_empty()
++        {
++            return None;
++        }
++        if self.profile == ProfileId::DeepSeekFlashMessagesV7
++            && self.recovery_start.is_none()
++            && !preserves_prefix
++            && let Some(focus) = self.edit_focus(latest, inline_limit)
++        {
++            return Some(focus);
++        }
++        Some(format!(
++            "{} successful discovery calls since the last edit or command. {} tool calls and {} tokens remain. If the task requires a change and the exact target is visible, make one small edit now. If a specific detail is missing, read only that detail before acting.",
++            self.discovery_streak, self.remaining_tool_calls, self.remaining_tokens
++        ))
++    }
++
++    fn edit_focus(&self, latest: &[ToolExchange], inline_limit: Option<usize>) -> Option<String> {
++        let failed = self.observed_checks.iter().find(|check| {
++            let id = check.criterion_id;
++            check.matches_workspace
++                && check.exit_code != 0
++                && self.missing_criteria.iter().any(|missing| missing == id)
++                && self.has_current_check(id)
++        })?;
++        let (version, path, first, last) = latest_inline_read(latest, inline_limit?)?;
++        let version_id = self.omitted_tool_exchanges + self.history.len() - latest.len() + version;
++        Some(format!(
++            "Edit checkpoint. The present workspace failed registered check {:?}. The latest inline result for {:?} shows lines {first}–{last} with version_id={version_id}. If the task calls for changes and these lines contain the next exact edit, use edit_file with this version and the exact old text now. Otherwise read only the specific missing definition or call site needed for the next edit. After the change, verify the affected criterion and then finish the remaining checks.",
++            failed.criterion_id, path,
++        ))
++    }
++
++    fn has_current_check(&self, id: &str) -> bool {
++        let Some(criterion) = self.task.criterion(id) else {
++            return false;
++        };
++        self.history
++            .iter()
++            .rev()
++            .filter_map(|exchange| exchange.result.verification_evidence.as_deref())
++            .find(|evidence| {
++                evidence.criterion_id == id && evidence.task_revision == self.task.revision
++            })
++            .is_some_and(|evidence| {
++                evidence.argv == criterion.argv
++                    && evidence.before == *self.workspace
++                    && evidence.after.as_ref() == Some(self.workspace)
++                    && evidence.exit_code.is_some_and(|code| code != 0)
++                    && !evidence.legacy
++            })
++    }
++}
++
++fn latest_inline_read(
++    latest: &[ToolExchange],
++    bytes: usize,
++) -> Option<(usize, &str, usize, usize)> {
++    latest.iter().enumerate().rev().find_map(|(offset, entry)| {
++        let (path, _, source) = source_view::observed_read(entry)?;
++        let inline = source_view::complete_prefix(source, bytes);
++        let mut lines = inline.lines().filter_map(source_view::line_number);
++        let first = lines.next()?;
++        let last = lines.next_back().unwrap_or(first);
++        Some((offset + 1, path, first, last))
++    })
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::{
++        context::ObservedCheck,
++        ports::{
++            Effect, FileReadDigest, Snapshot, ToolCall, ToolIntent, ToolResult, ToolStatus,
++            VerificationEvidence,
++        },
++        task::{AcceptanceCriterion, Task},
++    };
++    use std::collections::HashMap;
++
++    fn exchange(call: ToolCall, effect: Effect, result: ToolResult) -> ToolExchange {
++        ToolExchange {
++            intent: ToolIntent {
++                execution_id: "fixture".into(),
++                batch_id: None,
++                call,
++                effect,
++                replay: None,
++            },
++            result,
++        }
++    }
++
++    fn read(digest: &str, source: &str) -> ToolExchange {
++        let path = "src/commands.rs";
++        let mut result =
++            ToolResult::new(ToolStatus::Ok, format!("{path} sha256={digest}\n{source}"));
++        result.file_read_sha256 = Some(Box::new(FileReadDigest(digest.into())));
++        exchange(
++            ToolCall::ReadFile {
++                path: path.into(),
++                start_line: Some(27),
++                end_line: Some(30),
++            },
++            Effect::ReadOnly,
++            result,
++        )
++    }
++
++    #[test]
++    fn inline_anchor_requires_visible_numbered_lines() {
++        let source = "27 | old\n28 | subsequent\n";
++        let latest = [read("a", source), read("b", "file header only")];
++        assert_eq!(
++            latest_inline_read(&latest, 10),
++            Some((1, "src/commands.rs", 27, 27))
++        );
++        assert_eq!(latest_inline_read(&latest, 4), None);
++    }
++
++    #[test]
++    fn failed_current_check_and_unsigned_projection_enable_edit_checkpoint() {
++        let profile = ProfileId::DeepSeekFlashMessagesV7;
++        let snapshot = Snapshot {
++            fingerprint: "current".into(),
++            head: None,
++        };
++        let check = AcceptanceCriterion {
++            id: "behavior".into(),
++            requirement: "Test behavior".into(),
++            argv: vec!["verify".into()],
++        };
++        let task = Task {
++            id: "task".into(),
++            revision: 3,
++            goal: "Fix code".into(),
++            allowed_commands: vec![],
++            acceptance_criteria: vec![check.clone()],
++            constraints: vec![],
++        };
++        let mut verify = ToolResult::new(ToolStatus::Error, "Missing behavior");
++        verify.verification_evidence = Some(Box::new(VerificationEvidence {
++            task_revision: task.revision,
++            criterion_id: check.id.clone(),
++            argv: check.argv,
++            exit_code: Some(1),
++            before: snapshot.clone(),
++            after: Some(snapshot.clone()),
++            legacy: false,
++        }));
++        let history = [
++            exchange(
++                ToolCall::Verify {
++                    criterion_id: check.id,
++                },
++                Effect::Command,
++                verify,
++            ),
++            read("a", "27 | old\n"),
++            read("a", "27 | old\n"),
++        ];
++        let observed = [ObservedCheck {
++            criterion_id: "behavior",
++            exit_code: 1,
++            matches_run_baseline: true,
++            matches_workspace: true,
++            failure_before_first_recorded_edit: None,
++        }];
++        let mut context = Context {
++            task: &task,
++            project_instructions: None,
++            baseline: &snapshot,
++            workspace: &snapshot,
++            changed_paths: &[],
++            missing_criteria: &["behavior".into()],
++            observed_checks: &observed,
++            remaining_tool_calls: 5,
++            remaining_tokens: 2_000,
++            discovery_streak: 8,
++            granted_commands: &[],
++            user_input: "",
++            trailing_user_input: "",
++            profile,
++            tools: &[],
++            feedback: "",
++            omitted_tool_exchanges: 0,
++            history: &history,
++            assistant_replays: &HashMap::new(),
++            recovery_start: None,
++        };
++        let feedback = |context: &Context, preserves_prefix| {
++            context
++                .discovery_feedback(&history[2..], Some(200), preserves_prefix)
++                .unwrap()
++        };
++        let focused = feedback(&context, false);
++        for detail in ["Edit checkpoint", "\"behavior\"", "27–27", "version_id=3"] {
++            assert!(focused.contains(detail), "{focused}");
++        }
++        assert!(!feedback(&context, true).contains("Edit checkpoint"));
++        context.recovery_start = Some(0);
++        assert!(!feedback(&context, false).contains("Edit checkpoint"));
++        context.recovery_start = None;
++        context.observed_checks = &[];
++        assert!(!feedback(&context, false).contains("Edit checkpoint"));
++    }
++}
+diff --git a/crates/jiguang-core/src/context/source_view.rs b/crates/jiguang-core/src/context/source_view.rs
+index 75e15c3..24525f6 100644
+--- a/crates/jiguang-core/src/context/source_view.rs
++++ b/crates/jiguang-core/src/context/source_view.rs
+@@ -147,7 +147,7 @@ impl<'a> FileLines<'a> {
+     }
+ }
+ 
+-fn line_number(line: &str) -> Option<usize> {
++pub(super) fn line_number(line: &str) -> Option<usize> {
+     line.split_once(" | ")?.0.parse().ok()
+ }
+ 

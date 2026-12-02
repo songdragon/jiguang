@@ -219,6 +219,15 @@ impl Context<'_> {
                 "{condensed_calls} older discovery observations are omitted. Consult source_view for retained source and observed_checks for verifier status."
             ).into()));
         }
+        if self
+            .observed_checks
+            .iter()
+            .any(|check| check.repeated_failure.is_some())
+        {
+            items.push(PromptItem::Feedback(
+                "A registered check has failed repeatedly on the current workspace. Use its latest diagnostic to inspect or repair the cause. Retry unchanged inputs when there is a concrete reason to expect a transient result.".into(),
+            ));
+        }
         if !self.feedback.is_empty() {
             items.push(PromptItem::Feedback(self.feedback.into()));
         }
@@ -291,6 +300,14 @@ pub(crate) struct ObservedCheck<'a> {
     pub matches_workspace: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub failure_before_first_recorded_edit: Option<PreEditFailure<'a>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repeated_failure: Option<RepeatedFailure<'a>>,
+}
+
+#[derive(Serialize)]
+pub(crate) struct RepeatedFailure<'a> {
+    pub attempts: usize,
+    pub latest_untrusted_log_tail: &'a str,
 }
 
 #[derive(Serialize)]
