@@ -133,6 +133,11 @@ pub trait EventStore {
     fn read(&self, task_id: &str, after: u64) -> Result<Vec<Envelope>, String>;
 }
 
+pub(crate) struct BaselineFailure {
+    pub history_index: usize,
+    pub event_seq: u64,
+}
+
 pub struct Ledger {
     pub task: Task,
     pub version: u64,
@@ -144,6 +149,8 @@ pub struct Ledger {
     pub recovery_observation: Option<ToolResult>,
     pub pending_batch: Option<PendingBatch>,
     pub history: Vec<ToolExchange>,
+    pub(crate) baseline_failures: HashMap<String, BaselineFailure>,
+    initial_baseline_open: bool,
     pub(crate) assistant_replays: HashMap<String, ReplayRef>,
     pub(crate) recovery_start: Option<usize>,
     pub run_attempts: u64,
@@ -201,6 +208,8 @@ impl Ledger {
             recovery_observation: None,
             pending_batch: None,
             history: Vec::new(),
+            baseline_failures: HashMap::new(),
+            initial_baseline_open: false,
             assistant_replays: HashMap::new(),
             recovery_start: None,
             run_attempts: 0,
@@ -278,6 +287,7 @@ impl Ledger {
                 if run.task_revision != self.task.revision {
                     return Err("Run is bound to the wrong task revision.".into());
                 }
+                self.initial_baseline_open = self.run.is_none();
                 self.run = Some(run);
                 self.report = None;
                 self.run_attempts = 0;
@@ -332,6 +342,7 @@ impl Ledger {
                         "Uncertain tool observation does not match a pending intent.".into(),
                     );
                 }
+                self.initial_baseline_open = false;
                 self.pending_observation = Some(result);
             }
             Event::RecoveryBlocked {
@@ -354,8 +365,14 @@ impl Ledger {
                 execution_id,
                 result,
                 reconciled,
-            } => self.finish_tool(execution_id, result, reconciled)?,
-            Event::RunSettled { report } => self.report = Some(report),
+            } => {
+                self.finish_tool(execution_id, result, reconciled)?;
+                self.remember_baseline_failure(envelope.seq, envelope.run_id.as_deref());
+            }
+            Event::RunSettled { report } => {
+                self.initial_baseline_open = false;
+                self.report = Some(report);
+            }
             Event::CompletionEvaluated { .. } => {}
         }
         self.version = envelope.seq;

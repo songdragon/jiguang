@@ -1317,6 +1317,162 @@ fn cancelling_an_inflight_response_never_starts_a_tool() {
     );
 }
 
+#[test]
+fn revised_task_projects_original_failure_on_both_wire_protocols() {
+    for (messages, provider, profile) in [
+        (false, "openai", "openai-responses-v2"),
+        (true, "deepseek", "deepseek-flash-messages-v7"),
+    ] {
+        let directory = tempfile::tempdir().unwrap();
+        let repo = directory.path().join("workspace");
+        fs::create_dir(&repo).unwrap();
+        assert!(
+            Command::new("git")
+                .args(["init", "-q"])
+                .current_dir(&repo)
+                .status()
+                .unwrap()
+                .success()
+        );
+        fs::write(repo.join("app.txt"), "original\n").unwrap();
+        let expected = directory.path().join("expected.txt");
+        fs::write(&expected, "fixed\n").unwrap();
+        let script = directory.path().join("fake.json");
+        let accept = json!({
+            "id":"behavior","requirement":"Check the app",
+            "argv":["cmp", "app.txt", expected]
+        })
+        .to_string();
+        let cli = || {
+            let mut command = Command::new(env!("CARGO_BIN_EXE_jiguang"));
+            command
+                .arg("--workspace")
+                .arg(&repo)
+                .arg("--data-dir")
+                .arg(directory.path().join("state"));
+            command
+        };
+        fs::write(&script, r#"[{"action":"tool","call":{"tool":"verify","criterion_id":"behavior"}},{"action":"needs_input","message":"Use the next phase."}]"#).unwrap();
+        let original = cli()
+            .args([
+                "run",
+                "Reproduce and fix",
+                "--accept",
+                &accept,
+                "--fake-script",
+            ])
+            .arg(&script)
+            .output()
+            .unwrap();
+        assert_eq!(original.status.code(), Some(1));
+        fs::write(repo.join("app.txt"), "fixed\n").unwrap();
+        assert!(
+            cli()
+                .args([
+                    "revise",
+                    "--goal",
+                    "Report the original failure and finished repair"
+                ])
+                .status()
+                .unwrap()
+                .success()
+        );
+        let revised = cli()
+            .args(["resume", "--provider", "fake", "--fake-script"])
+            .arg(&script)
+            .output()
+            .unwrap();
+        assert_eq!(
+            revised.status.code(),
+            Some(1),
+            "{}",
+            String::from_utf8_lossy(&revised.stderr)
+        );
+
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let endpoint = format!(
+            "http://{}/{}",
+            listener.local_addr().unwrap(),
+            if messages { "messages" } else { "responses" }
+        );
+        let server = thread::spawn(move || {
+            let mut connection = accept_until(&listener, Instant::now() + Duration::from_secs(5));
+            let (request, _) = read_protocol_request(&connection, messages);
+            let content = if messages {
+                request["messages"][0]["content"][0]["text"]
+                    .as_str()
+                    .unwrap()
+            } else {
+                request["input"][0]["content"].as_str().unwrap()
+            };
+            let context: Value = serde_json::from_str(content).unwrap();
+            assert_eq!(context["task"]["revision"], 2);
+            let proof = &context["historical_baseline_failures"][0];
+            assert_eq!(proof["task_revision"], 1);
+            assert_eq!(proof["criterion_id"], "behavior");
+            assert_eq!(proof["exit_code"], 1);
+            assert!(proof["event_seq"].as_u64().unwrap() > 2);
+            assert!(
+                proof["untrusted_log_tail"]
+                    .as_str()
+                    .unwrap()
+                    .contains("differ:")
+            );
+            assert!(!proof["artifacts"].as_array().unwrap().is_empty());
+            assert_ne!(
+                proof["baseline"]["fingerprint"],
+                context["workspace"]["fingerprint"]
+            );
+            assert_eq!(context["observed_checks"][0]["exit_code"], 0);
+            assert_eq!(context["observed_checks"][0]["matches_workspace"], true);
+            assert_eq!(context["missing_criteria"], json!([]));
+
+            if messages {
+                send_body(&mut connection, &messages_body(&[], "end_turn", true, true));
+            } else {
+                let event = json!({"type":"response.completed","response":{"status":"completed","output":[
+                    {"type":"message","content":[{"type":"output_text","text":"Checked."}]}
+                ]}});
+                send_body(&mut connection, &format!("data: {event}\n\n"));
+            }
+        });
+        let finish = cli()
+            .args([
+                "resume",
+                "--provider",
+                provider,
+                "--profile",
+                profile,
+                "--protocol",
+                if messages { "messages" } else { "responses" },
+                "--model",
+                if messages {
+                    "deepseek-flash"
+                } else {
+                    "gpt-6.2-sol"
+                },
+                "--endpoint",
+                &endpoint,
+                "--api-key-env",
+                "JIGUANG_TEST_API_KEY",
+                "--request-timeout",
+                "4",
+            ])
+            .env("JIGUANG_TEST_API_KEY", "test-only-token")
+            .env("NO_PROXY", "127.0.0.1")
+            .env("no_proxy", "127.0.0.1")
+            .output()
+            .unwrap();
+        server.join().unwrap();
+        assert!(
+            finish.status.success(),
+            "{}",
+            String::from_utf8_lossy(&finish.stderr)
+        );
+    }
+}
+
 fn demo_client(provider: &str, model: &str, endpoint: &str) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_jiguang"));
     command

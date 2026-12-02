@@ -1,0 +1,85 @@
+{
+  "provider": "deepseek",
+  "first_outcome": "budget_exhausted",
+  "first_tokens": 61694,
+  "remaining_tokens": 3306,
+  "finish_budget": [
+    "--max-runs",
+    "1",
+    "--max-steps",
+    "11",
+    "--max-tools",
+    "9",
+    "--max-tokens",
+    "3306",
+    "--max-input-bytes",
+    "12000",
+    "--max-output-tokens",
+    "2000",
+    "--timeout",
+    "100"
+  ],
+  "current_quality_probe": {
+    "executed": [
+      {
+        "criterion_id": "quality",
+        "exit_code": 0,
+        "verified_snapshot": true
+      }
+    ],
+    "stable": true,
+    "seconds": 15.923
+  },
+  "format_feedback": null,
+  "final_outcome": "budget_exhausted",
+  "final_message": "Token budget has 3306 remaining. Required context is estimated at 4956 input tokens and needs 32 output tokens.",
+  "trace_model_requests": 7,
+  "combined_known_tokens": 61694,
+  "final_checks": [
+    "behavior",
+    "quality",
+    "regression"
+  ],
+  "exit_code": 1,
+  "independent_checks": {
+    "pass": true,
+    "scope": true,
+    "regression": true,
+    "lint_intact": true,
+    "snapshot_unchanged": true,
+    "changed": [
+      " M crates/jiguang-core/src/model.rs",
+      " M crates/jiguang-core/src/run/request.rs",
+      " M crates/jiguang-core/tests/completion_flow.rs",
+      " M crates/jiguang-core/tests/completion_flow/model_failures.rs",
+      " M crates/jiguang-platform/src/providers/fake.rs",
+      " M crates/jiguang-platform/src/providers/messages.rs",
+      " M crates/jiguang-platform/src/providers/responses.rs"
+    ],
+    "exit_codes": {
+      "behavior": 0,
+      "quality": 0
+    }
+  },
+  "independent_regression": {
+    "pass": true,
+    "added_tests": [
+      "providers::messages::tests::deepseek_flash_estimates_the_exact_prepared_messages_bytes"
+    ],
+    "mutation_checks": [
+      {
+        "mutation": "encoded_byte_count",
+        "exit_code": 101,
+        "failed_tests": [
+          "providers::messages::tests::deepseek_flash_estimates_the_exact_prepared_messages_bytes"
+        ]
+      }
+    ],
+    "unmodified_outcomes": {
+      "providers::messages::tests::deepseek_flash_estimates_the_exact_prepared_messages_bytes": "ok"
+    },
+    "snapshot_unchanged": true
+  },
+  "combined_tokens_within_cap": true,
+  "delivered": false
+}

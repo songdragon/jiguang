@@ -1,0 +1,122 @@
+[
+  {
+    "arm": "control",
+    "provider": "openai",
+    "binary_sha256": "4ee740806d5abde0b1056ede315e11bac0f3fa29163c1f311b7d8c36a00d827c",
+    "retained_ledger_events": 138,
+    "checkpoint_snapshot": {
+      "fingerprint": "0da6a12750325c700ac9b0fb12ee01b12967c637fcdf7a27177b8b55f0463d48",
+      "head": "4c2b000fd5f505b23ea873feac7bc6d36ad8a68d"
+    },
+    "archived_original_failure": {
+      "seq": 7,
+      "revision": 1,
+      "exit_code": 101,
+      "snapshot": {
+        "fingerprint": "9478258f64cfe53b8726e7b930a46f25fb602b84264e65098cf2774e3c65d9a3",
+        "head": "4c2b000fd5f505b23ea873feac7bc6d36ad8a68d"
+      },
+      "failure": "E0432: PreparedModelRequest was absent"
+    },
+    "prefix_sha256": "c53edeb7bcabd5882e66315e95fa9eee21729037ba0a669f8f08287ec6f41901",
+    "outcome": "completed",
+    "terminal_message": "Added one focused regression test in messages.rs that checks the input estimate against the exact prepared wire bytes. The regression gate failed before the edit and passed on the final snapshot; behavior and quality checks also passed.",
+    "known_tokens": 1616,
+    "request_bytes": [
+      6154
+    ],
+    "compact_completion": [
+      true
+    ],
+    "final_snapshot": {
+      "fingerprint": "0da6a12750325c700ac9b0fb12ee01b12967c637fcdf7a27177b8b55f0463d48",
+      "head": "4c2b000fd5f505b23ea873feac7bc6d36ad8a68d"
+    },
+    "checks": [
+      "behavior",
+      "quality",
+      "regression"
+    ],
+    "exit": 0,
+    "tool_calls": 0,
+    "same_patch": true,
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "2",
+      "--max-tools",
+      "1",
+      "--max-tokens",
+      "20000",
+      "--max-input-bytes",
+      "9000",
+      "--max-output-tokens",
+      "2500",
+      "--timeout",
+      "100"
+    ],
+    "user_input": "Continue the original migration from the current checkpoint and satisfy its remaining requirements.",
+    "patch_sha256": "583b56cda7029b7579be8360053d3c249158370bc6db85074c2fe43e84cc3e32"
+  },
+  {
+    "arm": "history",
+    "provider": "openai",
+    "binary_sha256": "4ede0f00c5f77b66677233d9d113395f03314ad5167e0ad0ac06addf02e53a1c",
+    "retained_ledger_events": 138,
+    "checkpoint_snapshot": {
+      "fingerprint": "0da6a12750325c700ac9b0fb12ee01b12967c637fcdf7a27177b8b55f0463d48",
+      "head": "4c2b000fd5f505b23ea873feac7bc6d36ad8a68d"
+    },
+    "archived_original_failure": {
+      "seq": 7,
+      "revision": 1,
+      "exit_code": 101,
+      "snapshot": {
+        "fingerprint": "9478258f64cfe53b8726e7b930a46f25fb602b84264e65098cf2774e3c65d9a3",
+        "head": "4c2b000fd5f505b23ea873feac7bc6d36ad8a68d"
+      },
+      "failure": "E0432: PreparedModelRequest was absent"
+    },
+    "prefix_sha256": "c53edeb7bcabd5882e66315e95fa9eee21729037ba0a669f8f08287ec6f41901",
+    "outcome": "completed",
+    "terminal_message": "Added one regression test in messages.rs that checks the input estimate against the exact prepared wire bytes. Regression, behavior, and quality verification passed on the final workspace. The revision 1 behavior check failed to compile against the old adapter API; no behavior test ran in that check.",
+    "known_tokens": 2320,
+    "request_bytes": [
+      8732
+    ],
+    "compact_completion": [
+      true
+    ],
+    "final_snapshot": {
+      "fingerprint": "0da6a12750325c700ac9b0fb12ee01b12967c637fcdf7a27177b8b55f0463d48",
+      "head": "4c2b000fd5f505b23ea873feac7bc6d36ad8a68d"
+    },
+    "checks": [
+      "behavior",
+      "quality",
+      "regression"
+    ],
+    "exit": 0,
+    "tool_calls": 0,
+    "same_patch": true,
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "2",
+      "--max-tools",
+      "1",
+      "--max-tokens",
+      "20000",
+      "--max-input-bytes",
+      "9000",
+      "--max-output-tokens",
+      "2500",
+      "--timeout",
+      "100"
+    ],
+    "user_input": "Continue the original migration from the current checkpoint and satisfy its remaining requirements.",
+    "patch_sha256": "583b56cda7029b7579be8360053d3c249158370bc6db85074c2fe43e84cc3e32"
+  }
+]

@@ -325,6 +325,7 @@ async fn drive(
         let missing = completion::missing(&ledger.task, &ledger.history, &workspace);
         let changed_paths = request::changed_paths(ledger);
         let observed_checks = request::observed_checks(ledger, run, &workspace);
+        let historical_baseline_failures = request::historical_baseline_failures(ledger, run);
         let (user_input, trailing_user_input) = run.profile.place_user_input(&run.user_input);
         let mut context = Context {
             task: &ledger.task,
@@ -334,6 +335,7 @@ async fn drive(
             changed_paths: &changed_paths,
             missing_criteria: &missing,
             observed_checks: &observed_checks,
+            historical_baseline_failures: &historical_baseline_failures,
             remaining_tool_calls: run.budget.tools.saturating_sub(ledger.run_tools),
             remaining_tokens,
             discovery_streak: if run.profile.compacts_discovery() {

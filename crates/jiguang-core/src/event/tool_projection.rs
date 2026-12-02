@@ -6,7 +6,7 @@ use crate::{
     },
 };
 
-use super::{BatchStop, Ledger, PendingBatch};
+use super::{BaselineFailure, BatchStop, Ledger, PendingBatch};
 
 // These transitions also run while replaying stored event streams.
 impl Ledger {
@@ -83,6 +83,37 @@ impl Ledger {
         self.pending = Some(intent);
         self.run_tools += 1;
         Ok(())
+    }
+
+    /// Retain a locator for an observed failure on the first Run's baseline.
+    pub(super) fn remember_baseline_failure(&mut self, event_seq: u64, event_run_id: Option<&str>) {
+        let Some(run) = self.run.as_ref().filter(|_| self.initial_baseline_open) else {
+            return;
+        };
+        let Some(entry) = self.history.last() else {
+            return;
+        };
+        if event_run_id != Some(run.id.as_str()) || entry.may_change_workspace() {
+            self.initial_baseline_open = false;
+            return;
+        }
+        let ToolCall::Verify { criterion_id } = &entry.intent.call else {
+            return;
+        };
+        let Some(criterion) = self.task.criterion(criterion_id) else {
+            return;
+        };
+        if entry
+            .failed_verification(criterion, run.task_revision)
+            .is_some_and(|proof| proof.before == run.baseline)
+        {
+            self.baseline_failures
+                .entry(criterion_id.clone())
+                .or_insert(BaselineFailure {
+                    history_index: self.history.len() - 1,
+                    event_seq,
+                });
+        }
     }
 
     pub(super) fn finish_tool(

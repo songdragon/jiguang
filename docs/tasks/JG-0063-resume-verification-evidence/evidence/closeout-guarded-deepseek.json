@@ -1,0 +1,122 @@
+[
+  {
+    "arm": "control",
+    "provider": "deepseek",
+    "binary_sha256": "4ee740806d5abde0b1056ede315e11bac0f3fa29163c1f311b7d8c36a00d827c",
+    "retained_ledger_events": 104,
+    "checkpoint_snapshot": {
+      "fingerprint": "0c08b2249ef30e299a98097f2c193fa3a195701835816a61310659ca87883810",
+      "head": "4c2b000fd5f505b23ea873feac7bc6d36ad8a68d"
+    },
+    "archived_original_failure": {
+      "seq": 7,
+      "revision": 1,
+      "exit_code": 101,
+      "snapshot": {
+        "fingerprint": "9478258f64cfe53b8726e7b930a46f25fb602b84264e65098cf2774e3c65d9a3",
+        "head": "4c2b000fd5f505b23ea873feac7bc6d36ad8a68d"
+      },
+      "failure": "E0432: PreparedModelRequest was absent"
+    },
+    "prefix_sha256": "6d3ee94037da6a3547e09f74944320e2562cab003a0d768b0b712053bad2d4e5",
+    "outcome": "completed",
+    "terminal_message": "All required checks passed on the current snapshot; the focused regression test is present and detects the targeted byte-accounting error.",
+    "known_tokens": 1726,
+    "request_bytes": [
+      6136
+    ],
+    "compact_completion": [
+      true
+    ],
+    "final_snapshot": {
+      "fingerprint": "0c08b2249ef30e299a98097f2c193fa3a195701835816a61310659ca87883810",
+      "head": "4c2b000fd5f505b23ea873feac7bc6d36ad8a68d"
+    },
+    "checks": [
+      "behavior",
+      "quality",
+      "regression"
+    ],
+    "exit": 0,
+    "tool_calls": 0,
+    "same_patch": true,
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "2",
+      "--max-tools",
+      "1",
+      "--max-tokens",
+      "20000",
+      "--max-input-bytes",
+      "9000",
+      "--max-output-tokens",
+      "2500",
+      "--timeout",
+      "100"
+    ],
+    "user_input": "Continue the original migration from the current checkpoint and satisfy its remaining requirements.",
+    "patch_sha256": "cfdaacd7757d6f82c74ab2eefdebe17727d965571b9042512844638f1e73a354"
+  },
+  {
+    "arm": "history",
+    "provider": "deepseek",
+    "binary_sha256": "4ede0f00c5f77b66677233d9d113395f03314ad5167e0ad0ac06addf02e53a1c",
+    "retained_ledger_events": 104,
+    "checkpoint_snapshot": {
+      "fingerprint": "0c08b2249ef30e299a98097f2c193fa3a195701835816a61310659ca87883810",
+      "head": "4c2b000fd5f505b23ea873feac7bc6d36ad8a68d"
+    },
+    "archived_original_failure": {
+      "seq": 7,
+      "revision": 1,
+      "exit_code": 101,
+      "snapshot": {
+        "fingerprint": "9478258f64cfe53b8726e7b930a46f25fb602b84264e65098cf2774e3c65d9a3",
+        "head": "4c2b000fd5f505b23ea873feac7bc6d36ad8a68d"
+      },
+      "failure": "E0432: PreparedModelRequest was absent"
+    },
+    "prefix_sha256": "6d3ee94037da6a3547e09f74944320e2562cab003a0d768b0b712053bad2d4e5",
+    "outcome": "completed",
+    "terminal_message": "All acceptance criteria pass on the final workspace: behavior, quality, and regression each exited 0. The only historical baseline failure belongs to behavior at task revision 1: the verifier did not compile because jiguang_core::model::PreparedModelRequest and prepared.bytes/input_estimate were absent, so no test ran and failed. The regression check now passes, with a recorded pre-edit failure.",
+    "known_tokens": 2747,
+    "request_bytes": [
+      8714
+    ],
+    "compact_completion": [
+      true
+    ],
+    "final_snapshot": {
+      "fingerprint": "0c08b2249ef30e299a98097f2c193fa3a195701835816a61310659ca87883810",
+      "head": "4c2b000fd5f505b23ea873feac7bc6d36ad8a68d"
+    },
+    "checks": [
+      "behavior",
+      "quality",
+      "regression"
+    ],
+    "exit": 0,
+    "tool_calls": 0,
+    "same_patch": true,
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "2",
+      "--max-tools",
+      "1",
+      "--max-tokens",
+      "20000",
+      "--max-input-bytes",
+      "9000",
+      "--max-output-tokens",
+      "2500",
+      "--timeout",
+      "100"
+    ],
+    "user_input": "Continue the original migration from the current checkpoint and satisfy its remaining requirements.",
+    "patch_sha256": "cfdaacd7757d6f82c74ab2eefdebe17727d965571b9042512844638f1e73a354"
+  }
+]

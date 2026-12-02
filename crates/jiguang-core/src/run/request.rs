@@ -1,5 +1,8 @@
 use crate::{
-    context::{Context, ObservedCheck, PreEditFailure, PromptItem, RepeatedFailure},
+    context::{
+        Context, HistoricalBaselineFailure, ObservedCheck, PreEditFailure, PromptItem,
+        RepeatedFailure,
+    },
     event::Ledger,
     model::{ModelAdapter, ModelErrorKind, ReplayScope, TokenReservation},
     ports::{Effect, Snapshot, ToolCall, ToolExchange, ToolStatus},
@@ -82,28 +85,42 @@ pub(super) fn observed_checks<'a>(
         .collect()
 }
 
-fn pre_edit_history(history: &[ToolExchange]) -> &[ToolExchange] {
-    let end = history.iter().position(may_change_workspace);
-    &history[..end.unwrap_or(history.len())]
+pub(super) fn historical_baseline_failures<'a>(
+    ledger: &'a Ledger,
+    run: &Run,
+) -> Vec<HistoricalBaselineFailure<'a>> {
+    if !matches!(
+        run.profile,
+        ProfileId::OpenAiResponsesV2 | ProfileId::DeepSeekFlashMessagesV7
+    ) {
+        return Vec::new();
+    }
+    ledger
+        .task
+        .acceptance_criteria
+        .iter()
+        .filter_map(|check| {
+            let recorded = ledger.baseline_failures.get(&check.id)?;
+            let result = &ledger.history.get(recorded.history_index)?.result;
+            let proof = result.verification_evidence.as_deref()?;
+            (proof.task_revision < run.task_revision && proof.argv == check.argv).then_some(
+                HistoricalBaselineFailure {
+                    criterion_id: &check.id,
+                    event_seq: recorded.event_seq,
+                    task_revision: proof.task_revision,
+                    baseline: &proof.before,
+                    exit_code: proof.exit_code?,
+                    untrusted_log_tail: log_tail(&result.output, 1536),
+                    artifacts: &result.artifacts,
+                },
+            )
+        })
+        .collect()
 }
 
-fn may_change_workspace(entry: &ToolExchange) -> bool {
-    match entry.result.status {
-        ToolStatus::Skipped => return false,
-        ToolStatus::Uncertain => return true,
-        _ => {}
-    }
-    match &entry.intent.effect {
-        Effect::ReadOnly => false,
-        Effect::Files(changes) => changes
-            .iter()
-            .any(|change| change.before.as_deref() != Some(change.after.as_str())),
-        Effect::Command => entry
-            .result
-            .verification_evidence
-            .as_ref()
-            .is_none_or(|proof| proof.after.as_ref() != Some(&proof.before)),
-    }
+fn pre_edit_history(history: &[ToolExchange]) -> &[ToolExchange] {
+    let end = history.iter().position(ToolExchange::may_change_workspace);
+    &history[..end.unwrap_or(history.len())]
 }
 
 fn repeated_failure<'a>(
@@ -114,30 +131,28 @@ fn repeated_failure<'a>(
     exit_code: i32,
 ) -> Option<RepeatedFailure<'a>> {
     let mut failed = history.iter().rev()
-        .take_while(|entry| !may_change_workspace(entry))
+        .take_while(|entry| !entry.may_change_workspace())
         .filter(|entry| entry.result.status != ToolStatus::Skipped
             && matches!(&entry.intent.call, ToolCall::Verify{criterion_id} if *criterion_id == criterion.id))
-        .take_while(|entry| entry.result.status == ToolStatus::Error
-            && entry.intent.effect == Effect::Command
-            && entry.result.verification_evidence.as_deref().is_some_and(|proof| {
-                !proof.legacy
-                    && proof.criterion_id == criterion.id && proof.task_revision == revision
-                    && proof.argv == criterion.argv && proof.exit_code == Some(exit_code)
-                    && proof.before == *current && proof.after.as_ref() == Some(current)
-            }));
+        .take_while(|entry| entry.failed_verification(criterion, revision)
+            .is_some_and(|proof| proof.exit_code == Some(exit_code) && proof.before == *current));
     let latest = &failed.next()?.result.output;
     let attempts = 1 + failed.count();
     if attempts < 2 {
         return None;
     }
-    let mut start = latest.len().saturating_sub(640);
-    while !latest.is_char_boundary(start) {
-        start += 1;
-    }
     Some(RepeatedFailure {
         attempts,
-        latest_untrusted_log_tail: &latest[start..],
+        latest_untrusted_log_tail: log_tail(latest, 640),
     })
+}
+
+fn log_tail(output: &str, limit: usize) -> &str {
+    let mut start = output.len().saturating_sub(limit);
+    while !output.is_char_boundary(start) {
+        start += 1;
+    }
+    &output[start..]
 }
 
 fn first_failure<'a>(
@@ -146,16 +161,11 @@ fn first_failure<'a>(
     task_revision: u64,
 ) -> Option<PreEditFailure<'a>> {
     history.iter().find_map(|entry| {
-        let proof = entry.result.verification_evidence.as_deref()?;
-        let code = proof.exit_code.filter(|code| *code != 0)?;
-        (entry.result.status == ToolStatus::Error
-            && entry.intent.effect == Effect::Command
-            && matches!(&entry.intent.call, ToolCall::Verify { criterion_id } if *criterion_id == criterion.id)
-            && proof.criterion_id == criterion.id
-            && proof.task_revision == task_revision
-            && proof.argv == criterion.argv
-            && proof.after.as_ref() == Some(&proof.before))
-            .then_some(PreEditFailure { exit_code: code, workspace_fingerprint: &proof.before.fingerprint })
+        let proof = entry.failed_verification(criterion, task_revision)?;
+        Some(PreEditFailure {
+            exit_code: proof.exit_code?,
+            workspace_fingerprint: &proof.before.fingerprint,
+        })
     })
 }
 
@@ -568,5 +578,181 @@ mod tests {
                 .failure_before_first_recorded_edit
                 .is_none()
         );
+    }
+
+    fn baseline_fixture() -> (Ledger, Run, AcceptanceCriterion) {
+        let check = AcceptanceCriterion {
+            id: "behavior".into(),
+            requirement: "Reproduce and repair".into(),
+            argv: vec!["fixture".into()],
+        };
+        let task = Task {
+            id: "task".into(),
+            revision: 1,
+            goal: "Fix the code".into(),
+            constraints: vec![],
+            acceptance_criteria: vec![check.clone()],
+            allowed_commands: vec![],
+        };
+        let ledger = Ledger::replay(vec![Envelope {
+            schema_version: 1,
+            seq: 1,
+            at_ms: 0,
+            task_id: task.id.clone(),
+            run_id: None,
+            event: Event::TaskCreated {
+                task,
+                initial_run_settings: None,
+            },
+        }])
+        .unwrap();
+        let run = Run {
+            id: "first".into(),
+            resumed_from: None,
+            task_revision: 1,
+            baseline: Snapshot {
+                fingerprint: "baseline".into(),
+                head: Some("original-head".into()),
+            },
+            baseline_diff: None,
+            model: ModelBinding::Fake {
+                script: "fixture".into(),
+            },
+            profile: ProfileId::OpenAiResponsesV2,
+            client: None,
+            budget: Budget::default(),
+            user_input: String::new(),
+            granted_commands: vec![],
+            acknowledge_uncertain: false,
+        };
+        (ledger, run, check)
+    }
+
+    fn apply(ledger: &mut Ledger, run_id: &str, event: Event) {
+        ledger
+            .apply(Envelope {
+                schema_version: 1,
+                seq: ledger.version + 1,
+                at_ms: 0,
+                task_id: ledger.task.id.clone(),
+                run_id: Some(run_id.into()),
+                event,
+            })
+            .unwrap();
+    }
+
+    fn observed_tool(ledger: &mut Ledger, run_id: &str, exchange: ToolExchange) {
+        let execution_id = exchange.intent.execution_id.clone();
+        apply(
+            ledger,
+            run_id,
+            Event::ToolStarted {
+                intent: exchange.intent,
+            },
+        );
+        apply(
+            ledger,
+            run_id,
+            Event::ToolFinished {
+                execution_id,
+                result: exchange.result,
+                reconciled: false,
+            },
+        );
+    }
+
+    #[test]
+    fn historical_failure_is_bounded_and_only_applies_to_the_same_check_definition() {
+        let (mut ledger, mut run, check) = baseline_fixture();
+        apply(&mut ledger, &run.id, Event::RunStarted { run: run.clone() });
+        let mut failed = verification(&check, &run.baseline, 101);
+        failed.result.output = format!("{} original failure", "错".repeat(600));
+        observed_tool(&mut ledger, &run.id, failed);
+        observed_tool(
+            &mut ledger,
+            &run.id,
+            verification(&check, &run.baseline, 102),
+        );
+        assert!(historical_baseline_failures(&ledger, &run).is_empty());
+
+        run.task_revision = 2;
+        ledger.task.revision = 2;
+        let evidence = historical_baseline_failures(&ledger, &run);
+        assert_eq!(evidence.len(), 1);
+        assert_eq!(
+            (
+                evidence[0].task_revision,
+                evidence[0].event_seq,
+                evidence[0].exit_code
+            ),
+            (1, 4, 101)
+        );
+        assert_eq!(evidence[0].baseline, &run.baseline);
+        assert!(evidence[0].untrusted_log_tail.len() <= 1536);
+        assert!(
+            evidence[0]
+                .untrusted_log_tail
+                .ends_with(" original failure")
+        );
+        assert_eq!(
+            crate::completion::missing(&ledger.task, &ledger.history, &run.baseline),
+            ["behavior"]
+        );
+
+        ledger.task.acceptance_criteria[0]
+            .argv
+            .push("different".into());
+        assert!(historical_baseline_failures(&ledger, &run).is_empty());
+    }
+
+    #[test]
+    fn historical_failure_requires_authentic_baseline_and_pre_edit_timing() {
+        for invalid in [
+            "legacy",
+            "different baseline",
+            "side effects",
+            "prior write",
+            "prior uncertainty",
+            "previous success",
+            "wrong run",
+        ] {
+            let (mut ledger, run, check) = baseline_fixture();
+            apply(&mut ledger, &run.id, Event::RunStarted { run: run.clone() });
+            let mut failed = verification(&check, &run.baseline, 101);
+            let proof = failed.result.verification_evidence.as_mut().unwrap();
+            match invalid {
+                "legacy" => proof.legacy = true,
+                "different baseline" => {
+                    proof.before.fingerprint = "other".into();
+                    proof.after = Some(proof.before.clone());
+                }
+                "side effects" => proof.after.as_mut().unwrap().fingerprint = "after".into(),
+                "prior write" | "prior uncertainty" => {
+                    let mut edit = verification(&check, &run.baseline, 101);
+                    edit.intent.effect = Effect::Files(vec![FileChange {
+                        path: "src.rs".into(),
+                        before: Some("old".into()),
+                        after: "new".into(),
+                        preserve_displaced: true,
+                    }]);
+                    edit.result = if invalid == "prior write" {
+                        ToolResult::new(ToolStatus::Ok, "written")
+                    } else {
+                        ToolResult::new(ToolStatus::Uncertain, "write unknown")
+                    };
+                    observed_tool(&mut ledger, &run.id, edit);
+                }
+                "previous success" => failed = verification(&check, &run.baseline, 0),
+                "wrong run" => {}
+                _ => unreachable!(),
+            }
+            let id = if invalid == "wrong run" {
+                "unexpected"
+            } else {
+                &run.id
+            };
+            observed_tool(&mut ledger, id, failed);
+            assert!(ledger.baseline_failures.is_empty(), "{invalid}");
+        }
     }
 }

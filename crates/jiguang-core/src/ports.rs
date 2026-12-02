@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
-use crate::model::CallReplay;
+use crate::{model::CallReplay, task::AcceptanceCriterion};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "tool", rename_all = "snake_case", deny_unknown_fields)]
@@ -200,6 +200,31 @@ impl ToolExchange {
         }
         let change = self.confirmed_single_file_edit()?;
         Some((&change.path, &change.after))
+    }
+
+    pub(crate) fn failed_verification(
+        &self,
+        check: &AcceptanceCriterion,
+        revision: u64,
+    ) -> Option<&VerificationEvidence> {
+        let proof = self.result.verification_evidence.as_deref()?;
+        (self.result.status == ToolStatus::Error
+            && self.intent.effect == Effect::Command
+            && matches!(&self.intent.call, ToolCall::Verify { criterion_id } if *criterion_id == check.id)
+            && !proof.legacy
+            && proof.criterion_id == check.id
+            && proof.argv == check.argv
+            && proof.task_revision == revision
+            && proof.exit_code.is_some_and(|code| code != 0)
+            && proof.after.as_ref() == Some(&proof.before))
+            .then_some(proof)
+    }
+
+    pub(crate) fn may_change_workspace(&self) -> bool {
+        self.invalidates_file_versions()
+            || (self.result.status != ToolStatus::Skipped
+                && matches!(&self.intent.effect, Effect::Files(changes) if changes.iter()
+                    .any(|change| change.before.as_deref() != Some(change.after.as_str()))))
     }
 
     pub(crate) fn invalidates_file_versions(&self) -> bool {
