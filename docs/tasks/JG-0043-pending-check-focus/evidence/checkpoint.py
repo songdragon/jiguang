@@ -15,7 +15,7 @@ import benchmark as common
 
 
 BUDGET = [
-    "--max-steps", "18", "--max-tools", "28", "--max-tokens", "45000",
+    "--max-steps", "18", "--max-tools", "28",
     "--max-output-tokens", "4500", "--max-input-bytes", "115000",
     "--request-timeout", "75", "--timeout", "220", "--max-runs", "1",
 ]
@@ -47,13 +47,14 @@ def frozen_edits(repo):
             for path, text in final_text.items()]
 
 
-def seed(out, baseline, runner):
-    common.prepare(out, baseline)
+def seed(out, baseline, runner, *, argument_diagnostics=False):
+    common.prepare(out, baseline, argument_diagnostics=argument_diagnostics)
     repo, state = out / "workspace", out / "state"
     criteria = []
     for name, requirement in common.CHECKS.items():
         criteria.extend(["--accept", json.dumps(dict(
-            id=name, requirement=requirement, argv=common.verify_command(out, baseline, name),
+            id=name, requirement=requirement,
+            argv=common.verify_command(out, baseline, name, argument_diagnostics=argument_diagnostics),
         ))])
     actions = [tool("verify", criterion_id="behavior")]
     actions.extend(tool("read_file", path=path, start_line=start, end_line=end)
@@ -82,14 +83,21 @@ def main():
     parser.add_argument("--baseline", required=True, type=Path)
     parser.add_argument("--runner", required=True, type=Path)
     parser.add_argument("--provider", choices=common.SETTINGS, required=True)
+    parser.add_argument("--argument-diagnostics", action="store_true")
+    parser.add_argument("--max-tokens", type=int, default=45_000)
+    parser.add_argument("--thinking", choices=("enabled", "disabled"))
     args = parser.parse_args()
-    out, baseline, runner = [path.resolve() for path in (args.out, args.baseline, args.runner)]
-    checkpoint = seed(out, baseline, runner)
     model, profile, *protocol = common.SETTINGS[args.provider]
+    if args.thinking is not None:
+        if "--thinking" not in protocol:
+            parser.error("--thinking requires the DeepSeek Messages provider")
+        protocol[protocol.index("--thinking") + 1] = args.thinking
+    out, baseline, runner = [path.resolve() for path in (args.out, args.baseline, args.runner)]
+    checkpoint = seed(out, baseline, runner, argument_diagnostics=args.argument_diagnostics)
     task = checkpoint["task"]["id"]
     resume = [runner, "--workspace", out / "workspace", "--data-dir", out / "state",
               "resume", task, "--provider", args.provider, "--model", model, "--profile", profile,
-              *protocol, *BUDGET]
+              *protocol, *BUDGET, "--max-tokens", str(args.max_tokens)]
     env = common.local_env()
     env["HOME"] = os.environ["HOME"]
     credential = common.KEYS[args.provider]

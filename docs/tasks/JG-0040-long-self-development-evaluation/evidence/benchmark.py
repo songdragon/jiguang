@@ -48,12 +48,15 @@ def sha(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def verify_command(out, baseline, name):
-    return [sys.executable, "-I", str(HERE / "public_status.py"), name,
-            str(baseline), str(out / "public-target")]
+def verify_command(out, baseline, name, *, argument_diagnostics=False):
+    command = [sys.executable, "-I", str(HERE / "public_status.py"), name,
+               str(baseline), str(out / "public-target")]
+    if argument_diagnostics and name == "compatibility":
+        command.append("--argument-diagnostics")
+    return command
 
 
-def prepare(out, baseline):
+def prepare(out, baseline, *, argument_diagnostics=False):
     out.mkdir(mode=0o700)
     repo = out / "workspace"
     succeeded(run(["git", "clone", "--quiet", "--no-local", "--no-checkout", ROOT, repo], ROOT))
@@ -64,13 +67,14 @@ def prepare(out, baseline):
     prompts = ["Work in this isolated Git workspace:", str(repo), "",
                definition, "", "Use these exact registered commands from the workspace in the stated order:"]
     for name in CHECKS:
-        command = shlex.join(verify_command(out, baseline, name))
+        command = shlex.join(verify_command(out, baseline, name, argument_diagnostics=argument_diagnostics))
         prompts.append(f"- {name} ({CHECKS[name]}): {command}")
     (out / "desktop-task.md").write_text("\n".join(prompts) + "\n")
     write_json(out / "manifest.json", {
         "commit": PIN, "tree": TREE, "reference_binary_sha256": sha(baseline),
         "task_sha256": sha(HERE / "task.md"), "public_checker_sha256": sha(HERE / "public_status.py"),
         "holdout_sha256": sha(HERE / "holdout_status.py"),
+        "argument_diagnostics": argument_diagnostics,
     })
 
 
@@ -86,7 +90,7 @@ def verify_interruption(out, interrupted):
     return intent["execution_id"]
 
 
-def live(out, baseline, runner, provider, interrupt):
+def live(out, baseline, runner, provider, interrupt, *, argument_diagnostics=False):
     repo, state = out / "workspace", out / "state"
     run_env = local_env()
     run_env["HOME"] = os.environ["HOME"]
@@ -97,7 +101,8 @@ def live(out, baseline, runner, provider, interrupt):
     criteria = []
     for name, requirement in CHECKS.items():
         criteria.extend(["--accept", json.dumps(dict(
-            id=name, requirement=requirement, argv=verify_command(out, baseline, name),
+            id=name, requirement=requirement,
+            argv=verify_command(out, baseline, name, argument_diagnostics=argument_diagnostics),
         ))])
     seed = cli(runner, repo, state, "run", (HERE / "task.md").read_text(), *criteria,
                "--fake-script", fake)
@@ -263,10 +268,11 @@ def main():
     parser.add_argument("--runner", type=Path)
     parser.add_argument("--provider", choices=SETTINGS)
     parser.add_argument("--interrupt", action="store_true")
+    parser.add_argument("--argument-diagnostics", action="store_true")
     args = parser.parse_args()
     out, baseline = args.out.resolve(), args.baseline.resolve(strict=True)
     if args.action in ("prepare", "live"):
-        prepare(out, baseline)
+        prepare(out, baseline, argument_diagnostics=args.argument_diagnostics)
     if args.action == "prepare":
         return 0
     if args.action == "judge":
@@ -278,7 +284,8 @@ def main():
     if args.runner is None or args.provider is None:
         parser.error("Live trials require --runner and --provider.")
     started = time.monotonic()
-    result = live(out, baseline, args.runner.resolve(strict=True), args.provider, args.interrupt)
+    result = live(out, baseline, args.runner.resolve(strict=True), args.provider, args.interrupt,
+                  argument_diagnostics=args.argument_diagnostics)
     result["seconds"] = round(time.monotonic() - started, 3)
     return score_trial(out, baseline, result, args.interrupt)
 

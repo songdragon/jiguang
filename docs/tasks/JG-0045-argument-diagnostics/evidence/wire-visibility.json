@@ -1,0 +1,322 @@
+[
+  {
+    "case": "checkpoint-deepseek-control-1",
+    "requests": 4,
+    "counts": {
+      "recorded_compatibility_failure": 3,
+      "diagnostic_available": 3
+    },
+    "per_request": [
+      {
+        "seq": 82,
+        "wire_bytes": 42381,
+        "recorded_compatibility_failure": true,
+        "diagnostic_available": true
+      },
+      {
+        "seq": 88,
+        "wire_bytes": 44178,
+        "recorded_compatibility_failure": true,
+        "diagnostic_available": true
+      },
+      {
+        "seq": 95,
+        "wire_bytes": 26386,
+        "recorded_compatibility_failure": true,
+        "diagnostic_available": true
+      },
+      {
+        "seq": 102,
+        "wire_bytes": 19963
+      }
+    ]
+  },
+  {
+    "case": "checkpoint-deepseek-control-2",
+    "requests": 5,
+    "counts": {
+      "recorded_compatibility_failure": 3,
+      "diagnostic_available": 3
+    },
+    "per_request": [
+      {
+        "seq": 82,
+        "wire_bytes": 42381,
+        "recorded_compatibility_failure": true,
+        "diagnostic_available": true
+      },
+      {
+        "seq": 88,
+        "wire_bytes": 44332,
+        "recorded_compatibility_failure": true,
+        "diagnostic_available": true
+      },
+      {
+        "seq": 94,
+        "wire_bytes": 22958,
+        "recorded_compatibility_failure": true,
+        "diagnostic_available": true
+      },
+      {
+        "seq": 101,
+        "wire_bytes": 22971
+      },
+      {
+        "seq": 106,
+        "wire_bytes": 12201
+      }
+    ]
+  },
+  {
+    "case": "checkpoint-deepseek-detailed-1",
+    "requests": 5,
+    "counts": {
+      "recorded_compatibility_failure": 2,
+      "diagnostic_available": 2,
+      "observed_exit_available": 2
+    },
+    "per_request": [
+      {
+        "seq": 82,
+        "wire_bytes": 41955,
+        "recorded_compatibility_failure": true,
+        "diagnostic_available": true,
+        "observed_exit_available": true
+      },
+      {
+        "seq": 89,
+        "wire_bytes": 60314,
+        "recorded_compatibility_failure": true,
+        "diagnostic_available": true,
+        "observed_exit_available": true
+      },
+      {
+        "seq": 96,
+        "wire_bytes": 12232
+      },
+      {
+        "seq": 103,
+        "wire_bytes": 16013
+      },
+      {
+        "seq": 110,
+        "wire_bytes": 12513
+      }
+    ]
+  },
+  {
+    "case": "checkpoint-deepseek-detailed-2",
+    "requests": 5,
+    "counts": {
+      "recorded_compatibility_failure": 2,
+      "diagnostic_available": 2,
+      "observed_exit_available": 2
+    },
+    "per_request": [
+      {
+        "seq": 82,
+        "wire_bytes": 41955,
+        "recorded_compatibility_failure": true,
+        "diagnostic_available": true,
+        "observed_exit_available": true
+      },
+      {
+        "seq": 89,
+        "wire_bytes": 60877,
+        "recorded_compatibility_failure": true,
+        "diagnostic_available": true,
+        "observed_exit_available": true
+      },
+      {
+        "seq": 95,
+        "wire_bytes": 15026
+      },
+      {
+        "seq": 102,
+        "wire_bytes": 16233
+      },
+      {
+        "seq": 107,
+        "wire_bytes": 12231
+      }
+    ]
+  },
+  {
+    "case": "checkpoint-openai-control-1",
+    "requests": 7,
+    "counts": {
+      "recorded_compatibility_failure": 3,
+      "diagnostic_available": 3
+    },
+    "per_request": [
+      {
+        "seq": 82,
+        "wire_bytes": 41493,
+        "recorded_compatibility_failure": true,
+        "diagnostic_available": true
+      },
+      {
+        "seq": 88,
+        "wire_bytes": 21778,
+        "recorded_compatibility_failure": true,
+        "diagnostic_available": true
+      },
+      {
+        "seq": 97,
+        "wire_bytes": 23299,
+        "recorded_compatibility_failure": true,
+        "diagnostic_available": true
+      },
+      {
+        "seq": 108,
+        "wire_bytes": 12718
+      },
+      {
+        "seq": 113,
+        "wire_bytes": 12718
+      },
+      {
+        "seq": 118,
+        "wire_bytes": 13243
+      },
+      {
+        "seq": 123,
+        "wire_bytes": 12432
+      }
+    ]
+  },
+  {
+    "case": "checkpoint-openai-control-2",
+    "requests": 7,
+    "counts": {
+      "recorded_compatibility_failure": 4,
+      "diagnostic_available": 4
+    },
+    "per_request": [
+      {
+        "seq": 82,
+        "wire_bytes": 41493,
+        "recorded_compatibility_failure": true,
+        "diagnostic_available": true
+      },
+      {
+        "seq": 88,
+        "wire_bytes": 21281,
+        "recorded_compatibility_failure": true,
+        "diagnostic_available": true
+      },
+      {
+        "seq": 97,
+        "wire_bytes": 22528
+      },
+      {
+        "seq": 102,
+        "wire_bytes": 14748,
+        "recorded_compatibility_failure": true,
+        "diagnostic_available": true
+      },
+      {
+        "seq": 108,
+        "wire_bytes": 16080,
+        "recorded_compatibility_failure": true,
+        "diagnostic_available": true
+      },
+      {
+        "seq": 117,
+        "wire_bytes": 12432
+      },
+      {
+        "seq": 122,
+        "wire_bytes": 12431
+      }
+    ]
+  },
+  {
+    "case": "checkpoint-openai-detailed-1",
+    "requests": 6,
+    "counts": {
+      "recorded_compatibility_failure": 4,
+      "diagnostic_available": 4,
+      "observed_exit_available": 4
+    },
+    "per_request": [
+      {
+        "seq": 82,
+        "wire_bytes": 41067,
+        "recorded_compatibility_failure": true,
+        "diagnostic_available": true,
+        "observed_exit_available": true
+      },
+      {
+        "seq": 92,
+        "wire_bytes": 28257,
+        "recorded_compatibility_failure": true,
+        "diagnostic_available": true,
+        "observed_exit_available": true
+      },
+      {
+        "seq": 103,
+        "wire_bytes": 23301
+      },
+      {
+        "seq": 108,
+        "wire_bytes": 14312,
+        "recorded_compatibility_failure": true,
+        "diagnostic_available": true,
+        "observed_exit_available": true
+      },
+      {
+        "seq": 113,
+        "wire_bytes": 14864,
+        "recorded_compatibility_failure": true,
+        "diagnostic_available": true,
+        "observed_exit_available": true
+      },
+      {
+        "seq": 122,
+        "wire_bytes": 12462
+      }
+    ]
+  },
+  {
+    "case": "checkpoint-openai-detailed-2",
+    "requests": 6,
+    "counts": {
+      "recorded_compatibility_failure": 2,
+      "diagnostic_available": 2,
+      "observed_exit_available": 2
+    },
+    "per_request": [
+      {
+        "seq": 82,
+        "wire_bytes": 41067,
+        "recorded_compatibility_failure": true,
+        "diagnostic_available": true,
+        "observed_exit_available": true
+      },
+      {
+        "seq": 93,
+        "wire_bytes": 31010,
+        "recorded_compatibility_failure": true,
+        "diagnostic_available": true,
+        "observed_exit_available": true
+      },
+      {
+        "seq": 104,
+        "wire_bytes": 23372
+      },
+      {
+        "seq": 109,
+        "wire_bytes": 13273
+      },
+      {
+        "seq": 114,
+        "wire_bytes": 12748
+      },
+      {
+        "seq": 119,
+        "wire_bytes": 13165
+      }
+    ]
+  }
+]

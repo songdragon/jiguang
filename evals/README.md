@@ -70,6 +70,8 @@ python3 evals/recover.py --official deepseek --protocol messages --model deepsee
 
 官方模式使用相应 API key，并以独立行为检查和单次实际写入判断是否恢复成功。 [恢复验收记录](../docs/tasks/JG-0006-durable-resume/README.md)
 
+官方模式可加 `--reproduce-before-edit`，先用 Fake 调度真实行为检查，将初始失败记入账本，再由官方模型写入和恢复。回执同时核对失败证据与首次写入的顺序。 [跨 Run 失败证据验收](../docs/tasks/JG-0044-pre-edit-proof/README.md)
+
 官方写后恢复可用 `--resume-binary /path/to/verified/jiguang` 在同一 Task 上切换 CLI 产物。`--binary` 用于初次写入，回执分别记录两个二进制摘要。可同时使用 `--resume-model` 和 `--resume-protocol` 复验模型和客户端更换。
 
 指定 `--resume-provider` 和 `--resume-model` 可将恢复请求发给另一家官方服务。

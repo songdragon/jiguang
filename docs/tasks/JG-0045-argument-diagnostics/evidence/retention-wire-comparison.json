@@ -1,0 +1,730 @@
+{
+  "summary": {
+    "requests": 45,
+    "baseline_with_diagnostic": 23,
+    "baseline_with_status_declaration": 5,
+    "baseline_with_source_and_diagnostic": 3,
+    "baseline_bytes": 1114672,
+    "retained_with_diagnostic": 31,
+    "retained_with_status_declaration": 5,
+    "retained_with_source_and_diagnostic": 5,
+    "retained_bytes": 1119496
+  },
+  "cases": [
+    {
+      "case": "checkpoint-deepseek-control-1",
+      "requests": [
+        {
+          "seq": 82,
+          "baseline": {
+            "bytes": 42381,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 42381,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 88,
+          "baseline": {
+            "bytes": 44178,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 44178,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 95,
+          "baseline": {
+            "bytes": 26386,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": true
+          },
+          "retained": {
+            "bytes": 26386,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": true
+          }
+        },
+        {
+          "seq": 102,
+          "baseline": {
+            "bytes": 19963,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 19963,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        }
+      ]
+    },
+    {
+      "case": "checkpoint-deepseek-control-2",
+      "requests": [
+        {
+          "seq": 82,
+          "baseline": {
+            "bytes": 42381,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 42381,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 88,
+          "baseline": {
+            "bytes": 44332,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 44332,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 94,
+          "baseline": {
+            "bytes": 22958,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 22958,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 101,
+          "baseline": {
+            "bytes": 22971,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 23835,
+            "diagnostic_visible": true,
+            "retained_diagnostic": true,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 106,
+          "baseline": {
+            "bytes": 12201,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 12201,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        }
+      ]
+    },
+    {
+      "case": "checkpoint-deepseek-detailed-1",
+      "requests": [
+        {
+          "seq": 82,
+          "baseline": {
+            "bytes": 41955,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 41955,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 89,
+          "baseline": {
+            "bytes": 60314,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": true
+          },
+          "retained": {
+            "bytes": 60314,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": true
+          }
+        },
+        {
+          "seq": 96,
+          "baseline": {
+            "bytes": 12232,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 12232,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 103,
+          "baseline": {
+            "bytes": 16013,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 16013,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 110,
+          "baseline": {
+            "bytes": 12513,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 12513,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        }
+      ]
+    },
+    {
+      "case": "checkpoint-deepseek-detailed-2",
+      "requests": [
+        {
+          "seq": 82,
+          "baseline": {
+            "bytes": 41955,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 41955,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 89,
+          "baseline": {
+            "bytes": 60877,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": true
+          },
+          "retained": {
+            "bytes": 60877,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": true
+          }
+        },
+        {
+          "seq": 95,
+          "baseline": {
+            "bytes": 15026,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 15026,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 102,
+          "baseline": {
+            "bytes": 16233,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 16570,
+            "diagnostic_visible": true,
+            "retained_diagnostic": true,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 107,
+          "baseline": {
+            "bytes": 12231,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 12231,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        }
+      ]
+    },
+    {
+      "case": "checkpoint-openai-control-1",
+      "requests": [
+        {
+          "seq": 82,
+          "baseline": {
+            "bytes": 41493,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 41493,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 88,
+          "baseline": {
+            "bytes": 21778,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 21778,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 97,
+          "baseline": {
+            "bytes": 23299,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 23299,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 108,
+          "baseline": {
+            "bytes": 12718,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 12718,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 113,
+          "baseline": {
+            "bytes": 12718,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 12718,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 118,
+          "baseline": {
+            "bytes": 13243,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 13243,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 123,
+          "baseline": {
+            "bytes": 12432,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 13299,
+            "diagnostic_visible": true,
+            "retained_diagnostic": true,
+            "status_declaration_complete": false
+          }
+        }
+      ]
+    },
+    {
+      "case": "checkpoint-openai-control-2",
+      "requests": [
+        {
+          "seq": 82,
+          "baseline": {
+            "bytes": 41493,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 41493,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 88,
+          "baseline": {
+            "bytes": 21281,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 21281,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 97,
+          "baseline": {
+            "bytes": 22528,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 23396,
+            "diagnostic_visible": true,
+            "retained_diagnostic": true,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 102,
+          "baseline": {
+            "bytes": 14748,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 14748,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 108,
+          "baseline": {
+            "bytes": 16080,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 16080,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 117,
+          "baseline": {
+            "bytes": 12432,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 12432,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 122,
+          "baseline": {
+            "bytes": 12431,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 13299,
+            "diagnostic_visible": true,
+            "retained_diagnostic": true,
+            "status_declaration_complete": false
+          }
+        }
+      ]
+    },
+    {
+      "case": "checkpoint-openai-detailed-1",
+      "requests": [
+        {
+          "seq": 82,
+          "baseline": {
+            "bytes": 41067,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 41067,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 92,
+          "baseline": {
+            "bytes": 28257,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 28257,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 103,
+          "baseline": {
+            "bytes": 23301,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": true
+          },
+          "retained": {
+            "bytes": 23641,
+            "diagnostic_visible": true,
+            "retained_diagnostic": true,
+            "status_declaration_complete": true
+          }
+        },
+        {
+          "seq": 108,
+          "baseline": {
+            "bytes": 14312,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 14312,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 113,
+          "baseline": {
+            "bytes": 14864,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 14864,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 122,
+          "baseline": {
+            "bytes": 12462,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 12802,
+            "diagnostic_visible": true,
+            "retained_diagnostic": true,
+            "status_declaration_complete": false
+          }
+        }
+      ]
+    },
+    {
+      "case": "checkpoint-openai-detailed-2",
+      "requests": [
+        {
+          "seq": 82,
+          "baseline": {
+            "bytes": 41067,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 41067,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 93,
+          "baseline": {
+            "bytes": 31010,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 31010,
+            "diagnostic_visible": true,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 104,
+          "baseline": {
+            "bytes": 23372,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": true
+          },
+          "retained": {
+            "bytes": 23712,
+            "diagnostic_visible": true,
+            "retained_diagnostic": true,
+            "status_declaration_complete": true
+          }
+        },
+        {
+          "seq": 109,
+          "baseline": {
+            "bytes": 13273,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 13273,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 114,
+          "baseline": {
+            "bytes": 12748,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 12748,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        },
+        {
+          "seq": 119,
+          "baseline": {
+            "bytes": 13165,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          },
+          "retained": {
+            "bytes": 13165,
+            "diagnostic_visible": false,
+            "retained_diagnostic": false,
+            "status_declaration_complete": false
+          }
+        }
+      ]
+    }
+  ]
+}

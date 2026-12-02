@@ -1,0 +1,44 @@
+{
+  "binary_sha256": "11ddbe830c556d1cc9222170a0a5a693d667329aa173243bc00e91edc656e215",
+  "cases": {
+    "official": {
+      "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+      "task_id": "daec272d-5a9e-4084-9bb4-383818b29ac2",
+      "interrupted_run": "db6be46f-17a4-403c-be97-994718fb973a",
+      "finished_run": "6a7d7011-90d1-4008-ada3-ecc9c06d6e65",
+      "original_model": "gpt-6.2-sol",
+      "resumed_model": "gpt-6.2-sol",
+      "execution_id": "de1994e3-7f65-4611-a4a0-c6f4a261622d",
+      "call_id": "call_692612c45e864a1687edc52588c538c7",
+      "writes_started": 1,
+      "reconciliations": 1,
+      "outcome": "completed",
+      "external_pass": true,
+      "reconciled_seq": 23,
+      "first_resumed_model_seq": 24,
+      "verification_fingerprint": "245cf63c375a5d232a805cc0688efaa0560a923a601c9b56471104fc93293e2a",
+      "workspace_diff": {
+        "bytes": 175,
+        "id": "5d3899bc1460c351d0a5f0ee4b543dd8a3b2e58e71f1d944bfecd1a7e9dce098",
+        "truncated": false
+      },
+      "original_private_replay_turns": 0,
+      "resumed_private_replay_turns": 0,
+      "pre_edit_failure": {
+        "seq": 7,
+        "first_write_seq": 20,
+        "exit_code": 1,
+        "workspace_fingerprint": "2274ba217565a00f84e402473f183abd2b9d61ad4f8cf38e3727290d24d41f0b"
+      },
+      "original_client": "jiguang-responses-v1",
+      "resumed_client": "jiguang-responses-v1",
+      "original_provider": "openai",
+      "resumed_provider": "openai",
+      "original_profile": "openai-responses-v2",
+      "resumed_profile": "openai-responses-v2",
+      "interrupted_tool": "edit_file",
+      "original_thinking": null,
+      "resumed_thinking": null
+    }
+  }
+}

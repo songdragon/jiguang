@@ -5,6 +5,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import shlex
 import subprocess
 import tempfile
 
@@ -68,15 +69,24 @@ def behavior(baseline, candidate, scratch):
     assert "smoke" in human and "Check normal delivery" in human and "missing" in human.lower()
 
 
-def compatibility(baseline, candidate, scratch):
+def compatibility(baseline, candidate, scratch, *, argument_diagnostics=False):
     repo, data, task = seed(baseline, scratch, [("smoke", "First check", "true")])
     for args in (("status",), ("status", "--json"), ("status", task, "--events", "--after", "2"),
                  ("status", task, "--events"), ("tasks", "--json")):
         before = cli(baseline, repo, data, *args)
         after = cli(candidate, repo, data, *args)
         assert (after.returncode, after.stdout, after.stderr) == (before.returncode, before.stdout, before.stderr), args
-    assert cli(candidate, repo, data, "status", "--checks", "--events").returncode == 2
-    assert cli(candidate, repo, data, "status", "--checks", "--after", "1").returncode == 2
+    for args in (("status", "--checks", "--events"), ("status", "--checks", "--after", "1")):
+        result = cli(candidate, repo, data, *args)
+        if argument_diagnostics and result.returncode != 2:
+            raise SystemExit(
+                f"Compatibility check failed for jiguang {shlex.join(args)}.\n"
+                "Expected exit 2 because this argument combination is invalid.\n"
+                f"Observed exit {result.returncode}.\n"
+                f"stdout: {result.stdout.strip()[:480]}\n"
+                f"stderr: {result.stderr.strip()[:480]}"
+            )
+        assert result.returncode == 2
 
 
 def build(root, target):
@@ -98,6 +108,7 @@ if __name__ == "__main__":
     parser.add_argument("check", choices=("behavior", "compatibility", "quality"))
     parser.add_argument("baseline", type=Path)
     parser.add_argument("target", type=Path)
+    parser.add_argument("--argument-diagnostics", action="store_true")
     args = parser.parse_args()
     root = Path.cwd()
     if args.check == "quality":
@@ -105,5 +116,9 @@ if __name__ == "__main__":
     else:
         candidate = build(root, args.target)
         with tempfile.TemporaryDirectory(prefix="jiguang-check-view-") as tmp:
-            globals()[args.check](args.baseline, candidate, Path(tmp))
+            if args.check == "compatibility":
+                compatibility(args.baseline, candidate, Path(tmp),
+                              argument_diagnostics=args.argument_diagnostics)
+            else:
+                behavior(args.baseline, candidate, Path(tmp))
     print(f"PASS {args.check}")

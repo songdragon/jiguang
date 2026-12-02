@@ -162,7 +162,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class TaskFixture:
-    def __init__(self, binary, base):
+    def __init__(self, binary, base, *, reproduce_before_edit=False):
         self.binary, self.base = str(binary), base
         self.repo, self.state = base / "repo", base / "state"
         self.repo.mkdir(parents=True, mode=0o700)
@@ -178,7 +178,12 @@ class TaskFixture:
         checker = shutil.copyfile(Path(__file__).with_name("live_check.py"), base / "check.py")
         self.checker = [sys.executable, "-I", str(checker), "age-boundary"]
         fake = base / "seed.json"
-        write_json(fake, [{"action": "needs_input", "message": "Ready for the selected model."}])
+        actions = []
+        if reproduce_before_edit:
+            goal += " Use the recorded failing behavior check before the edit as the reproduction result."
+            actions.append({"action": "tool", "call": {"tool": "verify", "criterion_id": "behavior"}})
+        actions.append({"action": "needs_input", "message": "Ready for the selected model."})
+        write_json(fake, actions)
         self.command("seed", ["run", goal, "--constraint", "Only edit app.py",
                               "--accept", json.dumps({"id": "behavior",
                                   "requirement": "Age 18 counts as an adult",
@@ -474,7 +479,7 @@ def official_resume_binding(args, provider):
 
 
 def official_case(binary, root, args, resume_binary):
-    fixture = TaskFixture(binary, root)
+    fixture = TaskFixture(binary, root, reproduce_before_edit=args.reproduce_before_edit)
     original_binding = connection(args.official, args.model, protocol=args.protocol, thinking=args.thinking)
     if args.profile:
         original_binding.extend(["--profile", args.profile])
@@ -490,13 +495,31 @@ def official_case(binary, root, args, resume_binary):
     assert final["run"]["resumed_from"] == interrupted["run"]["id"]
     assert interrupted["run"]["model"]["api_key_env"] == KEYS[args.official]
     assert final["run"]["model"]["api_key_env"] == KEYS[resume_provider]
-    return {**fixture.report(interrupted), "original_client": interrupted["run"]["client"],
+    report = fixture.report(interrupted)
+    if args.reproduce_before_edit:
+        report["pre_edit_failure"] = pre_edit_failure(root / "events.jsonl")
+    return {**report, "original_client": interrupted["run"]["client"],
             "resumed_client": final["run"]["client"],
             "original_provider": args.official, "resumed_provider": resume_provider,
             "original_profile": interrupted["run"]["profile"], "resumed_profile": final["run"]["profile"],
             "interrupted_tool": interrupted["pending_operation"]["call"]["tool"],
             "original_thinking": interrupted["run"]["model"].get("thinking"),
             "resumed_thinking": final["run"]["model"].get("thinking")}
+
+
+def pre_edit_failure(events):
+    rows = [json.loads(line) for line in events.read_text().splitlines()]
+    first_write = next(row["seq"] for row in rows if row["kind"] == "tool_started"
+                       and row["intent"]["call"]["tool"] in WRITES)
+    for row in rows:
+        if row["seq"] >= first_write:
+            break
+        proof = row.get("result", {}).get("verification_evidence")
+        if (proof and proof["criterion_id"] == "behavior"
+                and proof["exit_code"] not in (None, 0) and proof["before"] == proof["after"]):
+            return {"seq": row["seq"], "first_write_seq": first_write, "exit_code": proof["exit_code"],
+                    "workspace_fingerprint": proof["before"]["fingerprint"]}
+    raise AssertionError("The recorded failure must precede the first write.")
 
 
 def main():
@@ -519,11 +542,14 @@ def main():
     parser.add_argument("--resume-protocol", choices=("responses", "messages"))
     parser.add_argument("--resume-thinking", choices=THINKING_MODES)
     parser.add_argument("--resume-binary", type=Path, help="Use a different CLI artifact for official recovery")
+    parser.add_argument("--reproduce-before-edit", action="store_true",
+                        help="Record a real failing behavior check before the official first write")
     args = parser.parse_args()
     if args.official and (not args.model or not os.environ.get(KEYS[args.official])):
         parser.error("Select a model and set the official provider's API key")
     if not args.official and any((args.model, args.protocol, args.thinking, args.profile, args.resume_provider,
-                                 args.resume_model, args.resume_protocol, args.resume_thinking, args.resume_binary)):
+                                 args.resume_model, args.resume_protocol, args.resume_thinking, args.resume_binary,
+                                 args.reproduce_before_edit)):
         parser.error("Model, protocol, profile and alternate recovery options require --official")
     if args.resume_provider and (not args.resume_model or not os.environ.get(KEYS[args.resume_provider])):
         parser.error("--resume-provider requires --resume-model and the selected provider's API key")

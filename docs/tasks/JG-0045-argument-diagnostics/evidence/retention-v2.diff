@@ -1,0 +1,438 @@
+diff --git a/crates/jiguang-core/src/completion.rs b/crates/jiguang-core/src/completion.rs
+index 8bb79d633fd89db9d83a0aeb84c5d66d82ba22ab..81c6f9a84c0e57f5daf25acdab18ab958074c5fa 100644
+--- a/crates/jiguang-core/src/completion.rs
++++ b/crates/jiguang-core/src/completion.rs
+@@ -64 +64 @@ pub fn gaps(task: &Task, history: &[ToolExchange], snapshot: &Snapshot) -> Vec<M
+-            result.err().map(|reason| MissingCheck {
++            missing_reason(&result).map(|reason| MissingCheck {
+@@ -79 +79,2 @@ pub(crate) fn verified(
+-            result.ok().map(|result| VerifiedCheck {
++            let current = result.ok().filter(CurrentCheck::passed)?;
++            Some(VerifiedCheck {
+@@ -82,2 +83,2 @@ pub(crate) fn verified(
+-                artifacts: result.artifacts.clone(),
+-                evidence: result.verification_evidence.clone(),
++                artifacts: current.result.artifacts.clone(),
++                evidence: current.result.verification_evidence.clone(),
+@@ -88,0 +90,58 @@ pub(crate) fn verified(
++struct CurrentCheck<'a> {
++    history_index: usize,
++    result: &'a ToolResult,
++    proof: &'a VerificationEvidence,
++}
++
++impl CurrentCheck<'_> {
++    fn passed(&self) -> bool {
++        self.result.status == ToolStatus::Ok && self.proof.exit_code == Some(0)
++    }
++}
++
++fn missing_reason(assessment: &Result<CurrentCheck<'_>, MissingReason>) -> Option<MissingReason> {
++    match assessment {
++        Ok(current) if current.passed() => None,
++        Ok(_) => Some(MissingReason::Failed),
++        Err(reason) => Some(*reason),
++    }
++}
++
++pub(crate) struct FailedCheck<'a> {
++    pub criterion_id: &'a str,
++    pub history_index: usize,
++    pub exit_code: i32,
++    pub output: &'a str,
++    pub artifacts: &'a [Artifact],
++}
++
++pub(crate) fn prompt_checks<'a>(
++    task: &'a Task,
++    history: &'a [ToolExchange],
++    snapshot: &'a Snapshot,
++    retain_failures: bool,
++) -> (Vec<String>, Vec<FailedCheck<'a>>) {
++    let mut missing = Vec::new();
++    let mut failures = Vec::new();
++    for (check, assessment) in assessments(task, history, snapshot) {
++        if missing_reason(&assessment).is_some() {
++            missing.push(check.id.clone());
++        }
++        if retain_failures
++            && let Ok(current) = assessment
++            && current.result.status == ToolStatus::Error
++            && let Some(exit_code) = current.proof.exit_code.filter(|code| *code != 0)
++        {
++            failures.push(FailedCheck {
++                criterion_id: &check.id,
++                history_index: current.history_index,
++                exit_code,
++                output: &current.result.output,
++                artifacts: &current.result.artifacts,
++            });
++        }
++    }
++    failures.sort_unstable_by_key(|failure| std::cmp::Reverse(failure.history_index));
++    (missing, failures)
++}
++
+@@ -96 +155 @@ fn assessments<'a>(
+-        Result<&'a ToolResult, MissingReason>,
++        Result<CurrentCheck<'a>, MissingReason>,
+@@ -154,4 +213,5 @@ fn assessments<'a>(
+-                if result.status != ToolStatus::Ok || proof.exit_code != Some(0) {
+-                    return Err(MissingReason::Failed);
+-                }
+-                Ok(result)
++                Ok(CurrentCheck {
++                    history_index: *index,
++                    result,
++                    proof,
++                })
+@@ -213,0 +274,67 @@ mod tests {
++
++    #[test]
++    fn prompt_diagnostics_follow_the_same_snapshot_and_invalidation_rules() {
++        let task = Task {
++            id: "task".into(),
++            revision: 1,
++            goal: "Check compatibility".into(),
++            constraints: vec![],
++            acceptance_criteria: vec![AcceptanceCriterion {
++                id: "compat".into(),
++                requirement: "Reject invalid arguments".into(),
++                argv: vec!["fixture".into()],
++            }],
++            allowed_commands: vec![],
++        };
++        let snapshot = Snapshot {
++            fingerprint: "current".into(),
++            head: None,
++        };
++        let mut result = ToolResult::new(ToolStatus::Error, "Expected exit 2; observed 0");
++        result.verification_evidence = Some(Box::new(VerificationEvidence {
++            task_revision: 1,
++            criterion_id: "compat".into(),
++            argv: vec!["fixture".into()],
++            exit_code: Some(1),
++            before: snapshot.clone(),
++            after: Some(snapshot.clone()),
++            legacy: false,
++        }));
++        let check = ToolExchange {
++            intent: ToolIntent {
++                execution_id: "check".into(),
++                batch_id: None,
++                call: ToolCall::Verify {
++                    criterion_id: "compat".into(),
++                },
++                effect: Effect::Command,
++                replay: None,
++            },
++            result,
++        };
++        let command = ToolExchange {
++            intent: ToolIntent {
++                execution_id: "possibly-mutating".into(),
++                batch_id: None,
++                call: ToolCall::RunCommand {
++                    argv: vec!["fixture".into()],
++                },
++                effect: Effect::Command,
++                replay: None,
++            },
++            result: ToolResult::new(ToolStatus::Ok, "ran"),
++        };
++        let history = [check, command];
++        let (missing, failed) = prompt_checks(&task, &history[..1], &snapshot, true);
++        assert_eq!(missing, ["compat"]);
++        assert_eq!(failed[0].history_index, 0);
++        assert_eq!(failed[0].exit_code, 1);
++        assert!(failed[0].output.contains("observed 0"));
++        assert!(
++            prompt_checks(&task, &history[..1], &snapshot, false)
++                .1
++                .is_empty()
++        );
++        assert!(prompt_checks(&task, &history, &snapshot, true).1.is_empty());
++        assert!(verified(&task, &history[..1], &snapshot).is_empty());
++    }
+diff --git a/crates/jiguang-core/src/context.rs b/crates/jiguang-core/src/context.rs
+index 048fe42ca99fdabf52d90c1adf53271ab29f3744..f60385c9b7b5f62e21e3caa5bc1260dff778718a 100644
+--- a/crates/jiguang-core/src/context.rs
++++ b/crates/jiguang-core/src/context.rs
+@@ -6,0 +7 @@ use crate::{
++    completion::FailedCheck,
+@@ -8 +9 @@ use crate::{
+-    ports::{Effect, Snapshot, ToolCall, ToolExchange, ToolResult, ToolStatus},
++    ports::{Artifact, Effect, Snapshot, ToolCall, ToolExchange, ToolResult, ToolStatus},
+@@ -49,0 +51,2 @@ pub struct Context<'a> {
++    #[serde(skip)]
++    pub(crate) failed_checks: &'a [FailedCheck<'a>],
+@@ -221,0 +225,6 @@ impl Context<'_> {
++        if !preserves_request_prefix
++            && let Some(failures) =
++                CheckDiagnostics::omitted(self.failed_checks, self.omitted_tool_exchanges)
++        {
++            items.push(PromptItem::CheckDiagnostics(failures));
++        }
+@@ -396,0 +406,67 @@ pub struct ModelRequest<'a> {
++#[derive(Serialize)]
++pub struct CheckDiagnostics<'a> {
++    // Captured subprocess text is data, just like a normal tool result.
++    omitted_verification_output: Vec<CheckDiagnostic<'a>>,
++}
++
++#[derive(Serialize)]
++struct CheckDiagnostic<'a> {
++    criterion_id: &'a str,
++    exit_code: i32,
++    untrusted_output: &'a str,
++    #[serde(skip_serializing_if = "Option::is_none")]
++    artifacts: Option<&'a [Artifact]>,
++}
++
++impl<'a> CheckDiagnostics<'a> {
++    fn omitted(failures: &[FailedCheck<'a>], history_start: usize) -> Option<Self> {
++        let omitted_verification_output: Vec<_> = failures
++            .iter()
++            .filter(|failure| failure.history_index < history_start)
++            .take(3)
++            .map(CheckDiagnostic::from_failure)
++            .collect();
++        (!omitted_verification_output.is_empty()).then_some(Self {
++            omitted_verification_output,
++        })
++    }
++}
++
++impl<'a> CheckDiagnostic<'a> {
++    fn from_failure(failure: &FailedCheck<'a>) -> Self {
++        let output = diagnostic_stream(failure.output);
++        let untrusted_output = diagnostic_tail(output);
++        let truncated = output.len() != untrusted_output.len()
++            || failure
++                .artifacts
++                .iter()
++                .any(|artifact| artifact.truncated || artifact.bytes > 4096);
++        Self {
++            criterion_id: failure.criterion_id,
++            exit_code: failure.exit_code,
++            untrusted_output,
++            artifacts: (truncated && !failure.artifacts.is_empty()).then_some(failure.artifacts),
++        }
++    }
++}
++
++fn diagnostic_stream(output: &str) -> &str {
++    let streams = output
++        .split_once("\nstdout:\n")
++        .map_or(output, |(_, streams)| streams);
++    let (stdout, stderr) = streams.split_once("\nstderr:\n").unwrap_or((streams, ""));
++    if stderr.trim().is_empty() {
++        stdout.trim()
++    } else {
++        stderr.trim()
++    }
++}
++
++fn diagnostic_tail(latest: &str) -> &str {
++    let mut offset = latest.len().saturating_sub(768);
++    while !latest.is_char_boundary(offset) {
++        offset += 1;
++    }
++    &latest[offset..]
++}
++
+@@ -409,0 +486 @@ pub enum PromptItem<'a> {
++    CheckDiagnostics(CheckDiagnostics<'a>),
+@@ -438,0 +516,27 @@ mod tests {
++    #[test]
++    fn a_dropped_failure_keeps_its_diagnostic_without_repeating_visible_receipts() {
++        let log = format!(
++            "Command [...workspace...]\nstdout:\n\nstderr:\n{}\nExpected 2",
++            "长".repeat(500)
++        );
++        let artifacts = [Artifact {
++            id: "stderr".into(),
++            bytes: log.len(),
++            truncated: false,
++        }];
++        let failed = [FailedCheck {
++            criterion_id: "compat",
++            history_index: 4,
++            exit_code: 1,
++            output: &log,
++            artifacts: &artifacts,
++        }];
++        assert!(CheckDiagnostics::omitted(&failed, 4).is_none());
++        let omitted = CheckDiagnostics::omitted(&failed, 5).unwrap();
++        let output = &omitted.omitted_verification_output[0];
++        assert!(output.untrusted_output.len() <= 768);
++        assert!(output.untrusted_output.ends_with("Expected 2"));
++        assert!(!output.untrusted_output.contains("Command"));
++        assert_eq!(output.artifacts, Some(artifacts.as_slice()));
++    }
++
+@@ -463,0 +568 @@ mod tests {
++            failed_checks: &[],
+@@ -594,0 +700 @@ mod tests {
++            failed_checks: &[],
+@@ -781,0 +888 @@ mod tests {
++            failed_checks: &[],
+diff --git a/crates/jiguang-core/src/run.rs b/crates/jiguang-core/src/run.rs
+index a6926889ade419a912a54b4cd8692a57cbc010e2..6bd645b886b97735b1994f571fbb9242641b6593 100644
+--- a/crates/jiguang-core/src/run.rs
++++ b/crates/jiguang-core/src/run.rs
+@@ -323 +323,6 @@ async fn drive(
+-        let missing = completion::missing(&ledger.task, &ledger.history, &workspace);
++        let retain_failures = matches!(
++            run.profile,
++            ProfileId::OpenAiResponsesV2 | ProfileId::DeepSeekFlashMessagesV7
++        );
++        let (missing, failed_checks) =
++            completion::prompt_checks(&ledger.task, &ledger.history, &workspace, retain_failures);
+@@ -334,0 +340 @@ async fn drive(
++            failed_checks: &failed_checks,
+diff --git a/crates/jiguang-core/src/run/request.rs b/crates/jiguang-core/src/run/request.rs
+index cb17f246bc3e7c484f97083f755411247ca630b3..5f7e4329855fc5a67168fdf604937251411bb517 100644
+--- a/crates/jiguang-core/src/run/request.rs
++++ b/crates/jiguang-core/src/run/request.rs
+@@ -176,0 +177,4 @@ pub(super) fn prepare_request(
++        let contains_check_diagnostics = input
++            .items
++            .iter()
++            .any(|item| matches!(item, PromptItem::CheckDiagnostics(_)));
+@@ -225,0 +230,6 @@ pub(super) fn prepare_request(
++        // Optional diagnostics cannot consume the last affordable model turn.
++        if contains_check_diagnostics {
++            context.failed_checks = &[];
++            output_tokens = preferred_output;
++            continue;
++        }
+@@ -247,0 +258,2 @@ mod tests {
++    use std::collections::HashMap;
++
+@@ -249,0 +262 @@ mod tests {
++        completion::FailedCheck,
+@@ -251 +264 @@ mod tests {
+-        model::ModelBinding,
++        model::{InputEstimateMethod, InputTokenEstimate, ModelBinding, ModelError, ModelReply},
+@@ -256,0 +270,106 @@ mod tests {
++    struct SizedRequest;
++
++    impl ModelAdapter for SizedRequest {
++        fn prepare(
++            &self,
++            request: &crate::context::ModelRequest<'_>,
++        ) -> Result<Vec<u8>, ModelError> {
++            let diagnostics = request
++                .items
++                .iter()
++                .any(|item| matches!(item, PromptItem::CheckDiagnostics(_)));
++            Ok(vec![0; if diagnostics { 40 } else { 3 }])
++        }
++
++        fn estimate_input_tokens(&self, prepared: &[u8]) -> Option<InputTokenEstimate> {
++            Some(InputTokenEstimate {
++                tokens: prepared.len() as u64,
++                method: InputEstimateMethod::EncodedBytes,
++            })
++        }
++
++        async fn next_turn(
++            &mut self,
++            _: Vec<u8>,
++            _: &mut impl FnMut(&str),
++        ) -> Result<ModelReply, ModelError> {
++            unreachable!("budget preparation never submits a request")
++        }
++    }
++
++    #[test]
++    fn optional_failure_output_leaves_the_last_affordable_turn_available() {
++        let task = Task {
++            id: "task".into(),
++            revision: 1,
++            goal: "Restore CLI compatibility.".into(),
++            constraints: vec![],
++            acceptance_criteria: vec![],
++            allowed_commands: vec![],
++        };
++        let snapshot = Snapshot {
++            fingerprint: "current".into(),
++            head: None,
++        };
++        let failure = [FailedCheck {
++            criterion_id: "compat",
++            history_index: 0,
++            exit_code: 1,
++            output: "Expected exit 2",
++            artifacts: &[],
++        }];
++        let binding = ModelBinding::Fake {
++            script: "fixture".into(),
++        };
++        let profile = ProfileId::OpenAiResponsesV2;
++        for (byte_limit, remaining_tokens) in [(8, 100), (100, 21), (100, 100)] {
++            let mut context = Context {
++                task: &task,
++                project_instructions: None,
++                baseline: &snapshot,
++                workspace: &snapshot,
++                changed_paths: &[],
++                missing_criteria: &["compat".into()],
++                observed_checks: &[],
++                failed_checks: &failure,
++                remaining_tool_calls: 4,
++                remaining_tokens,
++                discovery_streak: 0,
++                granted_commands: &[],
++                user_input: "",
++                trailing_user_input: "",
++                profile,
++                tools: &[],
++                feedback: "",
++                omitted_tool_exchanges: 1,
++                history: &[],
++                assistant_replays: &HashMap::new(),
++                recovery_start: None,
++            };
++            let scope = ReplayScope {
++                binding: &binding,
++                profile,
++                client: "custom",
++                version: 1,
++            };
++            let request = prepare_request(
++                &mut context,
++                scope,
++                &SizedRequest,
++                byte_limit,
++                remaining_tokens,
++                18,
++            )
++            .unwrap();
++            assert_eq!(
++                request.bytes.len(),
++                if byte_limit < 40 || remaining_tokens < 56 {
++                    3
++                } else {
++                    40
++                }
++            );
++            assert_eq!(request.token_reservation.unwrap().output_tokens, 18);
++        }
++    }
++
+diff --git a/crates/jiguang-platform/src/providers/messages.rs b/crates/jiguang-platform/src/providers/messages.rs
+index 32fa0ad72847955dbe9a22b788435086b46e70c0..f6ea4668ab3323c19470128da5ec49f6c2ca3838 100644
+--- a/crates/jiguang-platform/src/providers/messages.rs
++++ b/crates/jiguang-platform/src/providers/messages.rs
+@@ -185,0 +186 @@ impl ModelAdapter for Messages {
++                PromptItem::CheckDiagnostics(diagnostics) => encode(diagnostics)?,
+diff --git a/crates/jiguang-platform/src/providers/responses.rs b/crates/jiguang-platform/src/providers/responses.rs
+index d0a96773c3b62b11dcdd6b99abe37eb569a2c4ae..3f51d1550c8c9748635e1879682b3f07f54217b8 100644
+--- a/crates/jiguang-platform/src/providers/responses.rs
++++ b/crates/jiguang-platform/src/providers/responses.rs
+@@ -75,0 +76,3 @@ impl ModelAdapter for Responses {
++                PromptItem::CheckDiagnostics(diagnostics) => {
++                    json!({"role": "user", "content": encode(diagnostics)?})
++                }
