@@ -19,9 +19,9 @@ use crate::{
     profile::ProfileId,
 };
 
+mod diagnostic_repair;
 mod failure;
 mod file_version;
-mod format_repair;
 mod request;
 
 use failure::{FailureAction, decide_model_failure, retry_delay};
@@ -303,8 +303,8 @@ async fn drive(
         profile: run.profile,
         client: model.client_id(),
     };
-    let format_repair = (!model.preserves_request_prefix())
-        .then(|| format_repair::FormatRepair::detect(ledger, run))
+    let diagnostic_repair = (!model.preserves_request_prefix())
+        .then(|| diagnostic_repair::DiagnosticRepair::detect(ledger, run))
         .flatten();
     let model_tools = run
         .profile
@@ -363,7 +363,7 @@ async fn drive(
             assistant_replays: &ledger.assistant_replays,
             recovery_start: ledger.recovery_start,
         };
-        let repair_view = format_repair
+        let repair_view = diagnostic_repair
             .as_ref()
             .and_then(|repair| repair.view(&context));
         let PreparedRequest {
@@ -612,7 +612,7 @@ fn recover_pending(
 fn validate_reply(
     reply: ModelReply,
     completion_only: bool,
-    repair: Option<&format_repair::RepairView<'_>>,
+    repair: Option<&diagnostic_repair::RepairView<'_>>,
     ledger: &Ledger,
     scope: ReplayScope<'_>,
 ) -> Result<ModelReply, ModelError> {
@@ -622,7 +622,7 @@ fn validate_reply(
     if let Some(calls) = reply.turn.tool_requests() {
         let checked = match repair {
             Some(view) if !calls.iter().all(|call| view.permits(&call.call)) => {
-                Err("Focused format repair requires the indicated file and tools.")
+                Err("Focused repair requires the indicated file and tools.")
             }
             _ => validate_calls(calls, ledger, scope),
         };

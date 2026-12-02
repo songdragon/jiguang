@@ -1,0 +1,16 @@
+{
+  "original_tool_seq": 40,
+  "original_result_seq": 41,
+  "before": "641903d385581e76f31ef8c991d83c2a5d7fbbc2879d93909c539037e4e1e3e2",
+  "after": "a27509f86c904ecb221981bf651176491b15e6da920b875085d55ad41ff0c564",
+  "edits": [
+    {
+      "old": "impl<'a> PercentDecode<'a> {\n    /// If the percent-decoding is different from the input, return it as a new bytes vector.",
+      "new": "impl PercentDecode<'_> {\n    /// Returns the number of bytes that [`next`](Iterator::next) can still yield.\n    ///\n    /// This accounts for valid percent escapes, which produce one byte while\n    /// consuming three input bytes. Invalid or incomplete escapes are handled\n    /// just like [`next`](Iterator::next) handles them, without changing the\n    /// iterator's position.\n    ///\n    /// # Examples\n    ///\n    /// ```\n    /// use percent_encoding::percent_decode;\n    ///\n    /// let mut decoded = percent_decode(b\"%41%42%43\");\n    /// assert_eq!(decoded.remaining_decoded_len(), 3);\n    ///\n    /// assert_eq!(decoded.next(), Some(b'A'));\n    /// assert_eq!(decoded.remaining_decoded_len(), 2);\n    /// ```\n    #[inline]\n    pub fn remaining_decoded_len(&self) -> usize {\n        let mut bytes = self.bytes.clone();\n        let mut len = 0;\n        while let Some(&byte) = bytes.next() {\n            if byte == b'%' {\n                // A valid escape consumes two more input bytes but still only\n                // contributes one decoded byte. Invalid escapes leave the\n                // following bytes in place, so they are counted normally.\n                after_percent_sign(&mut bytes);\n            }\n            len += 1;\n        }\n        len\n    }\n\n    /// If the percent-decoding is different from the input, return it as a new bytes vector."
+    },
+    {
+      "old": "    #[test]\n    fn percent_decode_cow() {",
+      "new": "    #[test]\n    fn percent_decode_remaining_decoded_len() {\n        let mut decoded = super::percent_decode(b\"%41%42%43\");\n        assert_eq!(decoded.remaining_decoded_len(), 3);\n        assert_eq!(decoded.next(), Some(b'A'));\n        assert_eq!(decoded.remaining_decoded_len(), 2);\n        assert_eq!(decoded.clone().collect::<Vec<_>>(), b\"BC\");\n\n        // Invalid and incomplete escapes keep the same semantics as `next`:\n        // only the leading percent sign is consumed, and it counts as one byte.\n        let mut decoded = super::percent_decode(b\"%zz%4\");\n        assert_eq!(decoded.remaining_decoded_len(), 5);\n        assert_eq!(decoded.next(), Some(b'%'));\n        assert_eq!(decoded.remaining_decoded_len(), 4);\n        assert_eq!(decoded.clone().collect::<Vec<_>>(), b\"zz%4\");\n\n        let decoded = super::percent_decode(b\"plain\");\n        assert_eq!(decoded.remaining_decoded_len(), 5);\n\n        let decoded = super::percent_decode(b\"\");\n        assert_eq!(decoded.remaining_decoded_len(), 0);\n    }\n\n    #[test]\n    fn percent_decode_cow() {"
+    }
+  ]
+}

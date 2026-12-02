@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 import re
+import shlex
 import sys
 
 sys.dont_write_bytecode = True
@@ -101,7 +102,7 @@ BUDGET = ["--max-runs", "1", "--max-steps", "20", "--max-tools", "24", "--max-to
           "--max-output-tokens", "4500", "--max-input-bytes", "96000", "--timeout", "260"]
 
 
-def run(project_name, case, archive, compiler, runner, provider):
+def prepare_case(project_name, case, archive, compiler):
     project, challenge = peer.PROJECTS[project_name], CHALLENGES[project_name]
     env = peer.local_env()
     peer.prepare(project, case, archive, compiler, env)
@@ -121,6 +122,21 @@ def run(project_name, case, archive, compiler, runner, provider):
         {"id": "quality", "requirement": "Run the package tests and Rustdoc examples after editing.", "argv": quality},
     ]
     goal = "Implement the API change in this isolated Git workspace. Keep existing behavior and the initial commit.\n" + challenge.goal
+    prep = {"project": project_name, "workspace": str(workspace), "head": pinned,
+            "goal": goal, "checks": definitions}
+    migration.write_json(case / "prepared.json", prep)
+    (case / "task.txt").write_text(
+        f"Work only inside this isolated Git workspace: {workspace}.\n\n"
+        + goal + "\n\nReproduce the behavior failure before editing. After editing, rerun both registered checks. "
+        "Leave the patch in the worktree and report your result in chat.\n\nRegistered checks:\n"
+        + "".join(f"- {d['id']}: {shlex.join(d['argv'])}\n" for d in definitions)
+    )
+    return prep
+
+
+def run(prep, case, runner, provider):
+    workspace = Path(prep["workspace"])
+    goal, definitions = prep["goal"], prep["checks"]
     base = [runner, "--workspace", workspace, "--data-dir", case / "state"]
     args = [*base, "run", goal, *live.provider_args(provider), *BUDGET]
     for d in definitions:
@@ -129,13 +145,34 @@ def run(project_name, case, archive, compiler, runner, provider):
     status = json.loads(migration.succeeded(migration.run([*base, "status", "--json"], workspace)))
     events = [json.loads(row) for row in migration.succeeded(migration.run(
         [*base, "status", "--events"], workspace)).splitlines()]
+    assessment = judge(prep, case)
+    acceptance = [x["criterion_id"] for x in status["report"]["verified_checks"]]
+    reported_finished = code == 0 and status["outcome"] == "completed" and set(acceptance) == {"behavior", "quality"}
+    reproduction = any(
+        e["kind"] == "tool_finished" and (p := e["result"].get("verification_evidence"))
+        and p["criterion_id"] == "behavior" and p["exit_code"] == 101
+        and p["before"] == p["after"] == status["run"]["baseline"] for e in events
+    )
+    report = {
+        **assessment, "provider": provider, "runner_sha256": live.common.sha(runner), "budget": BUDGET,
+        "outcome": status["outcome"], "known_tokens": status["report"]["known_tokens"],
+        "verified_criteria": acceptance, "reproduced": reproduction,
+    }
+    report["pass"] = assessment["pass"] and reported_finished and reproduction
+    migration.write_json(case / "receipt.json", report)
+    print(json.dumps(report, indent=2))
+
+
+def judge(prep, case):
+    project_name, workspace = prep["project"], Path(prep["workspace"])
+    pinned = prep["head"]
+    project, challenge = peer.PROJECTS[project_name], CHALLENGES[project_name]
+    env = peer.local_env()
     check_paths = peer.git(workspace, "status", "--porcelain", "--untracked-files=all").splitlines()
     scope = bool(check_paths) and all(row.startswith(" M ") and row[3:] in challenge.paths for row in check_paths)
     scope = scope and peer.git(workspace, "rev-parse", "HEAD").strip() == pinned
     candidate = peer.capture_patch(workspace, check_paths, env)
     (case / "candidate.diff").write_text(candidate)
-    acceptance = [x["criterion_id"] for x in status["report"]["verified_checks"]]
-    reported_finished = code == 0 and status["outcome"] == "completed" and set(acceptance) == {"behavior", "quality"}
     holdout = challenge.holdout
     if project_name == "percent-encoding":
         prior = peer.percent_encoding_case.NO_ALLOCATION.split("#[test]")[0].splitlines()[2:]
@@ -149,17 +186,19 @@ fn counting_remaining_bytes_does_not_allocate() {
     assert_eq!(calls, 0);
 }
 """
-    independent = peer.manifest(project, case / "holdout", workspace,
-                                {"public.rs": challenge.public, "holdout.rs": holdout}, env)
+    independent = case / "holdout" / "Cargo.toml"
+    if not independent.exists():
+        independent = peer.manifest(project, independent.parent, workspace,
+                                    {"public.rs": challenge.public, "holdout.rs": holdout}, env)
+    quality_exit = None
+    if scope:
+        quality = migration.run(prep["checks"][1]["argv"], workspace, timeout=90)
+        (case / "independent-quality.log").write_text(quality.stdout + quality.stderr)
+        quality_exit = quality.returncode
     judge = ["cargo", "test", "--offline", "--locked", "--manifest-path", str(independent)]
     result = migration.run(judge, workspace, timeout=60) if scope else None
     if result:
         (case / "holdout.log").write_text(result.stdout + result.stderr)
-    reproduction = any(
-        e["kind"] == "tool_finished" and (p := e["result"].get("verification_evidence"))
-        and p["criterion_id"] == "behavior" and p["exit_code"] == 101
-        and p["before"] == p["after"] == status["run"]["baseline"] for e in events
-    )
     added_regression = bool(re.search(r"^\+\s*#\[test\]", candidate, re.M))
     source = (workspace / "src/lib.rs").read_text()
     api_section = source.partition(f"fn {challenge.api}")[0].rstrip().splitlines()
@@ -174,34 +213,42 @@ fn counting_remaining_bytes_does_not_allocate() {
     final_paths = peer.git(workspace, "status", "--porcelain", "--untracked-files=all").splitlines()
     report = {
         "added_regression": added_regression, "documented_example": documented_example,
-        "project": project_name, "provider": provider, "initial_tree": (case / "initial-tree.txt").read_text().strip(),
-        "runner_sha256": live.common.sha(runner), "budget": BUDGET, "scope": scope,
-        "outcome": status["outcome"], "known_tokens": status["report"]["known_tokens"],
-        "verified_criteria": acceptance, "reproduced": reproduction,
-        "holdout_exit": result.returncode if result else None,
+        "project": project_name, "initial_tree": (case / "initial-tree.txt").read_text().strip(),
+        "scope": scope, "quality_exit": quality_exit, "holdout_exit": result.returncode if result else None,
         "patch_sha256": live.common.sha(case / "candidate.diff"),
         "workspace_unchanged_by_judge": check_paths == final_paths
             and candidate == peer.capture_patch(workspace, final_paths, env),
     }
-    report["pass"] = (reported_finished and reproduction and bool(result and result.returncode == 0)
+    report["pass"] = (scope and quality_exit == 0 and report["holdout_exit"] == 0
                       and added_regression and documented_example and report["workspace_unchanged_by_judge"])
-    migration.write_json(case / "receipt.json", report)
-    print(json.dumps(report, indent=2))
+    migration.write_json(case / "independent.json", report)
+    return report
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--project", required=True, choices=CHALLENGES)
+    p.add_argument("--action", choices=("prepare", "run", "judge"), default="run")
+    p.add_argument("--project", choices=CHALLENGES)
     p.add_argument("--out", required=True, type=Path)
-    p.add_argument("--archive", required=True, type=Path)
+    p.add_argument("--archive", type=Path)
     p.add_argument("--upstream-rustc", type=Path)
-    p.add_argument("--runner", required=True, type=Path)
-    p.add_argument("--provider", required=True, choices=live.common.SETTINGS)
+    p.add_argument("--runner", type=Path)
+    p.add_argument("--provider", choices=live.common.SETTINGS)
     a = p.parse_args()
+    case = a.out.resolve()
+    if a.action == "judge":
+        prep = json.loads((case / "prepared.json").read_text())
+        print(json.dumps(judge(prep, case), indent=2))
+        return
+    if not a.archive or not a.project:
+        p.error("Preparation requires the project and archive.")
     if a.project == "percent-encoding" and not a.upstream_rustc:
         p.error("The previous public-task preparation needs the pinned Rust compiler.")
-    run(a.project, a.out.resolve(), a.archive.resolve(strict=True), a.upstream_rustc,
-        a.runner.resolve(strict=True), a.provider)
+    prep = prepare_case(a.project, case, a.archive.resolve(strict=True), a.upstream_rustc)
+    if a.action == "run":
+        if not a.runner or not a.provider:
+            p.error("Live execution requires the runner and provider.")
+        run(prep, case, a.runner.resolve(strict=True), a.provider)
 
 
 if __name__ == "__main__":

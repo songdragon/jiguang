@@ -1,0 +1,87 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index ee36e0c..7c849eb 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -305,6 +305,34 @@ impl<'a> PercentDecode<'a> {
+         None
+     }
+ 
++    /// Return the number of decoded bytes that [`Iterator::next`] can still yield
++    /// from the iterator's current position.
++    ///
++    /// This scans the remaining input without changing the iterator state or
++    /// allocating memory. Invalid or incomplete percent-escapes are counted
++    /// literally, matching [`Iterator::next`].
++    ///
++    /// # Examples
++    ///
++    /// ```
++    /// use percent_encoding::percent_decode;
++    ///
++    /// let mut decoded = percent_decode(b"%20a%2");
++    /// assert_eq!(decoded.remaining_decoded_len(), 4);
++    /// assert_eq!(decoded.next(), Some(b' '));
++    /// assert_eq!(decoded.remaining_decoded_len(), 3);
++    /// ```
++    pub fn remaining_decoded_len(&self) -> usize {
++        let mut decoded_len = self.bytes.len();
++        let mut bytes_iter = self.bytes.clone();
++        while bytes_iter.any(|&b| b == b'%') {
++            if after_percent_sign(&mut bytes_iter).is_some() {
++                decoded_len -= 2;
++            }
++        }
++        decoded_len
++    }
++
+     /// Decode the result of percent-decoding as UTF-8.
+     ///
+     /// This is return `Err` when the percent-decoded bytes are not well-formed in UTF-8.
+@@ -444,6 +472,47 @@ mod tests {
+         assert_eq!(decoded.collect::<Vec<u8>>(), b"foo bar?");
+     }
+ 
++    #[test]
++    fn percent_decode_remaining_decoded_len() {
++        let cases: &[(&[u8], &[u8])] = &[
++            (b"", b""),
++            (b"hello", b"hello"),
++            (b"%20foo%3f%3F%00%aB", b" foo??\x00\xab"),
++            (b"%", b"%"),
++            (b"%2", b"%2"),
++            (b"abc%", b"abc%"),
++            (b"abc%a", b"abc%a"),
++            (b"%zz", b"%zz"),
++            (b"%2z", b"%2z"),
++            (b"%z2", b"%z2"),
++            (b"%\xff\xff", b"%\xff\xff"),
++            (b"%%20", b"% "),
++            (b"%%%20", b"%% "),
++            (b"%2%20", b"%2 "),
++            (b"%2520", b"%20"),
++            (b"%25%20", b"% "),
++        ];
++
++        for &(input, expected) in cases {
++            let mut decoded = super::percent_decode(input);
++            for (i, &expected_byte) in expected.iter().enumerate() {
++                let expected_remaining = expected.len() - i;
++                assert_eq!(decoded.remaining_decoded_len(), expected_remaining);
++                // Calling remaining_decoded_len must preserve iterator state.
++                assert_eq!(decoded.remaining_decoded_len(), expected_remaining);
++                assert_eq!(decoded.next(), Some(expected_byte));
++            }
++            assert_eq!(decoded.remaining_decoded_len(), 0);
++            assert_eq!(decoded.next(), None);
++            assert_eq!(decoded.remaining_decoded_len(), 0);
++        }
++
++        let mut str_decoded = super::percent_decode_str("foo%20bar%2");
++        assert_eq!(str_decoded.remaining_decoded_len(), 9);
++        assert_eq!(str_decoded.next(), Some(b'f'));
++        assert_eq!(str_decoded.remaining_decoded_len(), 8);
++    }
++
+     #[test]
+     fn percent_decode_cow() {
+         let decoded = super::percent_decode(b"foo%20bar%3f");

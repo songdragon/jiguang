@@ -1,0 +1,1191 @@
+{
+  "final-deepseek-1637": {
+    "arm": "off",
+    "provider": "deepseek",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "8",
+      "--max-tools",
+      "8",
+      "--max-tokens",
+      "1637",
+      "--max-output-tokens",
+      "1600",
+      "--max-input-bytes",
+      "25000",
+      "--timeout",
+      "125"
+    ],
+    "binary_sha256": "760251f8b3d0dad788accc8bcd3825c980d18611bebd3b0823e306bcacf17b2d",
+    "replayed_original_edit": true,
+    "starting_snapshot": {
+      "fingerprint": "95801a28d85d9464c0f8cf74831a6f6045fb3b159ce063b83062392437f329f5",
+      "head": "9b5f4f4e32faf6f35d28787e4e1edd49af61b788"
+    },
+    "frozen_patch_sha256": "b8a931606efd33153a50cb2c6c9888e3733e69f617b4b9bf4a32a460f098b121",
+    "initial_reproduction_event": 7,
+    "failed_check_receipts": [
+      {
+        "seq": 21,
+        "criterion": "behavior",
+        "diagnostics": [
+          [
+            "use of undeclared lifetime name `'a`",
+            346
+          ],
+          [
+            "use of undeclared lifetime name `'a`",
+            364
+          ]
+        ]
+      },
+      {
+        "seq": 26,
+        "criterion": "quality",
+        "diagnostics": [
+          [
+            "use of undeclared lifetime name `'a`",
+            346
+          ],
+          [
+            "use of undeclared lifetime name `'a`",
+            364
+          ]
+        ]
+      }
+    ],
+    "handoff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "request_bytes": [],
+    "exit": 1,
+    "outcome": "budget_exhausted",
+    "message": "Token budget has 1637 remaining. Required context is estimated at 1745 input tokens and needs 16 output tokens.",
+    "known_tokens": 0,
+    "verified_criteria": [],
+    "final_snapshot": {
+      "fingerprint": "95801a28d85d9464c0f8cf74831a6f6045fb3b159ce063b83062392437f329f5",
+      "head": "9b5f4f4e32faf6f35d28787e4e1edd49af61b788"
+    },
+    "independent": {
+      "added_regression": true,
+      "documented_example": true,
+      "project": "percent-encoding",
+      "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+      "scope": true,
+      "quality_exit": 101,
+      "holdout_exit": 101,
+      "patch_sha256": "b8a931606efd33153a50cb2c6c9888e3733e69f617b4b9bf4a32a460f098b121",
+      "workspace_unchanged_by_judge": true,
+      "pass": false
+    },
+    "delivered": false
+  },
+  "final-deepseek-8000": {
+    "arm": "off",
+    "provider": "deepseek",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "8",
+      "--max-tools",
+      "8",
+      "--max-tokens",
+      "8000",
+      "--max-output-tokens",
+      "1600",
+      "--max-input-bytes",
+      "25000",
+      "--timeout",
+      "125"
+    ],
+    "binary_sha256": "760251f8b3d0dad788accc8bcd3825c980d18611bebd3b0823e306bcacf17b2d",
+    "replayed_original_edit": true,
+    "starting_snapshot": {
+      "fingerprint": "95801a28d85d9464c0f8cf74831a6f6045fb3b159ce063b83062392437f329f5",
+      "head": "9b5f4f4e32faf6f35d28787e4e1edd49af61b788"
+    },
+    "frozen_patch_sha256": "b8a931606efd33153a50cb2c6c9888e3733e69f617b4b9bf4a32a460f098b121",
+    "initial_reproduction_event": 7,
+    "failed_check_receipts": [
+      {
+        "seq": 21,
+        "criterion": "behavior",
+        "diagnostics": [
+          [
+            "use of undeclared lifetime name `'a`",
+            346
+          ],
+          [
+            "use of undeclared lifetime name `'a`",
+            364
+          ]
+        ]
+      },
+      {
+        "seq": 26,
+        "criterion": "quality",
+        "diagnostics": [
+          [
+            "use of undeclared lifetime name `'a`",
+            346
+          ],
+          [
+            "use of undeclared lifetime name `'a`",
+            364
+          ]
+        ]
+      }
+    ],
+    "handoff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "request_bytes": [
+      3233,
+      3233,
+      2089,
+      2681
+    ],
+    "exit": 0,
+    "outcome": "completed",
+    "message": "Implemented PercentDecode::remaining_decoded_len, documented it with a runnable example, and added the regression test. Required behavior and quality checks pass.",
+    "known_tokens": 4110,
+    "verified_criteria": [
+      "behavior",
+      "quality"
+    ],
+    "final_snapshot": {
+      "fingerprint": "00bbc8d72d6e97e6623246bf6c4a72baded05c7a926a4c58315468b20a97d0a5",
+      "head": "9b5f4f4e32faf6f35d28787e4e1edd49af61b788"
+    },
+    "independent": {
+      "added_regression": true,
+      "documented_example": true,
+      "project": "percent-encoding",
+      "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+      "scope": true,
+      "quality_exit": 0,
+      "holdout_exit": 0,
+      "patch_sha256": "d6c28323417806de511cd4e4c5eb28f72751004e2899f9b818eecc21c7beedfa",
+      "workspace_unchanged_by_judge": true,
+      "pass": true
+    },
+    "delivered": true,
+    "archived_patch": "final-deepseek-8000.diff"
+  },
+  "final-openai-1637": {
+    "arm": "off",
+    "provider": "openai",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "8",
+      "--max-tools",
+      "8",
+      "--max-tokens",
+      "1637",
+      "--max-output-tokens",
+      "1600",
+      "--max-input-bytes",
+      "25000",
+      "--timeout",
+      "125"
+    ],
+    "binary_sha256": "760251f8b3d0dad788accc8bcd3825c980d18611bebd3b0823e306bcacf17b2d",
+    "replayed_original_edit": true,
+    "starting_snapshot": {
+      "fingerprint": "95801a28d85d9464c0f8cf74831a6f6045fb3b159ce063b83062392437f329f5",
+      "head": "9b5f4f4e32faf6f35d28787e4e1edd49af61b788"
+    },
+    "frozen_patch_sha256": "b8a931606efd33153a50cb2c6c9888e3733e69f617b4b9bf4a32a460f098b121",
+    "initial_reproduction_event": 7,
+    "failed_check_receipts": [
+      {
+        "seq": 21,
+        "criterion": "behavior",
+        "diagnostics": [
+          [
+            "use of undeclared lifetime name `'a`",
+            346
+          ],
+          [
+            "use of undeclared lifetime name `'a`",
+            364
+          ]
+        ]
+      },
+      {
+        "seq": 26,
+        "criterion": "quality",
+        "diagnostics": [
+          [
+            "use of undeclared lifetime name `'a`",
+            346
+          ],
+          [
+            "use of undeclared lifetime name `'a`",
+            364
+          ]
+        ]
+      }
+    ],
+    "handoff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "request_bytes": [],
+    "exit": 1,
+    "outcome": "budget_exhausted",
+    "message": "Token budget has 1637 remaining. Required context is estimated at 3384 input tokens and needs 16 output tokens.",
+    "known_tokens": 0,
+    "verified_criteria": [],
+    "final_snapshot": {
+      "fingerprint": "95801a28d85d9464c0f8cf74831a6f6045fb3b159ce063b83062392437f329f5",
+      "head": "9b5f4f4e32faf6f35d28787e4e1edd49af61b788"
+    },
+    "independent": {
+      "added_regression": true,
+      "documented_example": true,
+      "project": "percent-encoding",
+      "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+      "scope": true,
+      "quality_exit": 101,
+      "holdout_exit": 101,
+      "patch_sha256": "b8a931606efd33153a50cb2c6c9888e3733e69f617b4b9bf4a32a460f098b121",
+      "workspace_unchanged_by_judge": true,
+      "pass": false
+    },
+    "delivered": false
+  },
+  "final-openai-8000": {
+    "arm": "off",
+    "provider": "openai",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "8",
+      "--max-tools",
+      "8",
+      "--max-tokens",
+      "8000",
+      "--max-output-tokens",
+      "1600",
+      "--max-input-bytes",
+      "25000",
+      "--timeout",
+      "125"
+    ],
+    "binary_sha256": "760251f8b3d0dad788accc8bcd3825c980d18611bebd3b0823e306bcacf17b2d",
+    "replayed_original_edit": true,
+    "starting_snapshot": {
+      "fingerprint": "95801a28d85d9464c0f8cf74831a6f6045fb3b159ce063b83062392437f329f5",
+      "head": "9b5f4f4e32faf6f35d28787e4e1edd49af61b788"
+    },
+    "frozen_patch_sha256": "b8a931606efd33153a50cb2c6c9888e3733e69f617b4b9bf4a32a460f098b121",
+    "initial_reproduction_event": 7,
+    "failed_check_receipts": [
+      {
+        "seq": 21,
+        "criterion": "behavior",
+        "diagnostics": [
+          [
+            "use of undeclared lifetime name `'a`",
+            346
+          ],
+          [
+            "use of undeclared lifetime name `'a`",
+            364
+          ]
+        ]
+      },
+      {
+        "seq": 26,
+        "criterion": "quality",
+        "diagnostics": [
+          [
+            "use of undeclared lifetime name `'a`",
+            346
+          ],
+          [
+            "use of undeclared lifetime name `'a`",
+            364
+          ]
+        ]
+      }
+    ],
+    "handoff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "request_bytes": [
+      3256,
+      2112,
+      2701
+    ],
+    "exit": 0,
+    "outcome": "completed",
+    "message": "Implemented and documented PercentDecode::remaining_decoded_len, with a runnable example and an in-crate regression test. It preserves iterator state and existing escape handling without allocating. The missing API was reproduced before the edit, and the public test, package tests, and doctests passed afterward. Only src/lib.rs changed, and the initial commit was preserved.",
+    "known_tokens": 2033,
+    "verified_criteria": [
+      "behavior",
+      "quality"
+    ],
+    "final_snapshot": {
+      "fingerprint": "00bbc8d72d6e97e6623246bf6c4a72baded05c7a926a4c58315468b20a97d0a5",
+      "head": "9b5f4f4e32faf6f35d28787e4e1edd49af61b788"
+    },
+    "independent": {
+      "added_regression": true,
+      "documented_example": true,
+      "project": "percent-encoding",
+      "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+      "scope": true,
+      "quality_exit": 0,
+      "holdout_exit": 0,
+      "patch_sha256": "d6c28323417806de511cd4e4c5eb28f72751004e2899f9b818eecc21c7beedfa",
+      "workspace_unchanged_by_judge": true,
+      "pass": true
+    },
+    "delivered": true,
+    "archived_patch": "final-openai-8000.diff"
+  },
+  "focused-deepseek-baseline-8000": {
+    "arm": "off",
+    "provider": "deepseek",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "8",
+      "--max-tools",
+      "8",
+      "--max-tokens",
+      "8000",
+      "--max-output-tokens",
+      "1600",
+      "--max-input-bytes",
+      "25000",
+      "--timeout",
+      "125"
+    ],
+    "binary_sha256": "9c74f040be5955ee868dd92c1d7f27b3a2b1e59fe8b940cace493848aa674098",
+    "replayed_original_edit": true,
+    "starting_snapshot": {
+      "fingerprint": "95801a28d85d9464c0f8cf74831a6f6045fb3b159ce063b83062392437f329f5",
+      "head": "9b5f4f4e32faf6f35d28787e4e1edd49af61b788"
+    },
+    "frozen_patch_sha256": "b8a931606efd33153a50cb2c6c9888e3733e69f617b4b9bf4a32a460f098b121",
+    "initial_reproduction_event": 7,
+    "failed_check_receipts": [
+      {
+        "seq": 21,
+        "criterion": "behavior",
+        "diagnostics": [
+          [
+            "use of undeclared lifetime name `'a`",
+            346
+          ],
+          [
+            "use of undeclared lifetime name `'a`",
+            364
+          ]
+        ]
+      },
+      {
+        "seq": 26,
+        "criterion": "quality",
+        "diagnostics": [
+          [
+            "use of undeclared lifetime name `'a`",
+            346
+          ],
+          [
+            "use of undeclared lifetime name `'a`",
+            364
+          ]
+        ]
+      }
+    ],
+    "handoff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "request_bytes": [
+      12025,
+      6876
+    ],
+    "exit": 1,
+    "outcome": "budget_exhausted",
+    "message": "Token budget has 2322 remaining. Required context is estimated at 3567 input tokens and needs 16 output tokens.",
+    "known_tokens": 5678,
+    "verified_criteria": [],
+    "final_snapshot": {
+      "fingerprint": "95801a28d85d9464c0f8cf74831a6f6045fb3b159ce063b83062392437f329f5",
+      "head": "9b5f4f4e32faf6f35d28787e4e1edd49af61b788"
+    },
+    "independent": {
+      "added_regression": true,
+      "documented_example": true,
+      "project": "percent-encoding",
+      "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+      "scope": true,
+      "quality_exit": 101,
+      "holdout_exit": 101,
+      "patch_sha256": "b8a931606efd33153a50cb2c6c9888e3733e69f617b4b9bf4a32a460f098b121",
+      "workspace_unchanged_by_judge": true,
+      "pass": false
+    },
+    "delivered": false
+  },
+  "focused-deepseek-candidate-1637": {
+    "arm": "off",
+    "provider": "deepseek",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "8",
+      "--max-tools",
+      "8",
+      "--max-tokens",
+      "1637",
+      "--max-output-tokens",
+      "1600",
+      "--max-input-bytes",
+      "25000",
+      "--timeout",
+      "125"
+    ],
+    "binary_sha256": "bce8e3f2b48d85ce122af7ad82924a6c6a458cd96ebdfbb52b3a3dffd1ecc370",
+    "replayed_original_edit": true,
+    "starting_snapshot": {
+      "fingerprint": "95801a28d85d9464c0f8cf74831a6f6045fb3b159ce063b83062392437f329f5",
+      "head": "9b5f4f4e32faf6f35d28787e4e1edd49af61b788"
+    },
+    "frozen_patch_sha256": "b8a931606efd33153a50cb2c6c9888e3733e69f617b4b9bf4a32a460f098b121",
+    "initial_reproduction_event": 7,
+    "failed_check_receipts": [
+      {
+        "seq": 21,
+        "criterion": "behavior",
+        "diagnostics": [
+          [
+            "use of undeclared lifetime name `'a`",
+            346
+          ],
+          [
+            "use of undeclared lifetime name `'a`",
+            364
+          ]
+        ]
+      },
+      {
+        "seq": 26,
+        "criterion": "quality",
+        "diagnostics": [
+          [
+            "use of undeclared lifetime name `'a`",
+            346
+          ],
+          [
+            "use of undeclared lifetime name `'a`",
+            364
+          ]
+        ]
+      }
+    ],
+    "handoff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "request_bytes": [],
+    "exit": 1,
+    "outcome": "budget_exhausted",
+    "message": "Token budget has 1637 remaining. Required context is estimated at 3568 input tokens and needs 16 output tokens.",
+    "known_tokens": 0,
+    "verified_criteria": [],
+    "final_snapshot": {
+      "fingerprint": "95801a28d85d9464c0f8cf74831a6f6045fb3b159ce063b83062392437f329f5",
+      "head": "9b5f4f4e32faf6f35d28787e4e1edd49af61b788"
+    },
+    "independent": {
+      "added_regression": true,
+      "documented_example": true,
+      "project": "percent-encoding",
+      "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+      "scope": true,
+      "quality_exit": 101,
+      "holdout_exit": 101,
+      "patch_sha256": "b8a931606efd33153a50cb2c6c9888e3733e69f617b4b9bf4a32a460f098b121",
+      "workspace_unchanged_by_judge": true,
+      "pass": false
+    },
+    "delivered": false
+  },
+  "focused-deepseek-candidate-8000": {
+    "arm": "off",
+    "provider": "deepseek",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "8",
+      "--max-tools",
+      "8",
+      "--max-tokens",
+      "8000",
+      "--max-output-tokens",
+      "1600",
+      "--max-input-bytes",
+      "25000",
+      "--timeout",
+      "125"
+    ],
+    "binary_sha256": "bce8e3f2b48d85ce122af7ad82924a6c6a458cd96ebdfbb52b3a3dffd1ecc370",
+    "replayed_original_edit": true,
+    "starting_snapshot": {
+      "fingerprint": "95801a28d85d9464c0f8cf74831a6f6045fb3b159ce063b83062392437f329f5",
+      "head": "9b5f4f4e32faf6f35d28787e4e1edd49af61b788"
+    },
+    "frozen_patch_sha256": "b8a931606efd33153a50cb2c6c9888e3733e69f617b4b9bf4a32a460f098b121",
+    "initial_reproduction_event": 7,
+    "failed_check_receipts": [
+      {
+        "seq": 21,
+        "criterion": "behavior",
+        "diagnostics": [
+          [
+            "use of undeclared lifetime name `'a`",
+            346
+          ],
+          [
+            "use of undeclared lifetime name `'a`",
+            364
+          ]
+        ]
+      },
+      {
+        "seq": 26,
+        "criterion": "quality",
+        "diagnostics": [
+          [
+            "use of undeclared lifetime name `'a`",
+            346
+          ],
+          [
+            "use of undeclared lifetime name `'a`",
+            364
+          ]
+        ]
+      }
+    ],
+    "handoff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "request_bytes": [
+      11922,
+      6878
+    ],
+    "exit": 1,
+    "outcome": "budget_exhausted",
+    "message": "Token budget has 2350 remaining. Required context is estimated at 3568 input tokens and needs 16 output tokens.",
+    "known_tokens": 5650,
+    "verified_criteria": [],
+    "final_snapshot": {
+      "fingerprint": "95801a28d85d9464c0f8cf74831a6f6045fb3b159ce063b83062392437f329f5",
+      "head": "9b5f4f4e32faf6f35d28787e4e1edd49af61b788"
+    },
+    "independent": {
+      "added_regression": true,
+      "documented_example": true,
+      "project": "percent-encoding",
+      "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+      "scope": true,
+      "quality_exit": 101,
+      "holdout_exit": 101,
+      "patch_sha256": "b8a931606efd33153a50cb2c6c9888e3733e69f617b4b9bf4a32a460f098b121",
+      "workspace_unchanged_by_judge": true,
+      "pass": false
+    },
+    "delivered": false
+  },
+  "focused-openai-baseline-8000": {
+    "arm": "off",
+    "provider": "openai",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "8",
+      "--max-tools",
+      "8",
+      "--max-tokens",
+      "8000",
+      "--max-output-tokens",
+      "1600",
+      "--max-input-bytes",
+      "25000",
+      "--timeout",
+      "125"
+    ],
+    "binary_sha256": "9c74f040be5955ee868dd92c1d7f27b3a2b1e59fe8b940cace493848aa674098",
+    "replayed_original_edit": true,
+    "starting_snapshot": {
+      "fingerprint": "95801a28d85d9464c0f8cf74831a6f6045fb3b159ce063b83062392437f329f5",
+      "head": "9b5f4f4e32faf6f35d28787e4e1edd49af61b788"
+    },
+    "frozen_patch_sha256": "b8a931606efd33153a50cb2c6c9888e3733e69f617b4b9bf4a32a460f098b121",
+    "initial_reproduction_event": 7,
+    "failed_check_receipts": [
+      {
+        "seq": 21,
+        "criterion": "behavior",
+        "diagnostics": [
+          [
+            "use of undeclared lifetime name `'a`",
+            346
+          ],
+          [
+            "use of undeclared lifetime name `'a`",
+            364
+          ]
+        ]
+      },
+      {
+        "seq": 26,
+        "criterion": "quality",
+        "diagnostics": [
+          [
+            "use of undeclared lifetime name `'a`",
+            346
+          ],
+          [
+            "use of undeclared lifetime name `'a`",
+            364
+          ]
+        ]
+      }
+    ],
+    "handoff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "request_bytes": [
+      7166
+    ],
+    "exit": 1,
+    "outcome": "budget_exhausted",
+    "message": "Token budget has 6538 remaining. Required context is estimated at 7295 input tokens and needs 16 output tokens.",
+    "known_tokens": 1462,
+    "verified_criteria": [],
+    "final_snapshot": {
+      "fingerprint": "95801a28d85d9464c0f8cf74831a6f6045fb3b159ce063b83062392437f329f5",
+      "head": "9b5f4f4e32faf6f35d28787e4e1edd49af61b788"
+    },
+    "independent": {
+      "added_regression": true,
+      "documented_example": true,
+      "project": "percent-encoding",
+      "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+      "scope": true,
+      "quality_exit": 101,
+      "holdout_exit": 101,
+      "patch_sha256": "b8a931606efd33153a50cb2c6c9888e3733e69f617b4b9bf4a32a460f098b121",
+      "workspace_unchanged_by_judge": true,
+      "pass": false
+    },
+    "delivered": false
+  },
+  "focused-openai-candidate-1637": {
+    "arm": "off",
+    "provider": "openai",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "8",
+      "--max-tools",
+      "8",
+      "--max-tokens",
+      "1637",
+      "--max-output-tokens",
+      "1600",
+      "--max-input-bytes",
+      "25000",
+      "--timeout",
+      "125"
+    ],
+    "binary_sha256": "bce8e3f2b48d85ce122af7ad82924a6c6a458cd96ebdfbb52b3a3dffd1ecc370",
+    "replayed_original_edit": true,
+    "starting_snapshot": {
+      "fingerprint": "95801a28d85d9464c0f8cf74831a6f6045fb3b159ce063b83062392437f329f5",
+      "head": "9b5f4f4e32faf6f35d28787e4e1edd49af61b788"
+    },
+    "frozen_patch_sha256": "b8a931606efd33153a50cb2c6c9888e3733e69f617b4b9bf4a32a460f098b121",
+    "initial_reproduction_event": 7,
+    "failed_check_receipts": [
+      {
+        "seq": 21,
+        "criterion": "behavior",
+        "diagnostics": [
+          [
+            "use of undeclared lifetime name `'a`",
+            346
+          ],
+          [
+            "use of undeclared lifetime name `'a`",
+            364
+          ]
+        ]
+      },
+      {
+        "seq": 26,
+        "criterion": "quality",
+        "diagnostics": [
+          [
+            "use of undeclared lifetime name `'a`",
+            346
+          ],
+          [
+            "use of undeclared lifetime name `'a`",
+            364
+          ]
+        ]
+      }
+    ],
+    "handoff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "request_bytes": [],
+    "exit": 1,
+    "outcome": "budget_exhausted",
+    "message": "Token budget has 1637 remaining. Required context is estimated at 7297 input tokens and needs 16 output tokens.",
+    "known_tokens": 0,
+    "verified_criteria": [],
+    "final_snapshot": {
+      "fingerprint": "95801a28d85d9464c0f8cf74831a6f6045fb3b159ce063b83062392437f329f5",
+      "head": "9b5f4f4e32faf6f35d28787e4e1edd49af61b788"
+    },
+    "independent": {
+      "added_regression": true,
+      "documented_example": true,
+      "project": "percent-encoding",
+      "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+      "scope": true,
+      "quality_exit": 101,
+      "holdout_exit": 101,
+      "patch_sha256": "b8a931606efd33153a50cb2c6c9888e3733e69f617b4b9bf4a32a460f098b121",
+      "workspace_unchanged_by_judge": true,
+      "pass": false
+    },
+    "delivered": false
+  },
+  "focused-openai-candidate-8000": {
+    "arm": "off",
+    "provider": "openai",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "8",
+      "--max-tools",
+      "8",
+      "--max-tokens",
+      "8000",
+      "--max-output-tokens",
+      "1600",
+      "--max-input-bytes",
+      "25000",
+      "--timeout",
+      "125"
+    ],
+    "binary_sha256": "bce8e3f2b48d85ce122af7ad82924a6c6a458cd96ebdfbb52b3a3dffd1ecc370",
+    "replayed_original_edit": true,
+    "starting_snapshot": {
+      "fingerprint": "95801a28d85d9464c0f8cf74831a6f6045fb3b159ce063b83062392437f329f5",
+      "head": "9b5f4f4e32faf6f35d28787e4e1edd49af61b788"
+    },
+    "frozen_patch_sha256": "b8a931606efd33153a50cb2c6c9888e3733e69f617b4b9bf4a32a460f098b121",
+    "initial_reproduction_event": 7,
+    "failed_check_receipts": [
+      {
+        "seq": 21,
+        "criterion": "behavior",
+        "diagnostics": [
+          [
+            "use of undeclared lifetime name `'a`",
+            346
+          ],
+          [
+            "use of undeclared lifetime name `'a`",
+            364
+          ]
+        ]
+      },
+      {
+        "seq": 26,
+        "criterion": "quality",
+        "diagnostics": [
+          [
+            "use of undeclared lifetime name `'a`",
+            346
+          ],
+          [
+            "use of undeclared lifetime name `'a`",
+            364
+          ]
+        ]
+      }
+    ],
+    "handoff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "request_bytes": [
+      7168
+    ],
+    "exit": 1,
+    "outcome": "budget_exhausted",
+    "message": "Token budget has 6518 remaining. Required context is estimated at 8280 input tokens and needs 16 output tokens.",
+    "known_tokens": 1482,
+    "verified_criteria": [],
+    "final_snapshot": {
+      "fingerprint": "95801a28d85d9464c0f8cf74831a6f6045fb3b159ce063b83062392437f329f5",
+      "head": "9b5f4f4e32faf6f35d28787e4e1edd49af61b788"
+    },
+    "independent": {
+      "added_regression": true,
+      "documented_example": true,
+      "project": "percent-encoding",
+      "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+      "scope": true,
+      "quality_exit": 101,
+      "holdout_exit": 101,
+      "patch_sha256": "b8a931606efd33153a50cb2c6c9888e3733e69f617b4b9bf4a32a460f098b121",
+      "workspace_unchanged_by_judge": true,
+      "pass": false
+    },
+    "delivered": false
+  },
+  "local-deepseek-1637": {
+    "arm": "off",
+    "provider": "deepseek",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "8",
+      "--max-tools",
+      "8",
+      "--max-tokens",
+      "1637",
+      "--max-output-tokens",
+      "1600",
+      "--max-input-bytes",
+      "25000",
+      "--timeout",
+      "125"
+    ],
+    "binary_sha256": "fe40ac4998e84a3e0c3199d0e4baecf89c5ab0205a44a933234c190695e780a3",
+    "replayed_original_edit": true,
+    "starting_snapshot": {
+      "fingerprint": "95801a28d85d9464c0f8cf74831a6f6045fb3b159ce063b83062392437f329f5",
+      "head": "9b5f4f4e32faf6f35d28787e4e1edd49af61b788"
+    },
+    "frozen_patch_sha256": "b8a931606efd33153a50cb2c6c9888e3733e69f617b4b9bf4a32a460f098b121",
+    "initial_reproduction_event": 7,
+    "failed_check_receipts": [
+      {
+        "seq": 21,
+        "criterion": "behavior",
+        "diagnostics": [
+          [
+            "use of undeclared lifetime name `'a`",
+            346
+          ],
+          [
+            "use of undeclared lifetime name `'a`",
+            364
+          ]
+        ]
+      },
+      {
+        "seq": 26,
+        "criterion": "quality",
+        "diagnostics": [
+          [
+            "use of undeclared lifetime name `'a`",
+            346
+          ],
+          [
+            "use of undeclared lifetime name `'a`",
+            364
+          ]
+        ]
+      }
+    ],
+    "handoff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "request_bytes": [],
+    "exit": 1,
+    "outcome": "budget_exhausted",
+    "message": "Token budget has 1637 remaining. Required context is estimated at 1888 input tokens and needs 16 output tokens.",
+    "known_tokens": 0,
+    "verified_criteria": [],
+    "final_snapshot": {
+      "fingerprint": "95801a28d85d9464c0f8cf74831a6f6045fb3b159ce063b83062392437f329f5",
+      "head": "9b5f4f4e32faf6f35d28787e4e1edd49af61b788"
+    },
+    "independent": {
+      "added_regression": true,
+      "documented_example": true,
+      "project": "percent-encoding",
+      "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+      "scope": true,
+      "quality_exit": 101,
+      "holdout_exit": 101,
+      "patch_sha256": "b8a931606efd33153a50cb2c6c9888e3733e69f617b4b9bf4a32a460f098b121",
+      "workspace_unchanged_by_judge": true,
+      "pass": false
+    },
+    "delivered": false
+  },
+  "local-deepseek-8000": {
+    "arm": "off",
+    "provider": "deepseek",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "8",
+      "--max-tools",
+      "8",
+      "--max-tokens",
+      "8000",
+      "--max-output-tokens",
+      "1600",
+      "--max-input-bytes",
+      "25000",
+      "--timeout",
+      "125"
+    ],
+    "binary_sha256": "fe40ac4998e84a3e0c3199d0e4baecf89c5ab0205a44a933234c190695e780a3",
+    "replayed_original_edit": true,
+    "starting_snapshot": {
+      "fingerprint": "95801a28d85d9464c0f8cf74831a6f6045fb3b159ce063b83062392437f329f5",
+      "head": "9b5f4f4e32faf6f35d28787e4e1edd49af61b788"
+    },
+    "frozen_patch_sha256": "b8a931606efd33153a50cb2c6c9888e3733e69f617b4b9bf4a32a460f098b121",
+    "initial_reproduction_event": 7,
+    "failed_check_receipts": [
+      {
+        "seq": 21,
+        "criterion": "behavior",
+        "diagnostics": [
+          [
+            "use of undeclared lifetime name `'a`",
+            346
+          ],
+          [
+            "use of undeclared lifetime name `'a`",
+            364
+          ]
+        ]
+      },
+      {
+        "seq": 26,
+        "criterion": "quality",
+        "diagnostics": [
+          [
+            "use of undeclared lifetime name `'a`",
+            346
+          ],
+          [
+            "use of undeclared lifetime name `'a`",
+            364
+          ]
+        ]
+      }
+    ],
+    "handoff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "request_bytes": [
+      3520,
+      3520,
+      3520,
+      3520
+    ],
+    "exit": 1,
+    "outcome": "progress_stalled",
+    "message": "Repeated tool calls yielded the same observations.",
+    "known_tokens": 6085,
+    "verified_criteria": [],
+    "final_snapshot": {
+      "fingerprint": "95801a28d85d9464c0f8cf74831a6f6045fb3b159ce063b83062392437f329f5",
+      "head": "9b5f4f4e32faf6f35d28787e4e1edd49af61b788"
+    },
+    "independent": {
+      "added_regression": true,
+      "documented_example": true,
+      "project": "percent-encoding",
+      "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+      "scope": true,
+      "quality_exit": 101,
+      "holdout_exit": 101,
+      "patch_sha256": "b8a931606efd33153a50cb2c6c9888e3733e69f617b4b9bf4a32a460f098b121",
+      "workspace_unchanged_by_judge": true,
+      "pass": false
+    },
+    "delivered": false
+  },
+  "local-openai-1637": {
+    "arm": "off",
+    "provider": "openai",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "8",
+      "--max-tools",
+      "8",
+      "--max-tokens",
+      "1637",
+      "--max-output-tokens",
+      "1600",
+      "--max-input-bytes",
+      "25000",
+      "--timeout",
+      "125"
+    ],
+    "binary_sha256": "fe40ac4998e84a3e0c3199d0e4baecf89c5ab0205a44a933234c190695e780a3",
+    "replayed_original_edit": true,
+    "starting_snapshot": {
+      "fingerprint": "95801a28d85d9464c0f8cf74831a6f6045fb3b159ce063b83062392437f329f5",
+      "head": "9b5f4f4e32faf6f35d28787e4e1edd49af61b788"
+    },
+    "frozen_patch_sha256": "b8a931606efd33153a50cb2c6c9888e3733e69f617b4b9bf4a32a460f098b121",
+    "initial_reproduction_event": 7,
+    "failed_check_receipts": [
+      {
+        "seq": 21,
+        "criterion": "behavior",
+        "diagnostics": [
+          [
+            "use of undeclared lifetime name `'a`",
+            346
+          ],
+          [
+            "use of undeclared lifetime name `'a`",
+            364
+          ]
+        ]
+      },
+      {
+        "seq": 26,
+        "criterion": "quality",
+        "diagnostics": [
+          [
+            "use of undeclared lifetime name `'a`",
+            346
+          ],
+          [
+            "use of undeclared lifetime name `'a`",
+            364
+          ]
+        ]
+      }
+    ],
+    "handoff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "request_bytes": [],
+    "exit": 1,
+    "outcome": "budget_exhausted",
+    "message": "Token budget has 1637 remaining. Required context is estimated at 3701 input tokens and needs 16 output tokens.",
+    "known_tokens": 0,
+    "verified_criteria": [],
+    "final_snapshot": {
+      "fingerprint": "95801a28d85d9464c0f8cf74831a6f6045fb3b159ce063b83062392437f329f5",
+      "head": "9b5f4f4e32faf6f35d28787e4e1edd49af61b788"
+    },
+    "independent": {
+      "added_regression": true,
+      "documented_example": true,
+      "project": "percent-encoding",
+      "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+      "scope": true,
+      "quality_exit": 101,
+      "holdout_exit": 101,
+      "patch_sha256": "b8a931606efd33153a50cb2c6c9888e3733e69f617b4b9bf4a32a460f098b121",
+      "workspace_unchanged_by_judge": true,
+      "pass": false
+    },
+    "delivered": false
+  },
+  "local-openai-8000": {
+    "arm": "off",
+    "provider": "openai",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "8",
+      "--max-tools",
+      "8",
+      "--max-tokens",
+      "8000",
+      "--max-output-tokens",
+      "1600",
+      "--max-input-bytes",
+      "25000",
+      "--timeout",
+      "125"
+    ],
+    "binary_sha256": "fe40ac4998e84a3e0c3199d0e4baecf89c5ab0205a44a933234c190695e780a3",
+    "replayed_original_edit": true,
+    "starting_snapshot": {
+      "fingerprint": "95801a28d85d9464c0f8cf74831a6f6045fb3b159ce063b83062392437f329f5",
+      "head": "9b5f4f4e32faf6f35d28787e4e1edd49af61b788"
+    },
+    "frozen_patch_sha256": "b8a931606efd33153a50cb2c6c9888e3733e69f617b4b9bf4a32a460f098b121",
+    "initial_reproduction_event": 7,
+    "failed_check_receipts": [
+      {
+        "seq": 21,
+        "criterion": "behavior",
+        "diagnostics": [
+          [
+            "use of undeclared lifetime name `'a`",
+            346
+          ],
+          [
+            "use of undeclared lifetime name `'a`",
+            364
+          ]
+        ]
+      },
+      {
+        "seq": 26,
+        "criterion": "quality",
+        "diagnostics": [
+          [
+            "use of undeclared lifetime name `'a`",
+            346
+          ],
+          [
+            "use of undeclared lifetime name `'a`",
+            364
+          ]
+        ]
+      }
+    ],
+    "handoff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "request_bytes": [
+      3573,
+      3573,
+      2112,
+      2701
+    ],
+    "exit": 0,
+    "outcome": "completed",
+    "message": "Implemented PercentDecode::remaining_decoded_len with a runnable example and an in-crate regression test. Only src/lib.rs changed, and the initial commit was preserved. The missing API was reproduced before editing; the public tests, package tests, and Rustdoc examples passed afterward.",
+    "known_tokens": 2777,
+    "verified_criteria": [
+      "behavior",
+      "quality"
+    ],
+    "final_snapshot": {
+      "fingerprint": "00bbc8d72d6e97e6623246bf6c4a72baded05c7a926a4c58315468b20a97d0a5",
+      "head": "9b5f4f4e32faf6f35d28787e4e1edd49af61b788"
+    },
+    "independent": {
+      "added_regression": true,
+      "documented_example": true,
+      "project": "percent-encoding",
+      "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+      "scope": true,
+      "quality_exit": 0,
+      "holdout_exit": 0,
+      "patch_sha256": "d6c28323417806de511cd4e4c5eb28f72751004e2899f9b818eecc21c7beedfa",
+      "workspace_unchanged_by_judge": true,
+      "pass": true
+    },
+    "delivered": true,
+    "archived_patch": "local-openai-8000.diff"
+  }
+}

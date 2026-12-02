@@ -1,0 +1,82 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index ee36e0c..3c99a25 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -287,6 +287,46 @@ impl<'a> From<PercentDecode<'a>> for Cow<'a, [u8]> {
+ }
+ 
+ impl<'a> PercentDecode<'a> {
++    /// Return the number of decoded bytes that [`next`](Iterator::next) can
++    /// still yield from the iterator's current position.
++    ///
++    /// This does not change the state of the iterator and does not allocate.
++    /// Incomplete or invalid percent-encoded sequences are counted as literal
++    /// bytes, just as [`next`](Iterator::next) handles them.
++    ///
++    /// # Examples
++    ///
++    /// ```
++    /// use percent_encoding::percent_decode;
++    ///
++    /// let mut decoded = percent_decode(b"foo%20bar");
++    /// assert_eq!(decoded.remaining_decoded_len(), 7);
++    ///
++    /// assert_eq!(decoded.next(), Some(b'f'));
++    /// assert_eq!(decoded.remaining_decoded_len(), 6);
++    ///
++    /// // An incomplete escape yields its bytes literally.
++    /// assert_eq!(percent_decode(b"%2").remaining_decoded_len(), 2);
++    /// ```
++    pub fn remaining_decoded_len(&self) -> usize {
++        let bytes = self.bytes.as_slice();
++        let mut decoded_len = 0;
++        let mut index = 0;
++        while index < bytes.len() {
++            if bytes[index] == b'%'
++                && bytes.len() - index >= 3
++                && char::from(bytes[index + 1]).is_ascii_hexdigit()
++                && char::from(bytes[index + 2]).is_ascii_hexdigit()
++            {
++                index += 3;
++            } else {
++                index += 1;
++            }
++            decoded_len += 1;
++        }
++        decoded_len
++    }
++
+     /// If the percent-decoding is different from the input, return it as a new bytes vector.
+     #[cfg(feature = "alloc")]
+     fn if_any(&self) -> Option<Vec<u8>> {
+@@ -444,6 +484,30 @@ mod tests {
+         assert_eq!(decoded.collect::<Vec<u8>>(), b"foo bar?");
+     }
+ 
++    #[test]
++    fn percent_decode_remaining_decoded_len() {
++        for input in [
++            &b""[..],
++            b"foo%20bar%3f",
++            b"%",
++            b"%2",
++            b"%2G",
++            b"%%41",
++            b"%GG",
++            b"%F0%9F%92%96",
++            b"a%20%zzb%4",
++        ] {
++            let mut decoded = super::percent_decode(input);
++            loop {
++                let remaining_len = decoded.clone().count();
++                assert_eq!(decoded.remaining_decoded_len(), remaining_len, "{input:?}");
++                if decoded.next().is_none() {
++                    break;
++                }
++            }
++        }
++    }
++
+     #[test]
+     fn percent_decode_cow() {
+         let decoded = super::percent_decode(b"foo%20bar%3f");

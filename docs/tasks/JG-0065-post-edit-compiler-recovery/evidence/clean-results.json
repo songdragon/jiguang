@@ -1,0 +1,176 @@
+{
+  "clean-deepseek-percent-encoding": {
+    "added_regression": true,
+    "documented_example": true,
+    "project": "percent-encoding",
+    "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+    "scope": true,
+    "quality_exit": 0,
+    "holdout_exit": 0,
+    "patch_sha256": "a915d21cd19f950e14422018fe81d160b219fa0eb96eea1c89c524c511ee239c",
+    "workspace_unchanged_by_judge": true,
+    "pass": false,
+    "provider": "deepseek",
+    "runner_sha256": "9c74f040be5955ee868dd92c1d7f27b3a2b1e59fe8b940cace493848aa674098",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "20",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "65000",
+      "--max-output-tokens",
+      "4500",
+      "--max-input-bytes",
+      "96000",
+      "--timeout",
+      "260"
+    ],
+    "outcome": "budget_exhausted",
+    "known_tokens": 63461,
+    "verified_criteria": [
+      "behavior"
+    ],
+    "reproduced": true,
+    "first_confirmed_write": {
+      "seq": 34,
+      "known_tokens": 44003
+    },
+    "first_behavior_pass_after_write": {
+      "seq": 58,
+      "known_tokens": 61447
+    },
+    "patch": "clean-deepseek-percent-encoding.diff"
+  },
+  "clean-deepseek-semver": {
+    "added_regression": false,
+    "documented_example": false,
+    "project": "semver",
+    "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+    "scope": false,
+    "quality_exit": null,
+    "holdout_exit": null,
+    "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "workspace_unchanged_by_judge": true,
+    "pass": false,
+    "provider": "deepseek",
+    "runner_sha256": "9c74f040be5955ee868dd92c1d7f27b3a2b1e59fe8b940cace493848aa674098",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "20",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "65000",
+      "--max-output-tokens",
+      "4500",
+      "--max-input-bytes",
+      "96000",
+      "--timeout",
+      "260"
+    ],
+    "outcome": "budget_exhausted",
+    "known_tokens": 62599,
+    "verified_criteria": [],
+    "reproduced": true,
+    "first_confirmed_write": null,
+    "first_behavior_pass_after_write": null,
+    "patch": null
+  },
+  "clean-openai-percent-encoding": {
+    "added_regression": true,
+    "documented_example": true,
+    "project": "percent-encoding",
+    "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+    "scope": true,
+    "quality_exit": 0,
+    "holdout_exit": 0,
+    "patch_sha256": "3184d90e256b6e9231db371483fcc7a854bc75c71cb802bfb8bc4f53ef2d0e7d",
+    "workspace_unchanged_by_judge": true,
+    "pass": true,
+    "provider": "openai",
+    "runner_sha256": "9c74f040be5955ee868dd92c1d7f27b3a2b1e59fe8b940cace493848aa674098",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "20",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "65000",
+      "--max-output-tokens",
+      "4500",
+      "--max-input-bytes",
+      "96000",
+      "--timeout",
+      "260"
+    ],
+    "outcome": "completed",
+    "known_tokens": 23171,
+    "verified_criteria": [
+      "behavior",
+      "quality"
+    ],
+    "reproduced": true,
+    "first_confirmed_write": {
+      "seq": 29,
+      "known_tokens": 15673
+    },
+    "first_behavior_pass_after_write": {
+      "seq": 34,
+      "known_tokens": 18652
+    },
+    "patch": "clean-openai-percent-encoding.diff"
+  },
+  "clean-openai-semver": {
+    "added_regression": true,
+    "documented_example": true,
+    "project": "semver",
+    "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+    "scope": true,
+    "quality_exit": 0,
+    "holdout_exit": 0,
+    "patch_sha256": "3e3e9d39498094106a33f52b09a12a1c9971098496486bf9803c29c7d522092a",
+    "workspace_unchanged_by_judge": true,
+    "pass": true,
+    "provider": "openai",
+    "runner_sha256": "9c74f040be5955ee868dd92c1d7f27b3a2b1e59fe8b940cace493848aa674098",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "20",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "65000",
+      "--max-output-tokens",
+      "4500",
+      "--max-input-bytes",
+      "96000",
+      "--timeout",
+      "260"
+    ],
+    "outcome": "completed",
+    "known_tokens": 19760,
+    "verified_criteria": [
+      "behavior",
+      "quality"
+    ],
+    "reproduced": true,
+    "first_confirmed_write": {
+      "seq": 26,
+      "known_tokens": 10934
+    },
+    "first_behavior_pass_after_write": {
+      "seq": 33,
+      "known_tokens": 14216
+    },
+    "patch": "clean-openai-semver.diff"
+  }
+}

@@ -184,6 +184,39 @@ impl Harness {
 }
 
 #[tokio::test]
+async fn verified_closeout_is_selected_before_clamping_the_output() {
+    let mut fixture = Harness::new(Budget {
+        tokens: 200,
+        output_tokens: 100,
+        ..Budget::default()
+    });
+    fixture.run.model = ModelBinding::Messages {
+        vendor: jiguang_core::model::MessagesVendor::DeepSeek,
+        model: "deepseek-flash".into(),
+        endpoint: "https://fixture.invalid".into(),
+        api_key_env: None,
+        thinking: jiguang_core::model::MessagesThinking::Enabled,
+    };
+    fixture.run.profile = ProfileId::DeepSeekFlashMessagesV7;
+    fixture.tools.results.push_back(ToolStatus::Ok);
+    let mut model = Script::new([
+        reply(verify(), Some(40)),
+        reply(
+            ModelTurn::Finish {
+                message: r#"{"outcome":"finish","message":"Verified."}"#.into(),
+            },
+            Some(40),
+        ),
+    ]);
+    model.estimate = Some(127);
+    let report = fixture.run(&mut model).await;
+    assert_eq!(report.outcome, RunOutcome::Completed);
+    assert_eq!(report.verified_checks.len(), 1);
+    assert!(model.requests[1].contains(r#""kind":"verified_closeout""#));
+    assert!(model.requests[1].contains(r#""max_output_tokens":33"#));
+}
+
+#[tokio::test]
 async fn context_shrink_survives_a_successful_reply() {
     let mut fixture = Harness::new(Budget {
         input_bytes: 24_000,

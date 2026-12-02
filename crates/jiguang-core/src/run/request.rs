@@ -10,7 +10,7 @@ use crate::{
     task::AcceptanceCriterion,
 };
 
-use super::{Run, RunOutcome, format_repair::RepairView};
+use super::{Run, RunOutcome, diagnostic_repair::RepairView};
 
 pub(super) fn changed_paths(ledger: &Ledger) -> Vec<String> {
     let mut paths: Vec<_> = ledger
@@ -220,6 +220,18 @@ impl RequestMode<'_, '_> {
         matches!(self, Self::Completion | Self::VerifiedCloseout)
     }
 
+    fn for_more_output(self, context: &Context<'_>, preserves_prefix: bool) -> Option<Self> {
+        match self {
+            Self::Full if !preserves_prefix && context.can_use_completion_only() => {
+                Some(Self::Completion)
+            }
+            Self::Completion if context.profile == ProfileId::DeepSeekFlashMessagesV7 => {
+                Some(Self::VerifiedCloseout)
+            }
+            _ => None,
+        }
+    }
+
     fn reduce(self, context: &mut Context<'_>, preserves_prefix: bool) -> Option<Self> {
         match self {
             Self::Full if !preserves_prefix && context.shorten() => Some(Self::Full),
@@ -277,13 +289,11 @@ pub(super) fn prepare_request(
                 });
             };
             let affordable_output = remaining_tokens.saturating_sub(input.tokens);
-            if matches!(mode, RequestMode::Full)
-                && !preserves_prefix
-                && output_tokens > affordable_output
-                && context.can_use_completion_only()
+            if output_tokens > affordable_output
+                && let Some(smaller) = mode.for_more_output(context, preserves_prefix)
             {
-                // Preserve output room for deciding whether the verified work meets the goal.
-                mode = RequestMode::Completion;
+                // Preserve room to answer before clamping the provider's output allowance.
+                mode = smaller;
                 continue;
             }
             let minimum_output = preferred_output.clamp(1, if completion_only { 32 } else { 16 });
