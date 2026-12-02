@@ -1,0 +1,80 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index ee36e0c..571bfb1 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -54,8 +54,10 @@ use alloc::{
+ use core::{fmt, slice, str};
+ 
+ pub use self::ascii_set::{AsciiSet, CONTROLS, NON_ALPHANUMERIC};
++pub use self::strict::{percent_decode_str_strict, percent_decode_strict, InvalidPercentEscape};
+ 
+ mod ascii_set;
++mod strict;
+ 
+ /// Return the percent-encoding of the given byte.
+ ///
+diff --git a/src/strict.rs b/src/strict.rs
+new file mode 100644
+index 0000000..a9217ed
+--- /dev/null
++++ b/src/strict.rs
+@@ -0,0 +1,59 @@
++use crate::{after_percent_sign, percent_decode, PercentDecode};
++
++/// The first malformed percent escape in the input.
++#[derive(Debug)]
++pub struct InvalidPercentEscape {
++    offset: usize,
++}
++
++impl InvalidPercentEscape {
++    /// Returns the zero-based byte offset of the malformed `%` in the original input.
++    pub fn offset(&self) -> usize {
++        self.offset
++    }
++}
++
++/// Validate percent escapes in the input and return a borrowing decoder without allocating.
++///
++/// A percent escape is `%` followed by two ASCII hexadecimal digits, in either case.
++/// Plus signs are left unchanged, and the decoded bytes need not be valid UTF-8.
++///
++/// # Errors
++///
++/// Returns [`InvalidPercentEscape`] at the first `%` that is not followed by two
++/// hexadecimal digits. Use [`percent_decode`] to leave malformed escapes unchanged.
++///
++/// # Examples
++///
++/// ```
++/// use percent_encoding::percent_decode_strict;
++///
++/// let decoded = percent_decode_strict(b"%fF+").unwrap();
++/// assert_eq!(decoded.collect::<Vec<_>>(), [0xff, b'+']);
++/// assert_eq!(percent_decode_strict(b"ok%2").unwrap_err().offset(), 2);
++/// ```
++pub fn percent_decode_strict(input: &[u8]) -> Result<PercentDecode<'_>, InvalidPercentEscape> {
++    let mut bytes = input.iter();
++    while let Some(&byte) = bytes.next() {
++        if byte == b'%' && after_percent_sign(&mut bytes).is_none() {
++            // On failure, the helper leaves `bytes` just past the percent sign.
++            return Err(InvalidPercentEscape {
++                offset: input.len() - bytes.len() - 1,
++            });
++        }
++    }
++    Ok(percent_decode(input))
++}
++
++/// Validate percent escapes in a string and return a borrowing byte decoder without allocating.
++///
++/// This is equivalent to [`percent_decode_strict`] on the string's bytes. The
++/// decoded bytes need not be valid UTF-8.
++///
++/// # Errors
++///
++/// Returns [`InvalidPercentEscape`] at the first malformed `%`. The offset is
++/// measured in bytes, not characters.
++pub fn percent_decode_str_strict(input: &str) -> Result<PercentDecode<'_>, InvalidPercentEscape> {
++    percent_decode_strict(input.as_bytes())
++}
