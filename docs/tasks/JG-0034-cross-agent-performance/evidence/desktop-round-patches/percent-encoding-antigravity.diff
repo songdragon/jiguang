@@ -1,0 +1,368 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index ee36e0c..db92357 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -54,8 +54,10 @@ use alloc::{
+ use core::{fmt, slice, str};
+ 
+ pub use self::ascii_set::{AsciiSet, CONTROLS, NON_ALPHANUMERIC};
++pub use self::strict::{percent_decode_str_strict, percent_decode_strict, InvalidPercentEscape};
+ 
+ mod ascii_set;
++mod strict;
+ 
+ /// Return the percent-encoding of the given byte.
+ ///
+@@ -212,7 +214,8 @@ impl<'a> From<PercentEncode<'a>> for Cow<'a, str> {
+ ///
+ /// <https://url.spec.whatwg.org/#string-percent-decode>
+ ///
+-/// See [`percent_decode`] regarding the return type.
++/// See [`percent_decode`] regarding the return type, or [`percent_decode_str_strict`] to reject
++/// malformed percent escapes.
+ #[inline]
+ pub fn percent_decode_str(input: &str) -> PercentDecode<'_> {
+     percent_decode(input.as_bytes())
+@@ -222,7 +225,8 @@ pub fn percent_decode_str(input: &str) -> PercentDecode<'_> {
+ ///
+ /// <https://url.spec.whatwg.org/#percent-decode>
+ ///
+-/// Any sequence of `%` followed by two hexadecimal digits is decoded.
++/// Any sequence of `%` followed by two hexadecimal digits is decoded; malformed `%` sequences
++/// are left literal. Use [`percent_decode_strict`] to reject malformed percent escapes instead.
+ /// The return type:
+ ///
+ /// * Implements `Into<Cow<u8>>` borrowing `input` when it contains no percent-encoded sequence,
+@@ -243,7 +247,8 @@ pub fn percent_decode(input: &[u8]) -> PercentDecode<'_> {
+     }
+ }
+ 
+-/// The return type of [`percent_decode`].
++/// The return type of [`percent_decode`], [`percent_decode_str`], [`percent_decode_strict`],
++/// and [`percent_decode_str_strict`].
+ #[derive(Clone, Debug)]
+ pub struct PercentDecode<'a> {
+     bytes: slice::Iter<'a, u8>,
+diff --git a/src/strict.rs b/src/strict.rs
+new file mode 100644
+index 0000000..5e246ea
+--- /dev/null
++++ b/src/strict.rs
+@@ -0,0 +1,317 @@
++// Copyright 2013-2016 The rust-url developers.
++//
++// Licensed under the Apache License, Version 2.0 <LICENSE-APACHE or
++// http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
++// <LICENSE-MIT or http://opensource.org/licenses/MIT>, at your
++// option. This file may not be copied, modified, or distributed
++// except according to those terms.
++
++#[cfg(feature = "std")]
++extern crate std;
++
++use core::fmt;
++
++use crate::{percent_decode, PercentDecode};
++
++/// An error returned when strict percent-decoding encounters a malformed `%` escape.
++///
++/// A percent escape is valid only when `%` is followed by two ASCII hexadecimal digits
++/// (`0-9`, `a-f`, or `A-F`).
++///
++/// # Examples
++///
++/// ```
++/// use percent_encoding::percent_decode_strict;
++///
++/// let err = percent_decode_strict(b"foo%2").unwrap_err();
++/// assert_eq!(err.offset(), 3);
++/// ```
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub struct InvalidPercentEscape {
++    offset: usize,
++}
++
++impl InvalidPercentEscape {
++    /// Return the zero-based byte offset of the first malformed `%` in the original input.
++    ///
++    /// # Examples
++    ///
++    /// ```
++    /// use percent_encoding::percent_decode_str_strict;
++    ///
++    /// let err = percent_decode_str_strict("é%20x%").unwrap_err();
++    /// assert_eq!(err.offset(), 6);
++    /// ```
++    #[inline]
++    pub const fn offset(&self) -> usize {
++        self.offset
++    }
++}
++
++impl fmt::Display for InvalidPercentEscape {
++    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
++        write!(
++            formatter,
++            "invalid percent-encoding escape at byte offset {}",
++            self.offset
++        )
++    }
++}
++
++#[cfg(feature = "std")]
++impl std::error::Error for InvalidPercentEscape {}
++
++fn validate_percent_escapes(input: &[u8]) -> Result<(), InvalidPercentEscape> {
++    let mut remaining = input;
++    while let Some(pos) = remaining.iter().position(|&b| b == b'%') {
++        let percent_offset = input.len() - remaining.len() + pos;
++        match &remaining[pos + 1..] {
++            [high, low, rest @ ..] if high.is_ascii_hexdigit() && low.is_ascii_hexdigit() => {
++                remaining = rest;
++            }
++            _ => {
++                return Err(InvalidPercentEscape {
++                    offset: percent_offset,
++                });
++            }
++        }
++    }
++    Ok(())
++}
++
++/// Strictly percent-decode the given bytes.
++///
++/// Unlike [`percent_decode`], which leaves malformed `%` sequences literal, this function
++/// validates that every `%` in `input` is followed by two ASCII hexadecimal digits
++/// (`0-9`, `a-f`, or `A-F`) before returning the borrowed [`PercentDecode`] iterator without
++/// allocating.
++///
++/// Uppercase, lowercase, and mixed-case hexadecimal digits are accepted, and `+` bytes are
++/// left literal. Only percent escapes are validated; the decoded byte sequence is not required
++/// to be valid UTF-8.
++///
++/// # Errors
++///
++/// Returns [`InvalidPercentEscape`] if `input` contains an incomplete escape (such as a trailing
++/// `%` or `%2`) or a `%` followed by any non-hexadecimal byte. [`InvalidPercentEscape::offset`]
++/// reports the zero-based byte offset of the first malformed `%` in `input`.
++///
++/// # Examples
++///
++/// ```
++/// use percent_encoding::percent_decode_strict;
++///
++/// assert_eq!(
++///     percent_decode_strict(b"foo%20bar+%3f")
++///         .unwrap()
++///         .decode_utf8()
++///         .unwrap(),
++///     "foo bar+?"
++/// );
++/// assert_eq!(percent_decode_strict(b"bad%G1").unwrap_err().offset(), 3);
++/// ```
++#[inline]
++pub fn percent_decode_strict(input: &[u8]) -> Result<PercentDecode<'_>, InvalidPercentEscape> {
++    validate_percent_escapes(input)?;
++    Ok(percent_decode(input))
++}
++
++/// Strictly percent-decode the given string.
++///
++/// Validates that every `%` in `input` is followed by two ASCII hexadecimal digits
++/// (`0-9`, `a-f`, or `A-F`) and returns the borrowed [`PercentDecode`] iterator without
++/// allocating.
++///
++/// See [`percent_decode_strict`] for details on escape validation and the return type.
++///
++/// # Errors
++///
++/// Returns [`InvalidPercentEscape`] with the zero-based byte offset in `input` of the first
++/// malformed `%`.
++///
++/// # Examples
++///
++/// ```
++/// use percent_encoding::percent_decode_str_strict;
++///
++/// assert_eq!(
++///     percent_decode_str_strict("foo%20bar+%3F")
++///         .unwrap()
++///         .decode_utf8()
++///         .unwrap(),
++///     "foo bar+?"
++/// );
++/// assert_eq!(percent_decode_str_strict("é%20x%").unwrap_err().offset(), 6);
++/// ```
++#[inline]
++pub fn percent_decode_str_strict(input: &str) -> Result<PercentDecode<'_>, InvalidPercentEscape> {
++    percent_decode_strict(input.as_bytes())
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn accepts_empty_and_plain_inputs() {
++        assert!(percent_decode_strict(b"").unwrap().next().is_none());
++        assert!(percent_decode_str_strict("").unwrap().next().is_none());
++        assert!(percent_decode_strict(b"hello+world")
++            .unwrap()
++            .eq(b"hello+world".iter().copied()));
++        assert!(percent_decode_str_strict("hello+world")
++            .unwrap()
++            .eq(b"hello+world".iter().copied()));
++    }
++
++    #[test]
++    fn accepts_mixed_case_hex_and_preserves_plus() {
++        assert!(percent_decode_strict(b"%00%0a%0F%aB%Cd%eF%FF+%2b%2B")
++            .unwrap()
++            .eq([0x00, 0x0a, 0x0f, 0xab, 0xcd, 0xef, 0xff, b'+', b'+', b'+']
++                .iter()
++                .copied()));
++    }
++
++    #[test]
++    fn accepts_encoded_percent_without_double_decoding() {
++        assert!(percent_decode_strict(b"%2520")
++            .unwrap()
++            .eq(b"%20".iter().copied()));
++        assert!(percent_decode_strict(b"%25%20")
++            .unwrap()
++            .eq(b"% ".iter().copied()));
++        assert_eq!(percent_decode_strict(b"%25%").unwrap_err().offset(), 3);
++    }
++
++    #[test]
++    fn does_not_require_utf8_bytes() {
++        assert!(percent_decode_strict(b"%FF%FE")
++            .unwrap()
++            .eq([0xff, 0xfe].iter().copied()));
++        assert!(percent_decode_strict(b"\xFF%20\x80")
++            .unwrap()
++            .eq([0xff, b' ', 0x80].iter().copied()));
++        assert_eq!(
++            percent_decode_strict(b"\xFF\xFE%2").unwrap_err().offset(),
++            2
++        );
++    }
++
++    #[test]
++    fn rejects_incomplete_and_non_hex_escapes() {
++        let cases: &[(&[u8], usize)] = &[
++            (b"%", 0),
++            (b"%0", 0),
++            (b"%f", 0),
++            (b"%Z", 0),
++            (b"abc%", 3),
++            (b"abc%a", 3),
++            (b"%20%", 3),
++            (b"%20%2", 3),
++            (b"%%20", 0),
++            (b"%2%20", 0),
++            (b"a%%20", 1),
++            (b"%G0", 0),
++            (b"%0G", 0),
++            (b"%g0", 0),
++            (b"%0g", 0),
++            (b"%/0", 0),
++            (b"%0/", 0),
++            (b"%:0", 0),
++            (b"%0:", 0),
++            (b"%@0", 0),
++            (b"%0@", 0),
++            (b"%`0", 0),
++            (b"%0`", 0),
++            (b"%+0", 0),
++            (b"%0+", 0),
++            (b"% 0", 0),
++            (b"%0 ", 0),
++            (b"%\xFF0", 0),
++            (b"%0\xFF", 0),
++            (b"%20a%ZZb%1", 4),
++        ];
++
++        for &(input, expected_offset) in cases {
++            let err = percent_decode_strict(input).unwrap_err();
++            assert_eq!(err.offset(), expected_offset, "input: {:?}", input);
++        }
++    }
++
++    #[test]
++    fn validates_all_byte_values_exhaustively() {
++        const HEX_UPPER: &[u8; 16] = b"0123456789ABCDEF";
++        const HEX_LOWER: &[u8; 16] = b"0123456789abcdef";
++
++        for byte in 0u8..=u8::MAX {
++            let hi = usize::from(byte >> 4);
++            let lo = usize::from(byte & 0x0f);
++            let encodings = [
++                [b'%', HEX_UPPER[hi], HEX_UPPER[lo]],
++                [b'%', HEX_LOWER[hi], HEX_LOWER[lo]],
++                [b'%', HEX_UPPER[hi], HEX_LOWER[lo]],
++                [b'%', HEX_LOWER[hi], HEX_UPPER[lo]],
++            ];
++            for encoded in &encodings {
++                assert!(percent_decode_strict(encoded)
++                    .unwrap()
++                    .eq([byte].iter().copied()));
++            }
++
++            if !byte.is_ascii_hexdigit() {
++                assert_eq!(
++                    percent_decode_strict(&[b'x', b'%', byte, b'0'])
++                        .unwrap_err()
++                        .offset(),
++                    1
++                );
++                assert_eq!(
++                    percent_decode_strict(&[b'x', b'%', b'0', byte])
++                        .unwrap_err()
++                        .offset(),
++                    1
++                );
++            }
++        }
++    }
++
++    #[test]
++    fn reports_original_utf8_byte_offset_for_str() {
++        assert_eq!(percent_decode_str_strict("é%20x%").unwrap_err().offset(), 6);
++        assert_eq!(
++            percent_decode_str_strict("💖%20%").unwrap_err().offset(),
++            7
++        );
++        assert_eq!(percent_decode_str_strict("a%é").unwrap_err().offset(), 1);
++    }
++
++    #[cfg(feature = "alloc")]
++    #[test]
++    fn borrows_without_allocating_and_supports_utf8_helpers() {
++        use alloc::borrow::Cow;
++        use alloc::format;
++
++        let borrowed = percent_decode_strict(b"plain+text").unwrap();
++        assert_eq!(Cow::from(borrowed), Cow::Borrowed(b"plain+text".as_ref()));
++
++        let err = percent_decode_strict(b"%FF%FE")
++            .unwrap()
++            .decode_utf8()
++            .unwrap_err();
++        assert_eq!(err.valid_up_to(), 0);
++
++        let escape_err = percent_decode_strict(b"x%2").unwrap_err();
++        assert!(!format!("{:?}", escape_err).is_empty());
++        assert!(format!("{}", escape_err).contains('1'));
++    }
++
++    #[cfg(feature = "std")]
++    #[test]
++    fn error_implements_std_error() {
++        fn assert_error<E: std::error::Error>(_: &E) {}
++
++        let err = percent_decode_strict(b"%").unwrap_err();
++        assert_error(&err);
++    }
++}

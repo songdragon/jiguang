@@ -38,6 +38,13 @@
 | [JG-0030](JG-0030-self-development-interruption/README.md) | 自开发验收：写后跨进程续跑与证据追溯 | P0 | 已完成 | JG-0023、JG-0028、JG-0029 |
 | [JG-0031](JG-0031-self-development-integration/README.md) | 自开发候选补丁合入预检 | P0 | 已完成 | JG-0028、JG-0029 |
 | [JG-0032](JG-0032-refactor-feedback/README.md) | 观察吉光重构并改进执行引导 | P0 | 已完成 | JG-0031 |
+| [JG-0033](JG-0033-continuation-progress/README.md) | 自动续跑识别重复观察 | P0 | 已完成 | JG-0026、JG-0032 |
+| [JG-0034](JG-0034-cross-agent-performance/README.md) | 联合评审与真实双模型优化对照 | P0 | 已完成 | JG-0032、JG-0033 |
+| [JG-0035](JG-0035-no-op-write-progress/README.md) | 自动续跑按实际文件变化判断写入 | P0 | 已完成 | JG-0033、JG-0034 |
+| [JG-0036](JG-0036-closing-budget/README.md) | 验收齐备时优先保留收尾预算 | P0 | 已完成 | JG-0013、JG-0034 |
+| [JG-0037](JG-0037-source-retention/README.md) | 核对首写前源码保留 | P0 | 已完成 | JG-0018、JG-0034、JG-0036 |
+| [JG-0038](JG-0038-verification-batching/README.md) | 验收批次提示对照 | P0 | 已完成 | JG-0034、JG-0037 |
+| [JG-0039](JG-0039-confirmed-edit-source/README.md) | 已确认写入的新版源码回执 | P0 | 待办 | JG-0034、JG-0037 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

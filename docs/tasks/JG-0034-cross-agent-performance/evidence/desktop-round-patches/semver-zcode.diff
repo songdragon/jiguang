@@ -1,0 +1,141 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index e5fff35..0ca502c 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -398,6 +398,11 @@ impl Version {
+ 
+     /// Create `Version` by parsing from string representation.
+     ///
++    /// A single leading lowercase `v` is permitted immediately before the
++    /// numeric version, as in `v1.2.3` or `v1.2.3-rc.1+build.5`. The prefix is
++    /// not part of the resulting `Version`: `v1.2.3` parses to the same value
++    /// as `1.2.3` and displays as `1.2.3`.
++    ///
+     /// # Errors
+     ///
+     /// Possible reasons for the parse to fail include:
+@@ -419,6 +424,15 @@ impl Version {
+     ///   and `.` (dot).
+     ///
+     /// - `23456789999999999999.0.0` &mdash; overflow of a u64.
++    ///
++    /// - `V1.2.3` or `vv1.2.3` &mdash; the `v` prefix must be lowercase and
++    ///   occur only once.
++    ///
++    /// - `v 1.2.3` &mdash; no whitespace is allowed between the `v` prefix and
++    ///   the version number.
++    ///
++    /// - `v` or `v.1.2.3` &mdash; the `v` prefix must be immediately followed
++    ///   by the major version number.
+     pub fn parse(text: &str) -> Result<Self, Error> {
+         Version::from_str(text)
+     }
+@@ -491,6 +505,14 @@ impl VersionReq {
+ 
+     /// Create `VersionReq` by parsing from string representation.
+     ///
++    /// Every comparator may begin with a single leading lowercase `v`
++    /// immediately before its numeric version, either directly or after the
++    /// comparison operator, as in `v1.2.3`, `>=v1.2.3, <v2.0`, or `^v1.2`.
++    /// The prefix is also permitted on numeric wildcard forms such as `v1.*`
++    /// and `>=v1.2.*`. It is not part of the resulting `VersionReq`: each
++    /// comparator parses to the same value as its unprefixed spelling, so the
++    /// prefix does not affect which versions match.
++    ///
+     /// # Errors
+     ///
+     /// Possible reasons for the parse to fail include:
+@@ -504,6 +526,16 @@ impl VersionReq {
+     /// - `>=1.0 <2.0` &mdash; missing comma between comparators.
+     ///
+     /// - `*.*` &mdash; unsupported wildcard syntax.
++    ///
++    /// - `>=V1.2.3` or `>=vv1.2.3` &mdash; the `v` prefix must be lowercase
++    ///   and occur only once.
++    ///
++    /// - `>=v 1.2.3` &mdash; no whitespace is allowed between the `v` prefix
++    ///   and the version number.
++    ///
++    /// - `v` or `>=v*` &mdash; the `v` prefix must be immediately followed by
++    ///   a numeric version. It is not permitted on the bare `*`, `x`, or `X`
++    ///   wildcard.
+     pub fn parse(text: &str) -> Result<Self, Error> {
+         VersionReq::from_str(text)
+     }
+@@ -523,6 +555,36 @@ impl Default for VersionReq {
+ }
+ 
+ impl Comparator {
++    /// Create `Comparator` by parsing from string representation.
++    ///
++    /// A single leading lowercase `v` is permitted immediately before the
++    /// numeric version, either directly or after the comparison operator, as
++    /// in `v1.2.3`, `>=v1.2`, or `^v1.2.3-rc.1`. The prefix is also permitted
++    /// on numeric wildcard forms such as `v1.*` and `>=v1.2.*`. It is not part
++    /// of the resulting `Comparator`, which parses to the same value as its
++    /// unprefixed spelling, so the prefix does not affect which versions
++    /// match.
++    ///
++    /// # Errors
++    ///
++    /// Possible reasons for the parse to fail include:
++    ///
++    /// - `>a.b` &mdash; unexpected characters in the partial version.
++    ///
++    /// - `@1.0.0` &mdash; unrecognized comparison operator.
++    ///
++    /// - `1.0, 2.0` &mdash; more than one comparator. A comma-separated list
++    ///   of comparators is a `VersionReq` instead.
++    ///
++    /// - `>=V1.2.3` or `>=vv1.2.3` &mdash; the `v` prefix must be lowercase
++    ///   and occur only once.
++    ///
++    /// - `>=v 1.2.3` &mdash; no whitespace is allowed between the `v` prefix
++    ///   and the version number.
++    ///
++    /// - `v` or `>=v*` &mdash; the `v` prefix must be immediately followed by
++    ///   a numeric version. It is not permitted on the bare `*`, `x`, or `X`
++    ///   wildcard.
+     pub fn parse(text: &str) -> Result<Self, Error> {
+         Comparator::from_str(text)
+     }
+diff --git a/src/parse.rs b/src/parse.rs
+index 12e8840..5310fd8 100644
+--- a/src/parse.rs
++++ b/src/parse.rs
+@@ -30,6 +30,8 @@ impl FromStr for Version {
+             return Err(Error::new(ErrorKind::Empty));
+         }
+ 
++        let text = strip_version_prefix(text);
++
+         let mut pos = Position::Major;
+         let (major, text) = numeric_identifier(text, pos)?;
+         let text = dot(text, pos)?;
+@@ -153,6 +155,18 @@ impl Op {
+     const DEFAULT: Self = Op::Caret;
+ }
+ 
++// Strips the optional leading lowercase "v" of a version such as "v1.2.3".
++// The prefix is recognized only if a digit immediately follows it, so that an
++// uppercase or repeated prefix, or one followed by whitespace or by anything
++// other than a numeric version, is left in place to be rejected as an
++// unexpected character while parsing the major version number.
++fn strip_version_prefix(input: &str) -> &str {
++    match input.as_bytes() {
++        [b'v', b'0'..=b'9', ..] => &input[1..],
++        _ => input,
++    }
++}
++
+ fn numeric_identifier(input: &str, pos: Position) -> Result<(u64, &str), Error> {
+     let mut len = 0;
+     let mut value = 0u64;
+@@ -288,6 +302,7 @@ fn comparator(input: &str) -> Result<(Comparator, Position, &str), Error> {
+     let (mut op, text) = op(input);
+     let default_op = input.len() == text.len();
+     let text = text.trim_start_matches(' ');
++    let text = strip_version_prefix(text);
+ 
+     let mut pos = Position::Major;
+     let (major, text) = numeric_identifier(text, pos)?;

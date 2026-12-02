@@ -1,0 +1,23 @@
+{
+  "baseline": {
+    "exit": 1,
+    "runs": 3,
+    "writes": 3,
+    "worktree_contents_unchanged": true,
+    "all_writes_have_same_before_and_after": true
+  },
+  "candidate": {
+    "exit": 1,
+    "runs": 1,
+    "writes": 1,
+    "worktree_contents_unchanged": true,
+    "all_writes_have_same_before_and_after": true,
+    "stop_explained": true
+  },
+  "fmt": true,
+  "strict_clippy": true,
+  "tests": 93,
+  "new_read_and_real_write_suite": "passed",
+  "offline_completed": 20,
+  "offline_recoveries": 4
+}

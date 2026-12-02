@@ -1,0 +1,27 @@
+[
+  {
+    "run": "gpt-control-r1",
+    "exit": 0,
+    "upstream_tests_passed": 34
+  },
+  {
+    "run": "gpt-candidate-r1",
+    "exit": 0,
+    "upstream_tests_passed": 34
+  },
+  {
+    "run": "flash-candidate-r1",
+    "exit": 0,
+    "upstream_tests_passed": 34
+  },
+  {
+    "run": "flash-candidate-r2",
+    "exit": 0,
+    "upstream_tests_passed": 34
+  },
+  {
+    "run": "flash-candidate-r3",
+    "exit": 0,
+    "upstream_tests_passed": 34
+  }
+]

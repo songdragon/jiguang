@@ -98,7 +98,7 @@ python3 evals/rust_project.py --archive /path/to/semver-1.0.28.crate \
 
 默认选择 DeepSeek V4 Pro Messages 思考模式并读取 `DEEPSEEK_API_KEY`。用 `--thinking disabled` 进行同题模式对照。验收依据带实际 diff、Task/Run、CLI 终局和外部 Cargo 结果的回执。 [生产候选验收](../docs/tasks/JG-0011-production-evaluation/README.md)
 
-`--project percent-encoding` 使用 `percent-encoding 2.3.2`，要求新增严格解码 API、保留宽松行为，并报告非法转义的原输入字节偏移。CLI 先以缺失 API 的编译错误复现基线。随后四项验收分别覆盖默认特性、关闭默认特性、文档测试及 Rust 1.51 编译。独立验证再核对保留用例、Rustdoc、两个源码路径和四项回执是否对应最终快照。`--upstream-rustc` 需传入实际的 Rust 1.51.0 编译器。 [上游发行包](https://docs.rs/crate/percent-encoding/2.3.2) · [运行记录](../docs/tasks/JG-0014-cross-project-live-evaluation/README.md)
+`--project percent-encoding` 使用 `percent-encoding 2.3.2`，要求新增严格解码 API、保留宽松行为，并报告非法转义的原输入字节偏移。CLI 先以缺失 API 的编译错误复现基线。随后四项验收分别覆盖默认特性、关闭默认特性、文档测试及 Rust 1.51 编译。独立验证再核对保留用例、零分配、Rustdoc、两个源码路径和四项回执是否对应最终快照。`--upstream-rustc` 需传入实际的 Rust 1.51.0 编译器。 [上游发行包](https://docs.rs/crate/percent-encoding/2.3.2) · [运行记录](../docs/tasks/JG-0014-cross-project-live-evaluation/README.md)
 
 ```sh
 python3 evals/rust_project.py --project percent-encoding \

@@ -97,20 +97,24 @@ impl Context<'_> {
         if !preserves_prefix && self.shorten() {
             return true;
         }
-        if self.recovery_start.is_none()
-            && !self.task.acceptance_criteria.is_empty()
-            && self.missing_criteria.is_empty()
-        {
+        if self.can_use_completion_only() {
             *completion_only = true;
             return true;
         }
         false
     }
 
+    pub(crate) fn can_use_completion_only(&self) -> bool {
+        self.recovery_start.is_none()
+            && !self.task.acceptance_criteria.is_empty()
+            && self.missing_criteria.is_empty()
+    }
+
     pub(crate) fn request(
         &self,
         scope: ReplayScope<'_>,
         max_output_tokens: u64,
+        preserves_request_prefix: bool,
     ) -> ModelRequest<'_> {
         let mut items = vec![PromptItem::Instructions(
             if self.profile.uses_version_id() {
@@ -139,6 +143,8 @@ impl Context<'_> {
         let mut newer_calls = self.history.len();
         let mut previous_calls = self.omitted_tool_exchanges;
         let mut condensed_calls = 0;
+        let compact_replayed_discovery =
+            self.profile == ProfileId::DeepSeekFlashMessagesV7 && !preserves_request_prefix;
         for group in self.history.chunk_by(same_batch) {
             newer_calls -= group.len();
             let assistant_replay = group[0]
@@ -151,7 +157,7 @@ impl Context<'_> {
                 .is_some_and(|start| self.history.len() - newer_calls > start);
             if self.profile.compacts_discovery()
                 && newer_calls >= RECENT_DISCOVERY_CALLS
-                && assistant_replay.is_none()
+                && (assistant_replay.is_none() || compact_replayed_discovery)
                 && !recovery_group
                 && group.iter().all(successful_discovery)
             {
@@ -203,6 +209,7 @@ impl Context<'_> {
                 self.omitted_tool_exchanges,
                 self.history.len() - latest.len(),
                 inline_limit,
+                self.profile,
             )
         {
             items.push(PromptItem::SourceView(source));
@@ -480,6 +487,17 @@ mod tests {
 
     #[test]
     fn discovery_window_keeps_signed_and_recovery_groups_and_source_receipts() {
+        use ProfileId::{DeepSeekFlashMessagesV5, DeepSeekFlashMessagesV7};
+        for (profile, prefix_bound, retain_older_replay) in [
+            (DeepSeekFlashMessagesV5, false, true),
+            (DeepSeekFlashMessagesV7, true, true),
+            (DeepSeekFlashMessagesV7, false, false),
+        ] {
+            assert_discovery_window(profile, prefix_bound, retain_older_replay);
+        }
+    }
+
+    fn assert_discovery_window(profile: ProfileId, prefix_bound: bool, retain_older_replay: bool) {
         let binding = ModelBinding::Messages {
             vendor: MessagesVendor::DeepSeek,
             model: "deepseek-flash".into(),
@@ -487,7 +505,6 @@ mod tests {
             api_key_env: None,
             thinking: MessagesThinking::Disabled,
         };
-        let profile = ProfileId::DeepSeekFlashMessagesV5;
         let scope = ReplayScope {
             binding: &binding,
             version: 1,
@@ -581,7 +598,7 @@ mod tests {
             assistant_replays: &HashMap::from([("signed".into(), ReplayRef("private-ref".into()))]),
             recovery_start: Some(4),
         };
-        let request = context.request(scope, 32);
+        let request = context.request(scope, 32, prefix_bound);
         let pairs: Vec<_> = request
             .items
             .iter()
@@ -596,10 +613,13 @@ mod tests {
             [
                 2, 2, 3, 3, 4, 5, 4, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11
             ]
+            .into_iter()
+            .filter(|i| *i != 2 || retain_older_replay)
             .map(|i| format!("call_{i}"))
+            .collect::<Vec<_>>()
         );
         let encoded = serde_json::to_string(&request).unwrap();
-        assert!(encoded.contains("private-ref"));
+        assert_eq!(encoded.contains("private-ref"), retain_older_replay);
         assert!(encoded.contains("Scope error"));
         assert!(encoded.contains("retained source"));
         assert!(encoded.contains("\"version_id\":1"));
@@ -779,7 +799,7 @@ mod tests {
                 ..scope
             },
         ] {
-            let request = context.request(changed, 16);
+            let request = context.request(changed, 16, false);
             assert!(matches!(
                 request.items.as_slice(),
                 [
@@ -796,7 +816,7 @@ mod tests {
             }
         }
         assert!(context.shorten());
-        let serialized = serde_json::to_value(context.request(scope, 16)).unwrap();
+        let serialized = serde_json::to_value(context.request(scope, 16, false)).unwrap();
         let items = serialized["items"].as_array().unwrap();
         assert_eq!(items.len(), 5);
         assert_eq!(items[1]["value"]["omitted_tool_exchanges"], 1);
@@ -804,7 +824,7 @@ mod tests {
         assert_eq!(items[3]["value"]["call_id"], "provider-id");
         assert!(context.shorten());
         assert!(!context.shorten());
-        let serialized = serde_json::to_string(&context.request(scope, 16)).unwrap();
+        let serialized = serde_json::to_string(&context.request(scope, 16, false)).unwrap();
         for mandatory in [
             INSTRUCTIONS,
             "Preserve this goal",
@@ -824,10 +844,10 @@ mod tests {
             omitted_tool_exchanges: 0,
             ..context
         };
-        assert_eq!(grouped.request(scope, 16).items.len(), 7);
+        assert_eq!(grouped.request(scope, 16, false).items.len(), 7);
         assert!(grouped.shorten());
         assert_eq!(grouped.omitted_tool_exchanges, 2);
-        assert_eq!(grouped.request(scope, 16).items.len(), 3);
+        assert_eq!(grouped.request(scope, 16, false).items.len(), 3);
 
         grouped.profile = ProfileId::DeepSeekV4ProV1;
         grouped.history = &group;
@@ -839,6 +859,7 @@ mod tests {
                 ..scope
             },
             16,
+            false,
         );
         assert!(matches!(
             switched.items.as_slice(),

@@ -749,6 +749,20 @@ fn messages_can_edit_a_created_file_using_the_write_receipt() {
 
 #[test]
 fn reserves_a_completion_only_request_when_verified_history_no_longer_fits() {
+    assert_completion_only_under_budget("10000", true);
+}
+
+#[test]
+fn preserves_completion_output_when_verified_history_leaves_too_little_room() {
+    assert_completion_only_under_budget("15000", true);
+}
+
+#[test]
+fn compact_closeout_can_identify_work_remaining_after_checks_pass() {
+    assert_completion_only_under_budget("15000", false);
+}
+
+fn assert_completion_only_under_budget(max_tokens: &str, finish: bool) {
     let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     listener.set_nonblocking(true).unwrap();
     let endpoint = format!("http://{}/messages", listener.local_addr().unwrap());
@@ -819,14 +833,16 @@ fn reserves_a_completion_only_request_when_verified_history_no_longer_fits() {
             } else {
                 assert!(!request["tools"].as_array().unwrap().is_empty());
             }
+            let decision = if finish {
+                r#"{"outcome":"finish","message":"Done."}"#
+            } else {
+                r#"{"outcome":"needs_input","message":"A task requirement is still outstanding."}"#
+            };
             let body = messages_body(&calls, "tool_use", true, true)
                 .replace("\"input_tokens\":3", &format!("\"input_tokens\":{usage}"))
                 .replace(
                     "\"text\":\"Done.\"",
-                    &format!(
-                        "\"text\":{}",
-                        json!(r#"{"outcome":"finish","message":"Done."}"#)
-                    ),
+                    &format!("\"text\":{}", json!(decision)),
                 );
             send_body(&mut connection, &body);
         }
@@ -838,21 +854,26 @@ fn reserves_a_completion_only_request_when_verified_history_no_longer_fits() {
             "--profile",
             "deepseek-flash-messages-v5",
             "--max-tokens",
-            "10000",
+            max_tokens,
             "--max-steps",
             "5",
         ])
         .output()
         .unwrap();
-    assert!(
+    assert_eq!(
         output.status.success(),
+        finish,
         "{}\n{}",
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
     );
     server.join().unwrap();
     let stdout = String::from_utf8(output.stdout).unwrap();
-    assert!(stdout.contains("Run outcome: Completed"));
+    let outcome = if finish { "Completed" } else { "NeedsInput" };
+    assert!(stdout.contains(&format!("Run outcome: {outcome}")));
+    if !finish {
+        assert!(stdout.contains("A task requirement is still outstanding."));
+    }
     assert!(stdout.contains("Model requests: 5 | Tools: 3"));
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert!(stderr.contains("A completion-only request cannot execute tools."));

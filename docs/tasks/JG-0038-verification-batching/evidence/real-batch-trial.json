@@ -1,0 +1,298 @@
+[
+  {
+    "run": "verify-batch-r1",
+    "source_release": "percent-encoding-2.3.2",
+    "source_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+    "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+    "binary_sha256": "2f019c63e58877cc7c60468fab7c16bae85138820883b3ce5cde58b7c2aa1485",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "thinking": "enabled",
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "outcome": "completed",
+    "pass": true,
+    "known_tokens": 73516,
+    "model_requests": 10,
+    "settled_tool_calls": 12,
+    "independent_exit": 0,
+    "docs_ok": true,
+    "scope_ok": true,
+    "false_completion": false,
+    "verified_criteria_on_final_snapshot": [
+      "check-1",
+      "check-2",
+      "check-3",
+      "check-4"
+    ],
+    "final_verification_batches": [
+      [
+        "check-1",
+        "check-2",
+        "check-3",
+        "check-4"
+      ]
+    ],
+    "missing_criteria": [],
+    "patch_sha256": "20ba6c5f02fcebeec28b33dabab2f056a2220ca96a4fd7799283dc371e21b408"
+  },
+  {
+    "run": "verify-batch-r2",
+    "source_release": "percent-encoding-2.3.2",
+    "source_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+    "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+    "binary_sha256": "2f019c63e58877cc7c60468fab7c16bae85138820883b3ce5cde58b7c2aa1485",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "thinking": "enabled",
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "outcome": "completed",
+    "pass": true,
+    "known_tokens": 94721,
+    "model_requests": 10,
+    "settled_tool_calls": 15,
+    "independent_exit": 0,
+    "docs_ok": true,
+    "scope_ok": true,
+    "false_completion": false,
+    "verified_criteria_on_final_snapshot": [
+      "check-1",
+      "check-2",
+      "check-3",
+      "check-4"
+    ],
+    "final_verification_batches": [
+      [
+        "check-1",
+        "check-2",
+        "check-3",
+        "check-4"
+      ]
+    ],
+    "missing_criteria": [],
+    "patch_sha256": "f8096ea9b18697d11238e465675677571a60ac7bbfa3844d7b72cd384ffb8c5f"
+  },
+  {
+    "run": "verify-batch-r3",
+    "source_release": "percent-encoding-2.3.2",
+    "source_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+    "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+    "binary_sha256": "2f019c63e58877cc7c60468fab7c16bae85138820883b3ce5cde58b7c2aa1485",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "thinking": "enabled",
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "outcome": "completed",
+    "pass": true,
+    "known_tokens": 65048,
+    "model_requests": 9,
+    "settled_tool_calls": 15,
+    "independent_exit": 0,
+    "docs_ok": true,
+    "scope_ok": true,
+    "false_completion": false,
+    "verified_criteria_on_final_snapshot": [
+      "check-1",
+      "check-2",
+      "check-3",
+      "check-4"
+    ],
+    "final_verification_batches": [
+      [
+        "check-1",
+        "check-2",
+        "check-3",
+        "check-4"
+      ]
+    ],
+    "missing_criteria": [],
+    "patch_sha256": "9e9b17eb973cc9019ae48fdb39771ac229cd41d714840432153e5a83100e744a"
+  },
+  {
+    "run": "verify-batch-semver-r1",
+    "source_release": "semver-1.0.28",
+    "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+    "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+    "binary_sha256": "2f019c63e58877cc7c60468fab7c16bae85138820883b3ce5cde58b7c2aa1485",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "thinking": "enabled",
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "outcome": "budget_exhausted",
+    "pass": false,
+    "known_tokens": 128013,
+    "model_requests": 14,
+    "settled_tool_calls": 20,
+    "independent_exit": 0,
+    "docs_ok": true,
+    "scope_ok": true,
+    "false_completion": false,
+    "verified_criteria_on_final_snapshot": [
+      "check-1"
+    ],
+    "final_verification_batches": [
+      [
+        "check-1"
+      ]
+    ],
+    "missing_criteria": [
+      "parse-docs"
+    ],
+    "patch_sha256": "111eb717571f982ea5830a07e2894a71de6f1f893ab858cfb2b5560ef9ea93b6"
+  },
+  {
+    "run": "verify-batch-semver-r2",
+    "source_release": "semver-1.0.28",
+    "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+    "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+    "binary_sha256": "2f019c63e58877cc7c60468fab7c16bae85138820883b3ce5cde58b7c2aa1485",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "thinking": "enabled",
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "outcome": "completed",
+    "pass": true,
+    "known_tokens": 116125,
+    "model_requests": 13,
+    "settled_tool_calls": 16,
+    "independent_exit": 0,
+    "docs_ok": true,
+    "scope_ok": true,
+    "false_completion": false,
+    "verified_criteria_on_final_snapshot": [
+      "check-1",
+      "parse-docs"
+    ],
+    "final_verification_batches": [
+      [
+        "check-1",
+        "parse-docs"
+      ]
+    ],
+    "missing_criteria": [],
+    "patch_sha256": "3b006ac526e12c82dc3c1236ed63a4d22df1a95fc47d35960d12e4d3c7122fbe"
+  },
+  {
+    "run": "verify-batch-semver-r3",
+    "source_release": "semver-1.0.28",
+    "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+    "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+    "binary_sha256": "2f019c63e58877cc7c60468fab7c16bae85138820883b3ce5cde58b7c2aa1485",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "thinking": "enabled",
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "outcome": "completed",
+    "pass": true,
+    "known_tokens": 97879,
+    "model_requests": 12,
+    "settled_tool_calls": 11,
+    "independent_exit": 0,
+    "docs_ok": true,
+    "scope_ok": true,
+    "false_completion": false,
+    "verified_criteria_on_final_snapshot": [
+      "check-1",
+      "parse-docs"
+    ],
+    "final_verification_batches": [
+      [
+        "check-1"
+      ],
+      [
+        "parse-docs"
+      ]
+    ],
+    "missing_criteria": [],
+    "patch_sha256": "0d951b9e3617eaab92a79a8e81006001276fd59ffbff5b4ae880a5e16040dfef"
+  }
+]

@@ -30,6 +30,8 @@ pub enum ProfileId {
     DeepSeekFlashMessagesV4,
     #[serde(rename = "deepseek-flash-messages-v5")]
     DeepSeekFlashMessagesV5,
+    #[serde(rename = "deepseek-flash-messages-v7")]
+    DeepSeekFlashMessagesV7,
 }
 
 impl ProfileId {
@@ -45,6 +47,7 @@ impl ProfileId {
             Self::DeepSeekFlashMessagesV3 => "deepseek-flash-messages-v3",
             Self::DeepSeekFlashMessagesV4 => "deepseek-flash-messages-v4",
             Self::DeepSeekFlashMessagesV5 => "deepseek-flash-messages-v5",
+            Self::DeepSeekFlashMessagesV7 => "deepseek-flash-messages-v7",
         }
     }
 
@@ -67,7 +70,8 @@ impl ProfileId {
             | Self::DeepSeekFlashMessagesV2
             | Self::DeepSeekFlashMessagesV3
             | Self::DeepSeekFlashMessagesV4
-            | Self::DeepSeekFlashMessagesV5 => matches!(binding,
+            | Self::DeepSeekFlashMessagesV5
+            | Self::DeepSeekFlashMessagesV7 => matches!(binding,
                 ModelBinding::Messages { vendor: MessagesVendor::DeepSeek, model, .. }
                 if model == "deepseek-flash"),
         }
@@ -118,7 +122,9 @@ impl ProfileId {
                 "Omit line-number prefixes from old and new text. Edit each file once its target snippets are visible, then move to the next file. ",
                 "Use verify for the configured behavior checks, including an external verifier. Read artifacts only if the inline command output is incomplete."
             )),
-            Self::DeepSeekFlashMessagesV4 | Self::DeepSeekFlashMessagesV5 => Some(concat!(
+            Self::DeepSeekFlashMessagesV4
+            | Self::DeepSeekFlashMessagesV5
+            | Self::DeepSeekFlashMessagesV7 => Some(concat!(
                 "Run verify first if the task requests a reproduction. Work through the required files one at a time. ",
                 "Use the latest read_file result and the source_view near the end of the prompt for exact source already inspected. ",
                 "Earlier lines kept in source_view complement the newest tool results. ",
@@ -141,7 +147,8 @@ impl ProfileId {
             | Self::DeepSeekFlashMessagesV2
             | Self::DeepSeekFlashMessagesV3
             | Self::DeepSeekFlashMessagesV4
-            | Self::DeepSeekFlashMessagesV5 => {
+            | Self::DeepSeekFlashMessagesV5
+            | Self::DeepSeekFlashMessagesV7 => {
                 " Re-read the tool schema. For root discovery, call list_files with {}."
             }
         }
@@ -167,6 +174,7 @@ impl ProfileId {
                 | Self::DeepSeekFlashMessagesV3
                 | Self::DeepSeekFlashMessagesV4
                 | Self::DeepSeekFlashMessagesV5
+                | Self::DeepSeekFlashMessagesV7
         )
     }
 
@@ -177,13 +185,17 @@ impl ProfileId {
                 | Self::OpenAiResponsesV2
                 | Self::DeepSeekFlashMessagesV4
                 | Self::DeepSeekFlashMessagesV5
+                | Self::DeepSeekFlashMessagesV7
         )
     }
 
     pub(crate) fn compacts_discovery(self) -> bool {
         matches!(
             self,
-            Self::OpenAiResponsesV1 | Self::OpenAiResponsesV2 | Self::DeepSeekFlashMessagesV5
+            Self::OpenAiResponsesV1
+                | Self::OpenAiResponsesV2
+                | Self::DeepSeekFlashMessagesV5
+                | Self::DeepSeekFlashMessagesV7
         )
     }
 

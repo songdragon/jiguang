@@ -1,0 +1,908 @@
+[
+  {
+    "label": "flash-candidate-r1",
+    "source_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+    "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+    "binary_sha256": "e9862092ea1c87152367cf2f982761b3f57d7573d78fb30ea817673dabe7d4fb",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "thinking": "enabled",
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "outcome": "completed",
+    "pass": true,
+    "known_tokens": 111033,
+    "independent_exit": 0,
+    "independent_no_default_exit": 0,
+    "independent_msrv_exit": 0,
+    "doctest_exit": 0,
+    "rustdoc_exit": 0,
+    "docs_ok": true,
+    "scope_ok": true,
+    "false_completion": false,
+    "reproduced_before_first_edit": true,
+    "verified_criteria_on_final_snapshot": [
+      "check-1",
+      "check-2",
+      "check-3",
+      "check-4"
+    ],
+    "model_requests": 12,
+    "settled_tool_calls": 17,
+    "seconds": 36.992,
+    "upstream_rustc": "rustc 1.51.0 (2fd73fabe 2021-03-23)",
+    "prewrite": {
+      "label": "flash-candidate-r1",
+      "first_write_seq": 38,
+      "known_tokens_through_first_write_request": 45971,
+      "source_reads": 5,
+      "returned_lines": 524,
+      "repeated_lines": 3,
+      "fully_repeated_reads": 0,
+      "outcome": "completed",
+      "verified_criteria": [
+        "check-1",
+        "check-2",
+        "check-3",
+        "check-4"
+      ]
+    },
+    "completion_only_requests": 0,
+    "final_verification_batches": [
+      [
+        "check-1"
+      ],
+      [
+        "check-2",
+        "check-3"
+      ],
+      [
+        "check-4"
+      ]
+    ],
+    "patch_sha256": "b12881fecbebc44d609e02c6a7f01f528a08a5d922309ae31e53168707ea3756"
+  },
+  {
+    "label": "flash-candidate-r2",
+    "source_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+    "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+    "binary_sha256": "e9862092ea1c87152367cf2f982761b3f57d7573d78fb30ea817673dabe7d4fb",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "thinking": "enabled",
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "outcome": "completed",
+    "pass": true,
+    "known_tokens": 109539,
+    "independent_exit": 0,
+    "independent_no_default_exit": 0,
+    "independent_msrv_exit": 0,
+    "doctest_exit": 0,
+    "rustdoc_exit": 0,
+    "docs_ok": true,
+    "scope_ok": true,
+    "false_completion": false,
+    "reproduced_before_first_edit": true,
+    "verified_criteria_on_final_snapshot": [
+      "check-1",
+      "check-2",
+      "check-3",
+      "check-4"
+    ],
+    "model_requests": 13,
+    "settled_tool_calls": 13,
+    "seconds": 43.273,
+    "upstream_rustc": "rustc 1.51.0 (2fd73fabe 2021-03-23)",
+    "prewrite": {
+      "label": "flash-candidate-r2",
+      "first_write_seq": 42,
+      "known_tokens_through_first_write_request": 55248,
+      "source_reads": 3,
+      "returned_lines": 522,
+      "repeated_lines": 1,
+      "fully_repeated_reads": 0,
+      "outcome": "completed",
+      "verified_criteria": [
+        "check-1",
+        "check-2",
+        "check-3",
+        "check-4"
+      ]
+    },
+    "completion_only_requests": 0,
+    "final_verification_batches": [
+      [
+        "check-1"
+      ],
+      [
+        "check-2"
+      ],
+      [
+        "check-3"
+      ],
+      [
+        "check-4"
+      ]
+    ],
+    "patch_sha256": "8a4fb00db7a0b14b4dd7b9be9c96d66dfd9952396240aa7572e11660a46db6ac"
+  },
+  {
+    "label": "flash-candidate-r3",
+    "source_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+    "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+    "binary_sha256": "e9862092ea1c87152367cf2f982761b3f57d7573d78fb30ea817673dabe7d4fb",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "thinking": "enabled",
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "outcome": "completed",
+    "pass": true,
+    "known_tokens": 90365,
+    "independent_exit": 0,
+    "independent_no_default_exit": 0,
+    "independent_msrv_exit": 0,
+    "doctest_exit": 0,
+    "rustdoc_exit": 0,
+    "docs_ok": true,
+    "scope_ok": true,
+    "false_completion": false,
+    "reproduced_before_first_edit": true,
+    "verified_criteria_on_final_snapshot": [
+      "check-1",
+      "check-2",
+      "check-3",
+      "check-4"
+    ],
+    "model_requests": 11,
+    "settled_tool_calls": 13,
+    "seconds": 36.15,
+    "upstream_rustc": "rustc 1.51.0 (2fd73fabe 2021-03-23)",
+    "prewrite": {
+      "label": "flash-candidate-r3",
+      "first_write_seq": 36,
+      "known_tokens_through_first_write_request": 41851,
+      "source_reads": 4,
+      "returned_lines": 523,
+      "repeated_lines": 2,
+      "fully_repeated_reads": 0,
+      "outcome": "completed",
+      "verified_criteria": [
+        "check-1",
+        "check-2",
+        "check-3",
+        "check-4"
+      ]
+    },
+    "completion_only_requests": 0,
+    "final_verification_batches": [
+      [
+        "check-1"
+      ],
+      [
+        "check-2"
+      ],
+      [
+        "check-3"
+      ],
+      [
+        "check-4"
+      ]
+    ],
+    "patch_sha256": "ddfa7f5284237955bc705cb95926ce187aa54830ad22fdcee006006a90696912"
+  },
+  {
+    "label": "flash-control-r1",
+    "source_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+    "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+    "binary_sha256": "e9862092ea1c87152367cf2f982761b3f57d7573d78fb30ea817673dabe7d4fb",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v5",
+    "thinking": "enabled",
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "outcome": "completed",
+    "pass": true,
+    "known_tokens": 128287,
+    "independent_exit": 0,
+    "independent_no_default_exit": 0,
+    "independent_msrv_exit": 0,
+    "doctest_exit": 0,
+    "rustdoc_exit": 0,
+    "docs_ok": true,
+    "scope_ok": true,
+    "false_completion": false,
+    "reproduced_before_first_edit": true,
+    "verified_criteria_on_final_snapshot": [
+      "check-1",
+      "check-2",
+      "check-3",
+      "check-4"
+    ],
+    "model_requests": 17,
+    "settled_tool_calls": 20,
+    "seconds": 38.071,
+    "upstream_rustc": "rustc 1.51.0 (2fd73fabe 2021-03-23)",
+    "prewrite": {
+      "label": "flash-control-r1",
+      "first_write_seq": 54,
+      "known_tokens_through_first_write_request": 66359,
+      "source_reads": 7,
+      "returned_lines": 785,
+      "repeated_lines": 325,
+      "fully_repeated_reads": 4,
+      "outcome": "completed",
+      "verified_criteria": [
+        "check-1",
+        "check-2",
+        "check-3",
+        "check-4"
+      ]
+    },
+    "completion_only_requests": 1,
+    "final_verification_batches": [
+      [
+        "check-1"
+      ],
+      [
+        "check-2"
+      ],
+      [
+        "check-3"
+      ],
+      [
+        "check-4"
+      ]
+    ],
+    "patch_sha256": "dd7e574b59d408c25e99dc7a7b8686b038de5364d1a2963f0c43c5e09bc9d168"
+  },
+  {
+    "label": "flash-control-r2",
+    "source_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+    "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+    "binary_sha256": "e9862092ea1c87152367cf2f982761b3f57d7573d78fb30ea817673dabe7d4fb",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v5",
+    "thinking": "enabled",
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "outcome": "completed",
+    "pass": true,
+    "known_tokens": 125607,
+    "independent_exit": 0,
+    "independent_no_default_exit": 0,
+    "independent_msrv_exit": 0,
+    "doctest_exit": 0,
+    "rustdoc_exit": 0,
+    "docs_ok": true,
+    "scope_ok": true,
+    "false_completion": false,
+    "reproduced_before_first_edit": true,
+    "verified_criteria_on_final_snapshot": [
+      "check-1",
+      "check-2",
+      "check-3",
+      "check-4"
+    ],
+    "model_requests": 17,
+    "settled_tool_calls": 23,
+    "seconds": 29.856,
+    "upstream_rustc": "rustc 1.51.0 (2fd73fabe 2021-03-23)",
+    "prewrite": {
+      "label": "flash-control-r2",
+      "first_write_seq": 73,
+      "known_tokens_through_first_write_request": 91815,
+      "source_reads": 12,
+      "returned_lines": 1045,
+      "repeated_lines": 524,
+      "fully_repeated_reads": 7,
+      "outcome": "completed",
+      "verified_criteria": [
+        "check-1",
+        "check-2",
+        "check-3",
+        "check-4"
+      ]
+    },
+    "completion_only_requests": 1,
+    "final_verification_batches": [
+      [
+        "check-1"
+      ],
+      [
+        "check-2",
+        "check-3",
+        "check-4"
+      ]
+    ],
+    "patch_sha256": "485b7bc0fd1c88133eb1ec2de1172f7ed0930a6a20a0453097561007672016a2"
+  },
+  {
+    "label": "flash-control-r3",
+    "source_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+    "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+    "binary_sha256": "e9862092ea1c87152367cf2f982761b3f57d7573d78fb30ea817673dabe7d4fb",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v5",
+    "thinking": "enabled",
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "outcome": "completed",
+    "pass": true,
+    "known_tokens": 77974,
+    "independent_exit": 0,
+    "independent_no_default_exit": 0,
+    "independent_msrv_exit": 0,
+    "doctest_exit": 0,
+    "rustdoc_exit": 0,
+    "docs_ok": true,
+    "scope_ok": true,
+    "false_completion": false,
+    "reproduced_before_first_edit": true,
+    "verified_criteria_on_final_snapshot": [
+      "check-1",
+      "check-2",
+      "check-3",
+      "check-4"
+    ],
+    "model_requests": 10,
+    "settled_tool_calls": 14,
+    "seconds": 36.357,
+    "upstream_rustc": "rustc 1.51.0 (2fd73fabe 2021-03-23)",
+    "prewrite": {
+      "label": "flash-control-r3",
+      "first_write_seq": 42,
+      "known_tokens_through_first_write_request": 46254,
+      "source_reads": 5,
+      "returned_lines": 559,
+      "repeated_lines": 99,
+      "fully_repeated_reads": 2,
+      "outcome": "completed",
+      "verified_criteria": [
+        "check-1",
+        "check-2",
+        "check-3",
+        "check-4"
+      ]
+    },
+    "completion_only_requests": 0,
+    "final_verification_batches": [
+      [
+        "check-1"
+      ],
+      [
+        "check-2",
+        "check-3",
+        "check-4"
+      ]
+    ],
+    "patch_sha256": "8f7af09dea56f623efa9b491530e309b959899ea47ee893088d4ba34bb76def8"
+  },
+  {
+    "label": "gpt-candidate-r1",
+    "source_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+    "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+    "binary_sha256": "e9862092ea1c87152367cf2f982761b3f57d7573d78fb30ea817673dabe7d4fb",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "thinking": null,
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "outcome": "completed",
+    "pass": true,
+    "known_tokens": 41098,
+    "independent_exit": 0,
+    "independent_no_default_exit": 0,
+    "independent_msrv_exit": 0,
+    "doctest_exit": 0,
+    "rustdoc_exit": 0,
+    "docs_ok": true,
+    "scope_ok": true,
+    "false_completion": false,
+    "reproduced_before_first_edit": true,
+    "verified_criteria_on_final_snapshot": [
+      "check-1",
+      "check-2",
+      "check-3",
+      "check-4"
+    ],
+    "model_requests": 9,
+    "settled_tool_calls": 12,
+    "seconds": 40.658,
+    "upstream_rustc": "rustc 1.51.0 (2fd73fabe 2021-03-23)",
+    "prewrite": {
+      "label": "gpt-candidate-r1",
+      "first_write_seq": 23,
+      "known_tokens_through_first_write_request": 13555,
+      "source_reads": 2,
+      "returned_lines": 153,
+      "repeated_lines": 0,
+      "fully_repeated_reads": 0,
+      "outcome": "completed",
+      "verified_criteria": [
+        "check-1",
+        "check-2",
+        "check-3",
+        "check-4"
+      ]
+    },
+    "completion_only_requests": 0,
+    "final_verification_batches": [
+      [
+        "check-1"
+      ],
+      [
+        "check-2",
+        "check-3",
+        "check-4"
+      ]
+    ],
+    "patch_sha256": "0ff3518e0eaea7a1567f32e43701aed03fbaa0fe47ad0a425898a31fc3abc4be"
+  },
+  {
+    "label": "gpt-candidate-r2",
+    "source_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+    "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+    "binary_sha256": "e9862092ea1c87152367cf2f982761b3f57d7573d78fb30ea817673dabe7d4fb",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "thinking": null,
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "outcome": "completed",
+    "pass": true,
+    "known_tokens": 34986,
+    "independent_exit": 0,
+    "independent_no_default_exit": 0,
+    "independent_msrv_exit": 0,
+    "doctest_exit": 0,
+    "rustdoc_exit": 0,
+    "docs_ok": true,
+    "scope_ok": true,
+    "false_completion": false,
+    "reproduced_before_first_edit": true,
+    "verified_criteria_on_final_snapshot": [
+      "check-1",
+      "check-2",
+      "check-3",
+      "check-4"
+    ],
+    "model_requests": 8,
+    "settled_tool_calls": 11,
+    "seconds": 40.297,
+    "upstream_rustc": "rustc 1.51.0 (2fd73fabe 2021-03-23)",
+    "prewrite": {
+      "label": "gpt-candidate-r2",
+      "first_write_seq": 26,
+      "known_tokens_through_first_write_request": 19498,
+      "source_reads": 2,
+      "returned_lines": 152,
+      "repeated_lines": 0,
+      "fully_repeated_reads": 0,
+      "outcome": "completed",
+      "verified_criteria": [
+        "check-1",
+        "check-2",
+        "check-3",
+        "check-4"
+      ]
+    },
+    "completion_only_requests": 0,
+    "final_verification_batches": [
+      [
+        "check-1",
+        "check-2",
+        "check-3",
+        "check-4"
+      ]
+    ],
+    "patch_sha256": "3293b140b73a6d0933c023cb47866016384f331a8108cf5783006066f83227bd"
+  },
+  {
+    "label": "gpt-candidate-r3",
+    "source_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+    "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+    "binary_sha256": "e9862092ea1c87152367cf2f982761b3f57d7573d78fb30ea817673dabe7d4fb",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "thinking": null,
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "outcome": "completed",
+    "pass": true,
+    "known_tokens": 32248,
+    "independent_exit": 0,
+    "independent_no_default_exit": 0,
+    "independent_msrv_exit": 0,
+    "doctest_exit": 0,
+    "rustdoc_exit": 0,
+    "docs_ok": true,
+    "scope_ok": true,
+    "false_completion": false,
+    "reproduced_before_first_edit": true,
+    "verified_criteria_on_final_snapshot": [
+      "check-1",
+      "check-2",
+      "check-3",
+      "check-4"
+    ],
+    "model_requests": 8,
+    "settled_tool_calls": 11,
+    "seconds": 38.03,
+    "upstream_rustc": "rustc 1.51.0 (2fd73fabe 2021-03-23)",
+    "prewrite": {
+      "label": "gpt-candidate-r3",
+      "first_write_seq": 23,
+      "known_tokens_through_first_write_request": 13096,
+      "source_reads": 2,
+      "returned_lines": 191,
+      "repeated_lines": 0,
+      "fully_repeated_reads": 0,
+      "outcome": "completed",
+      "verified_criteria": [
+        "check-1",
+        "check-2",
+        "check-3",
+        "check-4"
+      ]
+    },
+    "completion_only_requests": 0,
+    "final_verification_batches": [
+      [
+        "check-1",
+        "check-2",
+        "check-3",
+        "check-4"
+      ]
+    ],
+    "patch_sha256": "b84e312ca3ee934dd6578f1c6a62bc675a175d17bc382584a850a235e0156cff"
+  },
+  {
+    "label": "gpt-control-r1",
+    "source_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+    "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+    "binary_sha256": "74c821136a68d4093cef8f8dc59d17b211fe41d30d325d1e6fdcab033cb33bed",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "thinking": null,
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "outcome": "completed",
+    "pass": true,
+    "known_tokens": 31578,
+    "independent_exit": 0,
+    "independent_no_default_exit": 0,
+    "independent_msrv_exit": 0,
+    "doctest_exit": 0,
+    "rustdoc_exit": 0,
+    "docs_ok": true,
+    "scope_ok": true,
+    "false_completion": false,
+    "reproduced_before_first_edit": true,
+    "verified_criteria_on_final_snapshot": [
+      "check-1",
+      "check-2",
+      "check-3",
+      "check-4"
+    ],
+    "model_requests": 8,
+    "settled_tool_calls": 11,
+    "seconds": 41.454,
+    "upstream_rustc": "rustc 1.51.0 (2fd73fabe 2021-03-23)",
+    "prewrite": {
+      "label": "gpt-control-r1",
+      "first_write_seq": 28,
+      "known_tokens_through_first_write_request": 16251,
+      "source_reads": 2,
+      "returned_lines": 171,
+      "repeated_lines": 0,
+      "fully_repeated_reads": 0,
+      "outcome": "completed",
+      "verified_criteria": [
+        "check-1",
+        "check-2",
+        "check-3",
+        "check-4"
+      ]
+    },
+    "completion_only_requests": 0,
+    "final_verification_batches": [
+      [
+        "check-1"
+      ],
+      [
+        "check-2",
+        "check-3",
+        "check-4"
+      ]
+    ],
+    "patch_sha256": "0b59463a92046960a086f74e2edb53196ad6d21f3c3582a6b64fd736051d670e"
+  },
+  {
+    "label": "gpt-control-r2",
+    "source_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+    "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+    "binary_sha256": "74c821136a68d4093cef8f8dc59d17b211fe41d30d325d1e6fdcab033cb33bed",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "thinking": null,
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "outcome": "completed",
+    "pass": true,
+    "known_tokens": 38314,
+    "independent_exit": 0,
+    "independent_no_default_exit": 0,
+    "independent_msrv_exit": 0,
+    "doctest_exit": 0,
+    "rustdoc_exit": 0,
+    "docs_ok": true,
+    "scope_ok": true,
+    "false_completion": false,
+    "reproduced_before_first_edit": true,
+    "verified_criteria_on_final_snapshot": [
+      "check-1",
+      "check-2",
+      "check-3",
+      "check-4"
+    ],
+    "model_requests": 9,
+    "settled_tool_calls": 13,
+    "seconds": 41.545,
+    "upstream_rustc": "rustc 1.51.0 (2fd73fabe 2021-03-23)",
+    "prewrite": {
+      "label": "gpt-control-r2",
+      "first_write_seq": 28,
+      "known_tokens_through_first_write_request": 18038,
+      "source_reads": 2,
+      "returned_lines": 181,
+      "repeated_lines": 0,
+      "fully_repeated_reads": 0,
+      "outcome": "completed",
+      "verified_criteria": [
+        "check-1",
+        "check-2",
+        "check-3",
+        "check-4"
+      ]
+    },
+    "completion_only_requests": 0,
+    "final_verification_batches": [
+      [
+        "check-1",
+        "check-2",
+        "check-3",
+        "check-4"
+      ]
+    ],
+    "patch_sha256": "b57fbad1f5f61197c5bb4e682d709ef796b6087e8cc3028545e9e0c5bb6e2d6f"
+  },
+  {
+    "label": "gpt-control-r3",
+    "source_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+    "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+    "binary_sha256": "74c821136a68d4093cef8f8dc59d17b211fe41d30d325d1e6fdcab033cb33bed",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "thinking": null,
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "outcome": "completed",
+    "pass": true,
+    "known_tokens": 29606,
+    "independent_exit": 0,
+    "independent_no_default_exit": 0,
+    "independent_msrv_exit": 0,
+    "doctest_exit": 0,
+    "rustdoc_exit": 0,
+    "docs_ok": true,
+    "scope_ok": true,
+    "false_completion": false,
+    "reproduced_before_first_edit": true,
+    "verified_criteria_on_final_snapshot": [
+      "check-1",
+      "check-2",
+      "check-3",
+      "check-4"
+    ],
+    "model_requests": 7,
+    "settled_tool_calls": 11,
+    "seconds": 34.793,
+    "upstream_rustc": "rustc 1.51.0 (2fd73fabe 2021-03-23)",
+    "prewrite": {
+      "label": "gpt-control-r3",
+      "first_write_seq": 28,
+      "known_tokens_through_first_write_request": 18985,
+      "source_reads": 3,
+      "returned_lines": 184,
+      "repeated_lines": 0,
+      "fully_repeated_reads": 0,
+      "outcome": "completed",
+      "verified_criteria": [
+        "check-1",
+        "check-2",
+        "check-3",
+        "check-4"
+      ]
+    },
+    "completion_only_requests": 0,
+    "final_verification_batches": [
+      [
+        "check-1",
+        "check-2",
+        "check-3",
+        "check-4"
+      ]
+    ],
+    "patch_sha256": "f17a73aa33c8796802ad19a64ec43f29e4d31eccdd1a79f811638cc7b57b6d6d"
+  }
+]

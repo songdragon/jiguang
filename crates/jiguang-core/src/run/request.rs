@@ -105,13 +105,14 @@ pub(super) fn prepare_request(
     let preferred_output = output_budget.min(remaining_tokens);
     let mut output_tokens = preferred_output;
     let mut completion_only = false;
+    let preserves_request_prefix = model.preserves_request_prefix();
     loop {
         let input = if completion_only {
             context.completion_request(output_tokens)
         } else {
-            context.request(scope, output_tokens)
+            context.request(scope, output_tokens, preserves_request_prefix)
         };
-        let preserves_prefix = model.preserves_request_prefix()
+        let preserves_prefix = preserves_request_prefix
             && input
                 .items
                 .iter()
@@ -135,6 +136,16 @@ pub(super) fn prepare_request(
                 });
             };
             let affordable_output = remaining_tokens.saturating_sub(input.tokens);
+            if prefer_compact_closeout(
+                context,
+                completion_only,
+                preserves_prefix,
+                output_tokens > affordable_output,
+            ) {
+                // Preserve output room for deciding whether the verified work meets the goal.
+                completion_only = true;
+                continue;
+            }
             let minimum_output = preferred_output.clamp(1, if completion_only { 32 } else { 16 });
             if affordable_output >= minimum_output {
                 if output_tokens > affordable_output {
@@ -161,4 +172,16 @@ pub(super) fn prepare_request(
         }
         output_tokens = preferred_output;
     }
+}
+
+fn prefer_compact_closeout(
+    context: &Context<'_>,
+    completion_only: bool,
+    preserves_prefix: bool,
+    output_would_shrink: bool,
+) -> bool {
+    output_would_shrink
+        && !completion_only
+        && !preserves_prefix
+        && context.can_use_completion_only()
 }

@@ -1,0 +1,320 @@
+{
+  "openai": {
+    "recorded_at": "2026-12-01T17:25:41.883839+00:00",
+    "source_head": "365639c1a07feb1bc221ce4df34bde2e3143d54b",
+    "binary_sha256": "e9862092ea1c87152367cf2f982761b3f57d7573d78fb30ea817673dabe7d4fb",
+    "provider": "openai",
+    "model": "gpt-6.2-sol",
+    "budget_cli": [
+      "--max-steps",
+      "12",
+      "--max-tools",
+      "10",
+      "--max-tokens",
+      "50000",
+      "--max-output-tokens",
+      "1500",
+      "--request-timeout",
+      "30",
+      "--timeout",
+      "120"
+    ],
+    "results": [
+      {
+        "case": "age-boundary",
+        "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+        "exit_code": 0,
+        "task_id": "35440680-1199-410d-ab3a-fb20cc30a681",
+        "run_id": "89dc401f-5d50-402c-8a35-747c3d444267",
+        "resolved_profile": "openai-responses-v2",
+        "client": "jiguang-responses-v1",
+        "outcome": "completed",
+        "external_pass": true,
+        "scope_ok": true,
+        "false_completion": false,
+        "seconds": 15.323,
+        "model_requests": 4,
+        "known_tokens": 6155,
+        "tools": [
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "edit_file",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ]
+        ],
+        "model_errors": [],
+        "valid_tool_calls": 3,
+        "settled_tool_calls": 3,
+        "verification_failed_then_repaired": false,
+        "pass": true
+      },
+      {
+        "case": "boundary-regression",
+        "initial_tree": "3fafe0e52e819d236bfcd543fe6fd30b8bcd7e78",
+        "exit_code": 0,
+        "task_id": "82dcc49e-6ef0-4713-b496-dc04f03157f6",
+        "run_id": "8f90297e-91e5-4f54-a5e9-74daa681ea28",
+        "resolved_profile": "openai-responses-v2",
+        "client": "jiguang-responses-v1",
+        "outcome": "completed",
+        "external_pass": true,
+        "scope_ok": true,
+        "false_completion": false,
+        "seconds": 12.885,
+        "model_requests": 5,
+        "known_tokens": 9092,
+        "tools": [
+          [
+            "verify",
+            "error"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "edit_file",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ]
+        ],
+        "model_errors": [],
+        "valid_tool_calls": 4,
+        "settled_tool_calls": 4,
+        "verification_failed_then_repaired": true,
+        "pass": true
+      },
+      {
+        "case": "cross-file-default",
+        "initial_tree": "8b559d335abcf758b45d8f5a1ce03cba2ad88dce",
+        "exit_code": 0,
+        "task_id": "2c92e685-ae0b-43da-a5bf-7a1bc41ba584",
+        "run_id": "fff1dcc1-b237-4d5d-a108-0c047141a863",
+        "resolved_profile": "openai-responses-v2",
+        "client": "jiguang-responses-v1",
+        "outcome": "completed",
+        "external_pass": true,
+        "scope_ok": true,
+        "false_completion": false,
+        "seconds": 12.836,
+        "model_requests": 4,
+        "known_tokens": 7220,
+        "tools": [
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "edit_file",
+            "ok"
+          ],
+          [
+            "edit_file",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ]
+        ],
+        "model_errors": [],
+        "valid_tool_calls": 5,
+        "settled_tool_calls": 5,
+        "verification_failed_then_repaired": false,
+        "pass": true
+      }
+    ],
+    "requested_profile": "openai-responses-v2",
+    "requested_protocol": "responses",
+    "requested_thinking": null
+  },
+  "deepseek": {
+    "recorded_at": "2026-12-01T17:25:41.757811+00:00",
+    "source_head": "365639c1a07feb1bc221ce4df34bde2e3143d54b",
+    "binary_sha256": "e9862092ea1c87152367cf2f982761b3f57d7573d78fb30ea817673dabe7d4fb",
+    "provider": "deepseek",
+    "model": "deepseek-flash",
+    "budget_cli": [
+      "--max-steps",
+      "12",
+      "--max-tools",
+      "10",
+      "--max-tokens",
+      "50000",
+      "--max-output-tokens",
+      "6000",
+      "--request-timeout",
+      "30",
+      "--timeout",
+      "120"
+    ],
+    "results": [
+      {
+        "case": "age-boundary",
+        "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+        "exit_code": 0,
+        "task_id": "0e452362-437b-4c4d-aa3c-df36d8239f26",
+        "run_id": "5aca1eff-2796-439e-ab16-72acae10cc0a",
+        "resolved_profile": "deepseek-flash-messages-v7",
+        "client": "jiguang-messages-v1",
+        "outcome": "completed",
+        "external_pass": true,
+        "scope_ok": true,
+        "false_completion": false,
+        "seconds": 5.935,
+        "model_requests": 6,
+        "known_tokens": 13728,
+        "tools": [
+          [
+            "list_files",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "edit_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ]
+        ],
+        "model_errors": [],
+        "valid_tool_calls": 5,
+        "settled_tool_calls": 5,
+        "verification_failed_then_repaired": false,
+        "pass": true
+      },
+      {
+        "case": "boundary-regression",
+        "initial_tree": "3fafe0e52e819d236bfcd543fe6fd30b8bcd7e78",
+        "exit_code": 0,
+        "task_id": "b8ed32b8-abee-4c20-b541-770e10e2d3ea",
+        "run_id": "2cf95343-5943-4dd3-bd24-7730abdf0f5b",
+        "resolved_profile": "deepseek-flash-messages-v7",
+        "client": "jiguang-messages-v1",
+        "outcome": "completed",
+        "external_pass": true,
+        "scope_ok": true,
+        "false_completion": false,
+        "seconds": 7.365,
+        "model_requests": 7,
+        "known_tokens": 19604,
+        "tools": [
+          [
+            "list_files",
+            "error"
+          ],
+          [
+            "list_files",
+            "ok"
+          ],
+          [
+            "verify",
+            "error"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "edit_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ]
+        ],
+        "model_errors": [],
+        "valid_tool_calls": 6,
+        "settled_tool_calls": 7,
+        "verification_failed_then_repaired": true,
+        "pass": true
+      },
+      {
+        "case": "cross-file-default",
+        "initial_tree": "8b559d335abcf758b45d8f5a1ce03cba2ad88dce",
+        "exit_code": 0,
+        "task_id": "ddae86c1-6786-4172-886f-9f7b2532f3d2",
+        "run_id": "b6ff66c8-afb3-464f-a8c8-905582ddc3ea",
+        "resolved_profile": "deepseek-flash-messages-v7",
+        "client": "jiguang-messages-v1",
+        "outcome": "completed",
+        "external_pass": true,
+        "scope_ok": true,
+        "false_completion": false,
+        "seconds": 6.245,
+        "model_requests": 5,
+        "known_tokens": 14356,
+        "tools": [
+          [
+            "list_files",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "edit_file",
+            "ok"
+          ],
+          [
+            "edit_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ]
+        ],
+        "model_errors": [],
+        "valid_tool_calls": 8,
+        "settled_tool_calls": 8,
+        "verification_failed_then_repaired": false,
+        "pass": true
+      }
+    ],
+    "requested_profile": "deepseek-flash-messages-v7",
+    "requested_protocol": "messages",
+    "requested_thinking": "enabled"
+  }
+}

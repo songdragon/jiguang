@@ -220,6 +220,8 @@ def main():
                         f'{project.crate} = {{ path = {json.dumps(str(workspace))}{dep_options} }}\n')
     (tests / "public.rs").write_text(project.public)
     (tests / "holdout.rs").write_text(project.holdout)
+    if encoding:
+        (tests / "no_allocation.rs").write_text(percent_encoding_case.NO_ALLOCATION)
     subprocess.run(["cargo", "generate-lockfile", "--offline", "--manifest-path", str(manifest)],
                    cwd=verifier, env=env, check=True, timeout=20)
     test_cmd = ["cargo", "test", "--offline", "--locked", "--manifest-path", str(manifest)]

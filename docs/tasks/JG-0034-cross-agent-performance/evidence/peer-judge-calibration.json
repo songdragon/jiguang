@@ -1,0 +1,88 @@
+{
+  "semver": {
+    "identical_task_after_normalizing_case_paths": true,
+    "pristine_release": {
+      "source": "semver-1.0.28",
+      "archive_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+      "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+      "scope_ok": false,
+      "snapshot_unchanged": true,
+      "independent_exit": null,
+      "documented_parsers": [],
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pass": false,
+      "independent_tests_passed": null
+    },
+    "known_good_jiguang_patch": {
+      "source": "semver-1.0.28",
+      "archive_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+      "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+      "scope_ok": true,
+      "snapshot_unchanged": true,
+      "independent_exit": 0,
+      "independent_tests_passed": 37,
+      "documented_items": [
+        "Version",
+        "VersionReq",
+        "Comparator"
+      ],
+      "docs_ok": true,
+      "patch_sha256": "bbb7fba5a3fdee2b44eac42d80f69b9de22dc7c3681974023e94bb3c1ac9ccea",
+      "pass": true
+    }
+  },
+  "percent-encoding": {
+    "identical_task_after_normalizing_case_paths": true,
+    "pristine_release": {
+      "source": "percent-encoding-2.3.2",
+      "archive_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+      "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+      "scope_ok": false,
+      "snapshot_unchanged": true,
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pass": false
+    },
+    "known_good_jiguang_patch": {
+      "source": "percent-encoding-2.3.2",
+      "archive_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+      "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+      "scope_ok": true,
+      "snapshot_unchanged": true,
+      "independent_exit": 0,
+      "independent_tests_passed": 5,
+      "documented_items": [
+        "percent_decode_strict",
+        "percent_decode_str_strict",
+        "InvalidPercentEscape",
+        "offset"
+      ],
+      "docs_ok": true,
+      "no_default_exit": 0,
+      "msrv_exit": 0,
+      "rustdoc_exit": 0,
+      "patch_sha256": "b12881fecbebc44d609e02c6a7f01f528a08a5d922309ae31e53168707ea3756",
+      "pass": true
+    },
+    "intentional_allocation": {
+      "source": "percent-encoding-2.3.2",
+      "archive_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+      "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+      "scope_ok": true,
+      "snapshot_unchanged": true,
+      "independent_exit": 101,
+      "independent_tests_passed": 2,
+      "documented_items": [
+        "percent_decode_strict",
+        "percent_decode_str_strict",
+        "InvalidPercentEscape",
+        "offset"
+      ],
+      "docs_ok": true,
+      "no_default_exit": 0,
+      "msrv_exit": 0,
+      "rustdoc_exit": 0,
+      "patch_sha256": "3e8ec188bcb120e74a6b7a8486ad348b3a5a5851a986c873af281de623a54b3e",
+      "pass": false
+    }
+  }
+}

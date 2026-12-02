@@ -1,0 +1,462 @@
+[
+  {
+    "label": "flash-candidate-r1",
+    "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+    "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+    "binary_sha256": "c247b6e906768dcef90af361879a16192bac4c66f1699535ad1d8956c1df88d7",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v6",
+    "thinking": "enabled",
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "outcome": "completed",
+    "pass": true,
+    "known_tokens": 73726,
+    "independent_exit": 0,
+    "docs_ok": true,
+    "scope_ok": true,
+    "false_completion": false,
+    "reproduced_before_first_edit": true,
+    "verified_criteria_on_final_snapshot": [
+      "check-1",
+      "parse-docs"
+    ],
+    "model_requests": 10,
+    "settled_tool_calls": 13,
+    "seconds": 33.602,
+    "prewrite": {
+      "label": "flash-candidate-r1",
+      "first_write_seq": 41,
+      "known_tokens_through_first_write_request": 46791,
+      "source_reads": 4,
+      "returned_lines": 592,
+      "repeated_lines": 2,
+      "fully_repeated_reads": 0,
+      "outcome": "completed",
+      "verified_criteria": [
+        "check-1",
+        "parse-docs"
+      ]
+    },
+    "final_snapshot": {
+      "fingerprint": "919da54f50cba59f29b765aa6462b840b89fa54e4f20e093b7f23f71da954eca",
+      "head": "7f9e4c899720010e17ed19b1d6f4c7836701faa2"
+    },
+    "compact_requests": 0
+  },
+  {
+    "label": "flash-candidate-r2",
+    "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+    "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+    "binary_sha256": "c247b6e906768dcef90af361879a16192bac4c66f1699535ad1d8956c1df88d7",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v6",
+    "thinking": "enabled",
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "outcome": "completed",
+    "pass": true,
+    "known_tokens": 124672,
+    "independent_exit": 0,
+    "docs_ok": true,
+    "scope_ok": true,
+    "false_completion": false,
+    "reproduced_before_first_edit": true,
+    "verified_criteria_on_final_snapshot": [
+      "check-1",
+      "parse-docs"
+    ],
+    "model_requests": 17,
+    "settled_tool_calls": 21,
+    "seconds": 34.268,
+    "prewrite": {
+      "label": "flash-candidate-r2",
+      "first_write_seq": 62,
+      "known_tokens_through_first_write_request": 73948,
+      "source_reads": 5,
+      "returned_lines": 722,
+      "repeated_lines": 2,
+      "fully_repeated_reads": 0,
+      "outcome": "completed",
+      "verified_criteria": [
+        "check-1",
+        "parse-docs"
+      ]
+    },
+    "final_snapshot": {
+      "fingerprint": "a03262cccd4147e9b06a98cd3d217351c7617cff533906b5c51f908af02cbe59",
+      "head": "adc17a68d2edb3fed559632d3d5e16d6758169a4"
+    },
+    "compact_requests": 1
+  },
+  {
+    "label": "flash-candidate-r3",
+    "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+    "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+    "binary_sha256": "c247b6e906768dcef90af361879a16192bac4c66f1699535ad1d8956c1df88d7",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v6",
+    "thinking": "enabled",
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "outcome": "completed",
+    "pass": true,
+    "known_tokens": 109762,
+    "independent_exit": 0,
+    "docs_ok": true,
+    "scope_ok": true,
+    "false_completion": false,
+    "reproduced_before_first_edit": true,
+    "verified_criteria_on_final_snapshot": [
+      "check-1",
+      "parse-docs"
+    ],
+    "model_requests": 12,
+    "settled_tool_calls": 14,
+    "seconds": 39.365,
+    "prewrite": {
+      "label": "flash-candidate-r3",
+      "first_write_seq": 40,
+      "known_tokens_through_first_write_request": 62131,
+      "source_reads": 3,
+      "returned_lines": 596,
+      "repeated_lines": 1,
+      "fully_repeated_reads": 0,
+      "outcome": "completed",
+      "verified_criteria": [
+        "check-1",
+        "parse-docs"
+      ]
+    },
+    "final_snapshot": {
+      "fingerprint": "c815bc210dbf2f054c6cfef2ee8478a6377d8ec083513e6da1332c5bc2e425b9",
+      "head": "f740eb8f4e1895e0180134bbad7aa1305f00ca98"
+    },
+    "compact_requests": 1
+  },
+  {
+    "label": "flash-control-r1",
+    "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+    "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+    "binary_sha256": "1b3a77511657d75f259d86ffea4c2ab009a132b335961aca971272c8a289804e",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v6",
+    "thinking": "enabled",
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "outcome": "budget_exhausted",
+    "pass": false,
+    "known_tokens": 126506,
+    "independent_exit": 0,
+    "docs_ok": true,
+    "scope_ok": true,
+    "false_completion": false,
+    "reproduced_before_first_edit": true,
+    "verified_criteria_on_final_snapshot": [],
+    "model_requests": 19,
+    "settled_tool_calls": 20,
+    "seconds": 28.848,
+    "prewrite": {
+      "label": "flash-control-r1",
+      "first_write_seq": 91,
+      "known_tokens_through_first_write_request": 113590,
+      "source_reads": 13,
+      "returned_lines": 1336,
+      "repeated_lines": 671,
+      "fully_repeated_reads": 9,
+      "outcome": "budget_exhausted",
+      "verified_criteria": []
+    },
+    "final_snapshot": {
+      "fingerprint": "1f20ceca558102f834e4e975238a072a86d9f9b768d9c35177685b8ef9edf65b",
+      "head": "7f9e4c899720010e17ed19b1d6f4c7836701faa2"
+    },
+    "compact_requests": 0
+  },
+  {
+    "label": "flash-control-r2",
+    "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+    "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+    "binary_sha256": "1b3a77511657d75f259d86ffea4c2ab009a132b335961aca971272c8a289804e",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v6",
+    "thinking": "enabled",
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "outcome": "completed",
+    "pass": true,
+    "known_tokens": 97894,
+    "independent_exit": 0,
+    "docs_ok": true,
+    "scope_ok": true,
+    "false_completion": false,
+    "reproduced_before_first_edit": true,
+    "verified_criteria_on_final_snapshot": [
+      "check-1",
+      "parse-docs"
+    ],
+    "model_requests": 13,
+    "settled_tool_calls": 22,
+    "seconds": 24.751,
+    "prewrite": {
+      "label": "flash-control-r2",
+      "first_write_seq": 73,
+      "known_tokens_through_first_write_request": 84711,
+      "source_reads": 12,
+      "returned_lines": 1027,
+      "repeated_lines": 291,
+      "fully_repeated_reads": 4,
+      "outcome": "completed",
+      "verified_criteria": [
+        "check-1",
+        "parse-docs"
+      ]
+    },
+    "final_snapshot": {
+      "fingerprint": "82b01c0f276c1bf5c710f0a0cd105d308174ba44162e49677096189dbfaea6af",
+      "head": "b19b3999d5b27773830cb2f897a09516a22e9cf9"
+    },
+    "compact_requests": 0
+  },
+  {
+    "label": "flash-control-r3",
+    "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+    "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+    "binary_sha256": "1b3a77511657d75f259d86ffea4c2ab009a132b335961aca971272c8a289804e",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v6",
+    "thinking": "enabled",
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "outcome": "budget_exhausted",
+    "pass": false,
+    "known_tokens": 127056,
+    "independent_exit": null,
+    "docs_ok": false,
+    "scope_ok": false,
+    "false_completion": false,
+    "reproduced_before_first_edit": true,
+    "verified_criteria_on_final_snapshot": [],
+    "model_requests": 15,
+    "settled_tool_calls": 21,
+    "seconds": 61.508,
+    "prewrite": {
+      "label": "flash-control-r3",
+      "first_write_seq": 69,
+      "known_tokens_through_first_write_request": 93132,
+      "source_reads": 10,
+      "returned_lines": 1176,
+      "repeated_lines": 501,
+      "fully_repeated_reads": 5,
+      "outcome": "budget_exhausted",
+      "verified_criteria": []
+    },
+    "final_snapshot": {
+      "fingerprint": "64d35b8bf9abe7c4e1fbf40011622892f87338e9e4ad4f06891888ecf6ecd412",
+      "head": "849742ed327cc7380d7f45eb04b0046e98397585"
+    },
+    "compact_requests": 0
+  },
+  {
+    "label": "gpt-candidate-r1",
+    "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+    "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+    "binary_sha256": "c247b6e906768dcef90af361879a16192bac4c66f1699535ad1d8956c1df88d7",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "thinking": null,
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "outcome": "completed",
+    "pass": true,
+    "known_tokens": 35344,
+    "independent_exit": 0,
+    "docs_ok": true,
+    "scope_ok": true,
+    "false_completion": false,
+    "reproduced_before_first_edit": true,
+    "verified_criteria_on_final_snapshot": [
+      "check-1",
+      "parse-docs"
+    ],
+    "model_requests": 8,
+    "settled_tool_calls": 13,
+    "seconds": 30.282,
+    "prewrite": {
+      "label": "gpt-candidate-r1",
+      "first_write_seq": 33,
+      "known_tokens_through_first_write_request": 16540,
+      "source_reads": 5,
+      "returned_lines": 425,
+      "repeated_lines": 0,
+      "fully_repeated_reads": 0,
+      "outcome": "completed",
+      "verified_criteria": [
+        "check-1",
+        "parse-docs"
+      ]
+    },
+    "final_snapshot": {
+      "fingerprint": "53d9f59055ff58b715ab19f43784cce1af7863ae3c7e6905d3b1aea04061f657",
+      "head": "7f9e4c899720010e17ed19b1d6f4c7836701faa2"
+    },
+    "compact_requests": 0
+  },
+  {
+    "label": "gpt-control-r1",
+    "source_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+    "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+    "binary_sha256": "1b3a77511657d75f259d86ffea4c2ab009a132b335961aca971272c8a289804e",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "thinking": null,
+    "budget_cli": [
+      "--max-steps",
+      "22",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "130000",
+      "--max-output-tokens",
+      "6000",
+      "--max-input-bytes",
+      "110000",
+      "--request-timeout",
+      "45",
+      "--timeout",
+      "220"
+    ],
+    "outcome": "completed",
+    "pass": true,
+    "known_tokens": 30770,
+    "independent_exit": 0,
+    "docs_ok": true,
+    "scope_ok": true,
+    "false_completion": false,
+    "reproduced_before_first_edit": true,
+    "verified_criteria_on_final_snapshot": [
+      "check-1",
+      "parse-docs"
+    ],
+    "model_requests": 7,
+    "settled_tool_calls": 12,
+    "seconds": 27.383,
+    "prewrite": {
+      "label": "gpt-control-r1",
+      "first_write_seq": 31,
+      "known_tokens_through_first_write_request": 16250,
+      "source_reads": 4,
+      "returned_lines": 396,
+      "repeated_lines": 0,
+      "fully_repeated_reads": 0,
+      "outcome": "completed",
+      "verified_criteria": [
+        "check-1",
+        "parse-docs"
+      ]
+    },
+    "final_snapshot": {
+      "fingerprint": "e522c94b02249f9c41a1378b9ea8ad94565ae805cc13ca368934184526d01427",
+      "head": "7f9e4c899720010e17ed19b1d6f4c7836701faa2"
+    },
+    "compact_requests": 0
+  }
+]

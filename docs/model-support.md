@@ -18,6 +18,7 @@
 | DeepSeek Messages | `deepseek-v4-pro`，显式启用思考 | 官方定向 Profile 通过 3/3。带签名的同配置恢复、切换到 Responses 恢复均通过。 [思考模式验收](tasks/JG-0010-messages-adapter/README.md#思考模式复验) |
 | DeepSeek Messages | `deepseek-flash`，显式选择 `deepseek-flash-messages-v5` | `semver 1.0.28` 和 `percent-encoding 2.3.2` 各有两次单 Run 通过的记录。独立验收核对行为、文档和最终快照。 [semver 验收](tasks/JG-0013-context-token-budget/README.md#紧凑收尾) · [percent-encoding 验收](tasks/JG-0014-cross-project-live-evaluation/README.md#验证与结果) |
 | DeepSeek Messages | `deepseek-flash`，显式启用思考并选择 `deepseek-flash-messages-v5` | `semver 1.0.28` 单 Run 2/2。三项固定任务和写后恢复通过，私有签名回放按摘要校验。 [Flash 思考模式验收](tasks/JG-0019-focused-source-budget/README.md#验证与结果) |
+| DeepSeek Messages | `deepseek-flash`，显式启用思考并选择 `deepseek-flash-messages-v7` | 新一组 `semver 1.0.28` 同题对照，V5 通过 1/3，V7 通过 3/3。V7 的真实写后恢复通过。 [源码保留验收](tasks/JG-0037-source-retention/README.md) |
 | Anthropic Messages | `claude-sonnet-5`，显式选择 `--thinking adaptive` | 接入自适应思考和签名回放，官方端点待实测。 [Messages 验收](tasks/JG-0010-messages-adapter/README.md) |
 | Anthropic Messages | `claude-sonnet-5-5`，默认自适应思考 | 续跑保留签名前缀，官方端点待实测。 [前缀兼容任务](tasks/JG-0015-anthropic-prefix-replay/README.md) |
 

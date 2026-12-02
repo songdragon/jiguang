@@ -35,6 +35,7 @@ target/debug/jiguang resume --input "空配置应使用默认值"
 - 实验配置 `--profile openai-responses-v2` 沿用 V1 工具，将 `resume --input` 放在历史工具观察之后。 [续跑提示验收](docs/tasks/JG-0027-resume-steering/README.md)
 - Messages 的实验 Profile 可显式选择 `deepseek-v4-pro-v2` 或 `deepseek-flash-messages-v2`。它们缩短有产物可回读的旧工具结果，并保留最近的验收事实。 [同题模型实跑](docs/tasks/JG-0013-context-token-budget/README.md)
 - DeepSeek Flash 和 V4 Pro 的 Messages 连接可加 `--thinking enabled`。恢复默认沿用该模式。带思考的工具回合存入任务的私有回放目录，普通事件保存引用。Flash 可配合 `--profile deepseek-flash-messages-v5`。[真实任务与恢复](docs/tasks/JG-0019-focused-source-budget/README.md)
+- 思考模式下的 Flash 可显式选择 `--profile deepseek-flash-messages-v7`，在压缩较早的只读回合时保留更多已读源码。已通过公开 Rust 任务对照和一次真实写后恢复。 [V7 验收](docs/tasks/JG-0037-source-retention/README.md)
 - Anthropic Messages 的 Claude Sonnet 5 可加 `--thinking adaptive`。签名回放通过本地夹具验证，官方端点验收见 [Messages 任务](docs/tasks/JG-0010-messages-adapter/README.md)。
 - Claude Sonnet 5.5 默认使用自适应思考。相同配置继续带签名的工具回合时沿用私有请求前缀。 [前缀兼容任务](docs/tasks/JG-0015-anthropic-prefix-replay/README.md)
 - `--verify` 可重复使用，按顺序生成 `check-1`、`check-2` 等验收项。每条命令使用 JSON argv 直接执行。吉光核对退出状态及验证前后的工作区指纹，通过后记录日志引用。

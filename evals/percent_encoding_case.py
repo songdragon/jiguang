@@ -113,3 +113,61 @@ def documented_items(rustdoc_root):
                     documented.append("offset")
                     break
     return documented
+
+
+NO_ALLOCATION = r"""
+use percent_encoding::{percent_decode_str_strict, percent_decode_strict};
+use std::alloc::{GlobalAlloc, Layout, System};
+use std::cell::Cell;
+use std::hint::black_box;
+
+struct CountingAllocator;
+
+thread_local! {
+    static ALLOCATIONS: Cell<Option<usize>> = const { Cell::new(None) };
+}
+
+fn record_allocation() {
+    let _ = ALLOCATIONS.try_with(|counter| {
+        if let Some(count) = counter.get() {
+            counter.set(Some(count + 1));
+        }
+    });
+}
+
+// Count requests on the test thread and delegate memory management to System.
+unsafe impl GlobalAlloc for CountingAllocator {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        record_allocation();
+        unsafe { System.alloc(layout) }
+    }
+
+    unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
+        record_allocation();
+        unsafe { System.alloc_zeroed(layout) }
+    }
+
+    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+        record_allocation();
+        unsafe { System.realloc(ptr, layout, new_size) }
+    }
+
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        unsafe { System.dealloc(ptr, layout) }
+    }
+}
+
+#[global_allocator]
+static ALLOCATOR: CountingAllocator = CountingAllocator;
+
+#[test]
+fn strict_validation_and_iteration_do_not_allocate() {
+    ALLOCATIONS.with(|counter| counter.set(Some(0)));
+    assert!(percent_decode_strict(black_box(b"x%00%FF+")).unwrap().eq(b"x\0\xFF+".iter().copied()));
+    assert!(percent_decode_str_strict(black_box("é%20")).unwrap().eq("é ".bytes()));
+    assert!(percent_decode_strict(black_box(b"x%GG")).is_err());
+    assert!(percent_decode_str_strict(black_box("é%")).is_err());
+    let calls = ALLOCATIONS.with(|counter| counter.replace(None).unwrap());
+    assert_eq!(calls, 0, "strict decoding allocated");
+}
+"""

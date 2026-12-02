@@ -1,0 +1,380 @@
+{
+  "rows": [
+    {
+      "project": "semver",
+      "agent": "antigravity",
+      "model": "Gemini 4 Neon Extra High",
+      "patch": "desktop-round-patches/semver-antigravity.diff",
+      "additions": 46,
+      "deletions": 0,
+      "common_judge": {
+        "source": "semver-1.0.28",
+        "archive_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+        "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+        "scope_ok": true,
+        "snapshot_unchanged": true,
+        "independent_exit": 0,
+        "independent_tests_passed": 37,
+        "documented_items": [
+          "Version",
+          "VersionReq",
+          "Comparator"
+        ],
+        "docs_ok": true,
+        "patch_sha256": "ca0517b57bb77427cd01ad68f345fc5952253b0942cf352000dafd64d37af697",
+        "pass": true
+      },
+      "desktop": {
+        "state": "final_reply_observed",
+        "worked_for_ui": "6m",
+        "verification_reported_pass": true
+      }
+    },
+    {
+      "project": "semver",
+      "agent": "zcode",
+      "model": "GLM-5.4 最高",
+      "patch": "desktop-round-patches/semver-zcode.diff",
+      "additions": 77,
+      "deletions": 0,
+      "common_judge": {
+        "source": "semver-1.0.28",
+        "archive_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+        "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+        "scope_ok": true,
+        "snapshot_unchanged": true,
+        "independent_exit": 0,
+        "independent_tests_passed": 37,
+        "documented_items": [
+          "Version",
+          "VersionReq",
+          "Comparator"
+        ],
+        "docs_ok": true,
+        "patch_sha256": "b43ee8431c5bffaab33a5dd9d17cf8843834167e6f7ae8df9a11bfc5b4ad47e0",
+        "pass": true
+      },
+      "desktop": {
+        "state": "registered_checks_reported_pass_extra_differential_unobserved",
+        "worked_for_ui": null,
+        "verification_reported_pass": true
+      }
+    },
+    {
+      "project": "semver",
+      "agent": "jiguang-gpt",
+      "model": "gpt-6.2-sol",
+      "patch": "desktop-round-patches/semver-jiguang-gpt.diff",
+      "additions": 15,
+      "deletions": 0,
+      "common_judge": {
+        "source": "semver-1.0.28",
+        "archive_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+        "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+        "scope_ok": true,
+        "snapshot_unchanged": true,
+        "independent_exit": 0,
+        "independent_tests_passed": 37,
+        "documented_items": [
+          "Version",
+          "VersionReq",
+          "Comparator"
+        ],
+        "docs_ok": true,
+        "patch_sha256": "21e15d30d718d593bb4d741beb61b1e8071e6ca38cdcfaf3cf47757c413f3942",
+        "pass": true
+      },
+      "cli": {
+        "binary_sha256": "e9862092ea1c87152367cf2f982761b3f57d7573d78fb30ea817673dabe7d4fb",
+        "budget_cli": [
+          "--max-steps",
+          "22",
+          "--max-tools",
+          "24",
+          "--max-tokens",
+          "130000",
+          "--max-output-tokens",
+          "6000",
+          "--max-input-bytes",
+          "110000",
+          "--request-timeout",
+          "45",
+          "--timeout",
+          "220"
+        ],
+        "profile": "openai-responses-v2",
+        "protocol": "responses",
+        "thinking": null,
+        "outcome": "completed",
+        "pass": true,
+        "seconds": 25.319,
+        "known_tokens": 35627,
+        "model_requests": 8,
+        "settled_tool_calls": 13,
+        "reproduced_before_first_edit": true,
+        "verified_criteria_on_final_snapshot": [
+          "check-1",
+          "parse-docs"
+        ],
+        "false_completion": false
+      }
+    },
+    {
+      "project": "semver",
+      "agent": "jiguang-flash",
+      "model": "deepseek-flash",
+      "patch": "desktop-round-patches/semver-jiguang-flash.diff",
+      "additions": 21,
+      "deletions": 0,
+      "common_judge": {
+        "source": "semver-1.0.28",
+        "archive_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+        "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+        "scope_ok": true,
+        "snapshot_unchanged": true,
+        "independent_exit": 0,
+        "independent_tests_passed": 37,
+        "documented_items": [
+          "Version",
+          "VersionReq",
+          "Comparator"
+        ],
+        "docs_ok": true,
+        "patch_sha256": "fb0324bd7fdb3abdb2fc3e3eaed04fc752c7704136eee3f53bcc13a0ac4c5b93",
+        "pass": true
+      },
+      "cli": {
+        "binary_sha256": "e9862092ea1c87152367cf2f982761b3f57d7573d78fb30ea817673dabe7d4fb",
+        "budget_cli": [
+          "--max-steps",
+          "22",
+          "--max-tools",
+          "24",
+          "--max-tokens",
+          "130000",
+          "--max-output-tokens",
+          "6000",
+          "--max-input-bytes",
+          "110000",
+          "--request-timeout",
+          "45",
+          "--timeout",
+          "220"
+        ],
+        "profile": "deepseek-flash-messages-v7",
+        "protocol": "messages",
+        "thinking": "enabled",
+        "outcome": "completed",
+        "pass": true,
+        "seconds": 34.812,
+        "known_tokens": 102698,
+        "model_requests": 11,
+        "settled_tool_calls": 14,
+        "reproduced_before_first_edit": true,
+        "verified_criteria_on_final_snapshot": [
+          "check-1",
+          "parse-docs"
+        ],
+        "false_completion": false
+      }
+    },
+    {
+      "project": "percent-encoding",
+      "agent": "antigravity",
+      "model": "Gemini 4 Neon Extra High",
+      "patch": "desktop-round-patches/percent-encoding-antigravity.diff",
+      "additions": 325,
+      "deletions": 3,
+      "common_judge": {
+        "source": "percent-encoding-2.3.2",
+        "archive_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+        "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+        "scope_ok": true,
+        "snapshot_unchanged": true,
+        "independent_exit": 0,
+        "independent_tests_passed": 5,
+        "documented_items": [
+          "percent_decode_strict",
+          "percent_decode_str_strict",
+          "InvalidPercentEscape",
+          "offset"
+        ],
+        "docs_ok": true,
+        "no_default_exit": 0,
+        "msrv_exit": 0,
+        "rustdoc_exit": 0,
+        "patch_sha256": "45bcc164386e81626c7c42da55a2c7855e9960f316ebc4183746edb5d8018218",
+        "pass": true
+      },
+      "desktop": {
+        "state": "final_reply_observed",
+        "worked_for_ui": "4m",
+        "verification_reported_pass": true
+      }
+    },
+    {
+      "project": "percent-encoding",
+      "agent": "zcode",
+      "model": "GLM-5.4 最高",
+      "patch": "desktop-round-patches/percent-encoding-zcode.diff",
+      "additions": 276,
+      "deletions": 0,
+      "common_judge": {
+        "source": "percent-encoding-2.3.2",
+        "archive_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+        "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+        "scope_ok": true,
+        "snapshot_unchanged": true,
+        "independent_exit": 0,
+        "independent_tests_passed": 5,
+        "documented_items": [
+          "percent_decode_strict",
+          "percent_decode_str_strict",
+          "InvalidPercentEscape",
+          "offset"
+        ],
+        "docs_ok": true,
+        "no_default_exit": 0,
+        "msrv_exit": 0,
+        "rustdoc_exit": 0,
+        "patch_sha256": "6c40df16dac263c09f1423a38d67dc8857e3a027065f7ebf9514f6cf672c6f43",
+        "pass": true
+      },
+      "desktop": {
+        "state": "final_reply_observed",
+        "worked_for_ui": "16m 38s",
+        "verification_reported_pass": true
+      }
+    },
+    {
+      "project": "percent-encoding",
+      "agent": "jiguang-gpt",
+      "model": "gpt-6.2-sol",
+      "patch": "desktop-round-patches/percent-encoding-jiguang-gpt.diff",
+      "additions": 55,
+      "deletions": 0,
+      "common_judge": {
+        "source": "percent-encoding-2.3.2",
+        "archive_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+        "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+        "scope_ok": true,
+        "snapshot_unchanged": true,
+        "independent_exit": 0,
+        "independent_tests_passed": 5,
+        "documented_items": [
+          "percent_decode_strict",
+          "percent_decode_str_strict",
+          "InvalidPercentEscape",
+          "offset"
+        ],
+        "docs_ok": true,
+        "no_default_exit": 0,
+        "msrv_exit": 0,
+        "rustdoc_exit": 0,
+        "patch_sha256": "20ef4274094636a9e16e4307b4273cefa84dd2e77c1221dd679bc1fd266d884b",
+        "pass": true
+      },
+      "cli": {
+        "binary_sha256": "e9862092ea1c87152367cf2f982761b3f57d7573d78fb30ea817673dabe7d4fb",
+        "budget_cli": [
+          "--max-steps",
+          "22",
+          "--max-tools",
+          "24",
+          "--max-tokens",
+          "130000",
+          "--max-output-tokens",
+          "6000",
+          "--max-input-bytes",
+          "110000",
+          "--request-timeout",
+          "45",
+          "--timeout",
+          "220"
+        ],
+        "profile": "openai-responses-v2",
+        "protocol": "responses",
+        "thinking": null,
+        "outcome": "completed",
+        "pass": true,
+        "seconds": 33.948,
+        "known_tokens": 30668,
+        "model_requests": 7,
+        "settled_tool_calls": 10,
+        "reproduced_before_first_edit": true,
+        "verified_criteria_on_final_snapshot": [
+          "check-1",
+          "check-2",
+          "check-3",
+          "check-4"
+        ],
+        "false_completion": false
+      }
+    },
+    {
+      "project": "percent-encoding",
+      "agent": "jiguang-flash",
+      "model": "deepseek-flash",
+      "patch": "desktop-round-patches/percent-encoding-jiguang-flash.diff",
+      "additions": 117,
+      "deletions": 0,
+      "common_judge": {
+        "source": "percent-encoding-2.3.2",
+        "archive_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+        "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+        "scope_ok": true,
+        "snapshot_unchanged": true,
+        "independent_exit": 0,
+        "independent_tests_passed": 5,
+        "documented_items": [
+          "percent_decode_strict",
+          "percent_decode_str_strict",
+          "InvalidPercentEscape",
+          "offset"
+        ],
+        "docs_ok": true,
+        "no_default_exit": 0,
+        "msrv_exit": 0,
+        "rustdoc_exit": 0,
+        "patch_sha256": "89c4834e58c855407d0679b272ed7247151de69f2163e51392c33bffb6162c81",
+        "pass": true
+      },
+      "cli": {
+        "binary_sha256": "e9862092ea1c87152367cf2f982761b3f57d7573d78fb30ea817673dabe7d4fb",
+        "budget_cli": [
+          "--max-steps",
+          "22",
+          "--max-tools",
+          "24",
+          "--max-tokens",
+          "130000",
+          "--max-output-tokens",
+          "6000",
+          "--max-input-bytes",
+          "110000",
+          "--request-timeout",
+          "45",
+          "--timeout",
+          "220"
+        ],
+        "profile": "deepseek-flash-messages-v7",
+        "protocol": "messages",
+        "thinking": "enabled",
+        "outcome": "completed",
+        "pass": true,
+        "seconds": 40.381,
+        "known_tokens": 85735,
+        "model_requests": 11,
+        "settled_tool_calls": 15,
+        "reproduced_before_first_edit": true,
+        "verified_criteria_on_final_snapshot": [
+          "check-1",
+          "check-2",
+          "check-3",
+          "check-4"
+        ],
+        "false_completion": false
+      }
+    }
+  ]
+}

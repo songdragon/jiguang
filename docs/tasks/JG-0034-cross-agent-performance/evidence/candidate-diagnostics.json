@@ -1,0 +1,9 @@
+{
+  "missing_patch": "Original text was not found in example.rs. Read the target lines again and copy a small exact fragment.",
+  "ambiguous_patch": "Original text matches more than once in example.rs (lines 1 and 3). Include enough surrounding text to identify one occurrence.",
+  "same_patch_diagnostic": false,
+  "long_failure_tail_visible": true,
+  "long_failure_prefix_visible": true,
+  "long_failure_artifacts": 2,
+  "long_failure_exit_code": 1
+}

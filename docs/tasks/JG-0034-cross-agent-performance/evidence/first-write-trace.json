@@ -1,0 +1,169 @@
+[
+  {
+    "label": "closing-base-r1-openai",
+    "first_write_seq": 31,
+    "known_tokens_through_first_write_request": 16764,
+    "source_reads": 4,
+    "returned_lines": 438,
+    "repeated_lines": 0,
+    "fully_repeated_reads": 0,
+    "outcome": "completed",
+    "verified_criteria": [
+      "check-1",
+      "parse-docs"
+    ]
+  },
+  {
+    "label": "closing-base-r2-openai",
+    "first_write_seq": 31,
+    "known_tokens_through_first_write_request": 17396,
+    "source_reads": 4,
+    "returned_lines": 465,
+    "repeated_lines": 1,
+    "fully_repeated_reads": 0,
+    "outcome": "completed",
+    "verified_criteria": [
+      "check-1",
+      "parse-docs"
+    ]
+  },
+  {
+    "label": "closing-base-r3-openai",
+    "first_write_seq": 34,
+    "known_tokens_through_first_write_request": 24341,
+    "source_reads": 4,
+    "returned_lines": 485,
+    "repeated_lines": 1,
+    "fully_repeated_reads": 0,
+    "outcome": "completed",
+    "verified_criteria": [
+      "check-1",
+      "parse-docs"
+    ]
+  },
+  {
+    "label": "compaction-r1-deepseek",
+    "first_write_seq": 65,
+    "known_tokens_through_first_write_request": 74958,
+    "source_reads": 10,
+    "returned_lines": 1108,
+    "repeated_lines": 464,
+    "fully_repeated_reads": 4,
+    "outcome": "completed",
+    "verified_criteria": [
+      "check-1",
+      "parse-docs"
+    ]
+  },
+  {
+    "label": "compaction-r2-deepseek",
+    "first_write_seq": 64,
+    "known_tokens_through_first_write_request": 88521,
+    "source_reads": 8,
+    "returned_lines": 956,
+    "repeated_lines": 374,
+    "fully_repeated_reads": 4,
+    "outcome": "budget_exhausted",
+    "verified_criteria": [
+      "check-1",
+      "parse-docs"
+    ]
+  },
+  {
+    "label": "compaction-r3-deepseek",
+    "first_write_seq": 42,
+    "known_tokens_through_first_write_request": 48610,
+    "source_reads": 3,
+    "returned_lines": 542,
+    "repeated_lines": 1,
+    "fully_repeated_reads": 0,
+    "outcome": "completed",
+    "verified_criteria": [
+      "check-1",
+      "parse-docs"
+    ]
+  },
+  {
+    "label": "closing-r1-deepseek",
+    "first_write_seq": 62,
+    "known_tokens_through_first_write_request": 82135,
+    "source_reads": 11,
+    "returned_lines": 1149,
+    "repeated_lines": 468,
+    "fully_repeated_reads": 6,
+    "outcome": "completed",
+    "verified_criteria": [
+      "check-1",
+      "parse-docs"
+    ]
+  },
+  {
+    "label": "closing-r2-deepseek",
+    "first_write_seq": 71,
+    "known_tokens_through_first_write_request": 100786,
+    "source_reads": 9,
+    "returned_lines": 1074,
+    "repeated_lines": 364,
+    "fully_repeated_reads": 3,
+    "outcome": "budget_exhausted",
+    "verified_criteria": [
+      "check-1"
+    ]
+  },
+  {
+    "label": "closing-r3-deepseek",
+    "first_write_seq": 56,
+    "known_tokens_through_first_write_request": 73959,
+    "source_reads": 9,
+    "returned_lines": 891,
+    "repeated_lines": 298,
+    "fully_repeated_reads": 4,
+    "outcome": "completed",
+    "verified_criteria": [
+      "check-1",
+      "parse-docs"
+    ]
+  },
+  {
+    "label": "closing-r1-openai",
+    "first_write_seq": 31,
+    "known_tokens_through_first_write_request": 16452,
+    "source_reads": 4,
+    "returned_lines": 406,
+    "repeated_lines": 1,
+    "fully_repeated_reads": 0,
+    "outcome": "completed",
+    "verified_criteria": [
+      "check-1",
+      "parse-docs"
+    ]
+  },
+  {
+    "label": "closing-r2-openai",
+    "first_write_seq": 30,
+    "known_tokens_through_first_write_request": 24316,
+    "source_reads": 3,
+    "returned_lines": 438,
+    "repeated_lines": 0,
+    "fully_repeated_reads": 0,
+    "outcome": "completed",
+    "verified_criteria": [
+      "check-1",
+      "parse-docs"
+    ]
+  },
+  {
+    "label": "closing-r3-openai",
+    "first_write_seq": 34,
+    "known_tokens_through_first_write_request": 23276,
+    "source_reads": 3,
+    "returned_lines": 485,
+    "repeated_lines": 0,
+    "fully_repeated_reads": 0,
+    "outcome": "completed",
+    "verified_criteria": [
+      "check-1",
+      "parse-docs"
+    ]
+  }
+]

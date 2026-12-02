@@ -11,7 +11,7 @@ use jiguang_core::{
     completion,
     event::{Event, EventStore, Ledger},
     model::{MessagesThinking, MessagesVendor, ModelAdapter, ModelBinding, ModelTurn},
-    ports::{ToolCall, ToolExecutor, ToolStatus, WorkControl, WorkStop},
+    ports::{Effect, ToolCall, ToolExchange, ToolExecutor, ToolStatus, WorkControl, WorkStop},
     profile::ProfileId,
     run::{Budget, Run, RunControl, RunOutcome, RunReport, RunSettings, run_task},
     task::{AcceptanceCriterion, Task},
@@ -399,6 +399,7 @@ fn resolve_profile(
         Some(ProfileChoice::DeepSeekFlashMessagesV3) => ProfileId::DeepSeekFlashMessagesV3,
         Some(ProfileChoice::DeepSeekFlashMessagesV4) => ProfileId::DeepSeekFlashMessagesV4,
         Some(ProfileChoice::DeepSeekFlashMessagesV5) => ProfileId::DeepSeekFlashMessagesV5,
+        Some(ProfileChoice::DeepSeekFlashMessagesV7) => ProfileId::DeepSeekFlashMessagesV7,
         None => previous
             .filter(|run| run.model == *binding)
             .map_or_else(automatic, |run| run.profile),
@@ -438,6 +439,7 @@ async fn execute_runs(
     max_runs: u8,
     work: &WorkControl,
 ) -> Result<RunOutcome, String> {
+    let chain_start = ledger.history.len();
     for remaining in (1..max_runs).rev() {
         let history_start = ledger.history.len();
         let next = NewRun {
@@ -447,7 +449,11 @@ async fn execute_runs(
             acknowledge_uncertain: std::mem::take(&mut options.acknowledge_uncertain),
         };
         let outcome = execute(workspace, store, ledger, next, None, work).await?;
-        if outcome != RunOutcome::BudgetExhausted || !can_continue(ledger, history_start) {
+        if outcome != RunOutcome::BudgetExhausted {
+            return Ok(outcome);
+        }
+        if let Some(reason) = continuation_stop_reason(ledger, chain_start, history_start) {
+            eprintln!("Stopping automatic continuation: {reason}.");
             return Ok(outcome);
         }
         if work.cancel.is_cancelled() {
@@ -458,26 +464,53 @@ async fn execute_runs(
     execute(workspace, store, ledger, options, None, work).await
 }
 
-fn can_continue(ledger: &Ledger, history_start: usize) -> bool {
-    if ledger.pending.is_some() || ledger.pending_batch.is_some() {
+fn continuation_stop_reason(
+    ledger: &Ledger,
+    chain_start: usize,
+    history_start: usize,
+) -> Option<&'static str> {
+    let current = &ledger.history[history_start..];
+    if ledger.pending.is_some()
+        || ledger.pending_batch.is_some()
+        || current.iter().any(|exchange| {
+            matches!(
+                exchange.result.status,
+                ToolStatus::NeedsApproval | ToolStatus::Conflict | ToolStatus::Uncertain
+            )
+        })
+    {
+        return Some("a tool requires intervention");
+    }
+    let earlier = &ledger.history[chain_start..history_start];
+    (!current
+        .iter()
+        .any(|exchange| adds_progress(exchange, earlier)))
+    .then_some("no new progress")
+}
+
+fn adds_progress(exchange: &ToolExchange, earlier: &[ToolExchange]) -> bool {
+    let result = &exchange.result;
+    if matches!(exchange.intent.call, ToolCall::Verify { .. }) {
+        return result.verification_evidence.as_ref().is_some_and(|check| {
+            check.exit_code.is_some()
+                && check.after.as_ref() == Some(&check.before)
+                && !earlier
+                    .iter()
+                    .any(|previous| previous.result.verification_evidence.as_ref() == Some(check))
+        });
+    }
+    if result.status != ToolStatus::Ok {
         return false;
     }
-    let mut results = ledger.history[history_start..]
-        .iter()
-        .map(|exchange| &exchange.result);
-    let stop = results.clone().any(|result| {
-        matches!(
-            result.status,
-            ToolStatus::NeedsApproval | ToolStatus::Conflict | ToolStatus::Uncertain
-        )
-    });
-    !stop
-        && results.any(|result| {
-            result.status == ToolStatus::Ok
-                || result.verification_evidence.as_ref().is_some_and(|check| {
-                    check.exit_code.is_some() && check.after.as_ref() == Some(&check.before)
-                })
-        })
+    match &exchange.intent.effect {
+        Effect::ReadOnly => !earlier.iter().any(|previous| {
+            previous.intent.call == exchange.intent.call && previous.result == *result
+        }),
+        Effect::Files(changes) => changes
+            .iter()
+            .any(|change| change.before.as_ref() != Some(&change.after)),
+        Effect::Command => true,
+    }
 }
 
 async fn execute(

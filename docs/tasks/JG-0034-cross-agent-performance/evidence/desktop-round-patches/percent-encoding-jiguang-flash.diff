@@ -1,0 +1,136 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index ee36e0c..571bfb1 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -54,8 +54,10 @@ use alloc::{
+ use core::{fmt, slice, str};
+ 
+ pub use self::ascii_set::{AsciiSet, CONTROLS, NON_ALPHANUMERIC};
++pub use self::strict::{percent_decode_str_strict, percent_decode_strict, InvalidPercentEscape};
+ 
+ mod ascii_set;
++mod strict;
+ 
+ /// Return the percent-encoding of the given byte.
+ ///
+diff --git a/src/strict.rs b/src/strict.rs
+new file mode 100644
+index 0000000..2e5207b
+--- /dev/null
++++ b/src/strict.rs
+@@ -0,0 +1,115 @@
++// Copyright 2013-2016 The rust-url developers.
++//
++// Licensed under the Apache License, Version 2.0 <LICENSE-APACHE or
++// http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
++// <LICENSE-MIT or http://opensource.org/licenses/MIT>, at your
++// option. This file may not be copied, modified, or distributed
++// except according to those terms.
++
++//! Strict percent decoding.
++//!
++//! Unlike the permissive decoders in the crate root, these functions reject
++//! malformed percent escapes instead of leaving them unchanged.
++
++use crate::{percent_decode, PercentDecode};
++
++/// An error returned by [`percent_decode_strict`] or
++/// [`percent_decode_str_strict`] when the input contains a malformed percent
++/// escape.
++///
++/// The error records the byte offset of the percent sign that begins the first
++/// malformed escape in the original input. A malformed escape is either
++/// incomplete (fewer than two bytes follow the percent sign) or contains a byte
++/// that is not an ASCII hexadecimal digit.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub struct InvalidPercentEscape {
++    offset: usize,
++}
++
++impl InvalidPercentEscape {
++    /// Return the zero-based byte offset of the first malformed percent sign.
++    pub fn offset(&self) -> usize {
++        self.offset
++    }
++}
++
++fn is_hex_digit(byte: u8) -> bool {
++    byte.is_ascii_hexdigit()
++}
++
++/// Percent-decode the given bytes, requiring every percent escape to be valid.
++///
++/// A percent escape consists of `%` followed by exactly two ASCII hexadecimal
++/// digits. Both uppercase and lowercase digits are accepted. Every other byte,
++/// including `+`, is passed through unchanged. The decoded bytes are not
++/// required to be valid UTF-8.
++///
++/// This validates the input without allocating, then returns the same borrowed
++/// [`PercentDecode`] iterator as [`percent_decode`].
++///
++/// # Errors
++///
++/// Returns [`InvalidPercentEscape`] if the input contains an incomplete or
++/// non-hexadecimal percent escape. Its [`InvalidPercentEscape::offset`] method
++/// identifies the first malformed percent sign in the original input.
++///
++/// # Examples
++///
++/// ```
++/// use percent_encoding::percent_decode_strict;
++///
++/// assert_eq!(
++///     percent_decode_strict(b"foo%20bar%3f")
++///         .unwrap()
++///         .collect::<Vec<u8>>(),
++///     b"foo bar?"
++/// );
++///
++/// let error = percent_decode_strict(b"foo%2").unwrap_err();
++/// assert_eq!(error.offset(), 3);
++/// ```
++#[inline]
++pub fn percent_decode_strict(input: &[u8]) -> Result<PercentDecode<'_>, InvalidPercentEscape> {
++    let mut index = 0;
++    while index < input.len() {
++        if input[index] == b'%' {
++            if index + 2 >= input.len()
++                || !is_hex_digit(input[index + 1])
++                || !is_hex_digit(input[index + 2])
++            {
++                return Err(InvalidPercentEscape { offset: index });
++            }
++            index += 3;
++        } else {
++            index += 1;
++        }
++    }
++
++    Ok(percent_decode(input))
++}
++
++/// Percent-decode the given string, requiring every percent escape to be valid.
++///
++/// See [`percent_decode_strict`] for the validation rules and return type.
++///
++/// # Errors
++///
++/// Returns [`InvalidPercentEscape`] if the input contains an incomplete or
++/// non-hexadecimal percent escape.
++///
++/// # Examples
++///
++/// ```
++/// use percent_encoding::percent_decode_str_strict;
++///
++/// assert_eq!(
++///     percent_decode_str_strict("a+b%2Bc")
++///         .unwrap()
++///         .collect::<Vec<u8>>(),
++///     b"a+b+c"
++/// );
++/// ```
++#[inline]
++pub fn percent_decode_str_strict(input: &str) -> Result<PercentDecode<'_>, InvalidPercentEscape> {
++    percent_decode_strict(input.as_bytes())
++}

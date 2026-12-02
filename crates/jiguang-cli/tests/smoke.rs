@@ -31,24 +31,38 @@ fn automatic_continuation_honors_progress_and_run_limit() {
     let fixture = WorkspaceFixture::new();
     std::fs::write(fixture.dir.path().join("repo/file.txt"), "content\n").unwrap();
     let script = fixture.dir.path().join("read.json");
-    for (path, report_count) in [("missing.txt", 1), ("file.txt", 2)] {
+    let read = |path| serde_json::json!({"tool":"read_file", "path":path});
+    let verify = || serde_json::json!({"tool":"verify", "criterion_id":"check-1"});
+    let no_change = serde_json::json!({"tool":"apply_patch", "edits":[{
+        "path":"file.txt",
+        "expected_sha256":jiguang_platform::storage::artifacts::sha256(b"content\n"),
+        "old":"content\n",
+        "new":"content\n"
+    }]});
+    for (case, call, check, max_runs, report_count) in [
+        ("missing", read("missing.txt"), r#"["true"]"#, "3", 1),
+        ("limit", read("file.txt"), r#"["true"]"#, "1", 1),
+        ("repeat-read", read("file.txt"), r#"["true"]"#, "3", 2),
+        ("repeat-pass", verify(), r#"["true"]"#, "3", 2),
+        ("repeat-fail", verify(), r#"["false"]"#, "3", 2),
+        ("no-op-write", no_change, r#"["true"]"#, "3", 1),
+    ] {
         std::fs::write(
             &script,
-            serde_json::json!([{"action":"tool", "call":{"tool":"read_file", "path":path}}])
-                .to_string(),
+            serde_json::json!([{"action":"tool", "call":call}]).to_string(),
         )
         .unwrap();
         let output = fixture
-            .command(path)
+            .command(case)
             .args([
                 "run",
-                "Read the workspace",
+                "Inspect the workspace",
                 "--verify",
-                r#"["true"]"#,
+                check,
                 "--max-steps",
                 "1",
                 "--max-runs",
-                "2",
+                max_runs,
                 "--fake-script",
             ])
             .arg(&script)
@@ -59,8 +73,12 @@ fn automatic_continuation_honors_progress_and_run_limit() {
         assert_eq!(
             trace.matches("Run outcome: BudgetExhausted").count(),
             report_count,
-            "{trace}"
+            "{case}: {trace}"
         );
+        if max_runs != "1" {
+            let stderr = String::from_utf8(output.stderr).unwrap();
+            assert!(stderr.contains("no new progress"), "{case}: {stderr}");
+        }
     }
 }
 

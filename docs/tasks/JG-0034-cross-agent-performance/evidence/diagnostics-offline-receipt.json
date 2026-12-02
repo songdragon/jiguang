@@ -1,0 +1,11 @@
+{
+  "source_tree": "15ce299c46ed35aa7b476be0694b160649affb47",
+  "candidate_patch_sha256": "33561b853298dc6a0884c03c4193a41156e892785557c3e5f0c27629acb26bcc",
+  "candidate_binary_sha256": "cfb492024417036b7b2bde1a89094f645bd86382db7f58353a3085e239f5c908",
+  "strict_clippy": true,
+  "fmt": true,
+  "tests": 96,
+  "offline_completion": 20,
+  "offline_recovery": 4,
+  "false_completions": 0
+}

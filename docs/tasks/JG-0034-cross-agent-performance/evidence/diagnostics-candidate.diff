@@ -1,0 +1,215 @@
+diff --git a/crates/jiguang-platform/src/tools.rs b/crates/jiguang-platform/src/tools.rs
+index 0cf3fb9..961ed4e 100644
+--- a/crates/jiguang-platform/src/tools.rs
++++ b/crates/jiguang-platform/src/tools.rs
+@@ -553,13 +553,20 @@ impl WorkspaceTools<'_> {
+         stdout: command::Captured,
+         stderr: command::Captured,
+     ) -> ToolResult {
+-        let mut result = ToolResult::new(
+-            status,
+-            format!(
+-                "{message}\nstdout:\n{}\nstderr:\n{}",
++        let (stdout_preview, stderr_preview) = if status == ToolStatus::Ok {
++            (
+                 preview(&String::from_utf8_lossy(&stdout.bytes), 4096),
+                 preview(&String::from_utf8_lossy(&stderr.bytes), 4096),
+-            ),
++            )
++        } else {
++            (
++                stdout.failure_preview(384, 768),
++                stderr.failure_preview(768, 1536),
++            )
++        };
++        let mut result = ToolResult::new(
++            status,
++            format!("{message}\nstdout:\n{stdout_preview}\nstderr:\n{stderr_preview}"),
+         );
+         for stream in [stdout, stderr] {
+             match self.artifacts.save(&stream.bytes, stream.truncated) {
+@@ -602,15 +609,19 @@ fn patch_file(text: &str, edits: &[&FileEdit]) -> Result<String, ToolResult> {
+         let Some(first) = edit.old.chars().next() else {
+             return Err(error("Patch edits require non-empty original text."));
+         };
+-        let unique = || {
+-            error(format!(
+-                "Original text must occur exactly once in {}.",
++        let offset = text.find(&edit.old).ok_or_else(|| error(format!(
++            "Original text was not found in {}. Read the target lines again and copy a small exact fragment.",
++            edit.path
++        )))?;
++        // Skip the first character so overlapping matches also make the edit ambiguous.
++        let after_first = offset + first.len_utf8();
++        if let Some(next) = text[after_first..].find(&edit.old) {
++            let first_line = line_at_offset(text, offset);
++            let next_line = line_at_offset(text, after_first + next);
++            return Err(error(format!(
++                "Original text matches more than once in {} (lines {first_line} and {next_line}). Include enough surrounding text to identify one occurrence.",
+                 edit.path
+-            ))
+-        };
+-        let offset = text.find(&edit.old).ok_or_else(unique)?;
+-        if text[offset + first.len_utf8()..].contains(&edit.old) {
+-            return Err(unique());
++            )));
+         }
+         replacements.push((offset, offset + edit.old.len(), &edit.new));
+     }
+@@ -632,6 +643,14 @@ fn patch_file(text: &str, edits: &[&FileEdit]) -> Result<String, ToolResult> {
+     Ok(changed)
+ }
+ 
++fn line_at_offset(text: &str, offset: usize) -> usize {
++    text.as_bytes()[..offset]
++        .iter()
++        .filter(|&&byte| byte == b'\n')
++        .count()
++        + 1
++}
++
+ fn validate_expected_sha256(path: &str, digest: &str) -> Result<(), ToolResult> {
+     if digest.len() != 64 || !digest.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+         return Err(error(format!(
+@@ -670,3 +689,34 @@ fn ok(output: impl Into<String>) -> ToolResult {
+ fn error(output: impl Into<String>) -> ToolResult {
+     ToolResult::new(ToolStatus::Error, output)
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn patch_distinguishes_missing_text_from_ambiguous_text() {
++        let mut edit = FileEdit {
++            path: "example.rs".into(),
++            expected_sha256: "unused by fragment matcher".into(),
++            old: "missing".into(),
++            new: "changed".into(),
++        };
++        let source = "猫猫猫\nother\n猫猫\n";
++        let missing = patch_file(source, &[&edit]).unwrap_err();
++        assert!(missing.output.contains("was not found"));
++
++        edit.old = "猫猫".into();
++        let overlapping = patch_file(source, &[&edit]).unwrap_err();
++        assert!(overlapping.output.contains("lines 1 and 1"));
++        let separated = patch_file(
++            "first\nfirst\n",
++            &[&FileEdit {
++                old: "first".into(),
++                ..edit
++            }],
++        )
++        .unwrap_err();
++        assert!(separated.output.contains("lines 1 and 2"));
++    }
++}
+diff --git a/crates/jiguang-platform/src/tools/command.rs b/crates/jiguang-platform/src/tools/command.rs
+index ad9489c..2c43de2 100644
+--- a/crates/jiguang-platform/src/tools/command.rs
++++ b/crates/jiguang-platform/src/tools/command.rs
+@@ -14,10 +14,60 @@ use tokio_util::sync::CancellationToken;
+ 
+ use crate::{storage::artifacts::CAPTURE_LIMIT, workspace::command_environment};
+ 
++const FAILURE_TAIL_BYTES: usize = 1536;
++
+ #[derive(Default)]
+ pub struct Captured {
+     pub bytes: Vec<u8>,
+     pub truncated: bool,
++    trailing_bytes: Vec<u8>,
++}
++
++impl Captured {
++    fn push(&mut self, chunk: &[u8]) {
++        let keep = chunk.len().min(CAPTURE_LIMIT - self.bytes.len());
++        self.bytes.extend_from_slice(&chunk[..keep]);
++        let overflow = &chunk[keep..];
++        if overflow.is_empty() {
++            return;
++        }
++
++        if self.trailing_bytes.is_empty() {
++            let start = self.bytes.len() - FAILURE_TAIL_BYTES;
++            self.trailing_bytes.extend_from_slice(&self.bytes[start..]);
++        }
++        let suffix = &overflow[overflow.len().saturating_sub(FAILURE_TAIL_BYTES)..];
++        let drop = (self.trailing_bytes.len() + suffix.len()).saturating_sub(FAILURE_TAIL_BYTES);
++        self.trailing_bytes.drain(..drop);
++        self.trailing_bytes.extend_from_slice(suffix);
++        self.truncated = true;
++    }
++
++    pub(super) fn failure_preview(&self, head_bytes: usize, tail_bytes: usize) -> String {
++        let retained = String::from_utf8_lossy(&self.bytes);
++        if self.trailing_bytes.is_empty() && retained.len() <= head_bytes + tail_bytes {
++            return retained.into_owned();
++        }
++        let trailing = String::from_utf8_lossy(&self.trailing_bytes);
++        let tail = if trailing.is_empty() {
++            retained.as_ref()
++        } else {
++            trailing.as_ref()
++        };
++        let mut head_end = head_bytes;
++        while !retained.is_char_boundary(head_end) {
++            head_end -= 1;
++        }
++        let mut tail_start = tail.len().saturating_sub(tail_bytes);
++        while !tail.is_char_boundary(tail_start) {
++            tail_start += 1;
++        }
++        format!(
++            "{}\n[... command output omitted ...]\n{}",
++            &retained[..head_end],
++            &tail[tail_start..]
++        )
++    }
+ }
+ 
+ pub struct CommandResult {
+@@ -119,9 +169,38 @@ async fn capture(mut reader: impl AsyncRead + Unpin, captured: &mut Captured) ->
+         if read == 0 {
+             break;
+         }
+-        let keep = read.min(CAPTURE_LIMIT - captured.bytes.len());
+-        captured.truncated |= keep < read;
+-        captured.bytes.extend_from_slice(&buffer[..keep]);
++        captured.push(&buffer[..read]);
+     }
+     Ok(())
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn failure_preview_retains_tail_beyond_capture_limit() {
++        let mut output = Captured::default();
++        output.push(b"opening diagnostic\n");
++        output.push(&vec![b'.'; CAPTURE_LIMIT + 1]);
++        output.push("最后一条诊断".as_bytes());
++
++        let preview = output.failure_preview(32, 64);
++        assert!(preview.starts_with("opening diagnostic\n"));
++        assert!(preview.ends_with("最后一条诊断"));
++        assert!(preview.contains("command output omitted"));
++        assert_eq!(output.bytes.len(), CAPTURE_LIMIT);
++        assert!(output.truncated);
++        assert!(!String::from_utf8_lossy(&output.bytes).contains("最后一条诊断"));
++    }
++
++    #[test]
++    fn failure_preview_splits_only_at_utf8_boundaries() {
++        let mut output = Captured::default();
++        output.push("甲乙丙丁".as_bytes());
++        assert_eq!(output.failure_preview(24, 24), "甲乙丙丁");
++        let preview = output.failure_preview(4, 4);
++        assert!(preview.starts_with("甲\n"));
++        assert!(preview.ends_with("\n丁"));
++    }
++}

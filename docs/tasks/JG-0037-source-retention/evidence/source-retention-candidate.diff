@@ -1,0 +1,148 @@
+--- a/crates/jiguang-core/src/context.rs
++++ b/crates/jiguang-core/src/context.rs
+@@ -209,6 +209,7 @@
+                 self.omitted_tool_exchanges,
+                 self.history.len() - latest.len(),
+                 inline_limit,
++                self.profile,
+             )
+         {
+             items.push(PromptItem::SourceView(source));
+--- a/crates/jiguang-core/src/context/source_view.rs
++++ b/crates/jiguang-core/src/context/source_view.rs
+@@ -5,10 +5,11 @@
+ 
+ use serde::Serialize;
+ 
+-use crate::ports::{Effect, ToolCall, ToolExchange, ToolStatus};
+-
+-const FILE_BYTES: usize = 7 * 1024;
+-const TOTAL_BYTES: usize = 14 * 1024;
++use crate::{
++    ports::{Effect, ToolCall, ToolExchange, ToolStatus},
++    profile::ProfileId,
++};
++
+ const MAX_FILES: usize = 8;
+ const INLINE_BYTES: usize = 8 * 1024;
+ 
+@@ -38,7 +39,13 @@
+         omitted: usize,
+         inline_start: usize,
+         inline_limit: Option<usize>,
++        profile: ProfileId,
+     ) -> Option<Self> {
++        let (file_bytes, total_bytes) = if profile == ProfileId::DeepSeekFlashMessagesV6 {
++            (20 * 1024, 40 * 1024)
++        } else {
++            (7 * 1024, 14 * 1024)
++        };
+         let mut positions = HashMap::new();
+         let mut files: Vec<FileLines<'_>> = Vec::new();
+         let mut entry = |files: &mut Vec<FileLines<'a>>, path: &'a str, version| {
+@@ -64,7 +71,7 @@
+                     .is_some_and(|(version, _)| version == digest)
+                 {
+                     let limit = inline_limit.filter(|_| index_of_exchange >= inline_start);
+-                    current.add(source, limit);
++                    current.add(source, limit, file_bytes);
+                 }
+             } else if let Some(change) = exchange.confirmed_single_file_edit() {
+                 entry(&mut files, &change.path, Some((&change.after, version_id)));
+@@ -87,7 +94,7 @@
+             }
+         }
+ 
+-        let mut remaining = TOTAL_BYTES;
++        let mut remaining = total_bytes;
+         let source_view: Vec<_> = files
+             .into_iter()
+             .filter_map(|file| {
+@@ -114,7 +121,7 @@
+ }
+ 
+ impl<'a> FileLines<'a> {
+-    fn add(&mut self, source: &'a str, inline_limit: Option<usize>) {
++    fn add(&mut self, source: &'a str, inline_limit: Option<usize>, file_bytes: usize) {
+         let inline = inline_limit.map_or("", |limit| complete_prefix(source, limit));
+         for line in inline.split_inclusive('\n') {
+             if let Some(number) = line_number(line) {
+@@ -129,7 +136,7 @@
+                 continue;
+             };
+             let size = line.len();
+-            if self.bytes + size <= FILE_BYTES
++            if self.bytes + size <= file_bytes
+                 && !self.inline_lines.contains(&number)
+                 && let std::collections::btree_map::Entry::Vacant(entry) = self.lines.entry(number)
+             {
+@@ -215,6 +222,32 @@
+     }
+ 
+     #[test]
++    fn flash_keeps_an_older_fragment_beyond_the_standard_per_file_window() {
++        let recent: String = (2..130)
++            .map(|line| format!("{line} | {}\n", "a".repeat(64)))
++            .collect();
++        let history = [
++            read("src/a.rs", "a", "1 | older target\n"),
++            read("src/a.rs", "a", &recent),
++            read("src/b.rs", "b", "1 | current read\n"),
++        ];
++        let source = |profile| {
++            SourceView::from_history(&history, 0, 2, Some(100), profile)
++                .unwrap()
++                .source_view
++                .into_iter()
++                .find(|file| file.path == "src/a.rs")
++                .unwrap()
++        };
++        let standard = source(ProfileId::OpenAiResponsesV2);
++        let expanded = source(ProfileId::DeepSeekFlashMessagesV6);
++        assert!(!standard.source.contains("129 |"));
++        assert!(expanded.source.contains("129 |"));
++        assert!(expanded.source.contains("1 | older target"));
++        assert_eq!(standard.version_id, expanded.version_id);
++    }
++
++    #[test]
+     fn coalesces_complete_lines_of_one_version_under_the_latest_receipt() {
+         let history = [
+             read("src/a.rs", "a", "1 | first\n2 | second\n"),
+@@ -226,7 +259,9 @@
+                 "2 | second\n3 | third\n4 | cut\n[preview truncated]",
+             ),
+         ];
+-        let view = SourceView::from_history(&history, 8, history.len(), None).unwrap();
++        let view =
++            SourceView::from_history(&history, 8, history.len(), None, ProfileId::BaselineV1)
++                .unwrap();
+         assert_eq!(view.source_view.len(), 2);
+         assert_eq!(view.source_view[0].version_id, 12);
+         assert_eq!(
+@@ -235,7 +270,8 @@
+         );
+         assert_eq!(view.source_view[1].version_id, 11);
+         assert_eq!(view.source_view[1].source, "1 | latest\n");
+-        let inline = SourceView::from_history(&history, 8, 3, Some(100)).unwrap();
++        let inline =
++            SourceView::from_history(&history, 8, 3, Some(100), ProfileId::BaselineV1).unwrap();
+         assert_eq!(inline.source_view[0].source, "1 | first\n");
+     }
+ 
+@@ -266,10 +302,13 @@
+             ),
+             read("src/b.rs", "c", "1 | latest\n"),
+         ];
+-        let edited = SourceView::from_history(&history[..2], 0, 2, None).unwrap();
++        let edited =
++            SourceView::from_history(&history[..2], 0, 2, None, ProfileId::BaselineV1).unwrap();
+         assert_eq!(edited.source_view[0].version_id, 2);
+         assert!(edited.source_view[0].source.is_empty());
+-        let current = SourceView::from_history(&history, 0, history.len(), None).unwrap();
++        let current =
++            SourceView::from_history(&history, 0, history.len(), None, ProfileId::BaselineV1)
++                .unwrap();
+         assert_eq!(current.source_view.len(), 1);
+         assert_eq!(current.source_view[0].path, "src/b.rs");
+     }
