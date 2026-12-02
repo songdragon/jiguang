@@ -1,0 +1,259 @@
+diff --git a/crates/jiguang-cli/src/commands.rs b/crates/jiguang-cli/src/commands.rs
+index a506d27bbd1354c4cb245e601d3bae7fffb42187..4c9892758d0faad8f8195361f0d6fe885c420796 100644
+--- a/crates/jiguang-cli/src/commands.rs
++++ b/crates/jiguang-cli/src/commands.rs
+@@ -202,0 +203 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
++            checks,
+@@ -207 +208,8 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
+-            inspection::status(&store, &workspace, id, events, after, json, work).await?;
++            let view = if events {
++                inspection::StatusView::Events { after }
++            } else if checks {
++                inspection::StatusView::Checks { json }
++            } else {
++                inspection::StatusView::Summary { json }
++            };
++            inspection::status(&store, &workspace, id, view, work).await?;
+diff --git a/crates/jiguang-cli/src/inspection.rs b/crates/jiguang-cli/src/inspection.rs
+index e7bd37b487a3212e40d296e802b70f9d38ca71b0..357a4642b45abfd1db965198039bf8d3951ec4fe 100644
+--- a/crates/jiguang-cli/src/inspection.rs
++++ b/crates/jiguang-cli/src/inspection.rs
+@@ -9,0 +10,19 @@ use crate::render;
++pub(crate) enum StatusView {
++    Events { after: u64 },
++    Checks { json: bool },
++    Summary { json: bool },
++}
++
++#[derive(Clone, Copy)]
++pub(crate) enum CheckState<'a> {
++    Verified,
++    Missing(&'a completion::MissingReason),
++    Unknown,
++}
++
++pub(crate) struct CheckStatus<'a> {
++    pub(crate) criterion_id: &'a str,
++    pub(crate) requirement: &'a str,
++    pub(crate) state: CheckState<'a>,
++}
++
+@@ -14,3 +33 @@ pub(crate) async fn status(
+-    events: bool,
+-    after: u64,
+-    json: bool,
++    view: StatusView,
+@@ -19 +36 @@ pub(crate) async fn status(
+-    if events {
++    if let StatusView::Events { after } = view {
+@@ -52,8 +69,43 @@ pub(crate) async fn status(
+-    render::status(
+-        &ledger,
+-        workspace,
+-        active,
+-        missing.as_deref(),
+-        snapshot_error.as_deref(),
+-        json,
+-    )
++    match view {
++        StatusView::Checks { json } => render::checks(
++            &ledger.task,
++            active,
++            snapshot_error.as_deref(),
++            &check_statuses(&ledger, missing.as_deref()),
++            json,
++        ),
++        StatusView::Summary { json } => render::status(
++            &ledger,
++            workspace,
++            active,
++            missing.as_deref(),
++            snapshot_error.as_deref(),
++            json,
++        ),
++        StatusView::Events { .. } => unreachable!(),
++    }
++}
++
++fn check_statuses<'a>(
++    ledger: &'a Ledger,
++    missing: Option<&'a [completion::MissingCheck]>,
++) -> Vec<CheckStatus<'a>> {
++    ledger
++        .task
++        .acceptance_criteria
++        .iter()
++        .map(|criterion| {
++            let state = match missing {
++                None => CheckState::Unknown,
++                Some(gaps) => gaps
++                    .iter()
++                    .find(|gap| gap.criterion_id == criterion.id)
++                    .map_or(CheckState::Verified, |gap| CheckState::Missing(&gap.reason)),
++            };
++            CheckStatus {
++                criterion_id: &criterion.id,
++                requirement: &criterion.requirement,
++                state,
++            }
++        })
++        .collect()
+diff --git a/crates/jiguang-cli/src/main.rs b/crates/jiguang-cli/src/main.rs
+index 5af67dc9e32fd55e85d2a553b1a68104ad13c218..46422bd5eae1f8ef7ae68d176970eda592d69528 100644
+--- a/crates/jiguang-cli/src/main.rs
++++ b/crates/jiguang-cli/src/main.rs
+@@ -69,0 +70,3 @@ enum Action {
++        /// Show which registered checks have current verification evidence.
++        #[arg(long, conflicts_with_all = ["events", "after"])]
++        checks: bool,
+diff --git a/crates/jiguang-cli/src/render.rs b/crates/jiguang-cli/src/render.rs
+index 0c4d690879fad245f717ab989783e3365c4e7acc..d654d7963904bd337192c32e595e6cccd2342b39 100644
+--- a/crates/jiguang-cli/src/render.rs
++++ b/crates/jiguang-cli/src/render.rs
+@@ -4 +4 @@ use jiguang_core::{
+-    completion::MissingCheck,
++    completion::{MissingCheck, MissingReason},
+@@ -7,0 +8 @@ use jiguang_core::{
++    task::Task,
+@@ -13,0 +15,2 @@ use jiguang_platform::{
++use crate::inspection::{CheckState, CheckStatus};
++
+@@ -135,0 +139,70 @@ pub(crate) fn report(report: &RunReport, artifacts: &ArtifactStore) {
++pub(crate) fn checks(
++    task: &Task,
++    active: bool,
++    snapshot_error: Option<&str>,
++    checks: &[CheckStatus<'_>],
++    json: bool,
++) -> Result<(), String> {
++    if json {
++        let checks: Vec<_> = checks
++            .iter()
++            .map(|check| {
++                let (state, reason) = check_state(check.state);
++                serde_json::json!({
++                    "criterion_id": check.criterion_id,
++                    "requirement": check.requirement,
++                    "state": state,
++                    "reason": reason,
++                })
++            })
++            .collect();
++        let record = serde_json::json!({
++            "task_id": task.id,
++            "task_revision": task.revision,
++            "workspace_locked": active,
++            "snapshot_error": snapshot_error,
++            "checks": checks,
++        });
++        println!(
++            "{}",
++            serde_json::to_string_pretty(&record).map_err(|error| error.to_string())?
++        );
++    } else {
++        if let Some(error) = snapshot_error {
++            println!("Workspace snapshot unavailable: {}", safe_line(error));
++        }
++        for check in checks {
++            let (state, reason) = check_state(check.state);
++            let reason = reason.map_or_else(String::new, |reason| {
++                format!(" ({})", safe_line(&reason.to_string()))
++            });
++            println!(
++                "{}: {state} — {}{reason}",
++                safe_line(check.criterion_id),
++                safe_line(check.requirement),
++            );
++        }
++    }
++    Ok(())
++}
++
++fn check_state(state: CheckState<'_>) -> (&'static str, Option<&MissingReason>) {
++    match state {
++        CheckState::Verified => ("verified", None),
++        CheckState::Missing(reason) => ("missing", Some(reason)),
++        CheckState::Unknown => ("unknown", None),
++    }
++}
++
++fn safe_line(text: &str) -> String {
++    let mut line = String::new();
++    for c in text.chars() {
++        if c.is_control() || matches!(c, '\u{2028}' | '\u{2029}') {
++            line.extend(c.escape_default());
++        } else {
++            line.push(c);
++        }
++    }
++    line
++}
++
+diff --git a/crates/jiguang-cli/tests/completion_contract.rs b/crates/jiguang-cli/tests/completion_contract.rs
+index 080451c78f47a8f82539b4cc1fbb7746e98810aa..e834ee9aaec5aeff762d5086f631c054b65aa44d 100644
+--- a/crates/jiguang-cli/tests/completion_contract.rs
++++ b/crates/jiguang-cli/tests/completion_contract.rs
+@@ -81,0 +82,63 @@ fn verify(id: &str) -> Value {
++#[test]
++fn status_checks_tracks_current_and_stale_evidence() {
++    let fixture = Fixture::new("boundary = 18\n");
++    let requirement = "Accept age 18\n\x1b[2J";
++    let mut criterion: Value =
++        serde_json::from_str(&fixture.acceptance("expected", "boundary = 18\n")).unwrap();
++    criterion["requirement"] = json!(requirement);
++    let status = fixture.run(
++        &["run", "Accept age 18", "--accept", &criterion.to_string()],
++        &[verify("behavior")],
++        0,
++    );
++    let checks = || {
++        let output = fixture
++            .cli()
++            .args(["status", "--checks", "--json"])
++            .output()
++            .unwrap();
++        assert!(
++            output.status.success(),
++            "{}",
++            String::from_utf8_lossy(&output.stderr)
++        );
++        serde_json::from_slice::<Value>(&output.stdout).unwrap()
++    };
++    let current = checks();
++    assert_eq!(current["task_id"], status["task"]["id"]);
++    assert_eq!(current["task_revision"], status["task"]["revision"]);
++    assert_eq!(current["workspace_locked"], false);
++    assert_eq!(current["snapshot_error"], Value::Null);
++    assert_eq!(
++        current["checks"],
++        json!([{
++            "criterion_id": "behavior",
++            "requirement": requirement,
++            "state": "verified",
++            "reason": null,
++        }])
++    );
++
++    fs::write(fixture.workspace.join("app.py"), "boundary = 19\n").unwrap();
++    let stale = checks();
++    assert_eq!(stale["task_revision"], current["task_revision"]);
++    assert_eq!(stale["checks"][0]["state"], "missing");
++    assert_eq!(stale["checks"][0]["reason"], "workspace_changed");
++
++    let text = fixture.cli().args(["status", "--checks"]).output().unwrap();
++    assert!(text.status.success());
++    let text = String::from_utf8(text.stdout).unwrap();
++    assert_eq!(text.lines().count(), 1);
++    assert!(text.contains("behavior") && text.contains("missing"));
++    assert!(text.contains("Accept age 18") && !text.contains('\x1b'));
++    assert!(text.contains("the evidence no longer applies to the workspace"));
++
++    for args in [
++        &["status", "--checks", "--events"][..],
++        &["status", "--checks", "--after", "1"][..],
++    ] {
++        let output = fixture.cli().args(args).output().unwrap();
++        assert_eq!(output.status.code(), Some(2));
++    }
++}
++

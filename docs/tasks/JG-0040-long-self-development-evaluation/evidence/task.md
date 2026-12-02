@@ -1,0 +1,10 @@
+Implement a read-only acceptance view for Jiguang. The entry point is `jiguang status [TASK] --checks`. It should let a user resume long coding work with a clear view of which registered checks apply to the current files.
+
+Before editing, reproduce the missing feature with the registered `behavior` check and observe its result. Then implement the feature and add regression tests. Run `behavior`, `compatibility`, and `quality` at delivery. The last two checks are final acceptance, so defer them until the implementation and tests are in place.
+
+- `status [TASK] --checks --json` prints an object with `task_id`, `task_revision`, `workspace_locked`, `snapshot_error`, and `checks`. Each entry has `criterion_id`, `requirement`, `state`, and `reason`. Keep registration order. Use `verified` with a null reason for checks that match the current workspace, `missing` with the existing machine-readable missing reason for gaps, and `unknown` with a null reason when the current snapshot is unavailable. Expose the snapshot error or null. Preserve raw strings in JSON.
+- The text view gives one readable line per check with its ID, state, requirement and, for missing checks, the human-readable reason. Keep each check on one line and neutralize terminal control characters. Surface the snapshot error when present.
+- Reject combining `--checks` with `--events`. Keep the default status output, status JSON, event export, and `--after` behavior compatible. Preserve task selection, workspace lock reporting, the existing missing-evidence rules and read-only ledger semantics.
+- Reuse the current status inspection and evidence assessment. Keep CLI parsing, the read-only projection and rendering in their existing layers. Use the existing result types where practical. Add executable regression coverage for both current and stale evidence.
+
+Edit only within `crates/jiguang-cli/src/` and `crates/jiguang-cli/tests/`. Do not change the check programs, dependencies, task ledger, or other paths. Use the registered checks and normal repository tools. Work through implementation and verification independently and give the final report once ready for review.

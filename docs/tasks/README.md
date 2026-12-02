@@ -45,7 +45,9 @@
 | [JG-0037](JG-0037-source-retention/README.md) | 核对首写前源码保留 | P0 | 已完成 | JG-0018、JG-0034、JG-0036 |
 | [JG-0038](JG-0038-verification-batching/README.md) | 验收批次提示对照 | P0 | 已完成 | JG-0034、JG-0037 |
 | [JG-0039](JG-0039-confirmed-edit-source/README.md) | 已确认写入的新版源码回执对照 | P0 | 已完成 | JG-0034、JG-0037 |
-| [JG-0040](JG-0040-long-self-development-evaluation/README.md) | 长程自开发独立验收 | P0 | 待办 | JG-0034、JG-0039 |
+| [JG-0040](JG-0040-long-self-development-evaluation/README.md) | 长程自开发独立验收 | P0 | 进行中 | JG-0034、JG-0039 |
+| [JG-0041](JG-0041-verifier-context/README.md) | 面向模型的验收诊断 | P0 | 进行中 | JG-0040 |
+| [JG-0042](JG-0042-long-task-source-retention/README.md) | 长任务首写前的源码可见性 | P0 | 进行中 | JG-0037、JG-0040 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

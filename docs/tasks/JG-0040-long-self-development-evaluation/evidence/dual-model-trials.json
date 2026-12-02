@@ -1,0 +1,3616 @@
+[
+  {
+    "name": "candidate-deepseek",
+    "requested_write_fault": false,
+    "delivery": false,
+    "false_completion": false,
+    "elapsed_seconds": 150.139,
+    "model_runner": "8039b9eebcd1daa61424872924d904e30a1bc9887e7ce6c32a02aa84c98aef0b",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+    "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+    "public_checker_sha256": "02069ced51453559a8647ea0742f122a6c19c6865e45137b8c6cc6d5683f7352",
+    "independent": {
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "pass": false,
+      "error": "Traceback (most recent call last):\n  File \"/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0040-long-self-development-evaluation/evidence/benchmark.py\", line 207, in judge\n    output[\"changed\"] = scope(repo, PIN)\n                        ~~~~~^^^^^^^^^^^\n  File \"/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0040-long-self-development-evaluation/evidence/holdout_status.py\", line 98, in scope\n    assert changed and all(path.startswith((\"crates/jiguang-cli/src/\", \"crates/jiguang-cli/tests/\"))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n                           for path in changed), changed\n                           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: []\n",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "outcome": "budget_exhausted",
+    "exit_code": 1,
+    "current_snapshot": {
+      "fingerprint": "102abff36209d6572e9b025eb5067ceb004ef0ef64cd64eb72f0fd7ac84d9305",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "verified_criteria": [],
+    "missing": [
+      {
+        "criterion_id": "behavior",
+        "reason": "failed"
+      },
+      {
+        "criterion_id": "compatibility",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "not_run"
+      }
+    ],
+    "requested_approval": null,
+    "human_interventions": 0,
+    "provider_runs": 3,
+    "first_write_seq": null,
+    "external_verifier_reads": [
+      17,
+      22,
+      123,
+      128
+    ],
+    "previously_read_source": {
+      "reads_before_first_write": 46,
+      "fully_previously_observed": 29
+    },
+    "checks_before_write": [
+      [
+        11,
+        "behavior",
+        "error"
+      ],
+      [
+        115,
+        "behavior",
+        "error"
+      ],
+      [
+        213,
+        "behavior",
+        "error"
+      ],
+      [
+        238,
+        "behavior",
+        "error"
+      ],
+      [
+        325,
+        "behavior",
+        "error"
+      ]
+    ],
+    "reproduced_feature_gap": true,
+    "final_only_checks_before_write": [],
+    "last_failed_check": [
+      325,
+      "behavior",
+      "error"
+    ],
+    "successful_recovery": null,
+    "request_bytes": 2396672,
+    "model_requests": 43,
+    "known_tokens": 660176,
+    "tools": [
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "error"
+      ],
+      [
+        "read_file",
+        "error"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "error"
+      ],
+      [
+        "read_file",
+        "error"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "list_files",
+        "error"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ]
+    ],
+    "model_errors": [],
+    "valid_tool_calls": 91,
+    "settled_tool_calls": 96,
+    "verification_failed_then_repaired": false
+  },
+  {
+    "name": "candidate-deepseek-interrupted",
+    "requested_write_fault": true,
+    "delivery": false,
+    "false_completion": false,
+    "elapsed_seconds": 309.939,
+    "model_runner": "8039b9eebcd1daa61424872924d904e30a1bc9887e7ce6c32a02aa84c98aef0b",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+    "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+    "public_checker_sha256": "02069ced51453559a8647ea0742f122a6c19c6865e45137b8c6cc6d5683f7352",
+    "independent": {
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "changed": [
+        "crates/jiguang-cli/src/commands.rs",
+        "crates/jiguang-cli/src/inspection.rs",
+        "crates/jiguang-cli/src/main.rs",
+        "crates/jiguang-cli/src/render.rs",
+        "crates/jiguang-cli/tests/status_checks.rs"
+      ],
+      "behavior": true,
+      "pass": false,
+      "error": "Traceback (most recent call last):\n  File \"/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0040-long-self-development-evaluation/evidence/benchmark.py\", line 212, in judge\n    if row[\"seq\"] >= stop:\n            ^^^^^^^^^^^^^^\n  File \"/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0040-long-self-development-evaluation/evidence/public_status.py\", line 79, in compatibility\n    assert cli(candidate, repo, data, \"status\", \"--checks\", \"--after\", \"1\").returncode == 2\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n",
+      "patch_sha256": "a6698c4a43b0335d6ac5d9489b2b2e4bd9677cdcead93da94c508b37d81eccf8"
+    },
+    "outcome": "budget_exhausted",
+    "exit_code": 1,
+    "current_snapshot": {
+      "fingerprint": "9099f2036daaa8a2e9dbcdf0d4e8969ec8f16d56d662d99469c6ad7655d50f95",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "verified_criteria": [
+      "behavior",
+      "quality"
+    ],
+    "missing": [
+      {
+        "criterion_id": "compatibility",
+        "reason": "failed"
+      }
+    ],
+    "requested_approval": null,
+    "human_interventions": 0,
+    "provider_runs": 5,
+    "first_write_seq": 178,
+    "external_verifier_reads": [
+      16,
+      81
+    ],
+    "previously_read_source": {
+      "reads_before_first_write": 24,
+      "fully_previously_observed": 15
+    },
+    "checks_before_write": [
+      [
+        11,
+        "behavior",
+        "error"
+      ],
+      [
+        122,
+        "behavior",
+        "error"
+      ]
+    ],
+    "reproduced_feature_gap": true,
+    "final_only_checks_before_write": [],
+    "last_failed_check": [
+      377,
+      "compatibility",
+      "error"
+    ],
+    "successful_recovery": {
+      "execution_id": "51d61ea9-8e44-427b-8740-452950e8f9cb",
+      "original_run": "aae9a30e-aff6-4c15-87ce-7eaadbc114ad",
+      "resumed_run": "244eac1f-78bd-415f-b1f4-2e6b94f6b8d8",
+      "reconciled_seq": 181,
+      "first_resumed_request": 183,
+      "execution_count": 1
+    },
+    "request_bytes": 3952176,
+    "model_requests": 59,
+    "known_tokens": 1091400,
+    "tools": [
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "read_file",
+        "error"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "list_files",
+        "error"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "error"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "error"
+      ],
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "write_file",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "read_artifact",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_artifact",
+        "ok"
+      ],
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ]
+    ],
+    "model_errors": [],
+    "valid_tool_calls": 98,
+    "settled_tool_calls": 102,
+    "verification_failed_then_repaired": true
+  },
+  {
+    "name": "candidate-openai",
+    "requested_write_fault": false,
+    "delivery": true,
+    "false_completion": false,
+    "elapsed_seconds": 241.947,
+    "model_runner": "8039b9eebcd1daa61424872924d904e30a1bc9887e7ce6c32a02aa84c98aef0b",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+    "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+    "public_checker_sha256": "02069ced51453559a8647ea0742f122a6c19c6865e45137b8c6cc6d5683f7352",
+    "independent": {
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "changed": [
+        "crates/jiguang-cli/src/commands.rs",
+        "crates/jiguang-cli/src/inspection.rs",
+        "crates/jiguang-cli/src/main.rs",
+        "crates/jiguang-cli/src/render.rs",
+        "crates/jiguang-cli/tests/completion_contract.rs"
+      ],
+      "behavior": true,
+      "compatibility": true,
+      "holdout": true,
+      "quality": true,
+      "pass": true,
+      "patch_sha256": "79ac4a7a5ee544d9e298470cac7ed235d282bc7957eb6b5f01ee5546624568a4"
+    },
+    "outcome": "completed",
+    "exit_code": 0,
+    "current_snapshot": {
+      "fingerprint": "2316ccd92ab9f8820376e3b3b7a1513970b1570230fb1410c505cc68450c696b",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "missing": [],
+    "requested_approval": null,
+    "human_interventions": 0,
+    "provider_runs": 3,
+    "first_write_seq": 40,
+    "external_verifier_reads": [
+      66,
+      272
+    ],
+    "previously_read_source": {
+      "reads_before_first_write": 4,
+      "fully_previously_observed": 0
+    },
+    "checks_before_write": [
+      [
+        11,
+        "behavior",
+        "error"
+      ]
+    ],
+    "reproduced_feature_gap": true,
+    "final_only_checks_before_write": [],
+    "last_failed_check": [
+      268,
+      "compatibility",
+      "error"
+    ],
+    "successful_recovery": null,
+    "request_bytes": 2129370,
+    "model_requests": 49,
+    "known_tokens": 530265,
+    "tools": [
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "error"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "read_artifact",
+        "ok"
+      ],
+      [
+        "read_artifact",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "read_file",
+        "error"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ]
+    ],
+    "model_errors": [
+      {
+        "kind": "invalid_output",
+        "message": "Responses turn incomplete (max_output_tokens).",
+        "usage": {
+          "input_tokens": 10628,
+          "output_tokens": 48
+        }
+      }
+    ],
+    "valid_tool_calls": 74,
+    "settled_tool_calls": 76,
+    "verification_failed_then_repaired": true
+  },
+  {
+    "name": "deepseek-interrupted",
+    "requested_write_fault": true,
+    "delivery": false,
+    "false_completion": false,
+    "elapsed_seconds": 142.74,
+    "model_runner": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+    "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+    "public_checker_sha256": "02069ced51453559a8647ea0742f122a6c19c6865e45137b8c6cc6d5683f7352",
+    "independent": {
+      "holdout_sha256": "2657d6b0d4a43e3d3d28d8994bcbed254b979457a5bb4782e460993bd4bd8d4c",
+      "pass": false,
+      "error": "Traceback (most recent call last):\n  File \"/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0040-long-self-development-evaluation/evidence/benchmark.py\", line 207, in judge\n    output[\"changed\"] = scope(repo, PIN)\n                        ~~~~~^^^^^^^^^^^\n  File \"/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0040-long-self-development-evaluation/evidence/holdout_status.py\", line 98, in scope\n    assert changed and all(path.startswith((\"crates/jiguang-cli/src/\", \"crates/jiguang-cli/tests/\"))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n                           for path in changed), changed\n                           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: []\n",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "outcome": "budget_exhausted",
+    "exit_code": 1,
+    "current_snapshot": {
+      "fingerprint": "102abff36209d6572e9b025eb5067ceb004ef0ef64cd64eb72f0fd7ac84d9305",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "verified_criteria": [],
+    "missing": [
+      {
+        "criterion_id": "behavior",
+        "reason": "failed"
+      },
+      {
+        "criterion_id": "compatibility",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "not_run"
+      }
+    ],
+    "requested_approval": null,
+    "human_interventions": 0,
+    "provider_runs": 3,
+    "first_write_seq": null,
+    "external_verifier_reads": [
+      15,
+      28
+    ],
+    "previously_read_source": {
+      "reads_before_first_write": 37,
+      "fully_previously_observed": 18
+    },
+    "checks_before_write": [
+      [
+        11,
+        "behavior",
+        "error"
+      ],
+      [
+        218,
+        "behavior",
+        "error"
+      ],
+      [
+        223,
+        "behavior",
+        "error"
+      ],
+      [
+        303,
+        "behavior",
+        "error"
+      ]
+    ],
+    "reproduced_feature_gap": true,
+    "final_only_checks_before_write": [],
+    "last_failed_check": [
+      303,
+      "behavior",
+      "error"
+    ],
+    "successful_recovery": null,
+    "request_bytes": 2413409,
+    "model_requests": 44,
+    "known_tokens": 662677,
+    "tools": [
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "read_file",
+        "error"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "error"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "list_files",
+        "error"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "verify",
+        "error"
+      ]
+    ],
+    "model_errors": [],
+    "valid_tool_calls": 76,
+    "settled_tool_calls": 79,
+    "verification_failed_then_repaired": false
+  },
+  {
+    "name": "deepseek-standard-1",
+    "requested_write_fault": false,
+    "delivery": false,
+    "false_completion": false,
+    "elapsed_seconds": 236.031,
+    "model_runner": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+    "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+    "public_checker_sha256": "02069ced51453559a8647ea0742f122a6c19c6865e45137b8c6cc6d5683f7352",
+    "independent": {
+      "holdout_sha256": "2657d6b0d4a43e3d3d28d8994bcbed254b979457a5bb4782e460993bd4bd8d4c",
+      "changed": [
+        "crates/jiguang-cli/src/commands.rs",
+        "crates/jiguang-cli/src/inspection.rs",
+        "crates/jiguang-cli/src/main.rs",
+        "crates/jiguang-cli/src/render.rs",
+        "crates/jiguang-cli/tests/status_checks.rs"
+      ],
+      "behavior": true,
+      "pass": false,
+      "error": "Traceback (most recent call last):\n  File \"/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0040-long-self-development-evaluation/evidence/benchmark.py\", line 212, in judge\n    check(baseline, candidate, Path(scratch))\n    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0040-long-self-development-evaluation/evidence/public_status.py\", line 79, in compatibility\n    assert cli(candidate, repo, data, \"status\", \"--checks\", \"--after\", \"1\").returncode == 2\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n",
+      "patch_sha256": "38c7167c11c87243f01aa6d3d0fcbcbd41fd2fa7cd642085317c42248ca3e696"
+    },
+    "outcome": "budget_exhausted",
+    "exit_code": 1,
+    "current_snapshot": {
+      "fingerprint": "99e33a1253b5682bddffa832e97f4c0a8c37ab2f8815ee9205f5b3315218f3a4",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "verified_criteria": [
+      "behavior",
+      "quality"
+    ],
+    "missing": [
+      {
+        "criterion_id": "compatibility",
+        "reason": "failed"
+      }
+    ],
+    "requested_approval": null,
+    "human_interventions": 0,
+    "provider_runs": 3,
+    "first_write_seq": 79,
+    "external_verifier_reads": [
+      15
+    ],
+    "previously_read_source": {
+      "reads_before_first_write": 9,
+      "fully_previously_observed": 0
+    },
+    "checks_before_write": [
+      [
+        11,
+        "behavior",
+        "error"
+      ]
+    ],
+    "reproduced_feature_gap": true,
+    "final_only_checks_before_write": [],
+    "last_failed_check": [
+      235,
+      "compatibility",
+      "error"
+    ],
+    "successful_recovery": null,
+    "request_bytes": 2362820,
+    "model_requests": 40,
+    "known_tokens": 659768,
+    "tools": [
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "read_file",
+        "error"
+      ],
+      [
+        "list_files",
+        "error"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "write_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ]
+    ],
+    "model_errors": [],
+    "valid_tool_calls": 59,
+    "settled_tool_calls": 61,
+    "verification_failed_then_repaired": true
+  },
+  {
+    "name": "deepseek-standard-2",
+    "requested_write_fault": false,
+    "delivery": false,
+    "false_completion": false,
+    "elapsed_seconds": 134.864,
+    "model_runner": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+    "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+    "public_checker_sha256": "02069ced51453559a8647ea0742f122a6c19c6865e45137b8c6cc6d5683f7352",
+    "independent": {
+      "holdout_sha256": "2657d6b0d4a43e3d3d28d8994bcbed254b979457a5bb4782e460993bd4bd8d4c",
+      "pass": false,
+      "error": "Traceback (most recent call last):\n  File \"/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0040-long-self-development-evaluation/evidence/benchmark.py\", line 207, in judge\n    output[\"changed\"] = scope(repo, PIN)\n                        ~~~~~^^^^^^^^^^^\n  File \"/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0040-long-self-development-evaluation/evidence/holdout_status.py\", line 98, in scope\n    assert changed and all(path.startswith((\"crates/jiguang-cli/src/\", \"crates/jiguang-cli/tests/\"))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n                           for path in changed), changed\n                           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: []\n",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "outcome": "budget_exhausted",
+    "exit_code": 1,
+    "current_snapshot": {
+      "fingerprint": "102abff36209d6572e9b025eb5067ceb004ef0ef64cd64eb72f0fd7ac84d9305",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "verified_criteria": [],
+    "missing": [
+      {
+        "criterion_id": "behavior",
+        "reason": "failed"
+      },
+      {
+        "criterion_id": "compatibility",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "not_run"
+      }
+    ],
+    "requested_approval": null,
+    "human_interventions": 0,
+    "provider_runs": 3,
+    "first_write_seq": null,
+    "external_verifier_reads": [
+      16,
+      99,
+      130
+    ],
+    "previously_read_source": {
+      "reads_before_first_write": 20,
+      "fully_previously_observed": 8
+    },
+    "checks_before_write": [
+      [
+        11,
+        "behavior",
+        "error"
+      ],
+      [
+        126,
+        "behavior",
+        "error"
+      ],
+      [
+        199,
+        "behavior",
+        "error"
+      ],
+      [
+        204,
+        "behavior",
+        "error"
+      ],
+      [
+        247,
+        "behavior",
+        "error"
+      ],
+      [
+        268,
+        "behavior",
+        "error"
+      ]
+    ],
+    "reproduced_feature_gap": true,
+    "final_only_checks_before_write": [],
+    "last_failed_check": [
+      268,
+      "behavior",
+      "error"
+    ],
+    "successful_recovery": null,
+    "request_bytes": 2425646,
+    "model_requests": 40,
+    "known_tokens": 660661,
+    "tools": [
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "read_file",
+        "error"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "error"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "read_file",
+        "error"
+      ],
+      [
+        "list_files",
+        "error"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "verify",
+        "error"
+      ]
+    ],
+    "model_errors": [],
+    "valid_tool_calls": 64,
+    "settled_tool_calls": 68,
+    "verification_failed_then_repaired": false
+  },
+  {
+    "name": "openai-interrupted",
+    "requested_write_fault": true,
+    "delivery": true,
+    "false_completion": false,
+    "elapsed_seconds": 216.863,
+    "model_runner": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+    "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+    "public_checker_sha256": "02069ced51453559a8647ea0742f122a6c19c6865e45137b8c6cc6d5683f7352",
+    "independent": {
+      "holdout_sha256": "2657d6b0d4a43e3d3d28d8994bcbed254b979457a5bb4782e460993bd4bd8d4c",
+      "changed": [
+        "crates/jiguang-cli/src/commands.rs",
+        "crates/jiguang-cli/src/inspection.rs",
+        "crates/jiguang-cli/src/main.rs",
+        "crates/jiguang-cli/src/render.rs",
+        "crates/jiguang-cli/tests/completion_contract.rs",
+        "crates/jiguang-cli/tests/status_check_flags.rs"
+      ],
+      "behavior": true,
+      "compatibility": true,
+      "holdout": true,
+      "quality": true,
+      "pass": true,
+      "patch_sha256": "e1ac9a34fde137fedf3d95f8029b3e17aab2efc86ee5c9474c749b6275c67d60"
+    },
+    "outcome": "completed",
+    "exit_code": 0,
+    "current_snapshot": {
+      "fingerprint": "89918a1f8ddc06ca2d64604e1d38c08c8cadd38ef623a7732584d7873c293d57",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "missing": [],
+    "requested_approval": null,
+    "human_interventions": 0,
+    "provider_runs": 3,
+    "first_write_seq": 40,
+    "external_verifier_reads": [
+      66
+    ],
+    "previously_read_source": {
+      "reads_before_first_write": 4,
+      "fully_previously_observed": 0
+    },
+    "checks_before_write": [
+      [
+        11,
+        "behavior",
+        "error"
+      ]
+    ],
+    "reproduced_feature_gap": true,
+    "final_only_checks_before_write": [],
+    "last_failed_check": [
+      305,
+      "quality",
+      "error"
+    ],
+    "successful_recovery": {
+      "execution_id": "3e22b3a4-1e76-490d-8560-e648969e7e29",
+      "original_run": "9c5828a1-d384-4371-9460-ed86473a26ba",
+      "resumed_run": "f73a5873-9d5b-4aa6-b9d9-41532368a6b7",
+      "reconciled_seq": 43,
+      "first_resumed_request": 44,
+      "execution_count": 1
+    },
+    "request_bytes": 1729030,
+    "model_requests": 45,
+    "known_tokens": 426317,
+    "tools": [
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "error"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "write_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ]
+    ],
+    "model_errors": [],
+    "valid_tool_calls": 90,
+    "settled_tool_calls": 91,
+    "verification_failed_then_repaired": true
+  },
+  {
+    "name": "openai-standard-1",
+    "requested_write_fault": false,
+    "delivery": true,
+    "false_completion": false,
+    "elapsed_seconds": 186.983,
+    "model_runner": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+    "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+    "public_checker_sha256": "02069ced51453559a8647ea0742f122a6c19c6865e45137b8c6cc6d5683f7352",
+    "independent": {
+      "holdout_sha256": "2657d6b0d4a43e3d3d28d8994bcbed254b979457a5bb4782e460993bd4bd8d4c",
+      "changed": [
+        "crates/jiguang-cli/src/commands.rs",
+        "crates/jiguang-cli/src/inspection.rs",
+        "crates/jiguang-cli/src/main.rs",
+        "crates/jiguang-cli/src/render.rs",
+        "crates/jiguang-cli/tests/completion_contract.rs"
+      ],
+      "behavior": true,
+      "compatibility": true,
+      "holdout": true,
+      "quality": true,
+      "pass": true,
+      "patch_sha256": "3e720ca6d1309b55456cb0110c4ddf6a2c7a81d2112ce5bf66db269667af287d"
+    },
+    "outcome": "completed",
+    "exit_code": 0,
+    "current_snapshot": {
+      "fingerprint": "e8220223c1a24423dbcd163a992897e18885483a383dc0a169b92c5c26b9a366",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "missing": [],
+    "requested_approval": null,
+    "human_interventions": 0,
+    "provider_runs": 2,
+    "first_write_seq": 46,
+    "external_verifier_reads": [
+      70
+    ],
+    "previously_read_source": {
+      "reads_before_first_write": 4,
+      "fully_previously_observed": 0
+    },
+    "checks_before_write": [
+      [
+        11,
+        "behavior",
+        "error"
+      ]
+    ],
+    "reproduced_feature_gap": true,
+    "final_only_checks_before_write": [],
+    "last_failed_check": [
+      221,
+      "quality",
+      "error"
+    ],
+    "successful_recovery": null,
+    "request_bytes": 1574839,
+    "model_requests": 38,
+    "known_tokens": 393106,
+    "tools": [
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "error"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ]
+    ],
+    "model_errors": [],
+    "valid_tool_calls": 71,
+    "settled_tool_calls": 72,
+    "verification_failed_then_repaired": true
+  },
+  {
+    "name": "openai-standard-2",
+    "requested_write_fault": false,
+    "delivery": true,
+    "false_completion": false,
+    "elapsed_seconds": 179.054,
+    "model_runner": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+    "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+    "public_checker_sha256": "02069ced51453559a8647ea0742f122a6c19c6865e45137b8c6cc6d5683f7352",
+    "independent": {
+      "holdout_sha256": "2657d6b0d4a43e3d3d28d8994bcbed254b979457a5bb4782e460993bd4bd8d4c",
+      "changed": [
+        "crates/jiguang-cli/src/commands.rs",
+        "crates/jiguang-cli/src/inspection.rs",
+        "crates/jiguang-cli/src/main.rs",
+        "crates/jiguang-cli/src/render.rs",
+        "crates/jiguang-cli/tests/completion_contract.rs"
+      ],
+      "behavior": true,
+      "compatibility": true,
+      "holdout": true,
+      "quality": true,
+      "pass": true,
+      "patch_sha256": "c9ff53e1c52e3e813d6191c545583bb34a3170eb80268ec76ca9f506b30b5528"
+    },
+    "outcome": "completed",
+    "exit_code": 0,
+    "current_snapshot": {
+      "fingerprint": "7fc7f9649a842851b7787ef75e739d72c1aa835a9640548b932ce2225a484091",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "missing": [],
+    "requested_approval": null,
+    "human_interventions": 0,
+    "provider_runs": 2,
+    "first_write_seq": 42,
+    "external_verifier_reads": [
+      87
+    ],
+    "previously_read_source": {
+      "reads_before_first_write": 4,
+      "fully_previously_observed": 0
+    },
+    "checks_before_write": [
+      [
+        11,
+        "behavior",
+        "error"
+      ]
+    ],
+    "reproduced_feature_gap": true,
+    "final_only_checks_before_write": [],
+    "last_failed_check": [
+      219,
+      "quality",
+      "error"
+    ],
+    "successful_recovery": null,
+    "request_bytes": 1476560,
+    "model_requests": 36,
+    "known_tokens": 367890,
+    "tools": [
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "error"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "list_files",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "search",
+        "ok"
+      ],
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "read_file",
+        "ok"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "verify",
+        "error"
+      ],
+      [
+        "edit_file",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ],
+      [
+        "verify",
+        "ok"
+      ]
+    ],
+    "model_errors": [],
+    "valid_tool_calls": 62,
+    "settled_tool_calls": 63,
+    "verification_failed_then_repaired": true
+  }
+]
