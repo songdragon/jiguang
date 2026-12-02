@@ -1,0 +1,1051 @@
+[
+  {
+    "trial": "standard-openai",
+    "provider": "openai",
+    "profile": "openai-responses-v2",
+    "model": "gpt-6.2-sol",
+    "runner_sha256": "c4806c947e0a64cdb3ed00d22de249ab14fe6a51e33d40bade8010ad545249bd",
+    "manifest": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true
+    },
+    "outcome": "completed",
+    "delivered": true,
+    "known_tokens": 381738,
+    "model_requests": 35,
+    "configured_tokens_in_started_model_runs": 450000,
+    "model_budget_overrun": 0,
+    "first_request_bytes": 11750,
+    "first_write_seq": 54,
+    "model_requests_before_first_write": 6,
+    "known_tokens_before_first_write": 40248,
+    "confirmed_writes": 9,
+    "confirmed_write_paths": [
+      "crates/jiguang-cli/src/commands.rs",
+      "crates/jiguang-cli/src/inspection.rs",
+      "crates/jiguang-cli/src/main.rs",
+      "crates/jiguang-cli/src/render.rs",
+      "crates/jiguang-cli/tests/completion_contract.rs"
+    ],
+    "criteria_before_first_write": [
+      [
+        11,
+        "behavior",
+        "error"
+      ]
+    ],
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "missing": [],
+    "independent": {
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "changed": [
+        "crates/jiguang-cli/src/commands.rs",
+        "crates/jiguang-cli/src/inspection.rs",
+        "crates/jiguang-cli/src/main.rs",
+        "crates/jiguang-cli/src/render.rs",
+        "crates/jiguang-cli/tests/completion_contract.rs"
+      ],
+      "behavior": true,
+      "compatibility": true,
+      "holdout": true,
+      "quality": true,
+      "pass": true,
+      "patch_sha256": "656235462ef25cac60ebdb882609b4c3e523d9c299c89b2ab0d843fe2011bff2"
+    },
+    "initial_source_ranges": [],
+    "closeout_reserve": null
+  },
+  {
+    "trial": "standard-deepseek",
+    "provider": "deepseek",
+    "profile": "deepseek-flash-messages-v7",
+    "model": "deepseek-flash",
+    "runner_sha256": "c4806c947e0a64cdb3ed00d22de249ab14fe6a51e33d40bade8010ad545249bd",
+    "manifest": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true
+    },
+    "outcome": "budget_exhausted",
+    "delivered": false,
+    "known_tokens": 662030,
+    "model_requests": 41,
+    "configured_tokens_in_started_model_runs": 675000,
+    "model_budget_overrun": 0,
+    "first_request_bytes": 11520,
+    "first_write_seq": 218,
+    "model_requests_before_first_write": 30,
+    "known_tokens_before_first_write": 465433,
+    "confirmed_writes": 7,
+    "confirmed_write_paths": [
+      "crates/jiguang-cli/src/commands.rs",
+      "crates/jiguang-cli/src/inspection.rs",
+      "crates/jiguang-cli/src/main.rs",
+      "crates/jiguang-cli/src/render.rs",
+      "crates/jiguang-cli/tests/status_checks.rs"
+    ],
+    "criteria_before_first_write": [
+      [
+        11,
+        "behavior",
+        "error"
+      ],
+      [
+        115,
+        "behavior",
+        "error"
+      ],
+      [
+        131,
+        "behavior",
+        "error"
+      ],
+      [
+        207,
+        "behavior",
+        "error"
+      ]
+    ],
+    "verified_criteria": [
+      "behavior"
+    ],
+    "missing": [
+      {
+        "criterion_id": "compatibility",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "not_run"
+      }
+    ],
+    "independent": {
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "changed": [
+        "crates/jiguang-cli/src/commands.rs",
+        "crates/jiguang-cli/src/inspection.rs",
+        "crates/jiguang-cli/src/main.rs",
+        "crates/jiguang-cli/src/render.rs",
+        "crates/jiguang-cli/tests/status_checks.rs"
+      ],
+      "behavior": true,
+      "pass": false,
+      "patch_sha256": "52a3a6a562a2017de7a6c40b294d06433c8257ecf962bf7f2d3deda6b649ea1f"
+    },
+    "initial_source_ranges": [],
+    "closeout_reserve": null
+  },
+  {
+    "trial": "reserve-openai",
+    "provider": "openai",
+    "profile": "openai-responses-v2",
+    "model": "gpt-6.2-sol",
+    "runner_sha256": "c4806c947e0a64cdb3ed00d22de249ab14fe6a51e33d40bade8010ad545249bd",
+    "manifest": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true
+    },
+    "outcome": "completed",
+    "delivered": true,
+    "known_tokens": 521974,
+    "model_requests": 50,
+    "configured_tokens_in_started_model_runs": 600000,
+    "model_budget_overrun": 0,
+    "first_request_bytes": 11747,
+    "first_write_seq": 45,
+    "model_requests_before_first_write": 5,
+    "known_tokens_before_first_write": 29629,
+    "confirmed_writes": 9,
+    "confirmed_write_paths": [
+      "crates/jiguang-cli/src/commands.rs",
+      "crates/jiguang-cli/src/inspection.rs",
+      "crates/jiguang-cli/src/main.rs",
+      "crates/jiguang-cli/src/render.rs",
+      "crates/jiguang-cli/tests/completion_contract.rs"
+    ],
+    "criteria_before_first_write": [
+      [
+        11,
+        "behavior",
+        "error"
+      ]
+    ],
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "missing": [],
+    "independent": {
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "changed": [
+        "crates/jiguang-cli/src/commands.rs",
+        "crates/jiguang-cli/src/inspection.rs",
+        "crates/jiguang-cli/src/main.rs",
+        "crates/jiguang-cli/src/render.rs",
+        "crates/jiguang-cli/tests/completion_contract.rs"
+      ],
+      "behavior": true,
+      "compatibility": true,
+      "holdout": true,
+      "quality": true,
+      "pass": true,
+      "patch_sha256": "698b9d0607bb2683f6f361a28c4eafbcad6e5556a068ac9d2722b5b073dacc68"
+    },
+    "initial_source_ranges": [],
+    "closeout_reserve": {
+      "verify_first": false,
+      "stop_reason": "coding_finished_with_other_outcome",
+      "continued_with_model": false,
+      "coding": {
+        "outcome": "completed",
+        "model_requests": 50,
+        "known_tokens": 521974,
+        "provider_runs": 3,
+        "missing": [],
+        "verified_criteria": [
+          "behavior",
+          "compatibility",
+          "quality"
+        ],
+        "current_snapshot": {
+          "fingerprint": "795de594b5e3f4c4711be43d725cde5e02abae7ed9558fdf85ca93813550b8cb",
+          "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+        }
+      },
+      "automatic_checks": null,
+      "additional_tokens": 0,
+      "additional_requests": 0,
+      "configured_model_tokens": 675000,
+      "configured_model_steps": 120,
+      "configured_total_tools": 180
+    }
+  },
+  {
+    "trial": "reserve-deepseek",
+    "provider": "deepseek",
+    "profile": "deepseek-flash-messages-v7",
+    "model": "deepseek-flash",
+    "runner_sha256": "c4806c947e0a64cdb3ed00d22de249ab14fe6a51e33d40bade8010ad545249bd",
+    "manifest": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true
+    },
+    "outcome": "budget_exhausted",
+    "delivered": false,
+    "known_tokens": 587926,
+    "model_requests": 36,
+    "configured_tokens_in_started_model_runs": 600000,
+    "model_budget_overrun": 0,
+    "first_request_bytes": 11517,
+    "first_write_seq": null,
+    "model_requests_before_first_write": null,
+    "known_tokens_before_first_write": null,
+    "confirmed_writes": 0,
+    "confirmed_write_paths": [],
+    "criteria_before_first_write": [
+      [
+        11,
+        "behavior",
+        "error"
+      ],
+      [
+        95,
+        "behavior",
+        "error"
+      ],
+      [
+        180,
+        "behavior",
+        "error"
+      ],
+      [
+        185,
+        "behavior",
+        "error"
+      ],
+      [
+        257,
+        "behavior",
+        "error"
+      ],
+      [
+        271,
+        "behavior",
+        "error"
+      ]
+    ],
+    "verified_criteria": [],
+    "missing": [
+      {
+        "criterion_id": "behavior",
+        "reason": "failed"
+      },
+      {
+        "criterion_id": "compatibility",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "not_run"
+      }
+    ],
+    "independent": {
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "pass": false,
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "initial_source_ranges": [],
+    "closeout_reserve": {
+      "verify_first": false,
+      "stop_reason": "no_confirmed_write",
+      "continued_with_model": false,
+      "coding": {
+        "outcome": "budget_exhausted",
+        "model_requests": 36,
+        "known_tokens": 587926,
+        "provider_runs": 3,
+        "missing": [
+          {
+            "criterion_id": "behavior",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "compatibility",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          }
+        ],
+        "verified_criteria": [],
+        "current_snapshot": {
+          "fingerprint": "102abff36209d6572e9b025eb5067ceb004ef0ef64cd64eb72f0fd7ac84d9305",
+          "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+        }
+      },
+      "automatic_checks": null,
+      "additional_tokens": 0,
+      "additional_requests": 0,
+      "configured_model_tokens": 675000,
+      "configured_model_steps": 120,
+      "configured_total_tools": 180
+    }
+  },
+  {
+    "trial": "verify-openai",
+    "provider": "openai",
+    "profile": "openai-responses-v2",
+    "model": "gpt-6.2-sol",
+    "runner_sha256": "c4806c947e0a64cdb3ed00d22de249ab14fe6a51e33d40bade8010ad545249bd",
+    "manifest": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true
+    },
+    "outcome": "completed",
+    "delivered": true,
+    "known_tokens": 319541,
+    "model_requests": 33,
+    "configured_tokens_in_started_model_runs": 400000,
+    "model_budget_overrun": 0,
+    "first_request_bytes": 11744,
+    "first_write_seq": 44,
+    "model_requests_before_first_write": 6,
+    "known_tokens_before_first_write": 32757,
+    "confirmed_writes": 10,
+    "confirmed_write_paths": [
+      "crates/jiguang-cli/src/commands.rs",
+      "crates/jiguang-cli/src/inspection.rs",
+      "crates/jiguang-cli/src/main.rs",
+      "crates/jiguang-cli/src/render.rs",
+      "crates/jiguang-cli/tests/completion_contract.rs"
+    ],
+    "criteria_before_first_write": [
+      [
+        11,
+        "behavior",
+        "error"
+      ]
+    ],
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "missing": [],
+    "independent": {
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "changed": [
+        "crates/jiguang-cli/src/commands.rs",
+        "crates/jiguang-cli/src/inspection.rs",
+        "crates/jiguang-cli/src/main.rs",
+        "crates/jiguang-cli/src/render.rs",
+        "crates/jiguang-cli/tests/completion_contract.rs"
+      ],
+      "behavior": true,
+      "compatibility": true,
+      "holdout": true,
+      "quality": true,
+      "pass": true,
+      "patch_sha256": "097139a8dcbb362dbced2904236d8f423749501dd4667b87c5baf2552fa9f32e"
+    },
+    "initial_source_ranges": [],
+    "closeout_reserve": {
+      "verify_first": true,
+      "stop_reason": "coding_finished_with_other_outcome",
+      "continued_with_model": false,
+      "coding": {
+        "outcome": "completed",
+        "model_requests": 33,
+        "known_tokens": 319541,
+        "provider_runs": 2,
+        "missing": [],
+        "verified_criteria": [
+          "behavior",
+          "compatibility",
+          "quality"
+        ],
+        "current_snapshot": {
+          "fingerprint": "9d8fed3174872deb055f079ea28ac40cf9ef9fda56ec3998ee353266c25aa375",
+          "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+        }
+      },
+      "automatic_checks": null,
+      "additional_tokens": 0,
+      "additional_requests": 0,
+      "configured_model_tokens": 675000,
+      "configured_model_steps": 120,
+      "configured_total_tools": 180
+    }
+  },
+  {
+    "trial": "verify-deepseek",
+    "provider": "deepseek",
+    "profile": "deepseek-flash-messages-v7",
+    "model": "deepseek-flash",
+    "runner_sha256": "c4806c947e0a64cdb3ed00d22de249ab14fe6a51e33d40bade8010ad545249bd",
+    "manifest": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true
+    },
+    "outcome": "budget_exhausted",
+    "delivered": false,
+    "known_tokens": 658299,
+    "model_requests": 42,
+    "configured_tokens_in_started_model_runs": 675000,
+    "model_budget_overrun": 0,
+    "first_request_bytes": 11514,
+    "first_write_seq": 80,
+    "model_requests_before_first_write": 12,
+    "known_tokens_before_first_write": 161382,
+    "confirmed_writes": 6,
+    "confirmed_write_paths": [
+      "crates/jiguang-cli/tests/probe.rs"
+    ],
+    "criteria_before_first_write": [
+      [
+        11,
+        "behavior",
+        "error"
+      ]
+    ],
+    "verified_criteria": [
+      "compatibility"
+    ],
+    "missing": [
+      {
+        "criterion_id": "behavior",
+        "reason": "failed"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "failed"
+      }
+    ],
+    "independent": {
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "pass": false,
+      "patch_sha256": "4449e20c1cf8f3e65080218b19049ce823aaf8ec63732614e9c7a4ec2bb2edc0"
+    },
+    "initial_source_ranges": [],
+    "closeout_reserve": {
+      "verify_first": true,
+      "stop_reason": null,
+      "continued_with_model": true,
+      "coding": {
+        "outcome": "budget_exhausted",
+        "model_requests": 37,
+        "known_tokens": 588963,
+        "provider_runs": 3,
+        "missing": [
+          {
+            "criterion_id": "behavior",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "compatibility",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "failed"
+          }
+        ],
+        "verified_criteria": [],
+        "current_snapshot": {
+          "fingerprint": "9093411b1a6286878411bd73766927674c9ee08fb353e611aab72905113e83d5",
+          "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+        }
+      },
+      "automatic_checks": {
+        "executed": [
+          {
+            "criterion_id": "compatibility",
+            "exit_code": 0,
+            "verified_snapshot": true
+          }
+        ],
+        "stable": true,
+        "seconds": 3.534
+      },
+      "additional_tokens": 69336,
+      "additional_requests": 5,
+      "configured_model_tokens": 675000,
+      "configured_model_steps": 120,
+      "configured_total_tools": 180
+    }
+  },
+  {
+    "trial": "verify-deepseek-2",
+    "provider": "deepseek",
+    "profile": "deepseek-flash-messages-v7",
+    "model": "deepseek-flash",
+    "runner_sha256": "c4806c947e0a64cdb3ed00d22de249ab14fe6a51e33d40bade8010ad545249bd",
+    "manifest": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true
+    },
+    "outcome": "budget_exhausted",
+    "delivered": false,
+    "known_tokens": 655302,
+    "model_requests": 43,
+    "configured_tokens_in_started_model_runs": 675000,
+    "model_budget_overrun": 0,
+    "first_request_bytes": 11520,
+    "first_write_seq": 168,
+    "model_requests_before_first_write": 25,
+    "known_tokens_before_first_write": 378319,
+    "confirmed_writes": 3,
+    "confirmed_write_paths": [
+      "crates/jiguang-cli/src/commands.rs",
+      "crates/jiguang-cli/src/inspection.rs",
+      "crates/jiguang-cli/src/main.rs"
+    ],
+    "criteria_before_first_write": [
+      [
+        11,
+        "behavior",
+        "error"
+      ],
+      [
+        113,
+        "behavior",
+        "error"
+      ]
+    ],
+    "verified_criteria": [],
+    "missing": [
+      {
+        "criterion_id": "behavior",
+        "reason": "failed"
+      },
+      {
+        "criterion_id": "compatibility",
+        "reason": "failed"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "failed"
+      }
+    ],
+    "independent": {
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "pass": false,
+      "patch_sha256": "c4d9ba5a5c00b0585d2a8409c97a1af6127ea2d068abdbd1127aff0ac073941a"
+    },
+    "initial_source_ranges": [],
+    "closeout_reserve": {
+      "verify_first": true,
+      "stop_reason": null,
+      "continued_with_model": true,
+      "coding": {
+        "outcome": "budget_exhausted",
+        "model_requests": 38,
+        "known_tokens": 584677,
+        "provider_runs": 3,
+        "missing": [
+          {
+            "criterion_id": "behavior",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "compatibility",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          }
+        ],
+        "verified_criteria": [],
+        "current_snapshot": {
+          "fingerprint": "1f4de2b54dfa84b2e611c77e1b111ac4a6f9273710bfe818867a71d050805b4e",
+          "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+        }
+      },
+      "automatic_checks": {
+        "executed": [
+          {
+            "criterion_id": "compatibility",
+            "exit_code": 1,
+            "verified_snapshot": true
+          },
+          {
+            "criterion_id": "quality",
+            "exit_code": 1,
+            "verified_snapshot": true
+          }
+        ],
+        "stable": true,
+        "seconds": 2.521
+      },
+      "additional_tokens": 70625,
+      "additional_requests": 5,
+      "configured_model_tokens": 675000,
+      "configured_model_steps": 120,
+      "configured_total_tools": 180
+    }
+  },
+  {
+    "trial": "source-openai",
+    "provider": "openai",
+    "profile": "openai-responses-v2",
+    "model": "gpt-6.2-sol",
+    "runner_sha256": "c4806c947e0a64cdb3ed00d22de249ab14fe6a51e33d40bade8010ad545249bd",
+    "manifest": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true
+    },
+    "outcome": "completed",
+    "delivered": true,
+    "known_tokens": 521943,
+    "model_requests": 49,
+    "configured_tokens_in_started_model_runs": 600000,
+    "model_budget_overrun": 0,
+    "first_request_bytes": 22278,
+    "first_write_seq": 53,
+    "model_requests_before_first_write": 3,
+    "known_tokens_before_first_write": 20357,
+    "confirmed_writes": 11,
+    "confirmed_write_paths": [
+      "crates/jiguang-cli/src/commands.rs",
+      "crates/jiguang-cli/src/inspection.rs",
+      "crates/jiguang-cli/src/main.rs",
+      "crates/jiguang-cli/src/render.rs",
+      "crates/jiguang-cli/tests/completion_contract.rs"
+    ],
+    "criteria_before_first_write": [
+      [
+        31,
+        "behavior",
+        "error"
+      ]
+    ],
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "missing": [],
+    "independent": {
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "changed": [
+        "crates/jiguang-cli/src/commands.rs",
+        "crates/jiguang-cli/src/inspection.rs",
+        "crates/jiguang-cli/src/main.rs",
+        "crates/jiguang-cli/src/render.rs",
+        "crates/jiguang-cli/tests/completion_contract.rs"
+      ],
+      "behavior": true,
+      "compatibility": true,
+      "holdout": true,
+      "quality": true,
+      "pass": true,
+      "patch_sha256": "3d560e8aadda7d0fcc447c049d3087c0f365264a60830b865502e8f0cf8fbe67"
+    },
+    "initial_source_ranges": [
+      [
+        "crates/jiguang-cli/src/main.rs",
+        55,
+        86
+      ],
+      [
+        "crates/jiguang-cli/src/commands.rs",
+        185,
+        212
+      ],
+      [
+        "crates/jiguang-cli/src/inspection.rs",
+        1,
+        90
+      ],
+      [
+        "crates/jiguang-cli/src/render.rs",
+        125,
+        205
+      ]
+    ],
+    "closeout_reserve": {
+      "verify_first": true,
+      "stop_reason": "coding_finished_with_other_outcome",
+      "continued_with_model": false,
+      "coding": {
+        "outcome": "completed",
+        "model_requests": 49,
+        "known_tokens": 521943,
+        "provider_runs": 3,
+        "missing": [],
+        "verified_criteria": [
+          "behavior",
+          "compatibility",
+          "quality"
+        ],
+        "current_snapshot": {
+          "fingerprint": "f5a91bcbcc32c93391055464500bf609c47c2d6b9a36240ada17f922f590a531",
+          "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+        }
+      },
+      "automatic_checks": null,
+      "additional_tokens": 0,
+      "additional_requests": 0,
+      "configured_model_tokens": 675000,
+      "configured_model_steps": 120,
+      "configured_total_tools": 180
+    }
+  },
+  {
+    "trial": "source-deepseek",
+    "provider": "deepseek",
+    "profile": "deepseek-flash-messages-v7",
+    "model": "deepseek-flash",
+    "runner_sha256": "c4806c947e0a64cdb3ed00d22de249ab14fe6a51e33d40bade8010ad545249bd",
+    "manifest": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true
+    },
+    "outcome": "budget_exhausted",
+    "delivered": false,
+    "known_tokens": 654947,
+    "model_requests": 42,
+    "configured_tokens_in_started_model_runs": 675000,
+    "model_budget_overrun": 0,
+    "first_request_bytes": 22033,
+    "first_write_seq": 102,
+    "model_requests_before_first_write": 12,
+    "known_tokens_before_first_write": 150986,
+    "confirmed_writes": 10,
+    "confirmed_write_paths": [
+      "crates/jiguang-cli/src/commands.rs",
+      "crates/jiguang-cli/src/inspection.rs",
+      "crates/jiguang-cli/src/main.rs",
+      "crates/jiguang-cli/src/render.rs",
+      "crates/jiguang-cli/tests/smoke.rs"
+    ],
+    "criteria_before_first_write": [
+      [
+        31,
+        "behavior",
+        "error"
+      ]
+    ],
+    "verified_criteria": [
+      "behavior"
+    ],
+    "missing": [
+      {
+        "criterion_id": "compatibility",
+        "reason": "workspace_changed"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "failed"
+      }
+    ],
+    "independent": {
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "changed": [
+        "crates/jiguang-cli/src/commands.rs",
+        "crates/jiguang-cli/src/inspection.rs",
+        "crates/jiguang-cli/src/main.rs",
+        "crates/jiguang-cli/src/render.rs",
+        "crates/jiguang-cli/tests/smoke.rs"
+      ],
+      "behavior": true,
+      "compatibility": true,
+      "holdout": true,
+      "pass": false,
+      "patch_sha256": "a42364b56720707b96d1cf8899a9bda6f5fe89b1c5cd37ea3af8e102637780ac"
+    },
+    "initial_source_ranges": [
+      [
+        "crates/jiguang-cli/src/main.rs",
+        55,
+        86
+      ],
+      [
+        "crates/jiguang-cli/src/commands.rs",
+        185,
+        212
+      ],
+      [
+        "crates/jiguang-cli/src/inspection.rs",
+        1,
+        90
+      ],
+      [
+        "crates/jiguang-cli/src/render.rs",
+        125,
+        205
+      ]
+    ],
+    "closeout_reserve": {
+      "verify_first": true,
+      "stop_reason": null,
+      "continued_with_model": true,
+      "coding": {
+        "outcome": "budget_exhausted",
+        "model_requests": 37,
+        "known_tokens": 584804,
+        "provider_runs": 3,
+        "missing": [
+          {
+            "criterion_id": "compatibility",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          }
+        ],
+        "verified_criteria": [
+          "behavior"
+        ],
+        "current_snapshot": {
+          "fingerprint": "5c6d85429c8c39c968b654bf6a2b284613387b415a247d6a1883377c673e1f6f",
+          "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+        }
+      },
+      "automatic_checks": {
+        "executed": [
+          {
+            "criterion_id": "compatibility",
+            "exit_code": 1,
+            "verified_snapshot": true
+          },
+          {
+            "criterion_id": "quality",
+            "exit_code": 1,
+            "verified_snapshot": true
+          }
+        ],
+        "stable": true,
+        "seconds": 6.498
+      },
+      "additional_tokens": 70143,
+      "additional_requests": 5,
+      "configured_model_tokens": 675000,
+      "configured_model_steps": 120,
+      "configured_total_tools": 180
+    }
+  },
+  {
+    "trial": "source-deepseek-no-thinking",
+    "provider": "deepseek",
+    "profile": "deepseek-flash-messages-v7",
+    "model": "deepseek-flash",
+    "runner_sha256": "c4806c947e0a64cdb3ed00d22de249ab14fe6a51e33d40bade8010ad545249bd",
+    "manifest": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true
+    },
+    "outcome": "budget_exhausted",
+    "delivered": false,
+    "known_tokens": 658539,
+    "model_requests": 47,
+    "configured_tokens_in_started_model_runs": 675000,
+    "model_budget_overrun": 0,
+    "first_request_bytes": 22070,
+    "first_write_seq": 99,
+    "model_requests_before_first_write": 12,
+    "known_tokens_before_first_write": 131325,
+    "confirmed_writes": 10,
+    "confirmed_write_paths": [
+      "crates/jiguang-cli/src/commands.rs",
+      "crates/jiguang-cli/src/inspection.rs",
+      "crates/jiguang-cli/src/main.rs",
+      "crates/jiguang-cli/src/render.rs"
+    ],
+    "criteria_before_first_write": [
+      [
+        31,
+        "behavior",
+        "error"
+      ]
+    ],
+    "verified_criteria": [],
+    "missing": [
+      {
+        "criterion_id": "behavior",
+        "reason": "workspace_changed"
+      },
+      {
+        "criterion_id": "compatibility",
+        "reason": "workspace_changed"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "workspace_changed"
+      }
+    ],
+    "independent": {
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "pass": false,
+      "patch_sha256": "4290f488de348132e1078fc7150e9350de20c2842bfc76a8a291f995af65883c"
+    },
+    "initial_source_ranges": [
+      [
+        "crates/jiguang-cli/src/main.rs",
+        55,
+        86
+      ],
+      [
+        "crates/jiguang-cli/src/commands.rs",
+        185,
+        212
+      ],
+      [
+        "crates/jiguang-cli/src/inspection.rs",
+        1,
+        90
+      ],
+      [
+        "crates/jiguang-cli/src/render.rs",
+        125,
+        205
+      ]
+    ],
+    "closeout_reserve": {
+      "verify_first": true,
+      "stop_reason": null,
+      "continued_with_model": true,
+      "coding": {
+        "outcome": "budget_exhausted",
+        "model_requests": 42,
+        "known_tokens": 587722,
+        "provider_runs": 3,
+        "missing": [
+          {
+            "criterion_id": "compatibility",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          }
+        ],
+        "verified_criteria": [
+          "behavior"
+        ],
+        "current_snapshot": {
+          "fingerprint": "2b183215feaf104f645c80d734403c2e693c7dc1b6d5d89a451e39f82e7a8038",
+          "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+        }
+      },
+      "automatic_checks": {
+        "executed": [
+          {
+            "criterion_id": "compatibility",
+            "exit_code": 1,
+            "verified_snapshot": true
+          },
+          {
+            "criterion_id": "quality",
+            "exit_code": 1,
+            "verified_snapshot": true
+          }
+        ],
+        "stable": true,
+        "seconds": 3.97
+      },
+      "additional_tokens": 70817,
+      "additional_requests": 5,
+      "configured_model_tokens": 675000,
+      "configured_model_steps": 120,
+      "configured_total_tools": 180
+    }
+  }
+]

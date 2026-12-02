@@ -91,14 +91,18 @@ def verify_interruption(out, interrupted):
 
 
 def live(out, baseline, runner, provider, interrupt, *,
-         argument_diagnostics=False, resume_input=""):
+         argument_diagnostics=False, resume_input="", budget=None, seed_reads=(), thinking=None):
     repo, state = out / "workspace", out / "state"
     run_env = local_env()
     run_env["HOME"] = os.environ["HOME"]
     credential = KEYS[provider]
     run_env[credential] = os.environ[credential]
     fake = out / "seed.json"
-    write_json(fake, [{"action": "needs_input", "message": "Start the selected model."}])
+    write_json(fake, [
+        {"action": "tool", "call": {"tool": "read_file", "path": path,
+                                   "start_line": start, "end_line": end}}
+        for path, start, end in seed_reads
+    ] + [{"action": "needs_input", "message": "Start the selected model."}])
     criteria = []
     for name, requirement in CHECKS.items():
         criteria.extend(["--accept", json.dumps(dict(
@@ -108,10 +112,19 @@ def live(out, baseline, runner, provider, interrupt, *,
     seed = cli(runner, repo, state, "run", (HERE / "task.md").read_text(), *criteria,
                "--fake-script", fake)
     assert seed.returncode == 1, (seed.returncode, seed.stderr)
+    if seed_reads:
+        rows = map(json.loads, status(runner, out, "--events").splitlines())
+        results = [row["result"] for row in rows if row["kind"] == "tool_finished"]
+        assert len(results) == len(seed_reads)
+        assert all(result["status"] == "ok" and result.get("file_read_sha256") for result in results)
     task = json.loads(status(runner, out))["task"]["id"]
     model, profile, *protocol = SETTINGS[provider]
+    if thinking is not None:
+        assert "--thinking" in protocol
+        protocol[protocol.index("--thinking") + 1] = thinking
+    run_budget = BUDGET if budget is None else budget
     resume = [runner, "--workspace", repo, "--data-dir", state, "resume", task,
-              "--provider", provider, "--model", model, "--profile", profile, *protocol, *BUDGET]
+              "--provider", provider, "--model", model, "--profile", profile, *protocol, *run_budget]
     if resume_input:
         resume.extend(["--input", resume_input])
     (database,) = state.glob("*/tasks.sqlite3")
