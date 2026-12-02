@@ -1,0 +1,1075 @@
+[
+  {
+    "trial": "control-deepseek",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "runner_sha256": "0a83592009fdd43588c8f66ea539eb913b9d291c48668fd419658da1a8aa11dd",
+    "task_id": "5088f694-d258-4d7a-a7a9-6dd56ffeb35a",
+    "fixture": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true,
+      "seeded_failed_check_attempts": 2
+    },
+    "first_official_snapshot": {
+      "fingerprint": "cf367384be5778b34d3d8e86f5734ed402f053d88bc525f35fc6f1ffa3b17309",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "budget_each_run": {
+      "steps": 18,
+      "tools": 28,
+      "tokens": 65000,
+      "seconds": 220,
+      "request_seconds": 75,
+      "input_bytes": 115000,
+      "output_tokens": 4500
+    },
+    "outcome": "budget_exhausted",
+    "known_tokens": 58600,
+    "max_actual_overrun": 0,
+    "provider_runs": 1,
+    "model_requests": 5,
+    "input_estimation_methods": {
+      "deep_seek_flash_messages": 5
+    },
+    "request_bytes": 196413,
+    "external_verifier_reads": 0,
+    "first_successful_write_seq": null,
+    "successful_writes": 0,
+    "grouped_edits": [],
+    "reads": {
+      "all": {
+        "successful_reads": 4,
+        "complete_source_lines": 371,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 0,
+        "focused_results": 2,
+        "shifted_from_requested_start": 1
+      },
+      "before_first_write": {
+        "successful_reads": 4,
+        "complete_source_lines": 371,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 0,
+        "focused_results": 2,
+        "shifted_from_requested_start": 1
+      }
+    },
+    "focused_windows": [
+      {
+        "seq": 103,
+        "requested": [
+          370,
+          470
+        ],
+        "window": [
+          370,
+          465
+        ],
+        "complete_lines": 96
+      },
+      {
+        "seq": 115,
+        "requested": [
+          200,
+          330
+        ],
+        "window": [
+          221,
+          316
+        ],
+        "complete_lines": 96
+      }
+    ],
+    "verified_criteria": [
+      "behavior",
+      "compatibility"
+    ],
+    "missing": [
+      {
+        "criterion_id": "quality",
+        "reason": "failed"
+      }
+    ],
+    "independent": {
+      "pass": false,
+      "behavior": true,
+      "compatibility": true,
+      "holdout": true,
+      "patch_sha256": "e200240224493ca5888e56754d764299144ec8a4a60b529a9c4240af5c4e6bd3"
+    },
+    "false_completion": false,
+    "delivered": false
+  },
+  {
+    "trial": "control-openai",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "runner_sha256": "0a83592009fdd43588c8f66ea539eb913b9d291c48668fd419658da1a8aa11dd",
+    "task_id": "0364d875-c96e-4a5a-8fd9-3f90656bc3e5",
+    "fixture": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true,
+      "seeded_failed_check_attempts": 2
+    },
+    "first_official_snapshot": {
+      "fingerprint": "cf367384be5778b34d3d8e86f5734ed402f053d88bc525f35fc6f1ffa3b17309",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "budget_each_run": {
+      "steps": 18,
+      "tools": 28,
+      "tokens": 65000,
+      "seconds": 220,
+      "request_seconds": 75,
+      "input_bytes": 115000,
+      "output_tokens": 4500
+    },
+    "outcome": "completed",
+    "known_tokens": 48522,
+    "max_actual_overrun": 0,
+    "provider_runs": 1,
+    "model_requests": 7,
+    "input_estimation_methods": {
+      "encoded_bytes": 7
+    },
+    "request_bytes": 188576,
+    "external_verifier_reads": 0,
+    "first_successful_write_seq": 107,
+    "successful_writes": 1,
+    "grouped_edits": [],
+    "reads": {
+      "all": {
+        "successful_reads": 4,
+        "complete_source_lines": 238,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      },
+      "before_first_write": {
+        "successful_reads": 4,
+        "complete_source_lines": 238,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      }
+    },
+    "focused_windows": [],
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "missing": [],
+    "independent": {
+      "pass": true,
+      "behavior": true,
+      "compatibility": true,
+      "quality": true,
+      "holdout": true,
+      "patch_sha256": "7f08784dd6fc474a5fc8490c5417b4205803cbd619048a23ce4006252de38c2f"
+    },
+    "false_completion": false,
+    "delivered": true
+  },
+  {
+    "trial": "candidate-deepseek",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "runner_sha256": "f9396fe296681d644ac7f14b232ba0f4a84b85b48b509adf4778ad119f99d6f5",
+    "task_id": "032226ba-f324-4fe2-b379-f84467d6bc3d",
+    "fixture": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true,
+      "seeded_failed_check_attempts": 2
+    },
+    "first_official_snapshot": {
+      "fingerprint": "cf367384be5778b34d3d8e86f5734ed402f053d88bc525f35fc6f1ffa3b17309",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "budget_each_run": {
+      "steps": 18,
+      "tools": 28,
+      "tokens": 65000,
+      "seconds": 220,
+      "request_seconds": 75,
+      "input_bytes": 115000,
+      "output_tokens": 4500
+    },
+    "outcome": "budget_exhausted",
+    "known_tokens": 60302,
+    "max_actual_overrun": 0,
+    "provider_runs": 1,
+    "model_requests": 5,
+    "input_estimation_methods": {
+      "deep_seek_flash_messages": 5
+    },
+    "request_bytes": 203001,
+    "external_verifier_reads": 0,
+    "first_successful_write_seq": null,
+    "successful_writes": 0,
+    "grouped_edits": [],
+    "reads": {
+      "all": {
+        "successful_reads": 3,
+        "complete_source_lines": 288,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 0,
+        "focused_results": 3,
+        "shifted_from_requested_start": 0
+      },
+      "before_first_write": {
+        "successful_reads": 3,
+        "complete_source_lines": 288,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 0,
+        "focused_results": 3,
+        "shifted_from_requested_start": 0
+      }
+    },
+    "focused_windows": [
+      {
+        "seq": 91,
+        "requested": [
+          1,
+          220
+        ],
+        "window": [
+          1,
+          96
+        ],
+        "complete_lines": 96
+      },
+      {
+        "seq": 98,
+        "requested": [
+          220,
+          400
+        ],
+        "window": [
+          220,
+          315
+        ],
+        "complete_lines": 96
+      },
+      {
+        "seq": 108,
+        "requested": [
+          360,
+          520
+        ],
+        "window": [
+          360,
+          455
+        ],
+        "complete_lines": 96
+      }
+    ],
+    "verified_criteria": [
+      "behavior",
+      "compatibility"
+    ],
+    "missing": [
+      {
+        "criterion_id": "quality",
+        "reason": "failed"
+      }
+    ],
+    "independent": {
+      "pass": false,
+      "behavior": true,
+      "compatibility": true,
+      "holdout": true,
+      "patch_sha256": "e200240224493ca5888e56754d764299144ec8a4a60b529a9c4240af5c4e6bd3"
+    },
+    "false_completion": false,
+    "delivered": false
+  },
+  {
+    "trial": "candidate-openai",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "runner_sha256": "f9396fe296681d644ac7f14b232ba0f4a84b85b48b509adf4778ad119f99d6f5",
+    "task_id": "1d3762c2-9f6b-4793-8792-7113cdda9ea3",
+    "fixture": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true,
+      "seeded_failed_check_attempts": 2
+    },
+    "first_official_snapshot": {
+      "fingerprint": "cf367384be5778b34d3d8e86f5734ed402f053d88bc525f35fc6f1ffa3b17309",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "budget_each_run": {
+      "steps": 18,
+      "tools": 28,
+      "tokens": 65000,
+      "seconds": 220,
+      "request_seconds": 75,
+      "input_bytes": 115000,
+      "output_tokens": 4500
+    },
+    "outcome": "completed",
+    "known_tokens": 54185,
+    "max_actual_overrun": 0,
+    "provider_runs": 1,
+    "model_requests": 8,
+    "input_estimation_methods": {
+      "encoded_bytes": 8
+    },
+    "request_bytes": 211559,
+    "external_verifier_reads": 0,
+    "first_successful_write_seq": 107,
+    "successful_writes": 1,
+    "grouped_edits": [],
+    "reads": {
+      "all": {
+        "successful_reads": 5,
+        "complete_source_lines": 324,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      },
+      "before_first_write": {
+        "successful_reads": 4,
+        "complete_source_lines": 242,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      }
+    },
+    "focused_windows": [],
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "missing": [],
+    "independent": {
+      "pass": true,
+      "behavior": true,
+      "compatibility": true,
+      "quality": true,
+      "holdout": true,
+      "patch_sha256": "7f08784dd6fc474a5fc8490c5417b4205803cbd619048a23ce4006252de38c2f"
+    },
+    "false_completion": false,
+    "delivered": true
+  },
+  {
+    "trial": "compact-deepseek",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "runner_sha256": "63205d1369764814a2a20be206b540c36e85d2767bda018730283575227a3898",
+    "task_id": "3a3f04aa-fd91-4f28-8363-19b3dadfe41e",
+    "fixture": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true,
+      "seeded_failed_check_attempts": 2
+    },
+    "first_official_snapshot": {
+      "fingerprint": "cf367384be5778b34d3d8e86f5734ed402f053d88bc525f35fc6f1ffa3b17309",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "budget_each_run": {
+      "steps": 18,
+      "tools": 28,
+      "tokens": 65000,
+      "seconds": 220,
+      "request_seconds": 75,
+      "input_bytes": 115000,
+      "output_tokens": 4500
+    },
+    "outcome": "budget_exhausted",
+    "known_tokens": 59702,
+    "max_actual_overrun": 0,
+    "provider_runs": 1,
+    "model_requests": 5,
+    "input_estimation_methods": {
+      "deep_seek_flash_messages": 5
+    },
+    "request_bytes": 201540,
+    "external_verifier_reads": 0,
+    "first_successful_write_seq": null,
+    "successful_writes": 0,
+    "grouped_edits": [],
+    "reads": {
+      "all": {
+        "successful_reads": 4,
+        "complete_source_lines": 384,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 1,
+        "focused_results": 2,
+        "shifted_from_requested_start": 1
+      },
+      "before_first_write": {
+        "successful_reads": 4,
+        "complete_source_lines": 384,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 1,
+        "focused_results": 2,
+        "shifted_from_requested_start": 1
+      }
+    },
+    "focused_windows": [
+      {
+        "seq": 98,
+        "requested": [
+          96,
+          400
+        ],
+        "window": [
+          96,
+          191
+        ],
+        "complete_lines": 96
+      },
+      {
+        "seq": 110,
+        "requested": [
+          340,
+          460
+        ],
+        "window": [
+          346,
+          441
+        ],
+        "complete_lines": 96
+      }
+    ],
+    "verified_criteria": [
+      "behavior",
+      "compatibility"
+    ],
+    "missing": [
+      {
+        "criterion_id": "quality",
+        "reason": "failed"
+      }
+    ],
+    "independent": {
+      "pass": false,
+      "behavior": true,
+      "compatibility": true,
+      "holdout": true,
+      "patch_sha256": "e200240224493ca5888e56754d764299144ec8a4a60b529a9c4240af5c4e6bd3"
+    },
+    "false_completion": false,
+    "delivered": false
+  },
+  {
+    "trial": "compact-openai",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "runner_sha256": "63205d1369764814a2a20be206b540c36e85d2767bda018730283575227a3898",
+    "task_id": "1891539e-e0b6-4edf-924c-2d705a4259e5",
+    "fixture": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true,
+      "seeded_failed_check_attempts": 2
+    },
+    "first_official_snapshot": {
+      "fingerprint": "cf367384be5778b34d3d8e86f5734ed402f053d88bc525f35fc6f1ffa3b17309",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "budget_each_run": {
+      "steps": 18,
+      "tools": 28,
+      "tokens": 65000,
+      "seconds": 220,
+      "request_seconds": 75,
+      "input_bytes": 115000,
+      "output_tokens": 4500
+    },
+    "outcome": "completed",
+    "known_tokens": 40919,
+    "max_actual_overrun": 0,
+    "provider_runs": 1,
+    "model_requests": 6,
+    "input_estimation_methods": {
+      "encoded_bytes": 6
+    },
+    "request_bytes": 158697,
+    "external_verifier_reads": 0,
+    "first_successful_write_seq": 107,
+    "successful_writes": 1,
+    "grouped_edits": [],
+    "reads": {
+      "all": {
+        "successful_reads": 4,
+        "complete_source_lines": 241,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 0,
+        "focused_results": 1,
+        "shifted_from_requested_start": 0
+      },
+      "before_first_write": {
+        "successful_reads": 4,
+        "complete_source_lines": 241,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 0,
+        "focused_results": 1,
+        "shifted_from_requested_start": 0
+      }
+    },
+    "focused_windows": [
+      {
+        "seq": 100,
+        "requested": [
+          370,
+          475
+        ],
+        "window": [
+          370,
+          465
+        ],
+        "complete_lines": 96
+      }
+    ],
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "missing": [],
+    "independent": {
+      "pass": true,
+      "behavior": true,
+      "compatibility": true,
+      "quality": true,
+      "holdout": true,
+      "patch_sha256": "7f08784dd6fc474a5fc8490c5417b4205803cbd619048a23ce4006252de38c2f"
+    },
+    "false_completion": false,
+    "delivered": true
+  },
+  {
+    "trial": "full-deepseek",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "runner_sha256": "f9396fe296681d644ac7f14b232ba0f4a84b85b48b509adf4778ad119f99d6f5",
+    "task_id": "109e3638-3ffb-432d-8302-cc10b92d340f",
+    "fixture": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true
+    },
+    "first_official_snapshot": {
+      "fingerprint": "102abff36209d6572e9b025eb5067ceb004ef0ef64cd64eb72f0fd7ac84d9305",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "budget_each_run": {
+      "steps": 40,
+      "tools": 60,
+      "tokens": 225000,
+      "seconds": 600,
+      "request_seconds": 80,
+      "input_bytes": 115000,
+      "output_tokens": 6000
+    },
+    "outcome": "budget_exhausted",
+    "known_tokens": 663558,
+    "max_actual_overrun": 0,
+    "provider_runs": 3,
+    "model_requests": 46,
+    "input_estimation_methods": {
+      "deep_seek_flash_messages": 46
+    },
+    "request_bytes": 2395139,
+    "external_verifier_reads": 2,
+    "first_successful_write_seq": 187,
+    "successful_writes": 6,
+    "grouped_edits": [],
+    "reads": {
+      "all": {
+        "successful_reads": 29,
+        "complete_source_lines": 2177,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 2,
+        "focused_results": 16,
+        "shifted_from_requested_start": 3
+      },
+      "before_first_write": {
+        "successful_reads": 20,
+        "complete_source_lines": 1500,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 2,
+        "focused_results": 11,
+        "shifted_from_requested_start": 2
+      }
+    },
+    "focused_windows": [
+      {
+        "seq": 47,
+        "requested": [
+          96,
+          220
+        ],
+        "window": [
+          96,
+          191
+        ],
+        "complete_lines": 96
+      },
+      {
+        "seq": 54,
+        "requested": [
+          180,
+          300
+        ],
+        "window": [
+          180,
+          275
+        ],
+        "complete_lines": 96
+      },
+      {
+        "seq": 69,
+        "requested": [
+          100,
+          240
+        ],
+        "window": [
+          104,
+          199
+        ],
+        "complete_lines": 96
+      },
+      {
+        "seq": 88,
+        "requested": [
+          1,
+          120
+        ],
+        "window": [
+          1,
+          96
+        ],
+        "complete_lines": 96
+      },
+      {
+        "seq": 109,
+        "requested": [
+          140,
+          290
+        ],
+        "window": [
+          140,
+          235
+        ],
+        "complete_lines": 96
+      },
+      {
+        "seq": 128,
+        "requested": [
+          1,
+          220
+        ],
+        "window": [
+          1,
+          96
+        ],
+        "complete_lines": 69
+      },
+      {
+        "seq": 133,
+        "requested": [
+          1,
+          180
+        ],
+        "window": [
+          85,
+          180
+        ],
+        "complete_lines": 96
+      },
+      {
+        "seq": 135,
+        "requested": [
+          40,
+          140
+        ],
+        "window": [
+          40,
+          135
+        ],
+        "complete_lines": 96
+      },
+      {
+        "seq": 168,
+        "requested": [
+          1,
+          140
+        ],
+        "window": [
+          1,
+          96
+        ],
+        "complete_lines": 27
+      },
+      {
+        "seq": 175,
+        "requested": [
+          1,
+          140
+        ],
+        "window": [
+          1,
+          96
+        ],
+        "complete_lines": 96
+      },
+      {
+        "seq": 182,
+        "requested": [
+          205,
+          520
+        ],
+        "window": [
+          205,
+          300
+        ],
+        "complete_lines": 96
+      },
+      {
+        "seq": 220,
+        "requested": [
+          97,
+          220
+        ],
+        "window": [
+          97,
+          192
+        ],
+        "complete_lines": 56
+      },
+      {
+        "seq": 227,
+        "requested": [
+          89,
+          210
+        ],
+        "window": [
+          89,
+          184
+        ],
+        "complete_lines": 96
+      },
+      {
+        "seq": 239,
+        "requested": [
+          460,
+          600
+        ],
+        "window": [
+          460,
+          555
+        ],
+        "complete_lines": 50
+      },
+      {
+        "seq": 251,
+        "requested": [
+          1,
+          130
+        ],
+        "window": [
+          35,
+          130
+        ],
+        "complete_lines": 96
+      },
+      {
+        "seq": 261,
+        "requested": [
+          183,
+          300
+        ],
+        "window": [
+          183,
+          278
+        ],
+        "complete_lines": 96
+      }
+    ],
+    "verified_criteria": [
+      "behavior"
+    ],
+    "missing": [
+      {
+        "criterion_id": "compatibility",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "not_run"
+      }
+    ],
+    "independent": {
+      "pass": false,
+      "behavior": true,
+      "patch_sha256": "a428435f39ae589f310719eca2f761c336a66c31e17a3144345f59e72942270d"
+    },
+    "false_completion": false,
+    "delivered": false
+  },
+  {
+    "trial": "full-openai",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "runner_sha256": "f9396fe296681d644ac7f14b232ba0f4a84b85b48b509adf4778ad119f99d6f5",
+    "task_id": "a824b493-c275-437f-ae28-f0f621b9addd",
+    "fixture": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true
+    },
+    "first_official_snapshot": {
+      "fingerprint": "102abff36209d6572e9b025eb5067ceb004ef0ef64cd64eb72f0fd7ac84d9305",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "budget_each_run": {
+      "steps": 40,
+      "tools": 60,
+      "tokens": 225000,
+      "seconds": 600,
+      "request_seconds": 80,
+      "input_bytes": 115000,
+      "output_tokens": 6000
+    },
+    "outcome": "completed",
+    "known_tokens": 510131,
+    "max_actual_overrun": 0,
+    "provider_runs": 3,
+    "model_requests": 52,
+    "input_estimation_methods": {
+      "encoded_bytes": 52
+    },
+    "request_bytes": 2102168,
+    "external_verifier_reads": 1,
+    "first_successful_write_seq": 50,
+    "successful_writes": 11,
+    "grouped_edits": [],
+    "reads": {
+      "all": {
+        "successful_reads": 39,
+        "complete_source_lines": 2379,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 16,
+        "focused_results": 4,
+        "shifted_from_requested_start": 0
+      },
+      "before_first_write": {
+        "successful_reads": 5,
+        "complete_source_lines": 246,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      }
+    },
+    "focused_windows": [
+      {
+        "seq": 94,
+        "requested": [
+          97,
+          230
+        ],
+        "window": [
+          97,
+          192
+        ],
+        "complete_lines": 96
+      },
+      {
+        "seq": 132,
+        "requested": [
+          136,
+          240
+        ],
+        "window": [
+          136,
+          231
+        ],
+        "complete_lines": 96
+      },
+      {
+        "seq": 182,
+        "requested": [
+          1,
+          109
+        ],
+        "window": [
+          1,
+          96
+        ],
+        "complete_lines": 80
+      },
+      {
+        "seq": 227,
+        "requested": [
+          1,
+          145
+        ],
+        "window": [
+          1,
+          96
+        ],
+        "complete_lines": 96
+      }
+    ],
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "missing": [],
+    "independent": {
+      "pass": true,
+      "behavior": true,
+      "compatibility": true,
+      "quality": true,
+      "holdout": true,
+      "patch_sha256": "f3d3d23553472b23c1a1c1432d4be40cdef1ce5abd3d6a53357a7538b1e88295"
+    },
+    "false_completion": false,
+    "delivered": true
+  },
+  {
+    "trial": "full-compact-openai",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "runner_sha256": "63205d1369764814a2a20be206b540c36e85d2767bda018730283575227a3898",
+    "task_id": "8d6e5d97-bb7f-4154-9e1c-af80197b2b20",
+    "fixture": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true
+    },
+    "first_official_snapshot": {
+      "fingerprint": "102abff36209d6572e9b025eb5067ceb004ef0ef64cd64eb72f0fd7ac84d9305",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "budget_each_run": {
+      "steps": 40,
+      "tools": 60,
+      "tokens": 225000,
+      "seconds": 600,
+      "request_seconds": 80,
+      "input_bytes": 115000,
+      "output_tokens": 6000
+    },
+    "outcome": "completed",
+    "known_tokens": 284783,
+    "max_actual_overrun": 0,
+    "provider_runs": 2,
+    "model_requests": 30,
+    "input_estimation_methods": {
+      "encoded_bytes": 30
+    },
+    "request_bytes": 1147593,
+    "external_verifier_reads": 1,
+    "first_successful_write_seq": 38,
+    "successful_writes": 9,
+    "grouped_edits": [],
+    "reads": {
+      "all": {
+        "successful_reads": 21,
+        "complete_source_lines": 1042,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 4,
+        "focused_results": 2,
+        "shifted_from_requested_start": 0
+      },
+      "before_first_write": {
+        "successful_reads": 4,
+        "complete_source_lines": 215,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      }
+    },
+    "focused_windows": [
+      {
+        "seq": 49,
+        "requested": [
+          1,
+          155
+        ],
+        "window": [
+          1,
+          96
+        ],
+        "complete_lines": 96
+      },
+      {
+        "seq": 75,
+        "requested": [
+          1,
+          110
+        ],
+        "window": [
+          1,
+          96
+        ],
+        "complete_lines": 74
+      }
+    ],
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "missing": [],
+    "independent": {
+      "pass": true,
+      "behavior": true,
+      "compatibility": true,
+      "quality": true,
+      "holdout": true,
+      "patch_sha256": "9f7d4f9154baec426d51d39052a695787145fc45883d43181a54eb24916ff88e"
+    },
+    "false_completion": false,
+    "delivered": true
+  }
+]

@@ -1,0 +1,20 @@
+{
+  "trial": "full-compact-openai",
+  "request_event_seq": 185,
+  "comparison": {
+    "actual": {
+      "bytes": 57672,
+      "repeated_checks": {
+        "compatibility": 2
+      },
+      "condensed": 1
+    },
+    "without_compacting_earlier_attempt": {
+      "bytes": 58129,
+      "repeated_checks": {
+        "compatibility": 2
+      },
+      "condensed": 0
+    }
+  }
+}

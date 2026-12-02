@@ -1,0 +1,88 @@
+--- a/crates/jiguang-core/src/context.rs
++++ b/crates/jiguang-core/src/context.rs
+@@ -169,0 +170 @@
++                let position = previous_calls + offset;
+@@ -174 +175 @@
+-                    previous_calls + offset + 1,
++                    position + 1,
+@@ -175,0 +177,3 @@
++                    !preserves_request_prefix
++                        && !recovery_group
++                        && self.has_newer_failure(position),
+@@ -266,0 +271,7 @@
++    fn has_newer_failure(&self, position: usize) -> bool {
++        self.observed_checks
++            .iter()
++            .filter_map(|check| check.repeated_failure.as_ref())
++            .any(|repeated| repeated.earlier_exchanges.contains(&position))
++    }
++
+@@ -310,0 +322,2 @@
++    #[serde(skip)]
++    pub earlier_exchanges: Vec<usize>,
+@@ -324,0 +338 @@
++    compact_earlier_failure: bool,
+@@ -325,0 +340,5 @@
++    if compact_earlier_failure && !exchange.result.artifacts.is_empty() {
++        let mut result = exchange.result.clone();
++        result.output = "Earlier failed attempt at the current snapshot. Consult the latest diagnostic or use read_artifact for this attempt.".into();
++        return Cow::Owned(result);
++    }
+@@ -686,0 +706 @@
++            false,
+@@ -697,0 +718 @@
++            false,
+@@ -702,0 +724,28 @@
++    }
++
++    #[test]
++    fn compacted_failure_keeps_its_independent_log_reference() {
++        let mut result = ToolResult::new(ToolStatus::Error, "original diagnostic");
++        result.artifacts.push(Artifact {
++            id: "old-log".into(),
++            bytes: 45,
++            truncated: false,
++        });
++        let exchange = ToolExchange {
++            intent: ToolIntent {
++                execution_id: "failed".into(),
++                batch_id: None,
++                call: ToolCall::Verify {
++                    criterion_id: "quality".into(),
++                },
++                effect: Effect::Command,
++                replay: None,
++            },
++            result,
++        };
++        let projected =
++            present_exchange_result(&exchange, None, ProfileId::OpenAiResponsesV2, 1, None, true);
++        assert!(projected.output.starts_with("Earlier failed attempt"));
++        assert_eq!(projected.artifacts, exchange.result.artifacts);
++        assert_eq!(projected.status, ToolStatus::Error);
++        assert_eq!(exchange.result.output, "original diagnostic");
+--- a/crates/jiguang-core/src/run/request.rs
++++ b/crates/jiguang-core/src/run/request.rs
+@@ -118,3 +118,3 @@
+-    let mut failed = history.iter().rev()
+-        .take_while(|entry| !may_change_workspace(entry))
+-        .filter(|entry| entry.result.status != ToolStatus::Skipped
++    let mut failed = history.iter().enumerate().rev()
++        .take_while(|(_, entry)| !may_change_workspace(entry))
++        .filter(|(_, entry)| entry.result.status != ToolStatus::Skipped
+@@ -122 +122 @@
+-        .take_while(|entry| entry.result.status == ToolStatus::Error
++        .take_while(|(_, entry)| entry.result.status == ToolStatus::Error
+@@ -129,3 +129,4 @@
+-    let latest = &failed.next()?.result.output;
+-    let attempts = 1 + failed.count();
+-    if attempts < 2 {
++    let (_, latest) = failed.next()?;
++    let latest = &latest.result.output;
++    let earlier_exchanges: Vec<_> = failed.map(|(index, _)| index).collect();
++    if earlier_exchanges.is_empty() {
+@@ -139 +140 @@
+-        attempts,
++        attempts: 1 + earlier_exchanges.len(),
+@@ -140,0 +142 @@
++        earlier_exchanges,

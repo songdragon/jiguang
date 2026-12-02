@@ -1,0 +1,5 @@
+--- a/crates/jiguang-core/src/context/source_view.rs
++++ b/crates/jiguang-core/src/context/source_view.rs
+@@ -45 +45 @@
+-            (20 * 1024, 40 * 1024)
++            (20 * 1024, 12 * 1024)

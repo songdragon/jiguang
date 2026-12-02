@@ -1,0 +1,46 @@
+{
+  "candidate-deepseek": {
+    "request_seq": 87,
+    "encoded_bytes": 41212,
+    "repeated_failure": {
+      "count": 2,
+      "has_failing_test": true
+    }
+  },
+  "candidate-openai": {
+    "request_seq": 87,
+    "encoded_bytes": 41447,
+    "repeated_failure": {
+      "count": 2,
+      "has_failing_test": true
+    }
+  },
+  "control-deepseek": {
+    "request_seq": 87,
+    "encoded_bytes": 40168,
+    "repeated_failure": null
+  },
+  "control-openai": {
+    "request_seq": 87,
+    "encoded_bytes": 40400,
+    "repeated_failure": null
+  },
+  "compact-deepseek": {
+    "request_seq": 87,
+    "encoded_bytes": 37771,
+    "repeated_failure": {
+      "count": 2,
+      "has_failing_test": true
+    },
+    "earlier_results_with_artifacts": 1
+  },
+  "compact-openai": {
+    "request_seq": 87,
+    "encoded_bytes": 38008,
+    "repeated_failure": {
+      "count": 2,
+      "has_failing_test": true
+    },
+    "earlier_results_with_artifacts": 1
+  }
+}

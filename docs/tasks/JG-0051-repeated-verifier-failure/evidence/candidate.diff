@@ -1,0 +1,167 @@
+--- a/crates/jiguang-core/src/context.rs
++++ b/crates/jiguang-core/src/context.rs
+@@ -221,0 +222,9 @@
++        if self
++            .observed_checks
++            .iter()
++            .any(|check| check.repeated_failure.is_some())
++        {
++            items.push(PromptItem::Feedback(
++                "A registered check has failed repeatedly on the current workspace. Use its latest diagnostic to inspect or repair the cause. Retry unchanged inputs when there is a concrete reason to expect a transient result.".into(),
++            ));
++        }
+@@ -293,0 +303,8 @@
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub repeated_failure: Option<RepeatedFailure<'a>>,
++}
++
++#[derive(Serialize)]
++pub(crate) struct RepeatedFailure<'a> {
++    pub attempts: usize,
++    pub latest_untrusted_log_tail: &'a str,
+--- a/crates/jiguang-core/src/run/request.rs
++++ b/crates/jiguang-core/src/run/request.rs
+@@ -2 +2 @@
+-    context::{Context, ObservedCheck, PreEditFailure, PromptItem},
++    context::{Context, ObservedCheck, PreEditFailure, PromptItem, RepeatedFailure},
+@@ -35 +35 @@
+-    let prior_edits = if matches!(
++    let targeted = matches!(
+@@ -38 +38,2 @@
+-    ) {
++    );
++    let prior_edits = if targeted {
+@@ -68,0 +70,11 @@
++                            repeated_failure: if targeted && exit_code != 0 {
++                                repeated_failure(
++                                    &ledger.history,
++                                    criterion,
++                                    run.task_revision,
++                                    workspace,
++                                    exit_code,
++                                )
++                            } else {
++                                None
++                            },
+@@ -76,19 +88 @@
+-    let end = history.iter().position(|entry| {
+-        if entry.result.status == ToolStatus::Skipped {
+-            return false;
+-        }
+-        if entry.result.status == ToolStatus::Uncertain {
+-            return true;
+-        }
+-        match &entry.intent.effect {
+-            Effect::ReadOnly => false,
+-            Effect::Files(changes) => changes
+-                .iter()
+-                .any(|change| change.before.as_deref() != Some(change.after.as_str())),
+-            Effect::Command => entry
+-                .result
+-                .verification_evidence
+-                .as_ref()
+-                .is_none_or(|proof| proof.after.as_ref() != Some(&proof.before)),
+-        }
+-    });
++    let end = history.iter().position(may_change_workspace);
+@@ -95,0 +90,52 @@
++}
++
++fn may_change_workspace(entry: &ToolExchange) -> bool {
++    match entry.result.status {
++        ToolStatus::Skipped => return false,
++        ToolStatus::Uncertain => return true,
++        _ => {}
++    }
++    match &entry.intent.effect {
++        Effect::ReadOnly => false,
++        Effect::Files(changes) => changes
++            .iter()
++            .any(|change| change.before.as_deref() != Some(change.after.as_str())),
++        Effect::Command => entry
++            .result
++            .verification_evidence
++            .as_ref()
++            .is_none_or(|proof| proof.after.as_ref() != Some(&proof.before)),
++    }
++}
++
++fn repeated_failure<'a>(
++    history: &'a [ToolExchange],
++    criterion: &AcceptanceCriterion,
++    revision: u64,
++    current: &Snapshot,
++    exit_code: i32,
++) -> Option<RepeatedFailure<'a>> {
++    let mut failed = history.iter().rev()
++        .take_while(|entry| !may_change_workspace(entry))
++        .filter(|entry| entry.result.status != ToolStatus::Skipped
++            && matches!(&entry.intent.call, ToolCall::Verify{criterion_id} if *criterion_id == criterion.id))
++        .take_while(|entry| entry.result.status == ToolStatus::Error
++            && entry.intent.effect == Effect::Command
++            && entry.result.verification_evidence.as_deref().is_some_and(|proof| {
++                proof.criterion_id == criterion.id && proof.task_revision == revision
++                    && proof.argv == criterion.argv && proof.exit_code == Some(exit_code)
++                    && proof.before == *current && proof.after.as_ref() == Some(current)
++            }));
++    let latest = &failed.next()?.result.output;
++    let attempts = 1 + failed.count();
++    if attempts < 2 {
++        return None;
++    }
++    let mut start = latest.len().saturating_sub(640);
++    while !latest.is_char_boundary(start) {
++        start += 1;
++    }
++    Some(RepeatedFailure {
++        attempts,
++        latest_untrusted_log_tail: &latest[start..],
++    })
+@@ -293,0 +340,47 @@
++    fn repeated_failure_survives_different_logs_at_the_same_snapshot() {
++        let check = AcceptanceCriterion {
++            id: "quality".into(),
++            requirement: "Pass quality checks".into(),
++            argv: vec!["fixture".into()],
++        };
++        let current = Snapshot {
++            fingerprint: "current".into(),
++            head: None,
++        };
++        let first = verification(&check, &current, 1);
++        let mut latest = first.clone();
++        latest.result.output = format!("{}\nfailed test", "时序".repeat(400));
++        let history = [first.clone(), latest.clone()];
++        let observed = repeated_failure(&history, &check, 1, &current, 1).unwrap();
++        assert_eq!(observed.attempts, 2);
++        assert!(observed.latest_untrusted_log_tail.ends_with("failed test"));
++        assert!(observed.latest_untrusted_log_tail.len() <= 640);
++
++        let other_snapshot = Snapshot {
++            fingerprint: "different".into(),
++            head: None,
++        };
++        assert!(repeated_failure(&history, &check, 1, &other_snapshot, 1).is_none());
++        assert!(repeated_failure(&history, &check, 2, &current, 1).is_none());
++        let other_check = AcceptanceCriterion {
++            argv: vec!["different".into()],
++            ..check.clone()
++        };
++        assert!(repeated_failure(&history, &other_check, 1, &current, 1).is_none());
++        let passed = verification(&check, &current, 0);
++        assert!(
++            repeated_failure(
++                &[first.clone(), passed, latest.clone()],
++                &check,
++                1,
++                &current,
++                1
++            )
++            .is_none()
++        );
++        let mut uncertain = latest.clone();
++        uncertain.result.status = ToolStatus::Uncertain;
++        assert!(repeated_failure(&[first, uncertain, latest], &check, 1, &current, 1).is_none());
++    }
++
++    #[test]
