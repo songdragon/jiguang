@@ -1,0 +1,61 @@
+{
+  "input_seq": 297,
+  "attempt_seq": 300,
+  "control": {
+    "bytes": 18070,
+    "maximum_output": 5532,
+    "omitted_tool_exchanges": 69,
+    "source_view": []
+  },
+  "updated": {
+    "bytes": 18364,
+    "maximum_output": 5385,
+    "omitted_tool_exchanges": 69,
+    "source_view": [
+      {
+        "path": "crates/jiguang-cli/tests/smoke.rs",
+        "version_id": 69,
+        "numbered_lines": 0
+      },
+      {
+        "path": "crates/jiguang-cli/src/inspection.rs",
+        "version_id": 68,
+        "numbered_lines": 0
+      },
+      {
+        "path": "crates/jiguang-cli/src/main.rs",
+        "version_id": 67,
+        "numbered_lines": 0
+      }
+    ]
+  },
+  "binding_replays": [
+    {
+      "latest_matching_version_id": 67,
+      "receipt_file_path": "crates/jiguang-cli/src/render.rs",
+      "receipt_status": "ok",
+      "receipt_tool": "read_file",
+      "rejection": {
+        "artifacts": [],
+        "output": "Use a version_id returned for that path (crates/jiguang-cli/src/main.rs) by read_file or a successful write. version_id=15 belongs to a recorded file version for \"crates/jiguang-cli/src/render.rs\". The latest recorded version_id for this path is 67. Use its exact source if available, or read the relevant range again.",
+        "status": "error",
+        "verification": null
+      },
+      "requested_version_id": 15
+    },
+    {
+      "latest_matching_version_id": 16,
+      "receipt_file_path": null,
+      "receipt_status": "ok",
+      "receipt_tool": "verify",
+      "rejection": {
+        "artifacts": [],
+        "output": "Use a version_id returned for that path (crates/jiguang-cli/src/inspection.rs) by read_file or a successful write. version_id=14 belongs to verify. The latest recorded version_id for this path is 16. Use its exact source if available, or read the relevant range again.",
+        "status": "error",
+        "verification": null
+      },
+      "requested_version_id": 14
+    }
+  ],
+  "delta_bytes": 294
+}

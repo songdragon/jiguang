@@ -6,8 +6,10 @@
   "omitted_tool_exchanges": 69,
   "path": "crates/jiguang-cli/src/main.rs",
   "supplied_version_id": 15,
-  "supplied_receipt_kind": "search",
-  "latest_confirmed_write_version_id": 65,
+  "supplied_receipt_kind": "read_file",
+  "latest_confirmed_write_version_id": 67,
   "latest_confirmed_write_result_seq": 280,
-  "latest_version_appears_in_reconstructed_request": false
+  "latest_version_appears_in_reconstructed_request": false,
+  "supplied_receipt_path": "crates/jiguang-cli/src/render.rs",
+  "version_id_source": "Ledger history projection, including skipped calls"
 }

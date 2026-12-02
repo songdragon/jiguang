@@ -188,6 +188,31 @@ pub struct ToolExchange {
 }
 
 impl ToolExchange {
+    pub(crate) fn file_version(&self) -> Option<(&str, &str)> {
+        if self.result.status == ToolStatus::Ok
+            && let ToolCall::ReadFile { path, .. } = &self.intent.call
+        {
+            return self
+                .result
+                .file_read_sha256
+                .as_ref()
+                .map(|digest| (path.as_str(), digest.0.as_str()));
+        }
+        let change = self.confirmed_single_file_edit()?;
+        Some((&change.path, &change.after))
+    }
+
+    pub(crate) fn invalidates_file_versions(&self) -> bool {
+        self.result.status == ToolStatus::Uncertain
+            || (self.intent.effect == Effect::Command
+                && self.result.status != ToolStatus::Skipped
+                && self
+                    .result
+                    .verification_evidence
+                    .as_ref()
+                    .is_none_or(|proof| proof.after.as_ref() != Some(&proof.before)))
+    }
+
     pub(crate) fn confirmed_single_file_edit(&self) -> Option<&FileChange> {
         if self.result.status == ToolStatus::Ok
             && matches!(

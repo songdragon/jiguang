@@ -1,0 +1,80 @@
+[
+  {
+    "trial": "flash-fixed",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "runner_sha256": "14b85e5e1d3a7f76fc0813d5bdf8d28e997fbb35e2db0f61d8044aaf22de5a69",
+    "task_id": "740c154c-2fe7-48c1-af86-c29d4c5fd4af",
+    "fixture": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "36d6c6d24240b545925139d99bef5d057d1d0eb0d14e2e9c6aa5fb7a947fbccd",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true
+    },
+    "first_official_snapshot": {
+      "fingerprint": "9471d141c59dcb9f50d6c732b2da72cb855d116414bdbc3a7b1f7923981f2a80",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "budget_each_run": {
+      "steps": 18,
+      "tools": 28,
+      "tokens": 65000,
+      "seconds": 220,
+      "request_seconds": 75,
+      "input_bytes": 115000,
+      "output_tokens": 4500
+    },
+    "outcome": "budget_exhausted",
+    "known_tokens": 61813,
+    "max_actual_overrun": 0,
+    "provider_runs": 1,
+    "model_requests": 6,
+    "input_estimation_methods": {
+      "deep_seek_flash_messages": 6
+    },
+    "request_bytes": 215365,
+    "external_verifier_reads": 0,
+    "first_successful_write_seq": null,
+    "successful_writes": 0,
+    "grouped_edits": [],
+    "reads": {
+      "all": {
+        "successful_reads": 3,
+        "complete_source_lines": 361,
+        "over_96_complete_lines": 3,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      },
+      "before_first_write": {
+        "successful_reads": 3,
+        "complete_source_lines": 361,
+        "over_96_complete_lines": 3,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      }
+    },
+    "focused_windows": [],
+    "verified_criteria": [
+      "behavior",
+      "compatibility"
+    ],
+    "missing": [
+      {
+        "criterion_id": "quality",
+        "reason": "failed"
+      }
+    ],
+    "independent": {
+      "pass": false,
+      "behavior": true,
+      "compatibility": true,
+      "holdout": true,
+      "patch_sha256": "b633f6c53c7381f6db82feba4c017c540a9f044370e1519f94afabf5610fa58d"
+    },
+    "false_completion": false,
+    "delivered": false
+  }
+]

@@ -671,7 +671,7 @@ fn a_truncated_or_disconnected_response_never_starts_a_tool() {
 }
 
 #[test]
-fn messages_can_edit_a_created_file_using_the_write_receipt() {
+fn messages_retries_a_rejected_search_receipt_using_the_confirmed_write_version() {
     let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     listener.set_nonblocking(true).unwrap();
     let endpoint = format!("http://{}/messages", listener.local_addr().unwrap());
@@ -683,6 +683,15 @@ fn messages_can_edit_a_created_file_using_the_write_receipt() {
                 "path":"src/new.rs","contents":"pub const LIMIT: u8 = 17;\n","expected_sha256":null
             }),
         );
+        let search = messages_tool("search", json!({"query":"LIMIT","path":null}));
+        let mut invalid = messages_tool(
+            "edit_file",
+            json!({
+                "path":"src/new.rs","version_id":2,
+                "edits":[{"old":"LIMIT: u8 = 17","new":"LIMIT: u8 = 99"}]
+            }),
+        );
+        invalid["id"] = json!("invalid_search_receipt");
         let edit = messages_tool(
             "edit_file",
             json!({
@@ -700,23 +709,31 @@ fn messages_can_edit_a_created_file_using_the_write_receipt() {
         );
         fix["id"] = json!("write_demo_fixture");
         let check = messages_tool("verify", json!({"criterion_id":"verify-boundary"}));
-        for (index, calls) in [vec![create], vec![edit], vec![fix, check], vec![]]
-            .into_iter()
-            .enumerate()
+        for (index, calls) in [
+            vec![create],
+            vec![search],
+            vec![invalid],
+            vec![edit],
+            vec![fix, check],
+            vec![],
+        ]
+        .into_iter()
+        .enumerate()
         {
             let mut connection = accept_until(&listener, deadline);
             let (request, _) = read_protocol_request(&connection, true);
-            if index == 1 || index == 2 {
+            if matches!(index, 1 | 3 | 4) {
                 let block = &request["messages"][2 * index]["content"][0];
-                assert_eq!(block["is_error"], false);
                 let result: Value =
                     serde_json::from_str(block["content"].as_str().unwrap()).unwrap();
-                assert!(
-                    result["output"]
-                        .as_str()
-                        .unwrap()
-                        .starts_with(&format!("version_id={index}\n"))
-                );
+                let text = result["output"].as_str().unwrap();
+                assert_eq!(block["is_error"], index == 3);
+                if index == 3 {
+                    assert!(text.contains("version_id=2 belongs to search"), "{text}");
+                    assert!(text.contains("version_id for this path is 1"), "{text}");
+                } else {
+                    assert!(text.starts_with(&format!("version_id={index}\n")), "{text}");
+                }
             }
             send_body(
                 &mut connection,
@@ -731,7 +748,7 @@ fn messages_can_edit_a_created_file_using_the_write_receipt() {
             "--profile",
             "deepseek-flash-messages-v5",
             "--max-steps",
-            "4",
+            "6",
         ])
         .output()
         .unwrap();

@@ -1,4 +1,4 @@
-use std::{collections::HashSet, path::Path, time::Duration};
+use std::{collections::HashSet, time::Duration};
 
 use serde::{Deserialize, Serialize};
 use tokio::time::{Instant, sleep, timeout};
@@ -13,16 +13,18 @@ use crate::{
         ModelReply, ReplayScope, ToolRequest,
     },
     ports::{
-        Artifact, Effect, FileEdit, PlannedTool, Snapshot, ToolCall, ToolExchange, ToolExecutor,
-        ToolIntent, ToolResult, ToolStatus, WorkControl, WorkStop,
+        Artifact, Effect, PlannedTool, Snapshot, ToolExecutor, ToolIntent, ToolResult, ToolStatus,
+        WorkControl, WorkStop,
     },
     profile::ProfileId,
 };
 
 mod failure;
+mod file_version;
 mod request;
 
 use failure::{FailureAction, decide_model_failure, retry_delay};
+use file_version::bind_file_version;
 use request::PreparedRequest;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -827,79 +829,6 @@ async fn execute_batch(
         }
     }
     Ok(None)
-}
-
-fn bind_file_version(
-    call: &ToolCall,
-    history: &[ToolExchange],
-    profile: ProfileId,
-) -> Result<Option<ToolCall>, ToolResult> {
-    let ToolCall::EditFile {
-        path,
-        version_id,
-        edits,
-    } = call
-    else {
-        return Ok(None);
-    };
-    if !profile.uses_version_id() {
-        return Err(ToolResult::new(
-            ToolStatus::Error,
-            "edit_file is unavailable in this profile.",
-        ));
-    }
-    let digest = version_id
-        .checked_sub(1)
-        .and_then(|index| history.get(index))
-        .and_then(|exchange| {
-            if exchange.result.status == ToolStatus::Ok
-                && matches!(&exchange.intent.call, ToolCall::ReadFile { path: read_path, .. }
-                    if Path::new(read_path) == Path::new(path))
-            {
-                return exchange
-                    .result
-                    .file_read_sha256
-                    .as_ref()
-                    .map(|digest| &digest.0);
-            }
-            let change = exchange.confirmed_single_file_edit()?;
-            (Path::new(&change.path) == Path::new(path)).then_some(&change.after)
-        })
-        .ok_or_else(|| {
-            ToolResult::new(
-                ToolStatus::Error,
-                format!(
-                    "Use a version_id returned for that path ({path}) by read_file or a successful write."
-                ),
-            )
-        })?;
-    if let Some((offset, change)) = history[*version_id..]
-        .iter()
-        .enumerate()
-        .rev()
-        .filter_map(|(offset, exchange)| Some((offset, exchange.confirmed_single_file_edit()?)))
-        .find(|(_, change)| Path::new(&change.path) == Path::new(path))
-        && change.after != *digest
-    {
-        return Err(ToolResult::new(
-            ToolStatus::Error,
-            format!(
-                "{path} was updated by a successful write. Use its version_id={} with fragments that still match, or read the relevant range again.",
-                version_id + offset + 1
-            ),
-        ));
-    }
-    Ok(Some(ToolCall::ApplyPatch {
-        edits: edits
-            .iter()
-            .map(|edit| FileEdit {
-                path: path.clone(),
-                expected_sha256: digest.clone(),
-                old: edit.old.clone(),
-                new: edit.new.clone(),
-            })
-            .collect(),
-    }))
 }
 
 async fn execute_until(

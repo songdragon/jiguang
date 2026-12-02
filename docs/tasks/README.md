@@ -64,6 +64,7 @@
 | [JG-0056](JG-0056-verified-delivery-phases/README.md) | 分阶段交付的真实对照 | P0 | 已完成 | JG-0040、JG-0054、JG-0055 |
 | [JG-0057](JG-0057-diagnostic-source-retention/README.md) | 诊断源码保留与验收续跑 | P0 | 已完成 | JG-0040、JG-0054、JG-0056 |
 | [JG-0058](JG-0058-verified-closeout-reserve/README.md) | 在总预算内预留长任务验收 | P0 | 已完成 | JG-0040、JG-0056、JG-0057 |
+| [JG-0059](JG-0059-write-version-receipts/README.md) | 文件版本拒绝与写入回执保留 | P0 | 已完成 | JG-0056、JG-0057、JG-0058 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 
