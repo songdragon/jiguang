@@ -289,6 +289,14 @@ pub(crate) struct ObservedCheck<'a> {
     pub exit_code: i32,
     pub matches_run_baseline: bool,
     pub matches_workspace: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub failure_before_first_recorded_edit: Option<PreEditFailure<'a>>,
+}
+
+#[derive(Serialize)]
+pub(crate) struct PreEditFailure<'a> {
+    pub exit_code: i32,
+    pub workspace_fingerprint: &'a str,
 }
 
 fn present_exchange_result(

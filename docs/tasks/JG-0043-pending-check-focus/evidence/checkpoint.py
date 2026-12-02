@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Resume the same real partial patch, with one failing registered check."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import sys
+import time
+
+sys.dont_write_bytecode = True
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / "JG-0040-long-self-development-evaluation" / "evidence"))
+import benchmark as common
+
+
+BUDGET = [
+    "--max-steps", "18", "--max-tools", "28", "--max-tokens", "45000",
+    "--max-output-tokens", "4500", "--max-input-bytes", "115000",
+    "--request-timeout", "75", "--timeout", "220", "--max-runs", "1",
+]
+READS = (
+    ("crates/jiguang-cli/src/main.rs", 1, 200),
+    ("crates/jiguang-cli/src/commands.rs", 1, 235),
+    ("crates/jiguang-cli/src/inspection.rs", 1, 155),
+    ("crates/jiguang-cli/src/render.rs", 1, 270),
+    ("crates/jiguang-core/src/completion.rs", 1, 180),
+    ("crates/jiguang-cli/tests/completion_contract.rs", 1, 200),
+)
+
+
+def tool(name, **arguments):
+    return {"action": "tool", "call": {"tool": name, **arguments}}
+
+
+def frozen_edits(repo):
+    patch = HERE / "frozen-status.diff"
+    apply = ["git", "apply", "--unidiff-zero", str(patch)]
+    common.succeeded(common.run(apply, repo))
+    try:
+        paths = common.scope(repo, common.PIN)
+        final_text = {path: (repo / path).read_text() for path in paths}
+    finally:
+        common.succeeded(common.run([*apply, "--reverse"], repo))
+    return [tool("write_file", path=path, contents=text,
+                 expected_sha256=common.sha(repo / path) if (repo / path).is_file() else None)
+            for path, text in final_text.items()]
+
+
+def seed(out, baseline, runner):
+    common.prepare(out, baseline)
+    repo, state = out / "workspace", out / "state"
+    criteria = []
+    for name, requirement in common.CHECKS.items():
+        criteria.extend(["--accept", json.dumps(dict(
+            id=name, requirement=requirement, argv=common.verify_command(out, baseline, name),
+        ))])
+    actions = [tool("verify", criterion_id="behavior")]
+    actions.extend(tool("read_file", path=path, start_line=start, end_line=end)
+                   for path, start, end in READS)
+    actions.extend(frozen_edits(repo))
+    actions.extend(tool("verify", criterion_id=name) for name in ("behavior", "quality", "compatibility"))
+    actions.append({"action": "needs_input", "message": "Resume this patch from the recorded check results."})
+    script = out / "seed.json"
+    common.write_json(script, actions)
+    command = [runner, "--workspace", repo, "--data-dir", state, "run", (common.HERE / "task.md").read_text(),
+               *criteria, "--fake-script", script, "--max-steps", "30", "--timeout", "360"]
+    result = common.run(command, repo, timeout=380)
+    (out / "seed.log").write_text(result.stdout + result.stderr)
+    assert result.returncode == 1, result.returncode
+    checkpoint = json.loads(common.status(runner, out))
+    assert checkpoint["outcome"] == "needs_input", checkpoint["outcome"]
+    assert checkpoint["current_missing_checks"] == [{"criterion_id": "compatibility", "reason": "failed"}]
+    assert set(proof["criterion_id"] for proof in checkpoint["report"]["verified_checks"]) == {"behavior", "quality"}
+    common.write_json(out / "checkpoint.json", checkpoint)
+    return checkpoint
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--baseline", required=True, type=Path)
+    parser.add_argument("--runner", required=True, type=Path)
+    parser.add_argument("--provider", choices=common.SETTINGS, required=True)
+    args = parser.parse_args()
+    out, baseline, runner = [path.resolve() for path in (args.out, args.baseline, args.runner)]
+    checkpoint = seed(out, baseline, runner)
+    model, profile, *protocol = common.SETTINGS[args.provider]
+    task = checkpoint["task"]["id"]
+    resume = [runner, "--workspace", out / "workspace", "--data-dir", out / "state",
+              "resume", task, "--provider", args.provider, "--model", model, "--profile", profile,
+              *protocol, *BUDGET]
+    env = common.local_env()
+    env["HOME"] = os.environ["HOME"]
+    credential = common.KEYS[args.provider]
+    env[credential] = os.environ[credential]
+    common.write_json(out / "runner.json", dict(
+        binary_sha256=common.sha(runner), provider=args.provider, model=model, profile=profile,
+        task_id=task, options=[str(item) for item in resume],
+    ))
+    started = time.monotonic()
+    exit_code = common.run_live(resume, out / "run.log", out / "workspace", env)
+    result = common.collect_trace(out, runner, exit_code, task, None)
+    result.update(seconds=round(time.monotonic() - started, 3),
+                  checkpoint_snapshot=checkpoint["report"]["workspace_snapshot"],
+                  frozen_patch_sha256=common.sha(HERE / "frozen-status.diff"))
+    return common.score_trial(out, baseline, result, False)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,243 @@
+diff --git a/crates/jiguang-core/src/context.rs b/crates/jiguang-core/src/context.rs
+index 8ee2274f62cd398bf7636368190f49e4a8752ba2..f472bc002004303b5d54adaac0b896dad2c4fede 100644
+--- a/crates/jiguang-core/src/context.rs
++++ b/crates/jiguang-core/src/context.rs
+@@ -13,0 +14 @@ use crate::{
++mod pending_check;
+@@ -118,0 +120,5 @@ impl Context<'_> {
++        if let Some(request) =
++            pending_check::request(self, max_output_tokens, preserves_request_prefix)
++        {
++            return request;
++        }
+diff --git a/crates/jiguang-core/src/context/pending_check.rs b/crates/jiguang-core/src/context/pending_check.rs
+new file mode 100644
+index 0000000..fcc0494
+--- /dev/null
++++ b/crates/jiguang-core/src/context/pending_check.rs
+@@ -0,0 +1,225 @@
++use std::borrow::Cow;
++
++use crate::{
++    ports::{Effect, ToolCall, ToolExchange, ToolStatus},
++    profile::ProfileId,
++};
++
++use super::{
++    Context, FILE_VERSION_INSTRUCTIONS, ModelRequest, PriorObservation, PromptItem,
++    present_exchange_result, same_batch,
++};
++
++const DIAGNOSTIC_BYTES: usize = 4096;
++const RECENT_OBSERVATIONS: usize = 2;
++
++/// A compact verification turn when only one criterion lacks current evidence.
++pub(super) fn request<'a>(
++    context: &'a Context<'a>,
++    max_output_tokens: u64,
++    preserves_request_prefix: bool,
++) -> Option<ModelRequest<'a>> {
++    let [criterion_id] = context.missing_criteria else {
++        return None;
++    };
++    if !eligible(context, preserves_request_prefix) {
++        return None;
++    }
++    let pending = latest_attempt(context, criterion_id);
++    let mut items = vec![
++        PromptItem::Instructions(FILE_VERSION_INSTRUCTIONS),
++        PromptItem::Task(context),
++        PromptItem::Feedback(format!(
++            "One registered check lacks evidence for the current workspace: {criterion_id:?}. +             If this checkout is ready, call verify for that ID. If the current attempt failed, +             fix the cause using the recorded diagnostics. After edits, verify the final workspace again."
++        ).into()),
++    ];
++    if let Some(failure) = pending {
++        items.push(PromptItem::Observation(PriorObservation {
++            exchange: failure,
++            result: Cow::Owned(failure_diagnostic(failure)),
++        }));
++    }
++    let latest = context
++        .history
++        .chunk_by(same_batch)
++        .next_back()
++        .unwrap_or_default();
++    let before = context.history.len() - latest.len() + context.omitted_tool_exchanges;
++    for (index, exchange) in latest
++        .iter()
++        .enumerate()
++        .rev()
++        .take(RECENT_OBSERVATIONS)
++        .rev()
++    {
++        if pending.is_some_and(|failed| std::ptr::eq(failed, exchange)) {
++            continue;
++        }
++        items.push(PromptItem::Observation(PriorObservation {
++            exchange,
++            result: present_exchange_result(
++                exchange,
++                Some(DIAGNOSTIC_BYTES),
++                context.profile,
++                before + index + 1,
++                Some(DIAGNOSTIC_BYTES),
++            ),
++        }));
++    }
++    context.append_user_input(&mut items);
++    Some(ModelRequest {
++        items,
++        tools: context.tools,
++        max_output_tokens,
++        allow_tools: true,
++    })
++}
++
++fn eligible(context: &Context<'_>, preserves_request_prefix: bool) -> bool {
++    matches!(
++        context.profile,
++        ProfileId::OpenAiResponsesV2 | ProfileId::DeepSeekFlashMessagesV7
++    ) && !preserves_request_prefix
++        && context.recovery_start.is_none()
++        && context.remaining_tool_calls > 0
++        && context.task.acceptance_criteria.len() > 1
++        && !context.changed_paths.is_empty()
++        && context.feedback.is_empty()
++}
++
++fn latest_attempt<'a>(context: &'a Context<'a>, criterion_id: &str) -> Option<&'a ToolExchange> {
++    let attempt = context.history.iter().rev().find(|exchange| {
++        matches!(&exchange.intent.call, ToolCall::Verify { criterion_id: id } if id == criterion_id)
++            && exchange.result.status != ToolStatus::Skipped
++    })?;
++    let proof = attempt.result.verification_evidence.as_deref()?;
++    let check = context.task.criterion(criterion_id)?;
++    (attempt.intent.effect == Effect::Command
++        && attempt.result.status == ToolStatus::Error
++        && proof.task_revision == context.task.revision
++        && proof.criterion_id == criterion_id
++        && proof.argv == check.argv
++        && proof.before == *context.workspace
++        && proof.after.as_ref() == Some(context.workspace))
++    .then_some(attempt)
++}
++
++fn failure_diagnostic(exchange: &ToolExchange) -> crate::ports::ToolResult {
++    let mut result = exchange.result.clone();
++    let output = &exchange.result.output;
++    let diagnostics = output
++        .split_once("\nstdout:\n")
++        .map_or(output.as_str(), |(_, body)| body);
++    let mut cutoff = diagnostics.len().saturating_sub(DIAGNOSTIC_BYTES);
++    while !diagnostics.is_char_boundary(cutoff) {
++        cutoff += 1;
++    }
++    result.output = diagnostics[cutoff..].into();
++    result.verification_evidence = None;
++    result
++}
++
++#[cfg(test)]
++mod tests {
++    use std::collections::HashMap;
++
++    use super::*;
++    use crate::{
++        ports::{Snapshot, ToolIntent, ToolResult, VerificationEvidence},
++        task::{AcceptanceCriterion, Task},
++    };
++
++    #[test]
++    fn shows_current_failure_and_leaves_repair_tools_available() {
++        let task = Task {
++            id: "task".into(),
++            revision: 1,
++            goal: "Preserve compatibility".into(),
++            constraints: vec![],
++            allowed_commands: vec![],
++            acceptance_criteria: ["behavior", "compatibility"]
++                .map(|id| AcceptanceCriterion {
++                    id: id.into(),
++                    requirement: id.into(),
++                    argv: vec!["fixture".into(), id.into()],
++                })
++                .to_vec(),
++        };
++        let snapshot = Snapshot {
++            fingerprint: "current".into(),
++            head: None,
++        };
++        let mut result = ToolResult::new(
++            ToolStatus::Error,
++            "Command [external invocation] exited with status 1.\nstdout:\n\nstderr:\nexpected exit 2",
++        );
++        result.verification_evidence = Some(Box::new(VerificationEvidence {
++            task_revision: 1,
++            criterion_id: "compatibility".into(),
++            argv: task.acceptance_criteria[1].argv.clone(),
++            exit_code: Some(1),
++            before: snapshot.clone(),
++            after: Some(snapshot.clone()),
++            legacy: false,
++        }));
++        let history = [ToolExchange {
++            intent: ToolIntent {
++                execution_id: "verify".into(),
++                batch_id: None,
++                call: ToolCall::Verify {
++                    criterion_id: "compatibility".into(),
++                },
++                effect: Effect::Command,
++                replay: None,
++            },
++            result,
++        }];
++        let context = Context {
++            task: &task,
++            project_instructions: Some("Use focused edits."),
++            baseline: &snapshot,
++            workspace: &snapshot,
++            changed_paths: &["src/cli.rs".into()],
++            missing_criteria: &["compatibility".into()],
++            observed_checks: &[],
++            remaining_tool_calls: 5,
++            remaining_tokens: 4096,
++            discovery_streak: 0,
++            granted_commands: &[],
++            user_input: "",
++            trailing_user_input: "Preserve old output.",
++            profile: ProfileId::DeepSeekFlashMessagesV7,
++            tools: &[],
++            feedback: "",
++            omitted_tool_exchanges: 0,
++            history: &history,
++            assistant_replays: &HashMap::new(),
++            recovery_start: None,
++        };
++        let result = request(&context, 1000, false).unwrap();
++        assert!(result.allow_tools);
++        let encoded = serde_json::to_string(&result).unwrap();
++        assert_eq!(encoded.matches("expected exit 2").count(), 1);
++        assert!(!encoded.contains("external invocation"));
++        assert!(encoded.contains("Preserve old output."));
++        assert!(request(&context, 1000, true).is_none());
++        let recovery = Context {
++            recovery_start: Some(0),
++            ..context
++        };
++        assert!(request(&recovery, 1000, false).is_none());
++        let mut stale_history = history.clone();
++        stale_history[0]
++            .result
++            .verification_evidence
++            .as_mut()
++            .unwrap()
++            .task_revision = 2;
++        let stale = Context {
++            history: &stale_history,
++            recovery_start: None,
++            ..recovery
++        };
++        assert!(latest_attempt(&stale, "compatibility").is_none());
++    }
++}

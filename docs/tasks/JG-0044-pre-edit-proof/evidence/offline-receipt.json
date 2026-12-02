@@ -1,0 +1,33 @@
+{
+  "binary_sha256": "1f587d6c067768bd6a04c991620483e85091f024dcef76278de6127eebfa5585",
+  "workspace_tests_passed": 97,
+  "formatting": "passed",
+  "strict_clippy": "passed",
+  "fake": {
+    "actual_completions": 20,
+    "interruption_cases": 4,
+    "recoveries": 4,
+    "false_completions": 0
+  },
+  "fixtures": {
+    "history-messages": {
+      "same": "completed",
+      "changed": "completed",
+      "unknown": "blocked",
+      "missing": "completed",
+      "tampered": "completed",
+      "unsigned": "budget_exhausted",
+      "disconnected": "budget_exhausted"
+    },
+    "history-prefix": {
+      "same": "completed",
+      "changed": "completed",
+      "unknown": "blocked",
+      "missing": "completed",
+      "tampered": "completed",
+      "unsigned": "budget_exhausted",
+      "disconnected": "budget_exhausted",
+      "committed_prefix_budget": "blocked"
+    }
+  }
+}

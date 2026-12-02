@@ -1,0 +1,376 @@
+diff --git a/crates/jiguang-core/src/context.rs b/crates/jiguang-core/src/context.rs
+index 8ee2274f62cd398bf7636368190f49e4a8752ba2..ead57955b0dffddf3bb7b55fa85825b5202b0497 100644
+--- a/crates/jiguang-core/src/context.rs
++++ b/crates/jiguang-core/src/context.rs
+@@ -10 +9,0 @@ use crate::{
+-    task::Task,
+@@ -13,0 +13 @@ use crate::{
++mod check_view;
+@@ -14,0 +15 @@ mod source_view;
++pub use check_view::TaskView;
+@@ -43 +44 @@ pub struct Context<'a> {
+-    pub task: &'a Task,
++    pub task: TaskView<'a>,
+@@ -109 +110 @@ impl Context<'_> {
+-            && !self.task.acceptance_criteria.is_empty()
++            && !self.task.definition.acceptance_criteria.is_empty()
+@@ -175,0 +177 @@ impl Context<'_> {
++                    &self.task,
+@@ -235 +237,2 @@ impl Context<'_> {
+-        if !self.task.acceptance_criteria.is_empty() && self.missing_criteria.is_empty() {
++        if !self.task.definition.acceptance_criteria.is_empty() && self.missing_criteria.is_empty()
++        {
+@@ -294,2 +297,2 @@ pub(crate) struct ObservedCheck<'a> {
+-fn present_exchange_result(
+-    exchange: &ToolExchange,
++fn present_exchange_result<'a>(
++    exchange: &'a ToolExchange,
+@@ -300 +303,18 @@ fn present_exchange_result(
+-) -> Cow<'_, ToolResult> {
++    task: &TaskView<'_>,
++) -> Cow<'a, ToolResult> {
++    let full_check_preview = profile.uses_version_id()
++        && matches!(exchange.intent.call, ToolCall::Verify { .. })
++        && exchange
++            .result
++            .artifacts
++            .iter()
++            .all(|artifact| !artifact.truncated && artifact.bytes <= 4096);
++    if let Some(mut result) = task.verification_result(exchange) {
++        if full_check_preview {
++            result.artifacts.clear();
++        } else if let Cow::Owned(shortened) = present_result(&result, limit, ARTIFACT_PREVIEW_NOTE)
++        {
++            result = shortened;
++        }
++        return Cow::Owned(result);
++    }
+@@ -321,7 +340,0 @@ fn present_exchange_result(
+-    let full_check_preview = profile.uses_version_id()
+-        && matches!(exchange.intent.call, ToolCall::Verify { .. })
+-        && exchange
+-            .result
+-            .artifacts
+-            .iter()
+-            .all(|artifact| !artifact.truncated && artifact.bytes <= 4096);
+@@ -429,0 +443 @@ mod tests {
++    use crate::task::Task;
+@@ -449 +463 @@ mod tests {
+-            task: &task,
++            task: TaskView::new(&task, None, &[]),
+@@ -580 +594 @@ mod tests {
+-            task: &task,
++            task: TaskView::new(&task, None, &[]),
+@@ -655,0 +670,9 @@ mod tests {
++        let task = Task {
++            id: "test".into(),
++            revision: 1,
++            goal: "Read source".into(),
++            constraints: vec![],
++            acceptance_criteria: vec![],
++            allowed_commands: vec![],
++        };
++        let view = TaskView::new(&task, None, &[]);
+@@ -661,0 +685 @@ mod tests {
++            &view,
+@@ -672,0 +697 @@ mod tests {
++            &view,
+@@ -767 +792 @@ mod tests {
+-            task: &task,
++            task: TaskView::new(&task, None, &[]),
+diff --git a/crates/jiguang-core/src/ports.rs b/crates/jiguang-core/src/ports.rs
+index b8952663ffdd8d3ba7f32b6bee3b1087bb1e41a6..9ff33b58cf1c2dc1e73cbbfdc7131d26a38931a1 100644
+--- a/crates/jiguang-core/src/ports.rs
++++ b/crates/jiguang-core/src/ports.rs
+@@ -210,0 +211,4 @@ pub trait ToolExecutor {
++    fn workspace_root(&self) -> Option<&std::path::Path> {
++        None
++    }
++
+diff --git a/crates/jiguang-core/src/run.rs b/crates/jiguang-core/src/run.rs
+index a6926889ade419a912a54b4cd8692a57cbc010e2..4c9281f3257c7b3d3707f3dcba1922c528361c43 100644
+--- a/crates/jiguang-core/src/run.rs
++++ b/crates/jiguang-core/src/run.rs
+@@ -8 +8 @@ use crate::{
+-    context::{Context, successful_discovery},
++    context::{Context, TaskView, successful_discovery},
+@@ -305,0 +306,8 @@ async fn drive(
++    let verifier_workspace = if matches!(
++        run.profile,
++        ProfileId::OpenAiResponsesV2 | ProfileId::DeepSeekFlashMessagesV7
++    ) {
++        tools.workspace_root().map(Path::to_owned)
++    } else {
++        None
++    };
+@@ -328 +336,5 @@ async fn drive(
+-            task: &ledger.task,
++            task: TaskView::new(
++                &ledger.task,
++                verifier_workspace.as_deref(),
++                &run.granted_commands,
++            ),
+diff --git a/crates/jiguang-platform/src/tools.rs b/crates/jiguang-platform/src/tools.rs
+index 0cf3fb90b5959ab0bffaeb3a3ac63fda19432603..ef6c1b2767692b5313321bb6c6e3e640e0eda0e2 100644
+--- a/crates/jiguang-platform/src/tools.rs
++++ b/crates/jiguang-platform/src/tools.rs
+@@ -26,0 +27,4 @@ impl ToolExecutor for WorkspaceTools<'_> {
++    fn workspace_root(&self) -> Option<&Path> {
++        Some(&self.workspace.root)
++    }
++
+diff --git a/crates/jiguang-core/src/context/check_view.rs b/crates/jiguang-core/src/context/check_view.rs
+new file mode 100644
+index 0000000..5adce8f
+--- /dev/null
++++ b/crates/jiguang-core/src/context/check_view.rs
+@@ -0,0 +1,249 @@
++use std::path::Path;
++
++use serde::{Serialize, Serializer};
++
++use crate::{
++    ports::{ToolCall, ToolExchange, ToolResult},
++    task::{AcceptanceCriterion, Task},
++};
++
++/// A prompt-facing view of the task. The ledger and the executor keep the full command.
++pub struct TaskView<'a> {
++    pub(super) definition: &'a Task,
++    workspace_root: Option<&'a Path>,
++    grants: &'a [Vec<String>],
++}
++
++impl<'a> TaskView<'a> {
++    pub(crate) fn new(
++        task: &'a Task,
++        workspace_root: Option<&'a Path>,
++        grants: &'a [Vec<String>],
++    ) -> Self {
++        Self {
++            definition: task,
++            workspace_root,
++            grants,
++        }
++    }
++
++    fn hide_command(&self, argv: &[String]) -> bool {
++        self.workspace_root.is_some_and(|root| {
++            argv.iter().skip(1).any(|arg| {
++                let path = Path::new(arg);
++                path.is_absolute() && !path.starts_with(root)
++            }) && !self
++                .definition
++                .allowed_commands
++                .iter()
++                .chain(self.grants)
++                .any(|command| command == argv)
++        })
++    }
++
++    pub(super) fn verification_result(&self, exchange: &ToolExchange) -> Option<ToolResult> {
++        let ToolCall::Verify { criterion_id } = &exchange.intent.call else {
++            return None;
++        };
++        let argv = match exchange.result.verification_evidence.as_deref() {
++            Some(proof) => &proof.argv,
++            None => &self.definition.criterion(criterion_id)?.argv,
++        };
++        if !self.hide_command(argv) {
++            return None;
++        }
++        let mut result = exchange.result.clone();
++        if let Some(proof) = &mut result.verification_evidence {
++            proof.argv.clear();
++        }
++        let mut output = &*exchange.result.output;
++        if let Some((heading, diagnostics)) = output.split_once('\n')
++            && heading.starts_with("Command [")
++        {
++            output = diagnostics;
++        }
++        result.output = format!("Check {criterion_id} ({:?})\n{output}", result.status);
++        let root = self.workspace_root?;
++        for arg in argv {
++            let path = Path::new(arg);
++            if path.is_absolute() && !path.starts_with(root) {
++                result.output = result.output.replace(arg, "<registered verifier path>");
++            }
++        }
++        Some(result)
++    }
++}
++
++impl Serialize for TaskView<'_> {
++    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
++        if self.workspace_root.is_none() {
++            return self.definition.serialize(serializer);
++        }
++        #[derive(Serialize)]
++        struct Check<'a> {
++            id: &'a str,
++            requirement: &'a str,
++            #[serde(skip_serializing_if = "Option::is_none")]
++            argv: Option<&'a [String]>,
++        }
++        #[derive(Serialize)]
++        struct View<'a> {
++            id: &'a str,
++            revision: u64,
++            goal: &'a str,
++            constraints: &'a [String],
++            acceptance_criteria: Vec<Check<'a>>,
++            allowed_commands: &'a [Vec<String>],
++        }
++        let task = self.definition;
++        let acceptance_criteria = task
++            .acceptance_criteria
++            .iter()
++            .map(
++                |AcceptanceCriterion {
++                     id,
++                     requirement,
++                     argv,
++                 }| Check {
++                    id,
++                    requirement,
++                    argv: (!self.hide_command(argv)).then_some(argv),
++                },
++            )
++            .collect();
++        View {
++            id: &task.id,
++            revision: task.revision,
++            goal: &task.goal,
++            constraints: &task.constraints,
++            acceptance_criteria,
++            allowed_commands: &task.allowed_commands,
++        }
++        .serialize(serializer)
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::ports::{Artifact, Effect, Snapshot, ToolIntent, ToolStatus, VerificationEvidence};
++    use crate::profile::ProfileId;
++
++    fn task() -> Task {
++        Task {
++            id: "task".into(),
++            revision: 2,
++            goal: "Fix the CLI checks view.".into(),
++            constraints: vec![],
++            acceptance_criteria: vec![
++                AcceptanceCriterion {
++                    id: "behavior".into(),
++                    requirement: "Add the missing command option.".into(),
++                    argv: vec!["/bin/python".into(), "/fixtures/check.py".into()],
++                },
++                AcceptanceCriterion {
++                    id: "workspace".into(),
++                    requirement: "Exercise local test cases.".into(),
++                    argv: vec!["cargo".into(), "/project/Cargo.toml".into()],
++                },
++            ],
++            allowed_commands: vec![],
++        }
++    }
++
++    #[test]
++    fn exposes_registered_ids_and_preserves_workspace_and_allowed_commands() {
++        let task = task();
++        let original = serde_json::to_value(&task).unwrap();
++        let root = Some(Path::new("/project"));
++        let view = serde_json::to_value(TaskView::new(&task, root, &[])).unwrap();
++        assert_eq!(view["acceptance_criteria"][0]["id"], "behavior");
++        assert!(view["acceptance_criteria"][0].get("argv").is_none());
++        assert_eq!(
++            view["acceptance_criteria"][1],
++            original["acceptance_criteria"][1]
++        );
++        assert_eq!(
++            serde_json::to_string(&TaskView::new(&task, None, &[])).unwrap(),
++            serde_json::to_string(&task).unwrap()
++        );
++        let grants = [task.acceptance_criteria[0].argv.clone()];
++        let allowed = serde_json::to_value(TaskView::new(&task, root, &grants)).unwrap();
++        assert_eq!(allowed, original);
++    }
++
++    #[test]
++    fn presents_failure_without_rewriting_ledger_proof_or_artifacts() {
++        let task = task();
++        let argv = &task.acceptance_criteria[0].argv;
++        let snapshot = Snapshot {
++            fingerprint: "unchanged".into(),
++            head: None,
++        };
++        let mut result = ToolResult::new(
++            ToolStatus::Error,
++            format!(
++                "Command {argv:?} exited with exit status: 1.\nstdout:\n\nstderr:\n/fixtures/check.py: failed assertion\n/project/src/args.rs:17 unexpected argument"
++            ),
++        );
++        result.artifacts.push(Artifact {
++            id: "stderr".into(),
++            bytes: 80,
++            truncated: false,
++        });
++        result.verification_evidence = Some(Box::new(VerificationEvidence {
++            task_revision: task.revision,
++            criterion_id: "behavior".into(),
++            argv: argv.clone(),
++            exit_code: Some(1),
++            before: snapshot.clone(),
++            after: Some(snapshot),
++            legacy: false,
++        }));
++        let exchange = ToolExchange {
++            intent: ToolIntent {
++                execution_id: "test".into(),
++                batch_id: None,
++                call: ToolCall::Verify {
++                    criterion_id: "behavior".into(),
++                },
++                effect: Effect::Command,
++                replay: None,
++            },
++            result,
++        };
++        let view = TaskView::new(&task, Some(Path::new("/project")), &[]);
++        let result = view.verification_result(&exchange).unwrap();
++        assert!(!result.output.contains("check.py"));
++        assert!(
++            result
++                .output
++                .contains("/project/src/args.rs:17 unexpected argument")
++        );
++        assert_eq!(result.status, exchange.result.status);
++        assert_eq!(result.artifacts, exchange.result.artifacts);
++        let proof = result.verification_evidence.unwrap();
++        assert!(proof.argv.is_empty());
++        assert_eq!(proof.exit_code, Some(1));
++        assert_eq!(proof.before, proof.after.unwrap());
++        let present = |exchange| {
++            super::super::present_exchange_result(
++                exchange,
++                Some(48),
++                ProfileId::OpenAiResponsesV2,
++                1,
++                None,
++                &view,
++            )
++            .into_owned()
++        };
++        let complete = present(&exchange);
++        assert!(complete.artifacts.is_empty());
++        assert!(complete.output.contains("unexpected argument"));
++        let mut truncated = exchange.clone();
++        truncated.result.artifacts[0].truncated = true;
++        let incomplete = present(&truncated);
++        assert_eq!(incomplete.artifacts.len(), 1);
++        assert_eq!(&exchange.result.verification_evidence.unwrap().argv, argv);
++    }
++}

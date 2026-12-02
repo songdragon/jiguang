@@ -1,8 +1,10 @@
 use crate::{
-    context::{Context, ObservedCheck, PromptItem},
+    context::{Context, ObservedCheck, PreEditFailure, PromptItem},
     event::Ledger,
     model::{ModelAdapter, ModelErrorKind, ReplayScope, TokenReservation},
-    ports::{Effect, Snapshot},
+    ports::{Effect, Snapshot, ToolCall, ToolExchange, ToolStatus},
+    profile::ProfileId,
+    task::AcceptanceCriterion,
 };
 
 use super::{Run, RunOutcome};
@@ -30,6 +32,14 @@ pub(super) fn observed_checks<'a>(
     if !run.profile.shows_check_history() {
         return Vec::new();
     }
+    let prior_edits = if matches!(
+        run.profile,
+        ProfileId::OpenAiResponsesV2 | ProfileId::DeepSeekFlashMessagesV7
+    ) {
+        pre_edit_history(&ledger.history)
+    } else {
+        &[]
+    };
     ledger
         .task
         .acceptance_criteria
@@ -51,10 +61,57 @@ pub(super) fn observed_checks<'a>(
                                 && evidence.after.as_ref() == Some(&run.baseline),
                             matches_workspace: evidence.before == *workspace
                                 && evidence.after.as_ref() == Some(workspace),
+                            failure_before_first_recorded_edit: first_failure(
+                                prior_edits,
+                                criterion,
+                                run.task_revision,
+                            ),
                         })
                 })
         })
         .collect()
+}
+
+fn pre_edit_history(history: &[ToolExchange]) -> &[ToolExchange] {
+    let end = history.iter().position(|entry| {
+        if entry.result.status == ToolStatus::Skipped {
+            return false;
+        }
+        if entry.result.status == ToolStatus::Uncertain {
+            return true;
+        }
+        match &entry.intent.effect {
+            Effect::ReadOnly => false,
+            Effect::Files(changes) => changes
+                .iter()
+                .any(|change| change.before.as_deref() != Some(change.after.as_str())),
+            Effect::Command => entry
+                .result
+                .verification_evidence
+                .as_ref()
+                .is_none_or(|proof| proof.after.as_ref() != Some(&proof.before)),
+        }
+    });
+    &history[..end.unwrap_or(history.len())]
+}
+
+fn first_failure<'a>(
+    history: &'a [ToolExchange],
+    criterion: &AcceptanceCriterion,
+    task_revision: u64,
+) -> Option<PreEditFailure<'a>> {
+    history.iter().find_map(|entry| {
+        let proof = entry.result.verification_evidence.as_deref()?;
+        let code = proof.exit_code.filter(|code| *code != 0)?;
+        (entry.result.status == ToolStatus::Error
+            && entry.intent.effect == Effect::Command
+            && matches!(&entry.intent.call, ToolCall::Verify { criterion_id } if *criterion_id == criterion.id)
+            && proof.criterion_id == criterion.id
+            && proof.task_revision == task_revision
+            && proof.argv == criterion.argv
+            && proof.after.as_ref() == Some(&proof.before))
+            .then_some(PreEditFailure { exit_code: code, workspace_fingerprint: &proof.before.fingerprint })
+    })
 }
 
 pub(super) struct PreparedRequest {
@@ -184,4 +241,165 @@ fn prefer_compact_closeout(
         && !completion_only
         && !preserves_prefix
         && context.can_use_completion_only()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        event::{Envelope, Event},
+        model::ModelBinding,
+        ports::{FileChange, ToolIntent, ToolResult, VerificationEvidence},
+        run::Budget,
+        task::Task,
+    };
+
+    fn verification(
+        criterion: &AcceptanceCriterion,
+        snapshot: &Snapshot,
+        code: i32,
+    ) -> ToolExchange {
+        let mut result = ToolResult::new(
+            if code == 0 {
+                ToolStatus::Ok
+            } else {
+                ToolStatus::Error
+            },
+            "fixture check",
+        );
+        result.verification_evidence = Some(Box::new(VerificationEvidence {
+            task_revision: 1,
+            criterion_id: criterion.id.clone(),
+            argv: criterion.argv.clone(),
+            exit_code: Some(code),
+            before: snapshot.clone(),
+            after: Some(snapshot.clone()),
+            legacy: false,
+        }));
+        ToolExchange {
+            intent: ToolIntent {
+                execution_id: format!("check-{code}"),
+                batch_id: None,
+                call: ToolCall::Verify {
+                    criterion_id: criterion.id.clone(),
+                },
+                effect: Effect::Command,
+                replay: None,
+            },
+            result,
+        }
+    }
+
+    #[test]
+    fn last_success_and_pre_edit_failure_survive_resume_as_distinct_evidence() {
+        let check = AcceptanceCriterion {
+            id: "behavior".into(),
+            requirement: "Reproduce and repair".into(),
+            argv: vec!["fixture".into()],
+        };
+        let task = Task {
+            id: "task".into(),
+            revision: 1,
+            goal: "Preserve the proof of reproduction.".into(),
+            constraints: vec![],
+            acceptance_criteria: vec![check.clone()],
+            allowed_commands: vec![],
+        };
+        let mut ledger = Ledger::replay(vec![Envelope {
+            schema_version: 1,
+            seq: 1,
+            at_ms: 0,
+            task_id: task.id.clone(),
+            run_id: None,
+            event: Event::TaskCreated {
+                task,
+                initial_run_settings: None,
+            },
+        }])
+        .unwrap();
+        let base = Snapshot {
+            fingerprint: "base".into(),
+            head: None,
+        };
+        let current = Snapshot {
+            fingerprint: "current".into(),
+            head: None,
+        };
+        let file = ToolExchange {
+            intent: ToolIntent {
+                execution_id: "edit".into(),
+                batch_id: None,
+                call: ToolCall::WriteFile {
+                    path: "src.rs".into(),
+                    contents: "fixed".into(),
+                    expected_sha256: Some("old".into()),
+                },
+                effect: Effect::Files(vec![FileChange {
+                    path: "src.rs".into(),
+                    before: Some("old".into()),
+                    after: "new".into(),
+                    preserve_displaced: true,
+                }]),
+                replay: None,
+            },
+            result: ToolResult::new(ToolStatus::Ok, "changed"),
+        };
+        ledger.history = vec![
+            verification(&check, &base, 1),
+            file,
+            verification(&check, &current, 0),
+        ];
+        let run = Run {
+            id: "resumed".into(),
+            resumed_from: Some("old-run".into()),
+            task_revision: 1,
+            baseline: current.clone(),
+            baseline_diff: None,
+            model: ModelBinding::Fake {
+                script: "fixture".into(),
+            },
+            profile: ProfileId::OpenAiResponsesV2,
+            client: None,
+            budget: Budget::default(),
+            user_input: String::new(),
+            granted_commands: vec![],
+            acknowledge_uncertain: false,
+        };
+        let checks = observed_checks(&ledger, &run, &current);
+        let encoded = serde_json::to_value(&checks[0]).unwrap();
+        assert_eq!(encoded["exit_code"], 0);
+        assert_eq!(encoded["matches_workspace"], true);
+        assert_eq!(
+            encoded["failure_before_first_recorded_edit"]["exit_code"],
+            1
+        );
+        assert_eq!(
+            encoded["failure_before_first_recorded_edit"]["workspace_fingerprint"],
+            "base"
+        );
+
+        ledger.history[0]
+            .result
+            .verification_evidence
+            .as_mut()
+            .unwrap()
+            .task_revision = 2;
+        assert!(
+            observed_checks(&ledger, &run, &current)[0]
+                .failure_before_first_recorded_edit
+                .is_none()
+        );
+        ledger.history.swap(0, 1);
+        ledger.history[1]
+            .result
+            .verification_evidence
+            .as_mut()
+            .unwrap()
+            .task_revision = 1;
+        assert!(
+            observed_checks(&ledger, &run, &current)[0]
+                .failure_before_first_recorded_edit
+                .is_none()
+        );
+    }
 }

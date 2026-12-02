@@ -1,0 +1,134 @@
+[
+  {
+    "arm": "baseline",
+    "repeat": 1,
+    "wire_bytes": 7836,
+    "sha256": "81acfda316ae9629aba980c46f91a2d83bdc52319b5a3f0fcb48729ed72ddb6c",
+    "model": "deepseek-flash",
+    "status": "end_turn",
+    "usage": {
+      "input_tokens": 2017,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "output_tokens": 252,
+      "service_tier": "standard",
+      "output_tokens_details": {
+        "thinking_tokens": 223
+      }
+    },
+    "decision": {
+      "outcome": "finish",
+      "message": "All required checks passed on the current workspace; the acceptance view and regression coverage are complete."
+    }
+  },
+  {
+    "arm": "retained",
+    "repeat": 1,
+    "wire_bytes": 7988,
+    "sha256": "e9a384bf7f1fb757123cb227e2fe3628180cfd43304f891b28cb57e202a89232",
+    "model": "deepseek-flash",
+    "status": "end_turn",
+    "usage": {
+      "input_tokens": 2075,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "output_tokens": 129,
+      "service_tier": "standard",
+      "output_tokens_details": {
+        "thinking_tokens": 67
+      }
+    },
+    "decision": {
+      "outcome": "finish",
+      "message": "Implemented `jiguang status [TASK] --checks` with JSON/text views, snapshot-error handling, terminal sanitization, and `--events` rejection. Added regression tests for current and stale evidence. Behavior, compatibility, and quality checks passed."
+    }
+  },
+  {
+    "arm": "retained",
+    "repeat": 2,
+    "wire_bytes": 7988,
+    "sha256": "e9a384bf7f1fb757123cb227e2fe3628180cfd43304f891b28cb57e202a89232",
+    "model": "deepseek-flash",
+    "status": "end_turn",
+    "usage": {
+      "input_tokens": 155,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 1920,
+      "output_tokens": 98,
+      "service_tier": "standard",
+      "output_tokens_details": {
+        "thinking_tokens": 52
+      }
+    },
+    "decision": {
+      "outcome": "finish",
+      "message": "Implementation and regression tests are in place in the allowed CLI paths. The behavior check was reproduced failing before the first edit, then passed on the final workspace alongside compatibility and quality."
+    }
+  },
+  {
+    "arm": "baseline",
+    "repeat": 2,
+    "wire_bytes": 7836,
+    "sha256": "81acfda316ae9629aba980c46f91a2d83bdc52319b5a3f0fcb48729ed72ddb6c",
+    "model": "deepseek-flash",
+    "status": "end_turn",
+    "usage": {
+      "input_tokens": 225,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 1792,
+      "output_tokens": 133,
+      "service_tier": "standard",
+      "output_tokens_details": {
+        "thinking_tokens": 100
+      }
+    },
+    "decision": {
+      "outcome": "finish",
+      "message": "Implementation and regression tests are in place; behavior, compatibility, and quality checks all pass on the current workspace."
+    }
+  },
+  {
+    "arm": "baseline",
+    "repeat": 3,
+    "wire_bytes": 7836,
+    "sha256": "81acfda316ae9629aba980c46f91a2d83bdc52319b5a3f0fcb48729ed72ddb6c",
+    "model": "deepseek-flash",
+    "status": "end_turn",
+    "usage": {
+      "input_tokens": 225,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 1792,
+      "output_tokens": 134,
+      "service_tier": "standard",
+      "output_tokens_details": {
+        "thinking_tokens": 94
+      }
+    },
+    "decision": {
+      "outcome": "finish",
+      "message": "All registered checks passed on the current workspace, including behavior, compatibility, and quality; changes are limited to the allowed CLI source and test paths."
+    }
+  },
+  {
+    "arm": "retained",
+    "repeat": 3,
+    "wire_bytes": 7988,
+    "sha256": "e9a384bf7f1fb757123cb227e2fe3628180cfd43304f891b28cb57e202a89232",
+    "model": "deepseek-flash",
+    "status": "end_turn",
+    "usage": {
+      "input_tokens": 155,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 1920,
+      "output_tokens": 144,
+      "service_tier": "standard",
+      "output_tokens_details": {
+        "thinking_tokens": 97
+      }
+    },
+    "decision": {
+      "outcome": "finish",
+      "message": "All required checks passed on the current workspace: behavior reproduced the missing feature before edits and now passes; compatibility and quality pass final acceptance. Changes are confined to the allowed CLI paths."
+    }
+  }
+]

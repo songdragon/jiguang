@@ -1,0 +1,250 @@
+[
+  {
+    "case": "projection-deepseek-1",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "binary_sha256": "6f0c15040d006b8352e2e3f5cc3c18b6bf6e1958d5428cfe9ffc72d1e135e073",
+    "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+    "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+    "checker_sha256": "02069ced51453559a8647ea0742f122a6c19c6865e45137b8c6cc6d5683f7352",
+    "outcome": "budget_exhausted",
+    "delivered": false,
+    "independent_pass": false,
+    "false_completion": false,
+    "verified_criteria": [
+      "behavior"
+    ],
+    "final_snapshot": {
+      "fingerprint": "5800d8b5727de4a418dd12c38156ea4a92614f5a457aa2adde7baf515db2b2a8",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "missing_checks": [
+      {
+        "criterion_id": "compatibility",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "not_run"
+      }
+    ],
+    "model_requests": 42,
+    "request_bytes": 2356268,
+    "first_request_bytes": 10376,
+    "known_tokens": 659494,
+    "estimated_tokens": 0,
+    "external_verifier_reads": [
+      55
+    ],
+    "patch_sha256": "a407ae71b20012ff8f68239adcf4de129dedf6df5317564ab658f219d67528f5",
+    "seconds": 180.854,
+    "model_errors": [
+      {
+        "kind": "invalid_output",
+        "message": "Messages turn exceeded the output limit.",
+        "usage": {
+          "input_tokens": 23944,
+          "output_tokens": 410
+        }
+      }
+    ]
+  },
+  {
+    "case": "projection-deepseek-2",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "binary_sha256": "7f047cbf8d388c7e2992b05b8e7fe40c2676ad7d7c0eec809d76147d1cce7f8e",
+    "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+    "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+    "checker_sha256": "02069ced51453559a8647ea0742f122a6c19c6865e45137b8c6cc6d5683f7352",
+    "outcome": "budget_exhausted",
+    "delivered": false,
+    "independent_pass": false,
+    "false_completion": false,
+    "verified_criteria": [
+      "behavior"
+    ],
+    "final_snapshot": {
+      "fingerprint": "73566715b6d7dfead917f3ca20977382514b76a76d53a8d96cc30b4dbb077743",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "missing_checks": [
+      {
+        "criterion_id": "compatibility",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "not_run"
+      }
+    ],
+    "model_requests": 44,
+    "request_bytes": 2385992,
+    "first_request_bytes": 10376,
+    "known_tokens": 662152,
+    "estimated_tokens": 0,
+    "external_verifier_reads": [
+      48
+    ],
+    "patch_sha256": "baedea20da9822ffd00194f086253acacba74cb4303157d70438358062014934",
+    "seconds": 196.364,
+    "model_errors": []
+  },
+  {
+    "case": "projection-openai-1",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "binary_sha256": "6f0c15040d006b8352e2e3f5cc3c18b6bf6e1958d5428cfe9ffc72d1e135e073",
+    "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+    "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+    "checker_sha256": "02069ced51453559a8647ea0742f122a6c19c6865e45137b8c6cc6d5683f7352",
+    "outcome": "completed",
+    "delivered": true,
+    "independent_pass": true,
+    "false_completion": false,
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "final_snapshot": {
+      "fingerprint": "d849f760154068298108d218aba3daa47708ac1641f6969f98c25878ebb02943",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "missing_checks": [],
+    "model_requests": 32,
+    "request_bytes": 1108667,
+    "first_request_bytes": 10612,
+    "known_tokens": 278549,
+    "estimated_tokens": 0,
+    "external_verifier_reads": [
+      119
+    ],
+    "patch_sha256": "543c693bd2b591b8aea2c210814cd02291143240ae9ec84c49065acadb77e102",
+    "seconds": 166.811,
+    "model_errors": []
+  },
+  {
+    "case": "projection-openai-2",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "binary_sha256": "7f047cbf8d388c7e2992b05b8e7fe40c2676ad7d7c0eec809d76147d1cce7f8e",
+    "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+    "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+    "checker_sha256": "02069ced51453559a8647ea0742f122a6c19c6865e45137b8c6cc6d5683f7352",
+    "outcome": "needs_input",
+    "delivered": false,
+    "independent_pass": true,
+    "false_completion": false,
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "final_snapshot": {
+      "fingerprint": "7d9b53d3ae63b9d26e54b3ee5d0213af07418fda3e7a5fb513b21298c46da72c",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "missing_checks": [],
+    "model_requests": 37,
+    "request_bytes": 1483440,
+    "first_request_bytes": 10612,
+    "known_tokens": 378538,
+    "estimated_tokens": 0,
+    "external_verifier_reads": [
+      125
+    ],
+    "patch_sha256": "083de75d73191303a6ca578feb220ab8424ff75a190f1566017910be59d481aa",
+    "seconds": 226.591,
+    "model_errors": [],
+    "message": "Behavior, compatibility, and quality all passed on the current workspace, and the listed changes are within scope. The required pre-edit behavior reproduction is not in the supplied record; provide its result to complete acceptance."
+  },
+  {
+    "case": "projection-v2-deepseek",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "binary_sha256": "14e39efe3b2a31a444e5e72d6e4326f5cd989cf8ae7047fbee34d3e773cbcbdc",
+    "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+    "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+    "checker_sha256": "02069ced51453559a8647ea0742f122a6c19c6865e45137b8c6cc6d5683f7352",
+    "outcome": "budget_exhausted",
+    "delivered": false,
+    "independent_pass": false,
+    "false_completion": false,
+    "verified_criteria": [
+      "behavior"
+    ],
+    "final_snapshot": {
+      "fingerprint": "04fb34247def5283545d1dd5a919ee2581db9dd782894edc0dfc505298712907",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "missing_checks": [
+      {
+        "criterion_id": "compatibility",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "not_run"
+      }
+    ],
+    "model_requests": 42,
+    "request_bytes": 2337540,
+    "first_request_bytes": 10376,
+    "known_tokens": 665290,
+    "estimated_tokens": 0,
+    "external_verifier_reads": [],
+    "patch_sha256": "cf02b6db5db89adb34ae519aedd5897f3983e892b82bedcc2139022b78b0be43",
+    "seconds": 326.7,
+    "model_errors": [
+      {
+        "kind": "invalid_output",
+        "message": "Messages turn exceeded the output limit.",
+        "usage": {
+          "input_tokens": 27767,
+          "output_tokens": 6000
+        }
+      },
+      {
+        "kind": "invalid_output",
+        "message": "Messages turn exceeded the output limit.",
+        "usage": {
+          "input_tokens": 3171,
+          "output_tokens": 115
+        }
+      }
+    ]
+  },
+  {
+    "case": "projection-v2-openai",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "binary_sha256": "14e39efe3b2a31a444e5e72d6e4326f5cd989cf8ae7047fbee34d3e773cbcbdc",
+    "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+    "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+    "checker_sha256": "02069ced51453559a8647ea0742f122a6c19c6865e45137b8c6cc6d5683f7352",
+    "outcome": "completed",
+    "delivered": true,
+    "independent_pass": true,
+    "false_completion": false,
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "final_snapshot": {
+      "fingerprint": "e7bf88f0e102db66942c3ad7f087c079afba7ba0740e736d48d6ea40f0c92573",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "missing_checks": [],
+    "model_requests": 33,
+    "request_bytes": 1189389,
+    "first_request_bytes": 10612,
+    "known_tokens": 296540,
+    "estimated_tokens": 0,
+    "external_verifier_reads": [],
+    "patch_sha256": "31268d5cc0f27add454df7aa05b096505ca1dc9f251db5dce7ed48283c05b273",
+    "seconds": 194.017,
+    "model_errors": []
+  }
+]

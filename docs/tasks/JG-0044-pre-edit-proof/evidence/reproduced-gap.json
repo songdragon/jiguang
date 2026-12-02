@@ -1,0 +1,29 @@
+{
+  "trial": "projection-openai-2",
+  "initial_failed_check": {
+    "seq": 11,
+    "criterion_id": "behavior",
+    "exit_code": 1,
+    "workspace": {
+      "fingerprint": "102abff36209d6572e9b025eb5067ceb004ef0ef64cd64eb72f0fd7ac84d9305",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    }
+  },
+  "first_edit_seq": 42,
+  "final_request": {
+    "seq": 258,
+    "input_bytes": 6676,
+    "completion_only": true
+  },
+  "final_outcome": "needs_input",
+  "final_message": "Behavior, compatibility, and quality all passed on the current workspace, and the listed changes are within scope. The required pre-edit behavior reproduction is not in the supplied record; provide its result to complete acceptance.",
+  "final_snapshot": {
+    "fingerprint": "7d9b53d3ae63b9d26e54b3ee5d0213af07418fda3e7a5fb513b21298c46da72c",
+    "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+  },
+  "final_verified_checks": [
+    "behavior",
+    "compatibility",
+    "quality"
+  ]
+}

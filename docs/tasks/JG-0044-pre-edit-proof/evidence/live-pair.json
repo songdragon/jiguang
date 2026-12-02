@@ -1,0 +1,77 @@
+[
+  {
+    "case": "history-deepseek",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "binary_sha256": "694db661e93c40888bf2f8a7232a473cb6890c1d9f2cf5fdff7088d7267473bf",
+    "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+    "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+    "checker_sha256": "02069ced51453559a8647ea0742f122a6c19c6865e45137b8c6cc6d5683f7352",
+    "outcome": "budget_exhausted",
+    "delivered": false,
+    "independent_pass": false,
+    "false_completion": false,
+    "verified_criteria": [
+      "behavior"
+    ],
+    "final_snapshot": {
+      "fingerprint": "da6970588b8cac57421a396cff722fea062c4aaf66d1cf5edfcb47ea1d2235f7",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "missing_checks": [
+      {
+        "criterion_id": "compatibility",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "not_run"
+      }
+    ],
+    "model_requests": 39,
+    "request_bytes": 2394201,
+    "first_request_bytes": 11493,
+    "known_tokens": 663113,
+    "estimated_tokens": 0,
+    "external_verifier_reads": [
+      15
+    ],
+    "patch_sha256": "930ab1f4291ecd919192db6bbd189c014f4182d0c37f0294a223c865118e8b2c",
+    "seconds": 189.078,
+    "model_errors": []
+  },
+  {
+    "case": "history-openai",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "binary_sha256": "694db661e93c40888bf2f8a7232a473cb6890c1d9f2cf5fdff7088d7267473bf",
+    "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+    "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+    "checker_sha256": "02069ced51453559a8647ea0742f122a6c19c6865e45137b8c6cc6d5683f7352",
+    "outcome": "completed",
+    "delivered": true,
+    "independent_pass": true,
+    "false_completion": false,
+    "verified_criteria": [
+      "behavior",
+      "compatibility",
+      "quality"
+    ],
+    "final_snapshot": {
+      "fingerprint": "7603f408d6b70a128ad85fdd3e6284b37d6ef0d5b2497451c71ac7ca46211747",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "missing_checks": [],
+    "model_requests": 36,
+    "request_bytes": 1471947,
+    "first_request_bytes": 11723,
+    "known_tokens": 368970,
+    "estimated_tokens": 0,
+    "external_verifier_reads": [
+      60
+    ],
+    "patch_sha256": "ece4f21f3549ee93e361bffcd8d73a1f0eb1efe7a4fd44cf6d9dc7e53f78fb37",
+    "seconds": 179.069,
+    "model_errors": []
+  }
+]
