@@ -1,0 +1,89 @@
+{
+  "provider": "openai",
+  "binary_sha256": "9c74f040be5955ee868dd92c1d7f27b3a2b1e59fe8b940cace493848aa674098",
+  "budget": [
+    "--max-runs",
+    "1",
+    "--max-steps",
+    "10",
+    "--max-tools",
+    "10",
+    "--max-tokens",
+    "12778",
+    "--max-input-bytes",
+    "17500",
+    "--max-output-tokens",
+    "1000",
+    "--timeout",
+    "100"
+  ],
+  "initial_snapshot": {
+    "fingerprint": "f3f0baa3e4550ed1b04ed7b2512d03bbd2efa9dcabf607f8b1101c4e1965b486",
+    "head": "4c2b000fd5f505b23ea873feac7bc6d36ad8a68d"
+  },
+  "missing_before": [
+    {
+      "criterion_id": "quality",
+      "reason": "failed"
+    }
+  ],
+  "final_snapshot": {
+    "fingerprint": "de3c15892383d418c7c2f2935cf805be88d96dbdc93870f918457b6802eb90e7",
+    "head": "4c2b000fd5f505b23ea873feac7bc6d36ad8a68d"
+  },
+  "outcome": "completed",
+  "message": "The regression test checks the input token estimate against the exact prepared wire bytes without a network call. Behavior, regression, and quality checks passed on the final snapshot.",
+  "exit": 0,
+  "request_bytes": [
+    7020,
+    8270,
+    6443,
+    6104
+  ],
+  "reservations": [
+    {
+      "input": {
+        "tokens": 7148,
+        "method": "encoded_bytes"
+      },
+      "output_tokens": 1000
+    },
+    {
+      "input": {
+        "tokens": 8398,
+        "method": "encoded_bytes"
+      },
+      "output_tokens": 1000
+    },
+    {
+      "input": {
+        "tokens": 6571,
+        "method": "encoded_bytes"
+      },
+      "output_tokens": 1000
+    },
+    {
+      "input": {
+        "tokens": 6232,
+        "method": "encoded_bytes"
+      },
+      "output_tokens": 1000
+    }
+  ],
+  "completion_only": [
+    false,
+    false,
+    false,
+    true
+  ],
+  "known_tokens": 6676,
+  "tools": 5,
+  "total_known_tokens": 58898,
+  "verified": [
+    "behavior",
+    "quality",
+    "regression"
+  ],
+  "patch_sha256": "37c5a5fd75588d96b8ade445687b9f4c413dc480fc3b013ff268d7caae414a2d",
+  "unchanged": false
+}

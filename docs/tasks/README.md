@@ -69,7 +69,8 @@
 | [JG-0061](JG-0061-diagnostic-source-selection/README.md) | 按失败诊断选择当前源码 | P0 | 进行中 | JG-0053、JG-0060 |
 | [JG-0062](JG-0062-regression-acceptance/README.md) | 让新增回归覆盖进入登记验收 | P0 | 已完成 | JG-0061 |
 | [JG-0063](JG-0063-resume-verification-evidence/README.md) | 在续跑中保留历史验收证据 | P0 | 进行中 | JG-0062 |
-| [JG-0064](JG-0064-budgeted-final-delivery/README.md) | 在剩余预算内修复并提交验收证据 | P0 | 待办 | JG-0058、JG-0063 |
+| [JG-0064](JG-0064-budgeted-final-delivery/README.md) | 在剩余预算内修复并提交验收证据 | P0 | 已完成 | JG-0058、JG-0063 |
+| [JG-0065](JG-0065-post-edit-compiler-recovery/README.md) | 用当前编译诊断修复已写入的补丁 | P0 | 待办 | JG-0061、JG-0064 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

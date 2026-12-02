@@ -10,7 +10,7 @@ use crate::{
     task::AcceptanceCriterion,
 };
 
-use super::{Run, RunOutcome};
+use super::{Run, RunOutcome, format_repair::RepairView};
 
 pub(super) fn changed_paths(ledger: &Ledger) -> Vec<String> {
     let mut paths: Vec<_> = ledger
@@ -172,6 +172,7 @@ fn first_failure<'a>(
 pub(super) struct PreparedRequest {
     pub(super) bytes: Vec<u8>,
     pub(super) completion_only: bool,
+    pub(super) repair_only: bool,
     pub(super) token_reservation: Option<TokenReservation>,
 }
 
@@ -206,8 +207,32 @@ impl RequestLimit {
     }
 }
 
+#[derive(Clone, Copy)]
+enum RequestMode<'a, 'r> {
+    Full,
+    Repair(&'a RepairView<'r>),
+    Completion,
+    VerifiedCloseout,
+}
+
+impl RequestMode<'_, '_> {
+    fn completion_only(self) -> bool {
+        matches!(self, Self::Completion | Self::VerifiedCloseout)
+    }
+
+    fn reduce(self, context: &mut Context<'_>, preserves_prefix: bool) -> Option<Self> {
+        match self {
+            Self::Full if !preserves_prefix && context.shorten() => Some(Self::Full),
+            Self::Full if context.can_use_completion_only() => Some(Self::Completion),
+            Self::Completion => Some(Self::VerifiedCloseout),
+            _ => None,
+        }
+    }
+}
+
 pub(super) fn prepare_request(
     context: &mut Context<'_>,
+    repair: Option<&RepairView<'_>>,
     scope: ReplayScope<'_>,
     model: &impl ModelAdapter,
     input_bytes: usize,
@@ -216,14 +241,17 @@ pub(super) fn prepare_request(
 ) -> Result<PreparedRequest, (RunOutcome, String)> {
     let preferred_output = output_budget.min(remaining_tokens);
     let mut output_tokens = preferred_output;
-    let mut completion_only = false;
+    let mut mode = repair.map_or(RequestMode::Full, RequestMode::Repair);
     let preserves_request_prefix = model.preserves_request_prefix();
     loop {
-        let input = if completion_only {
-            context.completion_request(output_tokens)
-        } else {
-            context.request(scope, output_tokens, preserves_request_prefix)
+        let input = match mode {
+            RequestMode::Full => context.request(scope, output_tokens, preserves_request_prefix),
+            RequestMode::Repair(repair) => repair.request(context, output_tokens),
+            RequestMode::Completion => context.completion_request(output_tokens),
+            RequestMode::VerifiedCloseout => context.minimal_completion_request(output_tokens),
         };
+        let completion_only = mode.completion_only();
+        let repair_only = matches!(mode, RequestMode::Repair(_));
         let preserves_prefix = preserves_request_prefix
             && input
                 .items
@@ -244,18 +272,18 @@ pub(super) fn prepare_request(
                 return Ok(PreparedRequest {
                     bytes,
                     completion_only,
+                    repair_only,
                     token_reservation: None,
                 });
             };
             let affordable_output = remaining_tokens.saturating_sub(input.tokens);
-            if prefer_compact_closeout(
-                context,
-                completion_only,
-                preserves_prefix,
-                output_tokens > affordable_output,
-            ) {
+            if matches!(mode, RequestMode::Full)
+                && !preserves_prefix
+                && output_tokens > affordable_output
+                && context.can_use_completion_only()
+            {
                 // Preserve output room for deciding whether the verified work meets the goal.
-                completion_only = true;
+                mode = RequestMode::Completion;
                 continue;
             }
             let minimum_output = preferred_output.clamp(1, if completion_only { 32 } else { 16 });
@@ -267,6 +295,7 @@ pub(super) fn prepare_request(
                 return Ok(PreparedRequest {
                     bytes,
                     completion_only,
+                    repair_only,
                     token_reservation: Some(TokenReservation {
                         input,
                         output_tokens,
@@ -278,24 +307,11 @@ pub(super) fn prepare_request(
                 minimum_output,
             }
         };
-        // Both limits shrink the same semantic request and reset the output allowance.
-        if !context.reduce_request(&mut completion_only, preserves_prefix) {
-            return Err(limit.outcome(context, remaining_tokens));
-        }
+        mode = mode
+            .reduce(context, preserves_prefix)
+            .ok_or_else(|| limit.outcome(context, remaining_tokens))?;
         output_tokens = preferred_output;
     }
-}
-
-fn prefer_compact_closeout(
-    context: &Context<'_>,
-    completion_only: bool,
-    preserves_prefix: bool,
-    output_would_shrink: bool,
-) -> bool {
-    output_would_shrink
-        && !completion_only
-        && !preserves_prefix
-        && context.can_use_completion_only()
 }
 
 #[cfg(test)]

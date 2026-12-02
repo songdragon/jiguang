@@ -1,0 +1,110 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index e5fff35..9805d74 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -398,10 +398,19 @@ impl Version {
+ 
+     /// Create `Version` by parsing from string representation.
+     ///
++    /// An optional single leading lowercase `v` is accepted immediately before
++    /// the numeric version, as in `v1.2.3`. The prefix is not part of the
++    /// version itself; `Version::parse("v1.2.3")` is equivalent to
++    /// `Version::parse("1.2.3")`.
++    ///
+     /// # Errors
+     ///
+     /// Possible reasons for the parse to fail include:
+     ///
++    /// - `V1.0.0`, `vv1.0.0`, or `v 1.0.0` &mdash; the optional `v` prefix must
++    ///   be lowercase, must not be repeated, must directly precede a numeric
++    ///   version, and must not be followed by whitespace.
++    ///
+     /// - `1.0` &mdash; too few numeric components. A SemVer version must have
+     ///   exactly three. If you are looking at something that has fewer than
+     ///   three numbers in it, it's possible it is a `VersionReq` instead (with
+@@ -491,10 +500,20 @@ impl VersionReq {
+ 
+     /// Create `VersionReq` by parsing from string representation.
+     ///
++    /// An optional single leading lowercase `v` is accepted immediately before
++    /// the numeric version of each comparator, including after a comparison
++    /// operator and on wildcard forms, as in `>=v1.0.0` or `v1.*`. The prefix
++    /// is not part of the version requirement itself; `VersionReq::parse("v1.*")`
++    /// is equivalent to `VersionReq::parse("1.*")`.
++    ///
+     /// # Errors
+     ///
+     /// Possible reasons for the parse to fail include:
+     ///
++    /// - `V1.0.0`, `vv1.0.0`, `v*`, or `v 1.0.0` &mdash; the optional `v` prefix
++    ///   must be lowercase, must not be repeated, must directly precede a
++    ///   numeric version, and must not be followed by whitespace.
++    ///
+     /// - `>a.b` &mdash; unexpected characters in the partial version.
+     ///
+     /// - `@1.0.0` &mdash; unrecognized comparison operator.
+@@ -523,6 +542,23 @@ impl Default for VersionReq {
+ }
+ 
+ impl Comparator {
++    /// Create `Comparator` by parsing from string representation.
++    ///
++    /// An optional comparison operator may be followed by a single leading
++    /// lowercase `v` immediately before the numeric version, including on
++    /// wildcard forms, as in `>=v1.2.3` or `v1.*`. The prefix is not part of
++    /// the comparator itself; `Comparator::parse("v1.*")` is equivalent to
++    /// `Comparator::parse("1.*")`.
++    ///
++    /// # Errors
++    ///
++    /// Possible reasons for the parse to fail include:
++    ///
++    /// - `V1.2.3`, `vv1.2.3`, `v*`, or `v 1.2.3` &mdash; the optional `v` prefix
++    ///   must be lowercase, must not be repeated, must directly precede a
++    ///   numeric version, and must not be followed by whitespace.
++    ///
++    /// - `>a.b` &mdash; unexpected characters in the partial version.
+     pub fn parse(text: &str) -> Result<Self, Error> {
+         Comparator::from_str(text)
+     }
+diff --git a/src/parse.rs b/src/parse.rs
+index 12e8840..d8e7b74 100644
+--- a/src/parse.rs
++++ b/src/parse.rs
+@@ -30,6 +30,8 @@ impl FromStr for Version {
+             return Err(Error::new(ErrorKind::Empty));
+         }
+ 
++        let text = strip_v_prefix(text);
++
+         let mut pos = Position::Major;
+         let (major, text) = numeric_identifier(text, pos)?;
+         let text = dot(text, pos)?;
+@@ -195,6 +197,19 @@ fn wildcard(input: &str) -> Option<(char, &str)> {
+     }
+ }
+ 
++/// Strip a single leading lowercase `v` immediately before a numeric
++/// version. Any other use of a `v` prefix (uppercase, repeated, not followed
++/// by a digit, or followed by whitespace) is left in place so that the
++/// numeric parser reports the unexpected character.
++fn strip_v_prefix(input: &str) -> &str {
++    if let Some(rest) = input.strip_prefix('v') {
++        if rest.as_bytes().first().map_or(false, u8::is_ascii_digit) {
++            return rest;
++        }
++    }
++    input
++}
++
+ fn dot(input: &str, pos: Position) -> Result<&str, Error> {
+     if let Some(rest) = input.strip_prefix('.') {
+         Ok(rest)
+@@ -288,6 +303,7 @@ fn comparator(input: &str) -> Result<(Comparator, Position, &str), Error> {
+     let (mut op, text) = op(input);
+     let default_op = input.len() == text.len();
+     let text = text.trim_start_matches(' ');
++    let text = strip_v_prefix(text);
+ 
+     let mut pos = Position::Major;
+     let (major, text) = numeric_identifier(text, pos)?;

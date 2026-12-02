@@ -75,6 +75,22 @@ impl Messages {
             input_estimate_method,
         })
     }
+
+    fn request_thinking(&self, request: &ModelRequest<'_>) -> MessagesThinking {
+        if matches!(
+            self.input_estimate_method,
+            InputEstimateMethod::DeepSeekFlashMessages
+        ) && request.tools.is_empty()
+            && !request.allow_tools
+            && request
+                .items
+                .iter()
+                .any(|item| matches!(item, PromptItem::VerifiedCloseout(_)))
+        {
+            return MessagesThinking::Disabled;
+        }
+        self.thinking
+    }
 }
 
 #[derive(Deserialize, Serialize)]
@@ -190,6 +206,7 @@ impl ModelAdapter for Messages {
                     )
                 }
                 PromptItem::Feedback(feedback) => feedback.to_string(),
+                PromptItem::VerifiedCloseout(facts) => facts.clone(),
                 PromptItem::AssistantReplay(_) | PromptItem::ToolCall(_) => {
                     let reference = match items.peek() {
                         Some(PromptItem::AssistantReplay(reference)) => {
@@ -276,7 +293,8 @@ impl ModelAdapter for Messages {
         if let Some(instructions) = instruction_update {
             messages.push(json!({"role":"system", "content":instructions}));
         }
-        let thinking = match self.thinking {
+        // A verified read-only closeout can use its small output allowance for the answer.
+        let thinking = match self.request_thinking(request) {
             MessagesThinking::Disabled => "disabled",
             MessagesThinking::Enabled => "enabled",
             MessagesThinking::Adaptive => "adaptive",
@@ -853,6 +871,41 @@ fn text_block(text: String) -> Value {
 mod tests {
     use super::*;
     use jiguang_core::tool_specs::ToolSpec;
+
+    #[test]
+    fn verified_flash_closeout_uses_its_output_allowance_for_text() {
+        let directory = tempfile::tempdir().unwrap();
+        let adapter = Messages::new(
+            MessagesVendor::DeepSeek,
+            DEEPSEEK_MESSAGES_ENDPOINT,
+            "deepseek-flash",
+            None,
+            MessagesThinking::Enabled,
+            Some(PrivateReplayStore::open(directory.path().join("replay")).unwrap()),
+        )
+        .unwrap();
+        let mut request = ModelRequest {
+            items: vec![PromptItem::Instructions("Work on the task.")],
+            tools: &[],
+            max_output_tokens: 96,
+            allow_tools: false,
+        };
+        let normal: Value = serde_json::from_slice(&adapter.prepare(&request).unwrap()).unwrap();
+        assert_eq!(normal["thinking"]["type"], "enabled");
+
+        request.items = vec![PromptItem::VerifiedCloseout(
+            "{\"verified_criteria\":[\"behavior\"]}".into(),
+        )];
+        let encoded = adapter.prepare(&request).unwrap();
+        let compact: Value = serde_json::from_slice(&encoded).unwrap();
+        assert_eq!(compact["thinking"]["type"], "disabled");
+        assert_eq!(compact["max_tokens"], 96);
+        assert!(compact.get("tools").is_none());
+        assert_eq!(
+            adapter.estimate_input_tokens(&encoded).unwrap().tokens,
+            (encoded.len() as u64).div_ceil(2) + 128
+        );
+    }
 
     #[test]
     fn changed_tool_definitions_cannot_resume_a_signed_prefix() {

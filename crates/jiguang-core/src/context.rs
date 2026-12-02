@@ -87,29 +87,72 @@ impl Context<'_> {
         }
     }
 
+    pub(crate) fn minimal_completion_request(&self, max_output_tokens: u64) -> ModelRequest<'_> {
+        let historical: Vec<_> = self
+            .historical_baseline_failures
+            .iter()
+            .map(|failure| {
+                json!({
+                    "criterion_id": failure.criterion_id,
+                    "event_seq": failure.event_seq,
+                    "task_revision": failure.task_revision,
+                    "baseline_fingerprint": failure.baseline.fingerprint,
+                    "exit_code": failure.exit_code,
+                })
+            })
+            .collect();
+        let facts = json!({
+            "task": self.task_requirements(),
+            "workspace": self.workspace,
+            "changed_paths": self.changed_paths,
+            "verified_criteria": self.task.acceptance_criteria.iter().map(|check| &check.id).collect::<Vec<_>>(),
+            "historical_baseline_failures": historical,
+        });
+        let mut items = vec![
+            PromptItem::Instructions(
+                r#"The listed checks passed on the shown workspace. Follow the task, constraints and guidance. Return JSON directly with "outcome" ("finish" or "needs_input") and a short "message" based on the evidence."#,
+            ),
+            PromptItem::VerifiedCloseout(facts.to_string()),
+        ];
+        if let Some(project) = self.project_instructions {
+            items.push(PromptItem::Feedback(
+                format!("Project instructions:\n{project}").into(),
+            ));
+        }
+        if !self.user_input.is_empty() {
+            items.push(PromptItem::Feedback(
+                format!("User guidance:\n{}", self.user_input).into(),
+            ));
+        }
+        self.append_user_input(&mut items);
+        ModelRequest {
+            items,
+            tools: &[],
+            max_output_tokens,
+            allow_tools: false,
+        }
+    }
+
+    pub(crate) fn task_requirements(&self) -> serde_json::Value {
+        let criteria: Vec<_> = self
+            .task
+            .acceptance_criteria
+            .iter()
+            .map(|check| json!({"id": check.id, "requirement": check.requirement}))
+            .collect();
+        json!({
+            "revision": self.task.revision,
+            "goal": self.task.goal,
+            "constraints": self.task.constraints,
+            "acceptance_criteria": criteria,
+        })
+    }
+
     fn append_task<'a>(&'a self, items: &mut Vec<PromptItem<'a>>) {
         if !self.historical_baseline_failures.is_empty() {
             items.push(PromptItem::Instructions(HISTORICAL_BASELINE_INSTRUCTIONS));
         }
         items.push(PromptItem::Task(self));
-    }
-
-    pub(crate) fn reduce_request(
-        &mut self,
-        completion_only: &mut bool,
-        preserves_prefix: bool,
-    ) -> bool {
-        if *completion_only {
-            return false;
-        }
-        if !preserves_prefix && self.shorten() {
-            return true;
-        }
-        if self.can_use_completion_only() {
-            *completion_only = true;
-            return true;
-        }
-        false
     }
 
     pub(crate) fn can_use_completion_only(&self) -> bool {
@@ -444,6 +487,7 @@ pub enum PromptItem<'a> {
     Observation(PriorObservation<'a>),
     SourceView(SourceView<'a>),
     Feedback(Cow<'a, str>),
+    VerifiedCloseout(String),
 }
 
 pub struct PriorObservation<'a> {
@@ -525,6 +569,84 @@ mod tests {
             (guidance, "")
         );
     }
+    #[test]
+    fn minimal_completion_keeps_authoritative_context_and_omits_verifier_preview() {
+        let profile = ProfileId::OpenAiResponsesV2;
+        let guidance = "Carry the previous edit forward.";
+        let (user_input, trailing_user_input) = profile.place_user_input(guidance);
+        let task = Task {
+            id: "task".into(),
+            revision: 1,
+            goal: "Deliver the patch.".into(),
+            constraints: vec!["Stay within the current workspace".into()],
+            acceptance_criteria: vec![crate::task::AcceptanceCriterion {
+                id: "verify-rust".into(),
+                requirement: "Check the Rust code".into(),
+                argv: vec!["verifier-script".into()],
+            }],
+            allowed_commands: vec![],
+        };
+        let snapshot = Snapshot {
+            fingerprint: "current".into(),
+            head: None,
+        };
+        let historical = [HistoricalBaselineFailure {
+            criterion_id: "verify-rust",
+            event_seq: 13,
+            task_revision: 0,
+            baseline: &snapshot,
+            exit_code: 1,
+            untrusted_log_tail: "large and irrelevant preview",
+            artifacts: &[],
+        }];
+        let context = Context {
+            task: &task,
+            project_instructions: Some("Document the applied change."),
+            baseline: &snapshot,
+            workspace: &snapshot,
+            changed_paths: &[],
+            missing_criteria: &[],
+            observed_checks: &[],
+            historical_baseline_failures: &historical,
+            remaining_tool_calls: 0,
+            remaining_tokens: 500,
+            discovery_streak: 0,
+            granted_commands: &[],
+            user_input,
+            trailing_user_input,
+            profile,
+            tools: &[],
+            feedback: "",
+            omitted_tool_exchanges: 0,
+            history: &[],
+            assistant_replays: &HashMap::new(),
+            recovery_start: None,
+        };
+        let request = context.minimal_completion_request(32);
+        let prompt = serde_json::to_value(request).unwrap();
+        let facts: serde_json::Value =
+            serde_json::from_str(prompt["items"][1]["value"].as_str().unwrap()).unwrap();
+        assert_eq!(
+            facts["task"]["constraints"][0],
+            "Stay within the current workspace"
+        );
+        assert_eq!(
+            facts["task"]["acceptance_criteria"][0]["requirement"],
+            "Check the Rust code"
+        );
+        assert_eq!(
+            prompt["items"][2]["value"],
+            "Project instructions:\nDocument the applied change."
+        );
+        assert_eq!(facts["workspace"]["fingerprint"], "current");
+        assert_eq!(facts["verified_criteria"], json!(["verify-rust"]));
+        assert_eq!(facts["historical_baseline_failures"][0]["event_seq"], 13);
+        assert!(!prompt.to_string().contains("large and irrelevant preview"));
+        assert!(!prompt.to_string().contains("verifier-script"));
+        assert_eq!(prompt["allow_tools"], false);
+        assert_eq!(prompt.to_string().matches(guidance).count(), 1);
+    }
+
     use crate::{
         model::{CallReplay, MessagesThinking, MessagesVendor, ModelBinding},
         ports::{Artifact, FileReadDigest, ToolIntent},

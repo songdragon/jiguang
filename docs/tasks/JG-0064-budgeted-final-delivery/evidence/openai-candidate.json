@@ -1,0 +1,79 @@
+{
+  "provider": "openai",
+  "binary_sha256": "0503f340cbd5a85b26658a1f4fc4800bf0c438ed5fce601fe609f2f681def226",
+  "budget": [
+    "--max-runs",
+    "1",
+    "--max-steps",
+    "10",
+    "--max-tools",
+    "10",
+    "--max-tokens",
+    "12778",
+    "--max-input-bytes",
+    "17500",
+    "--max-output-tokens",
+    "1000",
+    "--timeout",
+    "100"
+  ],
+  "initial_snapshot": {
+    "fingerprint": "f3f0baa3e4550ed1b04ed7b2512d03bbd2efa9dcabf607f8b1101c4e1965b486",
+    "head": "4c2b000fd5f505b23ea873feac7bc6d36ad8a68d"
+  },
+  "missing_before": [
+    {
+      "criterion_id": "quality",
+      "reason": "failed"
+    }
+  ],
+  "final_snapshot": {
+    "fingerprint": "f3f0baa3e4550ed1b04ed7b2512d03bbd2efa9dcabf607f8b1101c4e1965b486",
+    "head": "4c2b000fd5f505b23ea873feac7bc6d36ad8a68d"
+  },
+  "outcome": "budget_exhausted",
+  "message": "Token budget has 7126 remaining. Required context is estimated at 8728 input tokens and needs 16 output tokens.",
+  "exit": 1,
+  "request_bytes": [
+    6993,
+    8559,
+    8755
+  ],
+  "reservations": [
+    {
+      "input": {
+        "tokens": 7121,
+        "method": "encoded_bytes"
+      },
+      "output_tokens": 1000
+    },
+    {
+      "input": {
+        "tokens": 8687,
+        "method": "encoded_bytes"
+      },
+      "output_tokens": 1000
+    },
+    {
+      "input": {
+        "tokens": 8883,
+        "method": "encoded_bytes"
+      },
+      "output_tokens": 266
+    }
+  ],
+  "completion_only": [
+    false,
+    false,
+    false
+  ],
+  "known_tokens": 5652,
+  "tools": 3,
+  "total_known_tokens": 57874,
+  "verified": [
+    "behavior",
+    "regression"
+  ],
+  "patch_sha256": "6396ef0e788a5ac77f445fe36e29683d43dbb01c335eed72a61669324e1c8b6e",
+  "unchanged": true
+}

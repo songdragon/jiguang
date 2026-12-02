@@ -21,6 +21,7 @@ use crate::{
 
 mod failure;
 mod file_version;
+mod format_repair;
 mod request;
 
 use failure::{FailureAction, decide_model_failure, retry_delay};
@@ -302,6 +303,9 @@ async fn drive(
         profile: run.profile,
         client: model.client_id(),
     };
+    let format_repair = (!model.preserves_request_prefix())
+        .then(|| format_repair::FormatRepair::detect(ledger, run))
+        .flatten();
     let model_tools = run
         .profile
         .tools(!ledger.task.allowed_commands.is_empty() || !run.granted_commands.is_empty());
@@ -359,12 +363,17 @@ async fn drive(
             assistant_replays: &ledger.assistant_replays,
             recovery_start: ledger.recovery_start,
         };
+        let repair_view = format_repair
+            .as_ref()
+            .and_then(|repair| repair.view(&context));
         let PreparedRequest {
             bytes: request,
             completion_only,
+            repair_only,
             token_reservation,
         } = match request::prepare_request(
             &mut context,
+            repair_view.as_ref(),
             scope,
             model,
             input_bytes,
@@ -398,7 +407,10 @@ async fn drive(
             result = timeout(request_time, model.next_turn(request, &mut control.on_text)) =>
                 result.unwrap_or_else(|_| Err(ModelError::new(ModelErrorKind::Timeout, "Model request timed out."))),
         }
-        .and_then(|reply| validate_reply(reply, completion_only, ledger, scope));
+        .and_then(|reply| {
+            let repair = repair_view.as_ref().filter(|_| repair_only);
+            validate_reply(reply, completion_only, repair, ledger, scope)
+        });
         ledger.apply(start)?;
         let (usage, error) = match &result {
             Ok(reply) => (reply.usage, None),
@@ -600,6 +612,7 @@ fn recover_pending(
 fn validate_reply(
     reply: ModelReply,
     completion_only: bool,
+    repair: Option<&format_repair::RepairView<'_>>,
     ledger: &Ledger,
     scope: ReplayScope<'_>,
 ) -> Result<ModelReply, ModelError> {
@@ -607,7 +620,13 @@ fn validate_reply(
         return normalize_completion_only(reply);
     }
     if let Some(calls) = reply.turn.tool_requests() {
-        validate_calls(calls, ledger, scope).map_err(|message| ModelError {
+        let checked = match repair {
+            Some(view) if !calls.iter().all(|call| view.permits(&call.call)) => {
+                Err("Focused format repair requires the indicated file and tools.")
+            }
+            _ => validate_calls(calls, ledger, scope),
+        };
+        checked.map_err(|message| ModelError {
             kind: ModelErrorKind::InvalidOutput,
             message: message.into(),
             usage: reply.usage,
