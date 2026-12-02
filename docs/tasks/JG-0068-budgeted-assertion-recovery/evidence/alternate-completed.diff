@@ -1,0 +1,54 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index ee36e0c..64014e7 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -287,6 +287,29 @@ impl<'a> From<PercentDecode<'a>> for Cow<'a, [u8]> {
+ }
+ 
+ impl<'a> PercentDecode<'a> {
++    /// Return the number of decoded bytes that [`next`](Iterator::next) can still yield.
++    ///
++    /// This does not change the state of the iterator. Invalid or incomplete percent escapes
++    /// are counted the same way as they are decoded: each yields one byte.
++    ///
++    /// # Examples
++    ///
++    /// ```
++    /// use percent_encoding::percent_decode;
++    ///
++    /// let mut decoded = percent_decode(b"foo%20bar");
++    /// assert_eq!(decoded.remaining_decoded_len(), 7);
++    ///
++    /// assert_eq!(decoded.next(), Some(b'f'));
++    /// assert_eq!(decoded.remaining_decoded_len(), 6);
++    /// ```
++    pub fn remaining_decoded_len(&self) -> usize {
++        PercentDecode {
++            bytes: self.bytes.clone(),
++        }
++        .count()
++    }
++
+     /// If the percent-decoding is different from the input, return it as a new bytes vector.
+     #[cfg(feature = "alloc")]
+     fn if_any(&self) -> Option<Vec<u8>> {
+@@ -444,6 +467,19 @@ mod tests {
+         assert_eq!(decoded.collect::<Vec<u8>>(), b"foo bar?");
+     }
+ 
++    #[test]
++    fn percent_decode_remaining_decoded_len() {
++        let mut decoded = super::percent_decode(b"foo%20bar%3f");
++        assert_eq!(decoded.remaining_decoded_len(), 8);
++        assert_eq!(decoded.next(), Some(b'f'));
++        assert_eq!(decoded.remaining_decoded_len(), 7);
++
++        // Invalid and incomplete escapes each decode to a single byte.
++        let decoded = super::percent_decode(b"%zz%2");
++        assert_eq!(decoded.remaining_decoded_len(), 5);
++        assert_eq!(decoded.collect::<Vec<u8>>(), b"%zz%2");
++    }
++
+     #[test]
+     fn percent_decode_cow() {
+         let decoded = super::percent_decode(b"foo%20bar%3f");

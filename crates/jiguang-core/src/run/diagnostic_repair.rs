@@ -13,12 +13,20 @@ use crate::{
 
 use super::Run;
 
+pub(super) mod assertion;
+
+enum Cause {
+    Formatter,
+    Compiler(Signature),
+    Assertion { digest: String },
+}
+
 pub(super) struct DiagnosticRepair {
     path: String,
     hunk_line: usize,
     diagnostic: String,
     proof_index: usize,
-    compiler_signature: Option<Signature>,
+    cause: Cause,
 }
 
 impl DiagnosticRepair {
@@ -42,17 +50,30 @@ impl DiagnosticRepair {
             .iter()
             .map(|gap| current_failure(ledger, run, &gap.criterion_id))
             .collect::<Option<_>>()?;
-        if let [(index, entry)] = failures.as_slice()
-            && let Some((path, hunk_line, diagnostic)) =
-                formatter_hunk(&entry.result.output, &ledger.history[..*index])
-        {
-            return Some(Self {
-                path,
-                hunk_line,
-                diagnostic,
-                proof_index: *index,
-                compiler_signature: None,
-            });
+        if let [(index, entry)] = failures.as_slice() {
+            let history = &ledger.history[..*index];
+            if let Some((path, hunk_line, diagnostic)) =
+                formatter_hunk(&entry.result.output, history)
+            {
+                return Some(Self {
+                    path,
+                    hunk_line,
+                    diagnostic,
+                    proof_index: *index,
+                    cause: Cause::Formatter,
+                });
+            }
+            if let Some(assertion) = assertion::Assertion::from_log(&entry.result.output, history) {
+                return Some(Self {
+                    path: assertion.path,
+                    hunk_line: assertion.line,
+                    diagnostic: assertion.diagnostic,
+                    proof_index: *index,
+                    cause: Cause::Assertion {
+                        digest: assertion.digest,
+                    },
+                });
+            }
         }
         Self::compiler(ledger, &failures)
     }
@@ -74,22 +95,49 @@ impl DiagnosticRepair {
             hunk_line: target.line,
             diagnostic: target.description.clone(),
             proof_index,
-            compiler_signature: Some(target.signature.clone()),
+            cause: Cause::Compiler(target.signature.clone()),
         })
     }
 
-    pub(super) fn view<'a>(&'a self, context: &Context<'a>) -> Option<RepairView<'a>> {
-        if context.recovery_start.is_some() || context.missing_criteria.is_empty() {
+    pub(super) fn view<'a>(
+        &'a self,
+        context: &Context<'a>,
+        assertion_used: bool,
+    ) -> Option<RepairView<'a>> {
+        let verified = context.missing_criteria.is_empty();
+        if context.recovery_start.is_some() || (verified && !self.is_assertion()) {
             return None;
         }
         let history = context.history.get(self.proof_index + 1..)?;
         let stage = self.stage(history, context.baseline, context.workspace)?;
-        let tools = context
+        if self.is_assertion()
+            && !matches!(stage, Stage::Edit)
+            && !(matches!(stage, Stage::Verify) && assertion_used && verified)
+        {
+            return None;
+        }
+        if self.is_assertion() && matches!(stage, Stage::Edit) {
+            let checks = context.task.acceptance_criteria.len();
+            if checks > crate::model::MAX_TOOL_BATCH
+                || checks as u64 >= context.remaining_tool_calls
+            {
+                return None;
+            }
+        }
+        let mut tools: Vec<_> = context
             .tools
             .iter()
             .filter(|tool| self.offers(stage, tool.name))
             .cloned()
             .collect();
+        if self.is_assertion()
+            && matches!(stage, Stage::Edit)
+            && let Some(tool) = tools.iter_mut().find(|tool| tool.name == "edit_file")
+        {
+            tool.description =
+                "Replace exact old text in the recorded file version. Supply at least one edit.";
+            tool.parameters["properties"]["edits"]["minItems"] = json!(1);
+        }
         Some(RepairView {
             focus: self,
             stage,
@@ -103,8 +151,19 @@ impl DiagnosticRepair {
 
     fn offers(&self, stage: Stage, name: &str) -> bool {
         stage.offers(name)
-            && !(self.compiler_signature.is_some()
+            && !(matches!(self.cause, Cause::Compiler(_) | Cause::Assertion { .. })
                 && matches!((stage, name), (Stage::Edit, "verify")))
+    }
+
+    fn compiler_signature(&self) -> Option<&Signature> {
+        match &self.cause {
+            Cause::Compiler(signature) => Some(signature),
+            _ => None,
+        }
+    }
+
+    fn is_assertion(&self) -> bool {
+        matches!(self.cause, Cause::Assertion { .. })
     }
 
     fn stage(
@@ -137,11 +196,16 @@ impl DiagnosticRepair {
     }
     fn recent_source<'a>(&self, history: &'a [ToolExchange]) -> Option<(usize, &'a str)> {
         history.iter().enumerate().rev().find_map(|(index, entry)| {
+            let version = self.proof_index + index + 2;
+            if let Cause::Assertion { digest } = &self.cause {
+                return assertion::source_at(entry, &self.path, digest, self.hunk_line)
+                    .map(|source| (version, source));
+            }
             let (read_path, _) = entry.file_version()?;
             let source = &entry.result.output;
             (read_path == self.path
                 && source.len() <= 2400
-                && self.compiler_signature.as_ref().map_or_else(
+                && self.compiler_signature().map_or_else(
                     || includes_old_lines(&self.diagnostic, source),
                     |signature| {
                         source.lines().any(|line| {
@@ -152,7 +216,7 @@ impl DiagnosticRepair {
                         })
                     },
                 ))
-            .then_some((self.proof_index + index + 2, source.as_str()))
+            .then_some((version, source.as_str()))
         })
     }
 }
@@ -351,7 +415,32 @@ pub(super) struct RepairView<'a> {
 }
 
 impl RepairView<'_> {
-    pub(super) fn permits(&self, call: &ToolCall) -> bool {
+    pub(super) fn is_assertion(&self) -> bool {
+        self.focus.is_assertion()
+    }
+
+    pub(super) fn awaiting_assertion_edit(&self) -> bool {
+        self.is_assertion() && matches!(self.stage, Stage::Edit)
+    }
+
+    pub(super) fn permits_batch(&self, calls: &[crate::model::ToolRequest]) -> bool {
+        if self.awaiting_assertion_edit() {
+            return matches!(calls, [edit] if self.permits_assertion_edit(&edit.call));
+        }
+        calls.iter().all(|call| self.permits(&call.call))
+    }
+
+    fn permits_assertion_edit(&self, call: &ToolCall) -> bool {
+        let ToolCall::EditFile { edits, .. } = call else {
+            return false;
+        };
+        let ([edit], Some((_, source))) = (edits.as_slice(), self.source) else {
+            return false;
+        };
+        self.permits(call) && assertion::contains_edit_source(source, &edit.old)
+    }
+
+    fn permits(&self, call: &ToolCall) -> bool {
         match call {
             ToolCall::ReadFile { path, .. } => {
                 self.focus.offers(self.stage, "read_file") && *path == self.focus.path
@@ -375,6 +464,17 @@ impl RepairView<'_> {
         context: &Context<'_>,
         max_output_tokens: u64,
     ) -> ModelRequest<'a> {
+        if self.is_assertion()
+            && let Some(source) = self.source
+        {
+            return assertion::edit_request(
+                context,
+                self.focus,
+                &self.tools,
+                source,
+                max_output_tokens,
+            );
+        }
         let span = self.focus.diagnostic.lines().count().max(3);
         let action = match self.stage {
             Stage::Read => format!(
@@ -382,7 +482,7 @@ impl RepairView<'_> {
                 self.focus.hunk_line,
                 self.focus.hunk_line.saturating_add(span),
             ),
-            Stage::Edit if self.focus.compiler_signature.is_some() =>
+            Stage::Edit if self.focus.compiler_signature().is_some() =>
                 "Use the observed version_id to repair the localized compiler failure. Compare the previous and current impl declarations, preserve the method bodies and use verify after the edit.".into(),
             Stage::Edit => "Apply the formatter hunk with edit_file using the observed version_id. Old text must exclude line labels. Then run verify on the edited workspace.".into(),
             Stage::Verify => "Run verify for every missing criterion on this workspace.".into(),
@@ -402,7 +502,7 @@ impl RepairView<'_> {
             "path": self.focus.path,
             "diagnostic_line": self.focus.hunk_line,
             "untrusted_diagnostic": (!matches!(self.stage, Stage::Verify)).then_some(&self.focus.diagnostic),
-            "previous_impl_declaration": self.focus.compiler_signature.as_ref().filter(|_| matches!(self.stage, Stage::Edit)).map(|signature| &signature.before),
+            "previous_impl_declaration": self.focus.compiler_signature().filter(|_| matches!(self.stage, Stage::Edit)).map(|signature| &signature.before),
             "source_observation": source,
             "action": action,
             "feedback": context.feedback,
@@ -496,7 +596,7 @@ mod tests {
             hunk_line: evidence.line,
             diagnostic: evidence.description.clone(),
             proof_index: 0,
-            compiler_signature: Some(evidence.signature.clone()),
+            cause: Cause::Compiler(evidence.signature.clone()),
         };
         assert!(focus.offers(Stage::Edit, "edit_file"));
         assert!(!focus.offers(Stage::Edit, "verify"));
@@ -540,6 +640,96 @@ mod tests {
     }
 
     #[test]
+    fn rust_assertion_requires_one_failure_and_a_read_of_the_edited_version() {
+        let log = concat!(
+            "stdout:\nthread 'tests::decoder' (42) panicked at src/lib.rs:42:7:\n",
+            "assertion `left == right` failed\n  left: 8\n right: 9\n",
+        );
+        let diagnostic = assertion::Assertion::from_log(log, &[changed_file(PATH)]).unwrap();
+        assert_eq!(diagnostic.path, PATH);
+        assert_eq!(diagnostic.line, 42);
+        assert_eq!(diagnostic.digest, "new");
+        assert!(diagnostic.diagnostic.contains("left: 8\nright: 9"));
+        assert!(assertion::Assertion::from_log(log, &[]).is_none());
+        assert!(
+            assertion::Assertion::from_log(&format!("{log}{log}"), &[changed_file(PATH)]).is_none()
+        );
+        assert!(
+            assertion::Assertion::from_log(
+                &log.replace(PATH, "../src/lib.rs"),
+                &[changed_file(PATH)]
+            )
+            .is_none()
+        );
+        assert!(
+            assertion::Assertion::from_log(
+                &log.replace(PATH, "/other/src/lib.rs"),
+                &[changed_file(PATH)]
+            )
+            .is_none()
+        );
+
+        let mut read = exchange(
+            ToolCall::ReadFile {
+                path: PATH.into(),
+                start_line: Some(41),
+                end_line: Some(43),
+            },
+            Effect::ReadOnly,
+        );
+        read.result.output = "src/lib.rs sha256=new\n42 |         assert_eq!(count, 9);\n".into();
+        read.result.file_read_sha256 = Some(Box::new(FileReadDigest("new".into())));
+        assert!(assertion::source_at(&read, PATH, "new", 42).is_some());
+        assert!(assertion::source_at(&read, PATH, "new", 43).is_none());
+        assert!(assertion::source_at(&read, PATH, "old", 42).is_none());
+        assert!(assertion::source_at(&read, "src/other.rs", "new", 42).is_none());
+        let mut proposed = crate::model::ToolRequest {
+            call: ToolCall::EditFile {
+                path: PATH.into(),
+                version_id: 2,
+                edits: vec![crate::ports::TextReplacement {
+                    old: "        assert_eq!(count, 9);".into(),
+                    new: "        assert_eq!(count, 8);".into(),
+                }],
+            },
+            provider_call: None,
+        };
+        let focus = DiagnosticRepair {
+            path: diagnostic.path,
+            hunk_line: diagnostic.line,
+            diagnostic: diagnostic.diagnostic,
+            proof_index: 0,
+            cause: Cause::Assertion {
+                digest: diagnostic.digest,
+            },
+        };
+        let view = RepairView {
+            focus: &focus,
+            stage: Stage::Edit,
+            tools: vec![],
+            source: assertion::source_at(&read, PATH, "new", 42).map(|source| (2, source)),
+        };
+        assert!(view.permits_batch(std::slice::from_ref(&proposed)));
+        assert!(!view.permits_batch(&[proposed.clone(), proposed.clone()]));
+        let source = view.source.unwrap().1;
+        assert!(assertion::contains_edit_source(
+            source,
+            "assert_eq!(count, 9);\n"
+        ));
+        assert!(!assertion::contains_edit_source(
+            source,
+            "assert_eq!(count, 9);\n\n"
+        ));
+        if let ToolCall::EditFile { edits, .. } = &mut proposed.call {
+            edits[0].old = "impl Decoder".into();
+        }
+        assert!(!view.permits_batch(std::slice::from_ref(&proposed)));
+        read.result.output =
+            "src/lib.rs sha256=new\n42 |        panic!(\"different failure\");\n".into();
+        assert!(assertion::source_at(&read, PATH, "new", 42).is_none());
+    }
+
+    #[test]
     fn source_window_contains_the_exact_original_line() {
         let diagnostic = "-    assert!(ok);\n+    assert!(result.is_ok());";
         assert!(includes_old_lines(diagnostic, "42 |     assert!(ok);\n"));
@@ -559,7 +749,7 @@ mod tests {
             hunk_line: 42,
             diagnostic: String::new(),
             proof_index: 0,
-            compiler_signature: None,
+            cause: Cause::Formatter,
         };
         let read_call = ToolCall::ReadFile {
             path: PATH.into(),

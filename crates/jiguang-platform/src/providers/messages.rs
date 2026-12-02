@@ -77,19 +77,33 @@ impl Messages {
     }
 
     fn request_thinking(&self, request: &ModelRequest<'_>) -> MessagesThinking {
-        if matches!(
+        if !matches!(
             self.input_estimate_method,
             InputEstimateMethod::DeepSeekFlashMessages
-        ) && request.tools.is_empty()
-            && !request.allow_tools
-            && request
-                .items
-                .iter()
-                .any(|item| matches!(item, PromptItem::VerifiedCloseout(_)))
-        {
-            return MessagesThinking::Disabled;
+        ) {
+            return self.thinking;
         }
-        self.thinking
+        match request.tools {
+            [] if !request.allow_tools
+                && request
+                    .items
+                    .iter()
+                    .any(|item| matches!(item, PromptItem::VerifiedCloseout(_))) =>
+            {
+                MessagesThinking::Disabled
+            }
+            [tool]
+                if request.allow_tools
+                    && tool.name == "edit_file"
+                    && request
+                        .items
+                        .iter()
+                        .any(|item| matches!(item, PromptItem::LocalizedRepair(_))) =>
+            {
+                MessagesThinking::Disabled
+            }
+            _ => self.thinking,
+        }
     }
 }
 
@@ -206,7 +220,9 @@ impl ModelAdapter for Messages {
                     )
                 }
                 PromptItem::Feedback(feedback) => feedback.to_string(),
-                PromptItem::VerifiedCloseout(facts) => facts.clone(),
+                PromptItem::LocalizedRepair(facts) | PromptItem::VerifiedCloseout(facts) => {
+                    facts.clone()
+                }
                 PromptItem::AssistantReplay(_) | PromptItem::ToolCall(_) => {
                     let reference = match items.peek() {
                         Some(PromptItem::AssistantReplay(reference)) => {
@@ -293,7 +309,7 @@ impl ModelAdapter for Messages {
         if let Some(instructions) = instruction_update {
             messages.push(json!({"role":"system", "content":instructions}));
         }
-        // A verified read-only closeout can use its small output allowance for the answer.
+        // Bounded Flash turns can use their output allowance for the requested action.
         let thinking = match self.request_thinking(request) {
             MessagesThinking::Disabled => "disabled",
             MessagesThinking::Enabled => "enabled",
@@ -905,6 +921,47 @@ mod tests {
             adapter.estimate_input_tokens(&encoded).unwrap().tokens,
             (encoded.len() as u64).div_ceil(2) + 128
         );
+    }
+
+    #[test]
+    fn bounded_flash_repair_uses_the_output_budget_for_the_single_edit() {
+        let directory = tempfile::tempdir().unwrap();
+        let adapter = Messages::new(
+            MessagesVendor::DeepSeek,
+            DEEPSEEK_MESSAGES_ENDPOINT,
+            "deepseek-flash",
+            None,
+            MessagesThinking::Enabled,
+            Some(PrivateReplayStore::open(directory.path().join("replay")).unwrap()),
+        )
+        .unwrap();
+        let edit = ToolSpec {
+            name: "edit_file",
+            description: "Edit a known version",
+            parameters: json!({"type":"object"}),
+        };
+        let verify = ToolSpec {
+            name: "verify",
+            description: "Check the workspace",
+            parameters: json!({"type":"object"}),
+        };
+        let tools = [edit, verify];
+        let mut request = ModelRequest {
+            items: vec![PromptItem::LocalizedRepair("Current exact source.".into())],
+            tools: &tools[..1],
+            max_output_tokens: 400,
+            allow_tools: true,
+        };
+        let body = |request: &ModelRequest<'_>| -> Value {
+            serde_json::from_slice(&adapter.prepare(request).unwrap()).unwrap()
+        };
+        assert_eq!(body(&request)["thinking"]["type"], "disabled");
+        assert_eq!(body(&request)["tools"][0]["name"], "edit_file");
+        request.tools = &tools;
+        assert_eq!(body(&request)["thinking"]["type"], "enabled");
+        request.tools = &tools[..1];
+        request.items = vec![PromptItem::Feedback("Ordinary edit.".into())];
+        assert_eq!(body(&request)["thinking"]["type"], "enabled");
     }
 
     #[test]

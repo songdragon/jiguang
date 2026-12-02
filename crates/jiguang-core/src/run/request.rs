@@ -213,11 +213,15 @@ enum RequestMode<'a, 'r> {
     Repair(&'a RepairView<'r>),
     Completion,
     VerifiedCloseout,
+    AssertionCloseout,
 }
 
 impl RequestMode<'_, '_> {
     fn completion_only(self) -> bool {
-        matches!(self, Self::Completion | Self::VerifiedCloseout)
+        matches!(
+            self,
+            Self::Completion | Self::VerifiedCloseout | Self::AssertionCloseout
+        )
     }
 
     fn for_more_output(self, context: &Context<'_>, preserves_prefix: bool) -> Option<Self> {
@@ -252,8 +256,14 @@ pub(super) fn prepare_request(
     output_budget: u64,
 ) -> Result<PreparedRequest, (RunOutcome, String)> {
     let preferred_output = output_budget.min(remaining_tokens);
+    let mut mode = match repair {
+        Some(view) if view.is_assertion() && context.can_use_completion_only() => {
+            RequestMode::AssertionCloseout
+        }
+        Some(view) if !view.awaiting_assertion_edit() => RequestMode::Repair(view),
+        _ => RequestMode::Full,
+    };
     let mut output_tokens = preferred_output;
-    let mut mode = repair.map_or(RequestMode::Full, RequestMode::Repair);
     let preserves_request_prefix = model.preserves_request_prefix();
     loop {
         let input = match mode {
@@ -261,6 +271,9 @@ pub(super) fn prepare_request(
             RequestMode::Repair(repair) => repair.request(context, output_tokens),
             RequestMode::Completion => context.completion_request(output_tokens),
             RequestMode::VerifiedCloseout => context.minimal_completion_request(output_tokens),
+            RequestMode::AssertionCloseout => {
+                super::diagnostic_repair::assertion::closeout(context, output_tokens)
+            }
         };
         let completion_only = mode.completion_only();
         let repair_only = matches!(mode, RequestMode::Repair(_));
@@ -317,8 +330,14 @@ pub(super) fn prepare_request(
                 minimum_output,
             }
         };
+        let assertion_fallback =
+            matches!(mode, RequestMode::Full) && matches!(limit, RequestLimit::Tokens { .. });
+        let repair_fallback = repair
+            .filter(|view| assertion_fallback && view.awaiting_assertion_edit())
+            .map(RequestMode::Repair);
         mode = mode
             .reduce(context, preserves_prefix)
+            .or(repair_fallback)
             .ok_or_else(|| limit.outcome(context, remaining_tokens))?;
         output_tokens = preferred_output;
     }

@@ -306,6 +306,7 @@ async fn drive(
     let diagnostic_repair = (!model.preserves_request_prefix())
         .then(|| diagnostic_repair::DiagnosticRepair::detect(ledger, run))
         .flatten();
+    let mut assertion_used = false;
     let model_tools = run
         .profile
         .tools(!ledger.task.allowed_commands.is_empty() || !run.granted_commands.is_empty());
@@ -365,7 +366,7 @@ async fn drive(
         };
         let repair_view = diagnostic_repair
             .as_ref()
-            .and_then(|repair| repair.view(&context));
+            .and_then(|repair| repair.view(&context, assertion_used));
         let PreparedRequest {
             bytes: request,
             completion_only,
@@ -383,6 +384,11 @@ async fn drive(
             Ok(prepared) => prepared,
             Err(outcome) => return Ok(outcome),
         };
+        let dispatch_assertion_checks = repair_only
+            && repair_view
+                .as_ref()
+                .is_some_and(|view| view.awaiting_assertion_edit());
+        assertion_used |= dispatch_assertion_checks;
         if let Some((_, outcome, message)) = stopped(work) {
             return Ok((outcome, message.into()));
         }
@@ -524,23 +530,40 @@ async fn drive(
                 );
             }
             turn => {
+                if dispatch_assertion_checks {
+                    match tools.snapshot(work).await {
+                        Ok(current) if current == workspace => {}
+                        Ok(_) => {
+                            return Ok((
+                                RunOutcome::Blocked,
+                                "The workspace changed while preparing the localized repair."
+                                    .into(),
+                            ));
+                        }
+                        Err(error) => return Ok((RunOutcome::Blocked, error)),
+                    }
+                }
                 let calls = match turn {
                     ModelTurn::Tool(call) => vec![call],
                     ModelTurn::ToolBatch { calls } => calls,
                     _ => unreachable!("non-tool turns handled above"),
                 };
+                // Replay focused edits as observations because their request can use a different thinking mode.
                 let calls = calls
                     .into_iter()
                     .map(|request| PlannedTool {
                         execution_id: uuid::Uuid::new_v4().to_string(),
                         call: request.call,
-                        replay: request.provider_call.map(|call| CallReplay {
-                            binding: run.model.clone(),
-                            version: scope.version,
-                            profile: run.profile,
-                            client: Some(scope.client.into()),
-                            call,
-                        }),
+                        replay: request
+                            .provider_call
+                            .filter(|_| !dispatch_assertion_checks)
+                            .map(|call| CallReplay {
+                                binding: run.model.clone(),
+                                version: scope.version,
+                                profile: run.profile,
+                                client: Some(scope.client.into()),
+                                call,
+                            }),
                     })
                     .collect();
                 ledger.record(
@@ -548,7 +571,7 @@ async fn drive(
                     Event::ToolBatchAccepted {
                         batch_id: uuid::Uuid::new_v4().to_string(),
                         calls,
-                        assistant_replay,
+                        assistant_replay: assistant_replay.filter(|_| !dispatch_assertion_checks),
                     },
                     &mut control.on_event,
                 )?;
@@ -556,6 +579,19 @@ async fn drive(
                     execute_batch(ledger, store, tools, run, control, work, &mut progress).await?
                 {
                     return Ok(outcome);
+                }
+                if dispatch_assertion_checks {
+                    diagnostic_repair::assertion::queue_checks(
+                        ledger,
+                        store,
+                        &mut control.on_event,
+                    )?;
+                    if let Some(outcome) =
+                        execute_batch(ledger, store, tools, run, control, work, &mut progress)
+                            .await?
+                    {
+                        return Ok(outcome);
+                    }
                 }
                 feedback.clear();
             }
@@ -621,7 +657,7 @@ fn validate_reply(
     }
     if let Some(calls) = reply.turn.tool_requests() {
         let checked = match repair {
-            Some(view) if !calls.iter().all(|call| view.permits(&call.call)) => {
+            Some(view) if !view.permits_batch(calls) => {
                 Err("Focused repair requires the indicated file and tools.")
             }
             _ => validate_calls(calls, ledger, scope),

@@ -487,6 +487,7 @@ pub enum PromptItem<'a> {
     Observation(PriorObservation<'a>),
     SourceView(SourceView<'a>),
     Feedback(Cow<'a, str>),
+    LocalizedRepair(String),
     VerifiedCloseout(String),
 }
 
