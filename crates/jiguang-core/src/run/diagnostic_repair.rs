@@ -14,6 +14,9 @@ use crate::{
 use super::Run;
 
 pub(super) mod assertion;
+mod in_run;
+
+pub(super) use in_run::{Recovery, RecoveryEntry};
 
 enum Cause {
     Formatter,
@@ -31,12 +34,7 @@ pub(super) struct DiagnosticRepair {
 
 impl DiagnosticRepair {
     pub(super) fn detect(ledger: &Ledger, run: &Run) -> Option<Self> {
-        if run.resumed_from.is_none()
-            || !matches!(
-                run.profile,
-                ProfileId::OpenAiResponsesV2 | ProfileId::DeepSeekFlashMessagesV7
-            )
-        {
+        if run.resumed_from.is_none() || !Self::supports(run) {
             return None;
         }
         let gaps = completion::gaps(&ledger.task, &ledger.history, &run.baseline);
@@ -48,7 +46,7 @@ impl DiagnosticRepair {
         }
         let failures: Vec<_> = gaps
             .iter()
-            .map(|gap| current_failure(ledger, run, &gap.criterion_id))
+            .map(|gap| current_failure(ledger, run, &run.baseline, &gap.criterion_id))
             .collect::<Option<_>>()?;
         if let [(index, entry)] = failures.as_slice() {
             let history = &ledger.history[..*index];
@@ -63,19 +61,35 @@ impl DiagnosticRepair {
                     cause: Cause::Formatter,
                 });
             }
-            if let Some(assertion) = assertion::Assertion::from_log(&entry.result.output, history) {
-                return Some(Self {
-                    path: assertion.path,
-                    hunk_line: assertion.line,
-                    diagnostic: assertion.diagnostic,
-                    proof_index: *index,
-                    cause: Cause::Assertion {
-                        digest: assertion.digest,
-                    },
-                });
+            if let Some(repair) = Self::assertion(*index, entry, history) {
+                return Some(repair);
             }
         }
         Self::compiler(ledger, &failures)
+    }
+
+    fn supports(run: &Run) -> bool {
+        matches!(
+            run.profile,
+            ProfileId::OpenAiResponsesV2 | ProfileId::DeepSeekFlashMessagesV7
+        )
+    }
+
+    fn assertion(
+        proof_index: usize,
+        failure: &ToolExchange,
+        edits: &[ToolExchange],
+    ) -> Option<Self> {
+        let evidence = assertion::Assertion::from_log(&failure.result.output, edits)?;
+        Some(Self {
+            path: evidence.path,
+            hunk_line: evidence.line,
+            diagnostic: evidence.diagnostic,
+            proof_index,
+            cause: Cause::Assertion {
+                digest: evidence.digest,
+            },
+        })
     }
 
     fn compiler(ledger: &Ledger, failures: &[(usize, &ToolExchange)]) -> Option<Self> {
@@ -102,6 +116,7 @@ impl DiagnosticRepair {
     pub(super) fn view<'a>(
         &'a self,
         context: &Context<'a>,
+        anchor: &Snapshot,
         assertion_used: bool,
     ) -> Option<RepairView<'a>> {
         let verified = context.missing_criteria.is_empty();
@@ -109,7 +124,7 @@ impl DiagnosticRepair {
             return None;
         }
         let history = context.history.get(self.proof_index + 1..)?;
-        let stage = self.stage(history, context.baseline, context.workspace)?;
+        let stage = self.stage(history, anchor, context.workspace)?;
         if self.is_assertion()
             && !matches!(stage, Stage::Edit)
             && !(matches!(stage, Stage::Verify) && assertion_used && verified)
@@ -236,6 +251,7 @@ fn includes_old_lines(diagnostic: &str, source: &str) -> bool {
 fn current_failure<'a>(
     ledger: &'a Ledger,
     run: &Run,
+    workspace: &Snapshot,
     criterion: &str,
 ) -> Option<(usize, &'a ToolExchange)> {
     let check = ledger.task.criterion(criterion)?;
@@ -244,7 +260,7 @@ fn current_failure<'a>(
             && entry.result.status != ToolStatus::Skipped
     })?;
     let proof = entry.failed_verification(check, run.task_revision)?;
-    (proof.before == run.baseline).then_some((index, entry))
+    (&proof.before == workspace).then_some((index, entry))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

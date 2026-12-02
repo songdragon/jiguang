@@ -2,8 +2,8 @@ use std::path::Path;
 
 use crate::{
     context::{Context, ModelRequest, PromptItem},
-    event::{Envelope, Event, EventStore, Ledger},
-    ports::{PlannedTool, ToolCall, ToolExchange},
+    event::Ledger,
+    ports::{ToolCall, ToolExchange},
     tool_specs::ToolSpec,
 };
 
@@ -106,43 +106,27 @@ pub(super) fn contains_edit_source(source: &str, old: &str) -> bool {
     text.contains(old)
 }
 
-pub(in crate::run) fn queue_checks(
-    ledger: &mut Ledger,
-    store: &mut impl EventStore,
-    observe: &mut impl FnMut(&Envelope),
-) -> Result<(), String> {
+pub(in crate::run) fn checks_after_edit(ledger: &Ledger) -> Vec<ToolCall> {
     let Some(change) = ledger
         .history
         .last()
         .and_then(ToolExchange::confirmed_single_file_edit)
     else {
-        return Ok(());
+        return Vec::new();
     };
     if change.before.as_deref() == Some(change.after.as_str()) {
-        return Ok(());
+        return Vec::new();
     }
-    let calls = ledger
+    ledger
         .task
         .acceptance_criteria
         .iter()
-        .map(|criterion| PlannedTool {
-            execution_id: uuid::Uuid::new_v4().to_string(),
-            call: ToolCall::Verify {
-                criterion_id: criterion.id.clone(),
-            },
-            replay: None,
+        .map(|criterion| ToolCall::Verify {
+            criterion_id: criterion.id.clone(),
         })
-        .collect();
-    ledger.record(
-        store,
-        Event::ToolBatchAccepted {
-            batch_id: uuid::Uuid::new_v4().to_string(),
-            calls,
-            assistant_replay: None,
-        },
-        observe,
-    )
+        .collect()
 }
+
 pub(super) fn edit_request<'a>(
     context: &Context<'_>,
     focus: &DiagnosticRepair,

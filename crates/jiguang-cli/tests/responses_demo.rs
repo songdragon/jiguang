@@ -1263,6 +1263,247 @@ fn messages_with_unconfirmed_tool_blocks_never_start_a_write() {
 }
 
 #[test]
+fn token_preflight_recovers_two_distinct_assertions_in_one_run() {
+    assert_in_run_recovery(false, RepairFixture::TwoSites);
+    assert_in_run_recovery(true, RepairFixture::TwoSites);
+}
+
+#[test]
+fn token_preflight_does_not_retry_the_same_failing_assertion() {
+    assert_in_run_recovery(true, RepairFixture::RepeatedSite);
+}
+
+#[test]
+fn a_workspace_change_during_a_focused_response_prevents_the_edit() {
+    assert_in_run_recovery(false, RepairFixture::ChangedWorkspace);
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RepairFixture {
+    TwoSites,
+    RepeatedSite,
+    ChangedWorkspace,
+}
+
+fn assert_in_run_recovery(messages: bool, fixture: RepairFixture) {
+    let directory = tempfile::tempdir().unwrap();
+    let repo = directory.path().join("workspace");
+    fs::create_dir_all(repo.join("src")).unwrap();
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(&repo)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let manifest =
+        "[package]\nname = \"repair-fixture\"\nversion = \"0.1.0\"\nedition = \"2024\"\n";
+    fs::write(repo.join("Cargo.toml"), manifest).unwrap();
+    fs::write(repo.join(".gitignore"), "target/\nCargo.lock\n").unwrap();
+    let original = "#[test]\nfn values() {\n    let observed = (8, 7);\n    assert_eq!(observed.0, 8);\n    assert_eq!(observed.1, 7);\n}\n";
+    fs::write(repo.join("src/lib.rs"), original).unwrap();
+
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let (provider, protocol, profile) = if messages {
+        ("deepseek", "messages", "deepseek-flash-messages-v7")
+    } else {
+        ("openai", "responses", "openai-responses-v2")
+    };
+    let endpoint = format!("http://{}/{protocol}", listener.local_addr().unwrap());
+    let external_note = repo.join("operator-note.txt");
+    let server = thread::spawn(move || {
+        let wrong = original
+            .replace("observed.0, 8", "observed.0, 9")
+            .replace("observed.1, 7", "observed.1, 8");
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let turns = [
+            Some((
+                "write_file",
+                json!({"path": "src/lib.rs", "contents": wrong, "expected_sha256": sha256(original.as_bytes())}),
+            )),
+            Some(("verify", json!({"criterion_id": "stable"}))),
+            Some(("verify", json!({"criterion_id": "behavior"}))),
+            Some((
+                "edit_file",
+                json!({"path": "src/lib.rs", "version_id": 4, "edits": [
+                    {"old": "observed.0, 9", "new": if fixture == RepairFixture::RepeatedSite { "observed.0, 10" } else { "observed.0, 8" }}
+                ]}),
+            )),
+            Some((
+                "edit_file",
+                json!({"path": "src/lib.rs", "version_id": 8, "edits": [
+                    {"old": "observed.1, 8", "new": "observed.1, 7"}
+                ]}),
+            )),
+            None,
+        ];
+        for (index, turn) in turns
+            .into_iter()
+            .take(if fixture == RepairFixture::TwoSites {
+                6
+            } else {
+                4
+            })
+            .enumerate()
+        {
+            let mut stream = accept_until(&listener, deadline);
+            let (request, _) = read_protocol_request(&stream, messages);
+            let wire = request.to_string();
+            if index == 3 && fixture == RepairFixture::ChangedWorkspace {
+                fs::write(&external_note, "A workspace change outside the edit.\n").unwrap();
+            }
+            if (3..5).contains(&index) {
+                let tools = request["tools"].as_array().unwrap();
+                assert_eq!(tools.len(), 1);
+                assert!(wire.contains("Source at version_id="));
+                let source = if index == 3 {
+                    "src/lib.rs:4"
+                } else {
+                    "src/lib.rs:5"
+                };
+                assert!(wire.contains(source), "{wire}");
+                assert!(
+                    wire.contains("passed [stable]; failed [behavior]"),
+                    "{wire}"
+                );
+            }
+            if index == 5 {
+                assert!(request.get("tools").is_none() || request["tools"] == json!([]));
+                assert!(
+                    wire.contains("Verified on the final workspace: behavior, stable"),
+                    "{wire}"
+                );
+            }
+            let decision = r#"{"outcome":"finish","message":"Both assertions and checks pass."}"#;
+            let usage = if index == 2 { 10600 } else { 100 };
+            if messages {
+                let calls: Vec<_> = turn
+                    .into_iter()
+                    .map(|(name, args)| {
+                        let mut call = messages_tool(name, args);
+                        call["id"] = json!(format!("tool_{index}"));
+                        call
+                    })
+                    .collect();
+                let body = messages_body(&calls, "tool_use", true, true)
+                    .replace("\"input_tokens\":3", &format!("\"input_tokens\":{usage}"))
+                    .replace(
+                        "\"text\":\"Done.\"",
+                        &format!("\"text\":{}", json!(decision)),
+                    );
+                send_body(&mut stream, &body);
+            } else {
+                let item = match turn {
+                    Some((name, args)) => {
+                        let mut call = function_call(name, args);
+                        call["call_id"] = json!(format!("call_{index}"));
+                        call
+                    }
+                    None => {
+                        json!({"type":"message","content":[{"type":"output_text","text":decision}]})
+                    }
+                };
+                let event = json!({"type":"response.completed","response":{"status":"completed","output":[item],"usage":{"input_tokens":usage,"output_tokens":2,"total_tokens":usage+2}}});
+                send_body(&mut stream, &format!("data: {event}\n\n"));
+            }
+        }
+    });
+    let behavior = json!({
+        "id":"behavior","requirement":"Run the original assertions unchanged in scope",
+        "argv":["cargo", "test", "--offline", "--quiet"]
+    });
+    let stable = json!({
+        "id":"stable","requirement":"A second registered check",
+        "argv":["true"]
+    });
+    let cli = || {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_jiguang"));
+        command
+            .arg("--workspace")
+            .arg(&repo)
+            .arg("--data-dir")
+            .arg(directory.path().join("state"))
+            .env("NO_PROXY", "127.0.0.1")
+            .env("JIGUANG_TEST_API_KEY", "test-only-token");
+        command
+    };
+    let model = if messages {
+        "deepseek-flash"
+    } else {
+        "openai-fixture"
+    };
+    let output = cli()
+        .args([
+            "run",
+            "Keep both assertions on the observed values.",
+            "--accept",
+            &behavior.to_string(),
+            "--accept",
+            &stable.to_string(),
+            "--provider",
+            provider,
+            "--protocol",
+            protocol,
+            "--profile",
+            profile,
+            "--model",
+            model,
+            "--endpoint",
+            &endpoint,
+            "--api-key-env",
+            "JIGUANG_TEST_API_KEY",
+            "--max-tokens",
+            "14000",
+            "--max-tools",
+            "12",
+            "--max-steps",
+            "7",
+        ])
+        .output()
+        .unwrap();
+    let trace = String::from_utf8_lossy(&output.stderr);
+    let report = String::from_utf8_lossy(&output.stdout);
+    assert_eq!(
+        output.status.success(),
+        fixture == RepairFixture::TwoSites,
+        "{report}\n{trace}"
+    );
+    server.join().unwrap();
+    let status = cli().args(["status", "--json"]).output().unwrap();
+    let status: Value = serde_json::from_slice(&status.stdout).unwrap();
+    assert!(status["run"]["resumed_from"].is_null());
+    let actual = fs::read_to_string(repo.join("src/lib.rs")).unwrap();
+    match fixture {
+        RepairFixture::RepeatedSite => {
+            assert_eq!(status["outcome"], "budget_exhausted");
+            assert_eq!(trace.matches("Tool: read_file").count(), 1, "{trace}");
+            assert_eq!(trace.matches("Tool: edit_file").count(), 1, "{trace}");
+            assert!(actual.contains("assert_eq!(observed.0, 10);"));
+        }
+        RepairFixture::TwoSites => {
+            assert_eq!(status["outcome"], "completed");
+            assert_eq!(trace.matches("Tool: read_file").count(), 2, "{trace}");
+            assert_eq!(trace.matches("Tool: edit_file").count(), 2, "{trace}");
+            assert_eq!(actual, original);
+            assert!(report.contains("Model requests: 6 | Tools: 11"), "{report}");
+        }
+        RepairFixture::ChangedWorkspace => {
+            assert_eq!(status["outcome"], "blocked");
+            assert_eq!(trace.matches("Tool: read_file").count(), 1, "{trace}");
+            assert!(!trace.contains("Tool: edit_file"), "{trace}");
+            assert!(report.contains("workspace changed while preparing the localized repair"));
+            assert!(actual.contains("assert_eq!(observed.0, 9);"));
+            assert_eq!(
+                fs::read_to_string(repo.join("operator-note.txt")).unwrap(),
+                "A workspace change outside the edit.\n"
+            );
+        }
+    }
+}
+
+#[test]
 fn cancelling_an_inflight_response_never_starts_a_tool() {
     let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     listener.set_nonblocking(true).unwrap();

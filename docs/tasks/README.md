@@ -74,7 +74,8 @@
 | [JG-0066](JG-0066-context-budget-and-discovery/README.md) | 对照单请求上限并修复根目录发现 | P0 | 已完成 | JG-0037、JG-0065 |
 | [JG-0067](JG-0067-prewrite-context-replay/README.md) | 验证首写前保留精确源码与重复失败回执 | P0 | 已完成 | JG-0037、JG-0066 |
 | [JG-0068](JG-0068-budgeted-assertion-recovery/README.md) | 在剩余预算内恢复单一回归断言失败 | P0 | 已完成 | JG-0065、JG-0066、JG-0067 |
-| [JG-0069](JG-0069-in-run-diagnostic-recovery/README.md) | 在同一 Run 内进入有证据的恢复 | P0 | 待办 | JG-0068、JG-0061 |
+| [JG-0069](JG-0069-in-run-diagnostic-recovery/README.md) | 在同一 Run 内进入有证据的恢复 | P0 | 进行中 | JG-0068、JG-0061 |
+| [JG-0070](JG-0070-cross-crate-early-build/README.md) | 提前验证跨 crate 全目标构建 | P0 | 待办 | JG-0069、JG-0061 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

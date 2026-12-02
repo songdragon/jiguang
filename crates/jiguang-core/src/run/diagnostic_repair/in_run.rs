@@ -1,0 +1,132 @@
+use crate::{
+    completion::{self, MissingReason},
+    context::Context,
+    event::Ledger,
+    ports::{Snapshot, ToolCall},
+};
+
+use super::{DiagnosticRepair, RepairView, Run, Stage, current_failure};
+
+const MAX_FOCUSED_EDITS: usize = 2;
+
+pub(in crate::run) enum RecoveryEntry {
+    WithSource,
+    Read(ToolCall),
+}
+
+struct Focus {
+    repair: DiagnosticRepair,
+    anchor: Snapshot,
+    edit_attempted: bool,
+}
+
+pub(in crate::run) struct Recovery {
+    history_start: usize,
+    enabled: bool,
+    focus: Option<Focus>,
+    attempted_sites: Vec<(String, usize)>,
+}
+
+impl Recovery {
+    pub(in crate::run) fn new(ledger: &Ledger, run: &Run, preserves_prefix: bool) -> Self {
+        let enabled = !preserves_prefix && DiagnosticRepair::supports(run);
+        let focus = enabled
+            .then(|| DiagnosticRepair::detect(ledger, run))
+            .flatten()
+            .map(|repair| Focus {
+                repair,
+                anchor: run.baseline.clone(),
+                edit_attempted: false,
+            });
+        Self {
+            history_start: ledger.history.len(),
+            enabled,
+            focus,
+            attempted_sites: Vec::new(),
+        }
+    }
+
+    pub(in crate::run) fn view<'a>(&'a self, context: &Context<'a>) -> Option<RepairView<'a>> {
+        let focus = self.focus.as_ref()?;
+        focus
+            .repair
+            .view(context, &focus.anchor, focus.edit_attempted)
+    }
+
+    pub(in crate::run) fn enter(
+        &mut self,
+        ledger: &Ledger,
+        run: &Run,
+        workspace: &Snapshot,
+    ) -> Option<RecoveryEntry> {
+        if !self.enabled
+            || ledger.recovery_start.is_some()
+            || self.attempted_sites.len() >= MAX_FOCUSED_EDITS
+        {
+            return None;
+        }
+        let repair = self.current_assertion(ledger, run, workspace)?;
+        let site = (repair.path.clone(), repair.hunk_line);
+        if self.attempted_sites.contains(&site)
+            || self
+                .focus
+                .as_ref()
+                .is_some_and(|focus| focus.repair.proof_index >= repair.proof_index)
+        {
+            return None;
+        }
+        let history = &ledger.history[repair.proof_index + 1..];
+        let entry = match repair.stage(history, workspace, workspace)? {
+            Stage::Edit => RecoveryEntry::WithSource,
+            Stage::Read => {
+                let tools = run.budget.tools.saturating_sub(ledger.run_tools);
+                if tools <= ledger.task.acceptance_criteria.len() as u64 + 1 {
+                    return None;
+                }
+                RecoveryEntry::Read(ToolCall::ReadFile {
+                    path: repair.path.clone(),
+                    start_line: Some(repair.hunk_line.saturating_sub(7).max(1)),
+                    end_line: Some(repair.hunk_line.saturating_add(2)),
+                })
+            }
+            Stage::Verify => return None,
+        };
+        self.focus = Some(Focus {
+            repair,
+            anchor: workspace.clone(),
+            edit_attempted: false,
+        });
+        Some(entry)
+    }
+
+    fn current_assertion(
+        &self,
+        ledger: &Ledger,
+        run: &Run,
+        workspace: &Snapshot,
+    ) -> Option<DiagnosticRepair> {
+        let gaps = completion::gaps(&ledger.task, &ledger.history, workspace);
+        let [gap] = gaps.as_slice() else { return None };
+        if gap.reason != MissingReason::Failed {
+            return None;
+        }
+        let (index, failure) = current_failure(ledger, run, workspace, &gap.criterion_id)?;
+        // Only the latest mutation before this proof can authorize a localized edit.
+        let edit = ledger
+            .history
+            .get(self.history_start..index)?
+            .iter()
+            .rfind(|entry| entry.may_change_workspace())?;
+        DiagnosticRepair::assertion(index, failure, std::slice::from_ref(edit))
+    }
+
+    pub(in crate::run) fn record_edit_attempt(&mut self) {
+        if let Some(focus) = &mut self.focus {
+            focus.edit_attempted = true;
+            let site = (focus.repair.path.clone(), focus.repair.hunk_line);
+            if !self.attempted_sites.contains(&site) {
+                self.attempted_sites.push(site);
+            }
+        }
+    }
+}

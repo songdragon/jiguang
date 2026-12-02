@@ -13,8 +13,8 @@ use crate::{
         ModelReply, ReplayScope, ToolRequest,
     },
     ports::{
-        Artifact, Effect, PlannedTool, Snapshot, ToolExecutor, ToolIntent, ToolResult, ToolStatus,
-        WorkControl, WorkStop,
+        Artifact, Effect, PlannedTool, Snapshot, ToolCall, ToolExecutor, ToolIntent, ToolResult,
+        ToolStatus, WorkControl, WorkStop,
     },
     profile::ProfileId,
 };
@@ -24,6 +24,7 @@ mod failure;
 mod file_version;
 mod request;
 
+use diagnostic_repair::{Recovery, RecoveryEntry};
 use failure::{FailureAction, decide_model_failure, retry_delay};
 use file_version::bind_file_version;
 use request::PreparedRequest;
@@ -303,10 +304,7 @@ async fn drive(
         profile: run.profile,
         client: model.client_id(),
     };
-    let diagnostic_repair = (!model.preserves_request_prefix())
-        .then(|| diagnostic_repair::DiagnosticRepair::detect(ledger, run))
-        .flatten();
-    let mut assertion_used = false;
+    let mut recovery = Recovery::new(ledger, run, model.preserves_request_prefix());
     let model_tools = run
         .profile
         .tools(!ledger.task.allowed_commands.is_empty() || !run.granted_commands.is_empty());
@@ -364,9 +362,7 @@ async fn drive(
             assistant_replays: &ledger.assistant_replays,
             recovery_start: ledger.recovery_start,
         };
-        let repair_view = diagnostic_repair
-            .as_ref()
-            .and_then(|repair| repair.view(&context, assertion_used));
+        let repair_view = recovery.view(&context);
         let PreparedRequest {
             bytes: request,
             completion_only,
@@ -382,13 +378,30 @@ async fn drive(
             run.budget.output_tokens,
         ) {
             Ok(prepared) => prepared,
-            Err(outcome) => return Ok(outcome),
+            Err(outcome) => {
+                if outcome.0 != RunOutcome::BudgetExhausted {
+                    return Ok(outcome);
+                }
+                match recovery.enter(ledger, run, &workspace) {
+                    Some(RecoveryEntry::WithSource) => continue,
+                    Some(RecoveryEntry::Read(call)) => {
+                        queue_runtime_tool(ledger, store, call, &mut control.on_event)?;
+                        if let Some(stop) =
+                            execute_batch(ledger, store, tools, run, control, work, &mut progress)
+                                .await?
+                        {
+                            return Ok(stop);
+                        }
+                        continue;
+                    }
+                    None => return Ok(outcome),
+                }
+            }
         };
         let dispatch_assertion_checks = repair_only
             && repair_view
                 .as_ref()
                 .is_some_and(|view| view.awaiting_assertion_edit());
-        assertion_used |= dispatch_assertion_checks;
         if let Some((_, outcome, message)) = stopped(work) {
             return Ok((outcome, message.into()));
         }
@@ -581,16 +594,17 @@ async fn drive(
                     return Ok(outcome);
                 }
                 if dispatch_assertion_checks {
-                    diagnostic_repair::assertion::queue_checks(
-                        ledger,
-                        store,
-                        &mut control.on_event,
-                    )?;
-                    if let Some(outcome) =
-                        execute_batch(ledger, store, tools, run, control, work, &mut progress)
-                            .await?
-                    {
-                        return Ok(outcome);
+                    recovery.record_edit_attempt();
+                    // Each registered check runs on its own so an ordinary failure cannot skip
+                    // the other checks that must prove the current workspace.
+                    for check in diagnostic_repair::assertion::checks_after_edit(ledger) {
+                        queue_runtime_tool(ledger, store, check, &mut control.on_event)?;
+                        if let Some(outcome) =
+                            execute_batch(ledger, store, tools, run, control, work, &mut progress)
+                                .await?
+                        {
+                            return Ok(outcome);
+                        }
                     }
                 }
                 feedback.clear();
@@ -761,6 +775,27 @@ fn stopped(work: &WorkControl) -> Option<(BatchStop, RunOutcome, &'static str)> 
         WorkStop::Deadline => (BatchStop::BudgetExhausted, RunOutcome::BudgetExhausted),
     };
     Some((batch, run, stop.message()))
+}
+
+fn queue_runtime_tool(
+    ledger: &mut Ledger,
+    store: &mut impl EventStore,
+    call: ToolCall,
+    observe: &mut impl FnMut(&Envelope),
+) -> Result<(), String> {
+    ledger.record(
+        store,
+        Event::ToolBatchAccepted {
+            batch_id: uuid::Uuid::new_v4().to_string(),
+            calls: vec![PlannedTool {
+                execution_id: uuid::Uuid::new_v4().to_string(),
+                call,
+                replay: None,
+            }],
+            assistant_replay: None,
+        },
+        observe,
+    )
 }
 
 async fn execute_batch(
