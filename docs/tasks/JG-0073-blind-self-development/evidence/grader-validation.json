@@ -1,0 +1,96 @@
+[
+  {
+    "case": {
+      "task": "events",
+      "commit": "82e187940ef6aed6758265ebb57a1ae57bc6da10",
+      "tree": "458edf5e91293daa36dbc81686e9cb9c6d64c3b5",
+      "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73"
+    },
+    "baseline_failure": "CLI rejects --run-id on the pinned tree",
+    "reference": {
+      "task": "events",
+      "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+      "scope": true,
+      "lint_intact": true,
+      "lint_exemptions_added": [],
+      "unchanged": true,
+      "checks": {
+        "behavior": true,
+        "independent_behavior": true,
+        "compile": true,
+        "format": true,
+        "quality": true,
+        "regression": true
+      },
+      "patch_sha256": "d792dd2c20a42f1604003e43b232519b75b3f6effc6057caeee8cf383e3f6438",
+      "pass": true
+    },
+    "deliberate_defect": "Dropped task_id constraint in the event page query",
+    "independent_failure": "Other task's result contains run IDs from multiple tasks",
+    "mutant": {
+      "task": "events",
+      "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+      "scope": true,
+      "lint_intact": true,
+      "lint_exemptions_added": [],
+      "unchanged": true,
+      "checks": {
+        "behavior": true,
+        "independent_behavior": false,
+        "compile": true,
+        "format": true,
+        "quality": true,
+        "regression": true
+      },
+      "patch_sha256": "8e0f992695f9ef9a869cc8f5cbb9e2b25c9b3ac37d77343434cc861d84001291",
+      "pass": false
+    }
+  },
+  {
+    "case": {
+      "task": "search",
+      "commit": "82e187940ef6aed6758265ebb57a1ae57bc6da10",
+      "tree": "458edf5e91293daa36dbc81686e9cb9c6d64c3b5",
+      "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d"
+    },
+    "baseline_failure": "The visible long-line preview omits the matched literal",
+    "reference": {
+      "task": "search",
+      "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+      "scope": true,
+      "lint_intact": true,
+      "lint_exemptions_added": [],
+      "unchanged": true,
+      "checks": {
+        "behavior": true,
+        "independent_behavior": true,
+        "compile": true,
+        "format": true,
+        "quality": true,
+        "regression": true
+      },
+      "patch_sha256": "b55bfaafa4e7ebf793dc8879a60a8c0281ac4c7ab29aefd02ab7e61e3965fad7",
+      "pass": true
+    },
+    "deliberate_defect": "Rendered the last occurrence instead of the first",
+    "independent_failure": "The excerpt fails to cover the first occurrence of the literal",
+    "mutant": {
+      "task": "search",
+      "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+      "scope": true,
+      "lint_intact": true,
+      "lint_exemptions_added": [],
+      "unchanged": true,
+      "checks": {
+        "behavior": true,
+        "independent_behavior": false,
+        "compile": true,
+        "format": true,
+        "quality": true,
+        "regression": true
+      },
+      "patch_sha256": "7578c238d11cc89b2c3c61f5f74aa2ab2fed11ad724cb33be601c62cf037f292",
+      "pass": false
+    }
+  }
+]
