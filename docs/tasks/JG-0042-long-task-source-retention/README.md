@@ -120,6 +120,10 @@ GPT 候选有一次实际修改并通过独立评分。该 Run 已验证行为�
 再看首写时间、独立交付率和两款模型的公开题回归。
 [输入预留校准及重读证据](../JG-0046-token-reservation-calibration/README.md)
 
+按搜索位置分页的首轮试验已完成。Flash 的完整候选通过了兼容性与隐藏行为检查，
+最后仍缺工程验收。GPT 完成率在单次试验中相同，用量增加，基本分页暂缓。
+[分页实跑](../JG-0047-focused-source-reads/README.md)
+
 ### 复现
 
 从 `db57992` 应用 JG-0045 的 [失败诊断第二版](../JG-0045-argument-diagnostics/evidence/retention-v2.diff)，

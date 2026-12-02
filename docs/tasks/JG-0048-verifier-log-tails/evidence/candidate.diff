@@ -1,0 +1,69 @@
+diff --git a/crates/jiguang-platform/src/tools.rs b/crates/jiguang-platform/src/tools.rs
+index 0cf3fb90b5959ab0bffaeb3a3ac63fda19432603..309f93aee9c26e946f730e60e83da45bc83db74c 100644
+--- a/crates/jiguang-platform/src/tools.rs
++++ b/crates/jiguang-platform/src/tools.rs
+@@ -505,0 +506 @@ impl WorkspaceTools<'_> {
++                    false,
+@@ -517,0 +519 @@ impl WorkspaceTools<'_> {
++            criterion_id.is_some() && !result.status.success(),
+@@ -554,0 +557 @@ impl WorkspaceTools<'_> {
++        failed_verification: bool,
+@@ -555,0 +559,10 @@ impl WorkspaceTools<'_> {
++        let stdout_preview = if failed_verification {
++            failure_preview(&stdout, 768)
++        } else {
++            preview(&String::from_utf8_lossy(&stdout.bytes), 4096)
++        };
++        let stderr_preview = if failed_verification {
++            failure_preview(&stderr, 3072)
++        } else {
++            preview(&String::from_utf8_lossy(&stderr.bytes), 4096)
++        };
+@@ -558,5 +571 @@ impl WorkspaceTools<'_> {
+-            format!(
+-                "{message}\nstdout:\n{}\nstderr:\n{}",
+-                preview(&String::from_utf8_lossy(&stdout.bytes), 4096),
+-                preview(&String::from_utf8_lossy(&stderr.bytes), 4096),
+-            ),
++            format!("{message}\nstdout:\n{stdout_preview}\nstderr:\n{stderr_preview}"),
+@@ -665,0 +675,17 @@ fn preview(text: &str, limit: usize) -> String {
++fn failure_preview(stream: &command::Captured, limit: usize) -> String {
++    let text = String::from_utf8_lossy(&stream.bytes);
++    if text.len() <= limit && !stream.truncated {
++        return text.into_owned();
++    }
++    let mut start = text.len().saturating_sub(limit);
++    while !text.is_char_boundary(start) {
++        start += 1;
++    }
++    let note = if stream.truncated {
++        "Capture limit reached. Showing the end of the saved portion."
++    } else {
++        "Earlier output omitted. The captured log is available as an artifact."
++    };
++    format!("[{note}]\n{}", &text[start..])
++}
++
+@@ -672,0 +699,22 @@ fn error(output: impl Into<String>) -> ToolResult {
++
++#[cfg(test)]
++mod preview_tests {
++    use super::*;
++
++    #[test]
++    fn failed_verifier_exposes_the_tail_with_utf8_boundaries() {
++        let stderr = command::Captured {
++            bytes: format!("{}\nerror: fix the signature", "进度".repeat(300)).into_bytes(),
++            truncated: false,
++        };
++        let rendered = failure_preview(&stderr, 42);
++        assert!(rendered.starts_with("[Earlier output omitted."));
++        assert!(rendered.ends_with("error: fix the signature"));
++        assert_eq!(failure_preview(&stderr, 4000).as_bytes(), stderr.bytes);
++        let limited = command::Captured {
++            truncated: true,
++            ..stderr
++        };
++        assert!(failure_preview(&limited, 42).starts_with("[Capture limit reached."));
++    }
++}

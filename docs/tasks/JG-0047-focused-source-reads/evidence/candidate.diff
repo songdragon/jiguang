@@ -1,0 +1,269 @@
+diff --git a/crates/jiguang-cli/tests/responses_demo.rs b/crates/jiguang-cli/tests/responses_demo.rs
+index 41b01e251079da3cf023994e01e61e5b17335455..9c476cb7753115a19ba4257f7cf92ee378895a3b 100644
+--- a/crates/jiguang-cli/tests/responses_demo.rs
++++ b/crates/jiguang-cli/tests/responses_demo.rs
+@@ -422,0 +423,9 @@ fn openai_source_profile_replays_versioned_edits_through_strict_responses() {
++    check_openai_versioned_read("openai-responses-v1", false);
++}
++
++#[test]
++fn focused_read_keeps_the_original_call_and_the_edit_version() {
++    check_openai_versioned_read("openai-responses-v2", true);
++}
++
++fn check_openai_versioned_read(profile: &'static str, focused: bool) {
+@@ -465,0 +475 @@ fn openai_source_profile_replays_versioned_edits_through_strict_responses() {
++                assert_eq!(input[index]["arguments"], call["arguments"]);
+@@ -471,0 +482,4 @@ fn openai_source_profile_replays_versioned_edits_through_strict_responses() {
++                assert_eq!(
++                    text.contains("Focused read requested lines 1-96 of 1-200."),
++                    focused && turn == 1
++                );
+@@ -478 +492 @@ fn openai_source_profile_replays_versioned_edits_through_strict_responses() {
+-        .args(["--profile", "openai-responses-v1", "--max-steps", "4"])
++        .args(["--profile", profile, "--max-steps", "4"])
+diff --git a/crates/jiguang-core/src/profile.rs b/crates/jiguang-core/src/profile.rs
+index 90990152554cbc029e09a351ed649eff625c2803..da5773e5d40b9f3110d8b02e9844395c85eaa74e 100644
+--- a/crates/jiguang-core/src/profile.rs
++++ b/crates/jiguang-core/src/profile.rs
+@@ -191,0 +192,7 @@ impl ProfileId {
++    pub(crate) fn focuses_broad_reads(self) -> bool {
++        matches!(
++            self,
++            Self::OpenAiResponsesV2 | Self::DeepSeekFlashMessagesV7
++        )
++    }
++
+@@ -261,0 +269,3 @@ impl ProfileId {
++                "read_file" if self.focuses_broad_reads() => {
++                    tool.description = "Read exact source and get its version_id. Use 1-based inclusive start_line and end_line, up to 96 lines for a complete range. Broader reads return a page, centered near a recent unique search hit or starting at start_line. Search for a symbol to locate another section."
++                }
+@@ -306,4 +316,11 @@ mod tests {
+-        assert_eq!(
+-            serde_json::to_value(&tools).unwrap(),
+-            serde_json::to_value(ProfileId::OpenAiResponsesV2.tools(false)).unwrap()
+-        );
++        let current = ProfileId::OpenAiResponsesV2.tools(false);
++        assert_eq!(tools.len(), current.len());
++        for (previous, next) in tools.iter().zip(&current) {
++            assert_eq!(previous.name, next.name);
++            assert_eq!(previous.parameters, next.parameters);
++            if previous.name == "read_file" {
++                assert!(next.description.contains("up to 96 lines"));
++            } else {
++                assert_eq!(previous.description, next.description);
++            }
++        }
+diff --git a/crates/jiguang-core/src/run.rs b/crates/jiguang-core/src/run.rs
+index a6926889ade419a912a54b4cd8692a57cbc010e2..783e151c9aaefe8135f1f43d3971f381e7585912 100644
+--- a/crates/jiguang-core/src/run.rs
++++ b/crates/jiguang-core/src/run.rs
+@@ -22,0 +23 @@ mod failure;
++mod read_focus;
+@@ -731,0 +733,2 @@ async fn execute_batch(
++        let (focused, note) = read_focus::bounded_call(&call.call, &ledger.history, run.profile)
++            .map_or((None, None), |(call, note)| (Some(call), Some(note)));
+@@ -733 +736,3 @@ async fn execute_batch(
+-            match bind_file_version(&call.call, &ledger.history, run.profile) {
++            match bind_file_version(&call.call, &ledger.history, run.profile)
++                .map(|bound| bound.or(focused))
++            {
+@@ -753 +758 @@ async fn execute_batch(
+-        let result = match (stopped(work), prepared) {
++        let mut result = match (stopped(work), prepared) {
+@@ -768,0 +774 @@ async fn execute_batch(
++        read_focus::annotate(&mut result, note.as_deref());
+diff --git a/crates/jiguang-core/src/run/read_focus.rs b/crates/jiguang-core/src/run/read_focus.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..bd6c2756ae1a15136faf1bbf42355554c04af224
+--- /dev/null
++++ b/crates/jiguang-core/src/run/read_focus.rs
+@@ -0,0 +1,188 @@
++use crate::{
++    ports::{Effect, ToolCall, ToolExchange, ToolResult, ToolStatus},
++    profile::ProfileId,
++};
++
++const PAGE: usize = 96;
++const SEARCH_LOOKBACK: usize = 16;
++
++pub(super) fn bounded_call(
++    call: &ToolCall,
++    observations: &[ToolExchange],
++    profile: ProfileId,
++) -> Option<(ToolCall, String)> {
++    if !profile.focuses_broad_reads() {
++        return None;
++    }
++    let ToolCall::ReadFile {
++        path,
++        start_line,
++        end_line,
++    } = call
++    else {
++        return None;
++    };
++    let start = start_line.unwrap_or(1);
++    let end = end_line.unwrap_or(start.saturating_add(199));
++    if start == 0 || !((PAGE..500).contains(&end.checked_sub(start)?)) {
++        return None;
++    }
++    let anchor = observations
++        .iter()
++        .rev()
++        .take(SEARCH_LOOKBACK)
++        .take_while(|exchange| has_no_observed_write(exchange))
++        .find_map(|exchange| unique_line(exchange, path, start..=end));
++    let page_start = anchor.map_or(start, |line| {
++        line.saturating_sub(PAGE / 3).clamp(start, end - (PAGE - 1))
++    });
++    let page_end = page_start + PAGE - 1;
++    Some((
++        ToolCall::ReadFile {
++            path: path.clone(),
++            start_line: Some(page_start),
++            end_line: Some(page_end),
++        },
++        format!(
++            "Focused read requested lines {page_start}-{page_end} of {start}-{end}. Use an explicit range of up to {PAGE} lines for another section."
++        ),
++    ))
++}
++
++fn has_no_observed_write(exchange: &ToolExchange) -> bool {
++    if exchange.result.status == ToolStatus::Skipped {
++        return true;
++    }
++    match exchange.intent.effect {
++        Effect::ReadOnly => exchange.result.status != ToolStatus::Uncertain,
++        Effect::Files(_) => false,
++        Effect::Command => exchange
++            .result
++            .verification_evidence
++            .as_ref()
++            .is_some_and(|proof| proof.after.as_ref() == Some(&proof.before)),
++    }
++}
++
++fn unique_line(
++    exchange: &ToolExchange,
++    path: &str,
++    range: std::ops::RangeInclusive<usize>,
++) -> Option<usize> {
++    if exchange.result.status != ToolStatus::Ok
++        || !matches!(exchange.intent.call, ToolCall::Search { .. })
++    {
++        return None;
++    }
++    let mut lines = exchange.result.output.lines().filter_map(|hit| {
++        let number: usize = hit
++            .strip_prefix(path)?
++            .strip_prefix(':')?
++            .split_once(':')?
++            .0
++            .parse()
++            .ok()?;
++        range.contains(&number).then_some(number)
++    });
++    let line = lines.next()?;
++    lines.next().is_none().then_some(line)
++}
++
++pub(super) fn annotate(result: &mut ToolResult, note: Option<&str>) {
++    if result.status == ToolStatus::Ok
++        && result.file_read_sha256.is_some()
++        && let Some(note) = note
++        && let Some(end) = result.output.find('\n')
++    {
++        result.output.insert_str(end + 1, &format!("[{note}]\n"));
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::ports::{FileReadDigest, ToolIntent};
++
++    const PATH: &str = "src/module.rs";
++
++    fn search(output: &str, effect: Effect) -> ToolExchange {
++        ToolExchange {
++            intent: ToolIntent {
++                execution_id: "fixture".into(),
++                batch_id: None,
++                call: ToolCall::Search {
++                    query: "handle".into(),
++                    path: None,
++                },
++                effect,
++                replay: None,
++            },
++            result: ToolResult::new(ToolStatus::Ok, output),
++        }
++    }
++
++    fn open_range(end_line: Option<usize>) -> ToolCall {
++        ToolCall::ReadFile {
++            path: PATH.into(),
++            start_line: None,
++            end_line,
++        }
++    }
++
++    #[test]
++    fn centers_only_for_recent_unique_hits_to_the_exact_path() {
++        let call = open_range(Some(250));
++        let hit = search("src/module.rs:156:fn handle()", Effect::ReadOnly);
++        let other = search("src/module.rs.second:233:fn handle()", Effect::ReadOnly);
++        let (window, _) = bounded_call(&call, &[hit, other], ProfileId::OpenAiResponsesV2).unwrap();
++        assert_eq!(
++            window,
++            ToolCall::ReadFile {
++                path: PATH.into(),
++                start_line: Some(124),
++                end_line: Some(219),
++            }
++        );
++    }
++
++    #[test]
++    fn ambiguous_or_invalidated_searches_use_the_requested_first_page() {
++        let profile = ProfileId::DeepSeekFlashMessagesV7;
++        let call = open_range(Some(400));
++        let ambiguous = search(
++            "src/module.rs:156:handle\nsrc/module.rs:190:handle",
++            Effect::ReadOnly,
++        );
++        let unique = search("src/module.rs:156:handle", Effect::ReadOnly);
++        let unchecked_effect = search("", Effect::Command);
++        let default = ToolCall::ReadFile {
++            path: PATH.into(),
++            start_line: Some(1),
++            end_line: Some(96),
++        };
++        for history in [vec![ambiguous], vec![unique, unchecked_effect]] {
++            assert_eq!(bounded_call(&call, &history, profile).unwrap().0, default);
++        }
++        assert!(bounded_call(&open_range(Some(96)), &[], profile).is_none());
++        assert!(bounded_call(&open_range(Some(501)), &[], profile).is_none());
++        assert!(bounded_call(&call, &[], ProfileId::BaselineV1).is_none());
++    }
++
++    #[test]
++    fn report_keeps_the_digest_header_and_exact_source_lines() {
++        let mut result = ToolResult::new(
++            ToolStatus::Ok,
++            "src/module.rs sha256=digest\n18 | fn handle() {}\n",
++        );
++        result.file_read_sha256 = Some(Box::new(FileReadDigest("digest".into())));
++        annotate(&mut result, Some("selected lines 18-113"));
++        assert_eq!(
++            result.output,
++            "src/module.rs sha256=digest\n[selected lines 18-113]\n18 | fn handle() {}\n"
++        );
++        assert_eq!(
++            result.file_read_sha256,
++            Some(Box::new(FileReadDigest("digest".into())))
++        );
++    }
++}

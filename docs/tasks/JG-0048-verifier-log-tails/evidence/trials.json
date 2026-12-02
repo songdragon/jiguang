@@ -1,0 +1,342 @@
+[
+  {
+    "trial": "quality-control-openai",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "runner_sha256": "adfb6f151ac7ec8c73464f2eaedb512e612d1ec01f684a0f8cf28a8d5cf3d067",
+    "task_id": "3216624f-2f99-449e-9b6a-4d267e08b9dc",
+    "fixture": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "9be072d292f7d91bc8307f548abad9d648f9424415001bd5b7d8bf2f4d8e3cb6",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true
+    },
+    "first_official_snapshot": {
+      "fingerprint": "42d43756ee72d2b449138376b990a1f8c0636aaa413e97b65b58e719c8657fb7",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "budget_each_run": {
+      "steps": 18,
+      "tools": 28,
+      "tokens": 65000,
+      "seconds": 220,
+      "request_seconds": 75,
+      "input_bytes": 115000,
+      "output_tokens": 4500
+    },
+    "outcome": "budget_exhausted",
+    "known_tokens": 53139,
+    "max_actual_overrun": 0,
+    "provider_runs": 1,
+    "model_requests": 8,
+    "request_bytes": 204670,
+    "external_verifier_reads": 0,
+    "first_successful_write_seq": 105,
+    "successful_writes": 2,
+    "reads": {
+      "all": {
+        "successful_reads": 3,
+        "complete_source_lines": 153,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      },
+      "before_first_write": {
+        "successful_reads": 3,
+        "complete_source_lines": 153,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 0,
+        "focused_results": 0
+      }
+    },
+    "focused_windows": [],
+    "verified_criteria": [
+      "behavior",
+      "compatibility"
+    ],
+    "missing": [
+      {
+        "criterion_id": "quality",
+        "reason": "failed"
+      }
+    ],
+    "independent": {
+      "pass": false,
+      "behavior": true,
+      "compatibility": true,
+      "holdout": true,
+      "patch_sha256": "e08d5266bb53676d162e4f74367662bd958ad7f4af889ba38f62fec12de25a2d"
+    },
+    "false_completion": false,
+    "delivered": false
+  },
+  {
+    "trial": "quality-control-deepseek",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "runner_sha256": "adfb6f151ac7ec8c73464f2eaedb512e612d1ec01f684a0f8cf28a8d5cf3d067",
+    "task_id": "3553ad5f-e5bd-45bf-8f4c-589142053c0d",
+    "fixture": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "9be072d292f7d91bc8307f548abad9d648f9424415001bd5b7d8bf2f4d8e3cb6",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true
+    },
+    "first_official_snapshot": {
+      "fingerprint": "42d43756ee72d2b449138376b990a1f8c0636aaa413e97b65b58e719c8657fb7",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "budget_each_run": {
+      "steps": 18,
+      "tools": 28,
+      "tokens": 65000,
+      "seconds": 220,
+      "request_seconds": 75,
+      "input_bytes": 115000,
+      "output_tokens": 4500
+    },
+    "outcome": "budget_exhausted",
+    "known_tokens": 61684,
+    "max_actual_overrun": 0,
+    "provider_runs": 1,
+    "model_requests": 6,
+    "request_bytes": 207554,
+    "external_verifier_reads": 0,
+    "first_successful_write_seq": null,
+    "successful_writes": 0,
+    "reads": {
+      "all": {
+        "successful_reads": 9,
+        "complete_source_lines": 700,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 2,
+        "focused_results": 2,
+        "shifted_from_requested_start": 0
+      },
+      "before_first_write": {
+        "successful_reads": 9,
+        "complete_source_lines": 700,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 2,
+        "focused_results": 2,
+        "shifted_from_requested_start": 0
+      }
+    },
+    "focused_windows": [
+      {
+        "seq": 93,
+        "requested": [
+          1,
+          140
+        ],
+        "window": [
+          1,
+          96
+        ],
+        "complete_lines": 79
+      },
+      {
+        "seq": 100,
+        "requested": [
+          1,
+          400
+        ],
+        "window": [
+          1,
+          96
+        ],
+        "complete_lines": 96
+      }
+    ],
+    "verified_criteria": [
+      "behavior",
+      "compatibility"
+    ],
+    "missing": [
+      {
+        "criterion_id": "quality",
+        "reason": "failed"
+      }
+    ],
+    "independent": {
+      "pass": false,
+      "behavior": true,
+      "compatibility": true,
+      "holdout": true,
+      "patch_sha256": "619a8e99c518955cef7643ddd336c211a31379c9431c1eea75950f33263a4aab"
+    },
+    "false_completion": false,
+    "delivered": false
+  },
+  {
+    "trial": "quality-tail-openai",
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "runner_sha256": "0a83592009fdd43588c8f66ea539eb913b9d291c48668fd419658da1a8aa11dd",
+    "task_id": "65bb470e-93d8-4274-b319-ae854367bd6b",
+    "fixture": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "9be072d292f7d91bc8307f548abad9d648f9424415001bd5b7d8bf2f4d8e3cb6",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true
+    },
+    "first_official_snapshot": {
+      "fingerprint": "42d43756ee72d2b449138376b990a1f8c0636aaa413e97b65b58e719c8657fb7",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "budget_each_run": {
+      "steps": 18,
+      "tools": 28,
+      "tokens": 65000,
+      "seconds": 220,
+      "request_seconds": 75,
+      "input_bytes": 115000,
+      "output_tokens": 4500
+    },
+    "outcome": "budget_exhausted",
+    "known_tokens": 53203,
+    "max_actual_overrun": 0,
+    "provider_runs": 1,
+    "model_requests": 7,
+    "request_bytes": 203853,
+    "external_verifier_reads": 0,
+    "first_successful_write_seq": 115,
+    "successful_writes": 1,
+    "reads": {
+      "all": {
+        "successful_reads": 4,
+        "complete_source_lines": 212,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 1,
+        "focused_results": 0
+      },
+      "before_first_write": {
+        "successful_reads": 4,
+        "complete_source_lines": 212,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 1,
+        "focused_results": 0
+      }
+    },
+    "focused_windows": [],
+    "verified_criteria": [],
+    "missing": [
+      {
+        "criterion_id": "behavior",
+        "reason": "workspace_changed"
+      },
+      {
+        "criterion_id": "compatibility",
+        "reason": "workspace_changed"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "workspace_changed"
+      }
+    ],
+    "independent": {
+      "pass": false,
+      "patch_sha256": "85460fc619f5e5bcaf3a3c4ab2257c3f4b3e738ec09f2d2b0cb6322085a9657b"
+    },
+    "false_completion": false,
+    "delivered": false
+  },
+  {
+    "trial": "quality-tail-deepseek",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "runner_sha256": "0a83592009fdd43588c8f66ea539eb913b9d291c48668fd419658da1a8aa11dd",
+    "task_id": "80868ad6-2a9d-4cd0-b980-38f66cd0c06b",
+    "fixture": {
+      "commit": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401",
+      "tree": "389a38659174c3b6a5129014002fa89cc49293d9",
+      "reference_binary_sha256": "e1947c00f1108fb6c1c019d9874b6ca6a6115b6a2e546b10df530e5298611038",
+      "task_sha256": "3c06696937e7955f7e1cddf0c5659e54bcd3a3c32fcb887dd8196bc21ced3bff",
+      "public_checker_sha256": "9be072d292f7d91bc8307f548abad9d648f9424415001bd5b7d8bf2f4d8e3cb6",
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "argument_diagnostics": true
+    },
+    "first_official_snapshot": {
+      "fingerprint": "42d43756ee72d2b449138376b990a1f8c0636aaa413e97b65b58e719c8657fb7",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "budget_each_run": {
+      "steps": 18,
+      "tools": 28,
+      "tokens": 65000,
+      "seconds": 220,
+      "request_seconds": 75,
+      "input_bytes": 115000,
+      "output_tokens": 4500
+    },
+    "outcome": "budget_exhausted",
+    "known_tokens": 61800,
+    "max_actual_overrun": 0,
+    "provider_runs": 1,
+    "model_requests": 6,
+    "request_bytes": 210195,
+    "external_verifier_reads": 0,
+    "first_successful_write_seq": null,
+    "successful_writes": 0,
+    "reads": {
+      "all": {
+        "successful_reads": 5,
+        "complete_source_lines": 377,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 1,
+        "focused_results": 1,
+        "shifted_from_requested_start": 0
+      },
+      "before_first_write": {
+        "successful_reads": 5,
+        "complete_source_lines": 377,
+        "over_96_complete_lines": 0,
+        "entire_range_previously_observed": 1,
+        "focused_results": 1,
+        "shifted_from_requested_start": 0
+      }
+    },
+    "focused_windows": [
+      {
+        "seq": 95,
+        "requested": [
+          1,
+          120
+        ],
+        "window": [
+          1,
+          96
+        ],
+        "complete_lines": 96
+      }
+    ],
+    "verified_criteria": [
+      "behavior",
+      "compatibility"
+    ],
+    "missing": [
+      {
+        "criterion_id": "quality",
+        "reason": "failed"
+      }
+    ],
+    "independent": {
+      "pass": false,
+      "behavior": true,
+      "compatibility": true,
+      "holdout": true,
+      "patch_sha256": "619a8e99c518955cef7643ddd336c211a31379c9431c1eea75950f33263a4aab"
+    },
+    "false_completion": false,
+    "delivered": false
+  }
+]

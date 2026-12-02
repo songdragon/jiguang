@@ -34,8 +34,7 @@ def tool(name, **arguments):
     return {"action": "tool", "call": {"tool": name, **arguments}}
 
 
-def frozen_edits(repo):
-    patch = HERE / "frozen-status.diff"
+def frozen_edits(repo, patch):
     apply = ["git", "apply", "--unidiff-zero", str(patch)]
     common.succeeded(common.run(apply, repo))
     try:
@@ -48,7 +47,7 @@ def frozen_edits(repo):
             for path, text in final_text.items()]
 
 
-def seed(out, baseline, runner, *, argument_diagnostics=False, source_sample=None):
+def seed(out, baseline, runner, *, argument_diagnostics=False, source_sample=None, quality_patch=None):
     common.prepare(out, baseline, argument_diagnostics=argument_diagnostics)
     repo, state = out / "workspace", out / "state"
     criteria = []
@@ -60,8 +59,11 @@ def seed(out, baseline, runner, *, argument_diagnostics=False, source_sample=Non
     actions = [tool("verify", criterion_id="behavior")]
     actions.extend(tool("read_file", path=path, start_line=start, end_line=end)
                    for path, start, end in READS)
-    actions.extend(frozen_edits(repo))
-    actions.extend(tool("verify", criterion_id=name) for name in ("behavior", "quality", "compatibility"))
+    patch = quality_patch or HERE / "frozen-status.diff"
+    actions.extend(frozen_edits(repo, patch))
+    pending = "quality" if quality_patch else "compatibility"
+    ready = [name for name in common.CHECKS if name != pending]
+    actions.extend(tool("verify", criterion_id=name) for name in (*ready, pending))
     if source_sample is not None:
         start, end = SOURCE_SAMPLES[source_sample]
         path = "crates/jiguang-cli/src/main.rs"
@@ -79,8 +81,8 @@ def seed(out, baseline, runner, *, argument_diagnostics=False, source_sample=Non
     assert result.returncode == 1, result.returncode
     checkpoint = json.loads(common.status(runner, out))
     assert checkpoint["outcome"] == "needs_input", checkpoint["outcome"]
-    assert checkpoint["current_missing_checks"] == [{"criterion_id": "compatibility", "reason": "failed"}]
-    assert set(proof["criterion_id"] for proof in checkpoint["report"]["verified_checks"]) == {"behavior", "quality"}
+    assert checkpoint["current_missing_checks"] == [{"criterion_id": pending, "reason": "failed"}]
+    assert set(proof["criterion_id"] for proof in checkpoint["report"]["verified_checks"]) == set(ready)
     common.write_json(out / "checkpoint.json", checkpoint)
     return checkpoint
 
@@ -95,6 +97,7 @@ def main():
     parser.add_argument("--max-tokens", type=int, default=45_000)
     parser.add_argument("--thinking", choices=("enabled", "disabled"))
     parser.add_argument("--source-sample", choices=SOURCE_SAMPLES)
+    parser.add_argument("--quality-patch", type=lambda path: Path(path).resolve(strict=True))
     args = parser.parse_args()
     model, profile, *protocol = common.SETTINGS[args.provider]
     if args.thinking is not None:
@@ -103,7 +106,7 @@ def main():
         protocol[protocol.index("--thinking") + 1] = args.thinking
     out, baseline, runner = [path.resolve() for path in (args.out, args.baseline, args.runner)]
     checkpoint = seed(out, baseline, runner, argument_diagnostics=args.argument_diagnostics,
-                      source_sample=args.source_sample)
+                      source_sample=args.source_sample, quality_patch=args.quality_patch)
     task = checkpoint["task"]["id"]
     resume = [runner, "--workspace", out / "workspace", "--data-dir", out / "state",
               "resume", task, "--provider", args.provider, "--model", model, "--profile", profile,
@@ -121,7 +124,7 @@ def main():
     result = common.collect_trace(out, runner, exit_code, task, None)
     result.update(seconds=round(time.monotonic() - started, 3),
                   checkpoint_snapshot=checkpoint["report"]["workspace_snapshot"],
-                  frozen_patch_sha256=common.sha(HERE / "frozen-status.diff"))
+                  frozen_patch_sha256=common.sha(args.quality_patch or HERE / "frozen-status.diff"))
     return common.score_trial(out, baseline, result, False)
 
 
