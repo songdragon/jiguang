@@ -1,0 +1,103 @@
+[
+  {
+    "trial": "v2_standard",
+    "snapshot": {
+      "fingerprint": "9471d141c59dcb9f50d6c732b2da72cb855d116414bdbc3a7b1f7923981f2a80",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "first_request_bytes": 44023,
+    "first_token_reservation": {
+      "input": {
+        "tokens": 22140,
+        "method": "deep_seek_flash_messages"
+      },
+      "output_tokens": 4500
+    },
+    "pre_edit_discovery_reads": true,
+    "current_source_ranges": []
+  },
+  {
+    "trial": "v2_fresh",
+    "snapshot": {
+      "fingerprint": "9471d141c59dcb9f50d6c732b2da72cb855d116414bdbc3a7b1f7923981f2a80",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "first_request_bytes": 47796,
+    "first_token_reservation": {
+      "input": {
+        "tokens": 24026,
+        "method": "deep_seek_flash_messages"
+      },
+      "output_tokens": 4500
+    },
+    "pre_edit_discovery_reads": true,
+    "current_source_ranges": [
+      [
+        "crates/jiguang-cli/src/inspection.rs",
+        1,
+        57
+      ],
+      [
+        "crates/jiguang-cli/src/commands.rs",
+        193,
+        216
+      ]
+    ]
+  },
+  {
+    "trial": "v2_lean",
+    "snapshot": {
+      "fingerprint": "9471d141c59dcb9f50d6c732b2da72cb855d116414bdbc3a7b1f7923981f2a80",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "first_request_bytes": 30546,
+    "first_token_reservation": {
+      "input": {
+        "tokens": 15401,
+        "method": "deep_seek_flash_messages"
+      },
+      "output_tokens": 4500
+    },
+    "pre_edit_discovery_reads": false,
+    "current_source_ranges": [
+      [
+        "crates/jiguang-cli/src/inspection.rs",
+        1,
+        57
+      ],
+      [
+        "crates/jiguang-cli/src/commands.rs",
+        193,
+        216
+      ]
+    ]
+  },
+  {
+    "trial": "v2_lean_replica",
+    "snapshot": {
+      "fingerprint": "9471d141c59dcb9f50d6c732b2da72cb855d116414bdbc3a7b1f7923981f2a80",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "first_request_bytes": 30576,
+    "first_token_reservation": {
+      "input": {
+        "tokens": 15416,
+        "method": "deep_seek_flash_messages"
+      },
+      "output_tokens": 4500
+    },
+    "pre_edit_discovery_reads": false,
+    "current_source_ranges": [
+      [
+        "crates/jiguang-cli/src/inspection.rs",
+        1,
+        57
+      ],
+      [
+        "crates/jiguang-cli/src/commands.rs",
+        193,
+        216
+      ]
+    ]
+  }
+]

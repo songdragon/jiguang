@@ -1,0 +1,41 @@
+{
+  "original": {
+    "request_bytes": 15287,
+    "output_reservation": 2583,
+    "source_view": [
+      {
+        "path": "crates/jiguang-cli/src/main.rs",
+        "version_id": 22,
+        "numbered_lines": 0
+      }
+    ]
+  },
+  "try_once": {
+    "request_bytes": 15287,
+    "output_reservation": 2583,
+    "source_view": [
+      {
+        "path": "crates/jiguang-cli/src/main.rs",
+        "version_id": 22,
+        "numbered_lines": 0
+      }
+    ]
+  },
+  "retry_after_shrink": {
+    "request_bytes": 16173,
+    "output_reservation": 2140,
+    "source_view": [
+      {
+        "path": "crates/jiguang-cli/src/inspection.rs",
+        "version_id": 16,
+        "numbered_lines": 25
+      },
+      {
+        "path": "crates/jiguang-cli/src/main.rs",
+        "version_id": 22,
+        "numbered_lines": 0
+      }
+    ]
+  },
+  "recorded_model_request_seq": 108
+}

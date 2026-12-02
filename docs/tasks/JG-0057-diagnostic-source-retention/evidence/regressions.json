@@ -1,0 +1,55 @@
+{
+  "formatting": "passed",
+  "strict_clippy": "passed",
+  "workspace_tests": 101,
+  "offline": {
+    "provider": "fake",
+    "cases": 20,
+    "actual_completions": 20,
+    "reported_completions": 20,
+    "false_completions": 0,
+    "interruption_cases": 4,
+    "recoveries": 4
+  },
+  "protocol_recovery": {
+    "binary_sha256": "b0d3b6cbf36720c09fbda4eb495ae78eeae86ae0fb6ff268ec682e43b106e289",
+    "fixture_protocol": "messages",
+    "cases": [
+      "same",
+      "changed",
+      "unknown",
+      "missing",
+      "tampered",
+      "unsigned",
+      "disconnected"
+    ]
+  },
+  "gpt_fixed_request_regression": {
+    "trial": "gpt-fixed-integrated",
+    "matched": 4,
+    "unmatched": [],
+    "feedback": [
+      {
+        "seq": 87,
+        "bytes": 41737,
+        "edit_checkpoint": false,
+        "repeated_failure": true,
+        "compacted_verifier": false
+      },
+      {
+        "seq": 96,
+        "bytes": 41133,
+        "edit_checkpoint": false,
+        "repeated_failure": true,
+        "compacted_verifier": false
+      },
+      {
+        "seq": 101,
+        "bytes": 33949,
+        "edit_checkpoint": false,
+        "repeated_failure": true,
+        "compacted_verifier": false
+      }
+    ]
+  }
+}

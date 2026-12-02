@@ -1,0 +1,95 @@
+[
+  {
+    "trial": "fixed-lean-reads",
+    "method": "ordinary_resume",
+    "task_id": "3b12a118-0c7d-4adc-b1df-168c1a2e6f6a",
+    "before": {
+      "outcome": "budget_exhausted",
+      "known_tokens": 60712,
+      "verified_criteria": []
+    },
+    "after": {
+      "outcome": "budget_exhausted",
+      "known_tokens": 119436,
+      "verified_criteria": [],
+      "delivered": false
+    },
+    "added_tokens": 58724,
+    "added_model_requests": 5,
+    "same_patch": false,
+    "independent_pass": true,
+    "patch_sha256": "8a63f35f772f2f855dd0aea59263bc8a516ab49095e157cd2a75829f281e0bc8"
+  },
+  {
+    "trial": "fixed-lean-reads",
+    "method": "verify_then_resume",
+    "task_id": "3b12a118-0c7d-4adc-b1df-168c1a2e6f6a",
+    "automatic_verification": {
+      "snapshot": {
+        "fingerprint": "063d5fd8752d34176ae05675aed6206fbee9c208f8a1145c14611b935796c9bd",
+        "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+      },
+      "verified_criteria": [
+        "behavior",
+        "compatibility",
+        "quality"
+      ]
+    },
+    "before": {
+      "outcome": "budget_exhausted",
+      "known_tokens": 119436,
+      "verified_criteria": []
+    },
+    "after": {
+      "outcome": "completed",
+      "known_tokens": 135915,
+      "verified_criteria": [
+        "behavior",
+        "compatibility",
+        "quality"
+      ],
+      "delivered": true
+    },
+    "added_tokens": 16479,
+    "added_model_requests": 1,
+    "same_patch": true,
+    "independent_pass": true,
+    "patch_sha256": "8a63f35f772f2f855dd0aea59263bc8a516ab49095e157cd2a75829f281e0bc8"
+  },
+  {
+    "trial": "fixed-lean-reads-2",
+    "method": "verify_then_resume",
+    "task_id": "cf90fb18-cedd-40fe-a07d-b371be84efd5",
+    "automatic_verification": {
+      "snapshot": {
+        "fingerprint": "a70e43790a99aa2c2bf8b2fb6bfa666e772dbde642d143d4469f5a020fa8ab80",
+        "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+      },
+      "verified_criteria": [
+        "behavior",
+        "compatibility",
+        "quality"
+      ]
+    },
+    "before": {
+      "outcome": "budget_exhausted",
+      "known_tokens": 59017,
+      "verified_criteria": []
+    },
+    "after": {
+      "outcome": "completed",
+      "known_tokens": 74970,
+      "verified_criteria": [
+        "behavior",
+        "compatibility",
+        "quality"
+      ],
+      "delivered": true
+    },
+    "added_tokens": 15953,
+    "added_model_requests": 2,
+    "same_patch": true,
+    "independent_pass": true,
+    "patch_sha256": "2a8efa901210e229d3b03a7b9e7dcde5884fed3c88b9e2ebf4ddf6f191f7437c"
+  }
+]

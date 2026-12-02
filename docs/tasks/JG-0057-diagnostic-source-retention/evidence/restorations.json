@@ -1,0 +1,71 @@
+[
+  {
+    "trial": "fixed-v2",
+    "matched": 5,
+    "unmatched": [],
+    "restorations": [
+      {
+        "seq": 103,
+        "input_bytes": 30271,
+        "omitted": 17,
+        "files": [
+          {
+            "path": "crates/jiguang-cli/src/inspection.rs",
+            "version_id": 16,
+            "numbered_lines": 25
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "trial": "fixed-v2-2",
+    "matched": 6,
+    "unmatched": [],
+    "restorations": [
+      {
+        "seq": 108,
+        "input_bytes": 13918,
+        "omitted": 22,
+        "files": [
+          {
+            "path": "crates/jiguang-cli/src/inspection.rs",
+            "version_id": 16,
+            "numbered_lines": 25
+          }
+        ]
+      },
+      {
+        "seq": 114,
+        "input_bytes": 18701,
+        "omitted": 22,
+        "files": [
+          {
+            "path": "crates/jiguang-cli/src/inspection.rs",
+            "version_id": 16,
+            "numbered_lines": 25
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "trial": "long-v2",
+    "matched": 35,
+    "unmatched": [],
+    "restorations": [
+      {
+        "seq": 299,
+        "input_bytes": 12951,
+        "omitted": 79,
+        "files": [
+          {
+            "path": "crates/jiguang-cli/src/inspection.rs",
+            "version_id": 76,
+            "numbered_lines": 25
+          }
+        ]
+      }
+    ]
+  }
+]

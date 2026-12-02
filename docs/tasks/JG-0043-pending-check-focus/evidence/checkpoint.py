@@ -48,7 +48,7 @@ def frozen_edits(repo, patch):
 
 
 def seed(out, baseline, runner, *, argument_diagnostics=False, source_sample=None, quality_patch=None,
-         failed_check_attempts=1):
+         failed_check_attempts=1, current_sources=(), skip_discovery_reads=False):
     common.prepare(out, baseline, argument_diagnostics=argument_diagnostics)
     repo, state = out / "workspace", out / "state"
     criteria = []
@@ -58,8 +58,9 @@ def seed(out, baseline, runner, *, argument_diagnostics=False, source_sample=Non
             argv=common.verify_command(out, baseline, name, argument_diagnostics=argument_diagnostics),
         ))])
     actions = [tool("verify", criterion_id="behavior")]
-    actions.extend(tool("read_file", path=path, start_line=start, end_line=end)
-                   for path, start, end in READS)
+    if not skip_discovery_reads:
+        actions.extend(tool("read_file", path=path, start_line=start, end_line=end)
+                       for path, start, end in READS)
     patch = quality_patch or HERE / "frozen-status.diff"
     actions.extend(frozen_edits(repo, patch))
     pending = "quality" if quality_patch else "compatibility"
@@ -74,6 +75,12 @@ def seed(out, baseline, runner, *, argument_diagnostics=False, source_sample=Non
         path = "crates/jiguang-cli/src/main.rs"
         actions.append(tool("read_file", path=path, start_line=start, end_line=end))
         metadata["current_source_sample"] = {"name": source_sample, "path": path, "lines": [start, end]}
+    if current_sources:
+        actions.extend(tool("read_file", path=path, start_line=start, end_line=end)
+                       for path, start, end in current_sources)
+        metadata["current_source_ranges"] = list(current_sources)
+    if skip_discovery_reads:
+        metadata["seeded_discovery_reads"] = False
     if metadata:
         manifest_path = out / "manifest.json"
         common.write_json(manifest_path, {**json.loads(manifest_path.read_text()), **metadata})
@@ -93,6 +100,17 @@ def seed(out, baseline, runner, *, argument_diagnostics=False, source_sample=Non
     return checkpoint
 
 
+def source_range(value):
+    try:
+        path, start, end = value.rsplit(":", 2)
+        start, end = int(start), int(end)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError("Use PATH:FIRST:LAST.") from error
+    if not path or not 1 <= start <= end:
+        raise argparse.ArgumentTypeError("Supply a path and a positive ordered range.")
+    return path, start, end
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, type=Path)
@@ -104,6 +122,8 @@ def main():
     parser.add_argument("--resume-input-file", type=Path, help="Read optional guidance for the live Run.")
     parser.add_argument("--thinking", choices=("enabled", "disabled"))
     parser.add_argument("--source-sample", choices=SOURCE_SAMPLES)
+    parser.add_argument("--current-source", action="append", type=source_range, default=[])
+    parser.add_argument("--skip-discovery-reads", action="store_true")
     parser.add_argument("--quality-patch", type=lambda path: Path(path).resolve(strict=True))
     parser.add_argument("--failed-check-attempts", type=int, choices=(1, 2, 3), default=1)
     args = parser.parse_args()
@@ -115,7 +135,8 @@ def main():
     out, baseline, runner = [path.resolve() for path in (args.out, args.baseline, args.runner)]
     checkpoint = seed(out, baseline, runner, argument_diagnostics=args.argument_diagnostics,
                       source_sample=args.source_sample, quality_patch=args.quality_patch,
-                      failed_check_attempts=args.failed_check_attempts)
+                      failed_check_attempts=args.failed_check_attempts, current_sources=args.current_source,
+                      skip_discovery_reads=args.skip_discovery_reads)
     task = checkpoint["task"]["id"]
     resume = [runner, "--workspace", out / "workspace", "--data-dir", out / "state",
               "resume", task, "--provider", args.provider, "--model", model, "--profile", profile,
