@@ -34,11 +34,11 @@ def tool(name, **arguments):
     return {"action": "tool", "call": {"tool": name, **arguments}}
 
 
-def frozen_edits(repo, patch):
+def frozen_edits(repo, patch, *, changed_paths=None):
     apply = ["git", "apply", "--unidiff-zero", str(patch)]
     common.succeeded(common.run(apply, repo))
     try:
-        paths = common.scope(repo, common.PIN)
+        paths = common.scope(repo, common.PIN) if changed_paths is None else changed_paths(repo)
         final_text = {path: (repo / path).read_text() for path in paths}
     finally:
         common.succeeded(common.run([*apply, "--reverse"], repo))

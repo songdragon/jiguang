@@ -1,0 +1,65 @@
+{
+  "case": "zcode",
+  "snapshot_sha256": "79e63aaa3803164c08566bba311d0cbdfe16269f3e4b5f524c21499a78caecdb",
+  "changed_since_start": true,
+  "migration_score": {
+    "pass": true,
+    "scope": true,
+    "regression": true,
+    "lint_intact": true,
+    "snapshot_unchanged": true,
+    "changed": [
+      " M crates/jiguang-core/src/model.rs",
+      " M crates/jiguang-core/src/run/request.rs",
+      " M crates/jiguang-core/tests/completion_flow.rs",
+      " M crates/jiguang-core/tests/completion_flow/model_failures.rs",
+      " M crates/jiguang-platform/src/providers/fake.rs",
+      " M crates/jiguang-platform/src/providers/messages.rs",
+      " M crates/jiguang-platform/src/providers/responses.rs"
+    ],
+    "exit_codes": {
+      "behavior": 0,
+      "quality": 0
+    }
+  },
+  "regression_score": {
+    "pass": true,
+    "added_tests": [
+      "model_failures::prepared_bytes_match_logged_reservation_and_sent_payload_after_output_tightening",
+      "providers::fake::tests::prepare_encodes_request_bytes_without_an_input_estimate",
+      "providers::messages::tests::prepare_pairs_exact_wire_bytes_with_vendor_input_estimate",
+      "providers::messages::tests::signed_prefix_replay_estimates_the_final_replayed_wire_bytes",
+      "providers::responses::tests::prepare_pairs_exact_wire_bytes_with_encoded_bytes_estimate",
+      "run::request::tests::prepare_request_enforces_byte_and_estimate_limits_on_final_wire_bytes",
+      "run::request::tests::prepare_request_reprepares_wire_bytes_to_match_tightened_reservation"
+    ],
+    "mutation_checks": [
+      {
+        "mutation": "encoded_byte_count",
+        "exit_code": 101,
+        "failed_tests": [
+          "providers::messages::tests::prepare_pairs_exact_wire_bytes_with_vendor_input_estimate",
+          "providers::messages::tests::signed_prefix_replay_estimates_the_final_replayed_wire_bytes",
+          "providers::responses::tests::prepare_pairs_exact_wire_bytes_with_encoded_bytes_estimate"
+        ]
+      }
+    ],
+    "unmodified_outcomes": {
+      "model_failures::prepared_bytes_match_logged_reservation_and_sent_payload_after_output_tightening": "ok",
+      "providers::fake::tests::prepare_encodes_request_bytes_without_an_input_estimate": "ok",
+      "providers::messages::tests::prepare_pairs_exact_wire_bytes_with_vendor_input_estimate": "ok",
+      "providers::messages::tests::signed_prefix_replay_estimates_the_final_replayed_wire_bytes": "ok",
+      "providers::responses::tests::prepare_pairs_exact_wire_bytes_with_encoded_bytes_estimate": "ok",
+      "run::request::tests::prepare_request_enforces_byte_and_estimate_limits_on_final_wire_bytes": "ok",
+      "run::request::tests::prepare_request_reprepares_wire_bytes_to_match_tightened_reservation": "ok"
+    },
+    "snapshot_unchanged": true
+  },
+  "native_completion_observed": true,
+  "model": "GLM-5.4 最高",
+  "starting_snapshot": {
+    "fingerprint": "205882bad419e795047061f775c250e14a344a5baabd8f5116d737e4e33b345a",
+    "head": "4c2b000fd5f505b23ea873feac7bc6d36ad8a68d"
+  },
+  "frozen_patch_sha256": "601efe36a8516f8f47b8802250c89ee5ab7541372b13e7adfd351a916518fccd"
+}

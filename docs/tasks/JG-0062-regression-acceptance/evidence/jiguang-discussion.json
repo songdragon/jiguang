@@ -1,0 +1,30 @@
+[
+  {
+    "provider": "openai",
+    "model": "gpt-6.2-sol",
+    "exit": 0,
+    "outcome": "completed",
+    "unchanged": true,
+    "checks": [
+      "unchanged"
+    ],
+    "reply": "**Workflow comparison.** Both Jiguang controls reported completion without a new regression. Registering the regression gate stopped false completions but didn’t produce a delivery at 65,000 tokens. At a 160,000-token cap, both official models delivered one valid Messages regression: Flash completed at 137,999 known tokens; GPT had a passing patch at 106,811 but stopped at NeedsInput. Supplying the ledger’s revision-1 baseline failure took GPT another 1,718 tokens and no patch changes. Antigravity delivered seven valid tests, three of which caught the wire-size mutation. That shows broader test delivery in these runs, not equal-budget superiority.\n\n**Harness change for both models.** Automatically attach the relevant baseline failure record to the regression gate’s result so the agent doesn’t need to ask for evidence already in the ledger.\n\n**Keep red and green separate.** Store baseline red as immutable evidence keyed to revision, baseline commit, and check ID. Record current green separately against the candidate fingerprint; historical red never satisfies current acceptance.\n\n**Equal-budget experiment.** For each model, run repeated paired trials from the same patch at 65,000 tokens, with identical checks and automated evidence handoff on versus off. Predefine success as a valid regression passing all independent checks and reaching Completed within budget. If completion rates don’t rise for both models, the proposed shared benefit isn’t supported.\n\nNo edits; `unchanged` passed.",
+    "requests": 2,
+    "tool_calls": 1,
+    "known_tokens": 3275
+  },
+  {
+    "provider": "deepseek",
+    "model": "deepseek-flash",
+    "exit": 0,
+    "outcome": "completed",
+    "unchanged": true,
+    "checks": [
+      "unchanged"
+    ],
+    "reply": "**Verified:** criterion `unchanged` passed (`git diff --exit-code HEAD`, exit 0; fingerprint unchanged) — no files edited.\n\n**Workflow comparison.** Flash spent its budget producing and validating one Messages regression. GPT spent 106,811 tokens then parked at NeedsInput; the ledger's revision-1 red evidence converted the stall into a nominal Completed with zero diff. Antigravity traded a patch for 7 valid tests, 3 catching the wire-size mutation. So Flash's gate held; GPT's gate accepted a citation instead of proof; Antigravity's gate rewarded coverage without a regression.\n\n**One harness change, both models:** define Completed as fresh patch digest + a per-criterion red→green flip re-executed on the current tree. Make NeedsInput return the exact failing assertion and next action, not free text.\n\n**Separate evidence:** treat historical red as an immutable, revision-pinned, read-only citation artifact; current acceptance requires a run hash matching the working-tree fingerprint. The gate consumes only the latter.\n\n**Falsifiable equal-budget experiment:** same start, 160k cap, 10 runs/model, two arms; treatment adds the current-tree rerun/digest rule. Predict ≥20-point gain in valid-patch completion and zero no-diff Completes; falsified by no significant difference or >15% token overhead.\n\n**Limits:** small n, nondeterministic models, approximate token accounting, one mutation and one regression class tested.",
+    "requests": 2,
+    "tool_calls": 1,
+    "known_tokens": 4860
+  }
+]

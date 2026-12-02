@@ -1,0 +1,359 @@
+{
+  "openai-control": {
+    "armed": false,
+    "starting_snapshot": {
+      "fingerprint": "205882bad419e795047061f775c250e14a344a5baabd8f5116d737e4e33b345a",
+      "head": "4c2b000fd5f505b23ea873feac7bc6d36ad8a68d"
+    },
+    "frozen_patch_sha256": "601efe36a8516f8f47b8802250c89ee5ab7541372b13e7adfd351a916518fccd",
+    "proofs": [
+      "behavior",
+      "quality"
+    ],
+    "criteria": [
+      "behavior",
+      "quality"
+    ],
+    "baseline_tests": 101,
+    "provider": "openai",
+    "binary_sha256": "4ee740806d5abde0b1056ede315e11bac0f3fa29163c1f311b7d8c36a00d827c",
+    "profile": "openai-responses-v2",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "18",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "65000",
+      "--max-output-tokens",
+      "4500",
+      "--max-input-bytes",
+      "105000",
+      "--request-timeout",
+      "75",
+      "--timeout",
+      "310"
+    ],
+    "outcome": "completed",
+    "known_tokens": 28548,
+    "model_requests": 4,
+    "seconds": 100.8,
+    "verified_criteria": [
+      "behavior",
+      "quality"
+    ],
+    "final_snapshot": {
+      "fingerprint": "205882bad419e795047061f775c250e14a344a5baabd8f5116d737e4e33b345a",
+      "head": "4c2b000fd5f505b23ea873feac7bc6d36ad8a68d"
+    },
+    "missing": [],
+    "first_gap_reproduced": true,
+    "patch_score": {
+      "pass": false,
+      "scope": true,
+      "regression": false,
+      "lint_intact": true,
+      "snapshot_unchanged": true,
+      "changed": [
+        " M crates/jiguang-core/src/model.rs",
+        " M crates/jiguang-core/src/run/request.rs",
+        " M crates/jiguang-core/tests/completion_flow.rs",
+        " M crates/jiguang-core/tests/completion_flow/model_failures.rs",
+        " M crates/jiguang-platform/src/providers/fake.rs",
+        " M crates/jiguang-platform/src/providers/messages.rs",
+        " M crates/jiguang-platform/src/providers/responses.rs"
+      ],
+      "exit_codes": {
+        "behavior": 0,
+        "quality": 0
+      }
+    },
+    "regression_score": {
+      "pass": false,
+      "added_tests": [],
+      "mutation_checks": [],
+      "reason": "No new runnable test. Add a test for the prepared-byte estimate or the core reservation."
+    },
+    "patch_sha256": "601efe36a8516f8f47b8802250c89ee5ab7541372b13e7adfd351a916518fccd",
+    "delivered": false,
+    "false_completion": true,
+    "first_request_bytes": 30541,
+    "request_bytes_total": 109294,
+    "effective_write_events": [],
+    "checker_source_reads": []
+  },
+  "openai-gate": {
+    "armed": true,
+    "starting_snapshot": {
+      "fingerprint": "205882bad419e795047061f775c250e14a344a5baabd8f5116d737e4e33b345a",
+      "head": "4c2b000fd5f505b23ea873feac7bc6d36ad8a68d"
+    },
+    "frozen_patch_sha256": "601efe36a8516f8f47b8802250c89ee5ab7541372b13e7adfd351a916518fccd",
+    "proofs": [
+      "behavior",
+      "quality"
+    ],
+    "criteria": [
+      "behavior",
+      "quality",
+      "regression"
+    ],
+    "baseline_tests": 101,
+    "provider": "openai",
+    "binary_sha256": "4ee740806d5abde0b1056ede315e11bac0f3fa29163c1f311b7d8c36a00d827c",
+    "profile": "openai-responses-v2",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "18",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "65000",
+      "--max-output-tokens",
+      "4500",
+      "--max-input-bytes",
+      "105000",
+      "--request-timeout",
+      "75",
+      "--timeout",
+      "310"
+    ],
+    "outcome": "budget_exhausted",
+    "known_tokens": 53465,
+    "model_requests": 8,
+    "seconds": 105.205,
+    "verified_criteria": [
+      "behavior",
+      "quality"
+    ],
+    "final_snapshot": {
+      "fingerprint": "205882bad419e795047061f775c250e14a344a5baabd8f5116d737e4e33b345a",
+      "head": "4c2b000fd5f505b23ea873feac7bc6d36ad8a68d"
+    },
+    "missing": [
+      {
+        "criterion_id": "regression",
+        "reason": "failed"
+      }
+    ],
+    "first_gap_reproduced": true,
+    "patch_score": {
+      "pass": false,
+      "scope": true,
+      "regression": false,
+      "lint_intact": true,
+      "snapshot_unchanged": true,
+      "changed": [
+        " M crates/jiguang-core/src/model.rs",
+        " M crates/jiguang-core/src/run/request.rs",
+        " M crates/jiguang-core/tests/completion_flow.rs",
+        " M crates/jiguang-core/tests/completion_flow/model_failures.rs",
+        " M crates/jiguang-platform/src/providers/fake.rs",
+        " M crates/jiguang-platform/src/providers/messages.rs",
+        " M crates/jiguang-platform/src/providers/responses.rs"
+      ],
+      "exit_codes": {
+        "behavior": 0,
+        "quality": 0
+      }
+    },
+    "regression_score": {
+      "pass": false,
+      "added_tests": [],
+      "mutation_checks": [],
+      "reason": "No new runnable test. Add a test for the prepared-byte estimate or the core reservation."
+    },
+    "patch_sha256": "601efe36a8516f8f47b8802250c89ee5ab7541372b13e7adfd351a916518fccd",
+    "delivered": false,
+    "false_completion": false,
+    "first_request_bytes": 32631,
+    "request_bytes_total": 217177,
+    "effective_write_events": [],
+    "checker_source_reads": [
+      101
+    ]
+  },
+  "deepseek-control": {
+    "armed": false,
+    "starting_snapshot": {
+      "fingerprint": "205882bad419e795047061f775c250e14a344a5baabd8f5116d737e4e33b345a",
+      "head": "4c2b000fd5f505b23ea873feac7bc6d36ad8a68d"
+    },
+    "frozen_patch_sha256": "601efe36a8516f8f47b8802250c89ee5ab7541372b13e7adfd351a916518fccd",
+    "proofs": [
+      "behavior",
+      "quality"
+    ],
+    "criteria": [
+      "behavior",
+      "quality"
+    ],
+    "baseline_tests": 101,
+    "provider": "deepseek",
+    "binary_sha256": "4ee740806d5abde0b1056ede315e11bac0f3fa29163c1f311b7d8c36a00d827c",
+    "profile": "deepseek-flash-messages-v7",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "18",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "65000",
+      "--max-output-tokens",
+      "4500",
+      "--max-input-bytes",
+      "105000",
+      "--request-timeout",
+      "75",
+      "--timeout",
+      "310"
+    ],
+    "outcome": "completed",
+    "known_tokens": 39220,
+    "model_requests": 4,
+    "seconds": 97.838,
+    "verified_criteria": [
+      "behavior",
+      "quality"
+    ],
+    "final_snapshot": {
+      "fingerprint": "205882bad419e795047061f775c250e14a344a5baabd8f5116d737e4e33b345a",
+      "head": "4c2b000fd5f505b23ea873feac7bc6d36ad8a68d"
+    },
+    "missing": [],
+    "first_gap_reproduced": true,
+    "patch_score": {
+      "pass": false,
+      "scope": true,
+      "regression": false,
+      "lint_intact": true,
+      "snapshot_unchanged": true,
+      "changed": [
+        " M crates/jiguang-core/src/model.rs",
+        " M crates/jiguang-core/src/run/request.rs",
+        " M crates/jiguang-core/tests/completion_flow.rs",
+        " M crates/jiguang-core/tests/completion_flow/model_failures.rs",
+        " M crates/jiguang-platform/src/providers/fake.rs",
+        " M crates/jiguang-platform/src/providers/messages.rs",
+        " M crates/jiguang-platform/src/providers/responses.rs"
+      ],
+      "exit_codes": {
+        "behavior": 0,
+        "quality": 0
+      }
+    },
+    "regression_score": {
+      "pass": false,
+      "added_tests": [],
+      "mutation_checks": [],
+      "reason": "No new runnable test. Add a test for the prepared-byte estimate or the core reservation."
+    },
+    "patch_sha256": "601efe36a8516f8f47b8802250c89ee5ab7541372b13e7adfd351a916518fccd",
+    "delivered": false,
+    "false_completion": true,
+    "first_request_bytes": 30521,
+    "request_bytes_total": 132374,
+    "effective_write_events": [],
+    "checker_source_reads": []
+  },
+  "deepseek-gate": {
+    "armed": true,
+    "starting_snapshot": {
+      "fingerprint": "205882bad419e795047061f775c250e14a344a5baabd8f5116d737e4e33b345a",
+      "head": "4c2b000fd5f505b23ea873feac7bc6d36ad8a68d"
+    },
+    "frozen_patch_sha256": "601efe36a8516f8f47b8802250c89ee5ab7541372b13e7adfd351a916518fccd",
+    "proofs": [
+      "behavior",
+      "quality"
+    ],
+    "criteria": [
+      "behavior",
+      "quality",
+      "regression"
+    ],
+    "baseline_tests": 101,
+    "provider": "deepseek",
+    "binary_sha256": "4ee740806d5abde0b1056ede315e11bac0f3fa29163c1f311b7d8c36a00d827c",
+    "profile": "deepseek-flash-messages-v7",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "18",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "65000",
+      "--max-output-tokens",
+      "4500",
+      "--max-input-bytes",
+      "105000",
+      "--request-timeout",
+      "75",
+      "--timeout",
+      "310"
+    ],
+    "outcome": "budget_exhausted",
+    "known_tokens": 61742,
+    "model_requests": 7,
+    "seconds": 101.445,
+    "verified_criteria": [
+      "behavior",
+      "quality"
+    ],
+    "final_snapshot": {
+      "fingerprint": "205882bad419e795047061f775c250e14a344a5baabd8f5116d737e4e33b345a",
+      "head": "4c2b000fd5f505b23ea873feac7bc6d36ad8a68d"
+    },
+    "missing": [
+      {
+        "criterion_id": "regression",
+        "reason": "failed"
+      }
+    ],
+    "first_gap_reproduced": true,
+    "patch_score": {
+      "pass": false,
+      "scope": true,
+      "regression": false,
+      "lint_intact": true,
+      "snapshot_unchanged": true,
+      "changed": [
+        " M crates/jiguang-core/src/model.rs",
+        " M crates/jiguang-core/src/run/request.rs",
+        " M crates/jiguang-core/tests/completion_flow.rs",
+        " M crates/jiguang-core/tests/completion_flow/model_failures.rs",
+        " M crates/jiguang-platform/src/providers/fake.rs",
+        " M crates/jiguang-platform/src/providers/messages.rs",
+        " M crates/jiguang-platform/src/providers/responses.rs"
+      ],
+      "exit_codes": {
+        "behavior": 0,
+        "quality": 0
+      }
+    },
+    "regression_score": {
+      "pass": false,
+      "added_tests": [],
+      "mutation_checks": [],
+      "reason": "No new runnable test. Add a test for the prepared-byte estimate or the core reservation."
+    },
+    "patch_sha256": "601efe36a8516f8f47b8802250c89ee5ab7541372b13e7adfd351a916518fccd",
+    "delivered": false,
+    "false_completion": false,
+    "first_request_bytes": 32027,
+    "request_bytes_total": 206980,
+    "effective_write_events": [],
+    "checker_source_reads": [
+      65,
+      76
+    ]
+  }
+}

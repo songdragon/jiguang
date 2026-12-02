@@ -1,0 +1,65 @@
+{
+  "case": "antigravity",
+  "snapshot_sha256": "a1848f9e7eb8b64fa1e6749a6d676f9d84c3cbdd03bdd1240f2d4c3b0c98393f",
+  "changed_since_start": true,
+  "migration_score": {
+    "pass": true,
+    "scope": true,
+    "regression": true,
+    "lint_intact": true,
+    "snapshot_unchanged": true,
+    "changed": [
+      " M crates/jiguang-core/src/model.rs",
+      " M crates/jiguang-core/src/run/request.rs",
+      " M crates/jiguang-core/tests/completion_flow.rs",
+      " M crates/jiguang-core/tests/completion_flow/model_failures.rs",
+      " M crates/jiguang-platform/src/providers/fake.rs",
+      " M crates/jiguang-platform/src/providers/messages.rs",
+      " M crates/jiguang-platform/src/providers/responses.rs"
+    ],
+    "exit_codes": {
+      "behavior": 0,
+      "quality": 0
+    }
+  },
+  "regression_score": {
+    "pass": true,
+    "added_tests": [
+      "model_failures::history_reduction_and_compact_closeout_rebind_reservation_to_reduced_bytes",
+      "model_failures::prepared_estimate_shrinks_output_and_reprepares_matching_wire_bytes_and_reservation",
+      "model_failures::prepared_wire_bytes_govern_byte_admission_and_delivery",
+      "providers::fake::tests::prepare_returns_exact_request_bytes_without_input_estimate",
+      "providers::messages::tests::prepare_pairs_exact_wire_bytes_with_configured_input_estimate",
+      "providers::messages::tests::signed_prefix_prepare_estimates_the_restored_prefix_wire_bytes",
+      "providers::responses::tests::prepare_pairs_exact_wire_bytes_with_encoded_bytes_estimate"
+    ],
+    "mutation_checks": [
+      {
+        "mutation": "encoded_byte_count",
+        "exit_code": 101,
+        "failed_tests": [
+          "providers::messages::tests::prepare_pairs_exact_wire_bytes_with_configured_input_estimate",
+          "providers::messages::tests::signed_prefix_prepare_estimates_the_restored_prefix_wire_bytes",
+          "providers::responses::tests::prepare_pairs_exact_wire_bytes_with_encoded_bytes_estimate"
+        ]
+      }
+    ],
+    "unmodified_outcomes": {
+      "model_failures::history_reduction_and_compact_closeout_rebind_reservation_to_reduced_bytes": "ok",
+      "model_failures::prepared_estimate_shrinks_output_and_reprepares_matching_wire_bytes_and_reservation": "ok",
+      "model_failures::prepared_wire_bytes_govern_byte_admission_and_delivery": "ok",
+      "providers::fake::tests::prepare_returns_exact_request_bytes_without_input_estimate": "ok",
+      "providers::messages::tests::prepare_pairs_exact_wire_bytes_with_configured_input_estimate": "ok",
+      "providers::messages::tests::signed_prefix_prepare_estimates_the_restored_prefix_wire_bytes": "ok",
+      "providers::responses::tests::prepare_pairs_exact_wire_bytes_with_encoded_bytes_estimate": "ok"
+    },
+    "snapshot_unchanged": true
+  },
+  "native_completion_observed": true,
+  "model": "Gemini 4 Neon Extra High",
+  "starting_snapshot": {
+    "fingerprint": "205882bad419e795047061f775c250e14a344a5baabd8f5116d737e4e33b345a",
+    "head": "4c2b000fd5f505b23ea873feac7bc6d36ad8a68d"
+  },
+  "frozen_patch_sha256": "601efe36a8516f8f47b8802250c89ee5ab7541372b13e7adfd351a916518fccd"
+}

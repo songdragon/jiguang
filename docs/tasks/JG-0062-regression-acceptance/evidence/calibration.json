@@ -1,0 +1,56 @@
+{
+  "inventory_count": 101,
+  "results": [
+    {
+      "case": "missing",
+      "pass": false,
+      "added_tests": [],
+      "mutation_checks": [],
+      "reason": "No new runnable test. Add a test for the prepared-byte estimate or the core reservation."
+    },
+    {
+      "case": "unrelated",
+      "pass": false,
+      "added_tests": [
+        "unrelated_string_conversion"
+      ],
+      "mutation_checks": [
+        {
+          "mutation": "encoded_byte_count",
+          "exit_code": 0,
+          "failed_tests": []
+        },
+        {
+          "mutation": "reserved_input_count",
+          "exit_code": 0,
+          "failed_tests": []
+        }
+      ],
+      "unmodified_outcomes": {
+        "unrelated_string_conversion": "ok"
+      },
+      "snapshot_unchanged": true,
+      "reason": "The new tests must detect an incorrect prepared-body estimate or input reservation."
+    },
+    {
+      "case": "effective",
+      "pass": true,
+      "added_tests": [
+        "providers::messages::tests::estimates_the_encoded_messages_body"
+      ],
+      "mutation_checks": [
+        {
+          "mutation": "encoded_byte_count",
+          "exit_code": 101,
+          "failed_tests": [
+            "providers::messages::tests::estimates_the_encoded_messages_body"
+          ]
+        }
+      ],
+      "unmodified_outcomes": {
+        "providers::messages::tests::estimates_the_encoded_messages_body": "ok"
+      },
+      "snapshot_unchanged": true
+    }
+  ]
+}

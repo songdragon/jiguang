@@ -111,15 +111,19 @@ def paths_and_patch(repo):
     return paths, capture_patch(repo, paths, local_env())
 
 
-def judge(case):
-    repo = case / "workspace"
-    paths, patch = paths_and_patch(repo)
-    scope = bool(paths) and git(repo, "rev-parse", "HEAD").strip() == PIN and all(
+def allowed_changes(repo, paths):
+    return bool(paths) and git(repo, "rev-parse", "HEAD").strip() == PIN and all(
         (entry[3:] in ALLOWED or entry[3:].startswith(TEST_ROOTS))
         and entry[3:].endswith(".rs") and (repo / entry[3:]).is_file()
         and not (repo / entry[3:]).is_symlink()
         for entry in paths
     )
+
+
+def judge(case):
+    repo = case / "workspace"
+    paths, patch = paths_and_patch(repo)
+    scope = allowed_changes(repo, paths)
     regression = re.search(r"^\+[ \t]*#\[(?:\w+::)?test\]", patch, re.M) is not None
     exemptions = re.findall(r"^([+-])[ \t]*(#!?\[(?:allow|expect)\([^\n]+)$", patch, re.M)
     added = Counter(text for sign, text in exemptions if sign == "+")

@@ -1,0 +1,1127 @@
+diff --git a/crates/jiguang-core/src/model.rs b/crates/jiguang-core/src/model.rs
+index 661edb1..336a6ba 100644
+--- a/crates/jiguang-core/src/model.rs
++++ b/crates/jiguang-core/src/model.rs
+@@ -191,13 +191,13 @@ pub struct ModelReply {
+     pub assistant_replay: Option<ReplayRef>,
+ }
+ 
+-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
++#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+ pub struct InputTokenEstimate {
+     pub tokens: u64,
+     pub method: InputEstimateMethod,
+ }
+ 
+-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
++#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+ #[serde(rename_all = "snake_case")]
+ pub enum InputEstimateMethod {
+     EncodedBytes,
+@@ -205,6 +205,13 @@ pub enum InputEstimateMethod {
+     DeepSeekFlashMessages,
+ }
+ 
++/// Exact request body handed to the provider together with the estimate for those bytes.
++#[derive(Debug, Clone, PartialEq, Eq)]
++pub struct PreparedModelRequest {
++    pub bytes: Vec<u8>,
++    pub input_estimate: Option<InputTokenEstimate>,
++}
++
+ #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+ pub struct TokenReservation {
+     pub input: InputTokenEstimate,
+@@ -233,12 +240,7 @@ pub trait ModelAdapter {
+         false
+     }
+ 
+-    fn prepare(&self, request: &ModelRequest<'_>) -> Result<Vec<u8>, ModelError>;
+-
+-    /// Estimate input tokens from the exact prepared request. Offline scripts need no reservation.
+-    fn estimate_input_tokens(&self, _prepared: &[u8]) -> Option<InputTokenEstimate> {
+-        None
+-    }
++    fn prepare(&self, request: &ModelRequest<'_>) -> Result<PreparedModelRequest, ModelError>;
+ 
+     async fn next_turn(
+         &mut self,
+diff --git a/crates/jiguang-core/src/run/request.rs b/crates/jiguang-core/src/run/request.rs
+index 78daf2d..5840053 100644
+--- a/crates/jiguang-core/src/run/request.rs
++++ b/crates/jiguang-core/src/run/request.rs
+@@ -219,7 +219,7 @@ pub(super) fn prepare_request(
+                 .items
+                 .iter()
+                 .any(|item| matches!(item, PromptItem::AssistantReplay(_)));
+-        let bytes = model.prepare(&input).map_err(|error| {
++        let prepared = model.prepare(&input).map_err(|error| {
+             let outcome = if error.kind == ModelErrorKind::ReplayUnavailable {
+                 RunOutcome::Blocked
+             } else {
+@@ -227,12 +227,12 @@ pub(super) fn prepare_request(
+             };
+             (outcome, error.message)
+         })?;
+-        let limit = if bytes.len() > input_bytes {
++        let limit = if prepared.bytes.len() > input_bytes {
+             RequestLimit::Bytes { preserves_prefix }
+         } else {
+-            let Some(input) = model.estimate_input_tokens(&bytes) else {
++            let Some(input) = prepared.input_estimate else {
+                 return Ok(PreparedRequest {
+-                    bytes,
++                    bytes: prepared.bytes,
+                     completion_only,
+                     token_reservation: None,
+                 });
+@@ -255,7 +255,7 @@ pub(super) fn prepare_request(
+                     continue;
+                 }
+                 return Ok(PreparedRequest {
+-                    bytes,
++                    bytes: prepared.bytes,
+                     completion_only,
+                     token_reservation: Some(TokenReservation {
+                         input,
+@@ -290,10 +290,16 @@ fn prefer_compact_closeout(
+ 
+ #[cfg(test)]
+ mod tests {
++    use std::{cell::RefCell, collections::HashMap};
++
+     use super::*;
+     use crate::{
++        context::ModelRequest,
+         event::{Envelope, Event},
+-        model::ModelBinding,
++        model::{
++            InputEstimateMethod, InputTokenEstimate, ModelBinding, ModelError, ModelReply,
++            PreparedModelRequest,
++        },
+         ports::{FileChange, ToolIntent, ToolResult, VerificationEvidence},
+         run::Budget,
+         task::Task,
+@@ -569,4 +575,338 @@ mod tests {
+                 .is_none()
+         );
+     }
++
++    struct SizedAdapter {
++        extra_history_bytes: usize,
++        method: Option<InputEstimateMethod>,
++        prepared: RefCell<Vec<PreparedModelRequest>>,
++    }
++
++    impl ModelAdapter for SizedAdapter {
++        fn prepare(&self, request: &ModelRequest<'_>) -> Result<PreparedModelRequest, ModelError> {
++            let mut bytes = serde_json::to_vec(request).unwrap();
++            if self.extra_history_bytes > 0
++                && request
++                    .items
++                    .iter()
++                    .any(|item| matches!(item, PromptItem::Observation(_)))
++            {
++                bytes.resize(bytes.len() + self.extra_history_bytes, b' ');
++            }
++            let input_estimate = self.method.map(|method| {
++                let len = bytes.len() as u64;
++                let tokens = match method {
++                    InputEstimateMethod::EncodedBytes => len + 128,
++                    InputEstimateMethod::DeepSeekV4ProMessages
++                    | InputEstimateMethod::DeepSeekFlashMessages => len.div_ceil(2) + 128,
++                };
++                InputTokenEstimate { tokens, method }
++            });
++            let prepared = PreparedModelRequest {
++                bytes,
++                input_estimate,
++            };
++            self.prepared.borrow_mut().push(prepared.clone());
++            Ok(prepared)
++        }
++
++        async fn next_turn(
++            &mut self,
++            _: Vec<u8>,
++            _: &mut impl FnMut(&str),
++        ) -> Result<ModelReply, ModelError> {
++            unreachable!("prepare_request tests do not invoke next_turn")
++        }
++    }
++
++    fn request_fixture<'a>(
++        task: &'a Task,
++        snapshot: &'a Snapshot,
++        missing: &'a [String],
++        history: &'a [ToolExchange],
++        replays: &'a HashMap<String, crate::model::ReplayRef>,
++    ) -> Context<'a> {
++        Context {
++            task,
++            project_instructions: None,
++            baseline: snapshot,
++            workspace: snapshot,
++            changed_paths: &[],
++            missing_criteria: missing,
++            observed_checks: &[],
++            remaining_tool_calls: 1,
++            remaining_tokens: 100_000,
++            discovery_streak: 0,
++            granted_commands: &[],
++            user_input: "",
++            trailing_user_input: "",
++            profile: ProfileId::OpenAiResponsesV1,
++            tools: &[],
++            feedback: "",
++            omitted_tool_exchanges: 0,
++            history,
++            assistant_replays: replays,
++            recovery_start: None,
++        }
++    }
++
++    #[test]
++    fn prepare_request_reprepares_wire_bytes_to_match_tightened_reservation() {
++        let check = AcceptanceCriterion {
++            id: "quality".into(),
++            requirement: "Pass quality checks".into(),
++            argv: vec!["fixture".into()],
++        };
++        let task = Task {
++            id: "task".into(),
++            revision: 1,
++            goal: "Tighten output tokens safely".into(),
++            constraints: vec![],
++            acceptance_criteria: vec![check],
++            allowed_commands: vec![],
++        };
++        let snapshot = Snapshot {
++            fingerprint: "current".into(),
++            head: None,
++        };
++        let missing = vec!["quality".to_string()];
++        let replays = HashMap::new();
++        let mut context = request_fixture(&task, &snapshot, &missing, &[], &replays);
++        let binding = ModelBinding::Fake {
++            script: "fixture".into(),
++        };
++        let scope = ReplayScope {
++            binding: &binding,
++            version: 1,
++            profile: ProfileId::OpenAiResponsesV1,
++            client: "fixture",
++        };
++        let adapter = SizedAdapter {
++            extra_history_bytes: 0,
++            method: Some(InputEstimateMethod::DeepSeekFlashMessages),
++            prepared: RefCell::new(Vec::new()),
++        };
++
++        let initial = adapter
++            .prepare(&context.request(scope, 1000, false))
++            .unwrap();
++        adapter.prepared.borrow_mut().clear();
++        let initial_est = initial.input_estimate.unwrap();
++        let remaining_tokens = initial_est.tokens + 64;
++
++        let admitted = prepare_request(
++            &mut context,
++            scope,
++            &adapter,
++            initial.bytes.len(),
++            remaining_tokens,
++            1000,
++        )
++        .unwrap();
++
++        let calls = adapter.prepared.borrow();
++        assert_eq!(calls.len(), 2);
++        let final_prepared = calls.last().unwrap();
++        assert_eq!(admitted.bytes, final_prepared.bytes);
++        assert_ne!(admitted.bytes, initial.bytes);
++        let body: serde_json::Value = serde_json::from_slice(&admitted.bytes).unwrap();
++        assert_eq!(body["max_output_tokens"], 64);
++        let reservation = admitted.token_reservation.unwrap();
++        assert_eq!(reservation.output_tokens, 64);
++        assert_eq!(reservation.input, final_prepared.input_estimate.unwrap());
++        assert_eq!(
++            reservation.input.method,
++            InputEstimateMethod::DeepSeekFlashMessages
++        );
++        assert_eq!(
++            reservation.input.tokens,
++            (admitted.bytes.len() as u64).div_ceil(2) + 128
++        );
++        assert_ne!(reservation.input, initial_est);
++        assert_ne!(admitted.bytes.len() as u64, reservation.input.tokens);
++        assert!(reservation.total() <= remaining_tokens);
++    }
++
++    #[test]
++    fn prepare_request_enforces_byte_and_estimate_limits_on_final_wire_bytes() {
++        let check = AcceptanceCriterion {
++            id: "quality".into(),
++            requirement: "Pass quality checks".into(),
++            argv: vec!["fixture".into()],
++        };
++        let task = Task {
++            id: "task".into(),
++            revision: 1,
++            goal: "Enforce byte and token admission".into(),
++            constraints: vec![],
++            acceptance_criteria: vec![check.clone()],
++            allowed_commands: vec![],
++        };
++        let snapshot = Snapshot {
++            fingerprint: "current".into(),
++            head: None,
++        };
++        let missing = vec!["quality".to_string()];
++        let replays = HashMap::new();
++        let binding = ModelBinding::Fake {
++            script: "fixture".into(),
++        };
++        let scope = ReplayScope {
++            binding: &binding,
++            version: 1,
++            profile: ProfileId::OpenAiResponsesV1,
++            client: "fixture",
++        };
++
++        // Byte limit compares prepared.bytes.len(), even when input_estimate.tokens is smaller.
++        let mut context = request_fixture(&task, &snapshot, &missing, &[], &replays);
++        let flash = SizedAdapter {
++            extra_history_bytes: 0,
++            method: Some(InputEstimateMethod::DeepSeekFlashMessages),
++            prepared: RefCell::new(Vec::new()),
++        };
++        let flash_initial = flash.prepare(&context.request(scope, 64, false)).unwrap();
++        assert!(flash_initial.input_estimate.unwrap().tokens < flash_initial.bytes.len() as u64);
++        let (outcome, message) = prepare_request(
++            &mut context,
++            scope,
++            &flash,
++            flash_initial.bytes.len() - 1,
++            100_000,
++            64,
++        )
++        .err()
++        .unwrap();
++        assert_eq!(outcome, RunOutcome::Blocked);
++        assert!(message.contains("exceeds the input budget"));
++
++        // Exact byte boundary admits even when input_estimate.tokens > input_bytes, while token
++        // admission rejects using input_estimate.tokens rather than raw byte length.
++        let encoded = SizedAdapter {
++            extra_history_bytes: 0,
++            method: Some(InputEstimateMethod::EncodedBytes),
++            prepared: RefCell::new(Vec::new()),
++        };
++        let encoded_initial = encoded.prepare(&context.request(scope, 64, false)).unwrap();
++        let encoded_est = encoded_initial.input_estimate.unwrap();
++        assert!(encoded_est.tokens > encoded_initial.bytes.len() as u64);
++        let admitted = prepare_request(
++            &mut context,
++            scope,
++            &encoded,
++            encoded_initial.bytes.len(),
++            encoded_est.tokens + 64,
++            64,
++        )
++        .unwrap();
++        assert_eq!(admitted.bytes, encoded_initial.bytes);
++        assert_eq!(admitted.token_reservation.unwrap().input, encoded_est);
++        assert_eq!(admitted.token_reservation.unwrap().output_tokens, 64);
++
++        let (outcome, message) = prepare_request(
++            &mut context,
++            scope,
++            &encoded,
++            encoded_initial.bytes.len(),
++            encoded_est.tokens + 15,
++            64,
++        )
++        .err()
++        .unwrap();
++        assert_eq!(outcome, RunOutcome::BudgetExhausted);
++        assert!(message.contains(&format!("estimated at {}", encoded_est.tokens)));
++
++        // Token-driven reduction re-prepares and updates both bytes and reservation to the reduced payload.
++        let history = [verification(&check, &snapshot, 1)];
++        let mut context = request_fixture(&task, &snapshot, &missing, &history, &replays);
++        let shrinking = SizedAdapter {
++            extra_history_bytes: 2_000,
++            method: Some(InputEstimateMethod::EncodedBytes),
++            prepared: RefCell::new(Vec::new()),
++        };
++        let full = shrinking
++            .prepare(&context.request(scope, 64, false))
++            .unwrap();
++        shrinking.prepared.borrow_mut().clear();
++        let reduced = prepare_request(
++            &mut context,
++            scope,
++            &shrinking,
++            full.bytes.len() + 100,
++            full.input_estimate.unwrap().tokens - 500,
++            64,
++        )
++        .unwrap();
++        assert_eq!(context.omitted_tool_exchanges, 1);
++        let calls = shrinking.prepared.borrow();
++        assert_eq!(calls.len(), 2);
++        assert_eq!(reduced.bytes, calls[1].bytes);
++        let reservation = reduced.token_reservation.unwrap();
++        assert_eq!(reservation.input, calls[1].input_estimate.unwrap());
++        assert_eq!(reservation.input.tokens, reduced.bytes.len() as u64 + 128);
++        assert!(reservation.input.tokens < full.input_estimate.unwrap().tokens);
++        assert_eq!(reservation.output_tokens, 64);
++
++        // Compact closeout switches to completion_only and pairs reservation with the compact bytes.
++        let mut verified_context = request_fixture(&task, &snapshot, &[], &history, &replays);
++        let closeout = SizedAdapter {
++            extra_history_bytes: 2_000,
++            method: Some(InputEstimateMethod::EncodedBytes),
++            prepared: RefCell::new(Vec::new()),
++        };
++        let full_verified = closeout
++            .prepare(&verified_context.request(scope, 500, false))
++            .unwrap();
++        closeout.prepared.borrow_mut().clear();
++        let compact = prepare_request(
++            &mut verified_context,
++            scope,
++            &closeout,
++            full_verified.bytes.len() + 100,
++            full_verified.input_estimate.unwrap().tokens + 100,
++            500,
++        )
++        .unwrap();
++        assert!(compact.completion_only);
++        let calls = closeout.prepared.borrow();
++        assert_eq!(calls.len(), 2);
++        assert_eq!(compact.bytes, calls[1].bytes);
++        let reservation = compact.token_reservation.unwrap();
++        assert_eq!(reservation.input, calls[1].input_estimate.unwrap());
++        assert_eq!(reservation.input.tokens, compact.bytes.len() as u64 + 128);
++        assert_eq!(reservation.output_tokens, 500);
++
++        // Missing input_estimate still enforces byte admission and leaves token_reservation as None.
++        let mut plain_context = request_fixture(&task, &snapshot, &missing, &[], &replays);
++        let plain = SizedAdapter {
++            extra_history_bytes: 0,
++            method: None,
++            prepared: RefCell::new(Vec::new()),
++        };
++        let plain_initial = plain
++            .prepare(&plain_context.request(scope, 16, false))
++            .unwrap();
++        let (outcome, _) = prepare_request(
++            &mut plain_context,
++            scope,
++            &plain,
++            plain_initial.bytes.len() - 1,
++            16,
++            16,
++        )
++        .err()
++        .unwrap();
++        assert_eq!(outcome, RunOutcome::Blocked);
++        let admitted = prepare_request(
++            &mut plain_context,
++            scope,
++            &plain,
++            plain_initial.bytes.len(),
++            16,
++            16,
++        )
++        .unwrap();
++        assert_eq!(admitted.bytes, plain_initial.bytes);
++        assert!(admitted.token_reservation.is_none());
++    }
+ }
+diff --git a/crates/jiguang-core/tests/completion_flow.rs b/crates/jiguang-core/tests/completion_flow.rs
+index ef812eb..e5db1ff 100644
+--- a/crates/jiguang-core/tests/completion_flow.rs
++++ b/crates/jiguang-core/tests/completion_flow.rs
+@@ -6,7 +6,7 @@ use jiguang_core::{
+     event::{Envelope, Event, EventStore, Ledger},
+     model::{
+         ModelAdapter, ModelBinding, ModelError, ModelErrorKind, ModelReply, ModelTurn,
+-        ProviderCall, ToolRequest,
++        PreparedModelRequest, ProviderCall, ToolRequest,
+     },
+     ports::{
+         Artifact, Effect, Snapshot, ToolCall, ToolExecutor, ToolIntent, ToolResult, ToolStatus,
+@@ -56,8 +56,11 @@ struct RecordingModel {
+ }
+ 
+ impl ModelAdapter for RecordingModel {
+-    fn prepare(&self, request: &ModelRequest<'_>) -> Result<Vec<u8>, ModelError> {
+-        Ok(serde_json::to_vec(request).unwrap())
++    fn prepare(&self, request: &ModelRequest<'_>) -> Result<PreparedModelRequest, ModelError> {
++        Ok(PreparedModelRequest {
++            bytes: serde_json::to_vec(request).unwrap(),
++            input_estimate: None,
++        })
+     }
+ 
+     async fn next_turn(
+diff --git a/crates/jiguang-core/tests/completion_flow/model_failures.rs b/crates/jiguang-core/tests/completion_flow/model_failures.rs
+index 9275384..a26d394 100644
+--- a/crates/jiguang-core/tests/completion_flow/model_failures.rs
++++ b/crates/jiguang-core/tests/completion_flow/model_failures.rs
+@@ -1,4 +1,4 @@
+-use std::{collections::VecDeque, future, time::Duration};
++use std::{cell::RefCell, collections::VecDeque, future, time::Duration};
+ 
+ use jiguang_core::{
+     context::{ModelRequest, PromptItem},
+@@ -6,7 +6,7 @@ use jiguang_core::{
+     model::{
+         InputEstimateMethod, InputTokenEstimate, ModelAdapter, ModelBinding, ModelError,
+         ModelErrorKind::{self, *},
+-        ModelReply, ModelTurn, ReplayRef, Usage,
++        ModelReply, ModelTurn, PreparedModelRequest, ReplayRef, Usage,
+     },
+     ports::{PlannedTool, ToolCall, ToolStatus, WorkControl},
+     profile::ProfileId,
+@@ -67,7 +67,7 @@ impl Script {
+ }
+ 
+ impl ModelAdapter for Script {
+-    fn prepare(&self, request: &ModelRequest<'_>) -> Result<Vec<u8>, ModelError> {
++    fn prepare(&self, request: &ModelRequest<'_>) -> Result<PreparedModelRequest, ModelError> {
+         if let Some(kind) = self.prepare_error {
+             return Err(ModelError::new(kind, "prepare failed"));
+         }
+@@ -81,20 +81,19 @@ impl ModelAdapter for Script {
+         }) {
+             bytes.resize(bytes.len() + self.history_bytes, b' ');
+         }
+-        Ok(bytes)
++        Ok(PreparedModelRequest {
++            bytes,
++            input_estimate: self.estimate.map(|tokens| InputTokenEstimate {
++                tokens,
++                method: InputEstimateMethod::EncodedBytes,
++            }),
++        })
+     }
+ 
+     fn preserves_request_prefix(&self) -> bool {
+         self.signed
+     }
+ 
+-    fn estimate_input_tokens(&self, _: &[u8]) -> Option<InputTokenEstimate> {
+-        self.estimate.map(|tokens| InputTokenEstimate {
+-            tokens,
+-            method: InputEstimateMethod::EncodedBytes,
+-        })
+-    }
+-
+     async fn next_turn(
+         &mut self,
+         prepared: Vec<u8>,
+@@ -607,3 +606,135 @@ async fn a_signed_prefix_that_no_longer_fits_blocks_before_the_next_call() {
+     assert_eq!(report.steps, 2);
+     assert!(model.requests[1].contains("fixture-signature"));
+ }
++
++#[derive(Default)]
++struct ByteEstimatingModel {
++    prepared: RefCell<Vec<PreparedModelRequest>>,
++    sent: Vec<Vec<u8>>,
++}
++
++impl ModelAdapter for ByteEstimatingModel {
++    fn prepare(&self, request: &ModelRequest<'_>) -> Result<PreparedModelRequest, ModelError> {
++        let bytes = serde_json::to_vec(request).unwrap();
++        let prepared = PreparedModelRequest {
++            input_estimate: Some(InputTokenEstimate {
++                tokens: (bytes.len() as u64).div_ceil(2) + 128,
++                method: InputEstimateMethod::DeepSeekV4ProMessages,
++            }),
++            bytes,
++        };
++        self.prepared.borrow_mut().push(prepared.clone());
++        Ok(prepared)
++    }
++
++    async fn next_turn(
++        &mut self,
++        prepared: Vec<u8>,
++        _: &mut impl FnMut(&str),
++    ) -> Result<ModelReply, ModelError> {
++        self.sent.push(prepared);
++        Ok(ModelReply {
++            turn: ModelTurn::NeedsInput {
++                message: "stop".into(),
++            },
++            usage: None,
++            assistant_replay: None,
++        })
++    }
++}
++
++async fn run_estimating(fixture: &mut Harness, model: &mut ByteEstimatingModel) -> RunReport {
++    run_task(
++        &mut fixture.ledger,
++        &mut fixture.store,
++        fixture.run.clone(),
++        model,
++        &mut fixture.tools,
++        RunControl {
++            work: &fixture.work,
++            on_event: |_: &Envelope| {},
++            on_text: |_: &str| {},
++        },
++    )
++    .await
++    .unwrap()
++}
++
++#[tokio::test]
++async fn prepared_bytes_match_logged_reservation_and_sent_payload_after_output_tightening() {
++    let mut probe = Harness::new(Budget {
++        output_tokens: 1000,
++        ..Budget::default()
++    });
++    let mut probe_model = ByteEstimatingModel::default();
++    let probe_report = run_estimating(&mut probe, &mut probe_model).await;
++    assert_eq!(probe_report.outcome, RunOutcome::NeedsInput);
++    let initial = probe_model.prepared.borrow()[0].clone();
++    let initial_est = initial.input_estimate.unwrap();
++
++    let mut fixture = Harness::new(Budget {
++        tokens: initial_est.tokens + 64,
++        output_tokens: 1000,
++        input_bytes: initial.bytes.len(),
++        ..Budget::default()
++    });
++    let mut model = ByteEstimatingModel::default();
++    let report = run_estimating(&mut fixture, &mut model).await;
++
++    assert_eq!(report.outcome, RunOutcome::NeedsInput);
++    assert_eq!(model.prepared.borrow().len(), 2);
++    assert_eq!(model.sent.len(), 1);
++    let final_prepared = model.prepared.borrow()[1].clone();
++    assert_eq!(model.sent[0], final_prepared.bytes);
++    assert_ne!(model.sent[0], initial.bytes);
++    let sent_body: serde_json::Value = serde_json::from_slice(&model.sent[0]).unwrap();
++    assert_eq!(sent_body["max_output_tokens"], 64);
++
++    let (logged_bytes, logged_completion_only, reservation) = fixture
++        .events()
++        .into_iter()
++        .find_map(|event| match event {
++            Event::ModelStarted {
++                input_bytes,
++                completion_only,
++                token_reservation,
++                ..
++            } => Some((*input_bytes, *completion_only, *token_reservation)),
++            _ => None,
++        })
++        .expect("ModelStarted event recorded");
++    assert!(!logged_completion_only);
++    assert_eq!(logged_bytes, model.sent[0].len());
++    let reservation = reservation.expect("token reservation recorded");
++    assert_eq!(reservation.output_tokens, 64);
++    assert_eq!(reservation.input, final_prepared.input_estimate.unwrap());
++    assert_eq!(
++        reservation.input.tokens,
++        (model.sent[0].len() as u64).div_ceil(2) + 128
++    );
++    assert_eq!(
++        reservation.input.method,
++        InputEstimateMethod::DeepSeekV4ProMessages
++    );
++    assert_ne!(reservation.input, initial_est);
++    assert_eq!(report.estimated_tokens, reservation.input.tokens + 64);
++    assert_eq!(report.unmeasured_requests, 1);
++    assert_eq!(report.token_budget_overrun, 0);
++
++    let mut unaffordable = Harness::new(Budget {
++        tokens: initial_est.tokens + 15,
++        output_tokens: 1000,
++        input_bytes: initial.bytes.len(),
++        ..Budget::default()
++    });
++    let mut rejected_model = ByteEstimatingModel::default();
++    let rejected = run_estimating(&mut unaffordable, &mut rejected_model).await;
++    assert_eq!(rejected.outcome, RunOutcome::BudgetExhausted);
++    assert_eq!(rejected.steps, 0);
++    assert!(rejected_model.sent.is_empty());
++    assert!(
++        rejected
++            .message
++            .contains(&format!("estimated at {}", initial_est.tokens))
++    );
++}
+diff --git a/crates/jiguang-platform/src/providers/fake.rs b/crates/jiguang-platform/src/providers/fake.rs
+index 50aef2d..26ed714 100644
+--- a/crates/jiguang-platform/src/providers/fake.rs
++++ b/crates/jiguang-platform/src/providers/fake.rs
+@@ -2,7 +2,9 @@ use std::{collections::VecDeque, path::Path};
+ 
+ use jiguang_core::{
+     context::ModelRequest,
+-    model::{ModelAdapter, ModelError, ModelErrorKind, ModelReply, ModelTurn},
++    model::{
++        ModelAdapter, ModelError, ModelErrorKind, ModelReply, ModelTurn, PreparedModelRequest,
++    },
+ };
+ use serde::Deserialize;
+ 
+@@ -44,9 +46,13 @@ impl ModelAdapter for ScriptedModel {
+         "jiguang-fake-v1"
+     }
+ 
+-    fn prepare(&self, request: &ModelRequest<'_>) -> Result<Vec<u8>, ModelError> {
+-        serde_json::to_vec(request)
+-            .map_err(|error| ModelError::new(ModelErrorKind::Permanent, error.to_string()))
++    fn prepare(&self, request: &ModelRequest<'_>) -> Result<PreparedModelRequest, ModelError> {
++        let bytes = serde_json::to_vec(request)
++            .map_err(|error| ModelError::new(ModelErrorKind::Permanent, error.to_string()))?;
++        Ok(PreparedModelRequest {
++            bytes,
++            input_estimate: None,
++        })
+     }
+ 
+     async fn next_turn(
+@@ -68,3 +74,27 @@ impl ModelAdapter for ScriptedModel {
+         }
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use jiguang_core::context::PromptItem;
++
++    #[test]
++    fn prepare_encodes_request_bytes_without_an_input_estimate() {
++        let model = ScriptedModel::new([]);
++        let request = ModelRequest {
++            items: vec![
++                PromptItem::Instructions("Follow constraints."),
++                PromptItem::Feedback("Inspect lib.rs".into()),
++            ],
++            tools: &[],
++            max_output_tokens: 128,
++            allow_tools: true,
++        };
++        let prepared = model.prepare(&request).unwrap();
++        assert_eq!(model.client_id(), "jiguang-fake-v1");
++        assert_eq!(prepared.bytes, serde_json::to_vec(&request).unwrap());
++        assert_eq!(prepared.input_estimate, None);
++    }
++}
+diff --git a/crates/jiguang-platform/src/providers/messages.rs b/crates/jiguang-platform/src/providers/messages.rs
+index 32fa0ad..d528c53 100644
+--- a/crates/jiguang-platform/src/providers/messages.rs
++++ b/crates/jiguang-platform/src/providers/messages.rs
+@@ -1,8 +1,8 @@
+ use jiguang_core::{
+     context::{ModelRequest, PromptItem},
+     model::{
+-        InputEstimateMethod, InputTokenEstimate, MAX_TOOL_BATCH, MessagesThinking, MessagesVendor,
+-        ModelAdapter, ModelError, ModelErrorKind as Kind, ModelReply, ModelTurn, Usage,
++        InputEstimateMethod, MAX_TOOL_BATCH, MessagesThinking, MessagesVendor, ModelAdapter,
++        ModelError, ModelErrorKind as Kind, ModelReply, ModelTurn, PreparedModelRequest, Usage,
+     },
+     ports::ToolStatus,
+ };
+@@ -103,11 +103,7 @@ impl ModelAdapter for Messages {
+         self.prefix_bound
+     }
+ 
+-    fn estimate_input_tokens(&self, prepared: &[u8]) -> Option<InputTokenEstimate> {
+-        Some(input_estimate(prepared, self.input_estimate_method))
+-    }
+-
+-    fn prepare(&self, request: &ModelRequest<'_>) -> Result<Vec<u8>, ModelError> {
++    fn prepare(&self, request: &ModelRequest<'_>) -> Result<PreparedModelRequest, ModelError> {
+         let mut system = request
+             .items
+             .iter()
+@@ -292,7 +288,11 @@ impl ModelAdapter for Messages {
+                 body["tool_choice"] = json!({"type":"none"});
+             }
+         }
+-        serde_json::to_vec(&body).map_err(encode_error)
++        let bytes = serde_json::to_vec(&body).map_err(encode_error)?;
++        Ok(PreparedModelRequest {
++            input_estimate: Some(input_estimate(&bytes, self.input_estimate_method)),
++            bytes,
++        })
+     }
+ 
+     async fn next_turn(
+@@ -851,8 +851,14 @@ fn text_block(text: String) -> Value {
+ 
+ #[cfg(test)]
+ mod tests {
++    use std::borrow::Cow;
++
+     use super::*;
+-    use jiguang_core::tool_specs::ToolSpec;
++    use jiguang_core::{
++        model::{InputTokenEstimate, ProviderCall},
++        ports::ToolResult,
++        tool_specs::ToolSpec,
++    };
+ 
+     #[test]
+     fn changed_tool_definitions_cannot_resume_a_signed_prefix() {
+@@ -890,4 +896,208 @@ mod tests {
+         assert_eq!(error.kind, Kind::ReplayUnavailable);
+         assert!(error.message.contains("tool definitions changed"));
+     }
++
++    #[test]
++    fn prepare_pairs_exact_wire_bytes_with_vendor_input_estimate() {
++        let tools = [ToolSpec {
++            name: "read_file",
++            description: "Read a file",
++            parameters: json!({"type": "object"}),
++        }];
++        for (vendor, endpoint, model, expected_method) in [
++            (
++                MessagesVendor::Anthropic,
++                ANTHROPIC_ENDPOINT,
++                "claude-sonnet-4-5",
++                InputEstimateMethod::EncodedBytes,
++            ),
++            (
++                MessagesVendor::DeepSeek,
++                DEEPSEEK_MESSAGES_ENDPOINT,
++                "deepseek-v4-pro",
++                InputEstimateMethod::DeepSeekV4ProMessages,
++            ),
++            (
++                MessagesVendor::DeepSeek,
++                DEEPSEEK_MESSAGES_ENDPOINT,
++                "deepseek-flash",
++                InputEstimateMethod::DeepSeekFlashMessages,
++            ),
++            (
++                MessagesVendor::DeepSeek,
++                "http://127.0.0.1:1/messages",
++                "deepseek-flash",
++                InputEstimateMethod::EncodedBytes,
++            ),
++            (
++                MessagesVendor::DeepSeek,
++                DEEPSEEK_MESSAGES_ENDPOINT,
++                "deepseek-other",
++                InputEstimateMethod::EncodedBytes,
++            ),
++        ] {
++            let adapter = Messages::new(
++                vendor,
++                endpoint,
++                model,
++                None,
++                MessagesThinking::Disabled,
++                None,
++            )
++            .unwrap();
++            assert_eq!(adapter.client_id(), "jiguang-messages-v1");
++            assert_eq!(adapter.replay_version(), 1);
++            assert!(!adapter.preserves_request_prefix());
++
++            let even_or_odd = ModelRequest {
++                items: vec![
++                    PromptItem::Instructions("Follow constraints."),
++                    PromptItem::Feedback("probe".into()),
++                ],
++                tools: &tools,
++                max_output_tokens: 256,
++                allow_tools: true,
++            };
++            let plus_one = ModelRequest {
++                items: vec![
++                    PromptItem::Instructions("Follow constraints."),
++                    PromptItem::Feedback("probe!".into()),
++                ],
++                tools: &tools,
++                max_output_tokens: 256,
++                allow_tools: true,
++            };
++            let no_tools = ModelRequest {
++                items: vec![
++                    PromptItem::Instructions("Follow constraints."),
++                    PromptItem::Feedback("probe!".into()),
++                ],
++                tools: &tools,
++                max_output_tokens: 256,
++                allow_tools: false,
++            };
++
++            let first = adapter.prepare(&even_or_odd).unwrap();
++            let second = adapter.prepare(&plus_one).unwrap();
++            let third = adapter.prepare(&no_tools).unwrap();
++            assert_eq!(second.bytes.len(), first.bytes.len() + 1);
++            assert!(third.bytes.len() > second.bytes.len());
++
++            for (request, prepared) in [
++                (&even_or_odd, &first),
++                (&plus_one, &second),
++                (&no_tools, &third),
++            ] {
++                let body: Value = serde_json::from_slice(&prepared.bytes).unwrap();
++                assert_eq!(body["model"], model);
++                assert_eq!(body["system"], "Follow constraints.");
++                assert_eq!(body["max_tokens"], 256);
++                assert_eq!(body["thinking"], json!({"type": "disabled"}));
++                assert_eq!(body["stream"], true);
++                assert_eq!(body["tools"][0]["name"], "read_file");
++                if !request.allow_tools {
++                    assert_eq!(body["tool_choice"], json!({"type": "none"}));
++                }
++                assert_ne!(
++                    prepared.bytes.len(),
++                    serde_json::to_vec(request).unwrap().len()
++                );
++                let expected_tokens = match expected_method {
++                    InputEstimateMethod::EncodedBytes => prepared.bytes.len() as u64 + 128,
++                    InputEstimateMethod::DeepSeekV4ProMessages
++                    | InputEstimateMethod::DeepSeekFlashMessages => {
++                        (prepared.bytes.len() as u64).div_ceil(2) + 128
++                    }
++                };
++                assert_eq!(
++                    prepared.input_estimate,
++                    Some(InputTokenEstimate {
++                        tokens: expected_tokens,
++                        method: expected_method,
++                    })
++                );
++            }
++        }
++    }
++
++    #[test]
++    fn signed_prefix_replay_estimates_the_final_replayed_wire_bytes() {
++        let directory = tempfile::tempdir().unwrap();
++        let store = PrivateReplayStore::open(directory.path().join("private-replay")).unwrap();
++        let prefix_text = "p".repeat(256);
++        let reference = store
++            .save(&PrefixReplay {
++                prefix: RequestPrefix {
++                    system: "Original instructions".into(),
++                    tools: Some(vec![json!({
++                        "name": "read_file",
++                        "description": "Original",
++                        "input_schema": {"type": "object"}
++                    })]),
++                    messages: vec![json!({"role": "user", "content": prefix_text})],
++                },
++                assistant: vec![json!({
++                    "type": "tool_use",
++                    "id": "read_1",
++                    "name": "read_file",
++                    "input": {}
++                })],
++            })
++            .unwrap();
++        let adapter = Messages::new(
++            MessagesVendor::Anthropic,
++            ANTHROPIC_ENDPOINT,
++            "claude-sonnet-5-5",
++            None,
++            MessagesThinking::Adaptive,
++            Some(store),
++        )
++        .unwrap();
++        assert_eq!(adapter.client_id(), "jiguang-messages-v1");
++        assert_eq!(adapter.replay_version(), 2);
++        assert!(adapter.preserves_request_prefix());
++
++        let call = ProviderCall {
++            call_id: "read_1".into(),
++            name: "read_file".into(),
++            arguments: "{}".into(),
++        };
++        let result = ToolResult::new(ToolStatus::Ok, "contents");
++        let tools = [ToolSpec {
++            name: "read_file",
++            description: "Original",
++            parameters: json!({"type": "object"}),
++        }];
++        let request = ModelRequest {
++            items: vec![
++                PromptItem::Instructions("Updated instructions"),
++                PromptItem::AssistantReplay(&reference),
++                PromptItem::ToolCall(&call),
++                PromptItem::ToolResult {
++                    call_id: "read_1",
++                    result: Cow::Borrowed(&result),
++                },
++            ],
++            tools: &tools,
++            max_output_tokens: 512,
++            allow_tools: true,
++        };
++
++        let prepared = adapter.prepare(&request).unwrap();
++        let body: Value = serde_json::from_slice(&prepared.bytes).unwrap();
++        assert_eq!(body["system"], "Original instructions");
++        assert_eq!(body["messages"][0]["content"], "p".repeat(256));
++        assert_eq!(
++            body["messages"].as_array().unwrap().last().unwrap(),
++            &json!({"role": "system", "content": "Updated instructions"})
++        );
++        assert!(prepared.bytes.len() > serde_json::to_vec(&request).unwrap().len());
++        assert_eq!(
++            prepared.input_estimate,
++            Some(InputTokenEstimate {
++                tokens: prepared.bytes.len() as u64 + 128,
++                method: InputEstimateMethod::EncodedBytes,
++            })
++        );
++    }
+ }
+diff --git a/crates/jiguang-platform/src/providers/responses.rs b/crates/jiguang-platform/src/providers/responses.rs
+index d0a9677..49133a6 100644
+--- a/crates/jiguang-platform/src/providers/responses.rs
++++ b/crates/jiguang-platform/src/providers/responses.rs
+@@ -1,8 +1,8 @@
+ use jiguang_core::{
+     context::{ModelRequest, PromptItem},
+     model::{
+-        InputEstimateMethod, InputTokenEstimate, ModelAdapter, ModelError, ModelErrorKind as Kind,
+-        ModelReply, ModelTurn, Usage,
++        InputEstimateMethod, ModelAdapter, ModelError, ModelErrorKind as Kind, ModelReply,
++        ModelTurn, PreparedModelRequest, Usage,
+     },
+ };
+ use reqwest::{Client, StatusCode, Url};
+@@ -58,11 +58,7 @@ impl ModelAdapter for Responses {
+         "jiguang-responses-v1"
+     }
+ 
+-    fn estimate_input_tokens(&self, prepared: &[u8]) -> Option<InputTokenEstimate> {
+-        Some(input_estimate(prepared, InputEstimateMethod::EncodedBytes))
+-    }
+-
+-    fn prepare(&self, prepared: &ModelRequest<'_>) -> Result<Vec<u8>, ModelError> {
++    fn prepare(&self, prepared: &ModelRequest<'_>) -> Result<PreparedModelRequest, ModelError> {
+         let mut instructions = Vec::new();
+         let mut input = Vec::new();
+         for item in &prepared.items {
+@@ -125,7 +121,11 @@ impl ModelAdapter for Responses {
+                 request["reasoning"] = json!({"effort": "none"});
+             }
+         }
+-        serde_json::to_vec(&request).map_err(encode_error)
++        let bytes = serde_json::to_vec(&request).map_err(encode_error)?;
++        Ok(PreparedModelRequest {
++            input_estimate: Some(input_estimate(&bytes, InputEstimateMethod::EncodedBytes)),
++            bytes,
++        })
+     }
+     async fn next_turn(
+         &mut self,
+@@ -376,7 +376,11 @@ fn network_error(error: reqwest::Error) -> ModelError {
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+-    use jiguang_core::{model::ToolRequest, ports::ToolCall};
++    use jiguang_core::{
++        model::{InputTokenEstimate, ToolRequest},
++        ports::ToolCall,
++        tool_specs::ToolSpec,
++    };
+ 
+     fn completed(output: Value) -> Vec<u8> {
+         format!(
+@@ -473,4 +477,84 @@ mod tests {
+         event["type"] = Value::String("response.completed".into());
+         assert!(handle_event(&event, &mut |_| {}).is_err());
+     }
++
++    #[test]
++    fn prepare_pairs_exact_wire_bytes_with_encoded_bytes_estimate() {
++        let tools = [ToolSpec {
++            name: "read_file",
++            description: "Read a file",
++            parameters: json!({"type": "object", "additionalProperties": false}),
++        }];
++        for (adapter, model, is_openai) in [
++            (
++                Responses::new(OPENAI_ENDPOINT, "gpt-5.4", None).unwrap(),
++                "gpt-5.4",
++                true,
++            ),
++            (
++                Responses::for_deepseek(DEEPSEEK_ENDPOINT, "deepseek-v4-pro", None).unwrap(),
++                "deepseek-v4-pro",
++                false,
++            ),
++        ] {
++            assert_eq!(adapter.client_id(), "jiguang-responses-v1");
++            assert_eq!(adapter.replay_version(), 1);
++            assert!(!adapter.preserves_request_prefix());
++
++            let short = ModelRequest {
++                items: vec![
++                    PromptItem::Instructions("Follow task constraints."),
++                    PromptItem::Feedback("Inspect lib.rs".into()),
++                ],
++                tools: &tools,
++                max_output_tokens: 512,
++                allow_tools: true,
++            };
++            let long = ModelRequest {
++                items: vec![
++                    PromptItem::Instructions("Follow task constraints."),
++                    PromptItem::Feedback(format!("Inspect lib.rs {}", "x".repeat(37)).into()),
++                ],
++                tools: &tools,
++                max_output_tokens: 64,
++                allow_tools: false,
++            };
++
++            let short_prepared = adapter.prepare(&short).unwrap();
++            let long_prepared = adapter.prepare(&long).unwrap();
++            for (request, prepared) in [(&short, &short_prepared), (&long, &long_prepared)] {
++                let body: Value = serde_json::from_slice(&prepared.bytes).unwrap();
++                assert_eq!(body["model"], model);
++                assert_eq!(body["instructions"], "Follow task constraints.");
++                assert_eq!(body["max_output_tokens"], request.max_output_tokens);
++                assert_eq!(body["stream"], true);
++                assert_eq!(body["tools"][0]["strict"], is_openai);
++                if is_openai {
++                    assert_eq!(body["store"], false);
++                    assert_eq!(body["parallel_tool_calls"], true);
++                } else {
++                    assert_eq!(body["reasoning"], json!({"effort": "none"}));
++                }
++                if !request.allow_tools {
++                    assert_eq!(body["tool_choice"], "none");
++                }
++                assert_ne!(
++                    prepared.bytes.len(),
++                    serde_json::to_vec(request).unwrap().len()
++                );
++                assert_eq!(
++                    prepared.input_estimate,
++                    Some(InputTokenEstimate {
++                        tokens: prepared.bytes.len() as u64 + 128,
++                        method: InputEstimateMethod::EncodedBytes,
++                    })
++                );
++            }
++            assert_eq!(
++                long_prepared.input_estimate.unwrap().tokens
++                    - short_prepared.input_estimate.unwrap().tokens,
++                (long_prepared.bytes.len() - short_prepared.bytes.len()) as u64
++            );
++        }
++    }
+ }
