@@ -1,0 +1,249 @@
+--- a/crates/jiguang-core/src/run.rs
++++ b/crates/jiguang-core/src/run.rs
+@@ -163,16 +163,50 @@
+         Event::RunStarted { run: run.clone() },
+         &mut control.on_event,
+     )?;
++    drive_and_settle(ledger, store, &run, model, tools, control, &work).await
++}
++
++/// Evaluation entry point for a copy of an authoritative ledger immediately before settlement.
++pub async fn replay_unsettled(
++    ledger: &mut Ledger,
++    store: &mut impl EventStore,
++    model: &mut impl ModelAdapter,
++    tools: &mut impl ToolExecutor,
++    control: RunControl<'_, impl FnMut(&Envelope), impl FnMut(&str)>,
++) -> Result<RunReport, String> {
++    let run = ledger.run.clone().ok_or("Missing active run.")?;
++    if ledger.report.is_some()
++        || ledger.pending.is_some()
++        || ledger.pending_batch.is_some()
++        || run.task_revision != ledger.task.revision
++        || run.client.as_deref() != Some(model.client_id())
++        || control.work.deadline.is_none()
++    {
++        return Err("Expected a replayable unsettled run and remaining deadline.".into());
++    }
++    let work = control.work.clone();
++    drive_and_settle(ledger, store, &run, model, tools, control, &work).await
++}
++
++async fn drive_and_settle(
++    ledger: &mut Ledger,
++    store: &mut impl EventStore,
++    run: &Run,
++    model: &mut impl ModelAdapter,
++    tools: &mut impl ToolExecutor,
++    mut control: RunControl<'_, impl FnMut(&Envelope), impl FnMut(&str)>,
++    work: &WorkControl,
++) -> Result<RunReport, String> {
+     let (mut outcome, mut message) =
+-        drive(ledger, store, &run, model, tools, &mut control, &work).await?;
++        drive(ledger, store, run, model, tools, &mut control, work).await?;
+     let diff = if work.check().is_ok() {
+-        tools.changes(&work).await
++        tools.changes(work).await
+     } else {
+         Ok(None)
+     };
+     let mut snapshot = None;
+     if work.check().is_ok() {
+-        match tools.snapshot(&work).await {
++        match tools.snapshot(work).await {
+             Ok(current) => {
+                 if outcome == RunOutcome::Completed
+                     && !completion::missing(&ledger.task, &ledger.history, &current).is_empty()
+@@ -189,7 +223,7 @@
+             Err(_) => {}
+         }
+     }
+-    if let Some((_, stopped_outcome, reason)) = stopped(&work)
++    if let Some((_, stopped_outcome, reason)) = stopped(work)
+         && outcome != stopped_outcome
+     {
+         outcome = stopped_outcome;
+diff --git a/crates/jiguang-platform/examples/replay_terminal_check.rs b/crates/jiguang-platform/examples/replay_terminal_check.rs
+new file mode 100644
+index 0000000..a936db9
+--- /dev/null
++++ b/crates/jiguang-platform/examples/replay_terminal_check.rs
+@@ -0,0 +1,178 @@
++//! Replay the last admitted Run snapshot. The adapter admits only a tool-free model report.
++use std::{env, fs, path::Path, time::Duration};
++
++use jiguang_core::{
++    context::ModelRequest,
++    event::{Envelope, Event, EventStore, Ledger},
++    model::{
++        InputTokenEstimate, ModelAdapter, ModelBinding, ModelError, ModelErrorKind, ModelReply,
++    },
++    ports::{Snapshot, ToolExecutor, WorkControl},
++    run::{RunControl, RunOutcome, replay_unsettled},
++};
++use jiguang_platform::{
++    providers::responses::Responses,
++    storage::{artifacts::ArtifactStore, sqlite::SqliteStore},
++    tools::WorkspaceTools,
++    workspace::Workspace,
++};
++use tokio::time::Instant;
++
++struct ReportOnly(Responses);
++
++impl ModelAdapter for ReportOnly {
++    fn client_id(&self) -> &'static str {
++        self.0.client_id()
++    }
++
++    fn replay_version(&self) -> u32 {
++        self.0.replay_version()
++    }
++
++    fn estimate_input_tokens(&self, prepared: &[u8]) -> Option<InputTokenEstimate> {
++        self.0.estimate_input_tokens(prepared)
++    }
++
++    fn prepare(&self, request: &ModelRequest<'_>) -> Result<Vec<u8>, ModelError> {
++        self.0.prepare(request)
++    }
++
++    async fn next_turn(
++        &mut self,
++        prepared: Vec<u8>,
++        text: &mut impl FnMut(&str),
++    ) -> Result<ModelReply, ModelError> {
++        let wire: serde_json::Value = serde_json::from_slice(&prepared).map_err(|error| {
++            ModelError::new(
++                ModelErrorKind::Permanent,
++                format!("Invalid evaluation wire: {error}"),
++            )
++        })?;
++        if wire
++            .get("tools")
++            .is_some_and(|tools| !tools.as_array().is_some_and(Vec::is_empty))
++        {
++            return Err(ModelError::new(
++                ModelErrorKind::Permanent,
++                "The evaluation permits only a tool-free report.",
++            ));
++        }
++        self.0.next_turn(prepared, text).await
++    }
++}
++
++struct Replay {
++    rows: Vec<Envelope>,
++    snapshot: Snapshot,
++    seconds: Duration,
++}
++
++fn load(path: &Path) -> Result<Replay, String> {
++    let text = fs::read_to_string(path).map_err(|error| error.to_string())?;
++    let mut rows: Vec<Envelope> = text
++        .lines()
++        .map(serde_json::from_str)
++        .collect::<Result<_, _>>()
++        .map_err(|error| error.to_string())?;
++    let settled = rows.pop().ok_or("The evaluation ledger is empty.")?;
++    let Event::RunSettled { report } = settled.event else {
++        return Err("The evaluation ledger does not end in settlement.".into());
++    };
++    if report.outcome != RunOutcome::BudgetExhausted {
++        return Err("The archived outcome must be BudgetExhausted.".into());
++    }
++    let snapshot = report
++        .workspace_snapshot
++        .ok_or("The archived report lacks a snapshot.")?;
++    let starts: Vec<_> = rows
++        .iter()
++        .filter(|event| matches!(event.event, Event::RunStarted { .. }))
++        .collect();
++    let [started] = starts.as_slice() else {
++        return Err("Expected exactly one archived Run.".into());
++    };
++    let Event::RunStarted { run } = &started.event else {
++        unreachable!()
++    };
++    let elapsed = Duration::from_millis(settled.at_ms.saturating_sub(started.at_ms));
++    let seconds = Duration::from_secs(run.budget.seconds).saturating_sub(elapsed);
++    if seconds.is_zero() {
++        return Err("The archived Run has no time remaining.".into());
++    }
++    Ok(Replay {
++        rows,
++        snapshot,
++        seconds,
++    })
++}
++
++#[tokio::main]
++async fn main() -> Result<(), String> {
++    let args: Vec<_> = env::args_os().collect();
++    let [_, ledger_path, workspace_path, out] = args.as_slice() else {
++        return Err("usage: replay_terminal_check EVENTS WORKSPACE DATA_DIR".into());
++    };
++    let replay = load(Path::new(ledger_path))?;
++    let mut ledger = Ledger::replay(replay.rows.clone())?;
++    let run = ledger.run.clone().ok_or("The archive has no active Run.")?;
++    let mut model = match &run.model {
++        ModelBinding::Responses {
++            model,
++            endpoint,
++            api_key_env: Some(name),
++        } => {
++            let key = env::var(name).map_err(|_| format!("Set {name} for the replay."))?;
++            ReportOnly(Responses::new(endpoint, model, Some(key))?)
++        }
++        _ => return Err("This replay requires the recorded Responses binding.".into()),
++    };
++    let mut work = WorkControl::default();
++    let workspace = Workspace::discover(Path::new(workspace_path), Some(Path::new(out)), &work)?;
++    let _lock = workspace
++        .lock()?
++        .ok_or("A replay already owns this evaluation workspace.")?;
++    let artifacts = ArtifactStore::open(workspace.state.join("artifacts"))?;
++    let task = ledger.task.clone();
++    let mut tools = WorkspaceTools {
++        workspace: &workspace,
++        artifacts: &artifacts,
++        task: &task,
++        grants: &run.granted_commands,
++    };
++    if tools.snapshot(&work).await? != replay.snapshot {
++        return Err("Current workspace does not match the archived snapshot.".into());
++    }
++    let mut store = SqliteStore::open(&workspace.state.join("tasks.sqlite3"))?;
++    for event in &replay.rows {
++        store.append(
++            &event.task_id,
++            event.seq - 1,
++            event.run_id.as_deref(),
++            &event.event,
++        )?;
++    }
++    work.deadline = Some(Instant::now() + replay.seconds);
++    eprintln!(
++        "Archived Run {} | {} model requests | {} tools | {} known tokens",
++        run.id, ledger.run_attempts, ledger.run_tools, ledger.run_tokens
++    );
++    let result = replay_unsettled(
++        &mut ledger,
++        &mut store,
++        &mut model,
++        &mut tools,
++        RunControl {
++            work: &work,
++            on_event: |event: &Envelope| {
++                eprintln!("event {}", event.seq);
++            },
++            on_text: |_: &str| {},
++        },
++    )
++    .await?;
++    println!(
++        "{}",
++        serde_json::to_string(&result).map_err(|error| error.to_string())?
++    );
++    Ok(())
++}

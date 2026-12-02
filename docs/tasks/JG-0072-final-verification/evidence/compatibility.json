@@ -1,0 +1,168 @@
+{
+  "format_check": "pass",
+  "strict_clippy": "pass",
+  "workspace_tests": {
+    "disabled": 120,
+    "enabled": 120
+  },
+  "offline_enabled": {
+    "provider": "fake",
+    "cases": 20,
+    "actual_completions": 20,
+    "reported_completions": 20,
+    "false_completions": 0,
+    "interruption_cases": 4,
+    "recoveries": 4
+  },
+  "signed_messages_fixture_enabled": {
+    "binary_sha256": "1e12d697e4cf207fb2e50aaca1a7b2581c41e426a2a14a9f8af1b499ff4914be",
+    "cases": {
+      "same": {
+        "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+        "task_id": "ec26c085-523a-4f48-8b53-7c6cffcaca81",
+        "interrupted_run": "daa8ec9c-740a-4979-87d6-0ea9f3ef3e35",
+        "finished_run": "3b443297-6c56-4199-a6ec-2e9ccd155035",
+        "original_model": "claude-sonnet-5-5",
+        "resumed_model": "claude-sonnet-5-5",
+        "execution_id": "14ac733b-a81f-487c-8944-533591907069",
+        "call_id": "original_write",
+        "writes_started": 1,
+        "reconciliations": 1,
+        "outcome": "completed",
+        "external_pass": true,
+        "reconciled_seq": 15,
+        "first_resumed_model_seq": 23,
+        "verification_fingerprint": "a5adfbfc80649ff3fdcda170f80bb82708e0cb2eaa587c7cb77109007c12ad95",
+        "workspace_diff": {
+          "bytes": 175,
+          "id": "5d3899bc1460c351d0a5f0ee4b543dd8a3b2e58e71f1d944bfecd1a7e9dce098",
+          "truncated": false
+        },
+        "original_private_replay_turns": 1,
+        "resumed_private_replay_turns": 1,
+        "verified_request_prefixes": 2,
+        "provider_prefix_rejection_reported": true
+      },
+      "changed": {
+        "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+        "task_id": "93a9fdac-edb9-4fba-a9cb-fc7e4a2d0a33",
+        "interrupted_run": "5a8d9c23-5818-4258-86ee-9fc9e347377a",
+        "finished_run": "aef05133-c0a3-4be5-bbd6-5836736e3bfa",
+        "original_model": "claude-sonnet-5-5",
+        "resumed_model": "fixture-b",
+        "execution_id": "f3e3de88-ed84-4cfc-a003-f6288d9e4a86",
+        "call_id": "original_write",
+        "writes_started": 1,
+        "reconciliations": 1,
+        "outcome": "completed",
+        "external_pass": true,
+        "reconciled_seq": 15,
+        "first_resumed_model_seq": 17,
+        "verification_fingerprint": "e877c1f386d87868a37f345316220eff6ae69316c1eadd64c91b221372f4975a",
+        "workspace_diff": {
+          "bytes": 175,
+          "id": "5d3899bc1460c351d0a5f0ee4b543dd8a3b2e58e71f1d944bfecd1a7e9dce098",
+          "truncated": false
+        },
+        "original_private_replay_turns": 1,
+        "resumed_private_replay_turns": 0,
+        "verified_request_prefixes": 0
+      },
+      "unknown": {
+        "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+        "task_id": "f783c469-1ebf-4d57-9840-ad9783cc9e4a",
+        "interrupted_run": "4e6d8e9f-2dcf-4883-ae41-45900ab3a92d",
+        "finished_run": "107e6c0b-15ad-4f97-8ef7-70ef8d5f4fd7",
+        "original_model": "claude-sonnet-5-5",
+        "resumed_model": "claude-sonnet-5-5",
+        "execution_id": "26e7f172-2d18-4ee4-9ee2-cdb2dde5f1de",
+        "call_id": "original_write",
+        "writes_started": 1,
+        "reconciliations": 0,
+        "outcome": "blocked",
+        "external_pass": false,
+        "verified_request_prefixes": 0
+      },
+      "missing": {
+        "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+        "task_id": "9faeba6e-4ef3-4c1f-a79c-5dc76e969813",
+        "interrupted_run": "9bf6b235-867c-450b-b4ff-780281a9b2a2",
+        "finished_run": "260459fe-1a07-4e7e-a029-8b26a912be69",
+        "original_model": "claude-sonnet-5-5",
+        "resumed_model": "fixture-b",
+        "execution_id": "400faf13-2154-4ffb-8b43-3059e182b2e5",
+        "call_id": "original_write",
+        "writes_started": 1,
+        "reconciliations": 1,
+        "outcome": "completed",
+        "external_pass": true,
+        "reconciled_seq": 15,
+        "first_resumed_model_seq": 19,
+        "verification_fingerprint": "afea53fe432213a9c38d47bc34ff165b6d47f8b7e02359416849c6633c84a774",
+        "workspace_diff": {
+          "bytes": 175,
+          "id": "5d3899bc1460c351d0a5f0ee4b543dd8a3b2e58e71f1d944bfecd1a7e9dce098",
+          "truncated": false
+        },
+        "original_private_replay_turns": 1,
+        "resumed_private_replay_turns": 0,
+        "verified_request_prefixes": 0,
+        "blocked_before_model": "bf0c18ba-be21-497b-8d92-d2c7f2edae15"
+      },
+      "tampered": {
+        "initial_tree": "6c0cca4a56e427fad627618d7219e0ca04f75f24",
+        "task_id": "58514600-9927-40c1-9910-cb88eea30c55",
+        "interrupted_run": "a21b28a4-c76a-41c3-a5a0-fc92176e7b81",
+        "finished_run": "23c16750-061f-4563-8f1d-bc969254c009",
+        "original_model": "claude-sonnet-5-5",
+        "resumed_model": "fixture-b",
+        "execution_id": "7c3e2ba9-1bd7-4046-9964-8656bac6d96c",
+        "call_id": "original_write",
+        "writes_started": 1,
+        "reconciliations": 1,
+        "outcome": "completed",
+        "external_pass": true,
+        "reconciled_seq": 15,
+        "first_resumed_model_seq": 19,
+        "verification_fingerprint": "9b25af27452add09b10de7068a73373f524079d6e72ae9ee9bbe0506c28a3931",
+        "workspace_diff": {
+          "bytes": 175,
+          "id": "5d3899bc1460c351d0a5f0ee4b543dd8a3b2e58e71f1d944bfecd1a7e9dce098",
+          "truncated": false
+        },
+        "original_private_replay_turns": 1,
+        "resumed_private_replay_turns": 0,
+        "verified_request_prefixes": 0,
+        "blocked_before_model": "0bc6590d-18fe-407c-ae51-4545ccbeba3e"
+      },
+      "unsigned": {
+        "outcome": "budget_exhausted",
+        "tools": 0,
+        "persisted_replays": 0
+      },
+      "disconnected": {
+        "outcome": "budget_exhausted",
+        "tools": 0,
+        "persisted_replays": 0
+      },
+      "committed_prefix_budget": {
+        "outcome": "blocked",
+        "model_requests_with_smaller_budget": 0,
+        "prior_settled_write_preserved": true
+      }
+    },
+    "fixture_protocol": "messages",
+    "fixture_thinking": "prefix"
+  },
+  "official_deepseek_probe": {
+    "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "http_status": 402,
+    "error": "billing_error",
+    "model_requests": 1,
+    "tool_calls": 0,
+    "known_tokens": 0,
+    "reserved_tokens_without_usage": 3141
+  }
+}

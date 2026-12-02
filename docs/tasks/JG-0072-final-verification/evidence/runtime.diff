@@ -1,0 +1,482 @@
+diff --git a/crates/jiguang-core/src/event.rs b/crates/jiguang-core/src/event.rs
+index 2fd3271..4990056 100644
+--- a/crates/jiguang-core/src/event.rs
++++ b/crates/jiguang-core/src/event.rs
+@@ -238,6 +238,10 @@ impl Ledger {
+             .or_else(|| self.initial_run_settings.clone())
+     }
+ 
++    pub(crate) fn run_history_start(&self) -> usize {
++        self.run_history_start
++    }
++
+     pub(crate) fn estimated_tokens(&self) -> u64 {
+         self.run_estimated_tokens
+             .saturating_add(self.pending_reservation.map_or(0, TokenReservation::total))
+diff --git a/crates/jiguang-core/src/run.rs b/crates/jiguang-core/src/run.rs
+index 373ff7a..b5bd654 100644
+--- a/crates/jiguang-core/src/run.rs
++++ b/crates/jiguang-core/src/run.rs
+@@ -22,11 +22,13 @@ use crate::{
+ mod diagnostic_repair;
+ mod failure;
+ mod file_version;
++mod last_check;
+ mod request;
+ 
+ use diagnostic_repair::{Recovery, RecoveryEntry};
+ use failure::{FailureAction, decide_model_failure, retry_delay};
+ use file_version::bind_file_version;
++use last_check::LastCheck;
+ use request::PreparedRequest;
+ 
+ #[derive(Debug, Clone, Serialize, Deserialize)]
+@@ -305,6 +307,7 @@ async fn drive(
+         client: model.client_id(),
+     };
+     let mut recovery = Recovery::new(ledger, run, model.preserves_request_prefix());
++    let mut last_check = LastCheck::new(model.preserves_request_prefix());
+     let model_tools = run
+         .profile
+         .tools(!ledger.task.allowed_commands.is_empty() || !run.granted_commands.is_empty());
+@@ -374,28 +377,33 @@ async fn drive(
+             scope,
+             model,
+             input_bytes,
+-            remaining_tokens,
+             run.budget.output_tokens,
++            last_check.prefer_verified_closeout(),
+         ) {
+             Ok(prepared) => prepared,
+             Err(outcome) => {
+                 if outcome.0 != RunOutcome::BudgetExhausted {
+                     return Ok(outcome);
+                 }
+-                match recovery.enter(ledger, run, &workspace) {
++                let call = match recovery.enter(ledger, run, &workspace) {
+                     Some(RecoveryEntry::WithSource) => continue,
+-                    Some(RecoveryEntry::Read(call)) => {
+-                        queue_runtime_tool(ledger, store, call, &mut control.on_event)?;
+-                        if let Some(stop) =
+-                            execute_batch(ledger, store, tools, run, control, work, &mut progress)
+-                                .await?
+-                        {
+-                            return Ok(stop);
+-                        }
+-                        continue;
++                    Some(RecoveryEntry::Read(call)) => call,
++                    None => {
++                        let Some(call) = last_check.take(ledger, run, &context, model, input_bytes)
++                        else {
++                            return Ok(outcome);
++                        };
++                        eprintln!("Evaluation: executing the last registered check");
++                        call
+                     }
+-                    None => return Ok(outcome),
++                };
++                queue_runtime_tool(ledger, store, call, &mut control.on_event)?;
++                if let Some(stop) =
++                    execute_batch(ledger, store, tools, run, control, work, &mut progress).await?
++                {
++                    return Ok(stop);
+                 }
++                continue;
+             }
+         };
+         let dispatch_assertion_checks = repair_only
+diff --git a/crates/jiguang-core/src/run/last_check.rs b/crates/jiguang-core/src/run/last_check.rs
+new file mode 100644
+index 0000000..b79c84c
+--- /dev/null
++++ b/crates/jiguang-core/src/run/last_check.rs
+@@ -0,0 +1,91 @@
++//! Admit the final registered check when model history cannot fit.
++use crate::{
++    completion::{self, MissingReason},
++    context::Context,
++    event::Ledger,
++    model::ModelAdapter,
++    ports::{Effect, ToolCall, ToolStatus},
++};
++
++use super::Run;
++
++pub(super) struct LastCheck {
++    enabled: bool,
++    used: bool,
++}
++
++impl LastCheck {
++    pub(super) fn new(preserves_prefix: bool) -> Self {
++        Self {
++            enabled: !preserves_prefix && std::env::var_os("JIGUANG_EVAL_LAST_CHECK").is_some(),
++            used: false,
++        }
++    }
++
++    pub(super) fn prefer_verified_closeout(&self) -> bool {
++        self.used
++    }
++
++    pub(super) fn take(
++        &mut self,
++        ledger: &Ledger,
++        run: &Run,
++        context: &Context<'_>,
++        model: &impl ModelAdapter,
++        input_bytes: usize,
++    ) -> Option<ToolCall> {
++        if !self.enabled
++            || self.used
++            || context.recovery_start.is_some()
++            || ledger.pending.is_some()
++            || ledger.pending_batch.is_some()
++            || context.remaining_tool_calls == 0
++            || context.workspace == &run.baseline
++        {
++            return None;
++        }
++        let gaps = completion::gaps(&ledger.task, &ledger.history, context.workspace);
++        let [gap] = gaps.as_slice() else {
++            return None;
++        };
++        if gap.reason != MissingReason::NotRun
++            || ledger.task.acceptance_criteria.len() < 2
++            || !has_confirmed_write(ledger)
++            || !closeout_fits(context, model, input_bytes, run.budget.output_tokens)
++        {
++            return None;
++        }
++        self.used = true;
++        Some(ToolCall::Verify {
++            criterion_id: gap.criterion_id.clone(),
++        })
++    }
++}
++
++fn has_confirmed_write(ledger: &Ledger) -> bool {
++    ledger.history[ledger.run_history_start()..]
++        .iter()
++        .any(|exchange| {
++            exchange.result.status == ToolStatus::Ok
++                && matches!(&exchange.intent.effect, Effect::Files(changes) if changes.iter().any(
++                    |change| change.before.as_deref() != Some(change.after.as_str())
++                ))
++        })
++}
++
++fn closeout_fits(
++    context: &Context<'_>,
++    model: &impl ModelAdapter,
++    input_bytes: usize,
++    output_budget: u64,
++) -> bool {
++    // This local estimate is never sent. Actual admission occurs after the new check.
++    let output = output_budget.min(context.remaining_tokens).min(32);
++    let request = context.minimal_completion_request(output);
++    model.prepare(&request).is_ok_and(|bytes| {
++        bytes.len() <= input_bytes
++            && model.estimate_input_tokens(&bytes).is_some_and(|estimate| {
++                estimate.tokens.saturating_add(output) <= context.remaining_tokens
++            })
++    })
++}
+diff --git a/crates/jiguang-core/src/run/request.rs b/crates/jiguang-core/src/run/request.rs
+index ac156a0..2647eed 100644
+--- a/crates/jiguang-core/src/run/request.rs
++++ b/crates/jiguang-core/src/run/request.rs
+@@ -252,11 +252,15 @@ pub(super) fn prepare_request(
+     scope: ReplayScope<'_>,
+     model: &impl ModelAdapter,
+     input_bytes: usize,
+-    remaining_tokens: u64,
+     output_budget: u64,
++    prefer_verified_closeout: bool,
+ ) -> Result<PreparedRequest, (RunOutcome, String)> {
++    let remaining_tokens = context.remaining_tokens;
+     let preferred_output = output_budget.min(remaining_tokens);
+     let mut mode = match repair {
++        _ if prefer_verified_closeout && context.can_use_completion_only() => {
++            RequestMode::VerifiedCloseout
++        }
+         Some(view) if view.is_assertion() && context.can_use_completion_only() => {
+             RequestMode::AssertionCloseout
+         }
+diff --git a/crates/jiguang-core/tests/completion_flow.rs b/crates/jiguang-core/tests/completion_flow.rs
+index ef812eb..94e42c7 100644
+--- a/crates/jiguang-core/tests/completion_flow.rs
++++ b/crates/jiguang-core/tests/completion_flow.rs
+@@ -18,6 +18,9 @@ use jiguang_core::{
+ use serde_json::Value;
+ use tokio_util::sync::CancellationToken;
+ 
++#[path = "completion_flow/last_check.rs"]
++mod last_check;
++
+ #[path = "completion_flow/model_failures.rs"]
+ mod model_failures;
+ 
+diff --git a/crates/jiguang-core/tests/completion_flow/last_check.rs b/crates/jiguang-core/tests/completion_flow/last_check.rs
+new file mode 100644
+index 0000000..890e5f4
+--- /dev/null
++++ b/crates/jiguang-core/tests/completion_flow/last_check.rs
+@@ -0,0 +1,257 @@
++use super::*;
++
++use jiguang_core::{
++    model::{InputEstimateMethod, InputTokenEstimate},
++    ports::FileChange,
++};
++
++#[derive(Clone, Copy, PartialEq, Eq)]
++enum Scenario {
++    Pass,
++    FailingFinal,
++    AlreadyFailed,
++    TwoMissing,
++    DriftAfterSuccess,
++    Signed,
++    NoToolSlot,
++    NoCloseoutRoom,
++}
++
++struct BudgetModel {
++    inner: RecordingModel,
++    last_ordinary: usize,
++    scenario: Scenario,
++}
++
++impl ModelAdapter for BudgetModel {
++    fn prepare(&self, request: &ModelRequest<'_>) -> Result<Vec<u8>, ModelError> {
++        self.inner.prepare(request)
++    }
++
++    fn preserves_request_prefix(&self) -> bool {
++        self.scenario == Scenario::Signed
++    }
++
++    fn estimate_input_tokens(&self, prepared: &[u8]) -> Option<InputTokenEstimate> {
++        let request: Value = serde_json::from_slice(prepared).unwrap();
++        let closeout = request["items"]
++            .as_array()
++            .unwrap()
++            .iter()
++            .any(|item| item["kind"] == "verified_closeout");
++        let blocked = self.inner.requests.len() >= self.last_ordinary
++            && (!closeout || self.scenario == Scenario::NoCloseoutRoom);
++        Some(InputTokenEstimate {
++            method: InputEstimateMethod::EncodedBytes,
++            tokens: if blocked { 8_193 } else { 64 },
++        })
++    }
++
++    async fn next_turn(
++        &mut self,
++        prepared: Vec<u8>,
++        text: &mut impl FnMut(&str),
++    ) -> Result<ModelReply, ModelError> {
++        self.inner.next_turn(prepared, text).await
++    }
++}
++
++struct WorkspaceFixture {
++    inner: Fixture,
++    scenario: Scenario,
++}
++
++impl ToolExecutor for WorkspaceFixture {
++    async fn changes(&mut self, work: &WorkControl) -> Result<Option<Artifact>, String> {
++        self.inner.changes(work).await
++    }
++
++    async fn snapshot(&mut self, work: &WorkControl) -> Result<Snapshot, String> {
++        self.inner.snapshot(work).await
++    }
++
++    fn prepare(&mut self, call: &ToolCall, work: &WorkControl) -> Result<Effect, ToolResult> {
++        if matches!(call, ToolCall::WriteFile { .. }) {
++            return Ok(Effect::Files(vec![FileChange {
++                path: "src/lib.rs".into(),
++                before: Some("old".into()),
++                after: "new".into(),
++                preserve_displaced: true,
++            }]));
++        }
++        self.inner.prepare(call, work)
++    }
++
++    async fn execute(&mut self, intent: &ToolIntent, work: &WorkControl) -> ToolResult {
++        let result = self.inner.execute(intent, work).await;
++        if self.scenario == Scenario::DriftAfterSuccess
++            && matches!(&intent.call, ToolCall::Verify { criterion_id } if criterion_id == "quality")
++        {
++            self.inner.generation += 1;
++        }
++        result
++    }
++
++    fn reconcile(&mut self, intent: &ToolIntent) -> ToolResult {
++        self.inner.reconcile(intent)
++    }
++}
++
++async fn exercise(scenario: Scenario) -> (RunReport, Vec<Envelope>, Vec<Value>) {
++    let mut example = task();
++    example.acceptance_criteria.push(AcceptanceCriterion {
++        id: "quality".into(),
++        requirement: "Run the final quality check".into(),
++        argv: vec!["check".into()],
++    });
++    if scenario == Scenario::TwoMissing {
++        example.acceptance_criteria.push(AcceptanceCriterion {
++            id: "other".into(),
++            requirement: "Run a separate check".into(),
++            argv: vec!["check".into()],
++        });
++    }
++    let mut turns = VecDeque::from([
++        ModelTurn::tool(ToolCall::WriteFile {
++            path: "src/lib.rs".into(),
++            contents: "working change".into(),
++            expected_sha256: Some("old".into()),
++        }),
++        verify(),
++    ]);
++    if scenario == Scenario::AlreadyFailed {
++        turns.push_back(ModelTurn::tool(ToolCall::Verify {
++            criterion_id: "quality".into(),
++        }));
++    }
++    let last_ordinary = turns.len();
++    turns.push_back(ModelTurn::Finish {
++        message: r#"{"outcome":"finish","message":"Verified final snapshot."}"#.into(),
++    });
++    let mut model = BudgetModel {
++        inner: RecordingModel {
++            turns,
++            requests: vec![],
++        },
++        scenario,
++        last_ordinary,
++    };
++    let mut tools = WorkspaceFixture {
++        inner: Fixture {
++            generation: 0,
++            results: VecDeque::from([
++                ToolStatus::Ok,
++                ToolStatus::Ok,
++                if matches!(scenario, Scenario::FailingFinal | Scenario::AlreadyFailed) {
++                    ToolStatus::Error
++                } else {
++                    ToolStatus::Ok
++                },
++            ]),
++        },
++        scenario,
++    };
++    let run = fixture_run(
++        tools.inner.current_snapshot(),
++        Budget {
++            tools: if scenario == Scenario::NoToolSlot {
++                2
++            } else {
++                4
++            },
++            tokens: 8_192,
++            output_tokens: 128,
++            ..Budget::default()
++        },
++    );
++    let mut store = MemoryStore::default();
++    let mut ledger = Ledger::create(&mut store, example, None).unwrap();
++    let report = run_task(
++        &mut ledger,
++        &mut store,
++        run,
++        &mut model,
++        &mut tools,
++        RunControl {
++            work: &WorkControl::default(),
++            on_event: |_: &Envelope| {},
++            on_text: |_: &str| {},
++        },
++    )
++    .await
++    .unwrap();
++    assert_eq!(
++        Ledger::replay(store.0.clone()).unwrap().version,
++        ledger.version
++    );
++    (report, store.0, model.inner.requests)
++}
++
++fn automatic_checks(events: &[Envelope]) -> usize {
++    events
++        .iter()
++        .filter(|row| {
++            matches!(&row.event, Event::ToolStarted { intent }
++        if matches!(&intent.call, ToolCall::Verify { criterion_id } if criterion_id == "quality"))
++        })
++        .count()
++}
++
++#[tokio::test]
++async fn final_registered_check_can_use_the_existing_run_and_budget() {
++    let (report, ledger, requests) = exercise(Scenario::Pass).await;
++    if std::env::var_os("JIGUANG_EVAL_LAST_CHECK").is_none() {
++        assert_eq!(report.outcome, RunOutcome::BudgetExhausted);
++        assert_eq!(automatic_checks(&ledger), 0);
++        return;
++    }
++    assert_eq!(report.outcome, RunOutcome::Completed);
++    assert_eq!(automatic_checks(&ledger), 1);
++    assert_eq!(report.tools, 3);
++    assert_eq!(report.steps, 3);
++    assert_eq!(report.token_budget_overrun, 0);
++    assert_eq!(requests.last().unwrap()["allow_tools"], false);
++    assert_eq!(
++        ledger
++            .iter()
++            .filter(|row| matches!(row.event, Event::RunStarted { .. }))
++            .count(),
++        1
++    );
++    assert!(report.verified_checks.iter().all(|check| {
++        let proof = check.evidence.as_ref().unwrap();
++        Some(&proof.before) == report.workspace_snapshot.as_ref()
++            && proof.after == report.workspace_snapshot
++    }));
++}
++
++#[tokio::test]
++async fn failed_final_check_and_snapshot_drift_cannot_claim_completion() {
++    for scenario in [Scenario::FailingFinal, Scenario::DriftAfterSuccess] {
++        let (report, ledger, requests) = exercise(scenario).await;
++        assert_eq!(report.outcome, RunOutcome::BudgetExhausted);
++        assert_eq!(requests.len(), 2);
++        assert_eq!(
++            automatic_checks(&ledger),
++            usize::from(std::env::var_os("JIGUANG_EVAL_LAST_CHECK").is_some())
++        );
++    }
++}
++
++#[tokio::test]
++async fn signed_multiple_failed_and_unaffordable_checks_keep_the_ordinary_path() {
++    for scenario in [
++        Scenario::Signed,
++        Scenario::TwoMissing,
++        Scenario::AlreadyFailed,
++        Scenario::NoToolSlot,
++        Scenario::NoCloseoutRoom,
++    ] {
++        let (report, ledger, _) = exercise(scenario).await;
++        assert_eq!(report.outcome, RunOutcome::BudgetExhausted);
++        assert_eq!(
++            automatic_checks(&ledger),
++            usize::from(scenario == Scenario::AlreadyFailed)
++        );
++    }
++}

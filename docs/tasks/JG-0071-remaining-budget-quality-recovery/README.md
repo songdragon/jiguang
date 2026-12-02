@@ -129,4 +129,5 @@ core 文件，未到达 CLI 与新回归。候选仍保留在隔离构建，完�
 已准备[同一份复盘材料](evidence/review-input.md)。Computer Use 返回 Mac 锁屏，
 本轮的 ZCode 与 Antigravity 复盘尚未发送。DeepSeek 官方余额错误也影响剩余的
 完整任务对照。后续保留两种候选来比较，分别验证首写前准确定位和最后一项验收的
-有限预算结算。
+有限预算结算。后者的真实 GPT 断点对照见
+[JG-0072](../JG-0072-final-verification/README.md)。

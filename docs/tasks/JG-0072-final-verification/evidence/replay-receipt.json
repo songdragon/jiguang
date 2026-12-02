@@ -1,0 +1,163 @@
+{
+  "task_id": "4073e7e1-44a9-4062-acf0-a40154a92d88",
+  "run": {
+    "id": "d9be554e-9270-4225-be79-0dc7275bf152",
+    "model": {
+      "provider": "responses",
+      "model": "gpt-6.2-sol",
+      "endpoint": "https://api.openai.com/v1/responses",
+      "api_key_env": "OPENAI_API_KEY"
+    },
+    "profile": "openai-responses-v2",
+    "budget": {
+      "steps": 32,
+      "tools": 46,
+      "tokens": 180000,
+      "seconds": 450,
+      "request_seconds": 80,
+      "input_bytes": 96000,
+      "output_tokens": 6000
+    }
+  },
+  "prefix_events": 142,
+  "original_elapsed_ms": 212676,
+  "input_sha256": {
+    "events.jsonl": "49469f2e57d954c0ac7c2db7a97ad4141d5291ae7eeb658838404729e8a46fa3",
+    "criteria.json": "1e2ed5a795424007bc3491f02a6c2fa776fd7c7e5fe123fd69524d36b235819d",
+    "candidate.diff": "2702f7baa5f90e0dc392cd2809cee6d0f13b8f1773905cccede68e4e7c3c4abf"
+  },
+  "snapshot": {
+    "fingerprint": "c691246ae90dd22543d6754c1fad71e82486441538d17604c9f6d158950ec497",
+    "head": "82758ce9034e15e47fbf5f022fc7843cebd91d0e"
+  },
+  "control": {
+    "outcome": "budget_exhausted",
+    "steps": 21,
+    "tools": 38,
+    "known_tokens": 168523,
+    "estimated_tokens": 0,
+    "unmeasured_requests": 0,
+    "token_budget_overrun": 0,
+    "missing_checks": [
+      {
+        "criterion_id": "quality",
+        "reason": "not_run"
+      }
+    ],
+    "message": "Token budget has 11477 remaining. Required context is estimated at 12276 input tokens and needs 16 output tokens."
+  },
+  "candidate": {
+    "outcome": "completed",
+    "steps": 22,
+    "tools": 39,
+    "known_tokens": 170070,
+    "estimated_tokens": 0,
+    "unmeasured_requests": 0,
+    "token_budget_overrun": 0,
+    "missing_checks": [],
+    "message": "The read-only `jiguang status [TASK] --json --check ID` query and its stale-evidence regression are complete. The recorded behavior check, workspace compilation including test targets, standalone Rustfmt check, and final quality checks (formatting, strict Clippy, and workspace tests) all passed."
+  },
+  "candidate_events": [
+    {
+      "seq": 143,
+      "kind": "tool_batch_accepted"
+    },
+    {
+      "seq": 144,
+      "kind": "tool_started"
+    },
+    {
+      "seq": 145,
+      "kind": "tool_finished"
+    },
+    {
+      "seq": 146,
+      "kind": "model_started"
+    },
+    {
+      "seq": 147,
+      "kind": "model_finished"
+    },
+    {
+      "seq": 148,
+      "kind": "completion_evaluated"
+    },
+    {
+      "seq": 149,
+      "kind": "run_settled"
+    }
+  ],
+  "check": {
+    "seq": 145,
+    "evidence": {
+      "task_revision": 1,
+      "criterion_id": "quality",
+      "argv": [
+        "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+        "-I",
+        "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0070-cross-crate-early-build/evidence/grade.py",
+        "quality",
+        "--case",
+        "/private/tmp/jiguang-quality-route.FK0NUt/full-openai-scoped-1"
+      ],
+      "exit_code": 0,
+      "before": {
+        "fingerprint": "c691246ae90dd22543d6754c1fad71e82486441538d17604c9f6d158950ec497",
+        "head": "82758ce9034e15e47fbf5f022fc7843cebd91d0e"
+      },
+      "after": {
+        "fingerprint": "c691246ae90dd22543d6754c1fad71e82486441538d17604c9f6d158950ec497",
+        "head": "82758ce9034e15e47fbf5f022fc7843cebd91d0e"
+      }
+    },
+    "artifacts": [
+      {
+        "id": "0f49b1128dcb97951d71b57c5904bc38e6b68cea366fb60d295dba6ea84cb16b",
+        "bytes": 11094,
+        "truncated": false
+      },
+      {
+        "id": "9af33b5b801dfb27541894fc7f8c7a26d64a5b03b9b76f4fc099d2a199ace9ff",
+        "bytes": 888,
+        "truncated": false
+      }
+    ]
+  },
+  "model_receipt": {
+    "completion_only": true,
+    "input_bytes": 6138,
+    "token_reservation": {
+      "input": {
+        "tokens": 6266,
+        "method": "encoded_bytes"
+      },
+      "output_tokens": 5211
+    },
+    "usage": {
+      "input_tokens": 1432,
+      "output_tokens": 115
+    },
+    "incremental_tokens": 1547
+  },
+  "independent_grade": {
+    "scope": true,
+    "lint_intact": true,
+    "unchanged": true,
+    "checks": {
+      "compile": 0,
+      "independent_behavior": 0,
+      "quality": 0
+    },
+    "mutant_killed": true,
+    "mutation_note": "expected test failure",
+    "paths": [
+      " M crates/jiguang-cli/src/commands.rs",
+      " M crates/jiguang-cli/src/inspection.rs",
+      " M crates/jiguang-cli/src/main.rs",
+      " M crates/jiguang-core/src/completion.rs",
+      "?? crates/jiguang-cli/tests/check_status.rs"
+    ],
+    "lint_exemptions_added": [],
+    "pass": true
+  }
+}
