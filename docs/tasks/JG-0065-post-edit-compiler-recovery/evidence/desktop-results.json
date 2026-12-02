@@ -13,7 +13,8 @@
     "patch": "desktop-ag-semver.diff",
     "native_completion_observed": true,
     "native_model": "Gemini 4 Neon Extra High",
-    "terminal_evidence": "Final reply read in Antigravity"
+    "terminal_evidence": "Final reply read in Antigravity",
+    "rescored_after_terminal": true
   },
   "desktop-ag-percent-encoding": {
     "added_regression": true,
@@ -29,7 +30,8 @@
     "patch": "desktop-ag-percent-encoding.diff",
     "native_completion_observed": true,
     "native_model": "Gemini 4 Neon Extra High",
-    "terminal_evidence": "Final reply read in Antigravity"
+    "terminal_evidence": "Final reply read in Antigravity",
+    "rescored_after_terminal": true
   },
   "desktop-z-semver": {
     "added_regression": true,
@@ -43,9 +45,10 @@
     "workspace_unchanged_by_judge": true,
     "pass": true,
     "patch": "desktop-z-semver.diff",
-    "native_completion_observed": false,
+    "native_completion_observed": true,
     "native_model": "GLM-5.4 最高",
-    "terminal_evidence": "Patch independently scored; app final reply pending because Mac locked."
+    "terminal_evidence": "Final reply read in ZCode. It reported baseline E0599 reproduction, both registered checks passing, and only two requested files modified.",
+    "rescored_after_terminal": true
   },
   "desktop-z-percent-encoding": {
     "added_regression": true,
@@ -59,8 +62,9 @@
     "workspace_unchanged_by_judge": true,
     "pass": true,
     "patch": "desktop-z-percent-encoding.diff",
-    "native_completion_observed": false,
+    "native_completion_observed": true,
     "native_model": "GLM-5.4 最高",
-    "terminal_evidence": "Patch independently scored; app final reply pending because Mac locked."
+    "terminal_evidence": "Final reply read in ZCode. It reported the registered behavior check passing, 19 unit tests and 7 doctests passing, and only src/lib.rs modified.",
+    "rescored_after_terminal": true
   }
 }

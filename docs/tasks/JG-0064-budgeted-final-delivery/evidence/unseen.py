@@ -134,11 +134,11 @@ def prepare_case(project_name, case, archive, compiler):
     return prep
 
 
-def run(prep, case, runner, provider):
+def run(prep, case, runner, provider, budget=BUDGET):
     workspace = Path(prep["workspace"])
     goal, definitions = prep["goal"], prep["checks"]
     base = [runner, "--workspace", workspace, "--data-dir", case / "state"]
-    args = [*base, "run", goal, *live.provider_args(provider), *BUDGET]
+    args = [*base, "run", goal, *live.provider_args(provider), *budget]
     for d in definitions:
         args += ["--accept", json.dumps(d)]
     code = live.common.run_live(args, case / "run.log", workspace, live.model_env(provider))
@@ -154,7 +154,7 @@ def run(prep, case, runner, provider):
         and p["before"] == p["after"] == status["run"]["baseline"] for e in events
     )
     report = {
-        **assessment, "provider": provider, "runner_sha256": live.common.sha(runner), "budget": BUDGET,
+        **assessment, "provider": provider, "runner_sha256": live.common.sha(runner), "budget": budget,
         "outcome": status["outcome"], "known_tokens": status["report"]["known_tokens"],
         "verified_criteria": acceptance, "reproduced": reproduction,
     }

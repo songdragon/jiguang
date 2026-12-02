@@ -1,0 +1,634 @@
+{
+  "pilot-deepseek-percent-encoding-16000": {
+    "added_regression": false,
+    "documented_example": false,
+    "project": "percent-encoding",
+    "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+    "scope": false,
+    "quality_exit": null,
+    "holdout_exit": null,
+    "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "workspace_unchanged_by_judge": true,
+    "pass": false,
+    "provider": "deepseek",
+    "runner_sha256": "ad9c0643b103561455dca4491d3a7ee43027980929e0465f577b087a7ef3b92f",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "20",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "65000",
+      "--max-output-tokens",
+      "4500",
+      "--max-input-bytes",
+      "16000",
+      "--timeout",
+      "260"
+    ],
+    "outcome": "blocked",
+    "known_tokens": 49427,
+    "verified_criteria": [],
+    "reproduced": true,
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "thinking": "enabled",
+    "input_bytes_cap": 16000,
+    "input_tokens": 46198,
+    "output_tokens": 3229,
+    "model_requests": 20,
+    "largest_request_bytes": 15091,
+    "first_write": null,
+    "verification_checks": [
+      {
+        "seq": 9,
+        "id": "behavior",
+        "exit": 101,
+        "known_tokens": 1920
+      },
+      {
+        "seq": 75,
+        "id": "behavior",
+        "exit": 101,
+        "known_tokens": 32858
+      },
+      {
+        "seq": 81,
+        "id": "behavior",
+        "exit": 101,
+        "known_tokens": 34864
+      },
+      {
+        "seq": 102,
+        "id": "behavior",
+        "exit": 101,
+        "known_tokens": 42684
+      },
+      {
+        "seq": 107,
+        "id": "behavior",
+        "exit": 101,
+        "known_tokens": 44718
+      }
+    ],
+    "root_listings": [
+      {
+        "seq": 14,
+        "path": ".",
+        "status": "error"
+      },
+      {
+        "seq": 37,
+        "path": "",
+        "status": "error"
+      },
+      {
+        "seq": 43,
+        "path": ".",
+        "status": "error"
+      },
+      {
+        "seq": 113,
+        "path": ".",
+        "status": "error"
+      }
+    ]
+  },
+  "pilot-deepseek-percent-encoding-96000": {
+    "added_regression": true,
+    "documented_example": true,
+    "project": "percent-encoding",
+    "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+    "scope": true,
+    "quality_exit": 0,
+    "holdout_exit": 0,
+    "patch_sha256": "e4a4137427130b8bfdc6706cb7f72fb3f59b9db28fd95e1e8e5968852d6b6fbf",
+    "workspace_unchanged_by_judge": true,
+    "pass": true,
+    "provider": "deepseek",
+    "runner_sha256": "ad9c0643b103561455dca4491d3a7ee43027980929e0465f577b087a7ef3b92f",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "20",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "65000",
+      "--max-output-tokens",
+      "4500",
+      "--max-input-bytes",
+      "96000",
+      "--timeout",
+      "260"
+    ],
+    "outcome": "completed",
+    "known_tokens": 60447,
+    "verified_criteria": [
+      "behavior",
+      "quality"
+    ],
+    "reproduced": true,
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "thinking": "enabled",
+    "input_bytes_cap": 96000,
+    "input_tokens": 57488,
+    "output_tokens": 2959,
+    "model_requests": 12,
+    "largest_request_bytes": 28152,
+    "first_write": {
+      "seq": 32,
+      "known_tokens": 21461
+    },
+    "verification_checks": [
+      {
+        "seq": 14,
+        "id": "behavior",
+        "exit": 101,
+        "known_tokens": 4296
+      },
+      {
+        "seq": 37,
+        "id": "behavior",
+        "exit": 0,
+        "known_tokens": 26508
+      },
+      {
+        "seq": 39,
+        "id": "quality",
+        "exit": 101,
+        "known_tokens": 26508
+      },
+      {
+        "seq": 49,
+        "id": "quality",
+        "exit": 0,
+        "known_tokens": 39855
+      },
+      {
+        "seq": 64,
+        "id": "behavior",
+        "exit": 0,
+        "known_tokens": 60075
+      }
+    ],
+    "root_listings": []
+  },
+  "pilot-deepseek-semver-16000": {
+    "added_regression": false,
+    "documented_example": false,
+    "project": "semver",
+    "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+    "scope": false,
+    "quality_exit": null,
+    "holdout_exit": null,
+    "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "workspace_unchanged_by_judge": true,
+    "pass": false,
+    "provider": "deepseek",
+    "runner_sha256": "ad9c0643b103561455dca4491d3a7ee43027980929e0465f577b087a7ef3b92f",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "20",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "65000",
+      "--max-output-tokens",
+      "4500",
+      "--max-input-bytes",
+      "16000",
+      "--timeout",
+      "260"
+    ],
+    "outcome": "blocked",
+    "known_tokens": 58269,
+    "verified_criteria": [],
+    "reproduced": true,
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "thinking": "enabled",
+    "input_bytes_cap": 16000,
+    "input_tokens": 54044,
+    "output_tokens": 4225,
+    "model_requests": 20,
+    "largest_request_bytes": 15746,
+    "first_write": null,
+    "verification_checks": [
+      {
+        "seq": 13,
+        "id": "behavior",
+        "exit": 101,
+        "known_tokens": 4027
+      },
+      {
+        "seq": 42,
+        "id": "behavior",
+        "exit": 101,
+        "known_tokens": 16474
+      },
+      {
+        "seq": 67,
+        "id": "behavior",
+        "exit": 101,
+        "known_tokens": 28070
+      },
+      {
+        "seq": 83,
+        "id": "behavior",
+        "exit": 101,
+        "known_tokens": 36940
+      },
+      {
+        "seq": 89,
+        "id": "behavior",
+        "exit": 101,
+        "known_tokens": 38958
+      }
+    ],
+    "root_listings": [
+      {
+        "seq": 7,
+        "path": "",
+        "status": "error"
+      },
+      {
+        "seq": 48,
+        "path": ".",
+        "status": "error"
+      },
+      {
+        "seq": 54,
+        "path": "",
+        "status": "error"
+      },
+      {
+        "seq": 95,
+        "path": "",
+        "status": "error"
+      }
+    ]
+  },
+  "pilot-deepseek-semver-96000": {
+    "added_regression": true,
+    "documented_example": true,
+    "project": "semver",
+    "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+    "scope": true,
+    "quality_exit": 0,
+    "holdout_exit": 0,
+    "patch_sha256": "5797e6f7f478102681bb45ad5bb2d8239853e653138f77d199ee7db1760981ea",
+    "workspace_unchanged_by_judge": true,
+    "pass": true,
+    "provider": "deepseek",
+    "runner_sha256": "ad9c0643b103561455dca4491d3a7ee43027980929e0465f577b087a7ef3b92f",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "20",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "65000",
+      "--max-output-tokens",
+      "4500",
+      "--max-input-bytes",
+      "96000",
+      "--timeout",
+      "260"
+    ],
+    "outcome": "completed",
+    "known_tokens": 58957,
+    "verified_criteria": [
+      "behavior",
+      "quality"
+    ],
+    "reproduced": true,
+    "model": "deepseek-flash",
+    "profile": "deepseek-flash-messages-v7",
+    "thinking": "enabled",
+    "input_bytes_cap": 96000,
+    "input_tokens": 56137,
+    "output_tokens": 2820,
+    "model_requests": 12,
+    "largest_request_bytes": 28923,
+    "first_write": {
+      "seq": 57,
+      "known_tokens": 45278
+    },
+    "verification_checks": [
+      {
+        "seq": 7,
+        "id": "behavior",
+        "exit": 101,
+        "known_tokens": 1928
+      },
+      {
+        "seq": 64,
+        "id": "behavior",
+        "exit": 0,
+        "known_tokens": 51402
+      },
+      {
+        "seq": 71,
+        "id": "quality",
+        "exit": 0,
+        "known_tokens": 58090
+      }
+    ],
+    "root_listings": [
+      {
+        "seq": 13,
+        "path": ".",
+        "status": "error"
+      }
+    ]
+  },
+  "pilot-openai-percent-encoding-16000": {
+    "added_regression": true,
+    "documented_example": true,
+    "project": "percent-encoding",
+    "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+    "scope": true,
+    "quality_exit": 0,
+    "holdout_exit": 0,
+    "patch_sha256": "6772f8cb8af2f6ca8d00be2ad7f9068556ae2977048e8f4cb5cff8fb6b3d3f28",
+    "workspace_unchanged_by_judge": true,
+    "pass": true,
+    "provider": "openai",
+    "runner_sha256": "ad9c0643b103561455dca4491d3a7ee43027980929e0465f577b087a7ef3b92f",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "20",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "65000",
+      "--max-output-tokens",
+      "4500",
+      "--max-input-bytes",
+      "16000",
+      "--timeout",
+      "260"
+    ],
+    "outcome": "completed",
+    "known_tokens": 23885,
+    "verified_criteria": [
+      "behavior",
+      "quality"
+    ],
+    "reproduced": true,
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "thinking": null,
+    "input_bytes_cap": 16000,
+    "input_tokens": 23076,
+    "output_tokens": 809,
+    "model_requests": 9,
+    "largest_request_bytes": 15680,
+    "first_write": {
+      "seq": 37,
+      "known_tokens": 17213
+    },
+    "verification_checks": [
+      {
+        "seq": 7,
+        "id": "behavior",
+        "exit": 101,
+        "known_tokens": 1297
+      },
+      {
+        "seq": 42,
+        "id": "behavior",
+        "exit": 0,
+        "known_tokens": 20206
+      },
+      {
+        "seq": 44,
+        "id": "quality",
+        "exit": 0,
+        "known_tokens": 20206
+      }
+    ],
+    "root_listings": []
+  },
+  "pilot-openai-percent-encoding-96000": {
+    "added_regression": true,
+    "documented_example": true,
+    "project": "percent-encoding",
+    "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+    "scope": true,
+    "quality_exit": 0,
+    "holdout_exit": 0,
+    "patch_sha256": "479fa981f9dd951b9df8d3a9a63a67db6b6b603e482c68b0b1a03dc641c0a933",
+    "workspace_unchanged_by_judge": true,
+    "pass": true,
+    "provider": "openai",
+    "runner_sha256": "ad9c0643b103561455dca4491d3a7ee43027980929e0465f577b087a7ef3b92f",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "20",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "65000",
+      "--max-output-tokens",
+      "4500",
+      "--max-input-bytes",
+      "96000",
+      "--timeout",
+      "260"
+    ],
+    "outcome": "completed",
+    "known_tokens": 27451,
+    "verified_criteria": [
+      "behavior",
+      "quality"
+    ],
+    "reproduced": true,
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "thinking": null,
+    "input_bytes_cap": 96000,
+    "input_tokens": 26591,
+    "output_tokens": 860,
+    "model_requests": 8,
+    "largest_request_bytes": 21103,
+    "first_write": {
+      "seq": 31,
+      "known_tokens": 15688
+    },
+    "verification_checks": [
+      {
+        "seq": 7,
+        "id": "behavior",
+        "exit": 101,
+        "known_tokens": 1303
+      },
+      {
+        "seq": 36,
+        "id": "behavior",
+        "exit": 0,
+        "known_tokens": 18897
+      },
+      {
+        "seq": 41,
+        "id": "quality",
+        "exit": 0,
+        "known_tokens": 22648
+      }
+    ],
+    "root_listings": []
+  },
+  "pilot-openai-semver-16000": {
+    "added_regression": true,
+    "documented_example": true,
+    "project": "semver",
+    "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+    "scope": true,
+    "quality_exit": 0,
+    "holdout_exit": 0,
+    "patch_sha256": "0465a609c1418b93d97618b8dc02f2b0ae4f836205eb7cdf6b0c36607bc13b4a",
+    "workspace_unchanged_by_judge": true,
+    "pass": true,
+    "provider": "openai",
+    "runner_sha256": "ad9c0643b103561455dca4491d3a7ee43027980929e0465f577b087a7ef3b92f",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "20",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "65000",
+      "--max-output-tokens",
+      "4500",
+      "--max-input-bytes",
+      "16000",
+      "--timeout",
+      "260"
+    ],
+    "outcome": "completed",
+    "known_tokens": 21264,
+    "verified_criteria": [
+      "behavior",
+      "quality"
+    ],
+    "reproduced": true,
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "thinking": null,
+    "input_bytes_cap": 16000,
+    "input_tokens": 20378,
+    "output_tokens": 886,
+    "model_requests": 7,
+    "largest_request_bytes": 15857,
+    "first_write": {
+      "seq": 30,
+      "known_tokens": 9786
+    },
+    "verification_checks": [
+      {
+        "seq": 7,
+        "id": "behavior",
+        "exit": 101,
+        "known_tokens": 1309
+      },
+      {
+        "seq": 40,
+        "id": "behavior",
+        "exit": 0,
+        "known_tokens": 17283
+      },
+      {
+        "seq": 42,
+        "id": "quality",
+        "exit": 0,
+        "known_tokens": 17283
+      }
+    ],
+    "root_listings": []
+  },
+  "pilot-openai-semver-96000": {
+    "added_regression": true,
+    "documented_example": true,
+    "project": "semver",
+    "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+    "scope": true,
+    "quality_exit": 0,
+    "holdout_exit": 0,
+    "patch_sha256": "5cca996b2af1639a56d1896d8b27a6e8a69949689e946a1a667785bb4b5b231d",
+    "workspace_unchanged_by_judge": true,
+    "pass": true,
+    "provider": "openai",
+    "runner_sha256": "ad9c0643b103561455dca4491d3a7ee43027980929e0465f577b087a7ef3b92f",
+    "budget": [
+      "--max-runs",
+      "1",
+      "--max-steps",
+      "20",
+      "--max-tools",
+      "24",
+      "--max-tokens",
+      "65000",
+      "--max-output-tokens",
+      "4500",
+      "--max-input-bytes",
+      "96000",
+      "--timeout",
+      "260"
+    ],
+    "outcome": "completed",
+    "known_tokens": 24739,
+    "verified_criteria": [
+      "behavior",
+      "quality"
+    ],
+    "reproduced": true,
+    "model": "gpt-6.2-sol",
+    "profile": "openai-responses-v2",
+    "thinking": null,
+    "input_bytes_cap": 96000,
+    "input_tokens": 23934,
+    "output_tokens": 805,
+    "model_requests": 7,
+    "largest_request_bytes": 21560,
+    "first_write": {
+      "seq": 26,
+      "known_tokens": 12439
+    },
+    "verification_checks": [
+      {
+        "seq": 7,
+        "id": "behavior",
+        "exit": 101,
+        "known_tokens": 1319
+      },
+      {
+        "seq": 33,
+        "id": "behavior",
+        "exit": 0,
+        "known_tokens": 15539
+      },
+      {
+        "seq": 38,
+        "id": "quality",
+        "exit": 0,
+        "known_tokens": 19173
+      }
+    ],
+    "root_listings": []
+  }
+}

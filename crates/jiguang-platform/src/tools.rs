@@ -364,7 +364,9 @@ impl WorkspaceTools<'_> {
         scope: Option<&str>,
         work: &WorkControl,
     ) -> Result<(String, String), ToolResult> {
-        let scope = scope.map(Path::new);
+        let scope = scope
+            .filter(|scope| !matches!(*scope, "" | "."))
+            .map(Path::new);
         if let Some(scope) = scope {
             files::validate_path(scope).map_err(|error| files::tool_io(scope, error))?;
         }
@@ -669,4 +671,46 @@ fn ok(output: impl Into<String>) -> ToolResult {
 
 fn error(output: impl Into<String>) -> ToolResult {
     ToolResult::new(ToolStatus::Error, output)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn list_files_accepts_root_aliases_but_rejects_invalid_scopes() {
+        let fixture = tempfile::tempdir().unwrap();
+        let root = fixture.path().join("work");
+        std::fs::create_dir_all(root.join("src")).unwrap();
+        std::fs::write(root.join("src/lib.rs"), "").unwrap();
+        std::fs::write(root.join("README.md"), "").unwrap();
+        assert!(
+            std::process::Command::new("git")
+                .args(["init", "-q", "--template="])
+                .current_dir(&root)
+                .status()
+                .unwrap()
+                .success()
+        );
+        let work = WorkControl::default();
+        let workspace =
+            Workspace::discover(&root, Some(&fixture.path().join("state")), &work).unwrap();
+
+        let root_listing = WorkspaceTools::list_files(&workspace, None, &work).unwrap();
+        assert!(root_listing.1.contains("src/lib.rs"));
+        assert!(root_listing.1.contains("README.md"));
+        for alias in ["", "."] {
+            assert_eq!(
+                WorkspaceTools::list_files(&workspace, Some(alias), &work).unwrap(),
+                root_listing
+            );
+        }
+
+        let (_, source) = WorkspaceTools::list_files(&workspace, Some("src"), &work).unwrap();
+        assert!(source.contains("src/lib.rs"));
+        assert!(!source.contains("README.md"));
+        for invalid in ["/", "..", "src/../README.md", ".git"] {
+            assert!(WorkspaceTools::list_files(&workspace, Some(invalid), &work).is_err());
+        }
+    }
 }
