@@ -1,0 +1,60 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index e5fff35..9a5d080 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -398,6 +398,9 @@ impl Version {
+ 
+     /// Create `Version` by parsing from string representation.
+     ///
++    /// A single lowercase `v` may appear immediately before the major version
++    /// number, as in `v1.2.3`. The prefix is not retained.
++    ///
+     /// # Errors
+     ///
+     /// Possible reasons for the parse to fail include:
+@@ -491,6 +494,11 @@ impl VersionReq {
+ 
+     /// Create `VersionReq` by parsing from string representation.
+     ///
++    /// Each comparator may have a single lowercase `v` immediately before its
++    /// major version number, after any comparison operator. For example,
++    /// `>=v1.2.3, <v2.0.0` and `v1.*` are valid requirements. The prefix does
++    /// not affect matching.
++    ///
+     /// # Errors
+     ///
+     /// Possible reasons for the parse to fail include:
+@@ -523,6 +531,11 @@ impl Default for VersionReq {
+ }
+ 
+ impl Comparator {
++    /// Create `Comparator` by parsing from string representation.
++    ///
++    /// A single lowercase `v` may appear immediately before the major version
++    /// number, after any comparison operator, as in `>=v1.2.3` or `v1.*`.
++    /// The prefix is not retained.
+     pub fn parse(text: &str) -> Result<Self, Error> {
+         Comparator::from_str(text)
+     }
+diff --git a/src/parse.rs b/src/parse.rs
+index 12e8840..979c3da 100644
+--- a/src/parse.rs
++++ b/src/parse.rs
+@@ -31,7 +31,7 @@ impl FromStr for Version {
+         }
+ 
+         let mut pos = Position::Major;
+-        let (major, text) = numeric_identifier(text, pos)?;
++        let (major, text) = numeric_identifier(text.strip_prefix('v').unwrap_or(text), pos)?;
+         let text = dot(text, pos)?;
+ 
+         pos = Position::Minor;
+@@ -290,7 +290,7 @@ fn comparator(input: &str) -> Result<(Comparator, Position, &str), Error> {
+     let text = text.trim_start_matches(' ');
+ 
+     let mut pos = Position::Major;
+-    let (major, text) = numeric_identifier(text, pos)?;
++    let (major, text) = numeric_identifier(text.strip_prefix('v').unwrap_or(text), pos)?;
+     let mut has_wildcard = false;
+ 
+     let (minor, text) = if let Some(text) = text.strip_prefix('.') {

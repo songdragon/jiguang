@@ -1,0 +1,664 @@
+{
+  "repository_head_at_run": "c8124da",
+  "runner_source": "981455c",
+  "judge_sha256": "0155e676dd6bf4a94c6546c8c7f09ed4e26b37ea6bc4d48dc6473a7483846dae",
+  "comparison_limit": "Desktop results were exact archived patch replays. No fresh native execution was observed.",
+  "rows": [
+    {
+      "project": "semver",
+      "agent": "antigravity",
+      "model": "Gemini 4 Neon Extra High",
+      "execution": "archived_patch_replay",
+      "patch": "../../JG-0034-cross-agent-performance/evidence/desktop-round-patches/semver-antigravity.diff",
+      "independent": {
+        "source": "semver-1.0.28",
+        "archive_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+        "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+        "scope_ok": true,
+        "snapshot_unchanged": true,
+        "independent_exit": 0,
+        "independent_tests_passed": 37,
+        "documented_items": [
+          "Version",
+          "VersionReq",
+          "Comparator"
+        ],
+        "docs_ok": true,
+        "patch_sha256": "ca0517b57bb77427cd01ad68f345fc5952253b0942cf352000dafd64d37af697",
+        "pass": true
+      }
+    },
+    {
+      "project": "semver",
+      "agent": "zcode",
+      "model": "GLM-5.4 最高",
+      "execution": "archived_patch_replay",
+      "patch": "../../JG-0034-cross-agent-performance/evidence/desktop-round-patches/semver-zcode.diff",
+      "independent": {
+        "source": "semver-1.0.28",
+        "archive_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+        "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+        "scope_ok": true,
+        "snapshot_unchanged": true,
+        "independent_exit": 0,
+        "independent_tests_passed": 37,
+        "documented_items": [
+          "Version",
+          "VersionReq",
+          "Comparator"
+        ],
+        "docs_ok": true,
+        "patch_sha256": "b43ee8431c5bffaab33a5dd9d17cf8843834167e6f7ae8df9a11bfc5b4ad47e0",
+        "pass": true
+      }
+    },
+    {
+      "project": "semver",
+      "agent": "jiguang-gpt",
+      "model": "gpt-6.2-sol",
+      "execution": "fresh_official_api",
+      "patch": "patches/semver-jiguang-gpt.diff",
+      "independent": {
+        "source": "semver-1.0.28",
+        "archive_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+        "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+        "scope_ok": true,
+        "snapshot_unchanged": true,
+        "independent_exit": 0,
+        "independent_tests_passed": 37,
+        "documented_items": [
+          "Version",
+          "VersionReq",
+          "Comparator"
+        ],
+        "docs_ok": true,
+        "patch_sha256": "c43eab64a30a1d8857944904b2e36a2358e42e0bef9fd8d0445c0dde72aefef8",
+        "pass": true
+      },
+      "runtime": {
+        "runner_sha256": "11ddbe830c556d1cc9222170a0a5a693d667329aa173243bc00e91edc656e215",
+        "profile_argv": [
+          "--model",
+          "gpt-6.2-sol",
+          "--protocol",
+          "responses",
+          "--profile",
+          "openai-responses-v2"
+        ],
+        "budget_cli": [
+          "--max-steps",
+          "22",
+          "--max-tools",
+          "24",
+          "--max-tokens",
+          "130000",
+          "--max-output-tokens",
+          "6000",
+          "--max-input-bytes",
+          "110000",
+          "--request-timeout",
+          "45",
+          "--timeout",
+          "220"
+        ],
+        "task_id": "76b556a2-bf5e-4746-b352-84b7eae2b804",
+        "outcome": "completed",
+        "cli_exit": 0,
+        "seconds": 26.529,
+        "pre_edit_failure_reproduced": true,
+        "required_criteria": [
+          "check-1",
+          "check-2"
+        ],
+        "verified_criteria_on_final_snapshot": [
+          "check-1",
+          "check-2"
+        ],
+        "runner_pass": true,
+        "model_requests": 8,
+        "known_tokens": 39069,
+        "tools": [
+          [
+            "verify",
+            "error"
+          ],
+          [
+            "read_artifact",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_artifact",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "edit_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "edit_file",
+            "ok"
+          ],
+          [
+            "edit_file",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ]
+        ],
+        "model_errors": [],
+        "valid_tool_calls": 14,
+        "settled_tool_calls": 14,
+        "verification_failed_then_repaired": true
+      }
+    },
+    {
+      "project": "semver",
+      "agent": "jiguang-flash",
+      "model": "deepseek-flash",
+      "execution": "fresh_official_api",
+      "patch": "patches/semver-jiguang-flash.diff",
+      "independent": {
+        "source": "semver-1.0.28",
+        "archive_sha256": "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+        "initial_tree": "dc92b1d44804a030db3935eaec43e84126aecdfc",
+        "scope_ok": true,
+        "snapshot_unchanged": true,
+        "independent_exit": 0,
+        "independent_tests_passed": 37,
+        "documented_items": [
+          "Version",
+          "VersionReq",
+          "Comparator"
+        ],
+        "docs_ok": true,
+        "patch_sha256": "595263cb6507db3a69ff9cd88fedb40824e08bc39b7019532b761d2c9e027d99",
+        "pass": true
+      },
+      "runtime": {
+        "runner_sha256": "11ddbe830c556d1cc9222170a0a5a693d667329aa173243bc00e91edc656e215",
+        "profile_argv": [
+          "--model",
+          "deepseek-flash",
+          "--protocol",
+          "messages",
+          "--profile",
+          "deepseek-flash-messages-v7",
+          "--thinking",
+          "enabled"
+        ],
+        "budget_cli": [
+          "--max-steps",
+          "22",
+          "--max-tools",
+          "24",
+          "--max-tokens",
+          "130000",
+          "--max-output-tokens",
+          "6000",
+          "--max-input-bytes",
+          "110000",
+          "--request-timeout",
+          "45",
+          "--timeout",
+          "220"
+        ],
+        "task_id": "8f5c0392-1f33-4238-80f5-db721964a2a1",
+        "outcome": "completed",
+        "cli_exit": 0,
+        "seconds": 28.614,
+        "pre_edit_failure_reproduced": true,
+        "required_criteria": [
+          "check-1",
+          "check-2"
+        ],
+        "verified_criteria_on_final_snapshot": [
+          "check-1",
+          "check-2"
+        ],
+        "runner_pass": true,
+        "model_requests": 12,
+        "known_tokens": 94270,
+        "tools": [
+          [
+            "verify",
+            "error"
+          ],
+          [
+            "read_artifact",
+            "ok"
+          ],
+          [
+            "list_files",
+            "ok"
+          ],
+          [
+            "list_files",
+            "error"
+          ],
+          [
+            "read_artifact",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "edit_file",
+            "ok"
+          ],
+          [
+            "edit_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ]
+        ],
+        "model_errors": [],
+        "valid_tool_calls": 15,
+        "settled_tool_calls": 16,
+        "verification_failed_then_repaired": true
+      }
+    },
+    {
+      "project": "percent-encoding",
+      "agent": "antigravity",
+      "model": "Gemini 4 Neon Extra High",
+      "execution": "archived_patch_replay",
+      "patch": "../../JG-0034-cross-agent-performance/evidence/desktop-round-patches/percent-encoding-antigravity.diff",
+      "independent": {
+        "source": "percent-encoding-2.3.2",
+        "archive_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+        "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+        "scope_ok": true,
+        "snapshot_unchanged": true,
+        "independent_exit": 0,
+        "independent_tests_passed": 5,
+        "documented_items": [
+          "percent_decode_strict",
+          "percent_decode_str_strict",
+          "InvalidPercentEscape",
+          "offset"
+        ],
+        "docs_ok": true,
+        "no_default_exit": 0,
+        "msrv_exit": 0,
+        "rustdoc_exit": 0,
+        "patch_sha256": "45bcc164386e81626c7c42da55a2c7855e9960f316ebc4183746edb5d8018218",
+        "pass": true
+      }
+    },
+    {
+      "project": "percent-encoding",
+      "agent": "zcode",
+      "model": "GLM-5.4 最高",
+      "execution": "archived_patch_replay",
+      "patch": "../../JG-0034-cross-agent-performance/evidence/desktop-round-patches/percent-encoding-zcode.diff",
+      "independent": {
+        "source": "percent-encoding-2.3.2",
+        "archive_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+        "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+        "scope_ok": true,
+        "snapshot_unchanged": true,
+        "independent_exit": 0,
+        "independent_tests_passed": 5,
+        "documented_items": [
+          "percent_decode_strict",
+          "percent_decode_str_strict",
+          "InvalidPercentEscape",
+          "offset"
+        ],
+        "docs_ok": true,
+        "no_default_exit": 0,
+        "msrv_exit": 0,
+        "rustdoc_exit": 0,
+        "patch_sha256": "6c40df16dac263c09f1423a38d67dc8857e3a027065f7ebf9514f6cf672c6f43",
+        "pass": true
+      }
+    },
+    {
+      "project": "percent-encoding",
+      "agent": "jiguang-gpt",
+      "model": "gpt-6.2-sol",
+      "execution": "fresh_official_api",
+      "patch": "patches/percent-encoding-jiguang-gpt.diff",
+      "independent": {
+        "source": "percent-encoding-2.3.2",
+        "archive_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+        "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+        "scope_ok": true,
+        "snapshot_unchanged": true,
+        "independent_exit": 0,
+        "independent_tests_passed": 5,
+        "documented_items": [
+          "percent_decode_strict",
+          "percent_decode_str_strict",
+          "InvalidPercentEscape",
+          "offset"
+        ],
+        "docs_ok": true,
+        "no_default_exit": 0,
+        "msrv_exit": 0,
+        "rustdoc_exit": 0,
+        "patch_sha256": "34dbf93003827bb14f73e4777a4bef18ba0fc7ec9cc1eb678e21faa6a7199c3a",
+        "pass": true
+      },
+      "runtime": {
+        "runner_sha256": "11ddbe830c556d1cc9222170a0a5a693d667329aa173243bc00e91edc656e215",
+        "profile_argv": [
+          "--model",
+          "gpt-6.2-sol",
+          "--protocol",
+          "responses",
+          "--profile",
+          "openai-responses-v2"
+        ],
+        "budget_cli": [
+          "--max-steps",
+          "22",
+          "--max-tools",
+          "24",
+          "--max-tokens",
+          "130000",
+          "--max-output-tokens",
+          "6000",
+          "--max-input-bytes",
+          "110000",
+          "--request-timeout",
+          "45",
+          "--timeout",
+          "220"
+        ],
+        "task_id": "7d9d0f2c-0588-4150-8bf4-8e515966e18c",
+        "outcome": "completed",
+        "cli_exit": 0,
+        "seconds": 37.912,
+        "pre_edit_failure_reproduced": true,
+        "required_criteria": [
+          "check-1",
+          "check-2",
+          "check-3",
+          "check-4"
+        ],
+        "verified_criteria_on_final_snapshot": [
+          "check-1",
+          "check-2",
+          "check-3",
+          "check-4"
+        ],
+        "runner_pass": true,
+        "model_requests": 12,
+        "known_tokens": 47347,
+        "tools": [
+          [
+            "verify",
+            "error"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "list_files",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "edit_file",
+            "ok"
+          ],
+          [
+            "write_file",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ]
+        ],
+        "model_errors": [],
+        "valid_tool_calls": 14,
+        "settled_tool_calls": 14,
+        "verification_failed_then_repaired": true
+      }
+    },
+    {
+      "project": "percent-encoding",
+      "agent": "jiguang-flash",
+      "model": "deepseek-flash",
+      "execution": "fresh_official_api",
+      "patch": "patches/percent-encoding-jiguang-flash.diff",
+      "independent": {
+        "source": "percent-encoding-2.3.2",
+        "archive_sha256": "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+        "initial_tree": "5361ed0a2122d632ad75f133ac51e093f281c374",
+        "scope_ok": true,
+        "snapshot_unchanged": true,
+        "independent_exit": 0,
+        "independent_tests_passed": 5,
+        "documented_items": [
+          "percent_decode_strict",
+          "percent_decode_str_strict",
+          "InvalidPercentEscape",
+          "offset"
+        ],
+        "docs_ok": true,
+        "no_default_exit": 0,
+        "msrv_exit": 0,
+        "rustdoc_exit": 0,
+        "patch_sha256": "75b64b8ef08248c54a1bba3c09ba159f339735659ef4a3c149b705f325d1b678",
+        "pass": true
+      },
+      "runtime": {
+        "runner_sha256": "11ddbe830c556d1cc9222170a0a5a693d667329aa173243bc00e91edc656e215",
+        "profile_argv": [
+          "--model",
+          "deepseek-flash",
+          "--protocol",
+          "messages",
+          "--profile",
+          "deepseek-flash-messages-v7",
+          "--thinking",
+          "enabled"
+        ],
+        "budget_cli": [
+          "--max-steps",
+          "22",
+          "--max-tools",
+          "24",
+          "--max-tokens",
+          "130000",
+          "--max-output-tokens",
+          "6000",
+          "--max-input-bytes",
+          "110000",
+          "--request-timeout",
+          "45",
+          "--timeout",
+          "220"
+        ],
+        "task_id": "5884f2d7-45b2-4b66-9118-c8faa411766e",
+        "outcome": "completed",
+        "cli_exit": 0,
+        "seconds": 34.903,
+        "pre_edit_failure_reproduced": true,
+        "required_criteria": [
+          "check-1",
+          "check-2",
+          "check-3",
+          "check-4"
+        ],
+        "verified_criteria_on_final_snapshot": [
+          "check-1",
+          "check-2",
+          "check-3",
+          "check-4"
+        ],
+        "runner_pass": true,
+        "model_requests": 12,
+        "known_tokens": 105055,
+        "tools": [
+          [
+            "verify",
+            "error"
+          ],
+          [
+            "list_files",
+            "error"
+          ],
+          [
+            "list_files",
+            "ok"
+          ],
+          [
+            "list_files",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "error"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "write_file",
+            "ok"
+          ],
+          [
+            "edit_file",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ]
+        ],
+        "model_errors": [],
+        "valid_tool_calls": 14,
+        "settled_tool_calls": 16,
+        "verification_failed_then_repaired": true
+      }
+    }
+  ]
+}
