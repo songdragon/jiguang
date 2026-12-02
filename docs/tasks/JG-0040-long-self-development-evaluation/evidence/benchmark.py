@@ -90,7 +90,8 @@ def verify_interruption(out, interrupted):
     return intent["execution_id"]
 
 
-def live(out, baseline, runner, provider, interrupt, *, argument_diagnostics=False):
+def live(out, baseline, runner, provider, interrupt, *,
+         argument_diagnostics=False, resume_input=""):
     repo, state = out / "workspace", out / "state"
     run_env = local_env()
     run_env["HOME"] = os.environ["HOME"]
@@ -111,6 +112,8 @@ def live(out, baseline, runner, provider, interrupt, *, argument_diagnostics=Fal
     model, profile, *protocol = SETTINGS[provider]
     resume = [runner, "--workspace", repo, "--data-dir", state, "resume", task,
               "--provider", provider, "--model", model, "--profile", profile, *protocol, *BUDGET]
+    if resume_input:
+        resume.extend(["--input", resume_input])
     (database,) = state.glob("*/tasks.sqlite3")
     write_json(out / "runner.json", {
         "binary_sha256": sha(runner), "provider": provider, "model": model, "profile": profile,
@@ -269,6 +272,7 @@ def main():
     parser.add_argument("--provider", choices=SETTINGS)
     parser.add_argument("--interrupt", action="store_true")
     parser.add_argument("--argument-diagnostics", action="store_true")
+    parser.add_argument("--resume-input-file", type=Path, help="Read optional guidance for the live Run.")
     args = parser.parse_args()
     out, baseline = args.out.resolve(), args.baseline.resolve(strict=True)
     if args.action in ("prepare", "live"):
@@ -283,9 +287,10 @@ def main():
         return score_saved_trial(out, baseline, args.runner.resolve(strict=True), args.interrupt)
     if args.runner is None or args.provider is None:
         parser.error("Live trials require --runner and --provider.")
+    guidance = args.resume_input_file.read_text() if args.resume_input_file else ""
     started = time.monotonic()
     result = live(out, baseline, args.runner.resolve(strict=True), args.provider, args.interrupt,
-                  argument_diagnostics=args.argument_diagnostics)
+                  argument_diagnostics=args.argument_diagnostics, resume_input=guidance)
     result["seconds"] = round(time.monotonic() - started, 3)
     return score_trial(out, baseline, result, args.interrupt)
 

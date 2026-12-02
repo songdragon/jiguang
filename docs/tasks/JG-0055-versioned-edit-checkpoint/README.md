@@ -39,7 +39,8 @@
 第一版在首写前准确重建 14 份请求，首写前及其余可重建的请求共 27 份，都没有触发。
 第二版重建 44 份请求，12 份确实带有提示，最早在序号 57。它仍未产生任何写入。
 两版暂缓采用。已有证据支持改变实验切入点，下一轮冻结可独立评分的第一个交付阶段，
-让行为、兼容性和最终工程验收分别定位长任务究竟在哪一步停滞。
+让行为、兼容性和最终工程验收分别定位长任务究竟在哪一步停滞。后续在
+[JG-0056 分阶段交付](../JG-0056-verified-delivery-phases/README.md)中完成对照。
 
 [逐次官方回执](evidence/trials.json) · [请求回放](evidence/projection.json) ·
 [完全重复候选](evidence/exact-repeat.diff) · [可见版本候选](evidence/visible-source.diff)

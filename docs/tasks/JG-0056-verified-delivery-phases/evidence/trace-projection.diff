@@ -1,0 +1,293 @@
+--- a/crates/jiguang-core/src/run.rs
++++ b/crates/jiguang-core/src/run.rs
+@@ -19,9 +19,12 @@
+     profile::ProfileId,
+ };
+ 
++mod diagnostic_prewrite;
+ mod failure;
+ mod phase;
+ mod request;
++
++pub use diagnostic_prewrite::{reconstruct_checked_request, reconstruct_prewrite_requests};
+ 
+ use failure::{FailureAction, decide_model_failure, retry_delay};
+ use request::PreparedRequest;
+diff --git a/crates/jiguang-core/src/run/diagnostic_prewrite.rs b/crates/jiguang-core/src/run/diagnostic_prewrite.rs
+new file mode 100644
+index 0000000..24717e2
+--- /dev/null
++++ b/crates/jiguang-core/src/run/diagnostic_prewrite.rs
+@@ -0,0 +1,181 @@
++use super::*;
++
++/// Reconstructs official requests up to the first edit after a Fake-seeded checkpoint.
++pub fn reconstruct_prewrite_requests(
++    events: Vec<Envelope>,
++    model: &impl ModelAdapter,
++    project_instructions: &str,
++) -> Result<Vec<(u64, usize, Vec<u8>)>, String> {
++    let mut events = events.into_iter();
++    let first = events.next().ok_or("missing creation event")?;
++    let mut ledger = Ledger::replay(vec![first])?;
++    let mut requests = Vec::new();
++    let mut history_start = 0;
++    let mut live = false;
++    for event in events {
++        match &event.event {
++            Event::RunStarted { run } => {
++                history_start = ledger.history.len();
++                live = !matches!(run.model, ModelBinding::Fake { .. });
++            }
++            Event::ModelStarted { input_bytes, .. } if live => {
++                let run = ledger.run.as_ref().ok_or("missing run")?;
++                let bytes = reconstruct(
++                    &ledger,
++                    run,
++                    &run.baseline,
++                    model,
++                    project_instructions,
++                    history_start,
++                )?;
++                requests.push((event.seq, *input_bytes, bytes));
++            }
++            Event::ToolStarted { intent } if live && matches!(intent.effect, Effect::Files(_)) => {
++                break;
++            }
++            Event::ModelFinished { error: Some(_), .. } | Event::CompletionEvaluated { .. }
++                if live =>
++            {
++                break;
++            }
++            Event::ToolFinished { result, .. } if live => {
++                if let Some(evidence) = result.verification_evidence.as_deref() {
++                    let baseline = &ledger.run.as_ref().ok_or("missing run")?.baseline;
++                    if &evidence.before != baseline || evidence.after.as_ref() != Some(baseline) {
++                        return Err("verifier changed workspace before first write".into());
++                    }
++                }
++            }
++            _ => {}
++        }
++        ledger.apply(event)?;
++    }
++    Ok(requests)
++}
++
++/// Replays one request whose workspace fingerprint is known from a settled check.
++pub fn reconstruct_checked_request(
++    events: Vec<Envelope>,
++    target: u64,
++    model: &impl ModelAdapter,
++    project_instructions: &str,
++) -> Result<Vec<(u64, usize, Vec<u8>)>, String> {
++    let mut events = events.into_iter();
++    let first = events.next().ok_or("missing creation event")?;
++    let mut ledger = Ledger::replay(vec![first])?;
++    let mut history_start = 0;
++    let mut current = None;
++    let mut feedback_unknown = false;
++    for event in events {
++        match &event.event {
++            Event::RunStarted { run } => {
++                history_start = ledger.history.len();
++                current = Some(run.baseline.clone());
++                feedback_unknown = false;
++                if matches!(run.model, ModelBinding::Fake { .. }) {
++                    feedback_unknown = true;
++                }
++            }
++            Event::ToolStarted { intent } if intent.effect != Effect::ReadOnly => {
++                current = None;
++            }
++            Event::ToolFinished { result, .. } => {
++                if let Some(proof) = result.verification_evidence.as_ref() {
++                    current = proof.after.clone();
++                }
++            }
++            Event::ModelFinished { error: Some(_), .. } | Event::CompletionEvaluated { .. } => {
++                feedback_unknown = true;
++            }
++            Event::ModelStarted { input_bytes, .. } if event.seq == target => {
++                if feedback_unknown {
++                    return Err("cannot reconstruct intervening model feedback".into());
++                }
++                let workspace = current.as_ref().ok_or("no settled workspace observation")?;
++                let run = ledger.run.as_ref().ok_or("missing run")?;
++                let bytes = reconstruct(
++                    &ledger,
++                    run,
++                    workspace,
++                    model,
++                    project_instructions,
++                    history_start,
++                )?;
++                return Ok(vec![(event.seq, *input_bytes, bytes)]);
++            }
++            _ => {}
++        }
++        ledger.apply(event)?;
++    }
++    Err("requested event is missing".into())
++}
++
++fn reconstruct(
++    ledger: &Ledger,
++    run: &Run,
++    workspace: &Snapshot,
++    model: &impl ModelAdapter,
++    project_instructions: &str,
++    history_start: usize,
++) -> Result<Vec<u8>, String> {
++    let remaining_tokens = run.budget.tokens.saturating_sub(ledger.accounted_tokens());
++    let model_tools = run
++        .profile
++        .tools(!ledger.task.allowed_commands.is_empty() || !run.granted_commands.is_empty());
++    let scope = ReplayScope {
++        binding: &run.model,
++        version: model.replay_version(),
++        profile: run.profile,
++        client: model.client_id(),
++    };
++    let feedback = String::new();
++    let input_bytes = run.budget.input_bytes;
++    let missing = completion::missing(&ledger.task, &ledger.history, workspace);
++    let changed_paths = request::changed_paths(ledger);
++    let observed_checks = request::observed_checks(ledger, run, workspace);
++    let phase_plan = phase::PhasePlan::from_input(&run.user_input, &ledger.task)?;
++    let phase_guidance = phase_plan.as_ref().map(|plan| plan.guidance(&ledger.task, &ledger.history));
++    let input = phase_guidance.as_deref().unwrap_or(&run.user_input);
++    let (user_input, trailing_user_input) = run.profile.place_user_input(input);
++    let mut context = Context {
++        task: &ledger.task,
++        project_instructions: Some(project_instructions),
++        baseline: &run.baseline,
++        workspace,
++        changed_paths: &changed_paths,
++        missing_criteria: &missing,
++        observed_checks: &observed_checks,
++        remaining_tool_calls: run.budget.tools.saturating_sub(ledger.run_tools),
++        remaining_tokens,
++        discovery_streak: if run.profile.compacts_discovery() {
++            ledger.history[history_start..]
++                .iter()
++                .rev()
++                .take_while(|exchange| exchange.intent.effect == Effect::ReadOnly)
++                .filter(|exchange| successful_discovery(exchange))
++                .count()
++        } else {
++            0
++        },
++        user_input,
++        trailing_user_input,
++        profile: run.profile,
++        tools: &model_tools,
++        granted_commands: &run.granted_commands,
++        feedback: &feedback,
++        omitted_tool_exchanges: 0,
++        history: &ledger.history,
++        assistant_replays: &ledger.assistant_replays,
++        recovery_start: ledger.recovery_start,
++    };
++    request::prepare_request(
++        &mut context,
++        scope,
++        model,
++        input_bytes,
++        remaining_tokens,
++        run.budget.output_tokens,
++    )
++    .map(|prepared| prepared.bytes)
++    .map_err(|(_, message)| message)
++}
+diff --git a/crates/jiguang-platform/examples/trace_request_visibility.rs b/crates/jiguang-platform/examples/trace_request_visibility.rs
+new file mode 100644
+index 0000000..52cb921
+--- /dev/null
++++ b/crates/jiguang-platform/examples/trace_request_visibility.rs
+@@ -0,0 +1,85 @@
++use std::{env, fs, path::Path};
++
++use jiguang_core::{
++    event::{Envelope, Event},
++    model::{ModelAdapter, ModelBinding},
++    run::{reconstruct_checked_request, reconstruct_prewrite_requests},
++};
++use jiguang_platform::{
++    providers::{messages::Messages, responses::Responses},
++    storage::replay::PrivateReplayStore,
++};
++
++fn replay(
++    events: Vec<Envelope>,
++    adapter: &impl ModelAdapter,
++    instructions: &str,
++) -> Result<Vec<(u64, usize, Vec<u8>)>, String> {
++    if let Ok(value) = env::var("JIGUANG_TRACE_CHECKED_REQUEST_SEQ") {
++        let seq = value
++            .parse()
++            .map_err(|_| "invalid request event sequence")?;
++        reconstruct_checked_request(events, seq, adapter, instructions)
++    } else {
++        reconstruct_prewrite_requests(events, adapter, instructions)
++    }
++}
++
++fn main() -> Result<(), String> {
++    let args: Vec<_> = env::args_os().collect();
++    let [_, events_path, replay_path, request_dir, instructions_path] = args.as_slice() else {
++        return Err(
++            "usage: trace_request_visibility EVENTS REPLAY_DIR OUTPUT_DIR AGENTS_MD".into(),
++        );
++    };
++    let instructions = fs::read_to_string(instructions_path).map_err(|error| error.to_string())?;
++    let events = fs::read_to_string(events_path).map_err(|error| error.to_string())?;
++    let events: Vec<Envelope> = events
++        .lines()
++        .map(serde_json::from_str)
++        .collect::<Result<_, _>>()
++        .map_err(|error| error.to_string())?;
++    let binding = events
++        .iter()
++        .find_map(|event| match &event.event {
++            Event::RunStarted { run } if !matches!(run.model, ModelBinding::Fake { .. }) => {
++                Some(run.model.clone())
++            }
++            _ => None,
++        })
++        .ok_or("missing recorded model")?;
++    let requests = match binding {
++        ModelBinding::Responses {
++            endpoint, model, ..
++        } => replay(
++            events,
++            &Responses::new(&endpoint, &model, None)?,
++            &instructions,
++        )?,
++        ModelBinding::Messages {
++            vendor,
++            endpoint,
++            model,
++            thinking,
++            ..
++        } => {
++            let store = PrivateReplayStore::open(replay_path.into())?;
++            let adapter = Messages::new(vendor, &endpoint, &model, None, thinking, Some(store))?;
++            replay(events, &adapter, &instructions)?
++        }
++        _ => return Err("unsupported recorded model".into()),
++    };
++    for (seq, expected, body) in requests {
++        if env::var_os("JIGUANG_DIAGNOSTIC_ALLOW_CHANGED_LENGTH").is_none()
++            && body.len() != expected
++        {
++            return Err(format!(
++                "request {seq}: expected {expected}, rebuilt {}",
++                body.len()
++            ));
++        }
++        fs::write(Path::new(request_dir).join(format!("{seq}.json")), body)
++            .map_err(|error| error.to_string())?;
++    }
++    Ok(())
++}

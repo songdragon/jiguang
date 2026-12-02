@@ -1,0 +1,738 @@
+[
+  {
+    "initial_snapshot": {
+      "fingerprint": "dce09dbfb34e2e91804d953919a4819edf414497bd9318a527d4568d3398cff3",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "patch_sha256": "3cd6d7200965e521cb8ba5ebe6d48cf983a90dccdc6036da835a88cf4de2df67",
+    "runner_sha256": "c4806c947e0a64cdb3ed00d22de249ab14fe6a51e33d40bade8010ad545249bd",
+    "automatic_probe": false,
+    "remaining_stages": [
+      {
+        "outcome": "completed",
+        "exit_code": 0,
+        "current_snapshot": {
+          "fingerprint": "cad10d8fdb93805ced591729cafce116775eb57617036141972827455f0ccdd7",
+          "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+        },
+        "verified_criteria": [
+          "compatibility"
+        ],
+        "missing": [],
+        "requested_approval": null,
+        "human_interventions": 0,
+        "provider_runs": 1,
+        "first_write_seq": 53,
+        "external_verifier_reads": [
+          37
+        ],
+        "previously_read_source": {
+          "reads_before_first_write": 5,
+          "fully_previously_observed": 0
+        },
+        "checks_before_write": [
+          [
+            49,
+            "compatibility",
+            "error"
+          ]
+        ],
+        "reproduced_feature_gap": false,
+        "final_only_checks_before_write": [
+          "compatibility"
+        ],
+        "last_failed_check": [
+          64,
+          "compatibility",
+          "error"
+        ],
+        "successful_recovery": null,
+        "request_bytes": 737328,
+        "model_requests": 17,
+        "known_tokens": 198302,
+        "tools": [
+          [
+            "list_files",
+            "ok"
+          ],
+          [
+            "list_files",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "error"
+          ],
+          [
+            "list_files",
+            "error"
+          ],
+          [
+            "verify",
+            "error"
+          ],
+          [
+            "edit_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "verify",
+            "error"
+          ],
+          [
+            "edit_file",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ],
+          [
+            "list_files",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ]
+        ],
+        "model_errors": [],
+        "valid_tool_calls": 19,
+        "settled_tool_calls": 21,
+        "verification_failed_then_repaired": true,
+        "stage": "compatibility",
+        "required_checks": [
+          "compatibility"
+        ],
+        "initial_snapshot": {
+          "fingerprint": "dce09dbfb34e2e91804d953919a4819edf414497bd9318a527d4568d3398cff3",
+          "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+        },
+        "automatic_probe": null,
+        "goal_sha256": "9abe6de416ab2735bb5d13ca0a7e0f37a29000c3a491725aabd2167f299b6a29",
+        "accepted": true
+      },
+      {
+        "outcome": "budget_exhausted",
+        "exit_code": 1,
+        "current_snapshot": {
+          "fingerprint": "cad10d8fdb93805ced591729cafce116775eb57617036141972827455f0ccdd7",
+          "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+        },
+        "verified_criteria": [
+          "behavior",
+          "compatibility"
+        ],
+        "missing": [
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          }
+        ],
+        "requested_approval": null,
+        "human_interventions": 0,
+        "provider_runs": 1,
+        "first_write_seq": null,
+        "external_verifier_reads": [
+          50
+        ],
+        "previously_read_source": {
+          "reads_before_first_write": 20,
+          "fully_previously_observed": 12
+        },
+        "checks_before_write": [
+          [
+            7,
+            "behavior",
+            "ok"
+          ],
+          [
+            39,
+            "compatibility",
+            "ok"
+          ]
+        ],
+        "reproduced_feature_gap": false,
+        "final_only_checks_before_write": [
+          "compatibility"
+        ],
+        "last_failed_check": null,
+        "successful_recovery": null,
+        "request_bytes": 793316,
+        "model_requests": 15,
+        "known_tokens": 220250,
+        "tools": [
+          [
+            "verify",
+            "ok"
+          ],
+          [
+            "list_files",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "error"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "list_files",
+            "ok"
+          ],
+          [
+            "list_files",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ]
+        ],
+        "model_errors": [],
+        "valid_tool_calls": 28,
+        "settled_tool_calls": 29,
+        "verification_failed_then_repaired": false,
+        "stage": "delivery",
+        "required_checks": [
+          "behavior",
+          "compatibility",
+          "quality"
+        ],
+        "initial_snapshot": {
+          "fingerprint": "cad10d8fdb93805ced591729cafce116775eb57617036141972827455f0ccdd7",
+          "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+        },
+        "automatic_probe": null,
+        "goal_sha256": "9f4e8159860a238a524b594505d1713299901dd61e6b63af1286b0fcedf48af0",
+        "accepted": false
+      }
+    ],
+    "grade": {
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "pass": false,
+      "patch_sha256": "679211585e5b1e07640a9a29961da53c628a4c654f21ed9bbd6a0259b90c35d1",
+      "failure_detail": "AssertionError: Add an executable regression test."
+    },
+    "remaining_stages_delivered": false,
+    "trial": "checkpoint-control"
+  },
+  {
+    "initial_snapshot": {
+      "fingerprint": "dce09dbfb34e2e91804d953919a4819edf414497bd9318a527d4568d3398cff3",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "patch_sha256": "3cd6d7200965e521cb8ba5ebe6d48cf983a90dccdc6036da835a88cf4de2df67",
+    "runner_sha256": "c4806c947e0a64cdb3ed00d22de249ab14fe6a51e33d40bade8010ad545249bd",
+    "automatic_probe": true,
+    "remaining_stages": [
+      {
+        "outcome": "completed",
+        "exit_code": 0,
+        "current_snapshot": {
+          "fingerprint": "cad10d8fdb93805ced591729cafce116775eb57617036141972827455f0ccdd7",
+          "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+        },
+        "verified_criteria": [
+          "compatibility"
+        ],
+        "missing": [],
+        "requested_approval": null,
+        "human_interventions": 0,
+        "provider_runs": 1,
+        "first_write_seq": 64,
+        "external_verifier_reads": [
+          41,
+          46
+        ],
+        "previously_read_source": {
+          "reads_before_first_write": 5,
+          "fully_previously_observed": 0
+        },
+        "checks_before_write": [
+          [
+            7,
+            "compatibility",
+            "error"
+          ]
+        ],
+        "reproduced_feature_gap": false,
+        "final_only_checks_before_write": [
+          "compatibility"
+        ],
+        "last_failed_check": [
+          77,
+          "compatibility",
+          "error"
+        ],
+        "successful_recovery": null,
+        "request_bytes": 696295,
+        "model_requests": 17,
+        "known_tokens": 194814,
+        "tools": [
+          [
+            "list_files",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "error"
+          ],
+          [
+            "read_file",
+            "error"
+          ],
+          [
+            "list_files",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "edit_file",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "verify",
+            "error"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "edit_file",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ]
+        ],
+        "model_errors": [],
+        "valid_tool_calls": 20,
+        "settled_tool_calls": 22,
+        "verification_failed_then_repaired": true,
+        "stage": "compatibility",
+        "required_checks": [
+          "compatibility"
+        ],
+        "initial_snapshot": {
+          "fingerprint": "dce09dbfb34e2e91804d953919a4819edf414497bd9318a527d4568d3398cff3",
+          "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+        },
+        "automatic_probe": {
+          "snapshot": {
+            "fingerprint": "dce09dbfb34e2e91804d953919a4819edf414497bd9318a527d4568d3398cff3",
+            "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+          },
+          "missing": [
+            {
+              "criterion_id": "compatibility",
+              "reason": "failed"
+            }
+          ]
+        },
+        "goal_sha256": "9abe6de416ab2735bb5d13ca0a7e0f37a29000c3a491725aabd2167f299b6a29",
+        "accepted": true
+      },
+      {
+        "outcome": "budget_exhausted",
+        "exit_code": 1,
+        "current_snapshot": {
+          "fingerprint": "cad10d8fdb93805ced591729cafce116775eb57617036141972827455f0ccdd7",
+          "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+        },
+        "verified_criteria": [
+          "behavior"
+        ],
+        "missing": [
+          {
+            "criterion_id": "compatibility",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "failed"
+          }
+        ],
+        "requested_approval": null,
+        "human_interventions": 0,
+        "provider_runs": 1,
+        "first_write_seq": null,
+        "external_verifier_reads": [
+          27
+        ],
+        "previously_read_source": {
+          "reads_before_first_write": 12,
+          "fully_previously_observed": 1
+        },
+        "checks_before_write": [
+          [
+            7,
+            "behavior",
+            "ok"
+          ],
+          [
+            41,
+            "quality",
+            "error"
+          ],
+          [
+            115,
+            "behavior",
+            "ok"
+          ]
+        ],
+        "reproduced_feature_gap": false,
+        "final_only_checks_before_write": [
+          "quality"
+        ],
+        "last_failed_check": [
+          41,
+          "quality",
+          "error"
+        ],
+        "successful_recovery": null,
+        "request_bytes": 763312,
+        "model_requests": 18,
+        "known_tokens": 219976,
+        "tools": [
+          [
+            "verify",
+            "ok"
+          ],
+          [
+            "list_files",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "error"
+          ],
+          [
+            "list_files",
+            "ok"
+          ],
+          [
+            "list_files",
+            "ok"
+          ],
+          [
+            "verify",
+            "error"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "read_file",
+            "ok"
+          ],
+          [
+            "search",
+            "ok"
+          ],
+          [
+            "list_files",
+            "ok"
+          ],
+          [
+            "verify",
+            "ok"
+          ],
+          [
+            "list_files",
+            "ok"
+          ],
+          [
+            "list_files",
+            "ok"
+          ]
+        ],
+        "model_errors": [],
+        "valid_tool_calls": 31,
+        "settled_tool_calls": 32,
+        "verification_failed_then_repaired": false,
+        "stage": "delivery",
+        "required_checks": [
+          "behavior",
+          "compatibility",
+          "quality"
+        ],
+        "initial_snapshot": {
+          "fingerprint": "cad10d8fdb93805ced591729cafce116775eb57617036141972827455f0ccdd7",
+          "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+        },
+        "automatic_probe": null,
+        "goal_sha256": "9f4e8159860a238a524b594505d1713299901dd61e6b63af1286b0fcedf48af0",
+        "accepted": false
+      }
+    ],
+    "grade": {
+      "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+      "pass": false,
+      "patch_sha256": "679211585e5b1e07640a9a29961da53c628a4c654f21ed9bbd6a0259b90c35d1",
+      "failure_detail": "AssertionError: Add an executable regression test."
+    },
+    "remaining_stages_delivered": false,
+    "trial": "checkpoint-probe"
+  }
+]

@@ -1,0 +1,40 @@
+{
+  "seq": 236,
+  "proof": {
+    "task_revision": 1,
+    "criterion_id": "quality",
+    "argv": [
+      "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+      "-I",
+      "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0040-long-self-development-evaluation/evidence/public_status.py",
+      "quality",
+      "/private/tmp/jiguang-long-eval.4QuAwS/baseline-target/debug/jiguang",
+      "/private/tmp/jiguang-phases.rBVhgO/phased-deepseek/public-target"
+    ],
+    "exit_code": 1,
+    "before": {
+      "fingerprint": "9471d141c59dcb9f50d6c732b2da72cb855d116414bdbc3a7b1f7923981f2a80",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    },
+    "after": {
+      "fingerprint": "9471d141c59dcb9f50d6c732b2da72cb855d116414bdbc3a7b1f7923981f2a80",
+      "head": "56ac7e3cfb0b38c84fe54ffa6e0972732f3dc401"
+    }
+  },
+  "clippy_diagnostic": "error: this function has too many arguments (8/7)",
+  "independent_grade": {
+    "holdout_sha256": "60a1d8e8277b5b1167f3ae6161238b973521b18dd05edfe9ce1c39e01fb8f971",
+    "changed": [
+      "crates/jiguang-cli/src/commands.rs",
+      "crates/jiguang-cli/src/inspection.rs",
+      "crates/jiguang-cli/src/main.rs",
+      "crates/jiguang-cli/src/render.rs",
+      "crates/jiguang-cli/tests/status_checks.rs"
+    ],
+    "behavior": true,
+    "compatibility": true,
+    "holdout": true,
+    "pass": false,
+    "patch_sha256": "b633f6c53c7381f6db82feba4c017c540a9f044370e1519f94afabf5610fa58d"
+  }
+}

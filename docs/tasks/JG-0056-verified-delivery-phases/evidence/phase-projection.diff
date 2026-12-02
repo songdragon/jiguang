@@ -1,0 +1,235 @@
+diff --git a/crates/jiguang-core/src/run.rs b/crates/jiguang-core/src/run.rs
+index a692688..431e8f0 100644
+--- a/crates/jiguang-core/src/run.rs
++++ b/crates/jiguang-core/src/run.rs
+@@ -20,6 +20,7 @@ use crate::{
+ };
+ 
+ mod failure;
++mod phase;
+ mod request;
+ 
+ use failure::{FailureAction, decide_model_failure, retry_delay};
+@@ -282,6 +283,10 @@ async fn drive(
+         return Ok((RunOutcome::Blocked, message));
+     }
+ 
++    let phase_plan = match phase::PhasePlan::from_input(&run.user_input, &ledger.task) {
++        Ok(plan) => plan,
++        Err(error) => return Ok((RunOutcome::Blocked, error)),
++    };
+     let project_instructions = match tools.project_instructions(work) {
+         Ok(instructions) => instructions,
+         Err(error) => return Ok((RunOutcome::Blocked, error)),
+@@ -323,7 +328,11 @@ async fn drive(
+         let missing = completion::missing(&ledger.task, &ledger.history, &workspace);
+         let changed_paths = request::changed_paths(ledger);
+         let observed_checks = request::observed_checks(ledger, run, &workspace);
+-        let (user_input, trailing_user_input) = run.profile.place_user_input(&run.user_input);
++        let phase_guidance = phase_plan
++            .as_ref()
++            .map(|plan| plan.guidance(&ledger.task, &ledger.history));
++        let input = phase_guidance.as_deref().unwrap_or(&run.user_input);
++        let (user_input, trailing_user_input) = run.profile.place_user_input(input);
+         let mut context = Context {
+             task: &ledger.task,
+             project_instructions: project_instructions.as_deref(),
+diff --git a/crates/jiguang-core/src/run/phase.rs b/crates/jiguang-core/src/run/phase.rs
+new file mode 100644
+index 0000000..33030e3
+--- /dev/null
++++ b/crates/jiguang-core/src/run/phase.rs
+@@ -0,0 +1,193 @@
++use std::collections::HashSet;
++
++use serde::Deserialize;
++
++use crate::{
++    ports::{Effect, ToolCall, ToolExchange, ToolStatus},
++    task::Task,
++};
++
++const PREFIX: &str = "JIGUANG_EVAL_PHASES\n";
++const FINAL_GUIDANCE: &str = "Each implementation checkpoint has passed at least once. Review the current missing criteria and rerun every check invalidated by edits. Finish after the full task and current final acceptance are satisfied.";
++
++#[derive(Deserialize)]
++#[serde(deny_unknown_fields)]
++struct Phase {
++    criterion_id: String,
++    guidance: String,
++}
++
++pub(super) struct PhasePlan(Vec<Phase>);
++
++impl PhasePlan {
++    pub(super) fn from_input(input: &str, task: &Task) -> Result<Option<Self>, String> {
++        let Some(input) = input.strip_prefix(PREFIX) else {
++            return Ok(None);
++        };
++        let phases: Vec<Phase> =
++            serde_json::from_str(input).map_err(|error| format!("Invalid phase plan: {error}"))?;
++        let mut criteria = HashSet::new();
++        for phase in &phases {
++            if phase.guidance.trim().is_empty()
++                || task.criterion(&phase.criterion_id).is_none()
++                || !criteria.insert(&phase.criterion_id)
++            {
++                return Err(
++                    "Each phase must name a distinct registered criterion and guidance.".into(),
++                );
++            }
++        }
++        if phases.len() < 2 || phases.len() != task.acceptance_criteria.len() {
++            return Err("The phase plan must cover all registered criteria.".into());
++        }
++        Ok(Some(Self(phases)))
++    }
++
++    pub(super) fn guidance(&self, task: &Task, history: &[ToolExchange]) -> String {
++        let passed: HashSet<_> = history
++            .iter()
++            .filter_map(|entry| passed_check(task, entry))
++            .collect();
++        let Some((index, phase)) = self
++            .0
++            .iter()
++            .enumerate()
++            .find(|(_, phase)| !passed.contains(phase.criterion_id.as_str()))
++        else {
++            return FINAL_GUIDANCE.into();
++        };
++        format!(
++            "Implementation phase {}/{} (registered checkpoint: {}). Continue through all phases before the final report. The checkpoint advances on verification evidence. Final acceptance still uses the current workspace.\n\n{}",
++            index + 1,
++            self.0.len(),
++            phase.criterion_id,
++            phase.guidance,
++        )
++    }
++}
++
++fn passed_check<'a>(task: &Task, entry: &'a ToolExchange) -> Option<&'a str> {
++    let ToolCall::Verify { criterion_id } = &entry.intent.call else {
++        return None;
++    };
++    let check = task.criterion(criterion_id)?;
++    let proof = entry.result.verification_evidence.as_deref()?;
++    (entry.result.status == ToolStatus::Ok
++        && entry.intent.effect == Effect::Command
++        && !proof.legacy
++        && proof.criterion_id == *criterion_id
++        && proof.task_revision == task.revision
++        && proof.argv == check.argv
++        && proof.exit_code == Some(0)
++        && proof.after.as_ref() == Some(&proof.before))
++    .then_some(criterion_id)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::{
++        ports::{Snapshot, ToolIntent, ToolResult, VerificationEvidence},
++        task::AcceptanceCriterion,
++    };
++
++    fn task() -> Task {
++        Task {
++            id: "task".into(),
++            revision: 3,
++            goal: "Deliver all checks".into(),
++            constraints: vec![],
++            acceptance_criteria: ["behavior", "compatibility"]
++                .map(|id| AcceptanceCriterion {
++                    id: id.into(),
++                    requirement: format!("Pass {id}"),
++                    argv: vec![id.into()],
++                })
++                .into(),
++            allowed_commands: vec![],
++        }
++    }
++
++    const PLAN: &str = r#"[
++        {"criterion_id":"behavior","guidance":"Implement behavior."},
++        {"criterion_id":"compatibility","guidance":"Protect old modes."}
++    ]"#;
++
++    fn verified(id: &str) -> ToolExchange {
++        let current = Snapshot {
++            fingerprint: "current".into(),
++            head: None,
++        };
++        let mut result = ToolResult::new(ToolStatus::Ok, "passed");
++        result.verification_evidence = Some(Box::new(VerificationEvidence {
++            task_revision: 3,
++            criterion_id: id.into(),
++            argv: vec![id.into()],
++            exit_code: Some(0),
++            before: current.clone(),
++            after: Some(current),
++            legacy: false,
++        }));
++        ToolExchange {
++            intent: ToolIntent {
++                execution_id: id.into(),
++                batch_id: None,
++                call: ToolCall::Verify {
++                    criterion_id: id.into(),
++                },
++                effect: Effect::Command,
++                replay: None,
++            },
++            result,
++        }
++    }
++
++    #[test]
++    fn checkpoints_advance_only_with_settled_matching_evidence() {
++        let task = task();
++        let plan = PhasePlan::from_input(&format!("{PREFIX}{PLAN}"), &task)
++            .unwrap()
++            .unwrap();
++        assert!(
++            plan.guidance(&task, &[])
++                .starts_with("Implementation phase 1/2")
++        );
++        let mut first = verified("behavior");
++        first.result.verification_evidence.as_mut().unwrap().after = None;
++        assert!(
++            plan.guidance(&task, &[first])
++                .contains("Implement behavior.")
++        );
++        let mut first = verified("behavior");
++        let mut second = verified("compatibility");
++        second
++            .result
++            .verification_evidence
++            .as_mut()
++            .unwrap()
++            .task_revision -= 1;
++        assert!(
++            plan.guidance(&task, &[first.clone(), second])
++                .starts_with("Implementation phase 2/2")
++        );
++        assert_eq!(
++            plan.guidance(&task, &[first.clone(), verified("compatibility")]),
++            FINAL_GUIDANCE
++        );
++        first.result.verification_evidence.as_mut().unwrap().argv = vec!["different".into()];
++        assert!(
++            plan.guidance(&task, &[first])
++                .starts_with("Implementation phase 1/2")
++        );
++    }
++
++    #[test]
++    fn phase_plan_requires_explicit_marker_and_all_unique_registered_checks() {
++        let task = task();
++        assert!(PhasePlan::from_input(PLAN, &task).unwrap().is_none());
++        let malformed = PLAN.replace("compatibility", "behavior");
++        assert!(PhasePlan::from_input(&format!("{PREFIX}{malformed}"), &task).is_err());
++        let malformed = PLAN.replace("compatibility", "unregistered");
++        assert!(PhasePlan::from_input(&format!("{PREFIX}{malformed}"), &task).is_err());
++    }
++}

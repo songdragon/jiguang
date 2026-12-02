@@ -1,0 +1,14 @@
+[
+  {
+    "criterion_id": "behavior",
+    "guidance": "Get the main behavior working end to end. Reproduce with verify behavior before changing files. Locate the status argument, driver, snapshot inspection and render entry points in crates/jiguang-cli/src. Read their existing status flow and add the smallest coherent CLI branch, projection and JSON/text rendering for the task. Use the existing verified/current/stale/unknown classifications. After the first coherent change, run verify behavior and fix the failure before broadening the change."
+  },
+  {
+    "criterion_id": "compatibility",
+    "guidance": "Protect the old command modes and complete the CLI contract. Check how --checks interacts with the event stream and its --after option, and ensure ordinary status text, JSON and events keep their behavior. Add executable regressions within the permitted test paths. Run verify compatibility as soon as implementation and tests are in place. If it fails, follow its concrete command and output to the smallest fix."
+  },
+  {
+    "criterion_id": "quality",
+    "guidance": "Close the task on the final workspace. Inspect the changed functions for reuse, clear boundaries and maintainable regression tests for current and stale evidence. Run verify quality and fix any specific failures. All three registered checks must pass on the final snapshot. Rerun any check invalidated by a write, then give the final report."
+  }
+]

@@ -101,6 +101,7 @@ def main():
     parser.add_argument("--provider", choices=common.SETTINGS, required=True)
     parser.add_argument("--argument-diagnostics", action="store_true")
     parser.add_argument("--max-tokens", type=int, default=45_000)
+    parser.add_argument("--resume-input-file", type=Path, help="Read optional guidance for the live Run.")
     parser.add_argument("--thinking", choices=("enabled", "disabled"))
     parser.add_argument("--source-sample", choices=SOURCE_SAMPLES)
     parser.add_argument("--quality-patch", type=lambda path: Path(path).resolve(strict=True))
@@ -119,6 +120,8 @@ def main():
     resume = [runner, "--workspace", out / "workspace", "--data-dir", out / "state",
               "resume", task, "--provider", args.provider, "--model", model, "--profile", profile,
               *protocol, *BUDGET, "--max-tokens", str(args.max_tokens)]
+    if args.resume_input_file:
+        resume.extend(["--input", args.resume_input_file.read_text()])
     env = common.local_env()
     env["HOME"] = os.environ["HOME"]
     credential = common.KEYS[args.provider]

@@ -1,0 +1,473 @@
+diff --git a/crates/jiguang-cli/src/commands.rs b/crates/jiguang-cli/src/commands.rs
+index a506d27..876a97d 100644
+--- a/crates/jiguang-cli/src/commands.rs
++++ b/crates/jiguang-cli/src/commands.rs
+@@ -200,11 +200,12 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
+         Action::Status {
+             task,
+             events,
++            checks,
+             after,
+             json,
+         } => {
+             let id = task_id(&store, task)?;
+-            inspection::status(&store, &workspace, id, events, after, json, work).await?;
++            inspection::status(&store, &workspace, id, events, checks, after, json, work).await?;
+             Ok(None)
+         }
+         Action::Tasks { limit, json, query } => {
+diff --git a/crates/jiguang-cli/src/inspection.rs b/crates/jiguang-cli/src/inspection.rs
+index e7bd37b..855a802 100644
+--- a/crates/jiguang-cli/src/inspection.rs
++++ b/crates/jiguang-cli/src/inspection.rs
+@@ -12,6 +12,7 @@ pub(crate) async fn status(
+     workspace: &Workspace,
+     id: String,
+     events: bool,
++    checks: bool,
+     after: u64,
+     json: bool,
+     work: &WorkControl,
+@@ -49,6 +50,37 @@ pub(crate) async fn status(
+         ),
+         Err(error) => (None, Some(error)),
+     };
++    if checks {
++        let view = ledger
++            .task
++            .acceptance_criteria
++            .iter()
++            .map(|criterion| {
++                let gap = missing
++                    .as_ref()
++                    .and_then(|gaps| gaps.iter().find(|gap| gap.criterion_id == criterion.id));
++                let (state, reason) = match (snapshot_error.as_deref(), gap) {
++                    (Some(_), _) => (render::CheckState::Unknown, None),
++                    (None, Some(gap)) => (render::CheckState::Missing, Some(gap.reason)),
++                    (None, None) => (render::CheckState::Verified, None),
++                };
++                render::StatusCheck {
++                    criterion_id: criterion.id.clone(),
++                    requirement: criterion.requirement.clone(),
++                    state,
++                    reason,
++                }
++            })
++            .collect::<Vec<_>>();
++        return render::status_checks(
++            &ledger.task.id,
++            ledger.task.revision,
++            active,
++            snapshot_error.as_deref(),
++            &view,
++            json,
++        );
++    }
+     render::status(
+         &ledger,
+         workspace,
+diff --git a/crates/jiguang-cli/src/main.rs b/crates/jiguang-cli/src/main.rs
+index 5af67dc..53c1283 100644
+--- a/crates/jiguang-cli/src/main.rs
++++ b/crates/jiguang-cli/src/main.rs
+@@ -67,6 +67,9 @@ enum Action {
+         /// Print durable events as JSON Lines.
+         #[arg(long)]
+         events: bool,
++        /// Report each registered acceptance check against the current workspace.
++        #[arg(long, conflicts_with_all = ["events", "after"])]
++        checks: bool,
+         /// Return events following this sequence number.
+         #[arg(long, requires = "events", default_value_t = 0)]
+         after: u64,
+diff --git a/crates/jiguang-cli/src/render.rs b/crates/jiguang-cli/src/render.rs
+index 0c4d690..2438162 100644
+--- a/crates/jiguang-cli/src/render.rs
++++ b/crates/jiguang-cli/src/render.rs
+@@ -1,7 +1,7 @@
+ use std::fmt::Write;
+ 
+ use jiguang_core::{
+-    completion::MissingCheck,
++    completion::{MissingCheck, MissingReason},
+     event::{Envelope, Event, Ledger},
+     ports::ToolCall,
+     run::RunReport,
+@@ -133,6 +133,86 @@ pub(crate) fn report(report: &RunReport, artifacts: &ArtifactStore) {
+     }
+ }
+ 
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub(crate) enum CheckState {
++    Verified,
++    Missing,
++    Unknown,
++}
++
++impl CheckState {
++    fn label(self) -> &'static str {
++        match self {
++            Self::Verified => "verified",
++            Self::Missing => "missing",
++            Self::Unknown => "unknown",
++        }
++    }
++}
++
++#[derive(Debug, Clone)]
++pub(crate) struct StatusCheck {
++    pub criterion_id: String,
++    pub requirement: String,
++    pub state: CheckState,
++    pub reason: Option<MissingReason>,
++}
++
++impl StatusCheck {
++    fn to_json(&self) -> serde_json::Value {
++        serde_json::json!({
++            "criterion_id": self.criterion_id,
++            "requirement": self.requirement,
++            "state": self.state.label(),
++            "reason": self.reason,
++        })
++    }
++}
++
++fn one_line(text: &str) -> String {
++    safe(text).replace('\n', "\\n").replace('\t', "\\t")
++}
++
++pub(crate) fn status_checks(
++    task_id: &str,
++    task_revision: u64,
++    workspace_locked: bool,
++    snapshot_error: Option<&str>,
++    checks: &[StatusCheck],
++    json: bool,
++) -> Result<(), String> {
++    if json {
++        let record = serde_json::json!({
++            "task_id": task_id,
++            "task_revision": task_revision,
++            "workspace_locked": workspace_locked,
++            "snapshot_error": snapshot_error,
++            "checks": checks.iter().map(StatusCheck::to_json).collect::<Vec<_>>(),
++        });
++        println!(
++            "{}",
++            serde_json::to_string_pretty(&record).map_err(|error| error.to_string())?
++        );
++        return Ok(());
++    }
++    if let Some(error) = snapshot_error {
++        println!("Snapshot error: {}", one_line(error));
++    }
++    for check in checks {
++        let line = format!(
++            "{} [{}] {}",
++            one_line(&check.criterion_id),
++            check.state.label(),
++            one_line(&check.requirement)
++        );
++        match &check.reason {
++            Some(reason) => println!("{line} ({reason})"),
++            None => println!("{line}"),
++        }
++    }
++    Ok(())
++}
++
+ pub(crate) fn status(
+     ledger: &Ledger,
+     workspace: &Workspace,
+diff --git a/crates/jiguang-cli/tests/status_checks.rs b/crates/jiguang-cli/tests/status_checks.rs
+new file mode 100644
+index 0000000..4ad8008
+--- /dev/null
++++ b/crates/jiguang-cli/tests/status_checks.rs
+@@ -0,0 +1,285 @@
++use std::{fs, path::PathBuf, process::Command};
++
++use serde_json::{Value, json};
++
++struct Fixture {
++    directory: tempfile::TempDir,
++    workspace: PathBuf,
++    script: PathBuf,
++}
++
++impl Fixture {
++    fn new(initial: &str) -> Self {
++        let directory = tempfile::tempdir().unwrap();
++        let workspace = directory.path().join("repo");
++        fs::create_dir(&workspace).unwrap();
++        assert!(
++            Command::new("git")
++                .args(["init", "-q"])
++                .current_dir(&workspace)
++                .status()
++                .unwrap()
++                .success()
++        );
++        fs::write(workspace.join("app.py"), initial).unwrap();
++        let script = directory.path().join("fake.json");
++        Self {
++            directory,
++            workspace,
++            script,
++        }
++    }
++
++    fn acceptance(&self, id: &str, requirement: &str, expected: &str) -> String {
++        let target = self.directory.path().join(format!("{id}-expected"));
++        fs::write(&target, expected).unwrap();
++        json!({"id": id, "requirement": requirement,
++            "argv": ["cmp", "app.py", target]})
++        .to_string()
++    }
++
++    fn cli(&self) -> Command {
++        let mut cli = Command::new(env!("CARGO_BIN_EXE_jiguang"));
++        cli.arg("--workspace")
++            .arg(&self.workspace)
++            .arg("--data-dir")
++            .arg(self.directory.path().join("state"));
++        cli
++    }
++
++    fn run(&self, arguments: &[&str], actions: &[Value], code: i32) -> Value {
++        let mut turns = actions.to_vec();
++        turns.extend((0..3).map(|_| json!({"action":"finish","message":"The task is done."})));
++        fs::write(&self.script, serde_json::to_vec(&turns).unwrap()).unwrap();
++        let output = self
++            .cli()
++            .args(arguments)
++            .arg("--fake-script")
++            .arg(&self.script)
++            .output()
++            .unwrap();
++        assert_eq!(
++            output.status.code(),
++            Some(code),
++            "{}\n{}",
++            String::from_utf8_lossy(&output.stdout),
++            String::from_utf8_lossy(&output.stderr)
++        );
++        self.status()
++    }
++
++    fn status(&self) -> Value {
++        let output = self.output(&["status", "--json"]);
++        assert!(
++            output.status.success(),
++            "{}",
++            String::from_utf8_lossy(&output.stderr)
++        );
++        serde_json::from_slice(&output.stdout).unwrap()
++    }
++
++    fn output(&self, arguments: &[&str]) -> std::process::Output {
++        self.cli().args(arguments).output().unwrap()
++    }
++
++    fn checks(&self, json: bool) -> std::process::Output {
++        let mut cli = self.cli();
++        cli.args(["status", "--checks"]);
++        if json {
++            cli.arg("--json");
++        }
++        let output = cli.output().unwrap();
++        assert!(
++            output.status.success(),
++            "{}",
++            String::from_utf8_lossy(&output.stderr)
++        );
++        output
++    }
++
++    fn checks_json(&self) -> Value {
++        serde_json::from_slice(&self.checks(true).stdout).unwrap()
++    }
++}
++
++fn verify(id: &str) -> Value {
++    json!({"action":"tool","call":{"tool":"verify","criterion_id":id}})
++}
++
++fn edit(initial: &str, expected: &str) -> Value {
++    json!({"action":"tool","call":{
++        "tool":"write_file","path":"app.py","contents":expected,
++        "expected_sha256":jiguang_platform::storage::artifacts::sha256(initial.as_bytes())
++    }})
++}
++
++#[test]
++fn checks_view_reports_verified_current_evidence_in_registration_order() {
++    let initial = "boundary = 19\n";
++    let expected = "boundary = 18\n";
++    let fixture = Fixture::new(initial);
++    let first = fixture.acceptance(
++        "behavior",
++        "The fixture has the requested behavior\nand stays on one line\twithout control characters",
++        expected,
++    );
++    let second = fixture.acceptance(
++        "secondary",
++        "The second check applies to the current files",
++        expected,
++    );
++    let status = fixture.run(
++        &[
++            "run",
++            "Accept age 18",
++            "--accept",
++            &first,
++            "--accept",
++            &second,
++        ],
++        &[
++            edit(initial, expected),
++            verify("behavior"),
++            verify("secondary"),
++        ],
++        0,
++    );
++    assert_eq!(status["outcome"], "completed");
++
++    let view = fixture.checks_json();
++    let keys: Vec<&str> = view
++        .as_object()
++        .unwrap()
++        .keys()
++        .map(String::as_str)
++        .collect();
++    assert_eq!(
++        keys,
++        [
++            "checks",
++            "snapshot_error",
++            "task_id",
++            "task_revision",
++            "workspace_locked"
++        ]
++    );
++    assert_eq!(view["task_id"], status["task"]["id"]);
++    assert_eq!(view["task_revision"], status["task"]["revision"]);
++    assert!(!view["workspace_locked"].as_bool().unwrap());
++    assert_eq!(view["snapshot_error"], Value::Null);
++    assert_eq!(
++        view["checks"],
++        json!([
++            {
++                "criterion_id": "behavior",
++                "requirement": "The fixture has the requested behavior\nand stays on one line\twithout control characters",
++                "state": "verified",
++                "reason": null,
++            },
++            {
++                "criterion_id": "secondary",
++                "requirement": "The second check applies to the current files",
++                "state": "verified",
++                "reason": null,
++            },
++        ])
++    );
++
++    let text = String::from_utf8(fixture.checks(false).stdout).unwrap();
++    let lines: Vec<&str> = text.lines().collect();
++    assert_eq!(lines.len(), 2);
++    assert_eq!(
++        lines[0],
++        "behavior [verified] The fixture has the requested behavior\\nand stays on one line\\twithout control characters"
++    );
++    assert_eq!(
++        lines[1],
++        "secondary [verified] The second check applies to the current files"
++    );
++}
++
++#[test]
++fn checks_view_reports_missing_evidence_after_the_workspace_moves() {
++    let initial = "boundary = 19\n";
++    let expected = "boundary = 18\n";
++    let fixture = Fixture::new(initial);
++    let accept = fixture.acceptance(
++        "behavior",
++        "The fixture has the requested behavior",
++        expected,
++    );
++    let status = fixture.run(
++        &["run", "Accept age 18", "--accept", &accept],
++        &[edit(initial, expected), verify("behavior")],
++        0,
++    );
++    assert_eq!(status["outcome"], "completed");
++    assert_eq!(fixture.checks_json()["checks"][0]["state"], "verified");
++
++    fs::write(fixture.workspace.join("app.py"), "boundary = 17\n").unwrap();
++
++    let view = fixture.checks_json();
++    assert_eq!(view["task_id"], status["task"]["id"]);
++    assert_eq!(view["task_revision"], status["task"]["revision"]);
++    assert!(!view["workspace_locked"].as_bool().unwrap());
++    assert_eq!(view["snapshot_error"], Value::Null);
++    assert_eq!(
++        view["checks"],
++        json!([{
++            "criterion_id": "behavior",
++            "requirement": "The fixture has the requested behavior",
++            "state": "missing",
++            "reason": "workspace_changed",
++        }])
++    );
++
++    let text = String::from_utf8(fixture.checks(false).stdout).unwrap();
++    let lines: Vec<&str> = text.lines().collect();
++    assert_eq!(lines.len(), 1);
++    assert_eq!(
++        lines[0],
++        "behavior [missing] The fixture has the requested behavior (the evidence no longer applies to the workspace)"
++    );
++}
++
++#[test]
++fn checks_view_is_opt_in_and_event_modes_keep_working() {
++    let initial = "boundary = 19\n";
++    let expected = "boundary = 18\n";
++    let fixture = Fixture::new(initial);
++    let accept = fixture.acceptance(
++        "behavior",
++        "The fixture has the requested behavior",
++        expected,
++    );
++    let status = fixture.run(
++        &["run", "Accept age 18", "--accept", &accept],
++        &[edit(initial, expected), verify("behavior")],
++        0,
++    );
++    assert_eq!(status["outcome"], "completed");
++
++    let conflict = fixture.output(&["status", "--checks", "--events"]);
++    assert_eq!(conflict.status.code(), Some(2));
++    assert!(String::from_utf8_lossy(&conflict.stderr).contains("--checks"));
++
++    let plain = fixture.output(&["status", "--json"]);
++    assert!(plain.status.success());
++    let plain: Value = serde_json::from_slice(&plain.stdout).unwrap();
++    assert_eq!(plain["task"]["id"], status["task"]["id"]);
++    assert!(plain.get("checks").is_none());
++    assert_eq!(plain["current_missing_checks"], json!([]));
++
++    let text = fixture.output(&["status"]);
++    assert!(text.status.success());
++    let text = String::from_utf8(text.stdout).unwrap();
++    assert!(text.contains("Task: ") && text.contains("Run outcome: Completed"));
++
++    let events = fixture.output(&["status", "--events"]);
++    assert!(events.status.success());
++    assert!(!events.stdout.is_empty());
++
++    let after = fixture.output(&["status", "--events", "--after", "100000"]);
++    assert!(after.status.success());
++    assert!(after.stdout.is_empty());
++}
