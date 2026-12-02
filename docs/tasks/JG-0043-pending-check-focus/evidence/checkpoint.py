@@ -48,14 +48,16 @@ def frozen_edits(repo, patch):
 
 
 def seed(out, baseline, runner, *, argument_diagnostics=False, source_sample=None, quality_patch=None,
-         failed_check_attempts=1, current_sources=(), skip_discovery_reads=False):
+         failed_check_attempts=1, current_sources=(), skip_discovery_reads=False, quality_argv=None):
     common.prepare(out, baseline, argument_diagnostics=argument_diagnostics)
     repo, state = out / "workspace", out / "state"
     criteria = []
     for name, requirement in common.CHECKS.items():
+        argv = quality_argv if name == "quality" else None
+        if argv is None:
+            argv = common.verify_command(out, baseline, name, argument_diagnostics=argument_diagnostics)
         criteria.extend(["--accept", json.dumps(dict(
-            id=name, requirement=requirement,
-            argv=common.verify_command(out, baseline, name, argument_diagnostics=argument_diagnostics),
+            id=name, requirement=requirement, argv=argv,
         ))])
     actions = [tool("verify", criterion_id="behavior")]
     if not skip_discovery_reads:
@@ -111,6 +113,34 @@ def source_range(value):
     return path, start, end
 
 
+def resume_checkpoint(out, baseline, runner, provider, checkpoint, patch, *,
+                      max_tokens, budget=BUDGET, thinking=None, resume_input=None):
+    model, profile, *protocol = common.SETTINGS[provider]
+    if thinking is not None:
+        protocol[protocol.index("--thinking") + 1] = thinking
+    task = checkpoint["task"]["id"]
+    resume = [runner, "--workspace", out / "workspace", "--data-dir", out / "state",
+              "resume", task, "--provider", provider, "--model", model, "--profile", profile,
+              *protocol, *budget, "--max-tokens", str(max_tokens)]
+    if resume_input is not None:
+        resume.extend(["--input", resume_input])
+    env = common.local_env()
+    env["HOME"] = os.environ["HOME"]
+    credential = common.KEYS[provider]
+    env[credential] = os.environ[credential]
+    common.write_json(out / "runner.json", dict(
+        binary_sha256=common.sha(runner), provider=provider, model=model, profile=profile,
+        task_id=task, options=[str(item) for item in resume],
+    ))
+    started = time.monotonic()
+    exit_code = common.run_live(resume, out / "run.log", out / "workspace", env)
+    result = common.collect_trace(out, runner, exit_code, task, None)
+    result.update(seconds=round(time.monotonic() - started, 3),
+                  checkpoint_snapshot=checkpoint["report"]["workspace_snapshot"],
+                  frozen_patch_sha256=common.sha(patch))
+    return common.score_trial(out, baseline, result, False)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, type=Path)
@@ -127,37 +157,17 @@ def main():
     parser.add_argument("--quality-patch", type=lambda path: Path(path).resolve(strict=True))
     parser.add_argument("--failed-check-attempts", type=int, choices=(1, 2, 3), default=1)
     args = parser.parse_args()
-    model, profile, *protocol = common.SETTINGS[args.provider]
-    if args.thinking is not None:
-        if "--thinking" not in protocol:
-            parser.error("--thinking requires the DeepSeek Messages provider")
-        protocol[protocol.index("--thinking") + 1] = args.thinking
+    if args.thinking is not None and args.provider != "deepseek":
+        parser.error("--thinking requires the DeepSeek Messages provider")
     out, baseline, runner = [path.resolve() for path in (args.out, args.baseline, args.runner)]
     checkpoint = seed(out, baseline, runner, argument_diagnostics=args.argument_diagnostics,
                       source_sample=args.source_sample, quality_patch=args.quality_patch,
                       failed_check_attempts=args.failed_check_attempts, current_sources=args.current_source,
                       skip_discovery_reads=args.skip_discovery_reads)
-    task = checkpoint["task"]["id"]
-    resume = [runner, "--workspace", out / "workspace", "--data-dir", out / "state",
-              "resume", task, "--provider", args.provider, "--model", model, "--profile", profile,
-              *protocol, *BUDGET, "--max-tokens", str(args.max_tokens)]
-    if args.resume_input_file:
-        resume.extend(["--input", args.resume_input_file.read_text()])
-    env = common.local_env()
-    env["HOME"] = os.environ["HOME"]
-    credential = common.KEYS[args.provider]
-    env[credential] = os.environ[credential]
-    common.write_json(out / "runner.json", dict(
-        binary_sha256=common.sha(runner), provider=args.provider, model=model, profile=profile,
-        task_id=task, options=[str(item) for item in resume],
-    ))
-    started = time.monotonic()
-    exit_code = common.run_live(resume, out / "run.log", out / "workspace", env)
-    result = common.collect_trace(out, runner, exit_code, task, None)
-    result.update(seconds=round(time.monotonic() - started, 3),
-                  checkpoint_snapshot=checkpoint["report"]["workspace_snapshot"],
-                  frozen_patch_sha256=common.sha(args.quality_patch or HERE / "frozen-status.diff"))
-    return common.score_trial(out, baseline, result, False)
+    return resume_checkpoint(out, baseline, runner, args.provider, checkpoint,
+                             args.quality_patch or HERE / "frozen-status.diff",
+                             max_tokens=args.max_tokens, thinking=args.thinking,
+                             resume_input=args.resume_input_file.read_text() if args.resume_input_file else None)
 
 
 if __name__ == "__main__":
