@@ -107,6 +107,10 @@ Flash 三个对照共有 26 次整段历史重读，每次至少缺失一行。G
 [逐组计数](evidence/prewrite-visibility.json) · [重建工具](evidence/reconstruct-prewrite.diff) ·
 [计量脚本](evidence/measure_prewrite.py)
 
+公开工程检查失败时现在保留 stderr 和 stdout 的有界尾部，便于定位 Cargo 测试断言。
+独立评分仍使用相同的工程命令和退出码，回执保留各轮所用脚本摘要。
+[工程诊断与复验](../JG-0049-grouped-versioned-edits/README.md#工程诊断修复)
+
 ## 桌面端
 
 Antigravity 和 ZCode 各有一份独立的固定树和相同任务说明，等待 Mac 解锁后启动。

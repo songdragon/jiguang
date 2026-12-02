@@ -25,7 +25,7 @@ def summarize(path):
     pending = {}
     known = defaultdict(set)
     reads = {"all": Counter(), "before_first_write": Counter()}
-    writes, samples = [], []
+    writes, samples, groups = [], [], []
     for event in events:
         if event["run_id"] not in official:
             continue
@@ -36,6 +36,12 @@ def summarize(path):
         intent, result = pending.pop(event["execution_id"]), event["result"]
         call = intent["call"]
         effect = intent["effect"]
+        if call["tool"] == "edit_files":
+            groups.append({
+                "seq": event["seq"],
+                "paths": [file["path"] for file in call["files"]],
+                "status": result["status"],
+            })
         if result["status"] != "ok":
             continue
         if isinstance(effect, dict) and any(change["before"] != change["after"]
@@ -69,6 +75,12 @@ def summarize(path):
 
     settled = [event["report"] for event in events
                if event["kind"] == "run_settled" and event["run_id"] in official]
+    estimators = Counter(
+        event["token_reservation"]["input"]["method"]
+        for event in events
+        if event["kind"] == "model_started" and event["run_id"] in official
+        and event.get("token_reservation")
+    )
     assert bool(receipt["delivered"]) == (receipt["outcome"] == "completed" and grade["pass"])
     return {
         "trial": path.name,
@@ -84,10 +96,12 @@ def summarize(path):
         "max_actual_overrun": max(report["token_budget_overrun"] for report in settled),
         "provider_runs": len(official),
         "model_requests": receipt["model_requests"],
+        "input_estimation_methods": estimators,
         "request_bytes": receipt["request_bytes"],
         "external_verifier_reads": len(receipt["external_verifier_reads"]),
         "first_successful_write_seq": writes[0] if writes else None,
         "successful_writes": len(writes),
+        "grouped_edits": groups,
         "reads": reads,
         "focused_windows": samples,
         "verified_criteria": receipt["verified_criteria"],

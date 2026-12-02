@@ -1,0 +1,222 @@
+--- a/crates/jiguang-core/src/context.rs
++++ b/crates/jiguang-core/src/context.rs
+@@ -74 +74,6 @@
+-impl Context<'_> {
++impl<'history> Context<'history> {
++    pub(crate) fn keep_latest_batch(&mut self, history: &'history [ToolExchange], omitted: usize) {
++        let latest = history.chunk_by(same_batch).next_back().unwrap_or_default();
++        self.history = latest;
++        self.omitted_tool_exchanges = omitted + history.len() - latest.len();
++    }
+--- a/crates/jiguang-core/src/model.rs
++++ b/crates/jiguang-core/src/model.rs
+@@ -205,0 +206,2 @@
++    OpenAiGpt62SolCompact,
++    DeepSeekFlashCompact,
+@@ -239,0 +242,5 @@
++        None
++    }
++
++    /// Optional estimate for a bounded retry after ordinary history trimming is exhausted.
++    fn estimate_compact_input(&self, _prepared: &[u8]) -> Option<InputTokenEstimate> {
+--- a/crates/jiguang-core/src/run/request.rs
++++ b/crates/jiguang-core/src/run/request.rs
+@@ -165,0 +166,2 @@
++    let (history, omitted) = (context.history, context.omitted_tool_exchanges);
++    let mut compact_estimate = false;
+@@ -188 +190,8 @@
+-            let Some(input) = model.estimate_input_tokens(&bytes) else {
++            let estimate = if compact_estimate {
++                model
++                    .estimate_compact_input(&bytes)
++                    .or_else(|| model.estimate_input_tokens(&bytes))
++            } else {
++                model.estimate_input_tokens(&bytes)
++            };
++            let Some(input) = estimate else {
+@@ -228 +237,12 @@
+-            return Err(limit.outcome(context, remaining_tokens));
++            if compact_estimate
++                || !matches!(limit, RequestLimit::Tokens { .. })
++                || preserves_request_prefix
++                || context.recovery_start.is_some()
++                || model.estimate_compact_input(&bytes).is_none()
++            {
++                return Err(limit.outcome(context, remaining_tokens));
++            }
++            if !completion_only {
++                context.keep_latest_batch(history, omitted);
++            }
++            compact_estimate = true;
+@@ -251 +271 @@
+-        model::ModelBinding,
++        model::{InputEstimateMethod, InputTokenEstimate, ModelBinding, ModelError, ModelReply},
+@@ -255,0 +276,130 @@
++
++    struct SizedAdapter {
++        supports_compact: bool,
++    }
++
++    impl ModelAdapter for SizedAdapter {
++        fn prepare(
++            &self,
++            request: &crate::context::ModelRequest<'_>,
++        ) -> Result<Vec<u8>, ModelError> {
++            let observations = request
++                .items
++                .iter()
++                .filter(|item| matches!(item, PromptItem::Observation(_)))
++                .count();
++            Ok(vec![0; 900 + 200 * observations])
++        }
++
++        fn estimate_input_tokens(&self, prepared: &[u8]) -> Option<InputTokenEstimate> {
++            Some(InputTokenEstimate {
++                tokens: prepared.len() as u64,
++                method: InputEstimateMethod::EncodedBytes,
++            })
++        }
++
++        fn estimate_compact_input(&self, prepared: &[u8]) -> Option<InputTokenEstimate> {
++            self.supports_compact.then_some(InputTokenEstimate {
++                tokens: prepared.len() as u64 / 2,
++                method: InputEstimateMethod::OpenAiGpt62SolCompact,
++            })
++        }
++
++        async fn next_turn(
++            &mut self,
++            _: Vec<u8>,
++            _: &mut impl FnMut(&str),
++        ) -> Result<ModelReply, ModelError> {
++            unreachable!("request preparation does not send")
++        }
++    }
++
++    #[test]
++    fn compact_estimate_retries_with_the_last_group_only_after_normal_pruning() {
++        let check = AcceptanceCriterion {
++            id: "behavior".into(),
++            requirement: "Repair".into(),
++            argv: vec!["fixture".into()],
++        };
++        let task = Task {
++            id: "task".into(),
++            revision: 1,
++            goal: "Finish".into(),
++            constraints: vec![],
++            acceptance_criteria: vec![check.clone()],
++            allowed_commands: vec![],
++        };
++        let snapshot = Snapshot {
++            fingerprint: "same".into(),
++            head: None,
++        };
++        let history = [
++            verification(&check, &snapshot, 1),
++            verification(&check, &snapshot, 2),
++        ];
++        let binding = ModelBinding::Fake {
++            script: "fixture".into(),
++        };
++        let profile = ProfileId::OpenAiResponsesV2;
++        let scope = ReplayScope {
++            binding: &binding,
++            client: "custom",
++            version: 1,
++            profile,
++        };
++        let missing = vec![check.id];
++        let replays = Default::default();
++        for (supports_compact, tokens) in [(false, 910), (true, 910), (true, 2500)] {
++            let mut context = Context {
++                task: &task,
++                project_instructions: None,
++                baseline: &snapshot,
++                workspace: &snapshot,
++                changed_paths: &[],
++                missing_criteria: &missing,
++                observed_checks: &[],
++                remaining_tool_calls: 4,
++                remaining_tokens: tokens,
++                discovery_streak: 0,
++                granted_commands: &[],
++                user_input: "",
++                trailing_user_input: "",
++                profile,
++                tools: &[],
++                feedback: "",
++                omitted_tool_exchanges: 0,
++                history: &history,
++                assistant_replays: &replays,
++                recovery_start: None,
++            };
++            let result = prepare_request(
++                &mut context,
++                scope,
++                &SizedAdapter { supports_compact },
++                5000,
++                tokens,
++                200,
++            );
++            if !supports_compact {
++                assert_eq!(result.err().unwrap().0, RunOutcome::BudgetExhausted);
++            } else {
++                let request = result.unwrap();
++                let reserve = request.token_reservation.unwrap();
++                assert_eq!(reserve.output_tokens, 200);
++                if tokens == 910 {
++                    assert_eq!(context.omitted_tool_exchanges, 1);
++                    assert_eq!(request.bytes.len(), 1100);
++                    assert!(matches!(
++                        reserve.input.method,
++                        InputEstimateMethod::OpenAiGpt62SolCompact
++                    ));
++                } else {
++                    assert_eq!(context.omitted_tool_exchanges, 0);
++                    assert!(matches!(
++                        reserve.input.method,
++                        InputEstimateMethod::EncodedBytes
++                    ));
++                }
++            }
++        }
++    }
+--- a/crates/jiguang-platform/src/providers/messages.rs
++++ b/crates/jiguang-platform/src/providers/messages.rs
+@@ -107,0 +108,8 @@
++    }
++
++    fn estimate_compact_input(&self, prepared: &[u8]) -> Option<InputTokenEstimate> {
++        matches!(
++            self.input_estimate_method,
++            InputEstimateMethod::DeepSeekFlashMessages
++        )
++        .then(|| input_estimate(prepared, InputEstimateMethod::DeepSeekFlashCompact))
+--- a/crates/jiguang-platform/src/providers/protocol.rs
++++ b/crates/jiguang-platform/src/providers/protocol.rs
+@@ -78,2 +78,2 @@
+-    let tokens = match method {
+-        InputEstimateMethod::EncodedBytes => bytes,
++    let (tokens, margin) = match method {
++        InputEstimateMethod::EncodedBytes => (bytes, 128),
+@@ -82,2 +82,4 @@
+-            bytes.div_ceil(2)
+-        }
++            (bytes.div_ceil(2), 128)
++        }
++        InputEstimateMethod::OpenAiGpt62SolCompact => (bytes.div_ceil(2), 512),
++        InputEstimateMethod::DeepSeekFlashCompact => (bytes.saturating_mul(2).div_ceil(5), 512),
+@@ -86 +88 @@
+-        tokens: tokens.saturating_add(128),
++        tokens: tokens.saturating_add(margin),
+--- a/crates/jiguang-platform/src/providers/responses.rs
++++ b/crates/jiguang-platform/src/providers/responses.rs
+@@ -62,0 +63,7 @@
++    }
++
++    fn estimate_compact_input(&self, prepared: &[u8]) -> Option<InputTokenEstimate> {
++        (matches!(self.provider, Provider::OpenAi)
++            && self.url.as_str() == OPENAI_ENDPOINT
++            && self.model == "gpt-6.2-sol")
++            .then(|| input_estimate(prepared, InputEstimateMethod::OpenAiGpt62SolCompact))

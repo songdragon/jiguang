@@ -100,7 +100,12 @@ def quality(root, target):
                     ["cargo", "clippy", "--offline", "--locked", "--workspace", "--all-targets",
                      "--target-dir", target, "--", "-D", "warnings"],
                     ["cargo", "test", "--offline", "--locked", "--workspace", "--target-dir", target]):
-        succeeded(run(command, root, timeout=175))
+        result = run(command, root, timeout=175)
+        assert result.returncode == 0, (
+            f"{' '.join(command[:2])} exited with {result.returncode}.\n"
+            f"stderr (last 1,400 characters):\n{result.stderr.rstrip()[-1400:]}\n"
+            f"stdout (last 1,800 characters):\n{result.stdout.rstrip()[-1800:]}"
+        )
 
 
 if __name__ == "__main__":

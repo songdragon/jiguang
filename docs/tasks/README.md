@@ -54,6 +54,8 @@
 | [JG-0046](JG-0046-token-reservation-calibration/README.md) | 官方模型输入预留校准 | P0 | 暂缓 | JG-0013、JG-0042、JG-0045 |
 | [JG-0047](JG-0047-focused-source-reads/README.md) | 宽范围源码读取分页 | P0 | 暂缓 | JG-0040、JG-0042、JG-0046 |
 | [JG-0048](JG-0048-verifier-log-tails/README.md) | 验收失败的日志尾部 | P0 | 暂缓 | JG-0045、JG-0047 |
+| [JG-0049](JG-0049-grouped-versioned-edits/README.md) | 多文件版本化编辑 | P0 | 暂缓 | JG-0040、JG-0048 |
+| [JG-0050](JG-0050-terminal-token-estimate/README.md) | 预算不足时的短请求预留回退 | P0 | 暂缓 | JG-0046、JG-0049 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

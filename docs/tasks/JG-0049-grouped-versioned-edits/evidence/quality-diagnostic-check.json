@@ -1,0 +1,18 @@
+{
+  "failed_patch_sha256": "fac2671d0432bdc4617d4d6883bd8d5c29979b08a148e835664bfc2491ff9dc8",
+  "failure": {
+    "command": "cargo test",
+    "test": "status_checks_json_reports_current_then_stale_evidence",
+    "underlying_fixture": "cmp exits 1",
+    "old_diagnostic_has_module": true,
+    "old_diagnostic_has_test_name": false,
+    "new_diagnostic_has_test_name": true,
+    "new_diagnostic_has_assertion": true,
+    "independent_grade_before": false,
+    "quality_pass_after": false
+  },
+  "previously_passing_patch": {
+    "first_recheck_failed_test": "workspace::tests::stopped_git_capture_reaps_a_silent_process",
+    "unchanged_retry_passed": true
+  }
+}
