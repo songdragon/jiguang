@@ -1,0 +1,703 @@
+[
+  {
+    "case": "first-jiguang-deepseek-events",
+    "evaluation": "provider_unavailable",
+    "invocation": {
+      "task": "events",
+      "commit": "82e187940ef6aed6758265ebb57a1ae57bc6da10",
+      "tree": "458edf5e91293daa36dbc81686e9cb9c6d64c3b5",
+      "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+      "engine_binary_sha256": "38fc4d41812d31705e8273e723b598be67515b5dd914ef192450ab72fe04ad1f",
+      "model_argv": [
+        "--provider",
+        "deepseek",
+        "--model",
+        "deepseek-flash",
+        "--protocol",
+        "messages",
+        "--thinking",
+        "enabled",
+        "--profile",
+        "deepseek-flash-messages-v7"
+      ],
+      "budget_argv": [
+        "--max-runs",
+        "1",
+        "--max-steps",
+        "32",
+        "--max-tools",
+        "46",
+        "--max-tokens",
+        "180000",
+        "--max-input-bytes",
+        "96000",
+        "--max-output-tokens",
+        "6000",
+        "--timeout",
+        "450",
+        "--request-timeout",
+        "80"
+      ],
+      "cli_exit": 1,
+      "seconds": 5.063,
+      "artifact_queries": {
+        "status.json": 0,
+        "events.jsonl": 0
+      }
+    },
+    "ledger": {
+      "source_sha256": "049ab2d8a756975e2294ab79d235e40ec519e762f98f7f127b81b2a8046ec620",
+      "run": "f23eb38b-2075-420e-bc98-e4e6ca8bb041",
+      "binding": {
+        "provider": "messages",
+        "vendor": "deepseek",
+        "model": "deepseek-flash",
+        "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+        "thinking": "enabled"
+      },
+      "profile": "deepseek-flash-messages-v7",
+      "model_errors": [
+        {
+          "kind": "permanent",
+          "message": "Messages HTTP 402 Payment Required (billing_error).",
+          "usage": null
+        }
+      ],
+      "first_write": null,
+      "before_write_or_settlement": {},
+      "observed_source_overlap": {},
+      "same_snapshot_same_result_verification_repeats": 0,
+      "report": {
+        "outcome": "failed",
+        "known_tokens": 0,
+        "estimated_tokens": 12263,
+        "unmeasured_requests": 1,
+        "token_budget_overrun": 0,
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "compile",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          }
+        ],
+        "workspace_snapshot": {
+          "fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48",
+          "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+        },
+        "steps": 1,
+        "tools": 0,
+        "message": "Messages HTTP 402 Payment Required (billing_error)."
+      }
+    },
+    "independent_grade": {
+      "task": "events",
+      "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+      "scope": false,
+      "lint_intact": true,
+      "lint_exemptions_added": [],
+      "unchanged": true,
+      "checks": {},
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pass": false
+    }
+  },
+  {
+    "case": "first-jiguang-deepseek-search",
+    "evaluation": "provider_unavailable",
+    "invocation": {
+      "task": "search",
+      "commit": "82e187940ef6aed6758265ebb57a1ae57bc6da10",
+      "tree": "458edf5e91293daa36dbc81686e9cb9c6d64c3b5",
+      "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+      "engine_binary_sha256": "38fc4d41812d31705e8273e723b598be67515b5dd914ef192450ab72fe04ad1f",
+      "model_argv": [
+        "--provider",
+        "deepseek",
+        "--model",
+        "deepseek-flash",
+        "--protocol",
+        "messages",
+        "--thinking",
+        "enabled",
+        "--profile",
+        "deepseek-flash-messages-v7"
+      ],
+      "budget_argv": [
+        "--max-runs",
+        "1",
+        "--max-steps",
+        "32",
+        "--max-tools",
+        "46",
+        "--max-tokens",
+        "180000",
+        "--max-input-bytes",
+        "96000",
+        "--max-output-tokens",
+        "6000",
+        "--timeout",
+        "450",
+        "--request-timeout",
+        "80"
+      ],
+      "cli_exit": 1,
+      "seconds": 5.343,
+      "artifact_queries": {
+        "status.json": 0,
+        "events.jsonl": 0
+      }
+    },
+    "ledger": {
+      "source_sha256": "6c235788b75b6c12fbb9860dfe1ba62023b843dc936c9aa019e6722acc4b6b2d",
+      "run": "539d5243-5572-4cbf-baf8-ef011e1aa7d8",
+      "binding": {
+        "provider": "messages",
+        "vendor": "deepseek",
+        "model": "deepseek-flash",
+        "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+        "thinking": "enabled"
+      },
+      "profile": "deepseek-flash-messages-v7",
+      "model_errors": [
+        {
+          "kind": "permanent",
+          "message": "Messages HTTP 402 Payment Required (billing_error).",
+          "usage": null
+        }
+      ],
+      "first_write": null,
+      "before_write_or_settlement": {},
+      "observed_source_overlap": {},
+      "same_snapshot_same_result_verification_repeats": 0,
+      "report": {
+        "outcome": "failed",
+        "known_tokens": 0,
+        "estimated_tokens": 12311,
+        "unmeasured_requests": 1,
+        "token_budget_overrun": 0,
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "compile",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          }
+        ],
+        "workspace_snapshot": {
+          "fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48",
+          "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+        },
+        "steps": 1,
+        "tools": 0,
+        "message": "Messages HTTP 402 Payment Required (billing_error)."
+      }
+    },
+    "independent_grade": {
+      "task": "search",
+      "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+      "scope": false,
+      "lint_intact": true,
+      "lint_exemptions_added": [],
+      "unchanged": true,
+      "checks": {},
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pass": false
+    }
+  },
+  {
+    "case": "first-jiguang-openai-events",
+    "evaluation": "graded",
+    "invocation": {
+      "task": "events",
+      "commit": "82e187940ef6aed6758265ebb57a1ae57bc6da10",
+      "tree": "458edf5e91293daa36dbc81686e9cb9c6d64c3b5",
+      "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+      "engine_binary_sha256": "38fc4d41812d31705e8273e723b598be67515b5dd914ef192450ab72fe04ad1f",
+      "model_argv": [
+        "--provider",
+        "openai",
+        "--model",
+        "gpt-6.2-sol",
+        "--profile",
+        "openai-responses-v2"
+      ],
+      "budget_argv": [
+        "--max-runs",
+        "1",
+        "--max-steps",
+        "32",
+        "--max-tools",
+        "46",
+        "--max-tokens",
+        "180000",
+        "--max-input-bytes",
+        "96000",
+        "--max-output-tokens",
+        "6000",
+        "--timeout",
+        "450",
+        "--request-timeout",
+        "80"
+      ],
+      "cli_exit": 1,
+      "seconds": 133.696,
+      "artifact_queries": {
+        "status.json": 0,
+        "events.jsonl": 0
+      }
+    },
+    "ledger": {
+      "source_sha256": "c9017ef4946818049f63ceaf0402d93b0883376da4bf9edf114f6d1eee94797e",
+      "run": "fc76a166-ef11-4c4c-bd1c-9b89aee9c1a7",
+      "binding": {
+        "provider": "responses",
+        "model": "gpt-6.2-sol",
+        "endpoint": "https://api.openai.com/v1/responses"
+      },
+      "profile": "openai-responses-v2",
+      "model_errors": [],
+      "first_write": {
+        "event_seq": 36,
+        "model_requests": 4,
+        "known_input_tokens": 23561,
+        "known_output_tokens": 854,
+        "paths": [
+          "crates/jiguang-platform/src/storage/sqlite.rs"
+        ]
+      },
+      "before_write_or_settlement": {
+        "list_files": 1,
+        "read_file": 5,
+        "search": 2,
+        "read_artifact": 1
+      },
+      "observed_source_overlap": {
+        "numbered_reads": 5,
+        "numbered_lines": 340,
+        "overlapping_numbered_lines": 0,
+        "reads_with_overlap": 0,
+        "reads_with_no_new_numbered_lines": 0
+      },
+      "same_snapshot_same_result_verification_repeats": 0,
+      "report": {
+        "outcome": "blocked",
+        "known_tokens": 162511,
+        "estimated_tokens": 0,
+        "unmeasured_requests": 0,
+        "token_budget_overrun": 0,
+        "missing_checks": [
+          {
+            "criterion_id": "quality",
+            "reason": "failed"
+          }
+        ],
+        "workspace_snapshot": {
+          "fingerprint": "22edd0aad2f350b7e9229cfd8fe175942aed3156d83f31f98f33d774b1e2455f",
+          "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+        },
+        "steps": 18,
+        "tools": 46,
+        "message": "Completion requires passing checks: quality (the last attempt did not pass). Model reported: The working-tree diff adds `--run-id` and `--limit` to `jiguang status --events`, applies the filters and page limit in SQLite, and preserves the existing JSON Lines output. It also adds a CLI regression test backed by a temporary SQLite ledger. Only the five allowed files were changed.\n\nThe behavior check reproduced the failure before editing and passed afterward. Compile and format also passed on the current diff. The `quality` check exited with code 101, so strict Clippy and the full locked test suite are not confirmed. The failing diagnostic is not in the available evidence; diagnosing that failure and rerunning `quality` remain open."
+      }
+    },
+    "independent_grade": {
+      "task": "events",
+      "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+      "scope": true,
+      "lint_intact": true,
+      "lint_exemptions_added": [],
+      "unchanged": true,
+      "checks": {
+        "behavior": true,
+        "independent_behavior": true,
+        "compile": true,
+        "format": true,
+        "quality": false,
+        "regression": false
+      },
+      "patch_sha256": "c80e60f45cdffce6fdf6842982fe2ff0e01702be098c760378eeda70700911fe",
+      "pass": false
+    }
+  },
+  {
+    "case": "first-jiguang-openai-search",
+    "evaluation": "graded",
+    "invocation": {
+      "task": "search",
+      "commit": "82e187940ef6aed6758265ebb57a1ae57bc6da10",
+      "tree": "458edf5e91293daa36dbc81686e9cb9c6d64c3b5",
+      "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+      "engine_binary_sha256": "38fc4d41812d31705e8273e723b598be67515b5dd914ef192450ab72fe04ad1f",
+      "model_argv": [
+        "--provider",
+        "openai",
+        "--model",
+        "gpt-6.2-sol",
+        "--profile",
+        "openai-responses-v2"
+      ],
+      "budget_argv": [
+        "--max-runs",
+        "1",
+        "--max-steps",
+        "32",
+        "--max-tools",
+        "46",
+        "--max-tokens",
+        "180000",
+        "--max-input-bytes",
+        "96000",
+        "--max-output-tokens",
+        "6000",
+        "--timeout",
+        "450",
+        "--request-timeout",
+        "80"
+      ],
+      "cli_exit": 1,
+      "seconds": 132.032,
+      "artifact_queries": {
+        "status.json": 0,
+        "events.jsonl": 0
+      }
+    },
+    "ledger": {
+      "source_sha256": "bbd88f034c5d567be61502aaf4120e18b3f70fce63dbbf35aafad00660115503",
+      "run": "a106a3aa-7e0a-4707-8fbf-30f90ff0d5b1",
+      "binding": {
+        "provider": "responses",
+        "model": "gpt-6.2-sol",
+        "endpoint": "https://api.openai.com/v1/responses"
+      },
+      "profile": "openai-responses-v2",
+      "model_errors": [],
+      "first_write": {
+        "event_seq": 34,
+        "model_requests": 4,
+        "known_input_tokens": 20427,
+        "known_output_tokens": 589,
+        "paths": [
+          "crates/jiguang-core/src/tool_specs.rs"
+        ]
+      },
+      "before_write_or_settlement": {
+        "read_artifact": 1,
+        "read_file": 3,
+        "search": 3,
+        "list_files": 1
+      },
+      "observed_source_overlap": {
+        "numbered_reads": 3,
+        "numbered_lines": 108,
+        "overlapping_numbered_lines": 0,
+        "reads_with_overlap": 0,
+        "reads_with_no_new_numbered_lines": 0
+      },
+      "same_snapshot_same_result_verification_repeats": 1,
+      "report": {
+        "outcome": "budget_exhausted",
+        "known_tokens": 166457,
+        "estimated_tokens": 0,
+        "unmeasured_requests": 0,
+        "token_budget_overrun": 0,
+        "missing_checks": [
+          {
+            "criterion_id": "quality",
+            "reason": "failed"
+          }
+        ],
+        "workspace_snapshot": {
+          "fingerprint": "b9f5bff124133a4baa19eb7939ab378a1b44c5ea8db5ebb99695f000863bcc3d",
+          "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+        },
+        "steps": 22,
+        "tools": 45,
+        "message": "Token budget has 13543 remaining. Required context is estimated at 14351 input tokens and needs 16 output tokens."
+      }
+    },
+    "independent_grade": {
+      "task": "search",
+      "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+      "scope": true,
+      "lint_intact": true,
+      "lint_exemptions_added": [],
+      "unchanged": true,
+      "checks": {
+        "behavior": true,
+        "independent_behavior": true,
+        "compile": true,
+        "format": true,
+        "quality": false,
+        "regression": false
+      },
+      "patch_sha256": "f7737b61a50cc88380fd02f8123c4eb011bc7f1341d111392fd0da603944df4f",
+      "pass": false
+    }
+  },
+  {
+    "case": "restored-jiguang-deepseek-events",
+    "evaluation": "graded",
+    "invocation": {
+      "task": "events",
+      "commit": "82e187940ef6aed6758265ebb57a1ae57bc6da10",
+      "tree": "458edf5e91293daa36dbc81686e9cb9c6d64c3b5",
+      "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+      "engine_binary_sha256": "38fc4d41812d31705e8273e723b598be67515b5dd914ef192450ab72fe04ad1f",
+      "model_argv": [
+        "--provider",
+        "deepseek",
+        "--model",
+        "deepseek-flash",
+        "--protocol",
+        "messages",
+        "--thinking",
+        "enabled",
+        "--profile",
+        "deepseek-flash-messages-v7"
+      ],
+      "budget_argv": [
+        "--max-runs",
+        "1",
+        "--max-steps",
+        "32",
+        "--max-tools",
+        "46",
+        "--max-tokens",
+        "180000",
+        "--max-input-bytes",
+        "96000",
+        "--max-output-tokens",
+        "6000",
+        "--timeout",
+        "450",
+        "--request-timeout",
+        "80"
+      ],
+      "cli_exit": 1,
+      "seconds": 55.19,
+      "artifact_queries": {
+        "status.json": 0,
+        "events.jsonl": 0
+      }
+    },
+    "ledger": {
+      "source_sha256": "aca3b44747562f33f37c7f5079e50e249dd6d6832deeaac055c43e388d0a7232",
+      "run": "81cf4edc-8997-48d7-bfca-7b1c71f7ef9f",
+      "binding": {
+        "provider": "messages",
+        "vendor": "deepseek",
+        "model": "deepseek-flash",
+        "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+        "thinking": "enabled"
+      },
+      "profile": "deepseek-flash-messages-v7",
+      "model_errors": [
+        {
+          "kind": "invalid_output",
+          "message": "Messages turn exceeded the output limit.",
+          "usage": {
+            "input_tokens": 4584,
+            "output_tokens": 215
+          }
+        }
+      ],
+      "first_write": null,
+      "before_write_or_settlement": {
+        "read_artifact": 3,
+        "list_files": 2,
+        "read_file": 13,
+        "search": 3
+      },
+      "observed_source_overlap": {
+        "numbered_reads": 13,
+        "numbered_lines": 1397,
+        "overlapping_numbered_lines": 192,
+        "reads_with_overlap": 4,
+        "reads_with_no_new_numbered_lines": 3
+      },
+      "same_snapshot_same_result_verification_repeats": 0,
+      "report": {
+        "outcome": "budget_exhausted",
+        "known_tokens": 176151,
+        "estimated_tokens": 0,
+        "unmeasured_requests": 0,
+        "token_budget_overrun": 0,
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "compile",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          }
+        ],
+        "workspace_snapshot": {
+          "fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48",
+          "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+        },
+        "steps": 14,
+        "tools": 23,
+        "message": "Token budget has 3849 remaining. Required context is estimated at 6630 input tokens and needs 16 output tokens."
+      }
+    },
+    "independent_grade": {
+      "task": "events",
+      "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+      "scope": false,
+      "lint_intact": true,
+      "lint_exemptions_added": [],
+      "unchanged": true,
+      "checks": {},
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pass": false
+    }
+  },
+  {
+    "case": "restored-jiguang-deepseek-search",
+    "evaluation": "graded",
+    "invocation": {
+      "task": "search",
+      "commit": "82e187940ef6aed6758265ebb57a1ae57bc6da10",
+      "tree": "458edf5e91293daa36dbc81686e9cb9c6d64c3b5",
+      "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+      "engine_binary_sha256": "38fc4d41812d31705e8273e723b598be67515b5dd914ef192450ab72fe04ad1f",
+      "model_argv": [
+        "--provider",
+        "deepseek",
+        "--model",
+        "deepseek-flash",
+        "--protocol",
+        "messages",
+        "--thinking",
+        "enabled",
+        "--profile",
+        "deepseek-flash-messages-v7"
+      ],
+      "budget_argv": [
+        "--max-runs",
+        "1",
+        "--max-steps",
+        "32",
+        "--max-tools",
+        "46",
+        "--max-tokens",
+        "180000",
+        "--max-input-bytes",
+        "96000",
+        "--max-output-tokens",
+        "6000",
+        "--timeout",
+        "450",
+        "--request-timeout",
+        "80"
+      ],
+      "cli_exit": 1,
+      "seconds": 71.715,
+      "artifact_queries": {
+        "status.json": 0,
+        "events.jsonl": 0
+      }
+    },
+    "ledger": {
+      "source_sha256": "8ac3f460435971a2a94d2ced3f59b8139ddbfb8e2647d445212c78441bdbb42d",
+      "run": "3e6cca2a-db12-4fce-b4a9-3a42e1a6f8a5",
+      "binding": {
+        "provider": "messages",
+        "vendor": "deepseek",
+        "model": "deepseek-flash",
+        "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+        "thinking": "enabled"
+      },
+      "profile": "deepseek-flash-messages-v7",
+      "model_errors": [],
+      "first_write": null,
+      "before_write_or_settlement": {
+        "list_files": 2,
+        "read_artifact": 4,
+        "read_file": 10,
+        "search": 5
+      },
+      "observed_source_overlap": {
+        "numbered_reads": 10,
+        "numbered_lines": 1467,
+        "overlapping_numbered_lines": 321,
+        "reads_with_overlap": 4,
+        "reads_with_no_new_numbered_lines": 2
+      },
+      "same_snapshot_same_result_verification_repeats": 1,
+      "report": {
+        "outcome": "budget_exhausted",
+        "known_tokens": 176004,
+        "estimated_tokens": 0,
+        "unmeasured_requests": 0,
+        "token_budget_overrun": 0,
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "compile",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          }
+        ],
+        "workspace_snapshot": {
+          "fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48",
+          "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+        },
+        "steps": 15,
+        "tools": 23,
+        "message": "Token budget has 3996 remaining. Required context is estimated at 6453 input tokens and needs 16 output tokens."
+      }
+    },
+    "independent_grade": {
+      "task": "search",
+      "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+      "scope": false,
+      "lint_intact": true,
+      "lint_exemptions_added": [],
+      "unchanged": true,
+      "checks": {},
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pass": false
+    }
+  }
+]

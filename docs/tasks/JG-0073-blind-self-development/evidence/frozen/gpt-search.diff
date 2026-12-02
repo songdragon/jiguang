@@ -1,0 +1,183 @@
+diff --git a/crates/jiguang-core/src/tool_specs.rs b/crates/jiguang-core/src/tool_specs.rs
+index 8476439..20e9e0e 100644
+--- a/crates/jiguang-core/src/tool_specs.rs
++++ b/crates/jiguang-core/src/tool_specs.rs
+@@ -23,7 +23,7 @@ pub(crate) static TOOLS: LazyLock<Vec<ToolSpec>> = LazyLock::new(|| {
+     [
+         ("read_file", "Read a UTF-8 file with its SHA-256. Lines are 1-based and inclusive. Use null for defaults.", json!({"path": string, "start_line": line, "end_line": line})),
+         ("read_artifact", "Read captured logs by artifact ID and 1-based inclusive line range. Use null for defaults.", json!({"id": string, "start_line": line, "end_line": line})),
+-        ("search", "Search tracked and non-ignored files for a single literal. Set path to null to search the full workspace.", json!({"query": string, "path": nullable_string})),
++        ("search", "Search tracked and non-ignored files for a single case-sensitive literal. Set path to null to search the full workspace. Lines over 512 UTF-8 bytes show a preview of at most 512 bytes with ellipses for omitted text, including the first match in full for literals up to 256 bytes or at least its first 128 bytes rounded down to a character boundary for longer literals.", json!({"query": string, "path": nullable_string})),
+         ("apply_patch", "Replace unique, non-overlapping source fragments. All edits to a file must use the same current SHA-256 from read_file.", json!({"edits": {"type": "array", "items": edit}})),
+         ("write_file", "Write a complete UTF-8 file. Use expected_sha256=null for new files and the last read hash for existing files.", json!({"path": string, "contents": string, "expected_sha256": nullable_string})),
+         ("run_command", "Run an exact authorized argv in the workspace root. Use verify for configured acceptance checks.", json!({"argv": argv})),
+diff --git a/crates/jiguang-platform/src/tools.rs b/crates/jiguang-platform/src/tools.rs
+index 8fc3f22..8939198 100644
+--- a/crates/jiguang-platform/src/tools.rs
++++ b/crates/jiguang-platform/src/tools.rs
+@@ -432,16 +432,16 @@ impl WorkspaceTools<'_> {
+             }
+             for (index, line) in text.lines().enumerate() {
+                 work.check().map_err(error)?;
+-                if !line.contains(query) {
++                let Some(match_start) = line.find(query) else {
+                     continue;
+-                }
++                };
+                 use std::fmt::Write;
+                 let _ = writeln!(
+                     &mut output,
+                     "{}:{}:{}",
+                     path.display(),
+                     index + 1,
+-                    preview(line, 512)
++                    search_excerpt(line, match_start, query.len())
+                 );
+                 hits += 1;
+                 if hits == 200 {
+@@ -654,6 +654,32 @@ pub fn validate_argv(argv: &[String]) -> Result<(), ToolResult> {
+     Ok(())
+ }
+ 
++fn search_excerpt(line: &str, match_start: usize, match_len: usize) -> String {
++    const LIMIT: usize = 512;
++    const ELLIPSIS: &str = "…";
++    const SOURCE_BUDGET: usize = LIMIT - 2 * ELLIPSIS.len();
++
++    if line.len() <= LIMIT {
++        return line.to_owned();
++    }
++
++    // Reserve space for both markers before allocating context around the match.
++    let match_end = line.floor_char_boundary(match_start + match_len.min(SOURCE_BUDGET));
++    let left_context = (SOURCE_BUDGET - (match_end - match_start)) / 2;
++    let start = line.ceil_char_boundary(match_start.saturating_sub(left_context));
++    let prefix = if start == 0 { "" } else { ELLIPSIS };
++    let available = LIMIT - prefix.len();
++    let (end, suffix) = if line.len() - start <= available {
++        (line.len(), "")
++    } else {
++        (
++            line.floor_char_boundary(start + available - ELLIPSIS.len()),
++            ELLIPSIS,
++        )
++    };
++    format!("{prefix}{}{suffix}", &line[start..end])
++}
++
+ fn preview(text: &str, limit: usize) -> String {
+     if text.len() <= limit {
+         return text.to_owned();
+diff --git a/crates/jiguang-cli/tests/search_preview.rs b/crates/jiguang-cli/tests/search_preview.rs
+new file mode 100644
+index 0000000..36c1313
+--- /dev/null
++++ b/crates/jiguang-cli/tests/search_preview.rs
+@@ -0,0 +1,107 @@
++use std::{fs, process::Command};
++
++use serde_json::{Value, json};
++
++#[test]
++fn durable_search_results_keep_the_first_literal_visible() {
++    let directory = tempfile::tempdir().unwrap();
++    let root = directory.path();
++    assert!(
++        Command::new("git")
++            .args(["init", "-q", "repo"])
++            .current_dir(root)
++            .status()
++            .unwrap()
++            .success()
++    );
++    let needle = "尋🔍";
++    let oversized = "界🔎".repeat(100);
++    let short = format!("{}{needle}", "s".repeat(512 - needle.len()));
++    let middle = format!(
++        "{}{needle}甲{}{needle}乙{}",
++        "前".repeat(200),
++        "中".repeat(200),
++        "後".repeat(200)
++    );
++    let at_end = format!("{}{oversized}", "境".repeat(200));
++    fs::write(
++        root.join("repo/lines.txt"),
++        format!("{short}\n{middle}\n{at_end}\n"),
++    )
++    .unwrap();
++    let script = root.join("fake.json");
++    fs::write(
++        &script,
++        json!([
++            {"action":"tool","call":{"tool":"search","query":needle,"path":null}},
++            {"action":"tool","call":{"tool":"search","query":oversized,"path":"lines.txt"}},
++            {"action":"finish","message":"Search complete."}
++        ])
++        .to_string(),
++    )
++    .unwrap();
++
++    let cli = || {
++        let mut command = Command::new(env!("CARGO_BIN_EXE_jiguang"));
++        command
++            .arg("--workspace")
++            .arg(root.join("repo"))
++            .arg("--data-dir")
++            .arg(root.join("state"));
++        command
++    };
++    let run = cli()
++        .args(["run", "Find the literals", "--fake-script"])
++        .arg(script)
++        .output()
++        .unwrap();
++    assert!(
++        run.status.success(),
++        "{}",
++        String::from_utf8_lossy(&run.stderr)
++    );
++
++    let events = cli().args(["status", "--events"]).output().unwrap();
++    assert!(events.status.success());
++    let events: Vec<Value> = String::from_utf8(events.stdout)
++        .unwrap()
++        .lines()
++        .map(|line| serde_json::from_str(line).unwrap())
++        .filter(|event: &Value| event["kind"] == "tool_finished")
++        .collect();
++    assert_eq!(events.len(), 2);
++    for event in &events {
++        assert_eq!(event["result"]["status"], "ok");
++    }
++    let first = events[0]["result"]["output"].as_str().unwrap();
++    assert!(first.starts_with("Matches: 2."));
++    assert_eq!(excerpt(first, "lines.txt:1:"), short);
++    let rendered = excerpt(first, "lines.txt:2:");
++    assert!(rendered.len() <= 512);
++    let body = rendered
++        .strip_prefix('…')
++        .unwrap()
++        .strip_suffix('…')
++        .unwrap();
++    assert!(middle.contains(body));
++    assert!(body.contains(&format!("{needle}甲")));
++
++    let second = events[1]["result"]["output"].as_str().unwrap();
++    assert!(second.starts_with("Matches: 1."));
++    let rendered = excerpt(second, "lines.txt:3:");
++    assert!(rendered.len() <= 512);
++    let body = rendered
++        .strip_prefix('…')
++        .unwrap()
++        .strip_suffix('…')
++        .unwrap();
++    assert!(at_end.contains(body));
++    assert!(body.contains(&oversized[..oversized.floor_char_boundary(128)]));
++}
++
++fn excerpt<'a>(output: &'a str, location: &str) -> &'a str {
++    output
++        .lines()
++        .find_map(|line| line.strip_prefix(location))
++        .unwrap()
++}

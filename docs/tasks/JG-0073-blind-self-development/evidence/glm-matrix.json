@@ -1,0 +1,563 @@
+[
+  {
+    "case": "events",
+    "invocation": {
+      "task": "events",
+      "commit": "82e187940ef6aed6758265ebb57a1ae57bc6da10",
+      "tree": "458edf5e91293daa36dbc81686e9cb9c6d64c3b5",
+      "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+      "engine_binary_sha256": "38fc4d41812d31705e8273e723b598be67515b5dd914ef192450ab72fe04ad1f",
+      "model_argv": [
+        "--provider",
+        "anthropic",
+        "--model",
+        "glm-5.4",
+        "--protocol",
+        "messages",
+        "--endpoint",
+        "https://open.bigmodel.cn/api/anthropic/v1/messages",
+        "--api-key-env",
+        "GLM_API_KEY",
+        "--profile",
+        "baseline"
+      ],
+      "budget_argv": [
+        "--max-runs",
+        "1",
+        "--max-steps",
+        "32",
+        "--max-tools",
+        "46",
+        "--max-tokens",
+        "180000",
+        "--max-input-bytes",
+        "96000",
+        "--max-output-tokens",
+        "6000",
+        "--timeout",
+        "450",
+        "--request-timeout",
+        "80"
+      ],
+      "cli_exit": 1,
+      "seconds": 36.875,
+      "artifact_queries": {
+        "status.json": 0,
+        "events.jsonl": 0
+      }
+    },
+    "continuations": [
+      {
+        "task": "7cb7e49f-6c44-4def-a56a-599476463c27",
+        "granted": [
+          "ls",
+          "crates/jiguang-cli/tests"
+        ],
+        "budget_remaining": {
+          "max-steps": 28,
+          "max-tools": 37,
+          "max-tokens": 152429,
+          "timeout": 413,
+          "request-timeout": 80,
+          "max-input-bytes": 96000,
+          "max-output-tokens": 6000
+        },
+        "seconds": 9.658,
+        "exit": 1
+      },
+      {
+        "task": "7cb7e49f-6c44-4def-a56a-599476463c27",
+        "granted": [
+          "ls",
+          "crates/jiguang-cli/tests"
+        ],
+        "budget_remaining": {
+          "max-steps": 26,
+          "max-tools": 33,
+          "max-tokens": 65594,
+          "timeout": 403,
+          "request-timeout": 80,
+          "max-input-bytes": 96000,
+          "max-output-tokens": 6000
+        },
+        "seconds": 42.468,
+        "exit": 1
+      }
+    ],
+    "compatibility_binary_sha256": "6321b8982bab0c0228e262616a2638f0e921c6109179a49955ad0af31fb1a1ac",
+    "phases": [
+      {
+        "source_sha256": "d2dd10bec9af59659abea3f0abe8bd3b1c9b95afc1bdf9c455728bb4a81fb12f",
+        "run": "592c49d9-9e13-4014-a40d-7da3353ce10f",
+        "binding": {
+          "provider": "messages",
+          "vendor": "anthropic",
+          "model": "glm-5.4",
+          "endpoint": "https://open.bigmodel.cn/api/anthropic/v1/messages"
+        },
+        "profile": "baseline-v1",
+        "model_errors": [],
+        "first_write": null,
+        "before_write_or_settlement": {
+          "read_artifact": 1,
+          "read_file": 5
+        },
+        "observed_source_overlap": {
+          "numbered_reads": 5,
+          "numbered_lines": 681,
+          "overlapping_numbered_lines": 1,
+          "reads_with_overlap": 1,
+          "reads_with_no_new_numbered_lines": 0
+        },
+        "same_snapshot_same_result_verification_repeats": 0,
+        "report": {
+          "outcome": "needs_input",
+          "known_tokens": 27571,
+          "estimated_tokens": 0,
+          "unmeasured_requests": 0,
+          "token_budget_overrun": 0,
+          "missing_checks": [
+            {
+              "criterion_id": "behavior",
+              "reason": "failed"
+            },
+            {
+              "criterion_id": "compile",
+              "reason": "not_run"
+            },
+            {
+              "criterion_id": "format",
+              "reason": "not_run"
+            },
+            {
+              "criterion_id": "quality",
+              "reason": "not_run"
+            }
+          ],
+          "workspace_snapshot": {
+            "fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "steps": 4,
+          "tools": 9,
+          "message": "Command approval required. Use resume --allow-command with this exact JSON argv: [\"ls\",\"crates/jiguang-cli/tests\"]"
+        }
+      },
+      {
+        "source_sha256": "d2dd10bec9af59659abea3f0abe8bd3b1c9b95afc1bdf9c455728bb4a81fb12f",
+        "run": "0b4884fc-e8d4-4151-95a4-72b0f234f3aa",
+        "binding": {
+          "provider": "messages",
+          "vendor": "anthropic",
+          "model": "glm-5.4",
+          "endpoint": "https://open.bigmodel.cn/api/anthropic/v1/messages"
+        },
+        "profile": "baseline-v1",
+        "model_errors": [
+          {
+            "kind": "permanent",
+            "message": "This Messages configuration cannot replay the returned thinking block.",
+            "usage": null
+          }
+        ],
+        "first_write": null,
+        "before_write_or_settlement": {
+          "read_file": 3,
+          "search": 1
+        },
+        "observed_source_overlap": {
+          "numbered_reads": 3,
+          "numbered_lines": 66,
+          "overlapping_numbered_lines": 0,
+          "reads_with_overlap": 0,
+          "reads_with_no_new_numbered_lines": 0
+        },
+        "same_snapshot_same_result_verification_repeats": 0,
+        "report": {
+          "outcome": "failed",
+          "known_tokens": 15743,
+          "estimated_tokens": 71092,
+          "unmeasured_requests": 1,
+          "token_budget_overrun": 0,
+          "missing_checks": [
+            {
+              "criterion_id": "behavior",
+              "reason": "failed"
+            },
+            {
+              "criterion_id": "compile",
+              "reason": "not_run"
+            },
+            {
+              "criterion_id": "format",
+              "reason": "not_run"
+            },
+            {
+              "criterion_id": "quality",
+              "reason": "not_run"
+            }
+          ],
+          "workspace_snapshot": {
+            "fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "steps": 2,
+          "tools": 4,
+          "message": "This Messages configuration cannot replay the returned thinking block."
+        }
+      },
+      {
+        "source_sha256": "d2dd10bec9af59659abea3f0abe8bd3b1c9b95afc1bdf9c455728bb4a81fb12f",
+        "run": "8473c318-4e55-4457-b1aa-9bf54a00933d",
+        "binding": {
+          "provider": "messages",
+          "vendor": "anthropic",
+          "model": "glm-5.4",
+          "endpoint": "https://open.bigmodel.cn/api/anthropic/v1/messages"
+        },
+        "profile": "baseline-v1",
+        "model_errors": [
+          {
+            "kind": "invalid_output",
+            "message": "Messages turn exceeded the output limit.",
+            "usage": {
+              "input_tokens": 17436,
+              "output_tokens": 502
+            }
+          }
+        ],
+        "first_write": null,
+        "before_write_or_settlement": {
+          "read_file": 4,
+          "search": 4,
+          "run_command": 1
+        },
+        "observed_source_overlap": {
+          "numbered_reads": 4,
+          "numbered_lines": 421,
+          "overlapping_numbered_lines": 1,
+          "reads_with_overlap": 1,
+          "reads_with_no_new_numbered_lines": 0
+        },
+        "same_snapshot_same_result_verification_repeats": 0,
+        "report": {
+          "outcome": "budget_exhausted",
+          "known_tokens": 56413,
+          "estimated_tokens": 0,
+          "unmeasured_requests": 0,
+          "token_budget_overrun": 0,
+          "missing_checks": [
+            {
+              "criterion_id": "behavior",
+              "reason": "workspace_changed"
+            },
+            {
+              "criterion_id": "compile",
+              "reason": "not_run"
+            },
+            {
+              "criterion_id": "format",
+              "reason": "not_run"
+            },
+            {
+              "criterion_id": "quality",
+              "reason": "not_run"
+            }
+          ],
+          "workspace_snapshot": {
+            "fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "steps": 8,
+          "tools": 13,
+          "message": "Token budget has 9181 remaining. Required context is estimated at 11506 input tokens and needs 16 output tokens."
+        }
+      }
+    ],
+    "total_known_tokens": 99727,
+    "total_reserved_without_usage": 71092,
+    "independent_grade": {
+      "task": "events",
+      "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+      "scope": false,
+      "lint_intact": true,
+      "lint_exemptions_added": [],
+      "unchanged": true,
+      "checks": {},
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pass": false
+    }
+  },
+  {
+    "case": "search",
+    "invocation": {
+      "task": "search",
+      "commit": "82e187940ef6aed6758265ebb57a1ae57bc6da10",
+      "tree": "458edf5e91293daa36dbc81686e9cb9c6d64c3b5",
+      "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+      "engine_binary_sha256": "38fc4d41812d31705e8273e723b598be67515b5dd914ef192450ab72fe04ad1f",
+      "model_argv": [
+        "--provider",
+        "anthropic",
+        "--model",
+        "glm-5.4",
+        "--protocol",
+        "messages",
+        "--endpoint",
+        "https://open.bigmodel.cn/api/anthropic/v1/messages",
+        "--api-key-env",
+        "GLM_API_KEY",
+        "--profile",
+        "baseline"
+      ],
+      "budget_argv": [
+        "--max-runs",
+        "1",
+        "--max-steps",
+        "32",
+        "--max-tools",
+        "46",
+        "--max-tokens",
+        "180000",
+        "--max-input-bytes",
+        "96000",
+        "--max-output-tokens",
+        "6000",
+        "--timeout",
+        "450",
+        "--request-timeout",
+        "80"
+      ],
+      "cli_exit": 1,
+      "seconds": 37.334,
+      "artifact_queries": {
+        "status.json": 0,
+        "events.jsonl": 0
+      }
+    },
+    "continuations": [
+      {
+        "task": "b5dbdc51-5b94-4420-9e32-9b52158b957d",
+        "granted": [
+          "ls",
+          "crates/jiguang-cli/tests"
+        ],
+        "budget_remaining": {
+          "max-steps": 27,
+          "max-tools": 35,
+          "max-tokens": 153286,
+          "timeout": 412,
+          "request-timeout": 80,
+          "max-input-bytes": 96000,
+          "max-output-tokens": 6000
+        },
+        "seconds": 3.027,
+        "exit": 1
+      },
+      {
+        "task": "b5dbdc51-5b94-4420-9e32-9b52158b957d",
+        "granted": [
+          "ls",
+          "crates/jiguang-cli/tests"
+        ],
+        "budget_remaining": {
+          "max-steps": 26,
+          "max-tools": 35,
+          "max-tokens": 114032,
+          "timeout": 409,
+          "request-timeout": 80,
+          "max-input-bytes": 96000,
+          "max-output-tokens": 6000
+        },
+        "seconds": 40.211,
+        "exit": 1
+      }
+    ],
+    "compatibility_binary_sha256": "6321b8982bab0c0228e262616a2638f0e921c6109179a49955ad0af31fb1a1ac",
+    "phases": [
+      {
+        "source_sha256": "d6d691c59029633df48875f831bf5f58acad93e3624b6445363bb572e37914ed",
+        "run": "b8536e6d-97a6-49cb-88c4-d72a31086250",
+        "binding": {
+          "provider": "messages",
+          "vendor": "anthropic",
+          "model": "glm-5.4",
+          "endpoint": "https://open.bigmodel.cn/api/anthropic/v1/messages"
+        },
+        "profile": "baseline-v1",
+        "model_errors": [],
+        "first_write": null,
+        "before_write_or_settlement": {
+          "read_artifact": 1,
+          "search": 5,
+          "read_file": 1
+        },
+        "observed_source_overlap": {
+          "numbered_reads": 1,
+          "numbered_lines": 121,
+          "overlapping_numbered_lines": 0,
+          "reads_with_overlap": 0,
+          "reads_with_no_new_numbered_lines": 0
+        },
+        "same_snapshot_same_result_verification_repeats": 0,
+        "report": {
+          "outcome": "needs_input",
+          "known_tokens": 26714,
+          "estimated_tokens": 0,
+          "unmeasured_requests": 0,
+          "token_budget_overrun": 0,
+          "missing_checks": [
+            {
+              "criterion_id": "behavior",
+              "reason": "failed"
+            },
+            {
+              "criterion_id": "compile",
+              "reason": "not_run"
+            },
+            {
+              "criterion_id": "format",
+              "reason": "not_run"
+            },
+            {
+              "criterion_id": "quality",
+              "reason": "not_run"
+            }
+          ],
+          "workspace_snapshot": {
+            "fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "steps": 5,
+          "tools": 11,
+          "message": "Command approval required. Use resume --allow-command with this exact JSON argv: [\"ls\",\"crates/jiguang-cli/tests\"]"
+        }
+      },
+      {
+        "source_sha256": "d6d691c59029633df48875f831bf5f58acad93e3624b6445363bb572e37914ed",
+        "run": "260eea99-ea38-48be-b254-ceda76c40285",
+        "binding": {
+          "provider": "messages",
+          "vendor": "anthropic",
+          "model": "glm-5.4",
+          "endpoint": "https://open.bigmodel.cn/api/anthropic/v1/messages"
+        },
+        "profile": "baseline-v1",
+        "model_errors": [
+          {
+            "kind": "permanent",
+            "message": "This Messages configuration cannot replay the returned thinking block.",
+            "usage": null
+          }
+        ],
+        "first_write": null,
+        "before_write_or_settlement": {},
+        "observed_source_overlap": {},
+        "same_snapshot_same_result_verification_repeats": 0,
+        "report": {
+          "outcome": "failed",
+          "known_tokens": 0,
+          "estimated_tokens": 39254,
+          "unmeasured_requests": 1,
+          "token_budget_overrun": 0,
+          "missing_checks": [
+            {
+              "criterion_id": "behavior",
+              "reason": "failed"
+            },
+            {
+              "criterion_id": "compile",
+              "reason": "not_run"
+            },
+            {
+              "criterion_id": "format",
+              "reason": "not_run"
+            },
+            {
+              "criterion_id": "quality",
+              "reason": "not_run"
+            }
+          ],
+          "workspace_snapshot": {
+            "fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "steps": 1,
+          "tools": 0,
+          "message": "This Messages configuration cannot replay the returned thinking block."
+        }
+      },
+      {
+        "source_sha256": "d6d691c59029633df48875f831bf5f58acad93e3624b6445363bb572e37914ed",
+        "run": "8239e163-befa-449d-9cf9-1fa7eecb23d1",
+        "binding": {
+          "provider": "messages",
+          "vendor": "anthropic",
+          "model": "glm-5.4",
+          "endpoint": "https://open.bigmodel.cn/api/anthropic/v1/messages"
+        },
+        "profile": "baseline-v1",
+        "model_errors": [],
+        "first_write": null,
+        "before_write_or_settlement": {
+          "search": 9,
+          "read_file": 9,
+          "run_command": 1
+        },
+        "observed_source_overlap": {
+          "numbered_reads": 9,
+          "numbered_lines": 482,
+          "overlapping_numbered_lines": 1,
+          "reads_with_overlap": 1,
+          "reads_with_no_new_numbered_lines": 0
+        },
+        "same_snapshot_same_result_verification_repeats": 0,
+        "report": {
+          "outcome": "budget_exhausted",
+          "known_tokens": 104376,
+          "estimated_tokens": 0,
+          "unmeasured_requests": 0,
+          "token_budget_overrun": 0,
+          "missing_checks": [
+            {
+              "criterion_id": "behavior",
+              "reason": "failed"
+            },
+            {
+              "criterion_id": "compile",
+              "reason": "not_run"
+            },
+            {
+              "criterion_id": "format",
+              "reason": "not_run"
+            },
+            {
+              "criterion_id": "quality",
+              "reason": "not_run"
+            }
+          ],
+          "workspace_snapshot": {
+            "fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "steps": 12,
+          "tools": 22,
+          "message": "Token budget has 9656 remaining. Required context is estimated at 11602 input tokens and needs 16 output tokens."
+        }
+      }
+    ],
+    "total_known_tokens": 131090,
+    "total_reserved_without_usage": 39254,
+    "independent_grade": {
+      "task": "search",
+      "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+      "scope": false,
+      "lint_intact": true,
+      "lint_exemptions_added": [],
+      "unchanged": true,
+      "checks": {},
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pass": false
+    }
+  }
+]

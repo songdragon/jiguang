@@ -1,0 +1,138 @@
+diff --git a/crates/jiguang-platform/src/providers/messages.rs b/crates/jiguang-platform/src/providers/messages.rs
+index a7a8d55..e024cdc 100644
+--- a/crates/jiguang-platform/src/providers/messages.rs
++++ b/crates/jiguang-platform/src/providers/messages.rs
+@@ -16,6 +16,7 @@ use super::protocol::{Sse, ToolBatch, connect, input_estimate, retry_after_ms, s
+ 
+ pub const ANTHROPIC_ENDPOINT: &str = "https://api.anthropic.com/v1/messages";
+ pub const DEEPSEEK_MESSAGES_ENDPOINT: &str = "https://api.deepseek.com/anthropic/v1/messages";
++const GLM_MESSAGES_ENDPOINT: &str = "https://open.bigmodel.cn/api/anthropic/v1/messages";
+ 
+ pub struct Messages {
+     client: Client,
+@@ -355,6 +356,9 @@ impl ModelAdapter for Messages {
+         }
+         let mut stream = MessageStream {
+             thinking: self.replay.is_some(),
++            discard_optional_thinking: self.replay.is_none()
++                && self.url.as_str() == GLM_MESSAGES_ENDPOINT
++                && self.model == "glm-5.4",
+             prefix_bound: self.prefix_bound,
+             ..MessageStream::default()
+         };
+@@ -454,6 +458,7 @@ impl ModelAdapter for Messages {
+ #[derive(Default)]
+ struct MessageStream {
+     thinking: bool,
++    discard_optional_thinking: bool,
+     prefix_bound: bool,
+     started: bool,
+     final_usage_available: bool,
+@@ -477,6 +482,7 @@ enum Block {
+         original: Option<Value>,
+     },
+     RedactedThinking(Value),
++    DiscardedThinking,
+     Tool(ToolUse),
+ }
+ 
+@@ -634,6 +640,12 @@ impl MessageStream {
+                 }
+                 Block::RedactedThinking(block.clone())
+             }
++            // GLM can supply an optional thinking stream after a disabled request.
++            // Keep the block framing, and retain only the application-visible tool or text.
++            Some("thinking") if self.discard_optional_thinking => {
++                required("thinking")?;
++                Block::DiscardedThinking
++            }
+             Some("thinking" | "redacted_thinking") => {
+                 return Err(self.error(
+                     Kind::Permanent,
+@@ -662,6 +674,16 @@ impl MessageStream {
+             (Some(Block::Thinking { signature, .. }), Some("signature_delta")) => {
+                 (signature, "signature")
+             }
++            (Some(Block::DiscardedThinking), Some("thinking_delta"))
++                if delta["thinking"].is_string() =>
++            {
++                return Ok(());
++            }
++            (Some(Block::DiscardedThinking), Some("signature_delta"))
++                if delta["signature"].is_string() =>
++            {
++                return Ok(());
++            }
+             _ => return Err(self.invalid("Messages delta does not match the open content block.")),
+         };
+         let Some(fragment) = delta[field].as_str() else {
+@@ -765,7 +787,7 @@ impl MessageStream {
+                     assistant.push(block);
+                 }
+                 Block::RedactedThinking(block) => assistant.push(block.clone()),
+-                Block::Text { .. } => {}
++                Block::Text { .. } | Block::DiscardedThinking => {}
+             }
+         }
+         let turn = batch.into_turn().map_err(|err| self.invalid(err))?;
+@@ -888,6 +910,60 @@ mod tests {
+     use super::*;
+     use jiguang_core::tool_specs::ToolSpec;
+ 
++    #[test]
++    fn optional_reasoning_keeps_tool_framing_and_remains_private() {
++        let thinking_start = json!({"type":"content_block_start","index":0,
++            "content_block":{"type":"thinking","thinking":""}});
++        let events = [
++            json!({"type":"message_start","message":{"role":"assistant","content":[]}}),
++            thinking_start.clone(),
++            json!({"type":"content_block_delta","index":0,
++                "delta":{"type":"thinking_delta","thinking":"private"}}),
++            json!({"type":"content_block_stop","index":0}),
++            json!({"type":"content_block_start","index":1,"content_block":{
++                "type":"tool_use","id":"call_1","name":"verify","input":{"criterion_id":"behavior"}}}),
++            json!({"type":"content_block_stop","index":1}),
++            json!({"type":"message_delta","delta":{"stop_reason":"tool_use"},
++                "usage":{"input_tokens":100,"output_tokens":20}}),
++            json!({"type":"message_stop"}),
++        ];
++        let mut stream = MessageStream {
++            discard_optional_thinking: true,
++            ..MessageStream::default()
++        };
++        let mut visible = String::new();
++        let mut result = None;
++        for event in events {
++            result = stream
++                .event(event, &mut |text| visible.push_str(text))
++                .unwrap();
++        }
++        let completed = result.unwrap();
++        let ModelTurn::ToolBatch { calls } = completed.turn else {
++            panic!("expected tool batch after optional reasoning");
++        };
++        let [request] = calls.as_slice() else {
++            panic!("expected the registered tool call");
++        };
++        assert_eq!(
++            request.call,
++            jiguang_core::ports::ToolCall::Verify {
++                criterion_id: "behavior".into(),
++            }
++        );
++        assert!(completed.assistant.is_empty() && visible.is_empty());
++
++        for thinking in [false, true] {
++            let mut strict = MessageStream {
++                started: true,
++                thinking,
++                prefix_bound: thinking,
++                ..MessageStream::default()
++            };
++            assert!(strict.event(thinking_start.clone(), &mut |_| {}).is_err());
++        }
++    }
++
+     #[test]
+     fn verified_flash_closeout_uses_its_output_allowance_for_text() {
+         let directory = tempfile::tempdir().unwrap();
