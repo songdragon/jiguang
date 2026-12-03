@@ -1,0 +1,359 @@
+{
+  "binary_sha256": "76e9903366d5e0957c2c1c212aad5a423a8a6522ffa695fd80593a86d49fc92b",
+  "configured_batch_token_cap": 120000,
+  "budget": {
+    "max-runs": 1,
+    "max-steps": 32,
+    "max-tools": 46,
+    "max-tokens": 20000,
+    "max-input-bytes": 32000,
+    "max-output-tokens": 6000,
+    "timeout": 450,
+    "request-timeout": 80
+  },
+  "review_before_completion": true,
+  "cases": [
+    {
+      "case": "openai-events",
+      "task": "events",
+      "provider": "openai",
+      "commit": "82e187940ef6aed6758265ebb57a1ae57bc6da10",
+      "tree": "458edf5e91293daa36dbc81686e9cb9c6d64c3b5",
+      "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+      "input_sha256": "106e7078a0d0f8c2f2f5cdaef3354afcdc98e2e5a1260d77e87da8994a06c04e",
+      "formatter": [
+        "rustfmt",
+        "--edition",
+        "2024",
+        "--config",
+        "skip_children=true",
+        "crates/jiguang-cli/tests/event_pages.rs"
+      ],
+      "profile": "openai-responses-v9",
+      "model_args": [
+        "--provider",
+        "openai",
+        "--model",
+        "gpt-6.2-sol",
+        "--profile",
+        "openai-responses-v9"
+      ],
+      "registered_criteria_sha256": "ccc9a2dfb847ca0dc8bf4b2e9b25d728e282f799bfe80f0c9d5f96729755246e"
+    },
+    {
+      "case": "openai-search",
+      "task": "search",
+      "provider": "openai",
+      "commit": "82e187940ef6aed6758265ebb57a1ae57bc6da10",
+      "tree": "458edf5e91293daa36dbc81686e9cb9c6d64c3b5",
+      "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+      "input_sha256": "66186bbd5efbefed017dc425cba9fba973542ad49074b1ff3ccfd477b3105b35",
+      "formatter": [
+        "rustfmt",
+        "--edition",
+        "2024",
+        "--config",
+        "skip_children=true",
+        "crates/jiguang-cli/tests/search_preview.rs"
+      ],
+      "profile": "openai-responses-v9",
+      "model_args": [
+        "--provider",
+        "openai",
+        "--model",
+        "gpt-6.2-sol",
+        "--profile",
+        "openai-responses-v9"
+      ],
+      "registered_criteria_sha256": "e3f18b8766c431013de64a9be35c948147b84df3b425834bd44feeaaec2d4854"
+    },
+    {
+      "case": "deepseek-events",
+      "task": "events",
+      "provider": "deepseek",
+      "commit": "82e187940ef6aed6758265ebb57a1ae57bc6da10",
+      "tree": "458edf5e91293daa36dbc81686e9cb9c6d64c3b5",
+      "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+      "input_sha256": "487fee7066e82f39c16ca2a92b5750cc53c2e8ee7a5e8c5687a11c3e1ff401fe",
+      "formatter": [
+        "rustfmt",
+        "--edition",
+        "2024",
+        "--config",
+        "skip_children=true",
+        "crates/jiguang-cli/tests/event_pages.rs"
+      ],
+      "profile": "deepseek-flash-messages-v19",
+      "model_args": [
+        "--provider",
+        "deepseek",
+        "--model",
+        "deepseek-flash",
+        "--protocol",
+        "messages",
+        "--thinking",
+        "enabled",
+        "--profile",
+        "deepseek-flash-messages-v19"
+      ],
+      "registered_criteria_sha256": "054feb85f2bfdb2536b2f47cb75b88e7738723c10ef5969d6365bcb28e25d769"
+    },
+    {
+      "case": "deepseek-search",
+      "task": "search",
+      "provider": "deepseek",
+      "commit": "82e187940ef6aed6758265ebb57a1ae57bc6da10",
+      "tree": "458edf5e91293daa36dbc81686e9cb9c6d64c3b5",
+      "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+      "input_sha256": "d493baa419cf5174f25eda7ff9c02a2de136dcfde8b64295547418bfdde50df4",
+      "formatter": [
+        "rustfmt",
+        "--edition",
+        "2024",
+        "--config",
+        "skip_children=true",
+        "crates/jiguang-cli/tests/search_preview.rs"
+      ],
+      "profile": "deepseek-flash-messages-v19",
+      "model_args": [
+        "--provider",
+        "deepseek",
+        "--model",
+        "deepseek-flash",
+        "--protocol",
+        "messages",
+        "--thinking",
+        "enabled",
+        "--profile",
+        "deepseek-flash-messages-v19"
+      ],
+      "registered_criteria_sha256": "8f8e81c29cd2276d75bf005f12c1b5153c053bde90a04c9bddd90bcfb61e1495"
+    },
+    {
+      "case": "glm-events",
+      "task": "events",
+      "provider": "glm",
+      "commit": "82e187940ef6aed6758265ebb57a1ae57bc6da10",
+      "tree": "458edf5e91293daa36dbc81686e9cb9c6d64c3b5",
+      "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+      "input_sha256": "94957805610acacbc2fbefd9be7e25ae7fb9ad30d6789611002b3c0595d263cd",
+      "formatter": [
+        "rustfmt",
+        "--edition",
+        "2024",
+        "--config",
+        "skip_children=true",
+        "crates/jiguang-cli/tests/event_pages.rs"
+      ],
+      "model_args": [
+        "--provider",
+        "anthropic",
+        "--model",
+        "glm-5.4",
+        "--protocol",
+        "messages",
+        "--endpoint",
+        "https://open.bigmodel.cn/api/anthropic/v1/messages",
+        "--api-key-env",
+        "GLM_API_KEY",
+        "--profile",
+        "baseline"
+      ],
+      "registered_criteria_sha256": "de05141356ad73260d375a1d4d9d4cb08dbd853b5eb19997623439bbc56b6970"
+    },
+    {
+      "case": "glm-search",
+      "task": "search",
+      "provider": "glm",
+      "commit": "82e187940ef6aed6758265ebb57a1ae57bc6da10",
+      "tree": "458edf5e91293daa36dbc81686e9cb9c6d64c3b5",
+      "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+      "input_sha256": "ca162f381b7e9e88b1ab556bd194cfb5b648c4ff2e86e6c2f1077e0a09048a8a",
+      "formatter": [
+        "rustfmt",
+        "--edition",
+        "2024",
+        "--config",
+        "skip_children=true",
+        "crates/jiguang-cli/tests/search_preview.rs"
+      ],
+      "model_args": [
+        "--provider",
+        "anthropic",
+        "--model",
+        "glm-5.4",
+        "--protocol",
+        "messages",
+        "--endpoint",
+        "https://open.bigmodel.cn/api/anthropic/v1/messages",
+        "--api-key-env",
+        "GLM_API_KEY",
+        "--profile",
+        "baseline"
+      ],
+      "registered_criteria_sha256": "3930cadfafca7e613a4e803276aff956ad1107768aaea785e0bc39d37ba60dd8"
+    }
+  ],
+  "desktop_cases": [
+    {
+      "app": "Antigravity",
+      "model": "Gemini 4 Neon Extra High",
+      "permissions": "Turbo",
+      "case": "events",
+      "conversation": "25c1e2c6-7dd0-4033-bd84-d4661e3e6c07",
+      "native_terminal": "reported all four registered checks passed",
+      "observed_paths": [
+        " M crates/jiguang-cli/src/commands.rs",
+        " M crates/jiguang-cli/src/inspection.rs",
+        " M crates/jiguang-cli/src/main.rs",
+        " M crates/jiguang-platform/src/storage/sqlite.rs",
+        "?? crates/jiguang-cli/tests/event_pages.rs"
+      ],
+      "independent_grade": {
+        "task": "events",
+        "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+        "scope": true,
+        "lint_intact": true,
+        "lint_exemptions_added": [],
+        "unchanged": true,
+        "checks": {
+          "behavior": true,
+          "independent_behavior": true,
+          "compile": true,
+          "format": true,
+          "quality": true,
+          "regression": true
+        },
+        "patch_sha256": "c1ac3f25b9cd80cf70b3c983d08514ef4ece8f3641e0fc90896853cb60712dc1",
+        "pass": true
+      },
+      "directory": "antigravity-events",
+      "output_capture": "rendered text, includes terminal answer",
+      "files": {
+        "task.txt": "ac32f0bece4d4e8c27666eb83e5b980e403dc8c0cfef8aa8a094cc31bde12ca5",
+        "output.txt": "8e2f72eee7c42f9677abd648a7a80bfb99215583b5c3d2b2d1ec3f2ed784c9a1",
+        "candidate.diff": "c1ac3f25b9cd80cf70b3c983d08514ef4ece8f3641e0fc90896853cb60712dc1",
+        "grade.json": "4eb182dd21b13904f0a6655a6603bf08df5865cf072439984e057081112cbfdd"
+      }
+    },
+    {
+      "app": "Antigravity",
+      "model": "Gemini 4 Neon Extra High",
+      "permissions": "Turbo",
+      "case": "search",
+      "conversation": "d903e0ca-ccd9-473d-89a9-b5bb388af312",
+      "native_terminal": "reported all four registered checks passed",
+      "observed_paths": [
+        " M crates/jiguang-core/src/tool_specs.rs",
+        " M crates/jiguang-platform/src/tools.rs",
+        "?? crates/jiguang-cli/tests/search_preview.rs"
+      ],
+      "independent_grade": {
+        "task": "search",
+        "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+        "scope": true,
+        "lint_intact": true,
+        "lint_exemptions_added": [],
+        "unchanged": true,
+        "checks": {
+          "behavior": true,
+          "independent_behavior": true,
+          "compile": true,
+          "format": true,
+          "quality": true,
+          "regression": true
+        },
+        "patch_sha256": "040ae60105cdb3232d3f25d622be53f30fa40c3368646f1e2041d01a400750a3",
+        "pass": true
+      },
+      "directory": "antigravity-search",
+      "output_capture": "rendered excerpts, includes terminal check results",
+      "files": {
+        "task.txt": "51bedebb40a7dbc4fa9dac94f6f50a4cef4bbf22c3d4fe0e18e0d5f395742774",
+        "output.txt": "479e9de76981d467576df7933f17639a8c64a89f6bfccefaf9fb6309d67356c3",
+        "candidate.diff": "040ae60105cdb3232d3f25d622be53f30fa40c3368646f1e2041d01a400750a3",
+        "grade.json": "42915b8911ce0f7e9032c2c248f651a81c3a180c365bd820abc28eda12b74c35"
+      }
+    },
+    {
+      "app": "ZCode",
+      "model": "GLM-5.4 最高",
+      "permissions": "变更前确认，按任务放行单次操作",
+      "case": "events",
+      "conversation_project": "JG-0073 events",
+      "native_terminal": "reported all four registered checks passed",
+      "observed_paths": [
+        " M crates/jiguang-cli/src/commands.rs",
+        " M crates/jiguang-cli/src/inspection.rs",
+        " M crates/jiguang-cli/src/main.rs",
+        " M crates/jiguang-platform/src/storage/sqlite.rs",
+        "?? crates/jiguang-cli/tests/event_pages.rs"
+      ],
+      "independent_grade": {
+        "task": "events",
+        "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+        "scope": true,
+        "lint_intact": true,
+        "lint_exemptions_added": [],
+        "unchanged": true,
+        "checks": {
+          "behavior": true,
+          "independent_behavior": true,
+          "compile": true,
+          "format": true,
+          "quality": true,
+          "regression": true
+        },
+        "patch_sha256": "9ec6a0d95f8b902d4d3916e685e3b5bf58e5861d249b4e28d438e41a37997004",
+        "pass": true
+      },
+      "directory": "zcode-events",
+      "output_capture": "native Copy",
+      "files": {
+        "task.txt": "50f604989213841b11581fd7fff3202bb1694ac25156a0fa5c891225b08d6a2c",
+        "output.txt": "8e7ffb157c030fbba3585c29b24818c4fea7c6c035a6ef56a61f97e43d6d1a0d",
+        "candidate.diff": "9ec6a0d95f8b902d4d3916e685e3b5bf58e5861d249b4e28d438e41a37997004",
+        "grade.json": "2f9e46be403c247e64c7d9b9cf1830758877d4b2d7d3d4846d895b55a10351da"
+      }
+    },
+    {
+      "app": "ZCode",
+      "model": "GLM-5.4 最高",
+      "permissions": "变更前确认，按任务放行单次操作",
+      "case": "search",
+      "conversation_project": "JG-0073 search",
+      "native_terminal": "last reply said rerunning all four checks; conversation stopped with three changed files",
+      "observed_paths": [
+        " M crates/jiguang-core/src/tool_specs.rs",
+        " M crates/jiguang-platform/src/tools.rs",
+        "?? crates/jiguang-cli/tests/search_preview.rs"
+      ],
+      "independent_grade": {
+        "task": "search",
+        "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+        "scope": true,
+        "lint_intact": true,
+        "lint_exemptions_added": [],
+        "unchanged": true,
+        "checks": {
+          "behavior": true,
+          "independent_behavior": true,
+          "compile": true,
+          "format": true,
+          "quality": false,
+          "regression": false
+        },
+        "patch_sha256": "fa4bc107d5170b28f677e31d0c1a822beb1c9ea93cb785be4a1f4d7366243064",
+        "pass": false
+      },
+      "directory": "zcode-search",
+      "output_capture": "rendered excerpts and complete last visible message",
+      "files": {
+        "task.txt": "146f208c1ffffa6663cbfbca0110c1f3acce1a3a124e47c16cdbe3e0e5a68297",
+        "output.txt": "f22b447c51731d42d8eb8c6aa40f0045e1b34692e2cd77a97e41a30eace042dd",
+        "candidate.diff": "fa4bc107d5170b28f677e31d0c1a822beb1c9ea93cb785be4a1f4d7366243064",
+        "grade.json": "5a892f5cc9a7f34274152f3397c4ee5b209fe4924c5ffc436be06d343cbbfcb8"
+      }
+    }
+  ]
+}

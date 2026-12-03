@@ -16,7 +16,7 @@ use super::{
     Run, RunOutcome,
     contract_review::{
         ContractReview, DIFF_PREVIEW_BYTES, MIN_DIFF_PREVIEW_BYTES, MIN_SOURCE_PREVIEW_BYTES,
-        ReviewUsage, SOURCE_PREVIEW_BYTES,
+        RegressionAssertion, ReviewUsage, SOURCE_PREVIEW_BYTES,
     },
     delivery::{DeliveryBudget, FirstAction},
     diagnostic_repair::RepairView,
@@ -239,6 +239,7 @@ enum RequestMode<'a, 'r> {
     VerifiedCloseout,
     AssertionCloseout,
     ReviewCloseout(&'a serde_json::Value),
+    ReviewAssertion(&'a RegressionAssertion<'r>),
     ContractReview {
         review: &'a ContractReview,
         diff_bytes: usize,
@@ -258,7 +259,7 @@ impl RequestMode<'_, '_> {
                 768
             }
             Self::Repair(view) if view.recheck_criterion().is_some() => 1024,
-            Self::ContractReview { .. } => 1024,
+            Self::ContractReview { .. } | Self::ReviewAssertion(_) => 1024,
             mode if mode.completion_only() => 32,
             _ => 16,
         };
@@ -418,6 +419,9 @@ impl RequestMode<'_, '_> {
 
     fn is_scoped_edit(self, context: &Context<'_>) -> bool {
         use crate::profile::ProfileId;
+        if matches!(self, Self::ReviewAssertion(_)) {
+            return true;
+        }
         let (Self::Repair(view) | Self::CompactRepair(view)) = self else {
             return false;
         };
@@ -519,7 +523,13 @@ pub(super) fn prepare_request(
             < preferred_output.saturating_mul(if budgeted_discovery { 3 } else { 2 }),
         action: first_action.zip(action_tools.as_deref()),
     };
+    let review_assertion = review
+        .filter(|_| context.profile.uses_version_id())
+        .and_then(|review| review.regression_assertion(context.task, context.history));
     let mut mode = match (review, repair) {
+        (Some(_), _) if let Some(finding) = &review_assertion => {
+            RequestMode::ReviewAssertion(finding)
+        }
         (Some(review), _) => RequestMode::ContractReview {
             review,
             diff_bytes: DIFF_PREVIEW_BYTES,
@@ -542,7 +552,18 @@ pub(super) fn prepare_request(
     let review_near_limit = remaining_tokens < output_budget.saturating_mul(2);
     let review_has_edit_source =
         review_near_limit && review.is_some_and(|review| context.has_review_hunk(review));
-    let review_tools: Vec<_> = if review.is_some() {
+    let review_tools: Vec<_> = if let Some(finding) = &review_assertion {
+        context
+            .tools
+            .iter()
+            .filter(|tool| tool.name == "edit_file")
+            .cloned()
+            .map(|mut tool| {
+                tool.parameters["properties"]["path"]["enum"] = serde_json::json!([finding.path]);
+                tool
+            })
+            .collect()
+    } else if review.is_some() {
         context
             .tools
             .iter()
@@ -593,6 +614,9 @@ pub(super) fn prepare_request(
             }
             RequestMode::AssertionCloseout => {
                 super::diagnostic_repair::assertion::closeout(context, output_tokens)
+            }
+            RequestMode::ReviewAssertion(finding) => {
+                context.regression_assertion_request(finding, output_tokens, &review_tools)
             }
             RequestMode::ContractReview {
                 review,

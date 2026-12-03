@@ -117,6 +117,8 @@
 | [JG-0109](JG-0109-reasoned-fixture-repair/README.md) | 让 Flash 完成夹具的执行修复 | P0 | 进行中 | JG-0108 |
 | [JG-0110](JG-0110-bounded-fixture-edit/README.md) | 消除夹具修复的输出瓶颈 | P0 | 已完成 | JG-0109 |
 | [JG-0111](JG-0111-format-contract-review/README.md) | 事件分页的格式收尾与合同复核 | P0 | 进行中 | JG-0110 |
+| [JG-0112](JG-0112-regression-review-action/README.md) | 将可定位的回归薄弱点转为复核编辑 | P0 | 进行中 | JG-0111 |
+| [JG-0113](JG-0113-clean-matrix/README.md) | 在同一构建上重测冻结的两道题 | P0 | 已完成 | JG-0112 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

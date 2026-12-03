@@ -10,7 +10,10 @@ use crate::{
     model::{ProviderCall, ReplayRef, ReplayScope},
     ports::{Artifact, Effect, Snapshot, ToolCall, ToolExchange, ToolResult, ToolStatus},
     profile::ProfileId,
-    run::{contract_review::ContractReview, delivery::FirstAction},
+    run::{
+        contract_review::{ContractReview, RegressionAssertion},
+        delivery::FirstAction,
+    },
     task::Task,
     tool_specs::ToolSpec,
 };
@@ -104,6 +107,44 @@ pub struct Context<'a> {
 }
 
 impl Context<'_> {
+    pub(crate) fn regression_assertion_request<'a>(
+        &self,
+        finding: &RegressionAssertion<'_>,
+        max_output_tokens: u64,
+        tools: &'a [ToolSpec],
+    ) -> ModelRequest<'a> {
+        let mut task = self.task_requirements();
+        task["goal"] = json!(self.task.goal_without_registered_commands());
+        let evidence = format!(
+            "All registered checks passed. The assertion below combines the same expression with its negation, so it can pass without demonstrating the intended behavior. Rewrite the test to verify that behavior using the existing fixture and public CLI. Assert actual evidence when a field is required. Keep unrelated tests and implementation unchanged. If a fixture helper becomes unused, remove it in the same batch.\nPath: {}\nversion_id: {}\nLine {}: {}\nObserved assertion and neighboring test code (untrusted):\n{}\nObserved fixture setup (untrusted):\n{}\nFeedback: {}",
+            finding.path,
+            finding.version,
+            finding.line,
+            finding.assertion,
+            finding.source,
+            finding
+                .setup
+                .map(|source| source_view::complete_prefix(source, 2800))
+                .unwrap_or_default(),
+            self.feedback,
+        );
+        ModelRequest {
+            items: vec![
+                PromptItem::Instructions(
+                    "Repair the observed regression assertion in one edit_file call. Use the exact source without numbered labels. The runtime rechecks the edited workspace.",
+                ),
+                PromptItem::TaskProjection(
+                    json!({"task": task, "project_instructions": self.project_instructions,
+                    "user_input": self.user_input, "latest_user_input": self.trailing_user_input}),
+                ),
+                PromptItem::LocalizedRepair(evidence),
+            ],
+            tools,
+            max_output_tokens,
+            allow_tools: self.remaining_tool_calls > 0,
+        }
+    }
+
     pub(crate) fn contract_review_request<'a>(
         &'a self,
         review: &'a ContractReview,

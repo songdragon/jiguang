@@ -1,0 +1,13 @@
+{
+  "case": "gpt-context",
+  "wire_bytes": 6595,
+  "runtime_actions": [],
+  "reservation": {
+    "input": {
+      "tokens": 6723,
+      "method": "encoded_bytes"
+    },
+    "output_tokens": 1477
+  },
+  "completion_only": true
+}

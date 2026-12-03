@@ -106,6 +106,12 @@ POLICIES = {
                            "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 5900, "events"),
     "flash-regression-contract": ("deepseek-flash-messages-v19", "deepseek-flash-messages-v19", "deepseek-flash",
                                   "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 26000, "events"),
+    "flash-regression-assertion": ("deepseek-flash-messages-v19", "deepseek-flash-messages-v19", "deepseek-flash",
+                                   "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 9400, "events"),
+    "flash-isolation-review-repair": ("deepseek-flash-messages-v19", "deepseek-flash-messages-v19", "deepseek-flash",
+                                      "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 14000, "events"),
+    "flash-isolation-counterexample": ("deepseek-flash-messages-v19", "deepseek-flash-messages-v19", "deepseek-flash",
+                                        "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 12000, "events"),
 }
 
 
@@ -136,11 +142,13 @@ def run(args, case):
     formatter = ["rustfmt", "--edition", "2024", "--config", "skip_children=true", target]
     settings = ["--profile", profile, "--max-tokens", str(cap), "--max-input-bytes", "32000",
                 "--max-output-tokens", str(args.output_tokens), "--max-tools", "18", "--max-steps", str(args.steps),
-                "--max-runs", "1", "--timeout", "300", "--request-timeout", "70",
+                "--max-runs", "1", "--timeout", str(args.timeout), "--request-timeout", "70",
                 "--format-on-closeout", prior["format_on_closeout"],
                 "--allow-command", json.dumps(formatter)]
     if prior.get("review_before_completion") or args.case in {"gpt-contract-review", "flash-contract-review"}:
         settings.append("--review-before-completion")
+    if args.steering_file:
+        settings.extend(["--input", args.steering_file.read_text()])
     dump(args.out / "manifest.json", {
         "binary_sha256": sha256(args.binary.read_bytes()).hexdigest(),
         "subject": subject, "start_run": prior["id"], "start_paths": paths,
@@ -156,7 +164,7 @@ def run(args, case):
     })
     with (args.out / "run.log").open("x") as log:
         result = subprocess.run([*prefix, "resume", *settings], cwd=args.workspace, env=env,
-                                stdout=log, stderr=subprocess.STDOUT, timeout=335)
+                                stdout=log, stderr=subprocess.STDOUT, timeout=args.timeout + 35)
     for file, flag in (("status.json", "--json"), ("events.jsonl", "--events")):
         with (args.out / file).open("x") as output:
             subprocess.run([*prefix, "status", flag], env=env, stdout=output,
@@ -203,6 +211,9 @@ if __name__ == "__main__":
     parser.add_argument("--binary", type=lambda value: Path(value).resolve())
     parser.add_argument("--steps", type=int, default=10, choices=range(1, 11))
     parser.add_argument("--output-tokens", type=int, default=6000)
+    parser.add_argument("--timeout", type=int, default=300)
+    parser.add_argument("--steering-file", type=Path,
+                        help="Record explicit review feedback separately from the original task.")
     parser.add_argument("--settled", action="store_true",
                         help="Score an existing checkpoint output without a model call.")
     args = parser.parse_args()

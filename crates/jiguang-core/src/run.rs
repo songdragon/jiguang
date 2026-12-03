@@ -407,9 +407,16 @@ async fn drive(
                 });
         let runtime_actions = if let Some(check) = delivery_check {
             vec![check]
-        } else if let Some(read) =
-            review_turn.and_then(|review| review.read_omitted_regression(ledger, remaining_tools))
-        {
+        } else if let Some(read) = review_turn.and_then(|review| {
+            review
+                .read_omitted_regression(ledger, remaining_tools)
+                .or_else(|| {
+                    run.profile
+                        .uses_version_id()
+                        .then(|| review.read_regression_setup(ledger, remaining_tools))
+                        .flatten()
+                })
+        }) {
             vec![read]
         } else if let Some(read) = recovery.prepare_formatter_read(ledger, run, &workspace) {
             vec![read]
@@ -571,7 +578,20 @@ async fn drive(
                 result.unwrap_or_else(|_| Err(ModelError::new(ModelErrorKind::Timeout, "Model request timed out."))),
         };
         let decoded_reply = model_reply.is_ok();
-        let result = model_reply.and_then(|reply| {
+        let result = model_reply.and_then(|mut reply| {
+            if run.profile.uses_version_id()
+                && let Some(finding) = review_turn
+                    .and_then(|review| review.regression_assertion(&ledger.task, &ledger.history))
+            {
+                finding
+                    .validate(&mut reply.turn)
+                    .map_err(|message| ModelError {
+                        kind: ModelErrorKind::InvalidOutput,
+                        message: message.into(),
+                        usage: reply.usage,
+                        retry_after_ms: None,
+                    })?;
+            }
             let repair = repair_view.as_ref().filter(|_| repair_only);
             let mode = match first_action {
                 Some(action) => {

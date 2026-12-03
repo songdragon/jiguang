@@ -2,8 +2,9 @@ use std::{collections::VecDeque, ops::RangeInclusive};
 
 use crate::{
     event::Ledger,
-    model::{InputEstimateMethod, InputTokenEstimate, TokenReservation, Usage},
-    ports::{Snapshot, ToolCall, ToolExecutor, WorkControl},
+    model::{InputEstimateMethod, InputTokenEstimate, ModelTurn, TokenReservation, Usage},
+    ports::{Snapshot, ToolCall, ToolExchange, ToolExecutor, WorkControl},
+    task::Task,
 };
 
 pub(crate) const DIFF_PREVIEW_BYTES: usize = 12 * 1024;
@@ -134,6 +135,43 @@ pub(crate) struct ContractReview {
     pub(crate) verified_review_delta: Option<serde_json::Value>,
 }
 
+pub(crate) struct RegressionAssertion<'a> {
+    pub(crate) path: &'a str,
+    pub(crate) version: usize,
+    pub(crate) line: usize,
+    pub(crate) assertion: &'a str,
+    pub(crate) source: &'a str,
+    pub(crate) setup: Option<&'a str>,
+}
+
+impl RegressionAssertion<'_> {
+    pub(super) fn validate(&self, turn: &mut ModelTurn) -> Result<(), &'static str> {
+        if matches!(turn, ModelTurn::NeedsInput { .. }) {
+            return Ok(());
+        }
+        let Some([proposal]) = turn.tool_requests_mut() else {
+            return Err("Repair the observed self-negating regression assertion before finishing.");
+        };
+        match &proposal.call {
+            ToolCall::EditFile {
+                path,
+                version_id,
+                edits,
+            } if path == self.path
+                && *version_id == self.version
+                && edits.iter().any(|edit| {
+                    edit.old.contains(self.assertion) && !edit.new.contains(self.assertion)
+                }) =>
+            {
+                Ok(())
+            }
+            _ => Err(
+                "Use the observed file version and replace the indicated regression assertion in one edit_file call.",
+            ),
+        }
+    }
+}
+
 impl ContractReview {
     pub(super) async fn capture(
         tools: &mut impl ToolExecutor,
@@ -227,11 +265,111 @@ impl ContractReview {
             start_line: Some(end.saturating_sub(55).max(*range.start())),
             end_line: Some(end),
         };
-        (!ledger.history[self.history_start..]
-            .iter()
-            .any(|entry| entry.intent.call == read))
-        .then_some(read)
+        let (_, observations) = self.verified_regression_history(&ledger.task, &ledger.history)?;
+        (!observations.iter().any(|entry| entry.intent.call == read)).then_some(read)
     }
+
+    fn verified_regression_history<'a>(
+        &self,
+        task: &Task,
+        history: &'a [ToolExchange],
+    ) -> Option<(usize, &'a [ToolExchange])> {
+        let after_mutation = history.get(self.history_start..)?;
+        let verified = after_mutation.iter().position(|entry| {
+            entry
+                .result
+                .verification_evidence
+                .as_deref()
+                .is_some_and(|proof| {
+                    proof.task_revision == task.revision
+                        && proof.exit_code == Some(0)
+                        && proof.before == self.snapshot
+                        && proof.after.as_ref() == Some(&self.snapshot)
+                })
+        })?;
+        Some((
+            self.history_start + verified + 1,
+            &after_mutation[verified + 1..],
+        ))
+    }
+
+    pub(crate) fn regression_assertion<'a>(
+        &self,
+        task: &Task,
+        history: &'a [ToolExchange],
+    ) -> Option<RegressionAssertion<'a>> {
+        let (start, observations) = self.verified_regression_history(task, history)?;
+        for (index, entry) in observations.iter().enumerate().rev() {
+            let Some((path, digest, source)) = regression_read(entry) else {
+                continue;
+            };
+            if !task
+                .acceptance_criteria
+                .iter()
+                .any(|check| check.after_write.as_deref() == Some(path))
+                || !task.names_path(std::path::Path::new(path))
+            {
+                continue;
+            }
+            let Some((line, assertion)) = source.lines().find_map(self_negating_assertion) else {
+                continue;
+            };
+            let setup = observations
+                .iter()
+                .rev()
+                .filter_map(regression_read)
+                .find_map(|(seen, hash, source)| {
+                    (seen == path && hash == digest && source.starts_with("1 | ")).then_some(source)
+                });
+            return Some(RegressionAssertion {
+                path,
+                version: start + index + 1,
+                line,
+                assertion,
+                source,
+                setup,
+            });
+        }
+        None
+    }
+
+    pub(super) fn read_regression_setup(
+        &self,
+        ledger: &Ledger,
+        remaining_tools: u64,
+    ) -> Option<ToolCall> {
+        if remaining_tools <= ledger.task.acceptance_criteria.len() as u64 + 1 {
+            return None;
+        }
+        let assertion = self.regression_assertion(&ledger.task, &ledger.history)?;
+        let read = ToolCall::ReadFile {
+            path: assertion.path.into(),
+            start_line: Some(1),
+            end_line: Some(85),
+        };
+        let (_, observations) = self.verified_regression_history(&ledger.task, &ledger.history)?;
+        (assertion.setup.is_none() && !observations.iter().any(|entry| entry.intent.call == read))
+            .then_some(read)
+    }
+}
+
+fn regression_read(entry: &ToolExchange) -> Option<(&str, &str, &str)> {
+    let ToolCall::ReadFile { .. } = entry.intent.call else {
+        return None;
+    };
+    let (path, digest) = entry.file_version()?;
+    let (_, source) = entry.result.output.split_once('\n')?;
+    Some((path, digest, source))
+}
+
+fn self_negating_assertion(row: &str) -> Option<(usize, &str)> {
+    let (line, code) = row.split_once(" | ")?;
+    let statement = code.trim();
+    let expression = statement.strip_prefix("assert!(")?.strip_suffix(");")?;
+    let (left, right) = expression.split_once(" || !")?;
+    // Limit this signal to two identical unparenthesized fixture expressions.
+    (!left.is_empty() && left == right && !left.contains(" || "))
+        .then_some((line.parse().ok()?, statement))
 }
 
 fn verified_review_delta(
@@ -358,6 +496,54 @@ fn intersect_observation<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn self_negating_assertion_requires_identical_operands_and_a_complete_line() {
+        assert_eq!(
+            self_negating_assertion("30 |     assert!(fixture.exists() || !fixture.exists());"),
+            Some((30, "assert!(fixture.exists() || !fixture.exists());"))
+        );
+        assert!(self_negating_assertion("30 |     assert!(left || !right);").is_none());
+        assert!(self_negating_assertion("30 |     assert!(already_valid);").is_none());
+        assert!(self_negating_assertion("30 |     assert!(left || !left").is_none());
+    }
+
+    #[test]
+    fn assertion_review_requires_replacement_on_the_observed_version() {
+        use crate::{model::ToolRequest, ports::TextReplacement};
+        let finding = RegressionAssertion {
+            path: "tests/events.rs",
+            version: 2,
+            line: 30,
+            assertion: "assert!(flag || !flag);",
+            source: "30 |     assert!(flag || !flag);",
+            setup: None,
+        };
+        let mut finish = ModelTurn::Finish {
+            message: "done".into(),
+        };
+        assert!(
+            finding
+                .validate(&mut finish)
+                .unwrap_err()
+                .contains("before finishing")
+        );
+        let replacement = |version_id| {
+            ModelTurn::Tool(ToolRequest {
+                call: ToolCall::EditFile {
+                    path: finding.path.into(),
+                    version_id,
+                    edits: vec![TextReplacement {
+                        old: finding.assertion.into(),
+                        new: "assert_ne!(first_state, second_state);".into(),
+                    }],
+                },
+                provider_call: None,
+            })
+        };
+        assert!(finding.validate(&mut replacement(1)).is_err());
+        assert!(finding.validate(&mut replacement(2)).is_ok());
+    }
 
     #[test]
     fn review_preview_uses_complete_lines_and_utf8() {
