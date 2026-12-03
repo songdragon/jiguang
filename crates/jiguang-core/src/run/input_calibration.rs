@@ -39,6 +39,7 @@ pub(super) enum InputProjection {
     ScopedEdit,
     ScopedReview,
     CompactFlashFirstEdit,
+    FlashRecheckedEdit,
 }
 
 #[derive(Default)]
@@ -183,6 +184,17 @@ impl InputCalibration {
                     .div_ceil(RATE_SCALE)
             }
             InputProjection::CompactFlashFirstEdit => return None,
+            // A repair can introduce non-ASCII diagnostics absent from discovery. Charge
+            // the extra bytes and any concentration introduced by dropping ASCII history.
+            InputProjection::FlashRecheckedEdit => shape
+                .non_ascii_bytes
+                .saturating_sub(samples.largest_non_ascii_bytes)
+                .saturating_add(
+                    shape
+                        .bytes
+                        .saturating_mul(concentration)
+                        .div_ceil(RATE_SCALE),
+                ),
             // Scoped receipts already price the retained multilingual text at a measured rate.
             // Charge the full bound again only for a materially different text mix.
             InputProjection::ScopedEdit | InputProjection::ScopedReview
@@ -553,6 +565,69 @@ mod tests {
         assert_eq!(
             reserve(&calibration, unseen, InputProjection::CompactFlashFirstEdit).tokens,
             standard.tokens,
+        );
+    }
+
+    #[test]
+    fn flash_repair_uses_comparable_metered_discovery_without_training_on_the_repair() {
+        let mut calibration = InputCalibration::new(true);
+        let sample = InputSample {
+            bytes: 10_342,
+            non_ascii_bytes: 1796,
+            scoped_edit: false,
+        };
+        let choose = |calibration: &InputCalibration, shape| {
+            calibration.choose(
+                Some(shape),
+                InputTokenEstimate {
+                    tokens: 5299,
+                    method: InputEstimateMethod::DeepSeekFlashMessages,
+                },
+                6406,
+                6000,
+                InputProjection::FlashRecheckedEdit,
+            )
+        };
+        for (bytes, input) in [(10_918, 2918), (13_528, 3563)] {
+            calibration.record(
+                Some(InputSample {
+                    bytes,
+                    non_ascii_bytes: 1794,
+                    ..sample
+                }),
+                Some(usage(input)),
+                None,
+                true,
+            );
+        }
+        assert_eq!(choose(&calibration, sample).tokens, 5299);
+        calibration.record(
+            Some(InputSample {
+                bytes: 16_684,
+                non_ascii_bytes: 1794,
+                ..sample
+            }),
+            Some(usage(4381)),
+            None,
+            true,
+        );
+        let reserve = choose(&calibration, sample);
+        assert!(matches!(
+            reserve.method,
+            InputEstimateMethod::ReceiptCalibrated
+        ));
+        assert!(reserve.tokens > 2799);
+        assert!(6406 - reserve.tokens >= 2700);
+        assert_eq!(
+            choose(
+                &calibration,
+                InputSample {
+                    bytes: 22_000,
+                    ..sample
+                }
+            )
+            .tokens,
+            5299
         );
     }
 

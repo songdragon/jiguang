@@ -622,6 +622,11 @@ impl RequestMode<'_, '_> {
         }
     }
 
+    fn reuses_flash_source_receipts(self, context: &Context<'_>) -> bool {
+        context.profile == ProfileId::DeepSeekFlashMessagesV19
+            && matches!(self, Self::Repair(view) | Self::CompactRepair(view) if view.awaiting_rechecked_edit())
+    }
+
     fn retains_calibration_sample(self, context: &Context<'_>) -> bool {
         matches!(self, Self::Full { .. })
             || self.is_scoped_edit(context)
@@ -1220,7 +1225,22 @@ pub(super) fn prepare_request(
                 };
             let calibrated =
                 calibration.choose(shape, input, remaining_tokens, desired_output, projection);
-            let input = if cli_contract && calibrated.tokens == input.tokens {
+            let input = if calibrated.tokens == input.tokens
+                && mode.reuses_flash_source_receipts(context)
+            {
+                // Before the first repair, the same task already has metered source-bearing
+                // discovery requests. Keep the estimate bounded by that cohort.
+                calibration.choose(
+                    shape.map(|sample| InputSample {
+                        scoped_edit: false,
+                        ..sample
+                    }),
+                    input,
+                    remaining_tokens,
+                    desired_output,
+                    InputProjection::FlashRecheckedEdit,
+                )
+            } else if cli_contract && calibrated.tokens == input.tokens {
                 calibration.choose(
                     shape,
                     input,

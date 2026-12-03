@@ -220,9 +220,15 @@ impl DiagnosticRepair {
             && matches!(stage, Stage::Edit)
             && let Some(tool) = tools.iter_mut().find(|tool| tool.name == "edit_file")
         {
-            tool.description =
-                "Replace exact old text in the recorded file version. Supply at least one edit.";
+            tool.description = if self.permits_multiple_replacements() {
+                "Replace exact old text in the recorded file version. Supply a nonempty edits array of objects with old and new strings."
+            } else {
+                "Replace exact old text in the recorded file version. Supply one object with old and new strings in the edits array."
+            };
             tool.parameters["properties"]["edits"]["minItems"] = json!(1);
+            if !self.permits_multiple_replacements() {
+                tool.parameters["properties"]["edits"]["maxItems"] = json!(1);
+            }
             if self.registered_assertion_scope() || self.recheck_criterion().is_some() {
                 tool.parameters["properties"]["path"]["enum"] = json!([self.path]);
             }
@@ -395,6 +401,16 @@ impl DiagnosticRepair {
             && !((matches!(self.cause, Cause::Compiler(_) | Cause::Assertion { .. })
                 || self.recheck_criterion().is_some())
                 && matches!((stage, name), (Stage::Edit, "verify")))
+    }
+
+    fn permits_multiple_replacements(&self) -> bool {
+        self.registered_assertion_scope()
+            || matches!(
+                self.cause,
+                Cause::CompilerSite(_)
+                    | Cause::BehaviorAfterEdit { .. }
+                    | Cause::RegressionBuild { .. }
+            )
     }
 
     fn compiler_signature(&self) -> Option<&Signature> {
@@ -1263,16 +1279,14 @@ impl RepairView<'_> {
         let Some((_, source)) = self.source.filter(|_| self.permits(call)) else {
             return Err("Copy the exact path and version_id shown in the focused repair request.");
         };
-        let permits_multiple = self.focus.registered_assertion_scope()
-            || matches!(
-                self.focus.cause,
-                Cause::CompilerSite(_)
-                    | Cause::BehaviorAfterEdit { .. }
-                    | Cause::RegressionBuild { .. }
-            );
-        if edits.is_empty() || (!permits_multiple && edits.len() != 1) {
+        if edits.is_empty() {
             return Err(
-                "Supply a nonempty edits list. This focused repair takes one replacement unless it covers a registered assertion or named compiler site.",
+                "The edits array is empty. Supply at least one object with exact old source and its new replacement.",
+            );
+        }
+        if !self.focus.permits_multiple_replacements() && edits.len() > 1 {
+            return Err(
+                "This focused repair takes one replacement. Submit one object in the edits array.",
             );
         }
         if edits.iter().all(|edit| edit.old == edit.new) {
@@ -1887,6 +1901,24 @@ mod tests {
             paired_source: None,
         };
         assert!(view.validate_batch(std::slice::from_ref(&proposed)).is_ok());
+        let mut no_replacements = proposed.clone();
+        if let ToolCall::EditFile { edits, .. } = &mut no_replacements.call {
+            edits.clear();
+        }
+        assert!(
+            view.validate_batch(&[no_replacements])
+                .unwrap_err()
+                .contains("array is empty")
+        );
+        let mut two_replacements = proposed.clone();
+        if let ToolCall::EditFile { edits, .. } = &mut two_replacements.call {
+            edits.push(edits[0].clone());
+        }
+        assert!(
+            view.validate_batch(&[two_replacements])
+                .unwrap_err()
+                .contains("takes one replacement")
+        );
         assert!(
             view.validate_batch(&[proposed.clone(), proposed.clone()])
                 .unwrap_err()

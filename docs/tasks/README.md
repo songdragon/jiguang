@@ -161,6 +161,7 @@
 | [JG-0153](JG-0153-repair-reservation-and-regression-contract/README.md) | 给失败回归保留可执行的下一轮 | P0 | 进行中 | JG-0152 |
 | [JG-0154](JG-0154-review-finding-continuation/README.md) | 让机器审查发现进入修复和复验 | P0 | 进行中 | JG-0153 |
 | [JG-0155](JG-0155-review-evidence-retention/README.md) | 在审查收缩后保留刚读取的证据 | P0 | 已完成 | JG-0154 |
+| [JG-0156](JG-0156-flash-repair-output/README.md) | 给 Flash 定向修复保留编辑输出 | P0 | 已完成 | JG-0153 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 
