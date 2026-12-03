@@ -21,7 +21,7 @@ pub(super) use in_run::{Recovery, RecoveryEntry};
 enum Cause {
     Formatter,
     Compiler(Signature),
-    Assertion { digest: String },
+    Assertion { digest: String, registered: bool },
 }
 
 pub(super) struct DiagnosticRepair {
@@ -85,6 +85,27 @@ impl DiagnosticRepair {
             proof_index,
             cause: Cause::Assertion {
                 digest: evidence.digest,
+                registered: false,
+            },
+        })
+    }
+
+    fn registered_assertion(
+        proof_index: usize,
+        failure: &ToolExchange,
+        history: &[ToolExchange],
+        path: &str,
+    ) -> Option<Self> {
+        let evidence =
+            assertion::Assertion::from_registered_log(&failure.result.output, history, path)?;
+        Some(Self {
+            path: evidence.path,
+            hunk_line: evidence.line,
+            diagnostic: evidence.diagnostic,
+            proof_index,
+            cause: Cause::Assertion {
+                digest: evidence.digest,
+                registered: true,
             },
         })
     }
@@ -178,6 +199,29 @@ impl DiagnosticRepair {
         matches!(self.cause, Cause::Assertion { .. })
     }
 
+    fn registered_assertion_scope(&self) -> bool {
+        matches!(
+            self.cause,
+            Cause::Assertion {
+                registered: true,
+                ..
+            }
+        )
+    }
+
+    fn read_assertion_source(&self) -> ToolCall {
+        let (before, after) = if self.registered_assertion_scope() {
+            (31, 42)
+        } else {
+            (7, 2)
+        };
+        ToolCall::ReadFile {
+            path: self.path.clone(),
+            start_line: Some(self.hunk_line.saturating_sub(before).max(1)),
+            end_line: Some(self.hunk_line.saturating_add(after)),
+        }
+    }
+
     fn stage(
         &self,
         history: &[ToolExchange],
@@ -209,9 +253,15 @@ impl DiagnosticRepair {
     fn recent_source<'a>(&self, history: &'a [ToolExchange]) -> Option<(usize, &'a str)> {
         history.iter().enumerate().rev().find_map(|(index, entry)| {
             let version = self.proof_index + index + 2;
-            if let Cause::Assertion { digest } = &self.cause {
-                return assertion::source_at(entry, &self.path, digest, self.hunk_line)
-                    .map(|source| (version, source));
+            if let Cause::Assertion { digest, registered } = &self.cause {
+                return assertion::source_at(
+                    entry,
+                    &self.path,
+                    digest,
+                    self.hunk_line,
+                    *registered,
+                )
+                .map(|source| (version, source));
             }
             let (read_path, _) = entry.file_version()?;
             let source = &entry.result.output;
@@ -436,6 +486,10 @@ impl RepairView<'_> {
         self.is_assertion() && matches!(self.stage, Stage::Edit)
     }
 
+    pub(super) fn awaiting_registered_edit(&self) -> bool {
+        self.awaiting_assertion_edit() && self.focus.registered_assertion_scope()
+    }
+
     pub(super) fn permits_batch(&self, calls: &[crate::model::ToolRequest]) -> bool {
         if self.awaiting_assertion_edit() {
             return matches!(calls, [edit] if self.permits_assertion_edit(&edit.call));
@@ -447,10 +501,15 @@ impl RepairView<'_> {
         let ToolCall::EditFile { edits, .. } = call else {
             return false;
         };
-        let ([edit], Some((_, source))) = (edits.as_slice(), self.source) else {
+        let Some((_, source)) = self.source else {
             return false;
         };
-        self.permits(call) && assertion::contains_edit_source(source, &edit.old)
+        self.permits(call)
+            && !edits.is_empty()
+            && (edits.len() == 1 || self.focus.registered_assertion_scope())
+            && edits
+                .iter()
+                .all(|edit| assertion::contains_edit_source(source, &edit.old))
     }
 
     fn permits(&self, call: &ToolCall) -> bool {
@@ -653,6 +712,45 @@ mod tests {
     }
 
     #[test]
+    fn registered_regression_uses_its_panic_location_and_latest_file_version() {
+        let log = concat!(
+            "thread 'case' (42) panicked at src/lib.rs:42:7:\n",
+            "assertion `left == right` failed: expected durable events\n",
+            "  left: 0\n right: 2\n",
+        );
+        let history = [changed_file(PATH)];
+        let diagnostic = assertion::Assertion::from_registered_log(log, &history, PATH).unwrap();
+        assert_eq!(diagnostic.line, 42);
+        assert_eq!(diagnostic.digest, "new");
+        assert!(diagnostic.diagnostic.contains("expected durable events"));
+        assert!(
+            assertion::Assertion::from_registered_log(log, &history, "tests/other.rs").is_none()
+        );
+        assert!(
+            assertion::Assertion::from_registered_log(&format!("{log}{log}"), &history, PATH)
+                .is_none()
+        );
+        assert!(assertion::Assertion::from_registered_log(log, &[], PATH).is_none());
+
+        let mut read = exchange(
+            ToolCall::ReadFile {
+                path: PATH.into(),
+                start_line: Some(11),
+                end_line: Some(84),
+            },
+            Effect::ReadOnly,
+        );
+        read.result.output = format!(
+            "src/lib.rs sha256=new\n41 | // {}\n42 | assert_eq!(seen, 2);\n",
+            "x".repeat(1500)
+        );
+        read.result.file_read_sha256 = Some(Box::new(FileReadDigest("new".into())));
+        assert!(assertion::source_at(&read, PATH, "new", 42, true).is_some());
+        assert!(assertion::source_at(&read, PATH, "new", 42, false).is_none());
+        assert!(assertion::source_at(&read, PATH, "old", 42, true).is_none());
+    }
+
+    #[test]
     fn rust_assertion_requires_one_failure_and_a_read_of_the_edited_version() {
         let log = concat!(
             "stdout:\nthread 'tests::decoder' (42) panicked at src/lib.rs:42:7:\n",
@@ -692,10 +790,10 @@ mod tests {
         );
         read.result.output = "src/lib.rs sha256=new\n42 |         assert_eq!(count, 9);\n".into();
         read.result.file_read_sha256 = Some(Box::new(FileReadDigest("new".into())));
-        assert!(assertion::source_at(&read, PATH, "new", 42).is_some());
-        assert!(assertion::source_at(&read, PATH, "new", 43).is_none());
-        assert!(assertion::source_at(&read, PATH, "old", 42).is_none());
-        assert!(assertion::source_at(&read, "src/other.rs", "new", 42).is_none());
+        assert!(assertion::source_at(&read, PATH, "new", 42, false).is_some());
+        assert!(assertion::source_at(&read, PATH, "new", 43, false).is_none());
+        assert!(assertion::source_at(&read, PATH, "old", 42, false).is_none());
+        assert!(assertion::source_at(&read, "src/other.rs", "new", 42, false).is_none());
         let mut proposed = crate::model::ToolRequest {
             call: ToolCall::EditFile {
                 path: PATH.into(),
@@ -714,13 +812,14 @@ mod tests {
             proof_index: 0,
             cause: Cause::Assertion {
                 digest: diagnostic.digest,
+                registered: false,
             },
         };
         let view = RepairView {
             focus: &focus,
             stage: Stage::Edit,
             tools: vec![],
-            source: assertion::source_at(&read, PATH, "new", 42).map(|source| (2, source)),
+            source: assertion::source_at(&read, PATH, "new", 42, false).map(|source| (2, source)),
         };
         assert!(view.permits_batch(std::slice::from_ref(&proposed)));
         assert!(!view.permits_batch(&[proposed.clone(), proposed.clone()]));
@@ -739,7 +838,7 @@ mod tests {
         assert!(!view.permits_batch(std::slice::from_ref(&proposed)));
         read.result.output =
             "src/lib.rs sha256=new\n42 |        panic!(\"different failure\");\n".into();
-        assert!(assertion::source_at(&read, PATH, "new", 42).is_none());
+        assert!(assertion::source_at(&read, PATH, "new", 42, false).is_none());
     }
 
     #[test]

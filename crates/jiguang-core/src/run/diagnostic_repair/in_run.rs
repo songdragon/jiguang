@@ -65,7 +65,9 @@ impl Recovery {
         {
             return None;
         }
-        let repair = self.current_assertion(ledger, run, workspace)?;
+        let repair = self
+            .current_registered_assertion(ledger, run, workspace)
+            .or_else(|| self.current_assertion(ledger, run, workspace))?;
         let site = (repair.path.clone(), repair.hunk_line);
         if self.attempted_sites.contains(&site)
             || self
@@ -83,11 +85,7 @@ impl Recovery {
                 if tools <= ledger.task.acceptance_criteria.len() as u64 + 1 {
                     return None;
                 }
-                RecoveryEntry::Read(ToolCall::ReadFile {
-                    path: repair.path.clone(),
-                    start_line: Some(repair.hunk_line.saturating_sub(7).max(1)),
-                    end_line: Some(repair.hunk_line.saturating_add(2)),
-                })
+                RecoveryEntry::Read(repair.read_assertion_source())
             }
             Stage::Verify => return None,
         };
@@ -118,6 +116,23 @@ impl Recovery {
             .iter()
             .rfind(|entry| entry.may_change_workspace())?;
         DiagnosticRepair::assertion(index, failure, std::slice::from_ref(edit))
+    }
+
+    fn current_registered_assertion(
+        &self,
+        ledger: &Ledger,
+        run: &Run,
+        workspace: &Snapshot,
+    ) -> Option<DiagnosticRepair> {
+        let since_revision = ledger.history.len() - ledger.revision_history().len();
+        let mut repairs = ledger.task.acceptance_criteria.iter().filter_map(|check| {
+            let path = check.after_write.as_deref()?;
+            let (index, failure) = current_failure(ledger, run, workspace, &check.id)?;
+            let history = ledger.history.get(since_revision..index)?;
+            DiagnosticRepair::registered_assertion(index, failure, history, path)
+        });
+        let repair = repairs.next()?;
+        repairs.next().is_none().then_some(repair)
     }
 
     pub(in crate::run) fn record_edit_attempt(&mut self) {

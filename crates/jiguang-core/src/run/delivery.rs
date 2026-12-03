@@ -57,6 +57,10 @@ impl<'a> DeliveryBudget<'a> {
         )
     }
 
+    pub(crate) fn has_pending_write(&self) -> bool {
+        !self.pending_paths.is_empty()
+    }
+
     pub(super) fn validate_batch(&self, calls: &[ToolRequest]) -> Result<(), &'static str> {
         if calls.len() as u64 > self.discovery_batch_limit()
             && calls.iter().all(|request| is_discovery(&request.call))

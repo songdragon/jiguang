@@ -84,6 +84,7 @@
 | [JG-0076](JG-0076-verification-log-tail/README.md) | 优先展示失败检查的末尾诊断 | P0 | 进行中 | JG-0075 |
 | [JG-0077](JG-0077-delivery-tool-budget/README.md) | 为验收和必需写入留出工具额度 | P0 | 进行中 | JG-0075、JG-0076 |
 | [JG-0078](JG-0078-write-file-creation-diagnostic/README.md) | 明确新建文件的 JSON null 参数 | P0 | 已完成 | JG-0077 |
+| [JG-0079](JG-0079-regression-closeout/README.md) | 在剩余额度内补齐回归与验收 | P0 | 进行中 | JG-0077、JG-0078 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

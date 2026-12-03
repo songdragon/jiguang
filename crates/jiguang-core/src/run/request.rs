@@ -213,6 +213,15 @@ enum RequestMode<'a, 'r> {
 }
 
 impl RequestMode<'_, '_> {
+    fn minimum_output(self, preferred_output: u64, context: &Context<'_>) -> u64 {
+        let floor = match self {
+            Self::Full { .. } if context.needs_output_for_pending_write() => 2048,
+            mode if mode.completion_only() => 32,
+            _ => 16,
+        };
+        preferred_output.clamp(1, floor)
+    }
+
     fn completion_only(self) -> bool {
         matches!(
             self,
@@ -271,7 +280,9 @@ pub(super) fn prepare_request(
         Some(view) if view.is_assertion() && context.can_use_completion_only() => {
             RequestMode::AssertionCloseout
         }
-        Some(view) if !view.awaiting_assertion_edit() => RequestMode::Repair(view),
+        Some(view) if !view.awaiting_assertion_edit() || view.awaiting_registered_edit() => {
+            RequestMode::Repair(view)
+        }
         _ => RequestMode::Full {
             tighten_source_view: false,
         },
@@ -331,7 +342,7 @@ pub(super) fn prepare_request(
                 mode = smaller;
                 continue;
             }
-            let minimum_output = preferred_output.clamp(1, if completion_only { 32 } else { 16 });
+            let minimum_output = mode.minimum_output(preferred_output, context);
             if affordable_output >= minimum_output {
                 if output_tokens > affordable_output {
                     output_tokens = affordable_output;
@@ -699,6 +710,56 @@ mod tests {
             acknowledge_uncertain: false,
         };
         (ledger, run, check)
+    }
+
+    #[test]
+    fn a_pending_regression_preserves_output_after_current_behavior_passes() {
+        let (mut ledger, run, mut check) = baseline_fixture();
+        check.id = "regression".into();
+        check.after_write = Some("tests/regression.rs".into());
+        let missing = vec![check.id.clone()];
+        ledger.task.acceptance_criteria.push(check);
+        let delivery = crate::run::delivery::DeliveryBudget::plan(&ledger, &missing, 7).unwrap();
+        let passing = [ObservedCheck {
+            criterion_id: "behavior",
+            exit_code: 0,
+            matches_run_baseline: false,
+            matches_workspace: true,
+            failure_before_first_recorded_edit: None,
+            repeated_failure: None,
+        }];
+        let mut context = Context {
+            task: &ledger.task,
+            project_instructions: None,
+            baseline: &run.baseline,
+            workspace: &run.baseline,
+            changed_paths: &["src/lib.rs".into()],
+            missing_criteria: &missing,
+            observed_checks: &passing,
+            historical_baseline_failures: &[],
+            remaining_tool_calls: 7,
+            remaining_tokens: 13000,
+            delivery: Some(&delivery),
+            discovery_streak: 0,
+            user_input: "",
+            trailing_user_input: "",
+            profile: run.profile,
+            tools: &[],
+            granted_commands: &[],
+            feedback: "",
+            omitted_tool_exchanges: 0,
+            history: &[],
+            assistant_replays: &ledger.assistant_replays,
+            recovery_start: None,
+        };
+        let full = RequestMode::Full {
+            tighten_source_view: false,
+        };
+        assert_eq!(full.minimum_output(6000, &context), 2048);
+        assert_eq!(full.minimum_output(1000, &context), 1000);
+        assert_eq!(RequestMode::Completion.minimum_output(6000, &context), 32);
+        context.observed_checks = &[];
+        assert_eq!(full.minimum_output(6000, &context), 16);
     }
 
     fn apply(ledger: &mut Ledger, run_id: &str, event: Event) {

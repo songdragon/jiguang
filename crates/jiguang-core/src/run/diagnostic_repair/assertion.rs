@@ -19,12 +19,46 @@ pub(super) struct Assertion {
 impl Assertion {
     pub fn from_log(log: &str, history: &[ToolExchange]) -> Option<Self> {
         let (location, message) = panic_report(log)?;
+        Self::from_location(location, message, history, None)
+    }
+
+    pub fn from_registered_log(log: &str, history: &[ToolExchange], path: &str) -> Option<Self> {
+        let mut lines = log.lines();
+        let location = lines.find_map(panic_location)?;
+        let assertion = lines.next()?.trim();
+        if !assertion.starts_with("assertion `left == right` failed")
+            || lines.clone().any(|line| panic_location(line).is_some())
+        {
+            return None;
+        }
+        let mut message = String::new();
+        for line in std::iter::once(assertion).chain(lines).take(24) {
+            if message.len() + line.len() >= 1536 {
+                break;
+            }
+            message.push_str(line);
+            message.push('\n');
+        }
+        (!message.is_empty())
+            .then(|| Self::from_location(location, message, history, Some(Path::new(path))))
+            .flatten()
+    }
+
+    fn from_location(
+        location: &str,
+        diagnostic: String,
+        history: &[ToolExchange],
+        registered: Option<&Path>,
+    ) -> Option<Self> {
         let (location, column) = location.strip_suffix(':')?.rsplit_once(':')?;
         positive_number(column)?;
         let (path, line) = location.rsplit_once(':')?;
         let line = positive_number(line)?;
         let file = Path::new(path);
-        if file.is_absolute() || !path.ends_with(".rs") {
+        if file.is_absolute()
+            || !path.ends_with(".rs")
+            || registered.is_some_and(|scope| scope != file)
+        {
             return None;
         }
         let edit = history.iter().rev().find_map(|entry| {
@@ -34,7 +68,7 @@ impl Assertion {
         Some(Self {
             path: edit.path.clone(),
             line,
-            diagnostic: message,
+            diagnostic,
             digest: edit.after.clone(),
         })
     }
@@ -45,6 +79,7 @@ pub(super) fn source_at<'a>(
     expected_path: &str,
     expected_digest: &str,
     target_line: usize,
+    registered: bool,
 ) -> Option<&'a str> {
     if !matches!(&entry.intent.call, ToolCall::ReadFile { .. }) {
         return None;
@@ -54,7 +89,8 @@ pub(super) fn source_at<'a>(
         return None;
     }
     let (_, source) = entry.result.output.split_once('\n')?;
-    (source.len() <= 1200
+    let max_bytes = if registered { 4096 } else { 1200 };
+    (source.len() <= max_bytes
         && source.lines().any(|line| {
             line.split_once(" | ").is_some_and(|(number, code)| {
                 positive_number(number) == Some(target_line) && code.contains("assert_eq!(")
@@ -154,9 +190,13 @@ pub(super) fn edit_request<'a>(
         diagnostic,
         ..
     } = focus;
-    evidence.push_str(&format!("Current snapshot: passed [{}]; failed [{}].\nUntrusted diagnostic {path}:{line}:\n{diagnostic}\nSource at version_id={version}:\n{source}",
+    evidence.push_str(&format!("Current snapshot: passed [{}]; pending [{}].\nUntrusted diagnostic {path}:{line}:\n{diagnostic}\nSource at version_id={version}:\n{source}",
         passing.join(", "), context.missing_criteria.join(", ")));
-    evidence.push_str("Trace the test state up to the failure. Repair only what the task and source support. Preserve all assertions. Call edit_file with one non-empty edit, copying exact old text without line labels. The executor will verify the edit.\n");
+    evidence.push_str(if focus.registered_assertion_scope() {
+        "Trace this regression's setup and expected values to the failing assertion. Preserve verification of the required behavior. Fix the test fixture within the supplied source, using one edit_file call with one or more nonempty exact replacements without line labels. Match Rust formatting. The executor will run all registered checks.\n"
+    } else {
+        "Trace the test state up to the failure. Repair only what the task and source support. Preserve all assertions. Call edit_file with one non-empty edit, copying exact old text without line labels. The executor will verify the edit.\n"
+    });
     evidence.push_str(&checks.join(", "));
     ModelRequest {
         items: vec![

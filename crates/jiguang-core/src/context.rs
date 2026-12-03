@@ -164,6 +164,15 @@ impl Context<'_> {
             && self.missing_criteria.is_empty()
     }
 
+    pub(crate) fn needs_output_for_pending_write(&self) -> bool {
+        self.delivery.is_some_and(|plan| plan.has_pending_write())
+            && !self.changed_paths.is_empty()
+            && self
+                .observed_checks
+                .iter()
+                .any(|check| check.matches_workspace && check.exit_code == 0)
+    }
+
     pub(crate) fn request(
         &self,
         scope: ReplayScope<'_>,
