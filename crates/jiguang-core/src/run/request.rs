@@ -296,7 +296,9 @@ impl RequestMode<'_, '_> {
             {
                 2048
             }
-            Self::Repair(view) | Self::CompactRepair(view) if view.awaiting_registered_edit() => {
+            Self::Repair(view) | Self::CompactRepair(view)
+                if view.awaiting_registered_edit() || view.repairs_observed_regression_helper() =>
+            {
                 768
             }
             Self::Repair(view) | Self::CompactRepair(view)

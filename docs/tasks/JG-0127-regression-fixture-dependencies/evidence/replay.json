@@ -1,0 +1,50 @@
+{
+  "before": {
+    "wire_bytes": 15212,
+    "reservation": {
+      "input": {
+        "tokens": 15340,
+        "method": "encoded_bytes"
+      },
+      "output_tokens": 4660
+    },
+    "checkpoint_patch_unchanged": true,
+    "binary_sha256": "44d861d9cf6d9b030886858b10c217e366f33e1cab43f60d93a0aea97bc7abe6",
+    "tools": [
+      "edit_file"
+    ],
+    "line_range": null,
+    "missing_symbol_diagnostic": true,
+    "observed_definition": true,
+    "current_failing_call": true,
+    "dependency_guidance": false,
+    "full_sibling_in_prompt": false,
+    "official_flash_estimated_input": 7734
+  },
+  "after": {
+    "wire_bytes": 5688,
+    "reservation": {
+      "input": {
+        "tokens": 5816,
+        "method": "encoded_bytes"
+      },
+      "output_tokens": 4184
+    },
+    "checkpoint_patch_unchanged": true,
+    "binary_sha256": "1d6d6fba291bed147a46eaa73aaeabf080cbe296db4f43f2d58028ca8f07a98a",
+    "tools": [
+      "edit_lines"
+    ],
+    "line_range": [
+      54,
+      54
+    ],
+    "missing_symbol_diagnostic": true,
+    "observed_definition": true,
+    "current_failing_call": true,
+    "dependency_guidance": true,
+    "full_sibling_in_prompt": false,
+    "official_flash_estimated_input": 2972
+  },
+  "original_remaining_tokens": 3843
+}

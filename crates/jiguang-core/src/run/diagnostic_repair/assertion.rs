@@ -621,7 +621,7 @@ fn fixture_edit_request<'a>(
         "\nRegistered failure in {} at line {} (untrusted):\n{}\n",
         focus.path, focus.hunk_line, focus.diagnostic
     );
-    evidence.push_str("Replace the entire numbered function with one edit_lines call. Keep its signature and successful task creation. Use the existing isolated script path. Preserve the other tests.\n");
+    evidence.push_str("Replace the entire numbered function with one edit_lines call. Keep its signature and successful task creation. Use the existing isolated script path. Preserve the other tests. Each integration test compiles independently, so inline or define every helper borrowed from a sibling test.\n");
     if let Some(argument) = focus.required_cli_argument() {
         let _ = writeln!(
             evidence,
@@ -675,6 +675,11 @@ fn fixture_edit_request<'a>(
 }
 
 pub(super) fn fixture_function(source: &str, diagnostic_line: usize) -> Option<&str> {
+    let function = observed_function(source, diagnostic_line)?;
+    has_fixture_run(function).then_some(function)
+}
+
+pub(super) fn observed_function(source: &str, diagnostic_line: usize) -> Option<&str> {
     let rows = || source.lines().filter_map(numbered_row);
     let (start, declaration) = rows()
         .take_while(|(line, _)| *line <= diagnostic_line)
@@ -686,8 +691,7 @@ pub(super) fn fixture_function(source: &str, diagnostic_line: usize) -> Option<&
     if end <= diagnostic_line || end - start > 64 {
         return None;
     }
-    let function = numbered_window(source, start..=end);
-    has_fixture_run(function).then_some(function)
+    Some(numbered_window(source, start..=end))
 }
 
 pub(super) fn rejected_cli_subcommand(diagnostic: &str) -> Option<&str> {
@@ -1038,7 +1042,7 @@ pub(super) fn numbered_window(source: &str, range: std::ops::RangeInclusive<usiz
     start.map_or(source, |start| &source[start..end])
 }
 
-fn assertion_task(context: &Context<'_>, omit_duplicate_commands: bool) -> String {
+pub(super) fn assertion_task(context: &Context<'_>, omit_duplicate_commands: bool) -> String {
     let task_goal = if omit_duplicate_commands {
         context.task.goal_without_registered_commands()
     } else {

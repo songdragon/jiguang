@@ -36,6 +36,7 @@ enum Cause {
     BehaviorAfterEdit,
     RegressionBuild {
         criterion: String,
+        missing_helper: Option<String>,
     },
     SignatureLint(signature_lint::Caller),
     MinimumRustVersion,
@@ -234,7 +235,9 @@ impl DiagnosticRepair {
             _ => None,
         };
         let caller_source = self.caller_source(history);
-        let line_edit = self.line_edit(source, caller_source, context.profile);
+        let line_edit = self
+            .line_edit(source, caller_source, context.profile)
+            .or_else(|| self.regression_helper_edit(context, source));
         if let Some(edit) = &line_edit {
             tools = vec![edit.tool()];
         }
@@ -257,6 +260,36 @@ impl DiagnosticRepair {
             inspection_directory,
             paired_source,
         })
+    }
+
+    fn regression_helper_edit<'a>(
+        &self,
+        context: &Context<'_>,
+        source: Option<(usize, &'a str)>,
+    ) -> Option<LineEdit<'a>> {
+        let (version, source) = source?;
+        self.observed_regression_helper(context)?;
+        let line = self.hunk_line;
+        LineEdit::new(version, assertion::numbered_window(source, line..=line))
+            .map(LineEdit::whole_range)
+    }
+
+    fn observed_regression_helper<'a>(
+        &self,
+        context: &'a Context<'_>,
+    ) -> Option<(&'a str, &'a str)> {
+        regression_build::observed_helper(
+            context,
+            Path::new(&self.path),
+            self.missing_regression_helper()?,
+        )
+    }
+
+    fn missing_regression_helper(&self) -> Option<&str> {
+        match &self.cause {
+            Cause::RegressionBuild { missing_helper, .. } => missing_helper.as_deref(),
+            _ => None,
+        }
     }
 
     fn inspection_directory(
@@ -353,7 +386,7 @@ impl DiagnosticRepair {
             Cause::MissingFunction { criterion, .. } => Some(criterion),
             Cause::CompilerSite(_) => Some("compile"),
             Cause::BehaviorAfterEdit => Some("behavior"),
-            Cause::RegressionBuild { criterion } => Some(criterion),
+            Cause::RegressionBuild { criterion, .. } => Some(criterion),
             Cause::SignatureLint(_) | Cause::MinimumRustVersion => Some("quality"),
             _ => None,
         }
@@ -454,6 +487,8 @@ impl DiagnosticRepair {
                 (12, 36)
             } else if matches!(self.cause, Cause::Formatter) {
                 (4, self.diagnostic.lines().count().clamp(6, 32))
+            } else if self.missing_regression_helper().is_some() {
+                (6, 6)
             } else if self.recheck_criterion().is_some() {
                 (21, 35)
             } else if self.registered_assertion_scope() {
@@ -941,6 +976,10 @@ impl RepairView<'_> {
         self.repairs_regression_build() && matches!(self.stage, Stage::Edit)
     }
 
+    pub(super) fn repairs_observed_regression_helper(&self) -> bool {
+        self.line_edit.is_some() && self.focus.missing_regression_helper().is_some()
+    }
+
     pub(super) fn needs_full_verification(&self) -> bool {
         self.awaiting_assertion_edit()
             || self.repairs_regression_build()
@@ -1102,6 +1141,18 @@ impl RepairView<'_> {
             && let Some(source) = self.source
         {
             return assertion::edit_request(context, self, source, max_output_tokens, compact);
+        }
+        if let (Some(edit), Some(helper)) = (
+            &self.line_edit,
+            self.focus.observed_regression_helper(context),
+        ) {
+            return regression_build::helper_request(
+                context,
+                self,
+                helper,
+                edit.source(),
+                max_output_tokens,
+            );
         }
         let span = self.focus.diagnostic.lines().count().max(3);
         let action = match self.stage {

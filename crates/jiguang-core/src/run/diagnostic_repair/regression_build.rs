@@ -4,14 +4,73 @@ use std::{
 };
 
 use crate::{
+    context::{Context, ModelRequest, PromptItem},
     event::Ledger,
     ports::{Snapshot, ToolCall, ToolExchange, ToolStatus},
 };
 
-use super::{Cause, DiagnosticRepair, Run, compiler_location, current_failure};
+use super::{
+    Cause, DiagnosticRepair, RepairView, Run, assertion, compiler_location, current_failure,
+    missing_function,
+};
 
 pub(super) const ZERO_TESTS_DIAGNOSTIC: &str =
     "The registered Cargo regression executed zero tests.";
+
+pub(super) fn observed_helper<'a>(
+    context: &'a Context<'_>,
+    target: &Path,
+    symbol: &str,
+) -> Option<(&'a str, &'a str)> {
+    let declaration = format!("fn {symbol}(");
+    let mut matches = context
+        .sibling_test_source(target, 12 * 1024)
+        .into_iter()
+        .filter_map(|(path, source)| {
+            let definition = helper_definition(source, &declaration)?;
+            Some((path, definition))
+        });
+    let definition = matches.next()?;
+    matches.next().is_none().then_some(definition)
+}
+
+fn helper_definition<'a>(source: &'a str, declaration: &str) -> Option<&'a str> {
+    let mut rows = source
+        .lines()
+        .filter_map(assertion::numbered_row)
+        .filter(|(_, code)| code.trim_start().starts_with(declaration));
+    let (line, _) = rows.next()?;
+    if rows.next().is_some() {
+        return None;
+    }
+    let function = assertion::observed_function(source, line)?;
+    (function.len() <= 768).then_some(function)
+}
+
+pub(super) fn helper_request<'a>(
+    context: &Context<'_>,
+    view: &'a RepairView<'_>,
+    (path, definition): (&str, &str),
+    source: &str,
+    max_output_tokens: u64,
+) -> ModelRequest<'a> {
+    let task = assertion::assertion_task(context, true);
+    let evidence = format!(
+        "{task}\nCurrent regression file {} and compiler diagnostic (untrusted)\n{}\n\nObserved helper in sibling {path} (untrusted)\n{definition}\nEditable source (untrusted)\n{source}",
+        view.focus.path, view.focus.diagnostic,
+    );
+    ModelRequest {
+        items: vec![
+            PromptItem::Instructions(
+                "Repair the call with one edit_lines action. Use the sibling's observed definition to inline a complete expression or define it locally in the replacement. Each integration test compiles independently. Preserve the action and its check ID. The runtime reruns the registered regression after the edit.",
+            ),
+            PromptItem::LocalizedRepair(evidence),
+        ],
+        tools: &view.tools,
+        max_output_tokens,
+        allow_tools: context.remaining_tool_calls > 0,
+    }
+}
 
 pub(super) fn detect(ledger: &Ledger, run: &Run, workspace: &Snapshot) -> Option<DiagnosticRepair> {
     let mut candidates = ledger
@@ -27,8 +86,8 @@ pub(super) fn detect(ledger: &Ledger, run: &Run, workspace: &Snapshot) -> Option
                 return None;
             }
             let evidence = failure.result.verification_evidence.as_deref()?;
-            let (hunk_line, diagnostic) = if evidence.no_tests_executed {
-                (1, ZERO_TESTS_DIAGNOSTIC.into())
+            let (hunk_line, diagnostic, missing_helper) = if evidence.no_tests_executed {
+                (1, ZERO_TESTS_DIAGNOSTIC.into(), None)
             } else {
                 diagnostic(&failure.result.output, target)?
             };
@@ -39,6 +98,7 @@ pub(super) fn detect(ledger: &Ledger, run: &Run, workspace: &Snapshot) -> Option
                 proof_index,
                 cause: Cause::RegressionBuild {
                     criterion: criterion.id.clone(),
+                    missing_helper,
                 },
             })
         });
@@ -46,21 +106,33 @@ pub(super) fn detect(ledger: &Ledger, run: &Run, workspace: &Snapshot) -> Option
     candidates.next().is_none().then_some(repair)
 }
 
-fn diagnostic(output: &str, target: &Path) -> Option<(usize, String)> {
+fn diagnostic(output: &str, target: &Path) -> Option<(usize, String, Option<String>)> {
     let rows: Vec<_> = output.lines().collect();
-    let mut errors = rows.windows(2).filter_map(|pair| {
-        let description = pair[0];
-        if !(description.starts_with("error: ") || description.starts_with("error[E")) {
-            return None;
-        }
-        let (path, line) = compiler_location(pair[1])?;
-        Some((path, line, description))
-    });
+    let mut errors = rows
+        .windows(2)
+        .filter_map(|pair| {
+            let description = pair[0];
+            if !(description.starts_with("error: ") || description.starts_with("error[E")) {
+                return None;
+            }
+            let (path, line) = compiler_location(pair[1])?;
+            Some((path, line, description))
+        })
+        .peekable();
     let (path, line, description) = errors.next()?;
+    let helper = if errors.peek().is_none() {
+        missing_function::symbol(description).map(str::to_owned)
+    } else {
+        None
+    };
     if path != target || errors.any(|(path, _, _)| path != target) {
         return None;
     }
-    Some((line, format!("{description}\n{}:{line}", path.display())))
+    Some((
+        line,
+        format!("{description}\n{}:{line}", path.display()),
+        helper,
+    ))
 }
 
 pub(super) fn sibling_read(
@@ -232,5 +304,23 @@ mod tests {
         assert!(diagnostic(error, Path::new("src/lib.rs")).is_none());
         let conflicting = format!("{error}error[E0308]: type mismatch\n --> src/main.rs:2:1");
         assert!(diagnostic(&conflicting, Path::new("tests/events.rs")).is_none());
+    }
+
+    #[test]
+    fn a_single_missing_fixture_function_pairs_with_a_complete_observed_definition() {
+        let target = Path::new("tests/feature.rs");
+        let error = "error[E0425]: cannot find function `verify` in this scope\n --> tests/feature.rs:54:20\n";
+        let (_, _, helper) = diagnostic(error, target).unwrap();
+        assert_eq!(helper.as_deref(), Some("verify"));
+        let two = format!("{error}error[E0599]: missing method\n --> tests/feature.rs:56:20");
+        assert!(diagnostic(&two, target).unwrap().2.is_none());
+        let source =
+            "78 | fn verify(id: &str) -> Value {\n79 |     make_action(id)\n80 | }\n81 | \n";
+        assert_eq!(
+            helper_definition(source, "fn verify("),
+            source.get(..source.find("81").unwrap())
+        );
+        assert!(helper_definition(&source[..source.find("80").unwrap()], "fn verify(").is_none());
+        assert!(helper_definition(&format!("{source}{source}"), "fn verify(").is_none());
     }
 }

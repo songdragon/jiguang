@@ -13,17 +13,7 @@ pub(super) fn from_failure(
     let output = &failure.result.output;
     let mut lines = output.lines();
     let description = lines.find(|line| line.starts_with("error[E"))?;
-    let symbol = description
-        .strip_prefix(DIAGNOSTIC_START)?
-        .strip_suffix("` in this scope")?;
-    if symbol.is_empty()
-        || symbol.len() > 128
-        || !symbol
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
-    {
-        return None;
-    }
+    let symbol = symbol(description)?;
     let (path, line) = compiler_location(lines.next()?)?;
     if lines.any(|line| line.starts_with("error[E")) {
         return None;
@@ -39,6 +29,18 @@ pub(super) fn from_failure(
             criterion: criterion.into(),
         },
     })
+}
+
+pub(super) fn symbol(description: &str) -> Option<&str> {
+    let symbol = description
+        .strip_prefix(DIAGNOSTIC_START)?
+        .strip_suffix("` in this scope")?;
+    (!symbol.is_empty()
+        && symbol.len() <= 128
+        && symbol
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_'))
+    .then_some(symbol)
 }
 
 pub(super) fn source_at<'a>(
