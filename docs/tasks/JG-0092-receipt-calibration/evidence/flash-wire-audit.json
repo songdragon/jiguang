@@ -1,0 +1,149 @@
+{
+  "audit_source_sha256": "aa1e296a949f6274937f62de664424e4ec03a8344a2d3a8b0de82d8361598208",
+  "visibility": {
+    "label": "final-audit",
+    "wire_requests": 9,
+    "wire_bytes": 209059,
+    "byte_length_matches": 9,
+    "reads": 12,
+    "lines_returned": 555,
+    "lines_already_observed": 171,
+    "lines_already_visible_in_request": 3,
+    "fully_previously_observed_reads": 3,
+    "fully_visible_reads": 0,
+    "fully_repeated_reads_restoring_missing_lines": 3,
+    "historical_repeat_examples": [
+      {
+        "request_seq": 50,
+        "tool_result_seq": 54,
+        "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+        "returned_lines": 32,
+        "previously_visible_lines": 1
+      },
+      {
+        "request_seq": 61,
+        "tool_result_seq": 67,
+        "path": "crates/jiguang-cli/src/commands.rs",
+        "returned_lines": 31,
+        "previously_visible_lines": 0
+      },
+      {
+        "request_seq": 61,
+        "tool_result_seq": 69,
+        "path": "crates/jiguang-cli/src/inspection.rs",
+        "returned_lines": 60,
+        "previously_visible_lines": 0
+      }
+    ]
+  },
+  "requests": [
+    {
+      "event_seq": 3,
+      "request_bytes": 13558,
+      "components_bytes": {
+        "task_and_checks": 8015,
+        "project_instructions_within_task": 2449,
+        "versioned_source": 0,
+        "tool_results": 0,
+        "system": 1638,
+        "tool_schemas": 3289
+      }
+    },
+    {
+      "event_seq": 9,
+      "request_bytes": 18189,
+      "components_bytes": {
+        "task_and_checks": 8271,
+        "project_instructions_within_task": 2449,
+        "versioned_source": 0,
+        "tool_results": 3855,
+        "system": 1638,
+        "tool_schemas": 3289
+      }
+    },
+    {
+      "event_seq": 16,
+      "request_bytes": 19395,
+      "components_bytes": {
+        "task_and_checks": 8271,
+        "project_instructions_within_task": 2449,
+        "versioned_source": 0,
+        "tool_results": 4535,
+        "system": 1638,
+        "tool_schemas": 3289
+      }
+    },
+    {
+      "event_seq": 25,
+      "request_bytes": 21756,
+      "components_bytes": {
+        "task_and_checks": 8271,
+        "project_instructions_within_task": 2449,
+        "versioned_source": 129,
+        "tool_results": 6442,
+        "system": 1638,
+        "tool_schemas": 3289
+      }
+    },
+    {
+      "event_seq": 36,
+      "request_bytes": 26577,
+      "components_bytes": {
+        "task_and_checks": 8271,
+        "project_instructions_within_task": 2449,
+        "versioned_source": 2749,
+        "tool_results": 8055,
+        "system": 1638,
+        "tool_schemas": 3289
+      }
+    },
+    {
+      "event_seq": 43,
+      "request_bytes": 29586,
+      "components_bytes": {
+        "task_and_checks": 8271,
+        "project_instructions_within_task": 2449,
+        "versioned_source": 8045,
+        "tool_results": 5995,
+        "system": 1638,
+        "tool_schemas": 3289
+      }
+    },
+    {
+      "event_seq": 50,
+      "request_bytes": 23922,
+      "components_bytes": {
+        "task_and_checks": 8272,
+        "project_instructions_within_task": 2449,
+        "versioned_source": 3955,
+        "tool_results": 3829,
+        "system": 1638,
+        "tool_schemas": 3289
+      }
+    },
+    {
+      "event_seq": 61,
+      "request_bytes": 25603,
+      "components_bytes": {
+        "task_and_checks": 8272,
+        "project_instructions_within_task": 2449,
+        "versioned_source": 7076,
+        "tool_results": 3143,
+        "system": 1638,
+        "tool_schemas": 3289
+      }
+    },
+    {
+      "event_seq": 70,
+      "request_bytes": 30473,
+      "components_bytes": {
+        "task_and_checks": 8272,
+        "project_instructions_within_task": 2449,
+        "versioned_source": 8766,
+        "tool_results": 6405,
+        "system": 1638,
+        "tool_schemas": 3289
+      }
+    }
+  ]
+}

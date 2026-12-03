@@ -26,6 +26,8 @@ KEYS, MODELS = live.KEYS, live.MODELS
 
 MODELS_TO_TRY = ("openai", "deepseek")
 SUBJECTS = ("events", "search")
+CASE_KEYS = {f"{provider}-{task}": (provider, task)
+             for provider in MODELS_TO_TRY for task in SUBJECTS}
 ORDER_CHECK = TASKS / "JG-0089-stable-regression-repair/evidence/check_order_regression.py"
 BUDGET = {
     "max-runs": 1, "max-steps": 32, "max-tools": 46, "max-tokens": 64000,
@@ -67,11 +69,13 @@ def prepare_one(task, provider, directory):
             "formatter": ["rustfmt", "--edition", "2024", "--config", "skip_children=true", path]}
 
 
-def make_plan(out, binary):
+def make_plan(out, binary, names):
     baseline = check_desktop()
     out.mkdir(mode=0o700)
-    cases = [prepare_one(task, provider, out / f"{provider}-{task}")
-             for provider in MODELS_TO_TRY for task in SUBJECTS]
+    cases = []
+    for name in names:
+        provider, task = CASE_KEYS[name]
+        cases.append(prepare_one(task, provider, out / name))
     assert all(case["commit"] == baseline["base_commit"] and case["tree"] == baseline["base_tree"]
                for case in cases)
     same_prompt = {item["case"]: item["independent_grade"]["prompt_sha256"] for item in baseline["cases"]}
@@ -148,14 +152,16 @@ def run_one(settings, case, binary, budget):
 def run(out, binary):
     plan = json.loads((out / "manifest.json").read_text())
     assert plan["binary_sha256"] == sha256(binary.read_bytes()).hexdigest()
-    assert plan["budget"] == BUDGET and plan["configured_batch_token_cap"] == 4 * BUDGET["max-tokens"]
-    assert sorted((item["provider"], item["task"]) for item in plan["cases"]) == sorted(
-        (provider, task) for provider in MODELS_TO_TRY for task in SUBJECTS)
-    missing = [KEYS[provider] for provider in MODELS_TO_TRY if not os.environ.get(KEYS[provider])]
+    cases = plan["cases"]
+    assert cases and len({item["case"] for item in cases}) == len(cases)
+    assert plan["budget"] == BUDGET and plan["configured_batch_token_cap"] == len(cases) * BUDGET["max-tokens"]
+    assert all(CASE_KEYS[item["case"]] == (item["provider"], item["task"]) for item in cases)
+    providers = {item["provider"] for item in cases}
+    missing = [KEYS[provider] for provider in sorted(providers) if not os.environ.get(KEYS[provider])]
     if missing:
         raise SystemExit(f"Missing credentials: {', '.join(missing)}")
     results, errors = [], {}
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(max_workers=len(cases)) as pool:
         futures = {pool.submit(run_one, case, out / case["case"], binary, BUDGET): case["case"]
                    for case in plan["cases"]}
         for future in as_completed(futures):
@@ -176,6 +182,15 @@ if __name__ == "__main__":
     parser.add_argument("mode", choices=("prepare", "official"))
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--binary", required=True, type=Path)
+    parser.add_argument("--case", dest="cases", action="append", choices=tuple(CASE_KEYS),
+                        help="Prepare only the named cases. The default prepares all four.")
     args = parser.parse_args()
-    operation = make_plan if args.mode == "prepare" else run
-    operation(args.out.resolve(), args.binary.resolve())
+    if args.mode == "prepare":
+        names = args.cases or list(CASE_KEYS)
+        if len(set(names)) != len(names):
+            parser.error("case names must be unique")
+        make_plan(args.out.resolve(), args.binary.resolve(), names)
+    else:
+        if args.cases:
+            parser.error("official mode uses all cases sealed by prepare")
+        run(args.out.resolve(), args.binary.resolve())

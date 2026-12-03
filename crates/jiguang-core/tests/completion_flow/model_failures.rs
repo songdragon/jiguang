@@ -26,6 +26,7 @@ struct Script {
     prepare_error: Option<ModelErrorKind>,
     history_bytes: usize,
     signed: bool,
+    calibrate: bool,
 }
 
 enum Step {
@@ -93,6 +94,10 @@ impl ModelAdapter for Script {
             tokens,
             method: InputEstimateMethod::EncodedBytes,
         })
+    }
+
+    fn supports_receipt_calibration(&self) -> bool {
+        self.calibrate
     }
 
     async fn next_turn(
@@ -181,6 +186,60 @@ impl Harness {
     fn events(&self) -> Vec<&Event> {
         self.store.0.iter().map(|entry| &entry.event).collect()
     }
+}
+
+#[tokio::test]
+async fn measured_receipts_admit_a_regular_request_without_increasing_the_run_budget() {
+    let mut fixture = Harness::new(Budget {
+        tokens: 9100,
+        output_tokens: 600,
+        ..Budget::default()
+    });
+    fixture.tools.results.extend([ToolStatus::Ok; 3]);
+    let reads = ["entry", "parser", "output"].into_iter().map(|query| {
+        reply(
+            ModelTurn::tool(ToolCall::Search {
+                query: query.into(),
+                path: None,
+            }),
+            Some(500),
+        )
+    });
+    let tail = reply(
+        ModelTurn::NeedsInput {
+            message: "Proof turn".into(),
+        },
+        Some(500),
+    );
+    let mut model = Script::new(reads.chain([tail]));
+    model.estimate = Some(8000);
+    model.calibrate = true;
+    let report = fixture.run(&mut model).await;
+    assert_eq!(report.outcome, RunOutcome::NeedsInput);
+    assert_eq!(report.known_tokens, 2000);
+    assert_eq!(report.token_budget_overrun, 0);
+    assert_eq!(model.requests.len(), 4);
+    assert!(model.requests[3].contains(r#""max_output_tokens":600"#));
+    let reservations: Vec<_> = fixture
+        .events()
+        .into_iter()
+        .filter_map(|event| match event {
+            Event::ModelStarted {
+                token_reservation, ..
+            } => *token_reservation,
+            _ => None,
+        })
+        .collect();
+    assert!(
+        reservations[..3]
+            .iter()
+            .all(|r| matches!(r.input.method, InputEstimateMethod::EncodedBytes))
+    );
+    assert!(matches!(
+        reservations[3].input.method,
+        InputEstimateMethod::ReceiptCalibrated
+    ));
+    assert!(reservations[3].input.tokens + reservations[3].output_tokens <= 7600);
 }
 
 #[tokio::test]

@@ -62,6 +62,12 @@ impl ModelAdapter for Responses {
         Some(input_estimate(prepared, InputEstimateMethod::EncodedBytes))
     }
 
+    fn supports_receipt_calibration(&self) -> bool {
+        matches!(self.provider, Provider::OpenAi)
+            && self.url.as_str() == OPENAI_ENDPOINT
+            && self.model == "gpt-6.2-sol"
+    }
+
     fn prepare(&self, prepared: &ModelRequest<'_>) -> Result<Vec<u8>, ModelError> {
         let mut instructions = Vec::new();
         let mut input = Vec::new();
@@ -378,6 +384,30 @@ fn network_error(error: reqwest::Error) -> ModelError {
 mod tests {
     use super::*;
     use jiguang_core::{model::ToolRequest, ports::ToolCall};
+
+    #[test]
+    fn calibration_is_scoped_to_the_official_gpt_sol_binding() {
+        assert!(
+            Responses::new(OPENAI_ENDPOINT, "gpt-6.2-sol", None)
+                .unwrap()
+                .supports_receipt_calibration()
+        );
+        assert!(
+            !Responses::new(OPENAI_ENDPOINT, "another-model", None)
+                .unwrap()
+                .supports_receipt_calibration()
+        );
+        assert!(
+            !Responses::new("http://127.0.0.1/responses", "gpt-6.2-sol", None)
+                .unwrap()
+                .supports_receipt_calibration()
+        );
+        assert!(
+            !Responses::for_deepseek(DEEPSEEK_ENDPOINT, "deepseek-flash", None)
+                .unwrap()
+                .supports_receipt_calibration()
+        );
+    }
 
     fn completed(output: Value) -> Vec<u8> {
         format!(

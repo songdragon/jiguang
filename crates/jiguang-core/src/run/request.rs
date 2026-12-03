@@ -10,7 +10,11 @@ use crate::{
     task::AcceptanceCriterion,
 };
 
-use super::{Run, RunOutcome, diagnostic_repair::RepairView};
+use super::{
+    Run, RunOutcome,
+    diagnostic_repair::RepairView,
+    input_calibration::{InputCalibration, InputShape},
+};
 
 pub(super) fn changed_paths(ledger: &Ledger) -> Vec<String> {
     let mut paths: Vec<_> = ledger
@@ -171,6 +175,14 @@ pub(super) struct PreparedRequest {
     pub(super) repair_only: bool,
     pub(super) compact_delivery: bool,
     pub(super) token_reservation: Option<TokenReservation>,
+    pub(super) calibration_sample: Option<InputShape>,
+}
+
+pub(super) struct RequestLimits<'a> {
+    pub(super) input_bytes: usize,
+    pub(super) remaining_tokens: u64,
+    pub(super) output_budget: u64,
+    pub(super) calibration: &'a InputCalibration,
 }
 
 enum RequestLimit {
@@ -311,6 +323,23 @@ impl RequestMode<'_, '_> {
         }
         Some(standard)
     }
+
+    fn calibration_sample(
+        self,
+        context: &Context<'_>,
+        preserves_prefix: bool,
+        calibration: &InputCalibration,
+        bytes: &[u8],
+    ) -> Option<InputShape> {
+        if matches!(self, Self::Full { .. })
+            && context.recovery_start.is_none()
+            && !context.can_use_completion_only()
+            && !preserves_prefix
+        {
+            return calibration.measure(bytes);
+        }
+        None
+    }
 }
 
 pub(super) fn prepare_request(
@@ -318,10 +347,14 @@ pub(super) fn prepare_request(
     repair: Option<&RepairView<'_>>,
     scope: ReplayScope<'_>,
     model: &impl ModelAdapter,
-    input_bytes: usize,
-    remaining_tokens: u64,
-    output_budget: u64,
+    limits: RequestLimits<'_>,
 ) -> Result<PreparedRequest, (RunOutcome, String)> {
+    let RequestLimits {
+        input_bytes,
+        remaining_tokens,
+        output_budget,
+        calibration,
+    } = limits;
     let preferred_output = output_budget.min(remaining_tokens);
     let mut mode = match repair {
         Some(view) if view.is_assertion() && context.can_use_completion_only() => {
@@ -389,6 +422,7 @@ pub(super) fn prepare_request(
                     repair_only,
                     compact_delivery,
                     token_reservation: None,
+                    calibration_sample: None,
                 });
             };
             let affordable_output = remaining_tokens.saturating_sub(input.tokens);
@@ -408,6 +442,11 @@ pub(super) fn prepare_request(
                 mode = smaller;
                 continue;
             }
+            let calibration_sample =
+                mode.calibration_sample(context, preserves_request_prefix, calibration, &bytes);
+            let input =
+                calibration.choose(calibration_sample, input, remaining_tokens, output_tokens);
+            let affordable_output = remaining_tokens.saturating_sub(input.tokens);
             if affordable_output >= minimum_output {
                 if output_tokens > affordable_output {
                     output_tokens = affordable_output;
@@ -422,6 +461,7 @@ pub(super) fn prepare_request(
                         input,
                         output_tokens,
                     }),
+                    calibration_sample,
                 });
             }
             RequestLimit::Tokens {
@@ -1066,9 +1106,12 @@ mod tests {
             None,
             scope,
             &Fixture,
-            usize::MAX,
-            available,
-            512,
+            RequestLimits {
+                input_bytes: usize::MAX,
+                remaining_tokens: available,
+                output_budget: 512,
+                calibration: &InputCalibration::new(false),
+            },
         )
         .map_err(|(_, message)| message)
         .unwrap();

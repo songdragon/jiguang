@@ -201,6 +201,7 @@ pub struct InputTokenEstimate {
 #[serde(rename_all = "snake_case")]
 pub enum InputEstimateMethod {
     EncodedBytes,
+    ReceiptCalibrated,
     DeepSeekV4ProMessages,
     DeepSeekFlashMessages,
     DeepSeekFlashCompactRepair,
@@ -239,6 +240,11 @@ pub trait ModelAdapter {
     /// Estimate input tokens from the exact prepared request. Offline scripts need no reservation.
     fn estimate_input_tokens(&self, _prepared: &[u8]) -> Option<InputTokenEstimate> {
         None
+    }
+
+    /// Opt in when ordinary request receipts reliably include total input usage.
+    fn supports_receipt_calibration(&self) -> bool {
+        false
     }
 
     /// Optional calibration for a compact repair that retains an observed edit target.

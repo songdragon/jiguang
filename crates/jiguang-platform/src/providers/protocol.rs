@@ -78,7 +78,7 @@ mod retry_after_tests {
 pub(super) fn input_estimate(prepared: &[u8], method: InputEstimateMethod) -> InputTokenEstimate {
     let bytes = prepared.len() as u64;
     let tokens = match method {
-        InputEstimateMethod::EncodedBytes => bytes,
+        InputEstimateMethod::EncodedBytes | InputEstimateMethod::ReceiptCalibrated => bytes,
         // Observed Messages workloads used at most 0.322 tokens per encoded byte.
         InputEstimateMethod::DeepSeekV4ProMessages | InputEstimateMethod::DeepSeekFlashMessages => {
             bytes.div_ceil(2)

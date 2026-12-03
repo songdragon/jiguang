@@ -138,6 +138,13 @@ impl ModelAdapter for Messages {
         Some(input_estimate(prepared, self.input_estimate_method))
     }
 
+    fn supports_receipt_calibration(&self) -> bool {
+        matches!(
+            self.input_estimate_method,
+            InputEstimateMethod::DeepSeekFlashMessages
+        )
+    }
+
     fn estimate_compact_repair_input(&self, prepared: &[u8]) -> Option<InputTokenEstimate> {
         matches!(
             self.input_estimate_method,
