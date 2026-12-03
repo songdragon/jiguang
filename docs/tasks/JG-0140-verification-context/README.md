@@ -48,3 +48,5 @@ GPT 注册回归的实际异常和当前源码共同指向可空的事件字段�
 Flash 已经拿到格式和 Clippy 的具体位置，仍花两次请求重复检查和补读，剩余 1,579 token。可在第一次付费请求之前按登记诊断准备当前文件范围，再给修改和复验预留空间。GLM 第二次已得到更多目标证据，仍请求整文件，下一步应以已保留的 SHA-256 和连续源码验证能否推动第一次有效补丁。独立搜索隐藏行为和要求的工具说明仍未交付。桌面端的输入、输出和评分继续沿用冻结基准。 [冻结桌面基准](../JG-0073-blind-self-development/evidence/desktop-baseline/README.md)
 
 Antigravity 对写后登记回归和 Clippy 的建议已经在 GPT 的续作得到验证。ZCode 建议的按当前可见行判重适用于 Flash、GLM 的后续回放。先核对每次读请求实际能新增哪些行，再测一次定向编辑及登记检查，保留新版本和缺失范围的补读。GPT 下一步需要单独测保留机器审查时的关账预算，并在相同条件下冷启动完成两题。 [Antigravity 原复盘](../JG-0073-blind-self-development/evidence/discussion-antigravity.md) · [ZCode 原复盘](../JG-0073-blind-self-development/evidence/discussion-zcode.md)
+
+[JG-0141](../JG-0141-preflight-edit-evidence/README.md) 保存了两次首请求写入、编译失败诊断和 GPT 分页机器审查的真实续作结果。

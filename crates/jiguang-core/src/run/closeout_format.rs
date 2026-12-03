@@ -21,8 +21,7 @@ pub(super) async fn verify_edit(
     if ledger
         .history
         .last()
-        .and_then(ToolExchange::confirmed_single_file_edit)
-        .is_none()
+        .is_none_or(|entry| entry.confirmed_file_edits().is_empty())
     {
         return Ok(None);
     }

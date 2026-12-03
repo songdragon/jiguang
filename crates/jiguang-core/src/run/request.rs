@@ -198,6 +198,7 @@ pub(super) struct PreparedRequest {
     pub(super) compact_delivery: bool,
     pub(super) cli_contract: bool,
     pub(super) cli_edit_ready: bool,
+    pub(super) verification_edit: bool,
     pub(super) compact_named_review: bool,
     pub(super) first_action: Option<FirstAction>,
     pub(super) visible_source: SourceCoverage,
@@ -254,7 +255,10 @@ enum RequestMode<'a, 'r> {
         example_limit: Option<usize>,
     },
     CliContract(&'a serde_json::Value),
-    VerificationRepair(&'a [serde_json::Value]),
+    VerificationRepair {
+        failures: &'a [serde_json::Value],
+        edit_ready: bool,
+    },
     Repair(&'a RepairView<'r>),
     CompactRepair(&'a RepairView<'r>),
     Completion,
@@ -282,7 +286,7 @@ impl RequestMode<'_, '_> {
         }
         if self.is_scoped_recheck()
             || self.is_responses_delivery(context)
-            || matches!(self, Self::VerificationRepair(_))
+            || matches!(self, Self::VerificationRepair { .. })
         {
             return InputProjection::ScopedRequest;
         }
@@ -332,7 +336,11 @@ impl RequestMode<'_, '_> {
                 1024
             }
             Self::CliContract(_) => 1536,
-            Self::VerificationRepair(_) => 768,
+            Self::VerificationRepair {
+                failures,
+                edit_ready: true,
+            } => context.verification_edit_output_floor(failures),
+            Self::VerificationRepair { .. } => 768,
             Self::ContractReview { .. }
             | Self::CompactNamedReview(_)
             | Self::ReviewAssertion(_) => 1024,
@@ -514,7 +522,7 @@ impl RequestMode<'_, '_> {
         if self.is_scoped_edit(context) {
             return calibration.measure_scoped_edit(bytes);
         }
-        if matches!(self, Self::Full { .. } | Self::VerificationRepair(_))
+        if matches!(self, Self::Full { .. } | Self::VerificationRepair { .. })
             || self.is_scoped_recheck()
             || self.is_responses_delivery(context)
         {
@@ -675,8 +683,13 @@ pub(super) fn prepare_request(
     } else {
         Vec::new()
     };
-    let mut verification_repair = (!current_failures.is_empty())
-        .then_some(RequestMode::VerificationRepair(&current_failures));
+    let verification_windows = context.verification_windows(&current_failures);
+    let verification_edit = context.verification_edit_ready(&verification_windows);
+    let mut verification_repair =
+        (!current_failures.is_empty()).then_some(RequestMode::VerificationRepair {
+            failures: &current_failures,
+            edit_ready: verification_edit,
+        });
     let mut full_after_verification = None;
     let review_near_limit = remaining_tokens < output_budget.saturating_mul(2);
     let mut mode = match (review, repair) {
@@ -711,10 +724,11 @@ pub(super) fn prepare_request(
             let checks_need_repair = !context.changed_paths.is_empty()
                 && current_failures.len() == context.missing_criteria.len()
                 && current_failures.len() < context.task.acceptance_criteria.len();
-            if (checks_need_repair || (review_near_limit && !first_edit))
+            if (checks_need_repair || verification_edit || (review_near_limit && !first_edit))
                 && let Some(projected) = verification_repair.take()
             {
-                full_after_verification = Some(full);
+                // A larger discovery prompt is not useful when the next action is already an edit.
+                full_after_verification = (!verification_edit).then_some(full);
                 projected
             } else {
                 full
@@ -819,6 +833,9 @@ pub(super) fn prepare_request(
     let verification_tools: Vec<_> = context
         .tools
         .iter()
+        .filter(|tool| {
+            !verification_edit || matches!(tool.name, "apply_patch" | "edit_file" | "request_input")
+        })
         .filter(|tool| tool.name != "list_files")
         .filter(|tool| tool.name != "run_command" || !context.granted_commands.is_empty())
         .cloned()
@@ -841,9 +858,16 @@ pub(super) fn prepare_request(
             RequestMode::CliContract(facts) => {
                 context.cli_contract_request(facts, &cli_tools, output_tokens)
             }
-            RequestMode::VerificationRepair(failures) => {
-                context.verification_request(failures, output_tokens, &verification_tools)
-            }
+            RequestMode::VerificationRepair {
+                failures,
+                edit_ready,
+            } => context.verification_request(
+                failures,
+                output_tokens,
+                &verification_tools,
+                &verification_windows,
+                edit_ready,
+            ),
             RequestMode::Repair(repair) => repair.request(context, output_tokens, false),
             RequestMode::CompactRepair(repair) => repair.request(context, output_tokens, true),
             RequestMode::Completion => context.completion_request(output_tokens),
@@ -884,6 +908,13 @@ pub(super) fn prepare_request(
         };
         let output_budget_for_mode = input.max_output_tokens;
         let completion_only = mode.completion_only();
+        let verification_edit = matches!(
+            mode,
+            RequestMode::VerificationRepair {
+                edit_ready: true,
+                ..
+            }
+        );
         let repair_only = matches!(mode, RequestMode::Repair(_) | RequestMode::CompactRepair(_));
         let compact_delivery = matches!(mode, RequestMode::CompactDelivery { .. });
         let cli_contract = matches!(mode, RequestMode::CliContract(_));
@@ -939,6 +970,7 @@ pub(super) fn prepare_request(
                     compact_delivery,
                     cli_contract,
                     cli_edit_ready: cli_contract && cli_edit_ready,
+                    verification_edit,
                     compact_named_review,
                     first_action,
                     visible_source: visible_source(),
@@ -1004,6 +1036,7 @@ pub(super) fn prepare_request(
                     compact_delivery,
                     cli_contract,
                     cli_edit_ready: cli_contract && cli_edit_ready,
+                    verification_edit,
                     compact_named_review,
                     first_action,
                     visible_source: visible_source(),
@@ -1463,7 +1496,7 @@ mod tests {
         let failures = context.current_failures();
         assert_eq!(failures.len(), 1);
         assert_eq!(failures[0]["untrusted_diagnostic"], "current diagnostic");
-        let request = context.verification_request(&failures, 1000, &[]);
+        let request = context.verification_request(&failures, 1000, &[], &[], false);
         let body = serde_json::to_value(request).unwrap();
         assert_eq!(
             body["items"][3]["value"]["source_view"][0]["expected_sha256"],
@@ -1473,6 +1506,10 @@ mod tests {
         assert!(text.contains("14 | fix_me();"));
         assert!(text.contains("Keep the project checks.") && text.contains("Keep the scope."));
         assert!(!text.contains("obsolete diagnostic") && !text.contains("argv wrapper"));
+        let syntax = [serde_json::json!({"criterion_id":"compile",
+            "untrusted_diagnostic":"error: expected `;`, found expression\n --> src/lib.rs:14:4"})];
+        assert_eq!(context.verification_edit_output_floor(&syntax), 768);
+        assert_eq!(context.verification_edit_output_floor(&failures), 2048);
 
         let other = Snapshot {
             fingerprint: "changed".into(),

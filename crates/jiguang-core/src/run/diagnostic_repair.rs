@@ -868,7 +868,7 @@ fn lifetime_diagnostic(output: &str, history: &[ToolExchange]) -> Option<Lifetim
     })
 }
 
-fn compiler_location(location: &str) -> Option<(&Path, usize)> {
+pub(crate) fn compiler_location(location: &str) -> Option<(&Path, usize)> {
     let location = location.trim().strip_prefix("--> ")?;
     let (file_and_line, column) = location.rsplit_once(':')?;
     column.parse::<usize>().ok().filter(|column| *column > 0)?;

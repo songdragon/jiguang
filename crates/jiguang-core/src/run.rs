@@ -23,6 +23,7 @@ mod closeout_format;
 pub(crate) mod contract_review;
 pub(crate) mod delivery;
 mod diagnostic_repair;
+pub(crate) use diagnostic_repair::compiler_location;
 mod early_checks;
 pub(crate) use early_checks::cli_contract_sources;
 mod failure;
@@ -554,6 +555,21 @@ async fn drive(
             recovery_start: ledger.recovery_start,
         };
         let repair_view = recovery.view(&context);
+        if repair_view.is_none()
+            && review_turn.is_none()
+            && ledger.run_attempts == 0
+            && !model.preserves_request_prefix()
+            && let Some(read) = context
+                .verification_read(&context.verification_windows(&context.current_failures()))
+        {
+            queue_runtime_tool(ledger, store, read, &mut control.on_event)?;
+            if let Some(outcome) =
+                execute_batch(ledger, store, tools, run, control, work, &mut progress).await?
+            {
+                return Ok(outcome);
+            }
+            continue;
+        }
         let PreparedRequest {
             bytes: request,
             completion_only,
@@ -561,6 +577,7 @@ async fn drive(
             compact_delivery,
             cli_contract,
             cli_edit_ready,
+            verification_edit,
             compact_named_review,
             first_action,
             visible_source,
@@ -689,6 +706,7 @@ async fn drive(
                     pending_creation,
                     cli_edit_ready,
                 ),
+                None if verification_edit => DeliveryMode::VerificationEdit,
                 None => DeliveryMode::Normal(pending_creation),
             };
             validate_reply(
@@ -938,7 +956,7 @@ async fn drive(
                             return Ok(outcome);
                         }
                     }
-                } else if (focused || review_turn.is_some())
+                } else if (focused || verification_edit || review_turn.is_some())
                     && let Some(outcome) = closeout_format::verify_edit(
                         ledger,
                         store,
@@ -1015,6 +1033,7 @@ fn recover_pending(
 enum DeliveryMode<'a> {
     Normal(Option<&'a std::path::Path>),
     Regression,
+    VerificationEdit,
     CliContract(
         &'a [&'a str],
         &'a SourceCoverage,
@@ -1074,6 +1093,14 @@ fn validate_reply(
                         .map_or(Ok(()), |budget| budget.validate_compact_batch(calls))
                         .map(|()| None),
                     DeliveryMode::CliContract(..) => Ok(None),
+                    DeliveryMode::VerificationEdit => calls.iter().all(|request| {
+                        let named = |path: &str| ledger.task.names_path(std::path::Path::new(path));
+                        match &request.call {
+                            ToolCall::EditFile { path, .. } => named(path),
+                            ToolCall::ApplyPatch { edits } => edits.iter().all(|edit| named(&edit.path)),
+                            _ => false,
+                        }
+                    }).then_some(None).ok_or("Use the offered edit tool on a named task file shown in the current source view."),
                     DeliveryMode::FirstAction(action, visible, restored) => action
                         .select(calls, delivery, ledger, visible, restored)
                         .map(Some),

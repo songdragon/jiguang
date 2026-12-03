@@ -84,7 +84,12 @@ impl Messages {
         if !self.deepseek_flash {
             return self.thinking;
         }
-        match request.tools {
+        let actions: Vec<_> = request
+            .tools
+            .iter()
+            .filter(|tool| tool.name != "request_input")
+            .collect();
+        match actions.as_slice() {
             [] if !request.allow_tools
                 && request
                     .items
@@ -108,6 +113,10 @@ impl Messages {
             }
             _ => self.thinking,
         }
+    }
+
+    fn is_bigmodel_glm(&self) -> bool {
+        self.url.as_str() == BIGMODEL_MESSAGES_ENDPOINT && self.model == "glm-5.4"
     }
 }
 
@@ -145,7 +154,7 @@ impl ModelAdapter for Messages {
         matches!(
             self.input_estimate_method,
             InputEstimateMethod::DeepSeekFlashMessages
-        ) || (self.url.as_str() == BIGMODEL_MESSAGES_ENDPOINT && self.model == "glm-5.4")
+        ) || self.is_bigmodel_glm()
     }
 
     fn estimate_compact_repair_input(&self, prepared: &[u8]) -> Option<InputTokenEstimate> {
@@ -376,6 +385,7 @@ impl ModelAdapter for Messages {
         let mut stream = MessageStream {
             thinking: self.replay.is_some(),
             prefix_bound: self.prefix_bound,
+            discard_thinking: self.thinking.is_disabled() && self.is_bigmodel_glm(),
             ..MessageStream::default()
         };
         let mut response = request
@@ -475,6 +485,7 @@ impl ModelAdapter for Messages {
 struct MessageStream {
     thinking: bool,
     prefix_bound: bool,
+    discard_thinking: bool,
     started: bool,
     final_usage_available: bool,
     settled_usage: Option<Usage>,
@@ -497,6 +508,7 @@ enum Block {
         original: Option<Value>,
     },
     RedactedThinking(Value),
+    DiscardedThinking,
     Tool(ToolUse),
 }
 
@@ -654,6 +666,7 @@ impl MessageStream {
                 }
                 Block::RedactedThinking(block.clone())
             }
+            Some("thinking") if self.discard_thinking => Block::DiscardedThinking,
             Some("thinking" | "redacted_thinking") => {
                 return Err(self.error(
                     Kind::Permanent,
@@ -666,6 +679,21 @@ impl MessageStream {
     }
 
     fn delta(&mut self, delta: &Value, on_text: &mut impl FnMut(&str)) -> Result<(), ModelError> {
+        if matches!(self.active, Some(Block::DiscardedThinking)) {
+            let field = match delta["type"].as_str() {
+                Some("thinking_delta") => "thinking",
+                Some("signature_delta") => "signature",
+                _ => {
+                    return Err(
+                        self.invalid("Messages delta does not match the open thinking block.")
+                    );
+                }
+            };
+            return delta[field]
+                .as_str()
+                .map(|_| ())
+                .ok_or_else(|| self.invalid("Required Messages delta field is missing."));
+        }
         let (value, field) = match (&mut self.active, delta["type"].as_str()) {
             (Some(Block::Text { text, .. }), Some("text_delta")) => (text, "text"),
             (Some(Block::Tool(tool)), Some("input_json_delta")) => {
@@ -788,7 +816,7 @@ impl MessageStream {
                     assistant.push(block);
                 }
                 Block::RedactedThinking(block) => assistant.push(block.clone()),
-                Block::Text { .. } => {}
+                Block::Text { .. } | Block::DiscardedThinking => {}
             }
         }
         let turn = batch.into_turn().map_err(|err| self.invalid(err))?;
@@ -980,6 +1008,16 @@ mod tests {
         };
         assert_eq!(body(&request)["thinking"]["type"], "disabled");
         assert_eq!(body(&request)["tools"][0]["name"], "edit_file");
+        let action_with_fallback = [
+            tools[0].clone(),
+            ToolSpec {
+                name: "request_input",
+                description: "Ask for a missing detail",
+                parameters: json!({"type":"object"}),
+            },
+        ];
+        request.tools = &action_with_fallback;
+        assert_eq!(body(&request)["thinking"]["type"], "disabled");
         request.tools = &tools;
         assert_eq!(body(&request)["thinking"]["type"], "enabled");
         request.tools = &tools[..1];
@@ -1011,6 +1049,59 @@ mod tests {
         )];
         assert_eq!(body(&request)["thinking"]["type"], "disabled");
         assert_eq!(body(&request)["tools"][0]["name"], CREATE_FILE_TOOL);
+    }
+
+    #[test]
+    fn stateless_glm_discards_optional_thinking_and_keeps_complete_tool_and_usage() {
+        let start = json!({"type":"content_block_start","index":0,
+            "content_block":{"type":"thinking","thinking":"private"}});
+        let mut stream = MessageStream {
+            discard_thinking: true,
+            ..MessageStream::default()
+        };
+        let mut text = String::new();
+        let mut receive = |value: &str| text.push_str(value);
+        for event in [
+            json!({"type":"message_start","message":{"role":"assistant","content":[],"usage":{"input_tokens":700}}}),
+            start.clone(),
+            json!({"type":"content_block_delta","index":0,
+                "delta":{"type":"thinking_delta","thinking":"auxiliary"}}),
+            json!({"type":"content_block_stop","index":0}),
+            json!({"type":"content_block_start","index":1,
+                "content_block":{"type":"tool_use","id":"call_1","name":"verify","input":{"criterion_id":"behavior"}}}),
+            json!({"type":"content_block_stop","index":1}),
+            json!({"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":300}}),
+        ] {
+            assert!(stream.event(event, &mut receive).unwrap().is_none());
+        }
+        let reply = stream
+            .event(json!({"type":"message_stop"}), &mut receive)
+            .unwrap()
+            .unwrap();
+        let ModelTurn::ToolBatch { calls } = reply.turn else {
+            panic!("expected a tool batch");
+        };
+        assert_eq!(calls.len(), 1);
+        assert_eq!(
+            calls[0].call,
+            jiguang_core::ports::ToolCall::Verify {
+                criterion_id: "behavior".into()
+            }
+        );
+        assert!(reply.assistant.is_empty() && text.is_empty());
+        assert_eq!(
+            stream.settled_usage,
+            Some(Usage {
+                input_tokens: 700,
+                output_tokens: 300
+            })
+        );
+
+        let mut strict = MessageStream {
+            started: true,
+            ..MessageStream::default()
+        };
+        assert!(strict.event(start, &mut |_| {}).is_err());
     }
 
     #[test]

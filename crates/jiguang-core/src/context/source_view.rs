@@ -5,6 +5,8 @@ use std::{
 
 use serde::Serialize;
 
+use super::verification::SourceWindow;
+
 use crate::{
     ports::{Effect, ToolCall, ToolExchange, ToolStatus},
     profile::ProfileId,
@@ -15,7 +17,7 @@ const MAX_FILES: usize = 8;
 const INLINE_BYTES: usize = 8 * 1024;
 const SHORT_SOURCE_BYTES: usize = 2560;
 
-pub(super) struct Limits {
+pub(super) struct Limits<'a> {
     file_bytes: usize,
     total_bytes: usize,
     prioritize_short_source: bool,
@@ -23,9 +25,10 @@ pub(super) struct Limits {
     preserve_prepared_source: bool,
     show_digest: bool,
     named_files_only: bool,
+    windows: &'a [SourceWindow],
 }
 
-impl Limits {
+impl<'a> Limits<'a> {
     pub(super) fn focused(profile: ProfileId, low_budget: bool) -> Self {
         Self {
             file_bytes: 3 * 1024,
@@ -46,6 +49,7 @@ impl Limits {
             preserve_prepared_source: false,
             show_digest: false,
             named_files_only: false,
+            windows: &[],
         }
     }
 
@@ -102,6 +106,7 @@ impl Limits {
             preserve_prepared_source: false,
             show_digest: false,
             named_files_only: false,
+            windows: &[],
         }
     }
 
@@ -110,12 +115,13 @@ impl Limits {
         self
     }
 
-    pub(super) fn verification(profile: ProfileId) -> Self {
+    pub(super) fn verification(profile: ProfileId, windows: &'a [SourceWindow]) -> Self {
         Self {
-            file_bytes: 2 * 1024,
-            total_bytes: 3 * 1024,
+            file_bytes: if windows.is_empty() { 2 } else { 6 } * 1024,
+            total_bytes: if windows.is_empty() { 3 } else { 7 } * 1024,
             show_digest: !profile.uses_version_id(),
             named_files_only: true,
+            windows,
             ..Self::focused(profile, true).with_targeted_read()
         }
     }
@@ -207,7 +213,7 @@ impl<'a> SourceView<'a> {
         omitted: usize,
         inline_start: usize,
         inline_limit: Option<usize>,
-        limits: Limits,
+        limits: Limits<'_>,
         prioritized_task: Option<&Task>,
     ) -> Option<Self> {
         let prepared = prioritized_task
@@ -245,7 +251,7 @@ impl<'a> SourceView<'a> {
                     } else {
                         limits.file_bytes
                     };
-                    current.add(source, limit, file_bytes);
+                    current.add(source, limit, file_bytes, limits.windows);
                 }
             } else if let Some(change) = exchange.confirmed_single_file_edit() {
                 entry(&mut files, &change.path, Some((&change.after, version_id)));
@@ -308,6 +314,7 @@ impl<'a> SourceView<'a> {
         let source_view: Vec<_> = files
             .into_iter()
             .filter(|file| named_only.is_none_or(|task| task.names_path(Path::new(file.path))))
+            .filter(|file| limits.windows.is_empty() || file.bytes > 0)
             .filter_map(|file| {
                 let (digest, version_id) = file.version?;
                 let mut source = String::new();
@@ -353,7 +360,13 @@ impl<'a> FileLines<'a> {
         }
     }
 
-    fn add(&mut self, source: &'a str, inline_limit: Option<usize>, file_bytes: usize) {
+    fn add(
+        &mut self,
+        source: &'a str,
+        inline_limit: Option<usize>,
+        file_bytes: usize,
+        windows: &[SourceWindow],
+    ) {
         let inline = inline_limit.map_or("", |limit| complete_prefix(source, limit));
         for line in inline.split_inclusive('\n') {
             if let Some(number) = line_number(line) {
@@ -367,6 +380,13 @@ impl<'a> FileLines<'a> {
             let Some(number) = line_number(line) else {
                 continue;
             };
+            if !windows.is_empty()
+                && !windows
+                    .iter()
+                    .any(|range| range.contains(self.path, number))
+            {
+                continue;
+            }
             let size = line.len();
             if self.bytes + size <= file_bytes
                 && !self.inline_lines.contains(&number)
@@ -379,7 +399,7 @@ impl<'a> FileLines<'a> {
     }
 }
 
-fn line_number(line: &str) -> Option<usize> {
+pub(super) fn line_number(line: &str) -> Option<usize> {
     line.split_once(" | ")?.0.parse().ok()
 }
 
@@ -680,6 +700,7 @@ mod tests {
                 preserve_prepared_source: false,
                 show_digest: false,
                 named_files_only: false,
+                windows: &[],
             },
             Some(&task),
         )

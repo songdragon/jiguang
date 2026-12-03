@@ -1,0 +1,118 @@
+{
+  "binary_sha256": "84d9063901833455055dd8c0d23efb008bc3d6b91e3e89277a289a9c8382ef57",
+  "model": {
+    "provider": "messages",
+    "vendor": "deepseek",
+    "model": "deepseek-flash",
+    "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+    "api_key_env": "DEEPSEEK_API_KEY",
+    "thinking": "enabled"
+  },
+  "profile": "deepseek-flash-messages-v19",
+  "run_id": "8059df0a-c2b2-4ccc-aecb-d61fd05e9718",
+  "resumed_from": "5b6c7f40-8b32-44bf-a636-806834ce78b6",
+  "budget": {
+    "steps": 1,
+    "tools": 30,
+    "tokens": 7200,
+    "seconds": 150,
+    "request_seconds": 55,
+    "input_bytes": 32000,
+    "output_tokens": 2200
+  },
+  "requests": [
+    {
+      "seq": 286,
+      "attempt": 1,
+      "input_bytes": 20586,
+      "token_reservation": {
+        "input": {
+          "tokens": 7160,
+          "method": "receipt_calibrated"
+        },
+        "output_tokens": 39
+      },
+      "usage": {
+        "input_tokens": 5541,
+        "output_tokens": 39
+      },
+      "error": {
+        "kind": "output_limit",
+        "message": "Messages turn exceeded the output limit.",
+        "usage": {
+          "input_tokens": 5541,
+          "output_tokens": 39
+        }
+      },
+      "input_sample": {
+        "bytes": 20586,
+        "non_ascii_bytes": 1794,
+        "scoped_edit": false
+      }
+    }
+  ],
+  "tools": [
+    {
+      "seq": 284,
+      "call": {
+        "tool": "read_file",
+        "path": "crates/jiguang-platform/src/tools.rs",
+        "start_line": 77,
+        "end_line": 109
+      },
+      "status": "ok",
+      "result_seq": 285
+    }
+  ],
+  "checks": [],
+  "report": {
+    "outcome": "budget_exhausted",
+    "steps": 1,
+    "tools": 1,
+    "known_tokens": 5580,
+    "estimated_tokens": 0,
+    "unmeasured_requests": 0,
+    "token_budget_overrun": 0,
+    "workspace_diff": {
+      "id": "479ee7142ed336f4e38c9bc65ecaa1dc46e852a6551b0069180bebf327a5c963",
+      "bytes": 5903,
+      "truncated": false
+    },
+    "workspace_snapshot": {
+      "fingerprint": "ce9844d233ca6bd215e3bf7b42768ede7dd9f8d2a4e9c58b0a4d7c39b977f579",
+      "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+    },
+    "verified_checks": [],
+    "missing_criteria": [
+      "behavior",
+      "compile",
+      "format",
+      "quality",
+      "regression"
+    ],
+    "missing_checks": [
+      {
+        "criterion_id": "behavior",
+        "reason": "failed"
+      },
+      {
+        "criterion_id": "compile",
+        "reason": "failed"
+      },
+      {
+        "criterion_id": "format",
+        "reason": "failed"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "failed"
+      },
+      {
+        "criterion_id": "regression",
+        "reason": "failed"
+      }
+    ],
+    "message": "Model request limit reached (1/1). 1620 task-budget tokens remain."
+  },
+  "candidate_sha256": "af9d41128646bc59265ca42ad7375629400a5e6a22582f7d40d4d705dc666cc7"
+}

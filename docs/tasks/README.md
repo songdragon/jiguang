@@ -146,6 +146,7 @@
 | [JG-0138](JG-0138-retained-delivery-evidence/README.md) | 保留接线补读与低预算回归交付证据 | P0 | 进行中 | JG-0137 |
 | [JG-0139](JG-0139-executable-regression-and-cli-repair/README.md) | 保留可执行回归契约并推进 CLI 接线写入 | P0 | 已完成 | JG-0138 |
 | [JG-0140](JG-0140-verification-context/README.md) | 按当前验收证据组装续作并收尾格式检查 | P0 | 已完成 | JG-0139 |
+| [JG-0141](JG-0141-preflight-edit-evidence/README.md) | 在调用模型前准备可编辑的验收证据 | P0 | 已完成 | JG-0140 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 
