@@ -51,10 +51,14 @@ impl Task {
         let Some(name) = path.to_str() else {
             return false;
         };
+        self.inline_references()
+            .any(|reference| named_path(reference, name))
+    }
+
+    pub(crate) fn inline_references(&self) -> impl Iterator<Item = &str> {
         std::iter::once(self.goal.as_str())
             .chain(self.constraints.iter().map(String::as_str))
             .flat_map(|text| text.split('`').skip(1).step_by(2))
-            .any(|reference| named_path(reference, name))
     }
 
     pub(crate) fn validate(&self) -> Result<(), String> {

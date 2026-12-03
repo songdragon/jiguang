@@ -431,7 +431,16 @@ async fn drive(
             vec![action]
         } else if let Some(read) = review_turn.and_then(|review| {
             review
-                .read_omitted_regression(ledger, remaining_tools)
+                .inspect_unmodified_named_path(
+                    &ledger.history,
+                    remaining_tools,
+                    ledger.task.acceptance_criteria.len(),
+                )
+                .filter(|action| {
+                    matches!(action, ToolCall::ReadFile { path, .. }
+                    if !tools.file_is_missing(std::path::Path::new(path), work))
+                })
+                .or_else(|| review.read_omitted_regression(ledger, remaining_tools))
                 .or_else(|| {
                     run.profile
                         .uses_version_id()

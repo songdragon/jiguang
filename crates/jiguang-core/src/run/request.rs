@@ -241,6 +241,7 @@ enum RequestMode<'a, 'r> {
     AssertionCloseout,
     ReviewCloseout(&'a serde_json::Value),
     ReviewAssertion(&'a RegressionAssertion<'r>),
+    CompactNamedReview(&'a ContractReview),
     ContractReview {
         review: &'a ContractReview,
         diff_bytes: usize,
@@ -302,7 +303,9 @@ impl RequestMode<'_, '_> {
             {
                 1024
             }
-            Self::ContractReview { .. } | Self::ReviewAssertion(_) => 1024,
+            Self::ContractReview { .. }
+            | Self::CompactNamedReview(_)
+            | Self::ReviewAssertion(_) => 1024,
             mode if mode.completion_only() => 32,
             _ => 16,
         };
@@ -358,12 +361,19 @@ impl RequestMode<'_, '_> {
             {
                 Some(Self::CompactRepair(view))
             }
-            Self::ContractReview { review, .. } => self.reduce_review_evidence().or_else(|| {
-                review
-                    .verified_review_delta
-                    .as_ref()
-                    .map(Self::ReviewCloseout)
-            }),
+            Self::ContractReview { review, .. } => {
+                if context.profile.uses_version_id()
+                    && context.unmodified_named_source(review).is_some()
+                {
+                    return Some(Self::CompactNamedReview(review));
+                }
+                self.reduce_review_evidence().or_else(|| {
+                    review
+                        .verified_review_delta
+                        .as_ref()
+                        .map(Self::ReviewCloseout)
+                })
+            }
             _ => None,
         }
     }
@@ -422,7 +432,10 @@ impl RequestMode<'_, '_> {
             return Some(estimate);
         }
         if standard.tokens > available_input
-            && matches!(self, Self::ContractReview { .. })
+            && matches!(
+                self,
+                Self::ContractReview { .. } | Self::CompactNamedReview(_)
+            )
             && model.supports_receipt_calibration()
             && let Some(estimate) = review_usage
                 .estimate(bytes)
@@ -588,13 +601,18 @@ pub(super) fn prepare_request(
     let review_assertion = review
         .filter(|_| context.profile.uses_version_id())
         .and_then(|review| review.regression_assertion(context.task, context.history));
+    let review_near_limit = remaining_tokens < output_budget.saturating_mul(2);
     let mut mode = match (review, repair) {
         (Some(_), _) if let Some(finding) = &review_assertion => {
             RequestMode::ReviewAssertion(finding)
         }
         (Some(review), _) => RequestMode::ContractReview {
             review,
-            diff_bytes: DIFF_PREVIEW_BYTES,
+            diff_bytes: if review_near_limit && review.unmodified_named_path.is_some() {
+                2 * MIN_DIFF_PREVIEW_BYTES
+            } else {
+                DIFF_PREVIEW_BYTES
+            },
             observation_bytes: SOURCE_PREVIEW_BYTES,
         },
         (_, Some(view)) if view.is_assertion() && context.can_use_completion_only() => {
@@ -611,7 +629,6 @@ pub(super) fn prepare_request(
         },
     };
     let mut output_tokens = preferred_output;
-    let review_near_limit = remaining_tokens < output_budget.saturating_mul(2);
     let review_has_edit_source =
         review_near_limit && review.is_some_and(|review| context.has_review_hunk(review));
     let review_tools: Vec<_> = if let Some(finding) = &review_assertion {
@@ -631,7 +648,9 @@ pub(super) fn prepare_request(
             .iter()
             .filter(|tool| {
                 tool.name != "verify"
-                    && (!review_has_edit_source || tool.name != "read_file")
+                    && (!review_has_edit_source
+                        || tool.name != "read_file"
+                        || review.is_some_and(|review| review.unmodified_named_path.is_some()))
                     && (!review_near_limit
                         || matches!(
                             tool.name,
@@ -648,6 +667,11 @@ pub(super) fn prepare_request(
     } else {
         Vec::new()
     };
+    let compact_review_tools: Vec<_> = review_tools
+        .iter()
+        .filter(|tool| matches!(tool.name, "read_file" | "edit_file" | "request_input"))
+        .cloned()
+        .collect();
     let compact_tools = context
         .delivery
         .and_then(|plan| plan.compact_tools(context.tools))
@@ -680,6 +704,18 @@ pub(super) fn prepare_request(
             RequestMode::ReviewAssertion(finding) => {
                 context.regression_assertion_request(finding, output_tokens, &review_tools)
             }
+            RequestMode::CompactNamedReview(review) => context
+                .compact_named_review_request(review, output_tokens, &compact_review_tools)
+                .unwrap_or_else(|| {
+                    context.contract_review_request(
+                        review,
+                        MIN_DIFF_PREVIEW_BYTES,
+                        MIN_SOURCE_PREVIEW_BYTES,
+                        output_tokens,
+                        &review_tools,
+                        true,
+                    )
+                }),
             RequestMode::ContractReview {
                 review,
                 diff_bytes,

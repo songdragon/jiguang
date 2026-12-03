@@ -1,0 +1,51 @@
+Command ["cargo", "test", "-p", "jiguang-cli", "--test", "search_preview", "--locked", "--offline", "--target-dir", "/private/tmp/jg120/flash-clean/deepseek-search/target"] exited with exit status: 101.
+stdout:
+
+running 2 tests
+test long_matching_line_keeps_literal_visible_in_bounded_preview ... FAILED
+test literal_longer_than_preview_is_still_matched_and_reported ... FAILED
+
+failures:
+
+---- long_matching_line_keeps_literal_visible_in_bounded_preview stdout ----
+
+thread 'long_matching_line_keeps_literal_visible_in_bounded_preview' (71979424) panicked at crates/jiguang-cli/tests/search_preview.rs:54:9:
+assertion `left == right` failed:
+error: the following required arguments were not provided:
+  --verify <JSON_ARGV>
+
+Usage: jiguang run --fake-script <PATH> --verify <JSON_ARGV> <GOAL>
+
+For more information, try '--help'.
+
+  left: Some(2)
+ right: Some(0)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- literal_longer_than_preview_is_still_matched_and_reported stdout ----
+
+thread 'literal_longer_than_preview_is_still_matched_and_reported' (71979423) panicked at crates/jiguang-cli/tests/search_preview.rs:54:9:
+assertion `left == right` failed:
+error: the following required arguments were not provided:
+  --verify <JSON_ARGV>
+
+Usage: jiguang run --fake-script <PATH> --verify <JSON_ARGV> <GOAL>
+
+For more information, try '--help'.
+
+  left: Some(2)
+ right: Some(0)
+
+
+failures:
+    literal_longer_than_preview_is_still_matched_and_reported
+    long_matching_line_keeps_literal_visible_in_bounded_preview
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
+
+
+stderr:
+   Compiling jiguang-cli v0.1.0 (/private/tmp/jg120/flash-clean/deepseek-search/workspace/crates/jiguang-cli)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.30s
+     Running tests/search_preview.rs (/private/tmp/jg120/flash-clean/deepseek-search/target/debug/deps/search_preview-d9bafaec8ee032c8)
+error: test failed, to rerun pass `-p jiguang-cli --test search_preview`

@@ -1,0 +1,49 @@
+{
+  "frozen_patch_sha256": "db7e9172e3879e81ba788939541f03f4fc31f280f9cad1e86ccb2703581a9fe3",
+  "baseline": {
+    "binary_sha256": "7e3b3555c2f7a186a83f3d4298f65d387ee63c2dc93f9e6b799379b0254327b1",
+    "bytes": 14474,
+    "budget": 22000,
+    "read_calls_before_review": [],
+    "tools": [
+      "list_files",
+      "read_file",
+      "read_artifact",
+      "search",
+      "write_file",
+      "run_command",
+      "request_input",
+      "edit_file"
+    ],
+    "named_file_source_visible": false
+  },
+  "candidate": {
+    "binary_sha256": "afb91c39de206d7d575ec2790f026382487cada3732838316e7b92dcc05b3e6b",
+    "bytes": 8245,
+    "loopback_budget": 9800,
+    "loopback_reserved_input": 8373,
+    "loopback_reserved_output": 1427,
+    "read_calls_before_review": [
+      {
+        "tool": "read_file",
+        "path": "crates/jiguang-core/src/tool_specs.rs",
+        "start_line": 1,
+        "end_line": 80
+      }
+    ],
+    "tools": [
+      "read_file",
+      "request_input",
+      "edit_file"
+    ],
+    "named_file_source_visible": true,
+    "version_id_visible": true,
+    "original_deliverables_visible": true
+  },
+  "official_flash_estimate_for_candidate_bytes": {
+    "tokens_remaining_in_prior_run": 5384,
+    "estimated_input": 4251,
+    "available_output": 1133,
+    "minimum_output": 1024
+  }
+}

@@ -1,4 +1,8 @@
-use std::{collections::VecDeque, ops::RangeInclusive};
+use std::{
+    collections::{BTreeSet, VecDeque},
+    ops::RangeInclusive,
+    path::{Component, Path},
+};
 
 use crate::{
     event::Ledger,
@@ -9,7 +13,7 @@ use crate::{
 
 pub(crate) const DIFF_PREVIEW_BYTES: usize = 12 * 1024;
 pub(super) const MIN_DIFF_PREVIEW_BYTES: usize = 1024;
-pub(super) const SOURCE_PREVIEW_BYTES: usize = 2048;
+pub(crate) const SOURCE_PREVIEW_BYTES: usize = 2048;
 pub(super) const MIN_SOURCE_PREVIEW_BYTES: usize = 512;
 
 #[derive(Default)]
@@ -132,6 +136,7 @@ pub(crate) struct ContractReview {
     diff: String,
     pub(crate) history_start: usize,
     changed_ranges: Vec<(String, RangeInclusive<usize>)>,
+    pub(crate) unmodified_named_path: Option<String>,
     pub(crate) verified_review_delta: Option<serde_json::Value>,
 }
 
@@ -194,10 +199,37 @@ impl ContractReview {
         Ok(Self {
             snapshot: snapshot.clone(),
             changed_ranges: changed_ranges(&diff),
+            unmodified_named_path: unmodified_named_path(&ledger.task, &diff).map(str::to_owned),
             diff,
             history_start,
             verified_review_delta,
         })
+    }
+
+    pub(super) fn inspect_unmodified_named_path(
+        &self,
+        history: &[ToolExchange],
+        remaining_tools: u64,
+        checks: usize,
+    ) -> Option<ToolCall> {
+        let path = self.unmodified_named_path.as_ref()?;
+        if remaining_tools <= checks as u64 + 1 {
+            return None;
+        }
+        let observed = history
+            .get(self.history_start..)?
+            .iter()
+            .any(|entry| self.is_unmodified_named_read(entry));
+        (!observed).then(|| ToolCall::ReadFile {
+            path: path.clone(),
+            start_line: Some(1),
+            end_line: Some(80),
+        })
+    }
+
+    pub(crate) fn is_unmodified_named_read(&self, entry: &ToolExchange) -> bool {
+        matches!(&entry.intent.call, ToolCall::ReadFile { path, .. }
+            if self.unmodified_named_path.as_ref() == Some(path))
     }
 
     pub(crate) fn changed_source<'a>(
@@ -461,6 +493,50 @@ fn changed_ranges(diff: &str) -> Vec<(String, RangeInclusive<usize>)> {
     ranges
 }
 
+fn unmodified_named_path<'a>(task: &'a Task, report: &str) -> Option<&'a str> {
+    if report.ends_with("[Workspace diff was truncated during capture.]") {
+        return None;
+    }
+    let (status, _) = report.split_once("\n\n")?;
+    let changed = status
+        .lines()
+        .map(status_path)
+        .collect::<Option<BTreeSet<_>>>()?;
+    if !changed.iter().any(|path| task.names_path(Path::new(path))) {
+        return None;
+    }
+    let unmodified = task
+        .inline_references()
+        .filter(|reference| is_concrete_file_path(reference) && !changed.contains(reference))
+        .collect::<BTreeSet<_>>();
+    if unmodified.len() != 1 {
+        return None;
+    }
+    unmodified.first().copied()
+}
+
+fn status_path(row: &str) -> Option<&str> {
+    let status = row.as_bytes().get(..3)?;
+    if status[2] != b' ' || !status[..2].iter().all(|code| b" MADT?U".contains(code)) {
+        return None;
+    }
+    let path = row.get(3..)?;
+    (!path.is_empty() && !path.starts_with('"') && !path.contains(" -> ")).then_some(path)
+}
+
+fn is_concrete_file_path(reference: &str) -> bool {
+    let path = Path::new(reference);
+    reference.len() <= 180
+        && reference.contains('/')
+        && reference
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'/' | b'_' | b'-' | b'.'))
+        && path.extension().is_some()
+        && path
+            .components()
+            .all(|part| matches!(part, Component::Normal(_)))
+}
+
 fn new_range(line: &str) -> Option<RangeInclusive<usize>> {
     let (_, new) = line.strip_prefix("@@ -")?.split_once(" +")?;
     let new = new.split_ascii_whitespace().next()?;
@@ -496,6 +572,41 @@ fn intersect_observation<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn review_focus_needs_one_concrete_named_path_outside_a_complete_status() {
+        let mut task = Task {
+            id: "review".into(),
+            revision: 1,
+            goal: "Update `src/{client,local}.rs` and `tests/integration.rs`. Check `docs/contract.md`.".into(),
+            constraints: vec!["See `../README.md`, `src/thing()` and `cargo test`.".into()],
+            acceptance_criteria: vec![],
+            allowed_commands: vec![],
+        };
+        let status =
+            " M src/local.rs\n?? tests/integration.rs\n\ndiff --git a/src/local.rs b/src/local.rs";
+        assert_eq!(
+            unmodified_named_path(&task, status),
+            Some("docs/contract.md")
+        );
+        assert_eq!(unmodified_named_path(&task, " M unrelated.rs\n\n"), None);
+        assert_eq!(
+            unmodified_named_path(
+                &task,
+                " M src/local.rs\nR  docs/contract.md -> docs/archived.md\n\n"
+            ),
+            None
+        );
+        assert_eq!(
+            unmodified_named_path(
+                &task,
+                &format!("{status}\n[Workspace diff was truncated during capture.]")
+            ),
+            None
+        );
+        task.constraints.push("See `src/other.rs`.".into());
+        assert!(unmodified_named_path(&task, status).is_none());
+    }
 
     #[test]
     fn self_negating_assertion_requires_identical_operands_and_a_complete_line() {
@@ -555,6 +666,7 @@ mod tests {
             diff: "旧\n+ 変更\n+ later".into(),
             history_start: 0,
             changed_ranges: Vec::new(),
+            unmodified_named_path: None,
             verified_review_delta: None,
         };
         assert_eq!(review.diff_preview(2), ("", true));
@@ -573,6 +685,7 @@ mod tests {
             diff: diff.into(),
             history_start: 0,
             changed_ranges: Vec::new(),
+            unmodified_named_path: None,
             verified_review_delta: None,
         };
         let seen = diff.find("+assert!").unwrap();

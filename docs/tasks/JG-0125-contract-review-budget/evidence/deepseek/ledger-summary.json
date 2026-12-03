@@ -1,0 +1,101 @@
+{
+  "requests": [
+    {
+      "seq": 78,
+      "attempt": 1,
+      "input_bytes": 12371,
+      "token_reservation": {
+        "input": {
+          "tokens": 6314,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 3419,
+        "output_tokens": 1815
+      },
+      "error": null
+    },
+    {
+      "seq": 95,
+      "attempt": 2,
+      "input_bytes": 13753,
+      "token_reservation": {
+        "input": {
+          "tokens": 6677,
+          "method": "receipt_calibrated"
+        },
+        "output_tokens": 3089
+      },
+      "usage": {
+        "input_tokens": 3566,
+        "output_tokens": 112
+      },
+      "error": {
+        "kind": "invalid_output",
+        "message": "Copy each old fragment exactly from one observed source range, without line labels or range separators.",
+        "usage": {
+          "input_tokens": 3566,
+          "output_tokens": 112
+        }
+      }
+    }
+  ],
+  "checks": [
+    {
+      "criterion": "regression",
+      "exit_code": 101,
+      "status": "error",
+      "summary": [
+        "running 2 tests",
+        "test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s"
+      ]
+    },
+    {
+      "criterion": "quality",
+      "exit_code": 101,
+      "status": "error",
+      "summary": [
+        "running 2 tests",
+        "test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s"
+      ]
+    }
+  ],
+  "tool_calls": [
+    {
+      "tool": "list_files",
+      "path": "crates/jiguang-cli/tests"
+    },
+    {
+      "tool": "read_file",
+      "path": "crates/jiguang-cli/tests/completion_contract.rs",
+      "start_line": 1,
+      "end_line": 120
+    },
+    {
+      "tool": "edit_file",
+      "path": "crates/jiguang-cli/tests/search_preview.rs"
+    },
+    {
+      "tool": "verify",
+      "criterion_id": "regression"
+    },
+    {
+      "tool": "verify",
+      "criterion_id": "quality"
+    },
+    {
+      "tool": "read_file",
+      "path": "crates/jiguang-cli/tests/search_preview.rs",
+      "start_line": 1,
+      "end_line": 96
+    },
+    {
+      "tool": "read_file",
+      "path": "crates/jiguang-cli/tests/completion_contract.rs",
+      "start_line": 1,
+      "end_line": 125
+    }
+  ]
+}
