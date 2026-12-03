@@ -21,6 +21,8 @@ pub(super) struct Limits {
     prioritize_short_source: bool,
     prioritize_latest_read: bool,
     preserve_prepared_source: bool,
+    show_digest: bool,
+    named_files_only: bool,
 }
 
 impl Limits {
@@ -42,6 +44,8 @@ impl Limits {
             ),
             prioritize_latest_read: false,
             preserve_prepared_source: false,
+            show_digest: false,
+            named_files_only: false,
         }
     }
 
@@ -96,12 +100,24 @@ impl Limits {
             prioritize_short_source: false,
             prioritize_latest_read: false,
             preserve_prepared_source: false,
+            show_digest: false,
+            named_files_only: false,
         }
     }
 
     pub(super) fn with_targeted_read(mut self) -> Self {
         self.prioritize_latest_read = true;
         self
+    }
+
+    pub(super) fn verification(profile: ProfileId) -> Self {
+        Self {
+            file_bytes: 2 * 1024,
+            total_bytes: 3 * 1024,
+            show_digest: !profile.uses_version_id(),
+            named_files_only: true,
+            ..Self::focused(profile, true).with_targeted_read()
+        }
     }
 
     pub(super) fn with_expanded_file_budget(mut self) -> Self {
@@ -125,6 +141,8 @@ pub struct SourceView<'a> {
 struct ObservedSource<'a> {
     path: &'a str,
     version_id: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    expected_sha256: Option<&'a str>,
     source: String,
 }
 
@@ -281,10 +299,17 @@ impl<'a> SourceView<'a> {
             });
         }
         let mut remaining = limits.total_bytes;
+        let named_only = prioritized_task.filter(|task| {
+            limits.named_files_only
+                && files
+                    .iter()
+                    .any(|file| task.names_path(Path::new(file.path)))
+        });
         let source_view: Vec<_> = files
             .into_iter()
+            .filter(|file| named_only.is_none_or(|task| task.names_path(Path::new(file.path))))
             .filter_map(|file| {
-                let (_, version_id) = file.version?;
+                let (digest, version_id) = file.version?;
                 let mut source = String::new();
                 for line in file.lines.into_values() {
                     let size = line.len();
@@ -297,6 +322,7 @@ impl<'a> SourceView<'a> {
                 Some(ObservedSource {
                     path: file.path,
                     version_id,
+                    expected_sha256: limits.show_digest.then_some(digest),
                     source,
                 })
             })
@@ -652,6 +678,8 @@ mod tests {
                 prioritize_short_source: false,
                 prioritize_latest_read: false,
                 preserve_prepared_source: false,
+                show_digest: false,
+                named_files_only: false,
             },
             Some(&task),
         )

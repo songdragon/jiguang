@@ -508,6 +508,11 @@ fn registered_format_closeout_rechecks_everything_without_another_model_turn() {
 }
 
 #[test]
+fn resumed_format_closeout_uses_the_granted_formatter_without_a_model_turn() {
+    assert_compact_delivery(FormatCloseout::AuthorizedOnResume);
+}
+
+#[test]
 fn passing_focused_edit_needs_neither_formatting_nor_another_model_turn() {
     assert_compact_delivery(FormatCloseout::AlreadyFormatted);
 }
@@ -527,6 +532,7 @@ fn registered_format_closeout_requires_scope_passing_behavior_and_tool_slots() {
 enum FormatCloseout {
     Unconfigured,
     Authorized,
+    AuthorizedOnResume,
     AlreadyFormatted,
     WrongFile,
     OtherFailure,
@@ -635,7 +641,10 @@ fn assert_compact_delivery(format: FormatCloseout) {
         "--request-timeout",
         "3",
     ]);
-    if format != FormatCloseout::Unconfigured {
+    if !matches!(
+        format,
+        FormatCloseout::Unconfigured | FormatCloseout::AuthorizedOnResume
+    ) {
         let target = if format == FormatCloseout::WrongFile {
             "tests/other.rs"
         } else {
@@ -708,6 +717,49 @@ fn assert_compact_delivery(format: FormatCloseout) {
         fs::read_to_string(root.join("tests/regression.rs")).unwrap(),
         if completed { FORMATTED } else { SOURCE }
     );
+    if format == FormatCloseout::AuthorizedOnResume {
+        let rustfmt = json!([
+            "rustfmt",
+            "--edition",
+            "2024",
+            "--config",
+            "skip_children=true",
+            "tests/regression.rs"
+        ]);
+        let output = cli()
+            .args([
+                "resume",
+                "--max-tokens",
+                "100",
+                "--format-on-closeout",
+                "format",
+                "--allow-command",
+                &rustfmt.to_string(),
+            ])
+            .env("JIGUANG_TEST_COMPACT_KEY", "test-only-token")
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let status = cli().args(["status", "--json"]).output().unwrap();
+        let status: Value = serde_json::from_slice(&status.stdout).unwrap();
+        assert_eq!(status["report"]["known_tokens"], 0);
+        assert_eq!(
+            status["report"]["verified_checks"]
+                .as_array()
+                .unwrap()
+                .len(),
+            3
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("tests/regression.rs")).unwrap(),
+            FORMATTED
+        );
+    }
 }
 
 #[test]

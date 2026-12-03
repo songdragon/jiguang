@@ -4,7 +4,6 @@ use serde::Deserialize;
 
 use crate::{
     context::{Context, ModelRequest, PromptItem},
-    event::Ledger,
     ports::{Effect, ToolCall, ToolExchange, ToolStatus},
     profile::ProfileId,
 };
@@ -390,27 +389,6 @@ pub(super) fn contains_edit_source(source: &str, old: &str) -> bool {
     text.contains(old)
 }
 
-pub(in crate::run) fn checks_after_edit(ledger: &Ledger) -> Vec<ToolCall> {
-    let Some(change) = ledger
-        .history
-        .last()
-        .and_then(ToolExchange::confirmed_single_file_edit)
-    else {
-        return Vec::new();
-    };
-    if change.before.as_deref() == Some(change.after.as_str()) {
-        return Vec::new();
-    }
-    ledger
-        .task
-        .acceptance_criteria
-        .iter()
-        .map(|criterion| ToolCall::Verify {
-            criterion_id: criterion.id.clone(),
-        })
-        .collect()
-}
-
 pub(super) fn edit_request<'a>(
     context: &Context<'_>,
     view: &'a RepairView<'_>,
@@ -446,6 +424,7 @@ pub(super) fn edit_request<'a>(
         return fixture_edit_request(context, view, edit.source(), max_output_tokens);
     }
     let caller_source = view.caller_source;
+    let optional_run_id = focus.observes_optional_run_id(context, source);
     let narrow = compact && compact_flash_evidence(context.profile, focus, source, caller_source);
     let sibling_context = matches!(
         context.profile,
@@ -454,20 +433,22 @@ pub(super) fn edit_request<'a>(
             | ProfileId::OpenAiResponsesV8
             | ProfileId::OpenAiResponsesV9
             | ProfileId::DeepSeekFlashMessagesV19
-    ) && focus.registered_assertion_scope();
+    ) && focus.registered_assertion_scope()
+        && !optional_run_id;
     let full_sibling_example = matches!(
         context.profile,
         ProfileId::OpenAiResponsesV8
             | ProfileId::OpenAiResponsesV9
             | ProfileId::DeepSeekFlashMessagesV19
-    ) && focus.registered_assertion_scope();
+    ) && focus.registered_assertion_scope()
+        && !optional_run_id;
     let retain_invocation = matches!(
         context.profile,
         ProfileId::OpenAiResponsesV9 | ProfileId::DeepSeekFlashMessagesV19
     ) && focus.registered_assertion_scope();
     let mut evidence = assertion_task(
         context,
-        narrow || (sibling_context && compact) || full_sibling_example,
+        optional_run_id || narrow || (sibling_context && compact) || full_sibling_example,
     );
     let passing: Vec<_> = context
         .task
@@ -490,6 +471,9 @@ pub(super) fn edit_request<'a>(
     } = focus;
     let rejected = focus.rejected_cli_subcommand();
     let missing_model = focus.missing_fixture_model();
+    if optional_run_id {
+        evidence.push_str("Event envelope contract: run_id is optional. Task creation and revision events have null run_id, and unfiltered status --events includes them. Obtain a non-null run ID from the run's events, keep the unfiltered task stream for task-only assertions, and derive the run-specific expected pages from events matching that ID. Check that the requested run exists in the fixture. Preserve the cross-task and cursor assertions.\n");
+    }
     let mut use_lifecycle = view.fixture_source.is_some()
         || (missing_model && context.profile == ProfileId::DeepSeekFlashMessagesV19);
     if focus.registered_assertion_scope()

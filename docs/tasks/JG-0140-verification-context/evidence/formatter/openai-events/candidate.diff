@@ -1,0 +1,289 @@
+diff --git a/crates/jiguang-cli/src/commands.rs b/crates/jiguang-cli/src/commands.rs
+index a506d27..8c0f15e 100644
+--- a/crates/jiguang-cli/src/commands.rs
++++ b/crates/jiguang-cli/src/commands.rs
+@@ -201,10 +201,13 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
+             task,
+             events,
+             after,
++            run_id,
++            limit,
+             json,
+         } => {
+             let id = task_id(&store, task)?;
+-            inspection::status(&store, &workspace, id, events, after, json, work).await?;
++            let event_page = events.then_some((after, run_id.as_deref(), limit));
++            inspection::status(&store, &workspace, id, event_page, json, work).await?;
+             Ok(None)
+         }
+         Action::Tasks { limit, json, query } => {
+diff --git a/crates/jiguang-cli/src/inspection.rs b/crates/jiguang-cli/src/inspection.rs
+index e7bd37b..df0d6df 100644
+--- a/crates/jiguang-cli/src/inspection.rs
++++ b/crates/jiguang-cli/src/inspection.rs
+@@ -11,13 +11,12 @@ pub(crate) async fn status(
+     store: &SqliteStore,
+     workspace: &Workspace,
+     id: String,
+-    events: bool,
+-    after: u64,
++    event_page: Option<(u64, Option<&str>, Option<u32>)>,
+     json: bool,
+     work: &WorkControl,
+ ) -> Result<(), String> {
+-    if events {
+-        for event in store.read(&id, after)? {
++    if let Some((after, run_id, limit)) = event_page {
++        for event in store.read_page(&id, after, run_id, limit)? {
+             println!(
+                 "{}",
+                 serde_json::to_string(&event).map_err(|error| error.to_string())?
+diff --git a/crates/jiguang-cli/src/main.rs b/crates/jiguang-cli/src/main.rs
+index 5af67dc..eeb4f03 100644
+--- a/crates/jiguang-cli/src/main.rs
++++ b/crates/jiguang-cli/src/main.rs
+@@ -70,6 +70,12 @@ enum Action {
+         /// Return events following this sequence number.
+         #[arg(long, requires = "events", default_value_t = 0)]
+         after: u64,
++        /// Filter events by exact run ID.
++        #[arg(long, requires = "events", value_name = "RUN")]
++        run_id: Option<String>,
++        /// Return at most this many eligible events.
++        #[arg(long, requires = "events", value_name = "N", value_parser = clap::value_parser!(u32).range(1..=500))]
++        limit: Option<u32>,
+         #[arg(long, conflicts_with = "events")]
+         json: bool,
+     },
+diff --git a/crates/jiguang-platform/src/storage/sqlite.rs b/crates/jiguang-platform/src/storage/sqlite.rs
+index 77d6d8c..c5d6a8b 100644
+--- a/crates/jiguang-platform/src/storage/sqlite.rs
++++ b/crates/jiguang-platform/src/storage/sqlite.rs
+@@ -134,12 +134,34 @@ impl EventStore for SqliteStore {
+     }
+ 
+     fn read(&self, task_id: &str, after: u64) -> Result<Vec<Envelope>, String> {
++        self.read_page(task_id, after, None, None)
++    }
++}
++
++impl SqliteStore {
++    pub fn read_page(
++        &self,
++        task_id: &str,
++        after: u64,
++        run_id: Option<&str>,
++        limit: Option<u32>,
++    ) -> Result<Vec<Envelope>, String> {
++        let Ok(after) = i64::try_from(after) else {
++            return Ok(Vec::new());
++        };
+         let mut query = self
+             .0
+-            .prepare("SELECT envelope FROM events WHERE task_id = ?1 AND seq > ?2 ORDER BY seq")
++            .prepare(
++                "SELECT envelope FROM events WHERE task_id = ?1 AND seq > ?2
++                 AND (?3 IS NULL OR json_extract(envelope, '$.run_id') = ?3)
++                 ORDER BY seq LIMIT ?4",
++            )
+             .map_err(db_error)?;
++        let limit = limit.map_or(-1, i64::from);
+         let rows = query
+-            .query_map(params![task_id, after], |row| row.get::<_, String>(0))
++            .query_map(params![task_id, after, run_id, limit], |row| {
++                row.get::<_, String>(0)
++            })
+             .map_err(db_error)?;
+         rows.map(|row| serde_json::from_str(&row.map_err(db_error)?).map_err(db_error))
+             .collect()
+diff --git a/crates/jiguang-cli/tests/event_pages.rs b/crates/jiguang-cli/tests/event_pages.rs
+new file mode 100644
+index 0000000..db5261f
+--- /dev/null
++++ b/crates/jiguang-cli/tests/event_pages.rs
+@@ -0,0 +1,185 @@
++use std::{
++    fs,
++    path::PathBuf,
++    process::{Command, Output},
++};
++
++use serde_json::{Value, json};
++
++struct Fixture {
++    directory: tempfile::TempDir,
++    workspace: PathBuf,
++}
++
++impl Fixture {
++    fn new() -> Self {
++        let directory = tempfile::tempdir().unwrap();
++        let workspace = directory.path().join("repo");
++        fs::create_dir(&workspace).unwrap();
++        assert!(
++            Command::new("git")
++                .args(["init", "-q"])
++                .current_dir(&workspace)
++                .status()
++                .unwrap()
++                .success()
++        );
++        Self {
++            directory,
++            workspace,
++        }
++    }
++
++    fn cli(&self) -> Command {
++        let mut cli = Command::new(env!("CARGO_BIN_EXE_jiguang"));
++        cli.arg("--workspace")
++            .arg(&self.workspace)
++            .arg("--data-dir")
++            .arg(self.directory.path().join("state"));
++        cli
++    }
++
++    fn run(&self, initial: &str, expected: &str, task: &str) {
++        fs::write(self.workspace.join("app.py"), initial).unwrap();
++        let target = self.directory.path().join("expected");
++        fs::write(&target, expected).unwrap();
++        let acceptance = json!({
++            "id": "behavior",
++            "requirement": "The fixture has the requested behavior",
++            "argv": ["cmp", "app.py", target],
++        });
++        let verify = json!({"action":"tool","call":{"tool":"verify","criterion_id":"behavior"}});
++        let mut turns = vec![
++            verify.clone(),
++            json!({"action":"tool","call":{
++                "tool":"write_file","path":"app.py","contents":expected,
++                "expected_sha256":jiguang_platform::storage::artifacts::sha256(initial.as_bytes())
++            }}),
++            verify,
++        ];
++        turns.extend((0..3).map(|_| json!({"action":"finish","message":"The task is done."})));
++        let script = self.directory.path().join("fake.json");
++        fs::write(&script, serde_json::to_vec(&turns).unwrap()).unwrap();
++        let output = self
++            .cli()
++            .args(["run", task, "--accept", &acceptance.to_string()])
++            .arg("--fake-script")
++            .arg(script)
++            .output()
++            .unwrap();
++        assert_success(&output);
++    }
++
++    fn events(&self, args: &[&str]) -> Vec<Value> {
++        let output = self
++            .cli()
++            .args(["status", "--events"])
++            .args(args)
++            .output()
++            .unwrap();
++        assert_success(&output);
++        String::from_utf8(output.stdout)
++            .unwrap()
++            .lines()
++            .map(|line| serde_json::from_str(line).unwrap())
++            .collect()
++    }
++}
++
++fn assert_success(output: &Output) {
++    assert!(
++        output.status.success(),
++        "{}\n{}",
++        String::from_utf8_lossy(&output.stdout),
++        String::from_utf8_lossy(&output.stderr)
++    );
++}
++
++fn seq(event: &Value) -> u64 {
++    event["seq"].as_u64().unwrap()
++}
++
++#[test]
++fn event_pages_use_an_exclusive_cursor_and_stay_within_the_selected_task() {
++    let fixture = Fixture::new();
++    fixture.run("boundary = 19\n", "boundary = 18\n", "Accept age 18");
++    let all = fixture.events(&[]);
++    assert!(all.len() > 2);
++    assert!(all.windows(2).all(|pair| seq(&pair[0]) < seq(&pair[1])));
++    let task = all[0]["task_id"].as_str().unwrap();
++    assert!(all.iter().all(|event| event["task_id"] == task));
++    let run = all
++        .iter()
++        .find_map(|event| event["run_id"].as_str())
++        .expect("fixture should emit run events");
++    let run_events: Vec<_> = all
++        .iter()
++        .filter(|event| event["run_id"].as_str() == Some(run))
++        .cloned()
++        .collect();
++
++    assert_eq!(fixture.events(&["--limit", "1"]), all[..1]);
++    assert_eq!(fixture.events(&["--limit", "500"]), all);
++    assert_eq!(fixture.events(&["--run-id", run]), run_events);
++    assert_eq!(
++        fixture.events(&["--after", &seq(&all[0]).to_string()]),
++        all[1..]
++    );
++
++    let mut cursor = String::from("0");
++    let mut paged = Vec::new();
++    for expected in run_events.chunks(2) {
++        let page = fixture.events(&["--run-id", run, "--after", &cursor, "--limit", "2"]);
++        assert_eq!(page, expected);
++        cursor = seq(page.last().unwrap()).to_string();
++        paged.extend(page);
++    }
++    assert_eq!(paged, run_events);
++    assert!(
++        fixture
++            .events(&["--run-id", run, "--after", &cursor, "--limit", "2"])
++            .is_empty()
++    );
++    let task_end = seq(all.last().unwrap()).to_string();
++    assert!(fixture.events(&["--after", &task_end]).is_empty());
++    for after in [(i64::MAX as u64 + 1).to_string(), u64::MAX.to_string()] {
++        assert!(
++            fixture
++                .events(&["--run-id", run, "--after", &after, "--limit", "2"])
++                .is_empty()
++        );
++        assert!(fixture.events(&["--after", &after]).is_empty());
++    }
++
++    fixture.run("boundary = 18\n", "boundary = 17\n", "Accept age 17");
++    let latest = fixture.events(&[]);
++    let other_run = latest
++        .iter()
++        .find_map(|event| event["run_id"].as_str())
++        .expect("second task should emit run events");
++    assert_ne!(latest[0]["task_id"], task);
++    assert_ne!(other_run, run);
++    assert_eq!(fixture.events(&[task]), all);
++    assert!(fixture.events(&[task, "--run-id", other_run]).is_empty());
++    assert!(fixture.events(&["--run-id", run]).is_empty());
++}
++
++#[test]
++fn event_page_options_require_events_and_validate_the_limit() {
++    let fixture = Fixture::new();
++    for args in [
++        &["status", "--run-id", "unused"][..],
++        &["status", "--limit", "1"],
++        &["status", "--events", "--limit", "0"],
++        &["status", "--events", "--limit", "501"],
++        &["status", "--events", "--limit", "nope"],
++    ] {
++        let output = fixture.cli().args(args).output().unwrap();
++        assert_eq!(
++            output.status.code(),
++            Some(2),
++            "expected a CLI argument error for {args:?}: {}",
++            String::from_utf8_lossy(&output.stderr)
++        );
++    }
++}

@@ -1,0 +1,54 @@
+{
+  "followup": {
+    "run_id": "5afa3547-4f31-4377-956b-643bdbb3a317",
+    "resumed_from": "bd98a869-d7a1-445c-93a0-95978fb6db2d",
+    "requests": [],
+    "known_tokens": 0,
+    "estimated_unmeasured_tokens": 0,
+    "unmeasured_requests": 0,
+    "outcome": "budget_exhausted",
+    "message": "Token budget has 5400 remaining. Required context is estimated at 9085 input tokens and needs 16 output tokens."
+  },
+  "closeout": {
+    "run_id": "91d80ab7-4b0b-4dc2-a372-aeec0a5d5aa9",
+    "resumed_from": "bd98a869-d7a1-445c-93a0-95978fb6db2d",
+    "requests": [
+      {
+        "input_bytes": 4410,
+        "reservation": {
+          "input": {
+            "tokens": 4538,
+            "method": "encoded_bytes"
+          },
+          "output_tokens": 1300
+        }
+      }
+    ],
+    "known_tokens": 0,
+    "estimated_unmeasured_tokens": 5838,
+    "unmeasured_requests": 1,
+    "outcome": "failed",
+    "message": "Responses stream failed (unknown)."
+  },
+  "retry": {
+    "run_id": "ee5c854f-cd81-4c49-8f1b-8090645a1e16",
+    "resumed_from": "bd98a869-d7a1-445c-93a0-95978fb6db2d",
+    "requests": [
+      {
+        "input_bytes": 4410,
+        "reservation": {
+          "input": {
+            "tokens": 4538,
+            "method": "encoded_bytes"
+          },
+          "output_tokens": 1250
+        }
+      }
+    ],
+    "known_tokens": 0,
+    "estimated_unmeasured_tokens": 5788,
+    "unmeasured_requests": 1,
+    "outcome": "failed",
+    "message": "Responses stream failed (unknown)."
+  }
+}

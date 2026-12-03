@@ -18,10 +18,15 @@ pub(super) async fn verify_edit(
     work: &WorkControl,
     progress: &mut ToolProgress,
 ) -> Result<Option<(RunOutcome, String)>, String> {
-    let mut checks = diagnostic_repair::assertion::checks_after_edit(ledger);
-    if checks.is_empty() {
+    if ledger
+        .history
+        .last()
+        .and_then(ToolExchange::confirmed_single_file_edit)
+        .is_none()
+    {
         return Ok(None);
     }
+    let mut checks = registered_checks(ledger);
     let regression_gate = prioritize_regression(ledger, run, &mut checks);
     let command = authorized_formatter(ledger, run);
     let mut formatted = false;
@@ -123,12 +128,89 @@ fn only_format_failed(ledger: &Ledger, run: &Run, snapshot: &Snapshot, criterion
             > ledger.task.acceptance_criteria.len() as u64
 }
 
+fn registered_checks(ledger: &Ledger) -> Vec<ToolCall> {
+    ledger
+        .task
+        .acceptance_criteria
+        .iter()
+        .map(|criterion| ToolCall::Verify {
+            criterion_id: criterion.id.clone(),
+        })
+        .collect()
+}
+
+pub(super) async fn resume(
+    ledger: &mut Ledger,
+    store: &mut impl EventStore,
+    tools: &mut impl ToolExecutor,
+    run: &Run,
+    control: &mut RunControl<'_, impl FnMut(&Envelope), impl FnMut(&str)>,
+    work: &WorkControl,
+    progress: &mut ToolProgress,
+) -> Result<Option<(RunOutcome, String)>, String> {
+    let snapshot = match tools.snapshot(work).await {
+        Ok(snapshot) => snapshot,
+        Err(error) => return Ok(Some((RunOutcome::Blocked, error))),
+    };
+    let Some(command) = resumed_formatter(ledger, run, &snapshot) else {
+        return Ok(None);
+    };
+    for action in std::iter::once(command).chain(registered_checks(ledger)) {
+        let formatting = matches!(action, ToolCall::RunCommand { .. });
+        queue_runtime_tool(ledger, store, action, &mut control.on_event)?;
+        if let Some(outcome) =
+            execute_batch(ledger, store, tools, run, control, work, progress).await?
+        {
+            return Ok(Some(outcome));
+        }
+        if formatting
+            && !ledger
+                .history
+                .last()
+                .is_some_and(|entry| entry.result.status == ToolStatus::Ok)
+        {
+            return Ok(None);
+        }
+    }
+    if run.review_before_completion {
+        return Ok(None);
+    }
+    match tools.snapshot(work).await {
+        Ok(snapshot) => verified_closeout(ledger, store, &snapshot, true, &mut control.on_event),
+        Err(error) => Ok(Some((RunOutcome::Blocked, error))),
+    }
+}
+
+fn resumed_formatter(ledger: &Ledger, run: &Run, snapshot: &Snapshot) -> Option<ToolCall> {
+    if run.resumed_from.is_none()
+        || ledger.recovery_start.is_some()
+        || ledger.pending_batch.is_some()
+    {
+        return None;
+    }
+    let (criterion, formatter) = authorized_formatter(ledger, run)?;
+    if !only_format_failed(ledger, run, snapshot, &criterion) {
+        return None;
+    }
+    let (index, failure) = diagnostic_repair::current_failure(ledger, run, snapshot, &criterion)?;
+    let argv = &failure.result.verification_evidence.as_ref()?.argv;
+    let direct_check = matches!(argv.as_slice(), [program, check, args @ ..]
+        if program == "rustfmt" && check == "--check" && args == &formatter[1..]);
+    let diagnostic_matches = || {
+        diagnostic_repair::formatter_hunk(&failure.result.output, &ledger.history[..index])
+            .is_some_and(|(path, _, _)| is_single_file_rustfmt(&formatter, &path))
+    };
+    (direct_check || diagnostic_matches()).then_some(ToolCall::RunCommand { argv: formatter })
+}
+
 fn authorized_formatter(ledger: &Ledger, run: &Run) -> Option<(String, Vec<String>)> {
     let criterion = run.format_on_closeout.as_ref()?;
     let edit = ledger
         .history
-        .last()
-        .and_then(ToolExchange::confirmed_single_file_edit)?;
+        .iter()
+        .rev()
+        .find(|exchange| exchange.may_change_workspace())?
+        .confirmed_single_file_edit()?;
     let argv = run
         .granted_commands
         .iter()

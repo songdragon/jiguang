@@ -319,6 +319,7 @@ async fn drive(
     let mut first_edit_reads = 0_u8;
     let mut restored_source = SourceCoverage::default();
     let mut input_bytes = run.budget.input_bytes;
+    let mut try_resumed_closeout = run.format_on_closeout.is_some();
     let scope = ReplayScope {
         binding: &run.model,
         version: model.replay_version(),
@@ -356,6 +357,13 @@ async fn drive(
                 return Ok(outcome);
             }
             continue;
+        }
+        if std::mem::take(&mut try_resumed_closeout)
+            && let Some(outcome) =
+                closeout_format::resume(ledger, store, tools, run, control, work, &mut progress)
+                    .await?
+        {
+            return Ok(outcome);
         }
         let workspace = match tools.snapshot(work).await {
             Ok(snapshot) => snapshot,

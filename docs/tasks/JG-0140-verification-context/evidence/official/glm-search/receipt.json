@@ -1,0 +1,149 @@
+{
+  "binary_sha256": "523bd87a5f9fed41a34e5e78c8052faf7248bce30c512a850a930c7cdc039c07",
+  "model": {
+    "provider": "messages",
+    "vendor": "anthropic",
+    "model": "glm-5.4",
+    "endpoint": "https://open.bigmodel.cn/api/anthropic/v1/messages",
+    "api_key_env": "GLM_API_KEY"
+  },
+  "profile": "baseline-v1",
+  "run_id": "36b507f4-4a7f-48c5-b9fe-bcb7af436bd9",
+  "resumed_from": "a82fa0e2-1ea8-4645-b707-52bf51642672",
+  "budget": {
+    "steps": 6,
+    "tools": 30,
+    "tokens": 7300,
+    "seconds": 150,
+    "request_seconds": 55,
+    "input_bytes": 32000,
+    "output_tokens": 3550
+  },
+  "requests": [
+    {
+      "seq": 146,
+      "attempt": 1,
+      "input_bytes": 12632,
+      "token_reservation": {
+        "input": {
+          "tokens": 5998,
+          "method": "receipt_calibrated"
+        },
+        "output_tokens": 1302
+      },
+      "usage": {
+        "input_tokens": 3354,
+        "output_tokens": 92
+      },
+      "error": null,
+      "input_sample": null
+    },
+    {
+      "seq": 153,
+      "attempt": 2,
+      "input_bytes": 10434,
+      "token_reservation": {
+        "input": {
+          "tokens": 3517,
+          "method": "receipt_calibrated"
+        },
+        "output_tokens": 337
+      },
+      "usage": {
+        "input_tokens": 2612,
+        "output_tokens": 35
+      },
+      "error": null,
+      "input_sample": {
+        "bytes": 10434,
+        "non_ascii_bytes": 1794,
+        "scoped_edit": false
+      }
+    }
+  ],
+  "tools": [
+    {
+      "seq": 149,
+      "call": {
+        "tool": "read_file",
+        "path": "crates/jiguang-platform/src/tools.rs",
+        "start_line": 433,
+        "end_line": null
+      },
+      "status": "ok",
+      "result_seq": 150
+    },
+    {
+      "seq": 151,
+      "call": {
+        "tool": "search",
+        "query": "literal",
+        "path": "crates/jiguang-core/src/tool_specs.rs"
+      },
+      "status": "ok",
+      "result_seq": 152
+    },
+    {
+      "seq": 156,
+      "call": {
+        "tool": "read_file",
+        "path": "crates/jiguang-platform/src/tools.rs",
+        "start_line": 1,
+        "end_line": 9999
+      },
+      "status": "error",
+      "result_seq": 157
+    }
+  ],
+  "checks": [],
+  "report": {
+    "outcome": "budget_exhausted",
+    "steps": 2,
+    "tools": 3,
+    "known_tokens": 6093,
+    "estimated_tokens": 0,
+    "unmeasured_requests": 0,
+    "token_budget_overrun": 0,
+    "workspace_diff": {
+      "id": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "bytes": 1,
+      "truncated": false
+    },
+    "workspace_snapshot": {
+      "fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48",
+      "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+    },
+    "verified_checks": [],
+    "missing_criteria": [
+      "behavior",
+      "compile",
+      "format",
+      "quality",
+      "regression"
+    ],
+    "missing_checks": [
+      {
+        "criterion_id": "behavior",
+        "reason": "failed"
+      },
+      {
+        "criterion_id": "compile",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "format",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "regression",
+        "reason": "not_run"
+      }
+    ],
+    "message": "Token budget has 1207 remaining. Required context is estimated at 3517 input tokens and needs 16 output tokens."
+  },
+  "candidate_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+}

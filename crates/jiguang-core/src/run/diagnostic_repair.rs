@@ -195,7 +195,15 @@ impl DiagnosticRepair {
                 return None;
             }
         }
-        let directory = self.inspection_directory(context, stage, history);
+        let source = match stage {
+            Stage::Edit => self.recent_source(history),
+            _ => None,
+        };
+        let directory = self
+            .inspection_directory(context, stage, history)
+            .filter(|_| {
+                !source.is_some_and(|(_, source)| self.observes_optional_run_id(context, source))
+            });
         let mut tools: Vec<_> = context
             .tools
             .iter()
@@ -224,10 +232,6 @@ impl DiagnosticRepair {
         {
             edit.parameters["properties"]["path"]["enum"] = json!([self.path]);
         }
-        let source = match stage {
-            Stage::Edit => self.recent_source(history),
-            _ => None,
-        };
         let paired_source = match &self.cause {
             Cause::SignatureLint(caller) if matches!(stage, Stage::Edit) => {
                 let source = self.paired_source(history, caller)?;
@@ -512,6 +516,16 @@ impl DiagnosticRepair {
 
     fn fixture_setup_failed(&self) -> bool {
         self.missing_fixture_model() || self.fixture_script_exhausted()
+    }
+
+    fn observes_optional_run_id(&self, context: &Context<'_>, source: &str) -> bool {
+        self.registered_assertion_scope()
+            && context.task.goal.contains("--events")
+            && self
+                .diagnostic
+                .contains("`Option::unwrap()` on a `None` value")
+            && assertion::numbered_window(source, self.hunk_line..=self.hunk_line)
+                .contains("[\"run_id\"].as_str().unwrap()")
     }
 
     fn read_diagnostic_source(&self) -> ToolCall {
@@ -920,7 +934,10 @@ fn confirmed_path<'a>(path: &Path, history: &'a [ToolExchange]) -> Option<&'a st
     matches.all(|other| other == relative).then_some(relative)
 }
 
-fn formatter_hunk(output: &str, history: &[ToolExchange]) -> Option<(String, usize, String)> {
+pub(super) fn formatter_hunk(
+    output: &str,
+    history: &[ToolExchange],
+) -> Option<(String, usize, String)> {
     let mut headers = output.match_indices("\nDiff in ");
     let (index, _) = headers.next()?;
     if headers.next().is_some() {

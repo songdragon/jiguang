@@ -254,6 +254,7 @@ enum RequestMode<'a, 'r> {
         example_limit: Option<usize>,
     },
     CliContract(&'a serde_json::Value),
+    VerificationRepair(&'a [serde_json::Value]),
     Repair(&'a RepairView<'r>),
     CompactRepair(&'a RepairView<'r>),
     Completion,
@@ -279,7 +280,10 @@ impl RequestMode<'_, '_> {
         if self.is_scoped_edit(context) {
             return InputProjection::ScopedEdit;
         }
-        if self.is_scoped_recheck() || self.is_responses_delivery(context) {
+        if self.is_scoped_recheck()
+            || self.is_responses_delivery(context)
+            || matches!(self, Self::VerificationRepair(_))
+        {
             return InputProjection::ScopedRequest;
         }
         match context.profile {
@@ -328,6 +332,7 @@ impl RequestMode<'_, '_> {
                 1024
             }
             Self::CliContract(_) => 1536,
+            Self::VerificationRepair(_) => 768,
             Self::ContractReview { .. }
             | Self::CompactNamedReview(_)
             | Self::ReviewAssertion(_) => 1024,
@@ -509,7 +514,7 @@ impl RequestMode<'_, '_> {
         if self.is_scoped_edit(context) {
             return calibration.measure_scoped_edit(bytes);
         }
-        if matches!(self, Self::Full { .. })
+        if matches!(self, Self::Full { .. } | Self::VerificationRepair(_))
             || self.is_scoped_recheck()
             || self.is_responses_delivery(context)
         {
@@ -665,6 +670,14 @@ pub(super) fn prepare_request(
     let cli_edit_ready = cli_contract
         .as_ref()
         .is_some_and(|facts| facts["ready_to_edit"] == true);
+    let current_failures = if !preserves_request_prefix && context.recovery_start.is_none() {
+        context.current_failures()
+    } else {
+        Vec::new()
+    };
+    let mut verification_repair = (!current_failures.is_empty())
+        .then_some(RequestMode::VerificationRepair(&current_failures));
+    let mut full_after_verification = None;
     let review_near_limit = remaining_tokens < output_budget.saturating_mul(2);
     let mut mode = match (review, repair) {
         (Some(_), _) if let Some(finding) = &review_assertion => {
@@ -691,9 +704,22 @@ pub(super) fn prepare_request(
                 example_limit: None,
             }
         }
-        _ => RequestMode::Full {
-            tighten_source_view: first_edit && !expand_first_edit,
-        },
+        _ => {
+            let full = RequestMode::Full {
+                tighten_source_view: first_edit && !expand_first_edit,
+            };
+            let checks_need_repair = !context.changed_paths.is_empty()
+                && current_failures.len() == context.missing_criteria.len()
+                && current_failures.len() < context.task.acceptance_criteria.len();
+            if (checks_need_repair || (review_near_limit && !first_edit))
+                && let Some(projected) = verification_repair.take()
+            {
+                full_after_verification = Some(full);
+                projected
+            } else {
+                full
+            }
+        }
     };
     let mut output_tokens = preferred_output;
     let review_has_edit_source =
@@ -790,6 +816,13 @@ pub(super) fn prepare_request(
         .delivery
         .and_then(|plan| plan.compact_tools(context.tools))
         .unwrap_or_default();
+    let verification_tools: Vec<_> = context
+        .tools
+        .iter()
+        .filter(|tool| tool.name != "list_files")
+        .filter(|tool| tool.name != "run_command" || !context.granted_commands.is_empty())
+        .cloned()
+        .collect();
     loop {
         let input = match mode {
             RequestMode::Full {
@@ -807,6 +840,9 @@ pub(super) fn prepare_request(
             }
             RequestMode::CliContract(facts) => {
                 context.cli_contract_request(facts, &cli_tools, output_tokens)
+            }
+            RequestMode::VerificationRepair(failures) => {
+                context.verification_request(failures, output_tokens, &verification_tools)
             }
             RequestMode::Repair(repair) => repair.request(context, output_tokens, false),
             RequestMode::CompactRepair(repair) => repair.request(context, output_tokens, true),
@@ -999,6 +1035,13 @@ pub(super) fn prepare_request(
         mode = mode
             .tighten_source_view(context, preserves_request_prefix)
             .or_else(|| mode.compact_delivery(context, preserves_request_prefix))
+            .or_else(|| {
+                if matches!(mode, RequestMode::Full { .. }) {
+                    verification_repair.take()
+                } else {
+                    full_after_verification.take()
+                }
+            })
             .or_else(|| mode.reduce(context, preserves_prefix))
             .or(repair_fallback)
             .ok_or_else(|| limit.outcome(context, remaining_tokens))?;
@@ -1364,6 +1407,82 @@ mod tests {
             acknowledge_uncertain: false,
         };
         (ledger, run, check)
+    }
+
+    #[test]
+    fn verification_projection_retains_current_diagnostics_and_patch_precondition() {
+        let (mut ledger, run, check) = baseline_fixture();
+        ledger.task.goal = "Fix `src/lib.rs`".into();
+        let mut older = verification(&check, &run.baseline, 1);
+        older.result.output = "obsolete diagnostic".into();
+        let mut latest = verification(&check, &run.baseline, 1);
+        latest.result.output = "argv wrapper\nstdout:\ncurrent diagnostic".into();
+        let mut source = ToolResult::new(ToolStatus::Ok, "src/lib.rs sha256=abc\n14 | fix_me();\n");
+        source.file_read_sha256 = Some(Box::new(FileReadDigest("abc".into())));
+        let read = ToolExchange {
+            intent: ToolIntent {
+                execution_id: "source".into(),
+                batch_id: None,
+                call: ToolCall::ReadFile {
+                    path: "src/lib.rs".into(),
+                    start_line: Some(14),
+                    end_line: Some(14),
+                },
+                effect: Effect::ReadOnly,
+                replay: None,
+            },
+            result: source,
+        };
+        ledger.history = vec![older, latest, read];
+        let context = Context {
+            task: &ledger.task,
+            project_instructions: Some("Keep the project checks."),
+            baseline: &run.baseline,
+            workspace: &run.baseline,
+            changed_paths: &[],
+            missing_criteria: &[check.id],
+            observed_checks: &[],
+            historical_baseline_failures: &[],
+            remaining_tool_calls: 6,
+            remaining_tokens: 5000,
+            delivery: None,
+            pending_creation: None,
+            discovery_streak: 0,
+            user_input: "",
+            trailing_user_input: "Keep the scope.",
+            profile: ProfileId::BaselineV1,
+            tools: &[],
+            granted_commands: &[],
+            feedback: "",
+            last_turn_hit_output_limit: false,
+            omitted_tool_exchanges: 0,
+            history: &ledger.history,
+            assistant_replays: &ledger.assistant_replays,
+            recovery_start: None,
+        };
+        let failures = context.current_failures();
+        assert_eq!(failures.len(), 1);
+        assert_eq!(failures[0]["untrusted_diagnostic"], "current diagnostic");
+        let request = context.verification_request(&failures, 1000, &[]);
+        let body = serde_json::to_value(request).unwrap();
+        assert_eq!(
+            body["items"][3]["value"]["source_view"][0]["expected_sha256"],
+            "abc"
+        );
+        let text = body.to_string();
+        assert!(text.contains("14 | fix_me();"));
+        assert!(text.contains("Keep the project checks.") && text.contains("Keep the scope."));
+        assert!(!text.contains("obsolete diagnostic") && !text.contains("argv wrapper"));
+
+        let other = Snapshot {
+            fingerprint: "changed".into(),
+            head: None,
+        };
+        let stale = Context {
+            workspace: &other,
+            ..context
+        };
+        assert!(stale.current_failures().is_empty());
     }
 
     #[test]

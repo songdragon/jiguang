@@ -19,6 +19,7 @@ use crate::{
 };
 
 mod source_view;
+mod verification;
 pub use source_view::SourceView;
 pub(crate) const REGRESSION_EXAMPLE_BYTES: usize = 5 * 1024;
 pub(crate) const FAKE_CLI_FIXTURE: &str = r#"Write a JSON array with a tool turn ("action":"tool", "call": tool arguments) and a finish turn ("action":"finish", "message":"done"). Run the real CLI with --fake-script pointing to that JSON. Assert actual tool results using status --events."#;
