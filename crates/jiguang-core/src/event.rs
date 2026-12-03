@@ -7,7 +7,7 @@ use crate::{
     model::{ModelError, ReplayRef, TokenReservation, Usage},
     ports::{PlannedTool, Snapshot, ToolExchange, ToolIntent, ToolResult, ToolStatus},
     profile::ProfileId,
-    run::{Run, RunOutcome, RunReport, RunSettings},
+    run::{Run, RunOutcome, RunReport, RunSettings, contract_review::ReviewUsage},
     task::Task,
 };
 
@@ -32,6 +32,8 @@ pub enum Event {
         input_bytes: usize,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         completion_only: bool,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        contract_review: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         token_reservation: Option<TokenReservation>,
     },
@@ -159,6 +161,7 @@ pub struct Ledger {
     run_estimated_tokens: u64,
     run_unmeasured_requests: u64,
     pending_reservation: Option<TokenReservation>,
+    pub(crate) review_usage: ReviewUsage,
     pub run_tools: u64,
     run_history_start: usize,
     resumed_discovery_start: Option<usize>,
@@ -220,6 +223,7 @@ impl Ledger {
             run_estimated_tokens: 0,
             run_unmeasured_requests: 0,
             pending_reservation: None,
+            review_usage: ReviewUsage::default(),
             run_tools: 0,
             run_history_start: 0,
             resumed_discovery_start: None,
@@ -295,6 +299,13 @@ impl Ledger {
                 }
                 self.resumed_discovery_start = self.reusable_discovery_start(&run);
                 self.initial_baseline_open = self.run.is_none();
+                self.review_usage
+                    .begin_run(self.run.as_ref().is_some_and(|previous| {
+                        previous.task_revision == run.task_revision
+                            && previous.model == run.model
+                            && previous.profile == run.profile
+                            && previous.client == run.client
+                    }));
                 self.run = Some(run);
                 self.report = None;
                 self.run_attempts = 0;
@@ -307,14 +318,20 @@ impl Ledger {
             }
             Event::ModelStarted {
                 attempt,
+                input_bytes,
+                contract_review,
                 token_reservation,
                 ..
             } => {
                 self.run_attempts = attempt;
                 self.pending_reservation = token_reservation;
+                self.review_usage
+                    .begin_request(input_bytes, contract_review);
             }
             Event::ModelFinished { usage, error } => {
                 let reservation = self.pending_reservation.take();
+                self.review_usage
+                    .settle(usage, reservation, error.is_none());
                 if let Some(usage) = usage {
                     self.run_tokens = self.run_tokens.saturating_add(usage.total());
                 } else {

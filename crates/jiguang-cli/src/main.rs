@@ -44,6 +44,9 @@ enum Action {
         /// At focused closeout, run an authorized single-file rustfmt when only this check fails.
         #[arg(long, requires = "allow_command", value_name = "CHECK_ID")]
         format_on_closeout: Option<String>,
+        /// Ask the model to review the working-tree diff and task contract before completion.
+        #[arg(long)]
+        review_before_completion: bool,
         /// Bound the number of runs in this invocation, including budget continuations.
         #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u8).range(1..=20))]
         max_runs: u8,
@@ -87,6 +90,9 @@ enum Action {
         /// At focused closeout, run an authorized single-file rustfmt when only this check fails.
         #[arg(long, requires = "allow_command", value_name = "CHECK_ID")]
         format_on_closeout: Option<String>,
+        /// Review the working-tree diff before completion, including an already checked task.
+        #[arg(long)]
+        review_before_completion: bool,
         /// Confirm that you inspected an ambiguous interrupted operation.
         #[arg(long)]
         acknowledge_uncertain: bool,

@@ -100,6 +100,10 @@ impl ToolExecutor for Fixture {
         Ok(None)
     }
 
+    async fn review_changes(&mut self, _: &WorkControl) -> Result<String, String> {
+        Ok(format!("working-tree generation {}", self.generation))
+    }
+
     async fn snapshot(&mut self, _: &WorkControl) -> Result<Snapshot, String> {
         Ok(self.current_snapshot())
     }
@@ -189,6 +193,101 @@ fn done() -> ModelTurn {
     ModelTurn::Finish {
         message: "Done".into(),
     }
+}
+
+#[tokio::test]
+async fn contract_review_can_repair_and_verify_on_a_new_snapshot() {
+    let mut store = MemoryStore::default();
+    let mut ledger = Ledger::create(&mut store, task(), None).unwrap();
+    let mut tools = Fixture {
+        generation: 0,
+        results: [ToolStatus::Ok, ToolStatus::Ok, ToolStatus::Ok].into(),
+    };
+    let mut run = fixture_run(tools.current_snapshot(), Budget::default());
+    run.review_before_completion = true;
+    let fix = ModelTurn::tool(ToolCall::WriteFile {
+        path: "fixture.rs".into(),
+        contents: "corrected".into(),
+        expected_sha256: None,
+    });
+    let mut model = RecordingModel {
+        turns: [verify(), fix, done()].into(),
+        requests: Vec::new(),
+    };
+    let report = run_task(
+        &mut ledger,
+        &mut store,
+        run,
+        &mut model,
+        &mut tools,
+        RunControl {
+            work: &WorkControl::default(),
+            on_event: |_: &Envelope| {},
+            on_text: |_: &str| {},
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(report.outcome, RunOutcome::Completed);
+    let proof = report.verified_checks[0].evidence.as_ref().unwrap();
+    assert_eq!(proof.before.fingerprint, "1");
+    for (request, generation) in [(1, 0), (2, 1)] {
+        let prompt = model.requests[request].to_string();
+        assert!(prompt.contains("Fix the fixture"));
+        assert!(prompt.contains(&format!("working-tree generation {generation}")));
+        assert!(prompt.contains("concrete counterexample"));
+    }
+    let audit_requests: Vec<_> = store
+        .0
+        .iter()
+        .filter_map(|event| match &event.event {
+            Event::ModelStarted {
+                attempt,
+                contract_review: true,
+                ..
+            } => Some(*attempt),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(audit_requests, [2, 3]);
+}
+
+#[tokio::test]
+async fn contract_review_does_not_complete_when_the_request_limit_prevents_review() {
+    let mut store = MemoryStore::default();
+    let mut ledger = Ledger::create(&mut store, task(), None).unwrap();
+    let mut tools = Fixture {
+        generation: 0,
+        results: [ToolStatus::Ok].into(),
+    };
+    let budget = Budget {
+        steps: 1,
+        ..Budget::default()
+    };
+    let mut run = fixture_run(tools.current_snapshot(), budget);
+    run.review_before_completion = true;
+    let mut model = RecordingModel {
+        turns: [verify()].into(),
+        requests: Vec::new(),
+    };
+    let report = run_task(
+        &mut ledger,
+        &mut store,
+        run,
+        &mut model,
+        &mut tools,
+        RunControl {
+            work: &WorkControl::default(),
+            on_event: |_: &Envelope| {},
+            on_text: |_: &str| {},
+        },
+    )
+    .await
+    .unwrap();
+    assert!(report.missing_criteria.is_empty());
+    assert_eq!(report.outcome, RunOutcome::BudgetExhausted);
+    assert!(report.message.contains("Model request limit reached (1/1)"));
+    assert!(report.message.contains("200000 task-budget tokens remain"));
 }
 
 #[tokio::test]
@@ -320,6 +419,7 @@ fn fixture_run(baseline: Snapshot, budget: Budget) -> Run {
         user_input: String::new(),
         granted_commands: vec![],
         format_on_closeout: None,
+        review_before_completion: false,
         acknowledge_uncertain: false,
     }
 }

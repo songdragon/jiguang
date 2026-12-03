@@ -20,6 +20,7 @@ use crate::{
 };
 
 mod closeout_format;
+pub(crate) mod contract_review;
 pub(crate) mod delivery;
 mod diagnostic_repair;
 mod early_checks;
@@ -28,6 +29,7 @@ mod file_version;
 mod input_calibration;
 mod request;
 
+use contract_review::ContractReview;
 use diagnostic_repair::{Recovery, RecoveryEntry};
 use failure::{FailureAction, decide_model_failure, retry_delay};
 use file_version::bind_file_version;
@@ -84,6 +86,8 @@ pub struct Run {
     pub granted_commands: Vec<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub format_on_closeout: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub review_before_completion: bool,
     pub acknowledge_uncertain: bool,
 }
 
@@ -148,6 +152,9 @@ pub async fn run_task(
             "Model binding does not support profile {}.",
             run.profile.label()
         ));
+    }
+    if run.review_before_completion && model.preserves_request_prefix() {
+        return Err("Contract review requires a model adapter that permits a new context.".into());
     }
     run.client = Some(model.client_id().into());
     let mut work = control.work.clone();
@@ -320,6 +327,7 @@ async fn drive(
     };
     let mut recovery = Recovery::new(ledger, run, model.preserves_request_prefix());
     let mut calibration = InputCalibration::new(model.supports_receipt_calibration());
+    let mut review: Option<ContractReview> = None;
     let model_has_commands = (!ledger.task.allowed_commands.is_empty()
         || !run.granted_commands.is_empty())
         && !closeout_format::formatter_only_for_model(ledger, run);
@@ -329,13 +337,15 @@ async fn drive(
             return Ok((RunOutcome::Cancelled, "Run cancelled.".into()));
         }
         let remaining_tokens = run.budget.tokens.saturating_sub(ledger.accounted_tokens());
-        if Instant::now() >= deadline
-            || model_budget_exhausted(&run.budget, ledger.run_attempts, remaining_tokens)
-        {
+        if Instant::now() >= deadline {
             return Ok((
                 RunOutcome::BudgetExhausted,
-                "Run time, model request or token budget exhausted.".into(),
+                WorkStop::Deadline.message().into(),
             ));
+        }
+        if let Some(reason) = model_budget_stop(&run.budget, ledger.run_attempts, remaining_tokens)
+        {
+            return Ok((RunOutcome::BudgetExhausted, reason));
         }
         if let Some(check) = early_checks::next_check(ledger, run.budget.tools)
             .or_else(|| early_checks::after_first_source_edit(ledger, run))
@@ -353,6 +363,21 @@ async fn drive(
             Err(error) => return Ok((RunOutcome::Blocked, error)),
         };
         let missing = completion::missing(&ledger.task, &ledger.history, &workspace);
+        let review_turn = if run.review_before_completion && missing.is_empty() {
+            if review
+                .as_ref()
+                .is_none_or(|current| current.snapshot != workspace)
+            {
+                match ContractReview::capture(tools, &workspace, ledger, work).await {
+                    Ok(captured) => review = Some(captured),
+                    Err(error) => return Ok((RunOutcome::Blocked, error)),
+                }
+            }
+            review.as_ref()
+        } else {
+            review = None;
+            None
+        };
         let remaining_tools = run.budget.tools.saturating_sub(ledger.run_tools);
         let mut delivery = delivery::DeliveryBudget::plan(ledger, &missing, remaining_tools);
         let changed_paths = request::changed_paths(ledger);
@@ -442,6 +467,7 @@ async fn drive(
         } = match request::prepare_request(
             &mut context,
             repair_view.as_ref(),
+            review_turn,
             scope,
             model,
             RequestLimits {
@@ -449,6 +475,7 @@ async fn drive(
                 remaining_tokens,
                 output_budget: run.budget.output_tokens,
                 calibration: &calibration,
+                review_usage: &ledger.review_usage,
                 first_edit_reads,
             },
         ) {
@@ -505,6 +532,7 @@ async fn drive(
                 attempt: attempts,
                 input_bytes: request.len(),
                 completion_only,
+                contract_review: review_turn.is_some(),
                 token_reservation,
             },
         )?;
@@ -594,11 +622,12 @@ async fn drive(
                             backoff,
                             provider_delay,
                             deadline.saturating_duration_since(Instant::now()),
-                            !model_budget_exhausted(
+                            model_budget_stop(
                                 &run.budget,
                                 ledger.run_attempts,
                                 run.budget.tokens - accounted_tokens,
-                            ),
+                            )
+                            .is_none(),
                         ) {
                             Ok(Some(delay)) => tokio::select! {
                                 _ = cancel.cancelled() => {},
@@ -620,6 +649,12 @@ async fn drive(
                     Ok(snapshot) => snapshot,
                     Err(error) => return Ok((RunOutcome::Blocked, error)),
                 };
+                if review_turn.is_some_and(|review| review.snapshot != snapshot) {
+                    return Ok((
+                        RunOutcome::Blocked,
+                        "Workspace changed during contract review.".into(),
+                    ));
+                }
                 let gaps = completion::gaps(&ledger.task, &ledger.history, &snapshot);
                 let missing: Vec<_> = gaps
                     .iter()
@@ -635,8 +670,12 @@ async fn drive(
                     },
                     &mut control.on_event,
                 )?;
-                if missing.is_empty() {
+                if missing.is_empty() && (!run.review_before_completion || review_turn.is_some()) {
                     return Ok((RunOutcome::Completed, message));
+                }
+                if missing.is_empty() {
+                    feedback = "Passing checks are current. Review the task contract on the resulting workspace before finishing.".into();
+                    continue;
                 }
                 let explanation = gaps
                     .iter()
@@ -669,6 +708,7 @@ async fn drive(
                 }
                 let focused =
                     dispatch_assertion_checks || compact_delivery || compiler_check.is_some();
+                let replay_native = !focused && review_turn.is_none();
                 if focused {
                     match tools.snapshot(work).await {
                         Ok(current) if current == workspace => {}
@@ -693,16 +733,15 @@ async fn drive(
                     .map(|request| PlannedTool {
                         execution_id: uuid::Uuid::new_v4().to_string(),
                         call: request.call,
-                        replay: request
-                            .provider_call
-                            .filter(|_| !focused)
-                            .map(|call| CallReplay {
+                        replay: request.provider_call.filter(|_| replay_native).map(|call| {
+                            CallReplay {
                                 binding: run.model.clone(),
                                 version: scope.version,
                                 profile: run.profile,
                                 client: Some(scope.client.into()),
                                 call,
-                            }),
+                            }
+                        }),
                     })
                     .collect();
                 ledger.record(
@@ -710,7 +749,7 @@ async fn drive(
                     Event::ToolBatchAccepted {
                         batch_id: uuid::Uuid::new_v4().to_string(),
                         calls,
-                        assistant_replay: assistant_replay.filter(|_| !focused),
+                        assistant_replay: assistant_replay.filter(|_| replay_native),
                     },
                     &mut control.on_event,
                 )?;
@@ -753,7 +792,7 @@ async fn drive(
                             return Ok(outcome);
                         }
                     }
-                } else if focused
+                } else if (focused || review_turn.is_some())
                     && let Some(outcome) = closeout_format::verify_edit(
                         ledger,
                         store,
@@ -773,8 +812,16 @@ async fn drive(
     }
 }
 
-fn model_budget_exhausted(budget: &Budget, attempts: u64, remaining_tokens: u64) -> bool {
-    attempts >= budget.steps || remaining_tokens < 16
+fn model_budget_stop(budget: &Budget, attempts: u64, remaining_tokens: u64) -> Option<String> {
+    if attempts >= budget.steps {
+        return Some(format!(
+            "Model request limit reached ({attempts}/{}). {remaining_tokens} task-budget tokens remain.",
+            budget.steps
+        ));
+    }
+    (remaining_tokens < 16).then(|| {
+        format!("Task token budget exhausted. {remaining_tokens} tokens remain, below the 16-token request minimum.")
+    })
 }
 
 fn recover_pending(

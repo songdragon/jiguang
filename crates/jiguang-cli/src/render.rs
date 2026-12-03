@@ -47,8 +47,16 @@ pub(crate) fn event(event: &Envelope) {
         Event::ModelStarted {
             attempt,
             input_bytes,
+            contract_review,
             ..
-        } => eprintln!("Model request {attempt} ({input_bytes} bytes)"),
+        } => {
+            let purpose = if *contract_review {
+                ", contract review"
+            } else {
+                ""
+            };
+            eprintln!("Model request {attempt} ({input_bytes} bytes{purpose})");
+        }
         Event::ModelFinished {
             error: Some(error), ..
         } => {

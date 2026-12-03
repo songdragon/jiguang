@@ -16,8 +16,6 @@ use tokio::time::{Instant, sleep};
 
 use super::{Fixture, MemoryStore, done, fixture_run, native_verify, task, verify};
 
-const LOOP_BUDGET: &str = "Run time, model request or token budget exhausted.";
-
 #[derive(Default)]
 struct Script {
     steps: VecDeque<Step>,
@@ -425,7 +423,7 @@ async fn hard_overrun_stops_dispatch_and_exact_usage_allows_the_tool() {
         (
             reply(verify(), Some(100)),
             RunOutcome::BudgetExhausted,
-            LOOP_BUDGET,
+            "Task token budget exhausted. 0 tokens remain, below the 16-token request minimum.",
             0,
             true,
         ),
@@ -485,7 +483,10 @@ async fn reserved_usage_exhausts_the_next_round_without_a_hard_overrun() {
     model.estimate = Some(58);
     let report = fixture.run(&mut model).await;
     assert_eq!(report.outcome, RunOutcome::BudgetExhausted);
-    assert_eq!(report.message, LOOP_BUDGET);
+    assert_eq!(
+        report.message,
+        "Task token budget exhausted. 10 tokens remain, below the 16-token request minimum."
+    );
     assert_eq!(
         (
             report.estimated_tokens,
@@ -541,7 +542,7 @@ async fn deadline_caps_backoff_and_settles_an_exhausted_request_timeout() {
         .run(&mut Script::new([error(Retryable, "temporary", None)]))
         .await;
     assert_eq!(report.outcome, RunOutcome::BudgetExhausted);
-    assert_eq!(report.message, LOOP_BUDGET);
+    assert_eq!(report.message, "Run time budget exhausted.");
     assert_eq!(start.elapsed(), Duration::from_millis(100));
 
     let mut fixture = Harness::new(Budget {
@@ -608,7 +609,10 @@ async fn provider_retry_waits_within_budget_and_can_be_cancelled() {
 #[tokio::test(start_paused = true)]
 async fn provider_retry_is_skipped_when_the_run_cannot_make_another_request() {
     for (steps, message) in [
-        (1, LOOP_BUDGET),
+        (
+            1,
+            "Model request limit reached (1/1). 200000 task-budget tokens remain.",
+        ),
         (
             2,
             "Provider retry delay exceeds the remaining run time budget.",
@@ -635,7 +639,12 @@ async fn provider_retry_is_skipped_when_the_run_cannot_make_another_request() {
 #[tokio::test(start_paused = true)]
 async fn step_limit_is_only_used_when_the_failure_returns_to_the_loop() {
     for (steps, kind, expected, message) in [
-        (2, Retryable, RunOutcome::BudgetExhausted, LOOP_BUDGET),
+        (
+            2,
+            Retryable,
+            RunOutcome::BudgetExhausted,
+            "Model request limit reached (2/2). 200000 task-budget tokens remain.",
+        ),
         (3, Retryable, RunOutcome::Failed, "last"),
         (1, Permanent, RunOutcome::Failed, "last"),
         (1, ReplayUnavailable, RunOutcome::Blocked, "last"),

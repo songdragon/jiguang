@@ -51,6 +51,16 @@ impl ToolExecutor for WorkspaceTools<'_> {
         self.artifacts.save(&diff, truncated).map(Some)
     }
 
+    async fn review_changes(&mut self, work: &WorkControl) -> Result<String, String> {
+        let (diff, truncated) = self.workspace.changes(work).await?;
+        work.check()?;
+        let mut preview = String::from_utf8_lossy(&diff).into_owned();
+        if truncated {
+            preview.push_str("\n[Workspace diff was truncated during capture.]");
+        }
+        Ok(preview)
+    }
+
     async fn snapshot(&mut self, work: &WorkControl) -> Result<Snapshot, String> {
         self.workspace.snapshot(work).await
     }

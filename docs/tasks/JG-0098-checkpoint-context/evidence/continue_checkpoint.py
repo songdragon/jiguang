@@ -48,6 +48,16 @@ POLICIES = {
                   "https://api.openai.com/v1/responses", "OPENAI_API_KEY", 23000, "search"),
     "gpt-panic-finish": ("openai-responses-v9", "openai-responses-v9", "gpt-6.2-sol",
                          "https://api.openai.com/v1/responses", "OPENAI_API_KEY", 16271, "search"),
+    "gpt-contract-review": ("openai-responses-v9", "openai-responses-v9", "gpt-6.2-sol",
+                            "https://api.openai.com/v1/responses", "OPENAI_API_KEY", 24000, "search"),
+    "flash-contract-review": ("deepseek-flash-messages-v19", "deepseek-flash-messages-v19", "deepseek-flash",
+                              "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 30000, "events"),
+    "gpt-review-retained": ("openai-responses-v9", "openai-responses-v9", "gpt-6.2-sol",
+                            "https://api.openai.com/v1/responses", "OPENAI_API_KEY", 19120, "search"),
+    "gpt-review-bounded": ("openai-responses-v9", "openai-responses-v9", "gpt-6.2-sol",
+                            "https://api.openai.com/v1/responses", "OPENAI_API_KEY", 15064, "search"),
+    "gpt-review-action": ("openai-responses-v9", "openai-responses-v9", "gpt-6.2-sol",
+                           "https://api.openai.com/v1/responses", "OPENAI_API_KEY", 8157, "search"),
 }
 
 
@@ -81,6 +91,8 @@ def run(args, case):
                 "--max-runs", "1", "--timeout", "300", "--request-timeout", "70",
                 "--format-on-closeout", prior["format_on_closeout"],
                 "--allow-command", json.dumps(formatter)]
+    if args.case in {"gpt-contract-review", "flash-contract-review", "gpt-review-retained", "gpt-review-bounded", "gpt-review-action"}:
+        settings.append("--review-before-completion")
     dump(args.out / "manifest.json", {
         "binary_sha256": sha256(args.binary.read_bytes()).hexdigest(),
         "subject": subject, "start_run": prior["id"], "start_paths": paths,
@@ -115,6 +127,10 @@ def grade(args, case, cli_exit):
     rows = [row for line in events.read_text().splitlines()
             if (row := json.loads(line)).get("run_id") == run_id]
     requests, checks = trace_summary(rows)
+    review_requests = {event["seq"] for event in rows if event.get("contract_review", False)}
+    for request in requests:
+        if request["seq"] in review_requests:
+            request["contract_review"] = True
     judge = args.out / "judge"
     judge.mkdir()
     shutil.copytree(args.workspace, judge / "workspace", symlinks=True)

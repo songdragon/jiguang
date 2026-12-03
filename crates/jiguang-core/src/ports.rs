@@ -281,6 +281,10 @@ pub trait ToolExecutor {
     }
 
     async fn changes(&mut self, work: &WorkControl) -> Result<Option<Artifact>, String>;
+    /// Read the current working-tree diff for an explicitly requested contract review.
+    async fn review_changes(&mut self, _work: &WorkControl) -> Result<String, String> {
+        Err("The workspace executor does not provide a diff for contract review.".into())
+    }
     async fn snapshot(&mut self, work: &WorkControl) -> Result<Snapshot, String>;
     fn prepare(&mut self, call: &ToolCall, work: &WorkControl) -> Result<Effect, ToolResult>;
     async fn execute(&mut self, intent: &ToolIntent, work: &WorkControl) -> ToolResult;

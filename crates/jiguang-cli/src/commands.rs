@@ -81,6 +81,7 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
             accept,
             allow_command,
             format_on_closeout,
+            review_before_completion,
             max_runs,
             model,
             budget,
@@ -111,6 +112,7 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
                 user_input: String::new(),
                 grants: Vec::new(),
                 format_on_closeout,
+                review_before_completion,
                 acknowledge_uncertain: false,
             };
             execute_runs(&workspace, &mut store, &mut ledger, run, max_runs, work)
@@ -122,6 +124,7 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
             input,
             allow_command,
             format_on_closeout,
+            review_before_completion,
             acknowledge_uncertain,
             max_runs,
             model,
@@ -156,6 +159,11 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
                 acknowledge_uncertain,
                 grants: allow_command.into_iter().map(|args| args.0).collect(),
                 format_on_closeout,
+                review_before_completion: review_before_completion
+                    || ledger
+                        .run
+                        .as_ref()
+                        .is_some_and(|run| run.review_before_completion),
             };
             execute_runs(&workspace, &mut store, &mut ledger, run, max_runs, work)
                 .await
@@ -453,6 +461,7 @@ struct NewRun {
     user_input: String,
     grants: Vec<Vec<String>>,
     format_on_closeout: Option<String>,
+    review_before_completion: bool,
     acknowledge_uncertain: bool,
 }
 
@@ -472,6 +481,7 @@ async fn execute_runs(
             user_input: options.user_input.clone(),
             grants: std::mem::take(&mut options.grants),
             format_on_closeout: options.format_on_closeout.take(),
+            review_before_completion: options.review_before_completion,
             acknowledge_uncertain: std::mem::take(&mut options.acknowledge_uncertain),
         };
         let outcome = execute(workspace, store, ledger, next, None, work).await?;
@@ -583,6 +593,11 @@ async fn execute(
     };
     if ledger.outcome(false) == Some(RunOutcome::Completed)
         && completion::missing(&ledger.task, &ledger.history, &baseline).is_empty()
+        && (!options.review_before_completion
+            || ledger
+                .run
+                .as_ref()
+                .is_some_and(|run| run.review_before_completion))
     {
         return Err("This task already has passing checks on the current workspace.".into());
     }
@@ -611,6 +626,7 @@ async fn execute(
         user_input: options.user_input,
         granted_commands: options.grants.clone(),
         format_on_closeout: options.format_on_closeout,
+        review_before_completion: options.review_before_completion,
         acknowledge_uncertain: options.acknowledge_uncertain,
     };
     let report = match &run.model {
@@ -814,6 +830,7 @@ async fn demo(
         user_input: String::new(),
         grants: Vec::new(),
         format_on_closeout: None,
+        review_before_completion: false,
         acknowledge_uncertain: false,
     };
     let outcome = execute(&workspace, &mut store, &mut ledger, run, demo_model, work).await?;

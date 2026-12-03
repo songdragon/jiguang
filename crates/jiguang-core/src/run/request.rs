@@ -11,6 +11,10 @@ use crate::{
 
 use super::{
     Run, RunOutcome,
+    contract_review::{
+        ContractReview, DIFF_PREVIEW_BYTES, MIN_DIFF_PREVIEW_BYTES, MIN_SOURCE_PREVIEW_BYTES,
+        ReviewUsage, SOURCE_PREVIEW_BYTES,
+    },
     delivery::{DeliveryBudget, FirstAction},
     diagnostic_repair::RepairView,
     input_calibration::{InputCalibration, InputProjection, InputShape},
@@ -185,6 +189,7 @@ pub(super) struct RequestLimits<'a> {
     pub(super) remaining_tokens: u64,
     pub(super) output_budget: u64,
     pub(super) calibration: &'a InputCalibration,
+    pub(super) review_usage: &'a ReviewUsage,
     pub(super) first_edit_reads: u8,
 }
 
@@ -221,13 +226,20 @@ impl RequestLimit {
 
 #[derive(Clone, Copy)]
 enum RequestMode<'a, 'r> {
-    Full { tighten_source_view: bool },
+    Full {
+        tighten_source_view: bool,
+    },
     CompactDelivery,
     Repair(&'a RepairView<'r>),
     CompactRepair(&'a RepairView<'r>),
     Completion,
     VerifiedCloseout,
     AssertionCloseout,
+    ContractReview {
+        review: &'a ContractReview,
+        diff_bytes: usize,
+        observation_bytes: usize,
+    },
 }
 
 impl RequestMode<'_, '_> {
@@ -242,6 +254,7 @@ impl RequestMode<'_, '_> {
                 768
             }
             Self::Repair(view) if view.compiler_recheck_criterion().is_some() => 1024,
+            Self::ContractReview { .. } => 1024,
             mode if mode.completion_only() => 32,
             _ => 16,
         };
@@ -263,6 +276,7 @@ impl RequestMode<'_, '_> {
             Self::Completion if context.profile.uses_flash_recovery() => {
                 Some(Self::VerifiedCloseout)
             }
+            Self::ContractReview { .. } => self.reduce_review_evidence(),
             _ => None,
         }
     }
@@ -291,8 +305,33 @@ impl RequestMode<'_, '_> {
             Self::Repair(view) if view.awaiting_registered_edit() => {
                 Some(Self::CompactRepair(view))
             }
+            Self::ContractReview { .. } => self.reduce_review_evidence(),
             _ => None,
         }
+    }
+
+    fn reduce_review_evidence(self) -> Option<Self> {
+        let Self::ContractReview {
+            review,
+            diff_bytes,
+            observation_bytes,
+        } = self
+        else {
+            return None;
+        };
+        let bytes = review.diff_preview(diff_bytes).0.len();
+        if bytes > MIN_DIFF_PREVIEW_BYTES {
+            return Some(Self::ContractReview {
+                review,
+                diff_bytes: (bytes / 2).max(MIN_DIFF_PREVIEW_BYTES),
+                observation_bytes,
+            });
+        }
+        (observation_bytes > MIN_SOURCE_PREVIEW_BYTES).then_some(Self::ContractReview {
+            review,
+            diff_bytes,
+            observation_bytes: observation_bytes / 2,
+        })
     }
 
     fn compact_delivery(self, context: &Context<'_>, preserves_prefix: bool) -> Option<Self> {
@@ -313,8 +352,18 @@ impl RequestMode<'_, '_> {
         model: &impl ModelAdapter,
         bytes: &[u8],
         available_input: u64,
+        review_usage: &ReviewUsage,
     ) -> Option<InputTokenEstimate> {
         let standard = model.estimate_input_tokens(bytes)?;
+        if standard.tokens > available_input
+            && matches!(self, Self::ContractReview { .. })
+            && model.supports_receipt_calibration()
+            && let Some(estimate) = review_usage
+                .estimate(bytes)
+                .filter(|estimate| estimate.tokens < standard.tokens)
+        {
+            return Some(estimate);
+        }
         if standard.tokens > available_input
             && matches!(self, Self::CompactRepair(view) if view.uses_compact_flash_evidence(context))
         {
@@ -364,6 +413,7 @@ impl RequestMode<'_, '_> {
 pub(super) fn prepare_request(
     context: &mut Context<'_>,
     repair: Option<&RepairView<'_>>,
+    review: Option<&ContractReview>,
     scope: ReplayScope<'_>,
     model: &impl ModelAdapter,
     limits: RequestLimits<'_>,
@@ -373,6 +423,7 @@ pub(super) fn prepare_request(
         remaining_tokens,
         output_budget,
         calibration,
+        review_usage,
         first_edit_reads,
     } = limits;
     let preferred_output = output_budget.min(remaining_tokens);
@@ -441,11 +492,16 @@ pub(super) fn prepare_request(
             < preferred_output.saturating_mul(if budgeted_discovery { 3 } else { 2 }),
         action: first_action.zip(action_tools.as_deref()),
     };
-    let mut mode = match repair {
-        Some(view) if view.is_assertion() && context.can_use_completion_only() => {
+    let mut mode = match (review, repair) {
+        (Some(review), _) => RequestMode::ContractReview {
+            review,
+            diff_bytes: DIFF_PREVIEW_BYTES,
+            observation_bytes: SOURCE_PREVIEW_BYTES,
+        },
+        (_, Some(view)) if view.is_assertion() && context.can_use_completion_only() => {
             RequestMode::AssertionCloseout
         }
-        Some(view) if !view.awaiting_assertion_edit() || view.awaiting_registered_edit() => {
+        (_, Some(view)) if !view.awaiting_assertion_edit() || view.awaiting_registered_edit() => {
             RequestMode::Repair(view)
         }
         _ => RequestMode::Full {
@@ -453,6 +509,29 @@ pub(super) fn prepare_request(
         },
     };
     let mut output_tokens = preferred_output;
+    let review_near_limit = remaining_tokens < output_budget.saturating_mul(2);
+    let review_tools: Vec<_> = if review.is_some() {
+        context
+            .tools
+            .iter()
+            .filter(|tool| {
+                tool.name != "verify"
+                    && (!review_near_limit
+                        || matches!(
+                            tool.name,
+                            "read_file"
+                                | "edit_file"
+                                | "apply_patch"
+                                | "write_file"
+                                | crate::tool_specs::CREATE_FILE_TOOL
+                                | "request_input"
+                        ))
+            })
+            .cloned()
+            .collect()
+    } else {
+        Vec::new()
+    };
     let compact_tools = context
         .delivery
         .and_then(|plan| plan.compact_tools(context.tools))
@@ -479,6 +558,18 @@ pub(super) fn prepare_request(
             RequestMode::AssertionCloseout => {
                 super::diagnostic_repair::assertion::closeout(context, output_tokens)
             }
+            RequestMode::ContractReview {
+                review,
+                diff_bytes,
+                observation_bytes,
+            } => context.contract_review_request(
+                review,
+                diff_bytes,
+                observation_bytes,
+                output_tokens,
+                &review_tools,
+                review_near_limit,
+            ),
         };
         let completion_only = mode.completion_only();
         let repair_only = matches!(mode, RequestMode::Repair(_) | RequestMode::CompactRepair(_));
@@ -516,7 +607,9 @@ pub(super) fn prepare_request(
         } else {
             let minimum_output = mode.minimum_output(preferred_output, context, first_edit);
             let available_input = remaining_tokens.saturating_sub(minimum_output);
-            let Some(input) = mode.estimate_input(context, model, &bytes, available_input) else {
+            let Some(input) =
+                mode.estimate_input(context, model, &bytes, available_input, review_usage)
+            else {
                 return Ok(PreparedRequest {
                     bytes,
                     completion_only,
@@ -778,6 +871,7 @@ mod tests {
             user_input: String::new(),
             granted_commands: vec![],
             format_on_closeout: None,
+            review_before_completion: false,
             acknowledge_uncertain: false,
         };
         let gpt = serde_json::to_value(&observed_checks(&ledger, &run, &snapshot)[0]).unwrap();
@@ -873,6 +967,7 @@ mod tests {
             user_input: String::new(),
             granted_commands: vec![],
             format_on_closeout: None,
+            review_before_completion: false,
             acknowledge_uncertain: false,
         };
         let checks = observed_checks(&ledger, &run, &current);
@@ -958,6 +1053,7 @@ mod tests {
             user_input: String::new(),
             granted_commands: vec![],
             format_on_closeout: None,
+            review_before_completion: false,
             acknowledge_uncertain: false,
         };
         (ledger, run, check)
@@ -1242,6 +1338,7 @@ mod tests {
         let result = prepare_request(
             &mut context,
             None,
+            None,
             scope,
             &WireFixture,
             RequestLimits {
@@ -1249,6 +1346,7 @@ mod tests {
                 remaining_tokens: available,
                 output_budget: 512,
                 calibration: &InputCalibration::new(false),
+                review_usage: &ReviewUsage::default(),
                 first_edit_reads: 0,
             },
         )
@@ -1347,6 +1445,7 @@ mod tests {
         let result = prepare_request(
             &mut context,
             None,
+            None,
             scope,
             &WireFixture,
             RequestLimits {
@@ -1354,6 +1453,7 @@ mod tests {
                 remaining_tokens: 18_000,
                 output_budget: 6000,
                 calibration: &InputCalibration::new(false),
+                review_usage: &ReviewUsage::default(),
                 first_edit_reads: 0,
             },
         )

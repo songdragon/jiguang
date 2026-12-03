@@ -1,0 +1,80 @@
+{
+  "cli_exit": 1,
+  "ledger": {
+    "source_sha256": "2ba99759a7daad02359bac5993b4a90bb9610510aac78aeebc4b0e4ccd0cd8da",
+    "run": "95b81c61-ac8b-4cd7-998e-1c06f0072035",
+    "binding": {
+      "provider": "responses",
+      "model": "gpt-6.2-sol",
+      "endpoint": "https://api.openai.com/v1/responses"
+    },
+    "profile": "openai-responses-v9",
+    "model_errors": [],
+    "first_write": null,
+    "before_write_or_settlement": {
+      "read_file": 1
+    },
+    "observed_source_overlap": {
+      "numbered_reads": 1,
+      "numbered_lines": 196,
+      "overlapping_numbered_lines": 0,
+      "reads_with_overlap": 0,
+      "reads_with_no_new_numbered_lines": 0
+    },
+    "same_snapshot_same_result_verification_repeats": 0,
+    "report": {
+      "outcome": "budget_exhausted",
+      "known_tokens": 2889,
+      "estimated_tokens": 0,
+      "unmeasured_requests": 0,
+      "token_budget_overrun": 0,
+      "missing_checks": [],
+      "workspace_snapshot": {
+        "fingerprint": "adf276560ba7c59db0525adbe538f2d258de69adc4b1be5de716fe844f20ee14",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "steps": 1,
+      "tools": 1,
+      "message": "Token budget has 5268 remaining. Required context is estimated at 6716 input tokens and needs 1024 output tokens."
+    }
+  },
+  "requests": [
+    {
+      "seq": 351,
+      "input_bytes": 12554,
+      "token_reservation": {
+        "input": {
+          "tokens": 6708,
+          "method": "receipt_calibrated"
+        },
+        "output_tokens": 1449
+      },
+      "usage": {
+        "input_tokens": 2853,
+        "output_tokens": 36
+      },
+      "error": null,
+      "contract_review": true
+    }
+  ],
+  "checks": [],
+  "grade": {
+    "task": "search",
+    "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+    "scope": true,
+    "lint_intact": true,
+    "lint_exemptions_added": [],
+    "unchanged": true,
+    "checks": {
+      "behavior": true,
+      "independent_behavior": false,
+      "compile": true,
+      "format": true,
+      "quality": true,
+      "regression": true
+    },
+    "patch_sha256": "a0c0024646ce72436ce9bbb06dd201fac5a7eea287fe66e4b6cb753d2f4f81ee",
+    "pass": false
+  },
+  "cumulative_known_tokens": 140977
+}

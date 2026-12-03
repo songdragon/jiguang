@@ -51,8 +51,9 @@ pub(super) async fn verify_edit(
             Ok(snapshot) => snapshot,
             Err(error) => return Ok(Some((RunOutcome::Blocked, error))),
         };
-        if let Some(outcome) =
-            verified_closeout(ledger, store, &snapshot, formatted, &mut control.on_event)?
+        if !run.review_before_completion
+            && let Some(outcome) =
+                verified_closeout(ledger, store, &snapshot, formatted, &mut control.on_event)?
         {
             return Ok(Some(outcome));
         }
