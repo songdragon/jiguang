@@ -1,0 +1,13 @@
+{
+  "case": "flash-regression",
+  "wire_bytes": 7101,
+  "runtime_actions": [],
+  "reservation": {
+    "input": {
+      "tokens": 7229,
+      "method": "encoded_bytes"
+    },
+    "output_tokens": 6000
+  },
+  "completion_only": false
+}

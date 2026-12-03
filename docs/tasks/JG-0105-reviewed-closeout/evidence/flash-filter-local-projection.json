@@ -1,0 +1,24 @@
+{
+  "case": "flash-filter",
+  "wire_bytes": 10694,
+  "runtime_actions": [
+    {
+      "tool": "verify",
+      "criterion_id": "compile"
+    },
+    {
+      "tool": "read_file",
+      "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+      "start_line": 39,
+      "end_line": 95
+    }
+  ],
+  "reservation": {
+    "input": {
+      "tokens": 10822,
+      "method": "encoded_bytes"
+    },
+    "output_tokens": 6000
+  },
+  "completion_only": false
+}

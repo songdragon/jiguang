@@ -1,0 +1,72 @@
+{
+  "cli_exit": 0,
+  "ledger": {
+    "source_sha256": "0f8b9bd76b2b83414c360c33cf7226d3adb6728ebb662f80dec817eb6026cefd",
+    "run": "b4e4e16c-0f2b-4c80-9c68-e82aeaabf1a1",
+    "binding": {
+      "provider": "responses",
+      "model": "gpt-6.2-sol",
+      "endpoint": "https://api.openai.com/v1/responses"
+    },
+    "profile": "openai-responses-v9",
+    "model_errors": [],
+    "first_write": null,
+    "before_write_or_settlement": {},
+    "observed_source_overlap": {},
+    "same_snapshot_same_result_verification_repeats": 0,
+    "report": {
+      "outcome": "completed",
+      "known_tokens": 1968,
+      "estimated_tokens": 0,
+      "unmeasured_requests": 0,
+      "token_budget_overrun": 0,
+      "missing_checks": [],
+      "workspace_snapshot": {
+        "fingerprint": "3f733f45f1130b1135328244f749a568010d902fd0325dc50571f9002887a1cb",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "steps": 1,
+      "tools": 0,
+      "message": "The correction reserves space for the leading ellipsis so an end-aligned preview no longer clips the match. Lines up to 512 bytes remain unchanged, and all five registered checks are reported passing."
+    }
+  },
+  "requests": [
+    {
+      "seq": 392,
+      "input_bytes": 6595,
+      "token_reservation": {
+        "input": {
+          "tokens": 4643,
+          "method": "receipt_calibrated"
+        },
+        "output_tokens": 1536
+      },
+      "usage": {
+        "input_tokens": 1502,
+        "output_tokens": 466
+      },
+      "error": null,
+      "contract_review": true
+    }
+  ],
+  "checks": [],
+  "grade": {
+    "task": "search",
+    "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+    "scope": true,
+    "lint_intact": true,
+    "lint_exemptions_added": [],
+    "unchanged": true,
+    "checks": {
+      "behavior": true,
+      "independent_behavior": true,
+      "compile": true,
+      "format": true,
+      "quality": true,
+      "regression": true
+    },
+    "patch_sha256": "d4b2e98e4c1126d26fd532d1719a8c07648274cb59b7a53f212ad9fe988eae3f",
+    "pass": true
+  },
+  "cumulative_known_tokens": 152807
+}

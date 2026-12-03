@@ -203,7 +203,7 @@ pub(super) fn source_at<'a>(
     entry: &'a ToolExchange,
     path: &str,
     line: usize,
-    kind: &Kind,
+    kind: Option<&Kind>,
 ) -> Option<&'a str> {
     let (observed_path, _) = entry.file_version()?;
     let (_, source) = entry.result.output.split_once('\n')?;
@@ -216,7 +216,7 @@ pub(super) fn source_at<'a>(
             .any(|(number, text)| {
                 number == line
                     && match kind {
-                        Kind::MissingMethod { receiver } => {
+                        Some(Kind::MissingMethod { receiver }) => {
                             text.trim() == format!("impl {receiver} {{")
                         }
                         _ => true,

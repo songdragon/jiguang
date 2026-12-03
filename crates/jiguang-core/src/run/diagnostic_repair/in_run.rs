@@ -7,7 +7,8 @@ use crate::{
 };
 
 use super::{
-    DiagnosticRepair, RepairView, Run, Stage, compiler_site, current_failure, missing_function,
+    DiagnosticRepair, RepairView, Run, Stage, behavior, compiler_site, current_failure,
+    missing_function,
 };
 
 const MAX_FOCUSED_EDITS: usize = 2;
@@ -71,7 +72,7 @@ impl Recovery {
         self.activate(ledger, run, workspace, repair)
     }
 
-    pub(in crate::run) fn prepare_compiler_repair(
+    pub(in crate::run) fn prepare_check_repair(
         &mut self,
         ledger: &Ledger,
         run: &Run,
@@ -85,14 +86,8 @@ impl Recovery {
         }
         let repair = match run.profile {
             ProfileId::DeepSeekFlashMessagesV19 => {
-                let (index, failure) = current_failure(ledger, run, workspace, "compile")?;
-                let start = ledger.history.len() - ledger.revision_history().len();
-                compiler_site::from_failure(
-                    &ledger.task,
-                    index,
-                    failure,
-                    ledger.history.get(start..index)?,
-                )?
+                Self::named_flash_compiler(ledger, run, workspace)
+                    .or_else(|| behavior::after_edit(ledger, run, workspace))?
             }
             ProfileId::OpenAiResponsesV4
             | ProfileId::OpenAiResponsesV5
@@ -108,6 +103,21 @@ impl Recovery {
             RecoveryEntry::WithSource => None,
             RecoveryEntry::Read(calls) => calls.into_iter().next(),
         }
+    }
+
+    fn named_flash_compiler(
+        ledger: &Ledger,
+        run: &Run,
+        workspace: &Snapshot,
+    ) -> Option<DiagnosticRepair> {
+        let (index, failure) = current_failure(ledger, run, workspace, "compile")?;
+        let start = ledger.history.len() - ledger.revision_history().len();
+        compiler_site::from_failure(
+            &ledger.task,
+            index,
+            failure,
+            ledger.history.get(start..index)?,
+        )
     }
 
     fn current_missing_function(
@@ -203,10 +213,12 @@ impl Recovery {
         workspace: &Snapshot,
         repair: DiagnosticRepair,
     ) -> Option<RecoveryEntry> {
+        let allow_changed_diagnostic = run.profile == ProfileId::OpenAiResponsesV9
+            || matches!(repair.cause, super::Cause::BehaviorAfterEdit);
         if self.attempted_sites.iter().any(|(path, line, diagnostic)| {
             *path == repair.path
                 && *line == repair.hunk_line
-                && (run.profile != ProfileId::OpenAiResponsesV9 || *diagnostic == repair.diagnostic)
+                && (!allow_changed_diagnostic || *diagnostic == repair.diagnostic)
         }) || self.focus.as_ref().is_some_and(|focus| {
             focus.repair.proof_index > repair.proof_index
                 || (focus.repair.proof_index == repair.proof_index
@@ -299,6 +311,6 @@ impl Recovery {
             }
         }
         self.focus
-            .take_if(|focus| focus.repair.compiler_recheck_criterion().is_some());
+            .take_if(|focus| focus.repair.recheck_criterion().is_some());
     }
 }

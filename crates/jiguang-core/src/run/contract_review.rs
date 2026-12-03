@@ -3,7 +3,7 @@ use std::{collections::VecDeque, ops::RangeInclusive};
 use crate::{
     event::Ledger,
     model::{InputEstimateMethod, InputTokenEstimate, TokenReservation, Usage},
-    ports::{Snapshot, ToolExecutor, WorkControl},
+    ports::{Snapshot, ToolCall, ToolExecutor, WorkControl},
 };
 
 pub(crate) const DIFF_PREVIEW_BYTES: usize = 12 * 1024;
@@ -13,20 +13,21 @@ pub(super) const MIN_SOURCE_PREVIEW_BYTES: usize = 512;
 
 #[derive(Default)]
 pub(crate) struct ReviewUsage {
-    pending_bytes: Option<u64>,
+    pending: Option<(u64, bool)>,
     samples: VecDeque<(u64, u64)>,
+    closeout_sample: Option<(u64, u64, bool)>,
 }
 
 impl ReviewUsage {
     pub(crate) fn begin_run(&mut self, compatible: bool) {
-        let interrupted = self.pending_bytes.take().is_some();
+        let interrupted = self.pending.take().is_some();
         if !compatible || interrupted {
-            self.samples.clear();
+            self.clear();
         }
     }
 
-    pub(crate) fn begin_request(&mut self, bytes: usize, review: bool) {
-        self.pending_bytes = review.then_some(bytes as u64).filter(|bytes| *bytes > 0);
+    pub(crate) fn begin_request(&mut self, bytes: usize, review: bool, closeout: bool) {
+        self.pending = (review && bytes > 0).then_some((bytes as u64, closeout));
     }
 
     pub(crate) fn settle(
@@ -34,12 +35,13 @@ impl ReviewUsage {
         usage: Option<Usage>,
         reservation: Option<TokenReservation>,
         accepted: bool,
+        output_limited: bool,
     ) {
-        let Some(bytes) = self.pending_bytes.take() else {
+        let Some((bytes, closeout)) = self.pending.take() else {
             return;
         };
         let Some(usage) = usage.filter(|usage| usage.input_tokens > 0) else {
-            self.samples.clear();
+            self.clear();
             return;
         };
         if reservation.is_some_and(|reservation| {
@@ -48,13 +50,53 @@ impl ReviewUsage {
                 InputEstimateMethod::ReceiptCalibrated
             ) && usage.input_tokens > reservation.input.tokens
         }) {
-            self.samples.clear();
+            self.clear();
+        } else if closeout {
+            if accepted
+                || (output_limited
+                    && reservation.is_some_and(|r| usage.output_tokens == r.output_tokens))
+            {
+                let repeated =
+                    self.closeout_sample
+                        .is_some_and(|(earlier_bytes, earlier_input, _)| {
+                            bytes.abs_diff(earlier_bytes) <= 2
+                                && earlier_input == usage.input_tokens
+                        });
+                self.closeout_sample = Some((bytes, usage.input_tokens, repeated));
+            }
         } else if accepted {
             self.samples.push_back((bytes, usage.input_tokens));
             if self.samples.len() > 4 {
                 self.samples.pop_front();
             }
         }
+    }
+
+    fn clear(&mut self) {
+        self.samples.clear();
+        self.closeout_sample = None;
+    }
+
+    pub(super) fn estimate_closeout(&self, request: &[u8]) -> Option<InputTokenEstimate> {
+        let (sample, tokens, repeated) = self.closeout_sample?;
+        let bytes = request.len() as u64;
+        if repeated && bytes.abs_diff(sample) <= 2 {
+            // Two concordant receipts for this task, adapter and closeout shape already
+            // reflect the input's language mix. Only a change in the envelope may remain.
+            return Some(InputTokenEstimate {
+                tokens: tokens
+                    .saturating_add(bytes.div_ceil(64))
+                    .saturating_add(256),
+                method: InputEstimateMethod::ReceiptCalibrated,
+            });
+        }
+        if bytes.abs_diff(sample) > sample.div_ceil(8) {
+            return None;
+        }
+        Some(conservative_estimate(
+            request,
+            tokens.saturating_mul(bytes).div_ceil(sample),
+        ))
     }
 
     pub(super) fn estimate(&self, request: &[u8]) -> Option<InputTokenEstimate> {
@@ -69,14 +111,18 @@ impl ReviewUsage {
         let head = comparable.next()?;
         let second = comparable.next()?;
         let highest = comparable.fold(head.max(second), u64::max);
-        let non_ascii = request.iter().filter(|byte| !byte.is_ascii()).count() as u64;
-        Some(InputTokenEstimate {
-            tokens: highest
-                .saturating_add(bytes.div_ceil(8))
-                .saturating_add(non_ascii)
-                .saturating_add(512),
-            method: InputEstimateMethod::ReceiptCalibrated,
-        })
+        Some(conservative_estimate(request, highest))
+    }
+}
+
+fn conservative_estimate(request: &[u8], measured_projection: u64) -> InputTokenEstimate {
+    let non_ascii = request.iter().filter(|byte| !byte.is_ascii()).count() as u64;
+    InputTokenEstimate {
+        tokens: measured_projection
+            .saturating_add((request.len() as u64).div_ceil(8))
+            .saturating_add(non_ascii)
+            .saturating_add(512),
+        method: InputEstimateMethod::ReceiptCalibrated,
     }
 }
 
@@ -85,6 +131,7 @@ pub(crate) struct ContractReview {
     diff: String,
     pub(crate) history_start: usize,
     changed_ranges: Vec<(String, RangeInclusive<usize>)>,
+    pub(crate) verified_review_delta: Option<serde_json::Value>,
 }
 
 impl ContractReview {
@@ -105,11 +152,13 @@ impl ContractReview {
             .rposition(crate::ports::ToolExchange::may_change_workspace)
             .map_or(0, |index| index + 1)
             .max(ledger.history.len() - ledger.revision_history().len());
+        let verified_review_delta = verified_review_delta(ledger, snapshot, history_start, &diff);
         Ok(Self {
             snapshot: snapshot.clone(),
             changed_ranges: changed_ranges(&diff),
             diff,
             history_start,
+            verified_review_delta,
         })
     }
 
@@ -139,6 +188,75 @@ impl ContractReview {
             true,
         )
     }
+}
+
+fn verified_review_delta(
+    ledger: &Ledger,
+    snapshot: &Snapshot,
+    history_start: usize,
+    diff: &str,
+) -> Option<serde_json::Value> {
+    let index = ledger.last_review_edit?;
+    if index + 1 != history_start {
+        return None;
+    }
+    let edit = ledger.history.get(index)?;
+    let first_proof = ledger.history[history_start..]
+        .iter()
+        .find_map(|entry| entry.result.verification_evidence.as_deref())?;
+    if first_proof.before != *snapshot
+        || first_proof.after.as_ref() != Some(snapshot)
+        || first_proof.task_revision != ledger.task.revision
+    {
+        return None;
+    }
+    let delta = match &edit.intent.call {
+        ToolCall::EditFile { path, edits, .. } => {
+            let mut delta = serde_json::json!({"path": path, "edits": edits});
+            if let Some(source) = edits
+                .last()
+                .and_then(|edit| following_checked_source(diff, path, &edit.new))
+            {
+                let mut with_context = delta.clone();
+                with_context["following_checked_source"] = serde_json::json!(source);
+                if with_context.to_string().len() <= 2048 {
+                    delta = with_context;
+                }
+            }
+            delta
+        }
+        _ => return None,
+    };
+    (delta.to_string().len() <= 2048).then_some(delta)
+}
+
+fn following_checked_source(diff: &str, path: &str, replacement: &str) -> Option<String> {
+    if replacement.is_empty() {
+        return None;
+    }
+    let header = format!("+++ b/{path}");
+    let section = diff.split("\ndiff --git ").find(|section| {
+        section
+            .lines()
+            .take_while(|line| !line.starts_with("@@ "))
+            .any(|line| line == header)
+    })?;
+    section.split("\n@@ ").skip(1).find_map(|hunk| {
+        let current = hunk
+            .lines()
+            .skip(1)
+            .filter_map(|line| line.strip_prefix('+').or_else(|| line.strip_prefix(' ')))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let (_, next) = current.split_once(replacement)?;
+        let next = next
+            .trim_start_matches('\n')
+            .lines()
+            .take(12)
+            .collect::<Vec<_>>()
+            .join("\n");
+        (!next.is_empty()).then_some(next)
+    })
 }
 
 fn changed_ranges(diff: &str) -> Vec<(String, RangeInclusive<usize>)> {
@@ -207,6 +325,7 @@ mod tests {
             diff: "旧\n+ 変更\n+ later".into(),
             history_start: 0,
             changed_ranges: Vec::new(),
+            verified_review_delta: None,
         };
         assert_eq!(review.diff_preview(2), ("", true));
         assert_eq!(review.diff_preview(8), ("旧", true));
@@ -233,6 +352,16 @@ mod tests {
     }
 
     #[test]
+    fn review_delta_reuses_the_following_checked_source_without_the_old_side() {
+        let diff = "diff --git a/src/lib.rs b/src/lib.rs\n+++ b/src/lib.rs\n@@ -1,3 +1,3 @@\n-old\n+let start = next;\n while !text.is_char_boundary(start) {\n     start += 1;";
+        assert_eq!(
+            following_checked_source(diff, "src/lib.rs", "let start = next;").as_deref(),
+            Some("while !text.is_char_boundary(start) {\n    start += 1;")
+        );
+        assert!(following_checked_source(diff, "src/other.rs", "let start = next;").is_none());
+    }
+
+    #[test]
     fn calibrates_similar_reviews_across_runs_until_actual_input_exceeds_estimate() {
         let mut meter = ReviewUsage::default();
         let settle = |meter: &mut ReviewUsage, input_tokens, reservation| {
@@ -243,19 +372,20 @@ mod tests {
                 }),
                 reservation,
                 true,
+                false,
             );
         };
         let body = vec![b'a'; 18_000];
-        meter.begin_request(20_508, true);
+        meter.begin_request(20_508, true, false);
         settle(&mut meter, 4625, None);
         assert!(meter.estimate(&body).is_none());
         meter.begin_run(true);
-        meter.begin_request(17_265, true);
+        meter.begin_request(17_265, true, false);
         settle(&mut meter, 3879, None);
         let estimate = meter.estimate(&body).unwrap();
         assert!(estimate.tokens > 4500 && estimate.tokens < 7500);
         assert!(meter.estimate(&vec![b'a'; 32_000]).is_none());
-        meter.begin_request(body.len(), true);
+        meter.begin_request(body.len(), true, false);
         settle(
             &mut meter,
             estimate.tokens + 1,
@@ -265,5 +395,45 @@ mod tests {
             }),
         );
         assert!(meter.estimate(&body).is_none());
+    }
+
+    #[test]
+    fn a_metered_output_limit_teaches_only_the_closeout_projection() {
+        let mut meter = ReviewUsage::default();
+        let reservation = TokenReservation {
+            input: InputTokenEstimate {
+                tokens: 6142,
+                method: InputEstimateMethod::EncodedBytes,
+            },
+            output_tokens: 407,
+        };
+        let input = vec![b'a'; 6014];
+        meter.begin_request(input.len(), true, true);
+        meter.settle(
+            Some(Usage {
+                input_tokens: 1379,
+                output_tokens: 407,
+            }),
+            Some(reservation),
+            false,
+            true,
+        );
+        meter.begin_run(true);
+        assert!(meter.estimate(&input).is_none());
+        assert_eq!(meter.estimate_closeout(&input).unwrap().tokens, 2643);
+        assert!(meter.estimate_closeout(&vec![b'a'; 8000]).is_none());
+        meter.begin_request(input.len(), true, true);
+        meter.settle(
+            Some(Usage {
+                input_tokens: 1379,
+                output_tokens: 407,
+            }),
+            Some(reservation),
+            false,
+            true,
+        );
+        assert_eq!(meter.estimate_closeout(&input).unwrap().tokens, 1729);
+        meter.begin_run(false);
+        assert!(meter.estimate_closeout(&input).is_none());
     }
 }

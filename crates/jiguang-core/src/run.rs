@@ -389,19 +389,21 @@ async fn drive(
             plan.observe_pending_file(|path| tools.file_is_missing(path, work));
         }
         let delivery_check =
-            early_checks::behavior_after_compile(ledger, run, &workspace, &missing).or_else(|| {
-                near_delivery
-                    .then(|| {
-                        early_checks::delivery_recheck(
-                            ledger,
-                            run,
-                            &workspace,
-                            &missing,
-                            delivery.as_ref(),
-                        )
-                    })
-                    .flatten()
-            });
+            early_checks::compile_after_failed_behavior(ledger, run, &workspace, &missing)
+                .or_else(|| early_checks::behavior_after_compile(ledger, run, &workspace, &missing))
+                .or_else(|| {
+                    near_delivery
+                        .then(|| {
+                            early_checks::delivery_recheck(
+                                ledger,
+                                run,
+                                &workspace,
+                                &missing,
+                                delivery.as_ref(),
+                            )
+                        })
+                        .flatten()
+                });
         let runtime_actions = if let Some(check) = delivery_check {
             vec![check]
         } else {
@@ -409,7 +411,7 @@ async fn drive(
                 Some(RecoveryEntry::Read(calls)) => calls,
                 Some(RecoveryEntry::WithSource) => Vec::new(),
                 None => recovery
-                    .prepare_compiler_repair(ledger, run, &workspace)
+                    .prepare_check_repair(ledger, run, &workspace)
                     .into_iter()
                     .collect(),
             }
@@ -522,10 +524,10 @@ async fn drive(
             && repair_view
                 .as_ref()
                 .is_some_and(|view| view.awaiting_assertion_edit());
-        let compiler_check = repair_view
+        let repair_recheck = repair_view
             .as_ref()
             .filter(|_| repair_only)
-            .and_then(|view| view.compiler_recheck_criterion())
+            .and_then(|view| view.recheck_criterion())
             .map(|id| ToolCall::Verify {
                 criterion_id: id.to_owned(),
             });
@@ -716,7 +718,7 @@ async fn drive(
                     ));
                 }
                 let focused =
-                    dispatch_assertion_checks || compact_delivery || compiler_check.is_some();
+                    dispatch_assertion_checks || compact_delivery || repair_recheck.is_some();
                 let replay_native = !focused && review_turn.is_none();
                 if focused {
                     match tools.snapshot(work).await {
@@ -767,7 +769,7 @@ async fn drive(
                 {
                     return Ok(outcome);
                 }
-                if (dispatch_assertion_checks || compiler_check.is_some())
+                if (dispatch_assertion_checks || repair_recheck.is_some())
                     && ledger
                         .history
                         .last()
@@ -786,7 +788,7 @@ async fn drive(
                         restored_source.record_observation(entry);
                     }
                 }
-                if let Some(check) = compiler_check {
+                if let Some(check) = repair_recheck {
                     if ledger
                         .history
                         .last()

@@ -7,7 +7,7 @@ use crate::{
     task::AcceptanceCriterion,
 };
 
-use super::{Run, delivery::DeliveryBudget};
+use super::{Run, delivery::DeliveryBudget, diagnostic_repair::current_failure};
 
 pub(super) fn near_delivery_budget(run: &Run, remaining_tokens: u64) -> bool {
     let output = run.budget.output_tokens;
@@ -167,5 +167,40 @@ pub(super) fn behavior_after_compile(
     });
     (!checked).then(|| ToolCall::Verify {
         criterion_id: behavior.id.clone(),
+    })
+}
+
+pub(super) fn compile_after_failed_behavior(
+    ledger: &Ledger,
+    run: &Run,
+    workspace: &Snapshot,
+    missing: &[String],
+) -> Option<ToolCall> {
+    if run.profile != ProfileId::DeepSeekFlashMessagesV19
+        || ledger.recovery_start.is_some()
+        || !missing.iter().any(|id| id == "compile")
+        || run.budget.tools.saturating_sub(ledger.run_tools) <= missing.len() as u64
+    {
+        return None;
+    }
+    let compile = ledger
+        .task
+        .criterion("compile")
+        .filter(|check| check.after_write.is_none())?;
+    let (index, _) = current_failure(ledger, run, workspace, "behavior")?;
+    let history = ledger.history.get(..index)?;
+    let last_effect = history
+        .iter()
+        .rposition(ToolExchange::may_change_workspace)?;
+    let change = history[last_effect].confirmed_single_file_edit()?;
+    if !ledger.task.names_path(Path::new(&change.path)) {
+        return None;
+    }
+    let attempted = ledger.history[last_effect + 1..].iter().any(|entry| {
+        matches!(&entry.intent.call, ToolCall::Verify { criterion_id } if *criterion_id == compile.id)
+            && entry.result.status != ToolStatus::Skipped
+    });
+    (!attempted).then(|| ToolCall::Verify {
+        criterion_id: compile.id.clone(),
     })
 }

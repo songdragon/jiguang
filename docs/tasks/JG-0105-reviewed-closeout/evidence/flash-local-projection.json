@@ -1,0 +1,24 @@
+{
+  "case": "flash",
+  "wire_bytes": 10471,
+  "runtime_actions": [
+    {
+      "tool": "verify",
+      "criterion_id": "behavior"
+    },
+    {
+      "tool": "read_file",
+      "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+      "start_line": 28,
+      "end_line": 84
+    }
+  ],
+  "reservation": {
+    "input": {
+      "tokens": 10599,
+      "method": "encoded_bytes"
+    },
+    "output_tokens": 6000
+  },
+  "completion_only": false
+}

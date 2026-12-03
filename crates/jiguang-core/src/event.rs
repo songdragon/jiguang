@@ -162,6 +162,8 @@ pub struct Ledger {
     run_unmeasured_requests: u64,
     pending_reservation: Option<TokenReservation>,
     pub(crate) review_usage: ReviewUsage,
+    in_contract_review: bool,
+    pub(crate) last_review_edit: Option<usize>,
     pub run_tools: u64,
     run_history_start: usize,
     resumed_discovery_start: Option<usize>,
@@ -224,6 +226,8 @@ impl Ledger {
             run_unmeasured_requests: 0,
             pending_reservation: None,
             review_usage: ReviewUsage::default(),
+            in_contract_review: false,
+            last_review_edit: None,
             run_tools: 0,
             run_history_start: 0,
             resumed_discovery_start: None,
@@ -292,6 +296,7 @@ impl Ledger {
                 self.validate_revision(&task)?;
                 self.task = task;
                 self.revision_history_start = self.history.len();
+                self.last_review_edit = None;
             }
             Event::RunStarted { run } => {
                 if run.task_revision != self.task.revision {
@@ -313,6 +318,7 @@ impl Ledger {
                 self.run_estimated_tokens = 0;
                 self.run_unmeasured_requests = 0;
                 self.pending_reservation = None;
+                self.in_contract_review = false;
                 self.run_tools = 0;
                 self.run_history_start = self.history.len();
             }
@@ -320,18 +326,25 @@ impl Ledger {
                 attempt,
                 input_bytes,
                 contract_review,
+                completion_only,
                 token_reservation,
                 ..
             } => {
                 self.run_attempts = attempt;
                 self.pending_reservation = token_reservation;
+                self.in_contract_review = contract_review;
                 self.review_usage
-                    .begin_request(input_bytes, contract_review);
+                    .begin_request(input_bytes, contract_review, completion_only);
             }
             Event::ModelFinished { usage, error } => {
                 let reservation = self.pending_reservation.take();
+                self.in_contract_review &= error.is_none();
+                let output_limited = error.as_ref().is_some_and(|error| {
+                    error.kind == crate::model::ModelErrorKind::InvalidOutput
+                        && error.message.contains("max_output_tokens")
+                });
                 self.review_usage
-                    .settle(usage, reservation, error.is_none());
+                    .settle(usage, reservation, error.is_none(), output_limited);
                 if let Some(usage) = usage {
                     self.run_tokens = self.run_tokens.saturating_add(usage.total());
                 } else {
@@ -391,6 +404,16 @@ impl Ledger {
                 reconciled,
             } => {
                 self.finish_tool(execution_id, result, reconciled)?;
+                if self.in_contract_review
+                    && !reconciled
+                    && self
+                        .history
+                        .last()
+                        .and_then(ToolExchange::confirmed_single_file_edit)
+                        .is_some()
+                {
+                    self.last_review_edit = self.history.len().checked_sub(1);
+                }
                 self.remember_baseline_failure(envelope.seq, envelope.run_id.as_deref());
             }
             Event::RunSettled { report } => {

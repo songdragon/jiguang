@@ -14,6 +14,7 @@ use crate::{
 use super::Run;
 
 pub(super) mod assertion;
+mod behavior;
 mod compiler_site;
 mod in_run;
 mod line_edit;
@@ -30,6 +31,7 @@ enum Cause {
         criterion: String,
     },
     CompilerSite(compiler_site::Kind),
+    BehaviorAfterEdit,
     Assertion {
         digest: String,
         registered: bool,
@@ -165,7 +167,7 @@ impl DiagnosticRepair {
         }
         let history = context.history.get(self.proof_index + 1..)?;
         let stage = self.stage(history, anchor, context.workspace)?;
-        if self.compiler_recheck_criterion().is_some() && !matches!(stage, Stage::Edit) {
+        if self.recheck_criterion().is_some() && !matches!(stage, Stage::Edit) {
             return None;
         }
         if self.is_assertion()
@@ -192,14 +194,14 @@ impl DiagnosticRepair {
             })
             .cloned()
             .collect();
-        if (self.is_assertion() || self.compiler_recheck_criterion().is_some())
+        if (self.is_assertion() || self.recheck_criterion().is_some())
             && matches!(stage, Stage::Edit)
             && let Some(tool) = tools.iter_mut().find(|tool| tool.name == "edit_file")
         {
             tool.description =
                 "Replace exact old text in the recorded file version. Supply at least one edit.";
             tool.parameters["properties"]["edits"]["minItems"] = json!(1);
-            if self.registered_assertion_scope() || self.compiler_recheck_criterion().is_some() {
+            if self.registered_assertion_scope() || self.recheck_criterion().is_some() {
                 tool.parameters["properties"]["path"]["enum"] = json!([self.path]);
             }
         }
@@ -280,6 +282,7 @@ impl DiagnosticRepair {
                     | Cause::Assertion { .. }
                     | Cause::MissingFunction { .. }
                     | Cause::CompilerSite(_)
+                    | Cause::BehaviorAfterEdit
             ) && matches!((stage, name), (Stage::Edit, "verify")))
     }
 
@@ -294,10 +297,11 @@ impl DiagnosticRepair {
         matches!(self.cause, Cause::Assertion { .. })
     }
 
-    fn compiler_recheck_criterion(&self) -> Option<&str> {
+    fn recheck_criterion(&self) -> Option<&str> {
         match &self.cause {
             Cause::MissingFunction { criterion, .. } => Some(criterion),
             Cause::CompilerSite(_) => Some("compile"),
+            Cause::BehaviorAfterEdit => Some("behavior"),
             _ => None,
         }
     }
@@ -331,7 +335,7 @@ impl DiagnosticRepair {
     fn read_diagnostic_source(&self) -> ToolCall {
         let (before, after) = if matches!(self.cause, Cause::CompilerSite(_)) {
             (12, 36)
-        } else if self.compiler_recheck_criterion().is_some() {
+        } else if self.recheck_criterion().is_some() {
             (21, 35)
         } else if self.registered_assertion_scope() {
             (31, 42)
@@ -439,7 +443,11 @@ impl DiagnosticRepair {
                     .map(|source| (version, source));
             }
             if let Cause::CompilerSite(kind) = &self.cause {
-                return compiler_site::source_at(entry, &self.path, self.hunk_line, kind)
+                return compiler_site::source_at(entry, &self.path, self.hunk_line, Some(kind))
+                    .map(|source| (version, source));
+            }
+            if matches!(self.cause, Cause::BehaviorAfterEdit) {
+                return compiler_site::source_at(entry, &self.path, self.hunk_line, None)
                     .map(|source| (version, source));
             }
             let (read_path, _) = entry.file_version()?;
@@ -707,8 +715,8 @@ impl RepairView<'_> {
         self.awaiting_assertion_edit() && self.focus.registered_assertion_scope()
     }
 
-    pub(super) fn compiler_recheck_criterion(&self) -> Option<&str> {
-        self.focus.compiler_recheck_criterion()
+    pub(super) fn recheck_criterion(&self) -> Option<&str> {
+        self.focus.recheck_criterion()
     }
 
     pub(super) fn uses_compact_flash_evidence(&self, context: &Context<'_>) -> bool {
@@ -726,7 +734,7 @@ impl RepairView<'_> {
         &self,
         calls: &[crate::model::ToolRequest],
     ) -> Result<(), &'static str> {
-        if self.awaiting_assertion_edit() || self.compiler_recheck_criterion().is_some() {
+        if self.awaiting_assertion_edit() || self.recheck_criterion().is_some() {
             let [edit] = calls else {
                 return Err(
                     "Focused repair needs one edit_file call. Put the replacements in its edits list.",
@@ -767,7 +775,10 @@ impl RepairView<'_> {
             return Err("Copy the exact path and version_id shown in the focused repair request.");
         };
         let permits_multiple = self.focus.registered_assertion_scope()
-            || matches!(self.focus.cause, Cause::CompilerSite(_));
+            || matches!(
+                self.focus.cause,
+                Cause::CompilerSite(_) | Cause::BehaviorAfterEdit
+            );
         if edits.is_empty() || (!permits_multiple && edits.len() != 1) {
             return Err(
                 "Supply a nonempty edits list. This focused repair takes one replacement unless it covers a registered assertion or named compiler site.",
@@ -823,7 +834,9 @@ impl RepairView<'_> {
             Stage::Edit if self.focus.compiler_signature().is_some() =>
                 "Use the observed version_id to repair the localized compiler failure. Compare the previous and current impl declarations, preserve the method bodies and use verify after the edit.".into(),
             Stage::Edit if let Cause::CompilerSite(kind) = &self.focus.cause => kind.edit_guidance().into(),
-            Stage::Edit if self.compiler_recheck_criterion().is_some() =>
+            Stage::Edit if matches!(self.focus.cause, Cause::BehaviorAfterEdit) =>
+                "Repair the behavior shown by the registered check in the indicated implementation. Trace the repaired branch against the original requirements, including boundaries and operation ordering explicitly stated there. Use one edit_file call with the exact observed source. The runtime reruns the failed behavior check after the edit.".into(),
+            Stage::Edit if self.recheck_criterion().is_some() =>
                 "Fix the missing function while preserving the task's required behavior. You can define the small helper next to the call or replace the call with a complete local implementation. Use one edit_file call and the exact observed source. The runtime reruns the failed registered check after the edit.".into(),
             Stage::Edit => "Apply the formatter hunk with edit_file using the observed version_id. Old text must exclude line labels. Then run verify on the edited workspace.".into(),
             Stage::Verify => "Run verify for every missing criterion on this workspace.".into(),
@@ -846,7 +859,7 @@ impl RepairView<'_> {
             _ => None,
         };
         let mut task = context.task_requirements();
-        if self.compiler_recheck_criterion().is_some() {
+        if self.recheck_criterion().is_some() {
             task["goal"] = json!(context.task.goal_without_registered_commands());
         }
         let data = json!({
@@ -875,7 +888,7 @@ impl RepairView<'_> {
                     Cause::CompilerSite(
                         compiler_site::Kind::MissingMethod { .. }
                             | compiler_site::Kind::ArgumentTypeMismatch
-                    )
+                    ) | Cause::BehaviorAfterEdit
                 ) && matches!(self.stage, Stage::Edit)
                 {
                     PromptItem::LocalizedRepair(data.to_string())
@@ -933,7 +946,7 @@ mod tests {
         let repair = detect(valid.into(), &writes).unwrap();
         assert_eq!(repair.path, PATH);
         assert_eq!(repair.hunk_line, 7);
-        assert_eq!(repair.compiler_recheck_criterion(), Some("compile"));
+        assert_eq!(repair.recheck_criterion(), Some("compile"));
         assert!(detect(valid.into(), &[]).is_none());
         assert!(detect(valid.replace(PATH, "../src/lib.rs"), &writes).is_none());
         assert!(detect(format!("{valid}error[E0308]: mismatched types\n"), &writes).is_none());

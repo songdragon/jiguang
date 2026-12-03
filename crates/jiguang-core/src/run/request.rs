@@ -235,6 +235,7 @@ enum RequestMode<'a, 'r> {
     Completion,
     VerifiedCloseout,
     AssertionCloseout,
+    ReviewCloseout(&'a serde_json::Value),
     ContractReview {
         review: &'a ContractReview,
         diff_bytes: usize,
@@ -253,7 +254,7 @@ impl RequestMode<'_, '_> {
             Self::Repair(view) | Self::CompactRepair(view) if view.awaiting_registered_edit() => {
                 768
             }
-            Self::Repair(view) if view.compiler_recheck_criterion().is_some() => 1024,
+            Self::Repair(view) if view.recheck_criterion().is_some() => 1024,
             Self::ContractReview { .. } => 1024,
             mode if mode.completion_only() => 32,
             _ => 16,
@@ -264,7 +265,10 @@ impl RequestMode<'_, '_> {
     fn completion_only(self) -> bool {
         matches!(
             self,
-            Self::Completion | Self::VerifiedCloseout | Self::AssertionCloseout
+            Self::Completion
+                | Self::VerifiedCloseout
+                | Self::AssertionCloseout
+                | Self::ReviewCloseout(_)
         )
     }
 
@@ -304,7 +308,12 @@ impl RequestMode<'_, '_> {
             Self::Repair(view) if view.awaiting_registered_edit() => {
                 Some(Self::CompactRepair(view))
             }
-            Self::ContractReview { .. } => self.reduce_review_evidence(),
+            Self::ContractReview { review, .. } => self.reduce_review_evidence().or_else(|| {
+                review
+                    .verified_review_delta
+                    .as_ref()
+                    .map(Self::ReviewCloseout)
+            }),
             _ => None,
         }
     }
@@ -354,6 +363,14 @@ impl RequestMode<'_, '_> {
         review_usage: &ReviewUsage,
     ) -> Option<InputTokenEstimate> {
         let standard = model.estimate_input_tokens(bytes)?;
+        if matches!(self, Self::ReviewCloseout(_))
+            && model.supports_receipt_calibration()
+            && let Some(estimate) = review_usage
+                .estimate_closeout(bytes)
+                .filter(|estimate| estimate.tokens < standard.tokens)
+        {
+            return Some(estimate);
+        }
         if standard.tokens > available_input
             && matches!(self, Self::ContractReview { .. })
             && model.supports_receipt_calibration()
@@ -390,7 +407,7 @@ impl RequestMode<'_, '_> {
         if self.is_scoped_assertion(context) {
             return calibration.measure_assertion(bytes);
         }
-        if matches!(self, Self::Full { .. }) || self.is_scoped_compiler() {
+        if matches!(self, Self::Full { .. }) || self.is_scoped_recheck() {
             return calibration.measure(bytes);
         }
         None
@@ -404,8 +421,8 @@ impl RequestMode<'_, '_> {
         ) && matches!(self, Self::Repair(view) | Self::CompactRepair(view) if view.awaiting_registered_edit())
     }
 
-    fn is_scoped_compiler(self) -> bool {
-        matches!(self, Self::Repair(view) if view.compiler_recheck_criterion().is_some())
+    fn is_scoped_recheck(self) -> bool {
+        matches!(self, Self::Repair(view) if view.recheck_criterion().is_some())
     }
 }
 
@@ -503,6 +520,9 @@ pub(super) fn prepare_request(
         (_, Some(view)) if !view.awaiting_assertion_edit() || view.awaiting_registered_edit() => {
             RequestMode::Repair(view)
         }
+        _ if !preserves_request_prefix && context.flash_regression_ready() => {
+            RequestMode::CompactDelivery
+        }
         _ => RequestMode::Full {
             tighten_source_view: first_edit,
         },
@@ -557,6 +577,9 @@ pub(super) fn prepare_request(
             RequestMode::CompactRepair(repair) => repair.request(context, output_tokens, true),
             RequestMode::Completion => context.completion_request(output_tokens),
             RequestMode::VerifiedCloseout => context.minimal_completion_request(output_tokens),
+            RequestMode::ReviewCloseout(delta) => {
+                context.review_closeout_request(delta, output_tokens)
+            }
             RequestMode::AssertionCloseout => {
                 super::diagnostic_repair::assertion::closeout(context, output_tokens)
             }
@@ -573,6 +596,7 @@ pub(super) fn prepare_request(
                 review_near_limit,
             ),
         };
+        let output_budget_for_mode = input.max_output_tokens;
         let completion_only = mode.completion_only();
         let repair_only = matches!(mode, RequestMode::Repair(_) | RequestMode::CompactRepair(_));
         let compact_delivery = matches!(mode, RequestMode::CompactDelivery);
@@ -607,7 +631,7 @@ pub(super) fn prepare_request(
         let limit = if bytes.len() > input_bytes {
             RequestLimit::Bytes { preserves_prefix }
         } else {
-            let minimum_output = mode.minimum_output(preferred_output, context, first_edit);
+            let minimum_output = mode.minimum_output(output_budget_for_mode, context, first_edit);
             let available_input = remaining_tokens.saturating_sub(minimum_output);
             let Some(input) =
                 mode.estimate_input(context, model, &bytes, available_input, review_usage)
@@ -624,7 +648,7 @@ pub(super) fn prepare_request(
                 });
             };
             let affordable_output = remaining_tokens.saturating_sub(input.tokens);
-            if output_tokens > affordable_output
+            if output_budget_for_mode > affordable_output
                 && let Some(smaller) = mode
                     .for_more_output(context, preserves_prefix)
                     .or_else(|| mode.tighten_source_view(context, preserves_request_prefix))
@@ -646,10 +670,10 @@ pub(super) fn prepare_request(
                 shape,
                 input,
                 remaining_tokens,
-                output_tokens,
+                output_budget_for_mode,
                 if mode.is_scoped_assertion(context) {
                     InputProjection::ScopedAssertion
-                } else if mode.is_scoped_compiler() {
+                } else if mode.is_scoped_recheck() {
                     InputProjection::ScopedCompiler
                 } else if first_action.is_some()
                     && matches!(
@@ -668,7 +692,7 @@ pub(super) fn prepare_request(
             );
             let affordable_output = remaining_tokens.saturating_sub(input.tokens);
             if affordable_output >= minimum_output {
-                if output_tokens > affordable_output {
+                if output_budget_for_mode > affordable_output {
                     output_tokens = affordable_output;
                     continue;
                 }
@@ -681,9 +705,9 @@ pub(super) fn prepare_request(
                     visible_source: visible_source(),
                     token_reservation: Some(TokenReservation {
                         input,
-                        output_tokens,
+                        output_tokens: output_budget_for_mode,
                     }),
-                    // A scoped compiler repair may use normal receipts. It does not train their estimate.
+                    // A scoped verification repair may use normal receipts. It does not train their estimate.
                     calibration_sample: if matches!(mode, RequestMode::Full { .. })
                         || mode.is_scoped_assertion(context)
                     {

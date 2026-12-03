@@ -5,7 +5,7 @@ use jiguang_core::{
         ModelAdapter, ModelError, ModelErrorKind as Kind, ModelReply, ModelTurn, Usage,
     },
     ports::ToolStatus,
-    tool_specs::EDIT_LINES_TOOL,
+    tool_specs::{CREATE_FILE_TOOL, EDIT_LINES_TOOL},
 };
 use reqwest::{Client, StatusCode, Url};
 use serde::{Deserialize, Serialize};
@@ -95,7 +95,7 @@ impl Messages {
             }
             [tool]
                 if request.allow_tools
-                    && matches!(tool.name, "edit_file" | EDIT_LINES_TOOL)
+                    && matches!(tool.name, "edit_file" | EDIT_LINES_TOOL | CREATE_FILE_TOOL)
                     && request
                         .items
                         .iter()
@@ -979,6 +979,17 @@ mod tests {
         request.tools = &tools[..1];
         request.items = vec![PromptItem::Feedback("Ordinary edit.".into())];
         assert_eq!(body(&request)["thinking"]["type"], "enabled");
+        let create = [ToolSpec {
+            name: CREATE_FILE_TOOL,
+            description: "Create the registered regression file",
+            parameters: json!({"type":"object"}),
+        }];
+        request.tools = &create;
+        request.items = vec![PromptItem::LocalizedRepair(
+            "One pending regression.".into(),
+        )];
+        assert_eq!(body(&request)["thinking"]["type"], "disabled");
+        assert_eq!(body(&request)["tools"][0]["name"], CREATE_FILE_TOOL);
     }
 
     #[test]

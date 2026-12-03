@@ -64,6 +64,20 @@ POLICIES = {
                              "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 13200, "events"),
     "flash-argument-type": ("deepseek-flash-messages-v19", "deepseek-flash-messages-v19", "deepseek-flash",
                             "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 12100, "events"),
+    "gpt-review-closeout": ("openai-responses-v9", "openai-responses-v9", "gpt-6.2-sol",
+                            "https://api.openai.com/v1/responses", "OPENAI_API_KEY", 6549, "search"),
+    "flash-behavior-edit": ("deepseek-flash-messages-v19", "deepseek-flash-messages-v19", "deepseek-flash",
+                            "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 14000, "events"),
+    "gpt-metered-closeout": ("openai-responses-v9", "openai-responses-v9", "gpt-6.2-sol",
+                             "https://api.openai.com/v1/responses", "OPENAI_API_KEY", 4763, "search"),
+    "flash-filter-repair": ("deepseek-flash-messages-v19", "deepseek-flash-messages-v19", "deepseek-flash",
+                             "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 12000, "events"),
+    "gpt-repeated-closeout": ("openai-responses-v9", "openai-responses-v9", "gpt-6.2-sol",
+                              "https://api.openai.com/v1/responses", "OPENAI_API_KEY", 3059, "search"),
+    "gpt-context-closeout": ("openai-responses-v9", "openai-responses-v9", "gpt-6.2-sol",
+                             "https://api.openai.com/v1/responses", "OPENAI_API_KEY", 8200, "search"),
+    "flash-regression-create": ("deepseek-flash-messages-v19", "deepseek-flash-messages-v19", "deepseek-flash",
+                                 "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 12000, "events"),
 }
 
 
