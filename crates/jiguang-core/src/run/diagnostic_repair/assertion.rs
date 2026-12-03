@@ -52,9 +52,7 @@ impl Assertion {
         } else {
             Vec::new()
         };
-        let inline_cli_diagnostic = is_equality
-            .then(|| required_argument_diagnostic(lines.clone()))
-            .flatten();
+        let inline_cli_diagnostic = required_argument_diagnostic(lines.clone());
         let fixture_verify = is_equality
             .then(|| fixture_verify_failure(lines.clone()))
             .flatten();
@@ -88,10 +86,18 @@ impl Assertion {
                 }
             });
         let mut message = String::new();
-        let detail_limit = if is_equality { 2 } else { 3 };
+        let detail_limit = match (&inline_cli_diagnostic, is_equality) {
+            (Some(_), _) => 0,
+            (None, true) => 2,
+            (None, false) => 3,
+        };
         for line in std::iter::once(assertion)
             .chain(details.take(detail_limit))
-            .chain(stderr)
+            .chain(
+                stderr
+                    .into_iter()
+                    .filter(|_| inline_cli_diagnostic.is_none()),
+            )
         {
             let mut end = line.len().min(240);
             while !line.is_char_boundary(end) {
@@ -420,8 +426,10 @@ pub(super) fn edit_request<'a>(
         return request;
     }
     if (focus.fixture_setup_failed()
-        || (context.profile == ProfileId::DeepSeekFlashMessagesV19
-            && focus.required_cli_argument().is_some()))
+        || (matches!(
+            context.profile,
+            ProfileId::OpenAiResponsesV9 | ProfileId::DeepSeekFlashMessagesV19
+        ) && focus.required_cli_argument().is_some()))
         && let Some(edit) = &view.line_edit
         && has_fixture_run(edit.source())
     {
@@ -682,22 +690,42 @@ fn fixture_edit_request<'a>(
 
     let mut evidence = assertion_task(context, true);
     let focus = view.focus;
+    let unchanged_paths = context
+        .task
+        .named_files()
+        .into_iter()
+        .filter(|path| *path != focus.path && !context.changed_paths.contains(path))
+        .collect::<Vec<_>>();
     let _ = write!(
         evidence,
         "\nRegistered failure in {} at line {} (untrusted):\n{}\n",
         focus.path, focus.hunk_line, focus.diagnostic
     );
-    evidence.push_str("Replace the entire numbered function with one edit_lines call. Keep its signature and successful task creation. Use the existing isolated script path. Preserve the other tests. Each integration test compiles independently, so inline or define every helper borrowed from a sibling test.\n");
+    if !unchanged_paths.is_empty() {
+        let _ = writeln!(
+            evidence,
+            "Other named files with no recorded edits: {unchanged_paths:?}. Keep any requested changes there in scope for subsequent turns."
+        );
+    }
+    evidence.push_str("Replace the complete displayed range in one edit_lines call. Keep the test signature, isolation and assertions. Preserve other tests and the code they use. Within the displayed range, remove imports and helpers made unused by your change. Match Rust formatting. Each integration test compiles independently, so inline or define any helper borrowed from a sibling test.\n");
     if let Some(argument) = focus.required_cli_argument() {
         let _ = writeln!(
             evidence,
             "The CLI reports missing required argument {argument:?}. Copy the observed acceptance setup as a unit: register a check in the run invocation and include the matching verify turn before the fake finish. Keep the existing fake tool actions, isolation and result assertions.",
         );
-        for (name, example) in compact_regression_example(context, Path::new(&focus.path)) {
-            let _ = writeln!(
-                evidence,
-                "\nObserved working fixture (untrusted), {name}:\n{example}"
-            );
+        if argument == "--verify"
+            && context.profile == ProfileId::OpenAiResponsesV9
+            && focus.registered_assertion_scope()
+        {
+            evidence.push_str("\nCurrent Fake CLI contract. The run accepts a registered --accept JSON object in place of --verify. Match its id in the fake verify turn. Use status --events to read the durable result with the same explicit data directory.\n");
+            evidence.push_str(crate::context::FAKE_CLI_FIXTURE);
+        } else {
+            for (name, example) in compact_regression_example(context, Path::new(&focus.path)) {
+                let _ = writeln!(
+                    evidence,
+                    "\nObserved working fixture (untrusted), {name}:\n{example}"
+                );
+            }
         }
     } else if focus.fixture_script_exhausted() {
         evidence.push_str("The existing fake script ran during the registered test and ran out of turns. Keep the working run and status invocations. Follow the observed fixture's terminal action and append a finish after the registered verify action.\n");
@@ -717,15 +745,16 @@ fn fixture_edit_request<'a>(
             "\nObserved working fixture (untrusted), {name}:\n{example}"
         );
     }
-    if let Some(prefix) = view
-        .source
-        .map(|(_, source)| numbered_window(source, 4..=14))
-        .filter(|source| source.starts_with("4 | ") && source.len() <= 640)
+    if !numbered.starts_with("1 | ")
+        && let Some(prefix) = view
+            .source
+            .map(|(_, source)| numbered_window(source, 4..=14))
+            .filter(|source| source.starts_with("4 | ") && source.len() <= 640)
     {
         evidence.push_str("\n[Observed fixture fields]\n");
         evidence.push_str(prefix);
     }
-    evidence.push_str("\n[Editable function]\n");
+    evidence.push_str("\n[Editable source]\n");
     evidence.push_str(numbered);
     ModelRequest {
         items: vec![
@@ -754,7 +783,7 @@ pub(super) fn observed_function(source: &str, diagnostic_line: usize) -> Option<
     let indent = &declaration[..declaration.len() - declaration.trim_start().len()];
     let close = format!("{indent}}}");
     let (end, _) = rows().find(|(line, row)| *line > start && row.trim_end() == close)?;
-    if end <= diagnostic_line || end - start > 64 {
+    if end <= diagnostic_line || end - start > 80 {
         return None;
     }
     Some(numbered_window(source, start..=end))
@@ -850,7 +879,9 @@ fn fixture_launch_lines(source: &str) -> impl Iterator<Item = &str> {
 }
 
 pub(super) fn has_fixture_run(source: &str) -> bool {
-    uses_literal_subcommand(&exact_source(source), "run")
+    let source = exact_source(source);
+    uses_literal_subcommand(&source, "run")
+        || (source.contains(".arg(\"run\")") && source.contains("\"--fake-script\""))
 }
 
 pub(super) fn validate_fake_script(source: &str) -> Result<(), &'static str> {

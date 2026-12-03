@@ -394,7 +394,15 @@ impl DiagnosticRepair {
                 .or_else(|| self.required_cli_argument().map(|_| "run"))
             && let Some(function) = assertion::unique_literal_function(primary, literal)
         {
-            return LineEdit::new(version, function).map(LineEdit::whole_range);
+            let source = if self.required_cli_argument() == Some("--verify")
+                && primary.len() <= crate::context::REGRESSION_EXAMPLE_BYTES
+                && regression_build::fully_observed(context, version, primary)
+            {
+                primary
+            } else {
+                function
+            };
+            return LineEdit::new(version, source).map(LineEdit::whole_range);
         }
         if profile == ProfileId::DeepSeekFlashMessagesV19
             && (self.fixture_setup_failed() || self.required_cli_argument().is_some())
@@ -1161,6 +1169,12 @@ impl RepairView<'_> {
         self.awaiting_assertion_edit() && self.focus.registered_assertion_scope()
     }
 
+    pub(super) fn repairs_fixture_acceptance(&self) -> bool {
+        self.awaiting_registered_edit()
+            && self.line_edit.is_some()
+            && self.focus.required_cli_argument() == Some("--verify")
+    }
+
     pub(super) fn recheck_criterion(&self) -> Option<&str> {
         self.focus.recheck_criterion()
     }
@@ -1823,6 +1837,25 @@ mod tests {
         assert!(assertion::source_at(&read, PATH, "new", 42, false, false).is_none());
         read.result.output = "src/lib.rs sha256=new\n42 | panic!(\"unexpected\");\n".into();
         assert!(assertion::source_at(&read, PATH, "new", 42, true, false).is_none());
+    }
+
+    #[test]
+    fn registered_boolean_assertion_retains_the_complete_cli_usage() {
+        let log = concat!(
+            "thread 'fixture' (42) panicked at src/lib.rs:42:7:\n",
+            "run failed:\n\n",
+            "error: the following required arguments were not provided:\n",
+            "  --verify <JSON_ARGV>\n\n",
+            "Usage: jiguang run --verify <JSON_ARGV> <GOAL>\n",
+        );
+        let history = [changed_file(PATH)];
+        let evidence = assertion::Assertion::from_registered_log(log, &history, PATH).unwrap();
+        assert_eq!(
+            assertion::required_cli_argument(&evidence.diagnostic),
+            Some("--verify")
+        );
+        let unrelated = log.replace("src/lib.rs", "tests/different.rs");
+        assert!(assertion::Assertion::from_registered_log(&unrelated, &history, PATH).is_none());
     }
 
     #[test]

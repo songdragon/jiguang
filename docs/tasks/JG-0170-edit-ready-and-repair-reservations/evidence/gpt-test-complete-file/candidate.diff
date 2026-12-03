@@ -1,0 +1,183 @@
+diff --git a/crates/jiguang-platform/src/tools.rs b/crates/jiguang-platform/src/tools.rs
+index 8fc3f22..60dcd70 100644
+--- a/crates/jiguang-platform/src/tools.rs
++++ b/crates/jiguang-platform/src/tools.rs
+@@ -432,16 +432,16 @@ impl WorkspaceTools<'_> {
+             }
+             for (index, line) in text.lines().enumerate() {
+                 work.check().map_err(error)?;
+-                if !line.contains(query) {
++                let Some(match_start) = line.find(query) else {
+                     continue;
+-                }
++                };
+                 use std::fmt::Write;
+                 let _ = writeln!(
+                     &mut output,
+                     "{}:{}:{}",
+                     path.display(),
+                     index + 1,
+-                    preview(line, 512)
++                    search_preview(line, match_start, query.len())
+                 );
+                 hits += 1;
+                 if hits == 200 {
+@@ -654,6 +654,36 @@ pub fn validate_argv(argv: &[String]) -> Result<(), ToolResult> {
+     Ok(())
+ }
+ 
++fn search_preview(line: &str, match_start: usize, match_len: usize) -> String {
++    const LIMIT: usize = 512;
++    const OMISSION: &str = "…";
++
++    if line.len() <= LIMIT {
++        return line.to_owned();
++    }
++
++    // Reserve room for both markers and keep up to half the spare bytes
++    // before the match. Rounding the start forward preserves the match budget.
++    let budget = LIMIT - 2 * OMISSION.len();
++    let preceding = (budget - match_len.min(256)) / 2;
++    let mut start = match_start.saturating_sub(preceding);
++    while !line.is_char_boundary(start) {
++        start += 1;
++    }
++    let prefix = if start == 0 { "" } else { OMISSION };
++    let available = LIMIT - prefix.len();
++    let (end, suffix) = if line.len() - start <= available {
++        (line.len(), "")
++    } else {
++        let mut end = start + available - OMISSION.len();
++        while !line.is_char_boundary(end) {
++            end -= 1;
++        }
++        (end, OMISSION)
++    };
++    format!("{prefix}{}{suffix}", &line[start..end])
++}
++
+ fn preview(text: &str, limit: usize) -> String {
+     if text.len() <= limit {
+         return text.to_owned();
+diff --git a/crates/jiguang-cli/tests/search_preview.rs b/crates/jiguang-cli/tests/search_preview.rs
+new file mode 100644
+index 0000000..2f2580c
+--- /dev/null
++++ b/crates/jiguang-cli/tests/search_preview.rs
+@@ -0,0 +1,116 @@
++use std::{fs, process::Command};
++
++use serde_json::{Value, json};
++
++#[test]
++fn search_keeps_a_late_literal_visible_in_the_durable_tool_output() {
++    let directory = tempfile::tempdir().unwrap();
++    let workspace = directory.path().join("repo");
++    let data_dir = directory.path().join("data");
++    fs::create_dir(&workspace).unwrap();
++    assert!(
++        Command::new("git")
++            .args(["init", "-q", "--template="])
++            .current_dir(&workspace)
++            .status()
++            .unwrap()
++            .success()
++    );
++
++    let literal = "needle-吉光";
++    let line = format!("{}{literal}{}", "前".repeat(240), "後".repeat(240));
++    fs::write(workspace.join("sample.txt"), format!("{line}\n")).unwrap();
++
++    let script = directory.path().join("fake.json");
++    fs::write(
++        &script,
++        serde_json::to_vec(&json!([
++            {"action": "tool", "call": {"tool": "search", "query": literal}},
++            {"action": "tool", "call": {"tool": "verify", "criterion_id": "behavior"}},
++            {"action": "finish", "message": "Done."}
++        ]))
++        .unwrap(),
++    )
++    .unwrap();
++
++    let output = Command::new(env!("CARGO_BIN_EXE_jiguang"))
++        .current_dir(&workspace)
++        .env("HOME", directory.path())
++        .env("XDG_DATA_HOME", &data_dir)
++        .env("XDG_STATE_HOME", directory.path().join("state"))
++        .arg("run")
++        .arg("--workspace")
++        .arg(&workspace)
++        .arg("--data-dir")
++        .arg(&data_dir)
++        .args(["--provider", "fake", "--fake-script"])
++        .arg(&script)
++        .args([
++            "--accept",
++            r#"{"id":"behavior","requirement":"Run the fixture check","argv":["true"]}"#,
++            "Find the literal in the workspace.",
++        ])
++        .output()
++        .unwrap();
++    assert!(
++        output.status.success(),
++        "run failed: {}\n{}",
++        String::from_utf8_lossy(&output.stdout),
++        String::from_utf8_lossy(&output.stderr)
++    );
++
++    let output = Command::new(env!("CARGO_BIN_EXE_jiguang"))
++        .current_dir(&workspace)
++        .env("HOME", directory.path())
++        .env("XDG_DATA_HOME", &data_dir)
++        .env("XDG_STATE_HOME", directory.path().join("state"))
++        .args(["status", "--events", "--workspace"])
++        .arg(&workspace)
++        .arg("--data-dir")
++        .arg(&data_dir)
++        .output()
++        .unwrap();
++    assert!(
++        output.status.success(),
++        "status failed: {}\n{}",
++        String::from_utf8_lossy(&output.stdout),
++        String::from_utf8_lossy(&output.stderr)
++    );
++    let events: Vec<Value> = std::str::from_utf8(&output.stdout)
++        .unwrap()
++        .lines()
++        .map(|line| serde_json::from_str(line).unwrap())
++        .collect();
++    let execution_id = events
++        .iter()
++        .find(|event| {
++            event["kind"] == "tool_started" && event["intent"]["call"]["tool"] == "search"
++        })
++        .and_then(|event| event["intent"]["execution_id"].as_str())
++        .expect("expected a durable search start event");
++    let result = &events
++        .iter()
++        .find(|event| event["kind"] == "tool_finished" && event["execution_id"] == execution_id)
++        .expect("expected a durable search result")["result"];
++    assert_eq!(result["status"], "ok");
++    let mut lines = result["output"].as_str().unwrap().lines();
++    assert_eq!(
++        lines.next(),
++        Some("Matches: 1. Unreadable, non-text or oversized files skipped: 0. Limited: false.")
++    );
++    let preview = lines
++        .next()
++        .and_then(|line| line.strip_prefix("sample.txt:1:"))
++        .expect("expected one durable search hit");
++    assert_eq!(lines.next(), None);
++    assert!(preview.len() <= 512, "oversized preview: {preview:?}");
++    let excerpt = preview
++        .strip_prefix('…')
++        .and_then(|text| text.strip_suffix('…'))
++        .expect("the source exceeds the byte budget on both sides of the hit");
++    assert!(excerpt.contains(literal), "literal missing: {preview:?}");
++    assert!(
++        line.contains(excerpt),
++        "excerpt is not contiguous: {preview:?}"
++    );
++}

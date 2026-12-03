@@ -210,6 +210,7 @@ pub(super) struct PreparedRequest {
     pub(super) compact_delivery: bool,
     pub(super) cli_contract: bool,
     pub(super) cli_edit_ready: bool,
+    pub(super) cli_dependency_path: Option<String>,
     pub(super) verification_edit: Option<VerificationActions>,
     pub(super) compact_named_review: bool,
     pub(super) review_decision: bool,
@@ -371,7 +372,7 @@ impl<'a> RequestMode<'a, '_> {
                     && matches!(method, InputEstimateMethod::EncodedBytes) =>
             {
                 if context.can_project_prewrite() {
-                    InputProjection::ResponsesPrewrite
+                    InputProjection::ResponsesSource
                 } else {
                     InputProjection::Responses
                 }
@@ -685,9 +686,19 @@ impl<'a> RequestMode<'a, '_> {
         }
     }
 
-    fn reuses_flash_source_receipts(self, context: &Context<'_>) -> bool {
-        context.profile == ProfileId::DeepSeekFlashMessagesV19
-            && matches!(self, Self::Repair(view) | Self::CompactRepair(view) if view.awaiting_rechecked_edit())
+    fn discovery_receipt_projection(self, profile: ProfileId) -> Option<InputProjection> {
+        let (Self::Repair(view) | Self::CompactRepair(view)) = self else {
+            return None;
+        };
+        match profile {
+            ProfileId::DeepSeekFlashMessagesV19 if view.awaiting_rechecked_edit() => {
+                Some(InputProjection::FocusedSourceRepair)
+            }
+            ProfileId::OpenAiResponsesV9 if view.repairs_fixture_acceptance() => {
+                Some(InputProjection::ResponsesSource)
+            }
+            _ => None,
+        }
     }
 
     fn retains_calibration_sample(self, context: &Context<'_>) -> bool {
@@ -829,6 +840,9 @@ pub(super) fn prepare_request(
     let cli_edit_ready = cli_contract
         .as_ref()
         .is_some_and(|facts| facts["ready_to_edit"] == true);
+    let cli_dependency_path = cli_contract
+        .as_ref()
+        .and_then(|facts| facts["first_dependency_edit"].as_str());
     let current_failures = if !preserves_request_prefix && context.recovery_start.is_none() {
         context.current_failures()
     } else {
@@ -965,6 +979,9 @@ pub(super) fn prepare_request(
         let pending = context.pending_creation;
         let mut files = context.task.named_files();
         files.retain(|path| pending != Some(std::path::Path::new(path)));
+        if let Some(target) = cli_dependency_path {
+            files.retain(|path| path == target);
+        }
         let mut readable = files.iter().map(String::as_str).collect::<Vec<_>>();
         readable.extend(
             Context::instruction_docs(context.project_instructions)
@@ -1269,6 +1286,9 @@ pub(super) fn prepare_request(
                     compact_delivery,
                     cli_contract,
                     cli_edit_ready: cli_contract && cli_edit_ready,
+                    cli_dependency_path: cli_dependency_path
+                        .filter(|_| cli_contract)
+                        .map(str::to_owned),
                     verification_edit,
                     compact_named_review,
                     review_decision,
@@ -1295,10 +1315,9 @@ pub(super) fn prepare_request(
             let calibrated =
                 calibration.choose(shape, input, remaining_tokens, desired_output, projection);
             let input = if calibrated.tokens == input.tokens
-                && mode.reuses_flash_source_receipts(context)
+                && let Some(projection) = mode.discovery_receipt_projection(context.profile)
             {
-                // Before the first repair, the same task already has metered source-bearing
-                // discovery requests. Keep the estimate bounded by that cohort.
+                // Keep this estimate bounded by the same task's metered source-bearing requests.
                 calibration.choose(
                     shape.map(|sample| InputSample {
                         scoped_edit: false,
@@ -1307,7 +1326,7 @@ pub(super) fn prepare_request(
                     input,
                     remaining_tokens,
                     desired_output,
-                    InputProjection::FocusedSourceRepair,
+                    projection,
                 )
             } else if cli_contract && calibrated.tokens == input.tokens {
                 calibration.choose(
@@ -1358,6 +1377,9 @@ pub(super) fn prepare_request(
                     compact_delivery,
                     cli_contract,
                     cli_edit_ready: cli_contract && cli_edit_ready,
+                    cli_dependency_path: cli_dependency_path
+                        .filter(|_| cli_contract)
+                        .map(str::to_owned),
                     verification_edit,
                     compact_named_review,
                     review_decision,

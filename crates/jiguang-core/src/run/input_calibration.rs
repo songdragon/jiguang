@@ -35,7 +35,7 @@ pub(super) enum InputProjection {
     Regular,
     BaselineDiscovery,
     Responses,
-    ResponsesPrewrite,
+    ResponsesSource,
     ScopedRequest,
     ScopedEdit,
     ScopedReview,
@@ -108,7 +108,7 @@ impl Observations {
         .then(|| shape.bytes.saturating_sub(self.largest_bytes))
     }
 
-    fn prewrite_growth(&self, shape: InputSample) -> Option<u64> {
+    fn source_projection_growth(&self, shape: InputSample) -> Option<u64> {
         let in_range = shape.bytes >= self.smallest_bytes.div_ceil(2)
             && shape.bytes <= self.largest_bytes.saturating_add(self.largest_bytes / 2);
         if !in_range || (self.count < MIN_SAMPLES && !self.has_concordant_pair(4)) {
@@ -177,8 +177,8 @@ impl InputCalibration {
         let concordant_pair =
             matches!(projection, InputProjection::Responses) && samples.concordant_pair(shape);
         let growth = match projection {
-            InputProjection::ResponsesPrewrite | InputProjection::ScopedReview => {
-                samples.prewrite_growth(shape)?
+            InputProjection::ResponsesSource | InputProjection::ScopedReview => {
+                samples.source_projection_growth(shape)?
             }
             _ if samples.comparable_size(shape, minimum) || concordant_pair => 0,
             InputProjection::BaselineDiscovery | InputProjection::ScopedRequest => {
@@ -202,7 +202,7 @@ impl InputCalibration {
             | InputProjection::BaselineDiscovery
             | InputProjection::Responses => return None,
             // Newly retained localized source and policy text may be denser than the samples.
-            InputProjection::ResponsesPrewrite => shape
+            InputProjection::ResponsesSource => shape
                 .non_ascii_bytes
                 .saturating_sub(samples.largest_non_ascii_bytes),
             // A compact projection can remove ASCII while retaining the same multilingual
@@ -625,17 +625,17 @@ mod tests {
         let ascii = calibration
             .estimate(
                 shape(expanded.bytes, 1_791),
-                InputProjection::ResponsesPrewrite,
+                InputProjection::ResponsesSource,
             )
             .unwrap();
         let selected = calibration
-            .estimate(expanded, InputProjection::ResponsesPrewrite)
+            .estimate(expanded, InputProjection::ResponsesSource)
             .unwrap();
         assert_eq!(selected.tokens - ascii.tokens, 3_129 - 1_791);
         assert!(selected.tokens + 6_000 <= 13_525);
         assert!(
             calibration
-                .estimate(shape(21_265, 3_129), InputProjection::ResponsesPrewrite)
+                .estimate(shape(21_265, 3_129), InputProjection::ResponsesSource)
                 .is_none()
         );
     }

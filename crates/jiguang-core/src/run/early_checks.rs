@@ -89,16 +89,14 @@ pub(super) fn cli_contract_observation(
     let (proof_index, failure) = current_failure(ledger, run, workspace, "behavior")?;
     let revision_start = ledger.history.len() - ledger.revision_history().len();
     let prior_history = ledger.history.get(revision_start..proof_index)?;
+    let unchanged_baseline =
+        workspace == &run.baseline && !prior_history.iter().any(ToolExchange::may_change_workspace);
     let history_start = match prior_history
         .iter()
         .rposition(|entry| entry.confirmed_single_file_edit().is_some())
     {
         Some(edit) => revision_start + edit + 1,
-        None if workspace == &run.baseline
-            && !prior_history.iter().any(ToolExchange::may_change_workspace) =>
-        {
-            proof_index + 1
-        }
+        None if unchanged_baseline => proof_index + 1,
         None => return None,
     };
     let history = &ledger.history[history_start..];
@@ -113,6 +111,11 @@ pub(super) fn cli_contract_observation(
             .declaration_read(history)
             .or_else(|| observation.dispatch_read(history))
             .or_else(|| observation.dispatch_callee_read(history, &ledger.task))
+            .or_else(|| {
+                (run.profile == ProfileId::DeepSeekFlashMessagesV19 && unchanged_baseline)
+                    .then(|| cli_dependency_file_read(&ledger.task, history))
+                    .flatten()
+            })
             .or_else(|| cli_definition_read(&ledger.task, history))
             .or_else(|| {
                 (run.profile == ProfileId::DeepSeekFlashMessagesV19)
@@ -128,6 +131,18 @@ pub(super) fn cli_contract_observation(
             });
     }
     Some(search)
+}
+
+pub(crate) const CLI_DEPENDENCY_LINES: usize = 180;
+
+fn cli_dependency_file_read(task: &Task, history: &[ToolExchange]) -> Option<ToolCall> {
+    let location = cli_definition(task, history)?;
+    let read = ToolCall::ReadFile {
+        path: location.path.to_owned(),
+        start_line: Some(1),
+        end_line: Some(CLI_DEPENDENCY_LINES),
+    };
+    (!history.iter().any(|entry| entry.intent.call == read)).then_some(read)
 }
 
 fn cli_dependency_search(
@@ -352,7 +367,8 @@ pub(crate) fn cli_contract_sources(
         let (path, _) = entry.file_version()?;
         let (_, source) = entry.result.output.split_once('\n')?;
         let source = if let Some(site) = site {
-            cli_source_excerpt(source, site.line, site.source)
+            let trailing = if is_definition(entry) { 6 } else { 0 };
+            cli_source_excerpt(source, site.line, site.source, trailing)
         } else {
             source.lines().take(40).collect::<Vec<_>>().join("\n")
         };
@@ -410,7 +426,8 @@ pub(crate) fn cli_contract_sources(
     };
     Some(
         serde_json::json!({"failure": diagnostic, "source": sources, "ready_to_edit": ready,
-        "missing_cli_argument": missing_cli_argument}),
+        "missing_cli_argument": missing_cli_argument,
+        "observed_dependency": definition.filter(|_| missing_cli_argument && ready).map(|site| site.path)}),
     )
 }
 
@@ -584,9 +601,10 @@ fn new_cli_source<'a>(path: &str, source: &'a str, shown: &SourceCoverage) -> Op
     None
 }
 
-fn cli_source_excerpt(source: &str, line: usize, header: &str) -> String {
+fn cli_source_excerpt(source: &str, line: usize, header: &str, trailing: usize) -> String {
     let indentation = header.len() - header.trim_start().len();
     let start = line.saturating_sub(3);
+    let mut end = line.saturating_add(40);
     let mut excerpt = Vec::new();
     for row in source.lines() {
         let Some((number, code)) = assertion::numbered_row(row) else {
@@ -595,7 +613,7 @@ fn cli_source_excerpt(source: &str, line: usize, header: &str) -> String {
         if number < start {
             continue;
         }
-        if number > line.saturating_add(40) {
+        if number > end {
             break;
         }
         excerpt.push(row);
@@ -603,7 +621,7 @@ fn cli_source_excerpt(source: &str, line: usize, header: &str) -> String {
             && code.len() - code.trim_start().len() == indentation
             && matches!(code.trim(), "}" | "},")
         {
-            break;
+            end = end.min(number.saturating_add(trailing));
         }
     }
     excerpt.join("\n")
@@ -1206,6 +1224,16 @@ mod tests {
         assert_eq!(new_cli_source(path, text, &shown), Some(text));
         shown.record(path, "10 | }\n");
         assert_eq!(new_cli_source(path, text, &shown), None);
+    }
+
+    #[test]
+    fn dependency_excerpt_can_keep_the_boundary_after_the_method() {
+        let source = "8 |     fn read() {\n9 |         open();\n10 |     }\n11 | }\n12 | \n13 | fn next() {\n14 | }";
+        let declaration = "    fn read() {";
+        let entry = cli_source_excerpt(source, 8, declaration, 0);
+        assert!(entry.ends_with("10 |     }"));
+        let dependency = cli_source_excerpt(source, 8, declaration, 3);
+        assert!(dependency.ends_with("13 | fn next() {"));
     }
 
     #[test]

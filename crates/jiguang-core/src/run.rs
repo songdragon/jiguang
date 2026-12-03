@@ -25,7 +25,7 @@ pub(crate) mod delivery;
 mod diagnostic_repair;
 pub(crate) use diagnostic_repair::{compiler_location, panic_site};
 mod early_checks;
-pub(crate) use early_checks::cli_contract_sources;
+pub(crate) use early_checks::{CLI_DEPENDENCY_LINES, cli_contract_sources};
 mod failure;
 mod file_version;
 pub(crate) mod input_calibration;
@@ -652,6 +652,7 @@ async fn drive(
             compact_delivery,
             cli_contract,
             cli_edit_ready,
+            cli_dependency_path,
             verification_edit,
             compact_named_review,
             review_decision,
@@ -792,6 +793,7 @@ async fn drive(
                     &visible_source,
                     pending_creation,
                     cli_edit_ready,
+                    cli_dependency_path.as_deref(),
                 ),
                 None if let Some(scope) = verification_edit.as_ref() => {
                     DeliveryMode::VerificationEdit(scope)
@@ -1151,6 +1153,7 @@ enum DeliveryMode<'a> {
         &'a SourceCoverage,
         Option<&'a std::path::Path>,
         bool,
+        Option<&'a str>,
     ),
     FirstAction(
         delivery::FirstAction,
@@ -1168,17 +1171,22 @@ fn validate_reply(
     scope: ReplayScope<'_>,
 ) -> Result<(ModelReply, bool), ModelError> {
     let normalized = match mode {
-        DeliveryMode::CliContract(guide_paths, visible, pending_creation, edit_ready) => {
-            prepare_cli_contract_reply(
-                &mut reply,
-                ledger,
-                guide_paths,
-                visible,
-                pending_creation,
-                edit_ready,
-            )
-            .map_err(str::to_owned)
-        }
+        DeliveryMode::CliContract(
+            guide_paths,
+            visible,
+            pending_creation,
+            edit_ready,
+            dependency,
+        ) => prepare_cli_contract_reply(
+            &mut reply,
+            ledger,
+            guide_paths,
+            visible,
+            pending_creation,
+            edit_ready,
+            dependency,
+        )
+        .map_err(str::to_owned),
         DeliveryMode::Normal(pending, visible) => pending
             .map_or(Ok(()), |path| delivery::omit_pending_read(&mut reply, path))
             .and_then(|()| delivery::omit_visible_reads(&mut reply, visible)),
@@ -1274,10 +1282,16 @@ fn prepare_cli_contract_reply(
     visible: &SourceCoverage,
     pending_creation: Option<&std::path::Path>,
     edit_ready: bool,
+    dependency: Option<&str>,
 ) -> Result<(), &'static str> {
     let Some(original) = reply.turn.tool_requests_mut() else {
         return Ok(());
     };
+    if let Some(target) = dependency
+        && !matches!(original, [edit] if matches!(&edit.call, ToolCall::EditFile { path, .. } if path == target))
+    {
+        return Err("Use one edit_file on the observed dependency before editing its callers.");
+    }
     let task = &ledger.task;
     let mut kept = Vec::with_capacity(original.len());
     let mut omitted_read = false;

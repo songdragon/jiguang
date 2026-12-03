@@ -37,7 +37,12 @@ impl<T: ModelAdapter> ModelAdapter for LocalReply<T> {
     }
 
     fn prepare(&self, request: &ModelRequest<'_>) -> Result<Vec<u8>, ModelError> {
-        self.provider.prepare(request)
+        let bytes = self.provider.prepare(request)?;
+        if env::var_os("JIGUANG_REPLAY_TRACE").is_some() {
+            let tools: Vec<_> = request.tools.iter().map(|tool| tool.name).collect();
+            eprintln!("Candidate: input={} bytes; output={}; tools={tools:?}", bytes.len(), request.max_output_tokens);
+        }
+        Ok(bytes)
     }
 
     async fn next_turn(
@@ -85,7 +90,7 @@ fn wire_facts(wire: &Value) -> Value {
                         .filter_map(|block| block["text"].as_str())
                 }),
         );
-    let decoded: Vec<Value> = items
+    let decoded: Vec<Value> = items.clone()
         .filter_map(|text| serde_json::from_str(text).ok())
         .collect();
     let sources = decoded
@@ -101,13 +106,28 @@ fn wire_facts(wire: &Value) -> Value {
             json!({"path":row["path"],"version_id":row["version_id"],
                    "shows_caller":text.contains("preview(line, 512)"),
                    "shows_definition":text.contains("fn preview("), "shows_cli_argument":text.contains("Status {"),
-                   "shows_store_read":text.contains("fn read(")})
+                   "shows_store_read":text.contains("fn read("),
+                   "shows_storage_boundary":text.contains("fn read(") && text.contains("fn db_error("),
+                   "shows_storage_declaration":text.contains("pub struct SqliteStore")})
         })
         .collect();
     json!({
         "tools": tools, "source": source_rows,
         "implementation_path": decoded.iter().find_map(|item| item.get("implementation_path")),
         "cli_ready": cli.is_some_and(|item| item["ready_to_edit"] == true),
+        "thinking": wire["thinking"]["type"],
+        "has_verify_fixture": items.clone().any(|text| {
+            text.contains("CLI reports missing required argument")
+                && text.contains("--verify") && text.contains("--accept")
+                && text.contains("status --events") && text.contains("criterion_id")
+        }),
+        "has_unchanged_tool_docs": items.clone().any(|text| {
+            text.contains("Other named files with no recorded edits")
+                && text.contains("crates/jiguang-core/src/tool_specs.rs")
+        }),
+        "has_fixture_helpers": items.clone().any(|text| {
+            text.contains("[Editable source]") && text.contains("fn collect_durable_previews(")
+        }),
         "has_current_failure": decoded.iter().any(|item| {
             item["failed_behavior_output_untrusted"].is_string() ||
             item["current_behavior_and_cli_source"]["failure"].is_string()

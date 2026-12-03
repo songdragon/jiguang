@@ -1,0 +1,26 @@
+   Compiling jiguang-core v0.1.0 (/private/tmp/jg170/negative-search/workspace/crates/jiguang-core)
+   Compiling jiguang-platform v0.1.0 (/private/tmp/jg170/negative-search/workspace/crates/jiguang-platform)
+   Compiling jiguang-cli v0.1.0 (/private/tmp/jg170/negative-search/workspace/crates/jiguang-cli)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.67s
+     Running tests/search_preview.rs (/private/tmp/jg170/cleanup-gpt/target/debug/deps/search_preview-d9bafaec8ee032c8)
+
+running 1 test
+test search_keeps_a_late_literal_visible_in_the_durable_tool_output ... FAILED
+
+failures:
+
+---- search_keeps_a_late_literal_visible_in_the_durable_tool_output stdout ----
+
+thread 'search_keeps_a_late_literal_visible_in_the_durable_tool_output' (81794011) panicked at crates/jiguang-cli/tests/search_preview.rs:105:5:
+assertion `left == right` failed
+  left: Some("[preview truncated]")
+ right: None
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    search_keeps_a_late_literal_visible_in_the_durable_tool_output
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.99s
+
+error: test failed, to rerun pass `-p jiguang-cli --test search_preview`
