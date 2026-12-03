@@ -541,8 +541,16 @@ impl WorkspaceTools<'_> {
                 ));
             }
         };
+        let no_tests_executed = result.status.success()
+            && criterion_id
+                .and_then(|id| self.task.criterion(id))
+                .and_then(|check| check.after_write.as_deref())
+                .is_some_and(|path| {
+                    command::empty_regression(argv, Path::new(path), &result.stdout)
+                });
+        let passed = result.status.success() && !no_tests_executed;
         let mut observation = self.command_observation(
-            if result.status.success() {
+            if passed {
                 ToolStatus::Ok
             } else {
                 ToolStatus::Error
@@ -550,8 +558,13 @@ impl WorkspaceTools<'_> {
             format!("Command {:?} exited with {}.", argv, result.status),
             result.stdout,
             result.stderr,
-            criterion_id.is_some() && !result.status.success(),
+            criterion_id.is_some() && !passed,
         );
+        if no_tests_executed {
+            observation.output.push_str(
+                "\nThe registered Cargo regression executed zero tests. Add an executable test that exercises the required behavior.",
+            );
+        }
         if let Some((criterion_id, before)) = criterion_id.zip(before) {
             let after = match self.workspace.snapshot(work).await {
                 Ok(after) => {
@@ -576,6 +589,7 @@ impl WorkspaceTools<'_> {
                 exit_code: result.status.code(),
                 before,
                 after,
+                no_tests_executed,
                 legacy: false,
             }));
         }

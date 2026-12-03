@@ -1,0 +1,73 @@
+{
+  "openai_exact_checkpoint": {
+    "bytes": 17046,
+    "tools": [
+      "edit_lines"
+    ],
+    "fixture_evidence": {
+      "sibling_source": true,
+      "accept_and_position": true,
+      "fake_script_argument": true,
+      "durable_events_invocation": true
+    },
+    "required_cli_argument_visible": true,
+    "still_has_working_example": true,
+    "line_range": [
+      80,
+      117
+    ]
+  },
+  "flash_before": {
+    "bytes": 6103,
+    "tools": [
+      "read_file",
+      "write_file",
+      "request_input",
+      "edit_file"
+    ],
+    "fixture_evidence": {
+      "sibling_source": false,
+      "accept_and_position": false,
+      "fake_script_argument": false,
+      "durable_events_invocation": false
+    },
+    "zero_tests_in_request": false,
+    "verification_status": "ok",
+    "exit_code": 0,
+    "no_tests_executed": false,
+    "requests": 2,
+    "remaining_tokens_before_second_request": 7570,
+    "second_request_reservation": {
+      "input": {
+        "tokens": 6231,
+        "method": "encoded_bytes"
+      },
+      "output_tokens": 1339
+    }
+  },
+  "flash_after": {
+    "bytes": 3896,
+    "tools": [
+      "edit_lines"
+    ],
+    "fixture_evidence": {
+      "sibling_source": true,
+      "accept_and_position": true,
+      "fake_script_argument": true,
+      "durable_events_invocation": true
+    },
+    "zero_tests_in_request": true,
+    "verification_status": "error",
+    "exit_code": 0,
+    "no_tests_executed": true,
+    "requests": 2,
+    "remaining_tokens_before_second_request": 7570,
+    "second_request_reservation": {
+      "input": {
+        "tokens": 4024,
+        "method": "encoded_bytes"
+      },
+      "output_tokens": 3546
+    }
+  }
+}

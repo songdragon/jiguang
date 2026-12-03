@@ -409,6 +409,9 @@ pub(super) fn edit_request<'a>(
     if let Some(argument) = focus.rejected_cli_argument() {
         evidence.push_str(&format!("The CLI rejected the literal argument {argument:?}. Repair the invocation using the observed sibling test's command, arguments and fixture setup. Keep the requested behavior assertions.\n"));
     }
+    if let Some(argument) = focus.required_cli_argument() {
+        evidence.push_str(&format!("The CLI reports missing required argument {argument:?}. Copy the working launch and acceptance setup as a unit, including any verification turn required by the fake script. Keep the requested behavior assertions.\n"));
+    }
     if last_edit_was_unchanged(context.history, path, version) {
         evidence.push_str("The previous edit changed no bytes. The read version still applies. Edit the diagnostic target using a different replacement.\n");
     }
@@ -425,7 +428,10 @@ pub(super) fn edit_request<'a>(
         ));
     } else if sibling_context {
         let bytes = match (full_sibling_example, compact) {
-            (true, false) if focus.rejected_cli_argument().is_some() => {
+            (true, false)
+                if focus.rejected_cli_argument().is_some()
+                    || focus.required_cli_argument().is_some() =>
+            {
                 crate::context::REGRESSION_EXAMPLE_BYTES
             }
             (true, false) => 4096,
@@ -662,6 +668,21 @@ pub(super) fn rejected_cli_argument(diagnostic: &str) -> Option<&str> {
     }
     let (_, reported) = diagnostic.split_once("unexpected argument '")?;
     let (argument, _) = reported.split_once('\'')?;
+    bounded_long_argument(argument)
+}
+
+pub(super) fn required_cli_argument(diagnostic: &str) -> Option<&str> {
+    let (_, required) =
+        diagnostic.split_once("the following required arguments were not provided:\n")?;
+    let (fields, _) = required.split_once("Usage:")?;
+    let mut required = fields
+        .lines()
+        .filter_map(|line| line.split_whitespace().next());
+    let argument = bounded_long_argument(required.next()?)?;
+    required.next().is_none().then_some(argument)
+}
+
+fn bounded_long_argument(argument: &str) -> Option<&str> {
     let flag = argument.strip_prefix("--")?;
     (!flag.is_empty()
         && flag.len() <= 64
@@ -671,8 +692,8 @@ pub(super) fn rejected_cli_argument(diagnostic: &str) -> Option<&str> {
     .then_some(argument)
 }
 
-pub(super) fn rejected_argument_function<'a>(source: &'a str, argument: &str) -> Option<&'a str> {
-    let literal = format!("\"{argument}\"");
+pub(super) fn unique_literal_function<'a>(source: &'a str, literal: &str) -> Option<&'a str> {
+    let literal = format!("\"{literal}\"");
     let mut occurrences = source
         .lines()
         .filter_map(numbered_row)
@@ -758,12 +779,53 @@ fn fixture_lifecycle<'a>(context: &'a Context<'_>, target: &str) -> Option<(&'a 
     {
         sites.push(line);
     }
+    Some((name, excerpt_around_sites(source, &sites, 6, 5)))
+}
+
+pub(super) fn compact_regression_example<'a>(
+    context: &'a Context<'_>,
+    target: &Path,
+) -> Vec<(&'a str, std::borrow::Cow<'a, str>)> {
+    let examples = context.sibling_test_source(target, crate::context::REGRESSION_EXAMPLE_BYTES);
+    if let [(name, source)] = examples.as_slice()
+        && let Some(excerpt) = observed_regression_anchors(source)
+    {
+        return vec![(name, excerpt.into())];
+    }
+    context
+        .sibling_test_source(target, 3072)
+        .into_iter()
+        .map(|(path, source)| (path, source.into()))
+        .collect()
+}
+
+fn observed_regression_anchors(source: &str) -> Option<String> {
+    let markers = [
+        "\"--data-dir\"",
+        "\"--fake-script\"",
+        "fn verify(",
+        "[\"run\",",
+        "[\"status\", \"--events\"]",
+    ];
+    let sites = markers
+        .iter()
+        .map(|marker| {
+            source
+                .lines()
+                .filter_map(numbered_row)
+                .find_map(|(line, code)| code.contains(marker).then_some(line))
+        })
+        .collect::<Option<Vec<_>>>()?;
+    Some(excerpt_around_sites(source, &sites, 4, 4))
+}
+
+fn excerpt_around_sites(source: &str, sites: &[usize], before: usize, after: usize) -> String {
     let mut excerpt = String::new();
     let mut previous = 0;
     for (line, code) in source.lines().filter_map(numbered_row) {
         if sites
             .iter()
-            .any(|&site| (site.saturating_sub(6)..=site + 5).contains(&line))
+            .any(|&site| (site.saturating_sub(before)..=site.saturating_add(after)).contains(&line))
         {
             if previous != 0 && line != previous + 1 {
                 excerpt.push_str("[Separate source range]\n");
@@ -773,7 +835,7 @@ fn fixture_lifecycle<'a>(context: &'a Context<'_>, target: &str) -> Option<(&'a 
             previous = line;
         }
     }
-    Some((name, excerpt))
+    excerpt
 }
 
 fn observed_cli_subcommands(context: &Context<'_>) -> Option<String> {
@@ -1016,6 +1078,17 @@ mod tests {
         assert!(scope.starts_with("40 | ") && scope.ends_with("43 |     }\n"));
         assert!(super::fixture_function(source, 45).is_none());
         assert!(super::fixture_function(&source[..source.find("43 | ").unwrap()], 42).is_none());
+    }
+
+    #[test]
+    fn missing_cli_argument_needs_a_usage_block_and_one_bounded_option() {
+        let diagnostic = "error: the following required arguments were not provided:\n  --verify <JSON_ARGV>\n\nUsage: jiguang run";
+        assert_eq!(super::required_cli_argument(diagnostic), Some("--verify"));
+        let multiple = diagnostic.replace("Usage:", "  --other <ARG>\n\nUsage:");
+        assert!(super::required_cli_argument(&multiple).is_none());
+        assert!(super::required_cli_argument("missing --verify").is_none());
+        let source = "40 | fn task() {\n41 |     cli.args([\"run\", title]);\n42 | }\n";
+        assert_eq!(super::unique_literal_function(source, "run"), Some(source));
     }
 
     #[test]

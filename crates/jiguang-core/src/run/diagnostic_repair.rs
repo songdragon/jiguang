@@ -308,8 +308,10 @@ impl DiagnosticRepair {
             return None;
         }
         if profile == ProfileId::OpenAiResponsesV9
-            && let Some(argument) = self.rejected_cli_argument()
-            && let Some(function) = assertion::rejected_argument_function(primary, argument)
+            && let Some(literal) = self
+                .rejected_cli_argument()
+                .or_else(|| self.required_cli_argument().map(|_| "run"))
+            && let Some(function) = assertion::unique_literal_function(primary, literal)
         {
             return LineEdit::new(version, function).map(LineEdit::whole_range);
         }
@@ -395,9 +397,16 @@ impl DiagnosticRepair {
             .flatten()
     }
 
+    fn required_cli_argument(&self) -> Option<&str> {
+        self.registered_assertion_scope()
+            .then(|| assertion::required_cli_argument(&self.diagnostic))
+            .flatten()
+    }
+
     fn needs_fixture_example(&self) -> bool {
         matches!(self.cause, Cause::RegressionBuild { .. })
             || self.rejected_cli_argument().is_some()
+            || self.required_cli_argument().is_some()
             || self.rejected_cli_subcommand().is_some()
             || self.fixture_setup_failed()
     }
@@ -405,7 +414,8 @@ impl DiagnosticRepair {
     fn is_incomplete_single_line_test(&self, source: &str) -> bool {
         matches!(self.cause, Cause::RegressionBuild { .. })
             && self.hunk_line == 1
-            && self.diagnostic.contains("found `<eof>`")
+            && (self.diagnostic.contains("found `<eof>`")
+                || self.diagnostic == regression_build::ZERO_TESTS_DIAGNOSTIC)
             && source.strip_prefix("1 | ").is_some_and(|text| {
                 let mut lines = text.lines();
                 lines
@@ -927,6 +937,10 @@ impl RepairView<'_> {
         matches!(self.focus.cause, Cause::RegressionBuild { .. })
     }
 
+    pub(super) fn can_compact_regression_build(&self) -> bool {
+        self.repairs_regression_build() && matches!(self.stage, Stage::Edit)
+    }
+
     pub(super) fn needs_full_verification(&self) -> bool {
         self.awaiting_assertion_edit()
             || self.repairs_regression_build()
@@ -1137,10 +1151,15 @@ impl RepairView<'_> {
             task["goal"] = json!(context.task.goal_without_registered_commands());
         }
         let sibling_example = self.repairs_regression_build().then(|| {
-            context.sibling_test_source(
-                Path::new(&self.focus.path),
-                crate::context::REGRESSION_EXAMPLE_BYTES,
-            )
+            let path = Path::new(&self.focus.path);
+            if compact {
+                return assertion::compact_regression_example(context, path);
+            }
+            context
+                .sibling_test_source(path, crate::context::REGRESSION_EXAMPLE_BYTES)
+                .into_iter()
+                .map(|(path, source)| (path, std::borrow::Cow::Borrowed(source)))
+                .collect()
         });
         let paired = self.paired_source.map(|(path, (version_id, source))| {
             json!({"path": path, "version_id": version_id, "untrusted_source": source})

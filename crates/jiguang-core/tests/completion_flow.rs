@@ -141,6 +141,7 @@ impl ToolExecutor for Fixture {
                     exit_code: Some(i32::from(status != ToolStatus::Ok)),
                     before: snapshot.clone(),
                     after: Some(snapshot),
+                    no_tests_executed: false,
                     legacy: false,
                 }));
             }

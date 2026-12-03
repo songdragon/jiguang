@@ -124,6 +124,8 @@ pub struct VerificationEvidence {
     pub before: Snapshot,
     pub after: Option<Snapshot>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_tests_executed: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub legacy: bool,
 }
 
@@ -222,7 +224,9 @@ impl ToolExchange {
             && proof.criterion_id == check.id
             && proof.argv == check.argv
             && proof.task_revision == revision
-            && proof.exit_code.is_some_and(|code| code != 0)
+            && proof.exit_code.is_some_and(|code| {
+                code != 0 || (proof.no_tests_executed && check.after_write.is_some())
+            })
             && proof.after.as_ref() == Some(&proof.before))
             .then_some(proof)
     }

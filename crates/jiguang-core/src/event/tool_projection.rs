@@ -161,6 +161,7 @@ impl Ledger {
                 exit_code: Some(0),
                 before: snapshot.clone(),
                 after: Some(snapshot.clone()),
+                no_tests_executed: false,
                 legacy: true,
             }));
         }

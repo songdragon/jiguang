@@ -1,0 +1,1 @@
+Token budget has 7570 remaining. Required context is estimated at 7563 input tokens and needs 1024 output tokens.

@@ -266,8 +266,9 @@ impl Recovery {
             end_line: Some(96),
         });
         let diagnostic_read = repair.read_diagnostic_source();
-        let cli_argument =
-            run.profile == ProfileId::OpenAiResponsesV9 && repair.rejected_cli_argument().is_some();
+        let cli_argument = run.profile == ProfileId::OpenAiResponsesV9
+            && (repair.rejected_cli_argument().is_some()
+                || repair.required_cli_argument().is_some());
         let prefix = (cli_argument
             || (repair.hunk_line <= 96
                 && !repair
@@ -352,7 +353,8 @@ impl Recovery {
         repair: DiagnosticRepair,
     ) -> Option<RecoveryEntry> {
         let allow_changed_diagnostic = run.profile == ProfileId::OpenAiResponsesV9
-            || matches!(repair.cause, super::Cause::BehaviorAfterEdit);
+            || matches!(repair.cause, super::Cause::BehaviorAfterEdit)
+            || repair.diagnostic == regression_build::ZERO_TESTS_DIAGNOSTIC;
         if self.attempted_sites.iter().any(|(path, line, diagnostic)| {
             *path == repair.path
                 && *line == repair.hunk_line

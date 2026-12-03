@@ -598,6 +598,7 @@ mod tests {
             exit_code: Some(1),
             before: baseline.clone(),
             after: Some(baseline.clone()),
+            no_tests_executed: false,
             legacy: false,
         }));
         ledger.history = vec![exchange(

@@ -1571,6 +1571,7 @@ mod tests {
             exit_code: Some(1),
             before: snapshot.clone(),
             after: Some(snapshot.clone()),
+            no_tests_executed: false,
             legacy: false,
         }));
         let history = [

@@ -297,7 +297,11 @@ impl RequestMode<'_, '_> {
             Self::Repair(view) | Self::CompactRepair(view) if view.awaiting_registered_edit() => {
                 768
             }
-            Self::Repair(view) if view.recheck_criterion().is_some() => 1024,
+            Self::Repair(view) | Self::CompactRepair(view)
+                if view.recheck_criterion().is_some() =>
+            {
+                1024
+            }
             Self::ContractReview { .. } | Self::ReviewAssertion(_) => 1024,
             mode if mode.completion_only() => 32,
             _ => 16,
@@ -349,7 +353,9 @@ impl RequestMode<'_, '_> {
             Self::Full { .. } if !preserves_prefix && context.shorten() => Some(self),
             Self::Full { .. } if context.can_use_completion_only() => Some(Self::Completion),
             Self::Completion => Some(Self::VerifiedCloseout),
-            Self::Repair(view) if view.awaiting_registered_edit() => {
+            Self::Repair(view)
+                if view.awaiting_registered_edit() || view.can_compact_regression_build() =>
+            {
                 Some(Self::CompactRepair(view))
             }
             Self::ContractReview { review, .. } => self.reduce_review_evidence().or_else(|| {
@@ -852,6 +858,7 @@ mod tests {
             exit_code: Some(code),
             before: snapshot.clone(),
             after: Some(snapshot.clone()),
+            no_tests_executed: false,
             legacy: false,
         }));
         ToolExchange {

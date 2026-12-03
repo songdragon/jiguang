@@ -35,6 +35,38 @@ pub enum CommandError {
     },
 }
 
+pub(super) fn empty_regression(argv: &[String], file: &Path, stdout: &Captured) -> bool {
+    let [cargo, test, args @ ..] = argv else {
+        return false;
+    };
+    if cargo != "cargo" || test != "test" || stdout.truncated {
+        return false;
+    }
+    let mut args = args.iter().take_while(|arg| arg.as_str() != "--");
+    let mut targets = Vec::new();
+    while let Some(arg) = args.next() {
+        if arg == "--test" {
+            targets.push(args.next().map(String::as_str));
+        } else if let Some(target) = arg.strip_prefix("--test=") {
+            targets.push(Some(target));
+        }
+    }
+    if file.extension().is_none_or(|extension| extension != "rs")
+        || !matches!(&targets[..], [Some(target)] if file.file_stem().is_some_and(|stem| stem == *target))
+    {
+        return false;
+    }
+    let output = String::from_utf8_lossy(&stdout.bytes);
+    let mut summaries = output
+        .lines()
+        .filter(|line| line.starts_with("test result: "));
+    summaries
+        .next()
+        .is_some_and(|line| line.starts_with("test result: ok. 0 passed; 0 failed;"))
+        && summaries.next().is_none()
+        && output.lines().any(|line| line == "running 0 tests")
+}
+
 pub async fn run(
     root: &Path,
     argv: &[String],
@@ -124,4 +156,39 @@ async fn capture(mut reader: impl AsyncRead + Unpin, captured: &mut Captured) ->
         captured.bytes.extend_from_slice(&buffer[..keep]);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod regression_tests {
+    use super::*;
+
+    #[test]
+    fn empty_results_must_name_the_registered_rust_target() {
+        let result = Captured {
+            bytes: b"running 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out\n".to_vec(),
+            truncated: false,
+        };
+        let file = Path::new("tests/regression.rs");
+        let argv = |args: &[&str]| args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>();
+        assert!(empty_regression(
+            &argv(&["cargo", "test", "--test=regression"]),
+            file,
+            &result
+        ));
+        assert!(!empty_regression(
+            &argv(&["cargo", "test", "--test", "other"]),
+            file,
+            &result
+        ));
+        assert!(!empty_regression(
+            &argv(&["cargo", "test", "--", "--test", "regression"]),
+            file,
+            &result
+        ));
+        assert!(!empty_regression(
+            &argv(&["cargo", "test", "--test", "regression", "--test", "other"]),
+            file,
+            &result
+        ));
+    }
 }

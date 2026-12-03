@@ -10,6 +10,9 @@ use crate::{
 
 use super::{Cause, DiagnosticRepair, Run, compiler_location, current_failure};
 
+pub(super) const ZERO_TESTS_DIAGNOSTIC: &str =
+    "The registered Cargo regression executed zero tests.";
+
 pub(super) fn detect(ledger: &Ledger, run: &Run, workspace: &Snapshot) -> Option<DiagnosticRepair> {
     let mut candidates = ledger
         .task
@@ -23,7 +26,12 @@ pub(super) fn detect(ledger: &Ledger, run: &Run, workspace: &Snapshot) -> Option
             if !super::super::early_checks::wrote_path(writes, target) {
                 return None;
             }
-            let (hunk_line, diagnostic) = diagnostic(&failure.result.output, target)?;
+            let evidence = failure.result.verification_evidence.as_deref()?;
+            let (hunk_line, diagnostic) = if evidence.no_tests_executed {
+                (1, ZERO_TESTS_DIAGNOSTIC.into())
+            } else {
+                diagnostic(&failure.result.output, target)?
+            };
             Some(DiagnosticRepair {
                 path: target.to_str()?.into(),
                 hunk_line,

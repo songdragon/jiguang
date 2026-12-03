@@ -151,7 +151,10 @@ fn assessments<'a>(
                 {
                     return Err(MissingReason::WorkspaceChanged);
                 }
-                if result.status != ToolStatus::Ok || proof.exit_code != Some(0) {
+                if result.status != ToolStatus::Ok
+                    || proof.exit_code != Some(0)
+                    || proof.no_tests_executed
+                {
                     return Err(MissingReason::Failed);
                 }
                 Ok(result)
@@ -193,6 +196,7 @@ mod tests {
             exit_code: Some(0),
             before: snapshot.clone(),
             after: Some(snapshot.clone()),
+            no_tests_executed: false,
             legacy: false,
         }));
         let exchange = ToolExchange {

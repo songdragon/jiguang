@@ -31,3 +31,5 @@ Flash 将占位文本改成了一行注释，登记的 Cargo 验收退出码为 
 两份候选均缺少题面要求的工具说明文件改动，独立评分在范围门禁停止。Flash 的候选还缺少实际回归用例。两份原始补丁的 SHA-256 均与独立评分记录一致。续作结果需与同一构建的冷启动矩阵分别比较。
 
 全量 Rust 测试、格式、严格 Clippy、离线任务 20/20、写后恢复 4/4 和签名 Messages 恢复通过。[离线任务](evidence/offline.json) · [恢复回放](evidence/recovery.json)
+
+零测试门禁、缺参数修复和受预算约束的范例压缩见 [JG-0124](../JG-0124-regression-execution-proof/README.md)。

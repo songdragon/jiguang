@@ -80,6 +80,77 @@ fn verify(id: &str) -> Value {
 }
 
 #[test]
+fn an_empty_registered_cargo_regression_cannot_complete_the_task() {
+    let fixture = Fixture::new("");
+    fs::write(
+        fixture.workspace.join("Cargo.toml"),
+        "[package]\nname = \"regression-fixture\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+    )
+    .unwrap();
+    for directory in ["src", "tests"] {
+        fs::create_dir(fixture.workspace.join(directory)).unwrap();
+    }
+    fs::write(fixture.workspace.join("src/lib.rs"), "").unwrap();
+    assert!(
+        Command::new("cargo")
+            .args(["generate-lockfile", "--offline"])
+            .current_dir(&fixture.workspace)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let target_dir = fixture.directory.path().join("cargo-target");
+    let check = json!({
+        "id": "regression", "requirement": "Run the new regression",
+        "after_write": "tests/regression.rs",
+        "argv": ["cargo", "test", "--test", "regression", "--offline", "--locked",
+            "--target-dir", target_dir],
+    })
+    .to_string();
+    let placeholder = "// placeholder\n";
+    let write = |contents: &str, expected_sha256: Value| {
+        json!({"action":"tool","call":{
+            "tool":"write_file", "path":"tests/regression.rs", "contents":contents,
+            "expected_sha256":expected_sha256
+        }})
+    };
+    let failed = fixture.run(
+        &["run", "Add `tests/regression.rs`", "--accept", &check],
+        &[write(placeholder, Value::Null), verify("regression")],
+        1,
+    );
+    assert_ne!(failed["outcome"], "completed");
+    let events = fixture.cli().args(["status", "--events"]).output().unwrap();
+    assert!(events.status.success());
+    let empty_test = String::from_utf8(events.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .find(|event| event["result"]["verification_evidence"]["no_tests_executed"] == true)
+        .unwrap();
+    assert_eq!(empty_test["result"]["status"], "error");
+    assert_eq!(
+        empty_test["result"]["verification_evidence"]["exit_code"],
+        0
+    );
+
+    let good = fixture.run(
+        &["resume"],
+        &[
+            write(
+                "#[test]\nfn exercise() {}\n",
+                json!(jiguang_platform::storage::artifacts::sha256(
+                    placeholder.as_bytes()
+                )),
+            ),
+            verify("regression"),
+        ],
+        0,
+    );
+    assert_eq!(good["outcome"], "completed");
+}
+
+#[test]
 fn a_wrong_creation_digest_reports_the_null_value_needed_to_recover() {
     let fixture = Fixture::new("original\n");
     let check = fixture.acceptance("expected", "original\n");
