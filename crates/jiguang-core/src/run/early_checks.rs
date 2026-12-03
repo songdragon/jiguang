@@ -129,3 +129,43 @@ pub(super) fn wrote_path(history: &[ToolExchange], path: &Path) -> bool {
                 && change.before.as_deref() != Some(change.after.as_str())
         })
 }
+
+pub(super) fn behavior_after_compile(
+    ledger: &Ledger,
+    run: &Run,
+    workspace: &Snapshot,
+    missing: &[String],
+) -> Option<ToolCall> {
+    if run.profile != ProfileId::DeepSeekFlashMessagesV19
+        || ledger.recovery_start.is_some()
+        || !missing.iter().any(|id| id == "behavior")
+        || missing.iter().any(|id| id == "compile")
+        || run.budget.tools.saturating_sub(ledger.run_tools) <= missing.len() as u64
+    {
+        return None;
+    }
+    let behavior = ledger.task.criterion("behavior")?;
+    ledger.task.criterion("compile")?;
+    if behavior.after_write.is_some() {
+        return None;
+    }
+    let history = ledger.revision_history();
+    let last_edit = history
+        .iter()
+        .rposition(|entry| entry.confirmed_single_file_edit().is_some())?;
+    let checked = history[last_edit + 1..].iter().any(|entry| {
+        entry
+            .result
+            .verification_evidence
+            .as_deref()
+            .is_some_and(|proof| {
+                proof.criterion_id == behavior.id
+                    && proof.task_revision == run.task_revision
+                    && proof.before == *workspace
+                    && proof.after.as_ref() == Some(workspace)
+            })
+    });
+    (!checked).then(|| ToolCall::Verify {
+        criterion_id: behavior.id.clone(),
+    })
+}

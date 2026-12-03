@@ -58,6 +58,12 @@ POLICIES = {
                             "https://api.openai.com/v1/responses", "OPENAI_API_KEY", 15064, "search"),
     "gpt-review-action": ("openai-responses-v9", "openai-responses-v9", "gpt-6.2-sol",
                            "https://api.openai.com/v1/responses", "OPENAI_API_KEY", 8157, "search"),
+    "gpt-changed-hunk": ("openai-responses-v9", "openai-responses-v9", "gpt-6.2-sol",
+                         "https://api.openai.com/v1/responses", "OPENAI_API_KEY", 11000, "search"),
+    "flash-missing-method": ("deepseek-flash-messages-v19", "deepseek-flash-messages-v19", "deepseek-flash",
+                             "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 13200, "events"),
+    "flash-argument-type": ("deepseek-flash-messages-v19", "deepseek-flash-messages-v19", "deepseek-flash",
+                            "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 12100, "events"),
 }
 
 
@@ -91,7 +97,7 @@ def run(args, case):
                 "--max-runs", "1", "--timeout", "300", "--request-timeout", "70",
                 "--format-on-closeout", prior["format_on_closeout"],
                 "--allow-command", json.dumps(formatter)]
-    if args.case in {"gpt-contract-review", "flash-contract-review", "gpt-review-retained", "gpt-review-bounded", "gpt-review-action"}:
+    if prior.get("review_before_completion") or args.case in {"gpt-contract-review", "flash-contract-review"}:
         settings.append("--review-before-completion")
     dump(args.out / "manifest.json", {
         "binary_sha256": sha256(args.binary.read_bytes()).hexdigest(),

@@ -276,7 +276,6 @@ impl RequestMode<'_, '_> {
             Self::Completion if context.profile.uses_flash_recovery() => {
                 Some(Self::VerifiedCloseout)
             }
-            Self::ContractReview { .. } => self.reduce_review_evidence(),
             _ => None,
         }
     }
@@ -510,12 +509,15 @@ pub(super) fn prepare_request(
     };
     let mut output_tokens = preferred_output;
     let review_near_limit = remaining_tokens < output_budget.saturating_mul(2);
+    let review_has_edit_source =
+        review_near_limit && review.is_some_and(|review| context.has_review_hunk(review));
     let review_tools: Vec<_> = if review.is_some() {
         context
             .tools
             .iter()
             .filter(|tool| {
                 tool.name != "verify"
+                    && (!review_has_edit_source || tool.name != "read_file")
                     && (!review_near_limit
                         || matches!(
                             tool.name,

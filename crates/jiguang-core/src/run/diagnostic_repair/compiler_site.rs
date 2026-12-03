@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::{collections::BTreeSet, path::Path};
 
 use crate::{
     ports::{ToolCall, ToolExchange},
@@ -10,6 +10,8 @@ use super::{Cause, DiagnosticRepair, assertion::numbered_row, compiler_location}
 pub(super) enum Kind {
     MissingFields,
     ArityMismatch,
+    ArgumentTypeMismatch,
+    MissingMethod { receiver: String },
 }
 
 impl Kind {
@@ -20,6 +22,12 @@ impl Kind {
             }
             Self::ArityMismatch => {
                 "Reconcile the function definition with the call shown in the diagnostic and preserve the behavior required by the task. Use one edit_file call with exact observed source. The runtime reruns the registered compile check after the edit."
+            }
+            Self::ArgumentTypeMismatch => {
+                "Reconcile the argument type with the call shown in the diagnostic. Trace the argument through the implementation against the original contract, including where validation, selection and ordering are stated. Repair type and resulting behavior in the target file. Use one edit_file call with exact observed source. The runtime reruns the registered compile check after the edit."
+            }
+            Self::MissingMethod { .. } => {
+                "Implement the missing method on the shown type. Use the original task and call site to determine its behavior. Reuse the storage or data access conventions in the observed source. Use one edit_file call with exact observed source. The runtime reruns the registered compile check after the edit."
             }
         }
     }
@@ -53,14 +61,11 @@ pub(super) fn from_failure(
             call_line,
             description.to_owned(),
         )
-    } else if description.starts_with("error[E0061]: ") {
+    } else {
         if !edits().any(|edit| Path::new(&edit.path) == caller) {
             return None;
         }
-        let (callee, line, diagnostic) = arity_mismatch(description, lines)?;
-        (Kind::ArityMismatch, callee, line, diagnostic)
-    } else {
-        return None;
+        related_definition(task, description, lines, history_before_check)?
     };
     if !task.names_path(path) {
         return None;
@@ -74,6 +79,50 @@ pub(super) fn from_failure(
     })
 }
 
+fn related_definition<'a>(
+    task: &Task,
+    description: &'a str,
+    lines: impl Iterator<Item = &'a str> + Clone,
+    history: &'a [ToolExchange],
+) -> Option<(Kind, &'a Path, usize, String)> {
+    if let Some(kind) = argument_mismatch(description, lines.clone()) {
+        let (callee, line, diagnostic) = reported_definition(description, lines)?;
+        return Some((kind, callee, line, diagnostic));
+    }
+    let receiver = missing_method_receiver(description)?;
+    if lines.clone().any(|line| {
+        line.contains("implemented but not in scope")
+            || line.contains("trait bounds were not satisfied")
+    }) {
+        return None;
+    }
+    let (path, line) = observed_impl(task, history, receiver)?;
+    let diagnostic = std::iter::once(description)
+        .chain(lines.take(5).filter(|line| line.len() <= 250))
+        .collect::<Vec<_>>()
+        .join("\n");
+    Some((
+        Kind::MissingMethod {
+            receiver: receiver.into(),
+        },
+        path,
+        line,
+        diagnostic,
+    ))
+}
+
+fn argument_mismatch<'a>(description: &str, lines: impl Iterator<Item = &'a str>) -> Option<Kind> {
+    if description.starts_with("error[E0061]: ") {
+        return Some(Kind::ArityMismatch);
+    }
+    (description == "error[E0308]: mismatched types"
+        && lines.take(10).any(|line| {
+            line.contains("arguments to this method are incorrect")
+                || line.contains("arguments to this function are incorrect")
+        }))
+    .then_some(Kind::ArgumentTypeMismatch)
+}
+
 fn missing_fields(description: &str) -> bool {
     description
         .strip_prefix("error[E0027]: pattern does not mention field")
@@ -82,7 +131,53 @@ fn missing_fields(description: &str) -> bool {
         })
 }
 
-fn arity_mismatch<'a>(
+fn missing_method_receiver(description: &str) -> Option<&str> {
+    let (_, receiver) = description
+        .strip_prefix("error[E0599]: no method named `")?
+        .split_once("` found for reference `&")?;
+    let receiver = receiver.strip_suffix("` in the current scope")?;
+    let mut bytes = receiver.bytes();
+    (receiver.len() <= 100
+        && bytes
+            .next()
+            .is_some_and(|byte| byte.is_ascii_alphabetic() || byte == b'_')
+        && bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_'))
+    .then_some(receiver)
+}
+
+fn observed_impl<'a>(
+    task: &Task,
+    history: &'a [ToolExchange],
+    receiver: &str,
+) -> Option<(&'a Path, usize)> {
+    let declaration = format!("impl {receiver} {{");
+    let mut locations = BTreeSet::new();
+    for entry in history {
+        let Some((path, _)) = entry.file_version() else {
+            continue;
+        };
+        let path = Path::new(path);
+        if !matches!(entry.intent.call, ToolCall::ReadFile { .. })
+            || path.extension().is_none_or(|ext| ext != "rs")
+            || !task.names_path(path)
+        {
+            continue;
+        }
+        locations.extend(
+            entry
+                .result
+                .output
+                .lines()
+                .filter_map(numbered_row)
+                .filter_map(|(line, text)| (text.trim() == declaration).then_some((path, line))),
+        );
+    }
+    let mut sites = locations.into_iter();
+    let site = sites.next()?;
+    sites.next().is_none().then_some(site)
+}
+
+fn reported_definition<'a>(
     description: &str,
     lines: impl Iterator<Item = &'a str>,
 ) -> Option<(&'a Path, usize, String)> {
@@ -104,7 +199,12 @@ fn arity_mismatch<'a>(
     None
 }
 
-pub(super) fn source_at<'a>(entry: &'a ToolExchange, path: &str, line: usize) -> Option<&'a str> {
+pub(super) fn source_at<'a>(
+    entry: &'a ToolExchange,
+    path: &str,
+    line: usize,
+    kind: &Kind,
+) -> Option<&'a str> {
     let (observed_path, _) = entry.file_version()?;
     let (_, source) = entry.result.output.split_once('\n')?;
     (observed_path == path
@@ -113,6 +213,41 @@ pub(super) fn source_at<'a>(entry: &'a ToolExchange, path: &str, line: usize) ->
         && source
             .lines()
             .filter_map(numbered_row)
-            .any(|(number, _)| number == line))
+            .any(|(number, text)| {
+                number == line
+                    && match kind {
+                        Kind::MissingMethod { receiver } => {
+                            text.trim() == format!("impl {receiver} {{")
+                        }
+                        _ => true,
+                    }
+            }))
     .then_some(source)
+}
+
+pub(super) fn related_source<'a>(
+    history: &'a [ToolExchange],
+    path: &str,
+    version: usize,
+    implementation: usize,
+) -> Option<&'a str> {
+    let (_, digest) = history.get(version.checked_sub(1)?)?.file_version()?;
+    history.iter().rev().find_map(|entry| {
+        let ToolCall::ReadFile {
+            start_line: Some(start),
+            ..
+        } = &entry.intent.call
+        else {
+            return None;
+        };
+        (entry.file_version() == Some((path, digest))
+            && *start > implementation.saturating_add(36))
+        .then_some(())?;
+        let (_, source) = entry.result.output.split_once('\n')?;
+        let end = source.len().min(2304);
+        let boundary = source.as_bytes()[..end]
+            .iter()
+            .rposition(|byte| *byte == b'\n')?;
+        Some(&source[..boundary])
+    })
 }

@@ -122,7 +122,7 @@ impl Context<'_> {
         items.push(PromptItem::Instructions(CONTRACT_REVIEW_INSTRUCTIONS));
         if prioritize_delivery {
             items.push(PromptItem::Instructions(
-                "Review budget is limited. Use the retained diff and source to decide and act now. For a concrete remaining defect, use one exact edit, or one small read only when the required source is missing. The current registered checks already passed.",
+                "Review budget is limited. Trace a concrete example through the changed code against the original contract. Use the retained exact source to repair any remaining defect now. Request a bounded read only if it is still offered and specific evidence is missing. The current registered checks already passed.",
             ));
         }
         let mut task = self.task_requirements();
@@ -140,32 +140,9 @@ impl Context<'_> {
             )
             .into(),
         ));
-        let mut recent = self
-            .history
-            .iter()
-            .enumerate()
-            .skip(review.history_start)
-            .rev();
-        let mut paths = HashSet::new();
-        let mut source: Vec<_> = recent
-            .clone()
-            .filter(|(_, entry)| {
-                source_view::observed_read(entry).is_some_and(|(path, _, _)| {
-                    self.task.names_path(std::path::Path::new(path)) && paths.insert(path)
-                })
-            })
-            .take(3)
-            .collect();
-        if source.is_empty() {
-            source.extend(recent.by_ref().take(3));
-        } else if let Some(latest) = recent.next()
-            && !source.iter().any(|item| item.0 == latest.0)
-        {
-            source.push(latest);
-        }
-        source.sort_unstable_by_key(|(index, _)| *index);
-        for (index, exchange) in source {
-            let result = present_exchange_result(
+        let source = self.review_sources(review);
+        for (index, exchange, hunk) in source {
+            let mut result = present_exchange_result(
                 exchange,
                 Some(observation_bytes),
                 self.profile,
@@ -173,6 +150,23 @@ impl Context<'_> {
                 Some(observation_bytes),
                 false,
             );
+            if let Some(hunk) = hunk {
+                let text = source_view::complete_prefix(hunk, observation_bytes);
+                if !text.is_empty() {
+                    let header = if self.profile.uses_version_id() {
+                        format!("version_id={}", index + 1)
+                    } else {
+                        exchange
+                            .result
+                            .output
+                            .lines()
+                            .next()
+                            .unwrap_or_default()
+                            .to_owned()
+                    };
+                    result.to_mut().output = format!("{header}\n{text}");
+                }
+            }
             items.push(PromptItem::Observation(PriorObservation {
                 exchange,
                 result,
@@ -188,6 +182,56 @@ impl Context<'_> {
             max_output_tokens,
             allow_tools: self.remaining_tool_calls > 0,
         }
+    }
+
+    fn review_sources<'a>(
+        &'a self,
+        review: &ContractReview,
+    ) -> Vec<(usize, &'a ToolExchange, Option<&'a str>)> {
+        let recent = self
+            .history
+            .iter()
+            .enumerate()
+            .skip(review.history_start)
+            .rev();
+        let mut files = Vec::new();
+        for (index, exchange) in recent.clone() {
+            let Some((path, digest, source)) = source_view::observed_read(exchange) else {
+                continue;
+            };
+            if !self.task.names_path(std::path::Path::new(path)) {
+                continue;
+            }
+            let (coverage, hunk) = review
+                .changed_source(path, source)
+                .map_or((0, None), |(count, text)| (count, Some(text)));
+            if let Some((_, current_digest, best, selected)) =
+                files.iter_mut().find(|(current, _, _, _)| *current == path)
+            {
+                if *current_digest == digest && coverage > *best {
+                    *best = coverage;
+                    *selected = (index, exchange, hunk);
+                }
+            } else if files.len() < 3 {
+                files.push((path, digest, coverage, (index, exchange, hunk)));
+            }
+        }
+        let mut selected: Vec<_> = files.into_iter().map(|(_, _, _, source)| source).collect();
+        if selected.is_empty() {
+            selected.extend(
+                recent
+                    .take(3)
+                    .map(|(index, exchange)| (index, exchange, None)),
+            );
+        }
+        selected.sort_unstable_by_key(|(index, _, _)| *index);
+        selected
+    }
+
+    pub(crate) fn has_review_hunk(&self, review: &ContractReview) -> bool {
+        self.review_sources(review)
+            .iter()
+            .any(|(_, _, hunk)| hunk.is_some())
     }
 
     pub(crate) fn completion_request(&self, max_output_tokens: u64) -> ModelRequest<'_> {

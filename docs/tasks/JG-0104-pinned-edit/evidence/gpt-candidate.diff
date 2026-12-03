@@ -1,0 +1,178 @@
+diff --git a/crates/jiguang-core/src/tool_specs.rs b/crates/jiguang-core/src/tool_specs.rs
+index 8476439..be7e420 100644
+--- a/crates/jiguang-core/src/tool_specs.rs
++++ b/crates/jiguang-core/src/tool_specs.rs
+@@ -23,7 +23,7 @@ pub(crate) static TOOLS: LazyLock<Vec<ToolSpec>> = LazyLock::new(|| {
+     [
+         ("read_file", "Read a UTF-8 file with its SHA-256. Lines are 1-based and inclusive. Use null for defaults.", json!({"path": string, "start_line": line, "end_line": line})),
+         ("read_artifact", "Read captured logs by artifact ID and 1-based inclusive line range. Use null for defaults.", json!({"id": string, "start_line": line, "end_line": line})),
+-        ("search", "Search tracked and non-ignored files for a single literal. Set path to null to search the full workspace.", json!({"query": string, "path": nullable_string})),
++        ("search", "Search tracked and non-ignored files for a single literal. Set path to null to search the full workspace. Lines over 512 UTF-8 bytes show a preview of at most 512 bytes around the first match, with ellipses for omitted text. It includes the full literal up to 256 bytes, or at least its first 128 bytes rounded down to a character boundary for longer literals.", json!({"query": string, "path": nullable_string})),
+         ("apply_patch", "Replace unique, non-overlapping source fragments. All edits to a file must use the same current SHA-256 from read_file.", json!({"edits": {"type": "array", "items": edit}})),
+         ("write_file", "Write a complete UTF-8 file. Use expected_sha256=null for new files and the last read hash for existing files.", json!({"path": string, "contents": string, "expected_sha256": nullable_string})),
+         ("run_command", "Run an exact authorized argv in the workspace root. Use verify for configured acceptance checks.", json!({"argv": argv})),
+diff --git a/crates/jiguang-platform/src/tools.rs b/crates/jiguang-platform/src/tools.rs
+index 8fc3f22..d2c8dde 100644
+--- a/crates/jiguang-platform/src/tools.rs
++++ b/crates/jiguang-platform/src/tools.rs
+@@ -432,16 +432,43 @@ impl WorkspaceTools<'_> {
+             }
+             for (index, line) in text.lines().enumerate() {
+                 work.check().map_err(error)?;
+-                if !line.contains(query) {
++                let Some(match_start) = line.find(query) else {
+                     continue;
++                };
++                const PREVIEW_LIMIT: usize = 512;
++                const LEADING_CONTEXT: usize = 128;
++                const ELLIPSIS: &str = "…";
++
++                // Reserve the prefix marker when aligning the preview to the end.
++                // Without that space, the preview could cut off a match at the end.
++                let mut start = if line.len() <= PREVIEW_LIMIT {
++                    0
++                } else {
++                    match_start
++                        .saturating_sub(LEADING_CONTEXT)
++                        .min(line.len() - (PREVIEW_LIMIT - ELLIPSIS.len()))
++                };
++                while !line.is_char_boundary(start) {
++                    start += 1;
+                 }
++                let prefix = if start == 0 { "" } else { ELLIPSIS };
++                let mut end = (start + PREVIEW_LIMIT - prefix.len()).min(line.len());
++                let suffix = if end < line.len() {
++                    end -= ELLIPSIS.len();
++                    while !line.is_char_boundary(end) {
++                        end -= 1;
++                    }
++                    ELLIPSIS
++                } else {
++                    ""
++                };
+                 use std::fmt::Write;
+                 let _ = writeln!(
+                     &mut output,
+-                    "{}:{}:{}",
++                    "{}:{}:{prefix}{}{suffix}",
+                     path.display(),
+                     index + 1,
+-                    preview(line, 512)
++                    &line[start..end]
+                 );
+                 hits += 1;
+                 if hits == 200 {
+diff --git a/crates/jiguang-cli/tests/search_preview.rs b/crates/jiguang-cli/tests/search_preview.rs
+new file mode 100644
+index 0000000..14c9533
+--- /dev/null
++++ b/crates/jiguang-cli/tests/search_preview.rs
+@@ -0,0 +1,108 @@
++use serde_json::{Value, json};
++use std::fs;
++use std::process::Command;
++
++#[test]
++fn search_preview_keeps_a_match_beyond_the_first_512_bytes() {
++    let temp = tempfile::tempdir().unwrap();
++    let workspace = temp.path().join("workspace");
++    fs::create_dir(&workspace).unwrap();
++    assert!(
++        Command::new("git")
++            .args(["init", "--quiet"])
++            .current_dir(&workspace)
++            .status()
++            .unwrap()
++            .success()
++    );
++
++    let literal = "目标literal";
++    let short = format!("short {literal} line");
++    let before = "界".repeat(200);
++    let first = format!("{before}{literal}{}", "后".repeat(200));
++    let long = format!("{first}{literal}{}", "尾".repeat(200));
++    fs::write(workspace.join("sample.txt"), format!("{short}\n{long}\n")).unwrap();
++
++    let script = temp.path().join("fake.json");
++    fs::write(
++        &script,
++        json!([
++            {"action": "tool", "call": {"tool": "search", "query": literal, "path": "sample.txt"}},
++            {"action": "tool", "call": {"tool": "verify", "criterion_id": "check-1"}},
++            {"action": "finish", "message": "Search complete."},
++            {"action": "finish", "message": "Search complete."},
++            {"action": "finish", "message": "Search complete."}
++        ])
++        .to_string(),
++    )
++    .unwrap();
++
++    let verification = json!(["grep", "-Fq", literal, "sample.txt"]).to_string();
++    let data_dir = temp.path().join("state");
++    let output = Command::new(env!("CARGO_BIN_EXE_jiguang"))
++        .current_dir(&workspace)
++        .arg("--workspace")
++        .arg(&workspace)
++        .arg("--data-dir")
++        .arg(&data_dir)
++        .args([
++            "run",
++            "Search sample.txt for the supplied literal",
++            "--fake-script",
++        ])
++        .arg(&script)
++        .args(["--verify", &verification])
++        .output()
++        .unwrap();
++    assert!(
++        output.status.success(),
++        "stdout: {}\nstderr: {}",
++        String::from_utf8_lossy(&output.stdout),
++        String::from_utf8_lossy(&output.stderr)
++    );
++
++    let events = Command::new(env!("CARGO_BIN_EXE_jiguang"))
++        .current_dir(&workspace)
++        .arg("--workspace")
++        .arg(&workspace)
++        .arg("--data-dir")
++        .arg(&data_dir)
++        .args(["status", "--events"])
++        .output()
++        .unwrap();
++    assert!(
++        events.status.success(),
++        "stdout: {}\nstderr: {}",
++        String::from_utf8_lossy(&events.stdout),
++        String::from_utf8_lossy(&events.stderr)
++    );
++    let search_event = String::from_utf8(events.stdout)
++        .unwrap()
++        .lines()
++        .map(|line| serde_json::from_str::<Value>(line).unwrap())
++        .find(|event| event["kind"] == "tool_finished")
++        .expect("durable tool_finished event for the first tool call (search)");
++    let result = &search_event["result"];
++    assert_eq!(result["status"], "ok", "{result}");
++    let rendered = result["output"].as_str().unwrap();
++    assert!(
++        rendered
++            .lines()
++            .any(|line| line == format!("sample.txt:1:{short}"))
++    );
++    let mut previews = rendered
++        .lines()
++        .filter_map(|line| line.strip_prefix("sample.txt:2:"));
++    let preview = previews.next().expect("preview for the long matching line");
++    assert!(previews.next().is_none(), "one preview per matching line");
++    assert!(preview.len() <= 512, "preview uses {} bytes", preview.len());
++    let excerpt = preview
++        .strip_prefix('…')
++        .and_then(|text| text.strip_suffix('…'))
++        .expect("omission markers on both sides of the match");
++    assert!(excerpt.contains(literal), "missing match: {preview}");
++    assert!(
++        first.contains(excerpt),
++        "not an excerpt of the first match: {preview}"
++    );
++}

@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+use std::{collections::VecDeque, ops::RangeInclusive};
 
 use crate::{
     event::Ledger,
@@ -84,6 +84,7 @@ pub(crate) struct ContractReview {
     pub(super) snapshot: Snapshot,
     diff: String,
     pub(crate) history_start: usize,
+    changed_ranges: Vec<(String, RangeInclusive<usize>)>,
 }
 
 impl ContractReview {
@@ -97,28 +98,31 @@ impl ContractReview {
         if tools.snapshot(work).await? != *snapshot {
             return Err("Workspace changed while capturing the contract review diff.".into());
         }
-        // A resumed review can reuse reads following the last passing proof for this snapshot.
+        // A check whose before and after snapshots agree cannot invalidate source observations.
         let history_start = ledger
             .history
             .iter()
-            .rposition(|entry| {
-                entry
-                    .result
-                    .verification_evidence
-                    .as_ref()
-                    .is_some_and(|proof| {
-                        proof.task_revision == ledger.task.revision
-                            && proof.exit_code == Some(0)
-                            && proof.before == *snapshot
-                            && proof.after.as_ref() == Some(snapshot)
-                    })
-            })
-            .map_or(ledger.history.len(), |index| index + 1);
+            .rposition(crate::ports::ToolExchange::may_change_workspace)
+            .map_or(0, |index| index + 1)
+            .max(ledger.history.len() - ledger.revision_history().len());
         Ok(Self {
             snapshot: snapshot.clone(),
+            changed_ranges: changed_ranges(&diff),
             diff,
             history_start,
         })
+    }
+
+    pub(crate) fn changed_source<'a>(
+        &self,
+        path: &str,
+        source: &'a str,
+    ) -> Option<(usize, &'a str)> {
+        self.changed_ranges
+            .iter()
+            .filter(|(hunk_path, _)| hunk_path == path)
+            .filter_map(|(_, range)| intersect_observation(source, range))
+            .max_by_key(|(coverage, _)| *coverage)
     }
 
     pub(crate) fn diff_preview(&self, limit: usize) -> (&str, bool) {
@@ -137,6 +141,58 @@ impl ContractReview {
     }
 }
 
+fn changed_ranges(diff: &str) -> Vec<(String, RangeInclusive<usize>)> {
+    let mut path = None;
+    let mut in_hunk = false;
+    let mut ranges = Vec::new();
+    for line in diff.lines() {
+        if line.starts_with("diff --git ") {
+            path = None;
+            in_hunk = false;
+        } else if !in_hunk && let Some(candidate) = line.strip_prefix("+++ b/") {
+            path = Some(candidate.trim_end_matches('\t'));
+        } else if let Some(path) = path
+            && let Some(range) = new_range(line)
+        {
+            in_hunk = true;
+            ranges.push((path.to_owned(), range));
+        }
+    }
+    ranges
+}
+
+fn new_range(line: &str) -> Option<RangeInclusive<usize>> {
+    let (_, new) = line.strip_prefix("@@ -")?.split_once(" +")?;
+    let new = new.split_ascii_whitespace().next()?;
+    let (start, count) = new.split_once(',').unwrap_or((new, "1"));
+    let start: usize = start.parse().ok().filter(|start| *start > 0)?;
+    let count: usize = count.parse().ok().filter(|count| *count > 0)?;
+    Some(start..=start.checked_add(count - 1)?)
+}
+
+fn intersect_observation<'a>(
+    source: &'a str,
+    range: &RangeInclusive<usize>,
+) -> Option<(usize, &'a str)> {
+    let rows = source.split_inclusive('\n').scan(0, |offset, row| {
+        let start = *offset;
+        *offset += row.len();
+        Some((start, *offset, row))
+    });
+    let mut matches = rows.filter(|(_, _, row)| {
+        row.split_once(" | ")
+            .and_then(|(number, _)| number.parse().ok())
+            .is_some_and(|line| range.contains(&line))
+    });
+    let (start, mut end, _) = matches.next()?;
+    let mut coverage = 1;
+    for (_, last, _) in matches {
+        end = last;
+        coverage += 1;
+    }
+    Some((coverage, &source[start..end]))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -150,10 +206,30 @@ mod tests {
             },
             diff: "旧\n+ 変更\n+ later".into(),
             history_start: 0,
+            changed_ranges: Vec::new(),
         };
         assert_eq!(review.diff_preview(2), ("", true));
         assert_eq!(review.diff_preview(8), ("旧", true));
         assert_eq!(review.diff_preview(64), ("旧\n+ 変更\n+ later", false));
+    }
+
+    #[test]
+    fn source_excerpt_starts_at_the_current_side_of_the_hunk() {
+        let diff = "diff --git a/src/lib.rs b/src/lib.rs\n+++ b/src/lib.rs\n@@ -8 +12,2 @@\n+new\n+++ b/fake.rs\n@@ -100 +104 @@\n-old\n+second\n@@ -120 +124,0 @@\n-removed";
+        let ranges = changed_ranges(diff);
+        assert_eq!(
+            ranges,
+            [
+                ("src/lib.rs".to_owned(), 12..=13),
+                ("src/lib.rs".to_owned(), 104..=104)
+            ]
+        );
+        let source = "11 | before\n12 | new\n13 | second\n14 | after\n";
+        assert_eq!(
+            intersect_observation(source, &ranges[0].1),
+            Some((2, "12 | new\n13 | second\n"))
+        );
+        assert!(intersect_observation("14 | newer read elsewhere\n", &ranges[0].1).is_none());
     }
 
     #[test]

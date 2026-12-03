@@ -388,11 +388,20 @@ async fn drive(
         {
             plan.observe_pending_file(|path| tools.file_is_missing(path, work));
         }
-        let delivery_check = near_delivery
-            .then(|| {
-                early_checks::delivery_recheck(ledger, run, &workspace, &missing, delivery.as_ref())
-            })
-            .flatten();
+        let delivery_check =
+            early_checks::behavior_after_compile(ledger, run, &workspace, &missing).or_else(|| {
+                near_delivery
+                    .then(|| {
+                        early_checks::delivery_recheck(
+                            ledger,
+                            run,
+                            &workspace,
+                            &missing,
+                            delivery.as_ref(),
+                        )
+                    })
+                    .flatten()
+            });
         let runtime_actions = if let Some(check) = delivery_check {
             vec![check]
         } else {
