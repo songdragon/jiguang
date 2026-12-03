@@ -26,13 +26,15 @@ PATCHES = TASKS / "JG-0077-delivery-tool-budget" / "evidence"
 BUDGET = {"deepseek": 5964, "openai": 15000, "glm": 32000}
 
 
-def run_case(provider, case, binary, seed_only, focused_closeout, fixture_reference):
+def run_case(provider, case, binary, seed_only, focused_closeout, fixture_reference, backtrace):
     prepare("events", case)
     workspace = case / "workspace"
     patch = PATCHES / f"{provider}-events.diff"
     subprocess.run(["git", "apply", str(patch)], cwd=workspace, check=True)
     checks = json.loads((case / "criteria.json").read_text())
     check = regression("events", case)
+    if backtrace:
+        check["argv"] = ["env", "RUST_BACKTRACE=1", *check["argv"]]
     checks.append(check)
     trigger = workspace / check["after_write"]
     goals = [field for check in checks for field in ("--accept", json.dumps(check))]
@@ -114,6 +116,7 @@ def run_case(provider, case, binary, seed_only, focused_closeout, fixture_refere
         "resume_exit": resumed.returncode, "ledger": runs,
         "first_request_bytes": requests[0]["input_bytes"] if requests else None,
         "fixture_reference": fixture_reference,
+        "fixture_backtrace": backtrace,
         "grading": json.loads((case / "grade.json").read_text()),
     }
     (case / "receipt.json").write_text(json.dumps(result, indent=2) + "\n")
@@ -131,6 +134,8 @@ if __name__ == "__main__":
                         help="Seed one additional exact reference for focused delivery.")
     parser.add_argument("--fixture-reference", action="store_true",
                         help="Use existing CLI invocation and event-schema excerpts.")
+    parser.add_argument("--fixture-backtrace", action="store_true",
+                        help="Capture Rust backtraces in the registered regression check.")
     args = parser.parse_args()
     if args.fixture_reference and not args.focused_closeout:
         parser.error("--fixture-reference requires --focused-closeout.")
@@ -145,6 +150,7 @@ if __name__ == "__main__":
     with ThreadPoolExecutor(max_workers=len(providers)) as pool:
         futures = [pool.submit(run_case, name, args.out.resolve() / name,
                                (args.glm_binary or args.binary if name == "glm" else args.binary).resolve(),
-                               args.seed_only, args.focused_closeout, args.fixture_reference)
+                               args.seed_only, args.focused_closeout, args.fixture_reference,
+                               args.fixture_backtrace)
                    for name in providers]
         print(json.dumps([f.result() for f in futures], indent=2))

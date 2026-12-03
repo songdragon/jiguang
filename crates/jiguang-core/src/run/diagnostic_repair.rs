@@ -21,7 +21,11 @@ pub(super) use in_run::{Recovery, RecoveryEntry};
 enum Cause {
     Formatter,
     Compiler(Signature),
-    Assertion { digest: String, registered: bool },
+    Assertion {
+        digest: String,
+        registered: bool,
+        call_sites: Vec<usize>,
+    },
 }
 
 pub(super) struct DiagnosticRepair {
@@ -86,6 +90,7 @@ impl DiagnosticRepair {
             cause: Cause::Assertion {
                 digest: evidence.digest,
                 registered: false,
+                call_sites: evidence.call_sites,
             },
         })
     }
@@ -106,6 +111,7 @@ impl DiagnosticRepair {
             cause: Cause::Assertion {
                 digest: evidence.digest,
                 registered: true,
+                call_sites: evidence.call_sites,
             },
         })
     }
@@ -202,6 +208,13 @@ impl DiagnosticRepair {
         matches!(self.cause, Cause::Assertion { .. })
     }
 
+    fn call_sites(&self) -> &[usize] {
+        match &self.cause {
+            Cause::Assertion { call_sites, .. } => call_sites,
+            _ => &[],
+        }
+    }
+
     fn registered_assertion_scope(&self) -> bool {
         matches!(
             self.cause,
@@ -256,7 +269,10 @@ impl DiagnosticRepair {
     fn recent_source<'a>(&self, history: &'a [ToolExchange]) -> Option<(usize, &'a str)> {
         history.iter().enumerate().rev().find_map(|(index, entry)| {
             let version = self.proof_index + index + 2;
-            if let Cause::Assertion { digest, registered } = &self.cause {
+            if let Cause::Assertion {
+                digest, registered, ..
+            } = &self.cause
+            {
                 return assertion::source_at(
                     entry,
                     &self.path,
@@ -828,6 +844,7 @@ mod tests {
             cause: Cause::Assertion {
                 digest: diagnostic.digest,
                 registered: false,
+                call_sites: vec![],
             },
         };
         let view = RepairView {

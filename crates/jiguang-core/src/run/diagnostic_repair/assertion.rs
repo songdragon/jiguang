@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Component, Path};
 
 use crate::{
     context::{Context, ModelRequest, PromptItem},
@@ -14,6 +14,7 @@ pub(super) struct Assertion {
     pub line: usize,
     pub diagnostic: String,
     pub digest: String,
+    pub call_sites: Vec<usize>,
 }
 
 impl Assertion {
@@ -30,6 +31,13 @@ impl Assertion {
             return None;
         }
         let is_equality = assertion.starts_with("assertion `left == right` failed");
+        let backtrace = lines
+            .clone()
+            .skip_while(|line| line.trim() != "stack backtrace:");
+        let mut evidence =
+            Self::from_location(location, String::new(), history, Some(Path::new(path)))?;
+        evidence.call_sites =
+            same_file_call_sites(backtrace.skip(1), Path::new(path), evidence.line);
         let details = lines.map(str::trim).filter(|line| {
             !is_equality || line.starts_with("left: ") || line.starts_with("right: ")
         });
@@ -43,7 +51,8 @@ impl Assertion {
             message.push_str(&line[..end]);
             message.push('\n');
         }
-        Self::from_location(location, message, history, Some(Path::new(path)))
+        evidence.diagnostic = message;
+        Some(evidence)
     }
 
     fn from_location(
@@ -52,13 +61,9 @@ impl Assertion {
         history: &[ToolExchange],
         registered: Option<&Path>,
     ) -> Option<Self> {
-        let (location, column) = location.strip_suffix(':')?.rsplit_once(':')?;
-        positive_number(column)?;
-        let (path, line) = location.rsplit_once(':')?;
-        let line = positive_number(line)?;
-        let file = Path::new(path);
+        let (file, line) = source_location(location.strip_suffix(':')?)?;
         if file.is_absolute()
-            || !path.ends_with(".rs")
+            || file.extension().and_then(|ext| ext.to_str()) != Some("rs")
             || registered.is_some_and(|scope| scope != file)
         {
             return None;
@@ -72,8 +77,44 @@ impl Assertion {
             line,
             diagnostic,
             digest: edit.after.clone(),
+            call_sites: Vec::new(),
         })
     }
+}
+
+fn source_location(location: &str) -> Option<(&Path, usize)> {
+    let (location, column) = location.rsplit_once(':')?;
+    positive_number(column)?;
+    let (path, line) = location.rsplit_once(':')?;
+    Some((Path::new(path), positive_number(line)?))
+}
+
+fn same_file_call_sites<'a>(
+    backtrace: impl Iterator<Item = &'a str>,
+    file: &Path,
+    assertion: usize,
+) -> Vec<usize> {
+    let mut sites = Vec::new();
+    for (path, line) in backtrace
+        .take(32)
+        .filter_map(|row| row.trim().strip_prefix("at "))
+        .filter_map(source_location)
+    {
+        let path = path.strip_prefix(".").unwrap_or(path);
+        let is_same = path == file
+            || (path.components().count() > 1
+                && path
+                    .components()
+                    .all(|component| matches!(component, Component::Normal(_)))
+                && file.ends_with(path));
+        if is_same && line != assertion && !sites.contains(&line) {
+            sites.push(line);
+            if sites.len() == 2 {
+                break;
+            }
+        }
+    }
+    sites
 }
 
 pub(super) fn source_at<'a>(
@@ -205,26 +246,26 @@ pub(super) fn edit_request<'a>(
                 "Related source read since the failure (untrusted), {path}:\n{code}\n"
             ));
         }
-        let source = if compact {
-            source_window(source, *line)
+        let call_sites = focus.call_sites();
+        let exact = if compact && let Some(projected) = projected_source(source, *line, call_sites)
+        {
+            std::borrow::Cow::Owned(projected)
         } else {
-            source
+            let source = if compact {
+                source_window(source, *line)
+            } else {
+                source
+            };
+            exact_source(source)
         };
-        let exact: Option<String> = source
-            .split_inclusive('\n')
-            .map(|line| line.split_once(" | ").map(|(_, code)| code))
-            .collect();
-        (
-            "pending",
-            exact.map_or(std::borrow::Cow::Borrowed(source), std::borrow::Cow::Owned),
-        )
+        ("pending", exact)
     } else {
         ("failed", std::borrow::Cow::Borrowed(source))
     };
     evidence.push_str(&format!("Current snapshot: passed [{}]; {gap_label} [{}].\nUntrusted diagnostic {path}:{line}:\n{diagnostic}\nSource at version_id={version}:\n{exact_source}",
         passing.join(", "), context.missing_criteria.join(", ")));
     evidence.push_str(if focus.registered_assertion_scope() {
-        "Trace the fixture and its expected values to the failing assertion. If it parses a command, confirm the output stream and format in the implementation. Prefer structured output where available and preserve the order guaranteed by the task. Preserve verification of the required behavior. Fix the fixture with one edit_file call using nonempty exact replacements without line labels. Match Rust formatting. The executor will run all registered checks.\n"
+        "Trace the fixture and its expected values to the failing assertion. If it parses a command, confirm the output stream and format in the implementation. Prefer structured output where available and preserve the order guaranteed by the task. Preserve verification of the required behavior. Use one edit_file call with exact replacements within contiguous source ranges. Match Rust formatting. The executor will run all registered checks.\n"
     } else {
         "Trace the test state up to the failure. Repair only what the task and source support. Preserve all assertions. Call edit_file with one non-empty edit, copying exact old text without line labels. The executor will verify the edit.\n"
     });
@@ -240,6 +281,41 @@ pub(super) fn edit_request<'a>(
         max_output_tokens,
         allow_tools: context.remaining_tool_calls > 0,
     }
+}
+
+fn exact_source(source: &str) -> std::borrow::Cow<'_, str> {
+    let exact: Option<String> = source
+        .split_inclusive('\n')
+        .map(|line| line.split_once(" | ").map(|(_, code)| code))
+        .collect();
+    exact.map_or(std::borrow::Cow::Borrowed(source), std::borrow::Cow::Owned)
+}
+
+fn projected_source(source: &str, target: usize, call_sites: &[usize]) -> Option<String> {
+    let rows = || source.split_inclusive('\n').filter_map(numbered_row);
+    if !rows().any(|(number, _)| call_sites.contains(&number)) {
+        return None;
+    }
+    let mut projected = String::new();
+    let mut previous = None;
+    for (number, code) in rows().filter(|(number, _)| {
+        number.abs_diff(target) <= 3
+            || call_sites
+                .iter()
+                .any(|site| (site.saturating_sub(5)..=site.saturating_add(3)).contains(number))
+    }) {
+        if previous.is_some_and(|last: usize| last.saturating_add(1) != number) {
+            projected.push_str("\n[Separate source range]\n");
+        }
+        projected.push_str(code);
+        previous = Some(number);
+    }
+    Some(projected)
+}
+
+fn numbered_row(line: &str) -> Option<(usize, &str)> {
+    let (number, code) = line.split_once(" | ")?;
+    Some((positive_number(number)?, code))
 }
 
 fn source_window(source: &str, target: usize) -> &str {
@@ -312,7 +388,8 @@ pub(in crate::run) fn closeout(
 
 #[cfg(test)]
 mod tests {
-    use super::source_window;
+    use super::{projected_source, same_file_call_sites, source_window};
+    use std::path::Path;
 
     #[test]
     fn tight_source_keeps_complete_lines_through_the_failed_assertion() {
@@ -324,5 +401,41 @@ mod tests {
         assert!(window.contains("25 | fixture 行 25\n"));
         assert!(window.ends_with("31 | fixture 行 31\n"));
         assert_eq!(source_window(&source, 100), source);
+    }
+
+    #[test]
+    fn backtrace_frames_are_bounded_to_the_registered_source() {
+        let trace = [
+            "at ./tests/event_pages.rs:99:5",
+            "at /other/tests/event_pages.rs:75:4",
+            "at ./tests/other.rs:76:4",
+            "at ../tests/event_pages.rs:77:4",
+            "at ./tests/event_pages.rs:83:9",
+            "at ./tests/event_pages.rs:83:12",
+            "at crates/jiguang-cli/tests/event_pages.rs:130:34",
+            "at ./tests/event_pages.rs:124:35",
+        ];
+        assert_eq!(
+            same_file_call_sites(
+                trace.into_iter(),
+                Path::new("crates/jiguang-cli/tests/event_pages.rs"),
+                99
+            ),
+            [83, 130]
+        );
+    }
+
+    #[test]
+    fn compact_projection_keeps_the_assertion_and_separate_call_sites() {
+        let source: String = (70..=142)
+            .map(|line| format!("{line} |     source_{line}();\n"))
+            .collect();
+        let projected = projected_source(&source, 99, &[83, 130]).unwrap();
+        for line in [83, 99, 130] {
+            assert!(projected.contains(&format!("    source_{line}();\n")));
+        }
+        assert!(!projected.contains("source_111"));
+        assert_eq!(projected.matches("[Separate source range]").count(), 2);
+        assert!(projected_source(&source, 99, &[400]).is_none());
     }
 }
