@@ -93,6 +93,7 @@
 | [JG-0085](JG-0085-followup-repair-budget/README.md) | 在剩余预算内修复 Fake 脚本夹具 | P0 | 进行中 | JG-0084 |
 | [JG-0086](JG-0086-format-in-run/README.md) | 在同一 Run 完成已授权的单文件格式收尾 | P0 | 进行中 | JG-0085 |
 | [JG-0087](JG-0087-unchanged-edits/README.md) | 拒绝无变化编辑并保留定向修复证据 | P0 | 进行中 | JG-0086 |
+| [JG-0088](JG-0088-flash-compact-reservation/README.md) | 减少 Flash 定向修复请求并校准预算预留 | P0 | 已完成 | JG-0087 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

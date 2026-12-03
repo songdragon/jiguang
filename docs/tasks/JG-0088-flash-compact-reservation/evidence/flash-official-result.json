@@ -1,0 +1,208 @@
+{
+  "binary_sha256": "fcfaa0fe94e719de90ae6e48826e36c526d412a49302fbebd449592bd29a3170",
+  "run_id": "b6c60cb8-4cbe-428a-aa11-e306091275de",
+  "budget": 5964,
+  "starting_patch_sha256": "fc69f3447b0deae7aa7e936bc0cb192eac15c7546cb2e25cda7bfac8cda7d13a",
+  "requests": [
+    {
+      "seq": 33,
+      "input_bytes": 7253,
+      "token_reservation": {
+        "input": {
+          "tokens": 3755,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 2209
+      },
+      "usage": {
+        "input_tokens": 1990,
+        "output_tokens": 97
+      },
+      "error": {
+        "kind": "invalid_output",
+        "message": "Focused repair requires the indicated file and tools.",
+        "usage": {
+          "input_tokens": 1990,
+          "output_tokens": 97
+        }
+      }
+    },
+    {
+      "seq": 35,
+      "input_bytes": 7409,
+      "token_reservation": {
+        "input": {
+          "tokens": 2444,
+          "method": "deep_seek_flash_compact_repair"
+        },
+        "output_tokens": 1433
+      },
+      "usage": {
+        "input_tokens": 2021,
+        "output_tokens": 243
+      },
+      "error": null
+    }
+  ],
+  "actions": [
+    {
+      "seq": 31,
+      "tool": "read_file",
+      "status": "ok"
+    },
+    {
+      "seq": 38,
+      "tool": "edit_file",
+      "changes": [
+        {
+          "path": "crates/jiguang-cli/tests/event_pages.rs",
+          "before": "07975a38008385b970d42395e645bfd7a647c9254d47e60bafbb6e005ecab195",
+          "after": "1a3e7d4b662f3ef09837113f95807323cc87f9a9f6dc7df8dcbc387fdffc4015",
+          "preserve_displaced": true
+        }
+      ],
+      "status": "ok"
+    },
+    {
+      "seq": 41,
+      "tool": "verify",
+      "criterion_id": "behavior",
+      "exit_code": 0,
+      "before": "cf533b707fab534f89f130453d5af274e22fb2eda3ed1c71e5c5f08b5f36bd44",
+      "after": "cf533b707fab534f89f130453d5af274e22fb2eda3ed1c71e5c5f08b5f36bd44",
+      "status": "ok"
+    },
+    {
+      "seq": 44,
+      "tool": "verify",
+      "criterion_id": "compile",
+      "exit_code": 0,
+      "before": "cf533b707fab534f89f130453d5af274e22fb2eda3ed1c71e5c5f08b5f36bd44",
+      "after": "cf533b707fab534f89f130453d5af274e22fb2eda3ed1c71e5c5f08b5f36bd44",
+      "status": "ok"
+    },
+    {
+      "seq": 47,
+      "tool": "verify",
+      "criterion_id": "format",
+      "exit_code": 1,
+      "before": "cf533b707fab534f89f130453d5af274e22fb2eda3ed1c71e5c5f08b5f36bd44",
+      "after": "cf533b707fab534f89f130453d5af274e22fb2eda3ed1c71e5c5f08b5f36bd44",
+      "status": "error"
+    },
+    {
+      "seq": 50,
+      "tool": "verify",
+      "criterion_id": "quality",
+      "exit_code": 0,
+      "before": "cf533b707fab534f89f130453d5af274e22fb2eda3ed1c71e5c5f08b5f36bd44",
+      "after": "cf533b707fab534f89f130453d5af274e22fb2eda3ed1c71e5c5f08b5f36bd44",
+      "status": "ok"
+    },
+    {
+      "seq": 53,
+      "tool": "verify",
+      "criterion_id": "regression",
+      "exit_code": 0,
+      "before": "cf533b707fab534f89f130453d5af274e22fb2eda3ed1c71e5c5f08b5f36bd44",
+      "after": "cf533b707fab534f89f130453d5af274e22fb2eda3ed1c71e5c5f08b5f36bd44",
+      "status": "ok"
+    },
+    {
+      "seq": 56,
+      "tool": "run_command",
+      "argv": [
+        "rustfmt",
+        "--edition",
+        "2024",
+        "--config",
+        "skip_children=true",
+        "crates/jiguang-cli/tests/event_pages.rs"
+      ],
+      "status": "ok"
+    },
+    {
+      "seq": 59,
+      "tool": "verify",
+      "criterion_id": "behavior",
+      "exit_code": 0,
+      "before": "8e69ed3fac6d5c38fa1797877dcd46f3638cb7abb163e9642b629db61ea38fed",
+      "after": "8e69ed3fac6d5c38fa1797877dcd46f3638cb7abb163e9642b629db61ea38fed",
+      "status": "ok"
+    },
+    {
+      "seq": 62,
+      "tool": "verify",
+      "criterion_id": "compile",
+      "exit_code": 0,
+      "before": "8e69ed3fac6d5c38fa1797877dcd46f3638cb7abb163e9642b629db61ea38fed",
+      "after": "8e69ed3fac6d5c38fa1797877dcd46f3638cb7abb163e9642b629db61ea38fed",
+      "status": "ok"
+    },
+    {
+      "seq": 65,
+      "tool": "verify",
+      "criterion_id": "format",
+      "exit_code": 0,
+      "before": "8e69ed3fac6d5c38fa1797877dcd46f3638cb7abb163e9642b629db61ea38fed",
+      "after": "8e69ed3fac6d5c38fa1797877dcd46f3638cb7abb163e9642b629db61ea38fed",
+      "status": "ok"
+    },
+    {
+      "seq": 68,
+      "tool": "verify",
+      "criterion_id": "quality",
+      "exit_code": 0,
+      "before": "8e69ed3fac6d5c38fa1797877dcd46f3638cb7abb163e9642b629db61ea38fed",
+      "after": "8e69ed3fac6d5c38fa1797877dcd46f3638cb7abb163e9642b629db61ea38fed",
+      "status": "ok"
+    },
+    {
+      "seq": 71,
+      "tool": "verify",
+      "criterion_id": "regression",
+      "exit_code": 101,
+      "before": "8e69ed3fac6d5c38fa1797877dcd46f3638cb7abb163e9642b629db61ea38fed",
+      "after": "8e69ed3fac6d5c38fa1797877dcd46f3638cb7abb163e9642b629db61ea38fed",
+      "status": "error"
+    }
+  ],
+  "report": {
+    "outcome": "budget_exhausted",
+    "known_tokens": 4351,
+    "estimated_tokens": 0,
+    "unmeasured_requests": 0,
+    "token_budget_overrun": 0,
+    "missing_checks": [
+      {
+        "criterion_id": "regression",
+        "reason": "failed"
+      }
+    ],
+    "workspace_snapshot": {
+      "fingerprint": "8e69ed3fac6d5c38fa1797877dcd46f3638cb7abb163e9642b629db61ea38fed",
+      "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+    },
+    "steps": 2,
+    "tools": 13,
+    "message": "Token budget has 1613 remaining. Required context is estimated at 7227 input tokens and needs 16 output tokens."
+  },
+  "independent_grade": {
+    "task": "events",
+    "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+    "scope": true,
+    "lint_intact": true,
+    "lint_exemptions_added": [],
+    "unchanged": true,
+    "checks": {
+      "behavior": true,
+      "independent_behavior": true,
+      "compile": true,
+      "format": true,
+      "quality": true,
+      "regression": false
+    },
+    "patch_sha256": "6dbbbcb573c95d624ba1d824cee2fc7f653ac492258972d25ed6fc0bd775c969",
+    "pass": false
+  }
+}

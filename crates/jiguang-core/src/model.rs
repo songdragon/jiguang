@@ -203,6 +203,7 @@ pub enum InputEstimateMethod {
     EncodedBytes,
     DeepSeekV4ProMessages,
     DeepSeekFlashMessages,
+    DeepSeekFlashCompactRepair,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
@@ -237,6 +238,11 @@ pub trait ModelAdapter {
 
     /// Estimate input tokens from the exact prepared request. Offline scripts need no reservation.
     fn estimate_input_tokens(&self, _prepared: &[u8]) -> Option<InputTokenEstimate> {
+        None
+    }
+
+    /// Optional calibration for a compact repair that retains an observed edit target.
+    fn estimate_compact_repair_input(&self, _prepared: &[u8]) -> Option<InputTokenEstimate> {
         None
     }
 

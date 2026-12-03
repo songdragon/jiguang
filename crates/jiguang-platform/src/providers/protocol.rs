@@ -83,6 +83,9 @@ pub(super) fn input_estimate(prepared: &[u8], method: InputEstimateMethod) -> In
         InputEstimateMethod::DeepSeekV4ProMessages | InputEstimateMethod::DeepSeekFlashMessages => {
             bytes.div_ceil(2)
         }
+        // Compact Flash requests retain verified source and the original instruction text.
+        // The narrow estimate includes margin over the local DeepSeek tokenizer audit.
+        InputEstimateMethod::DeepSeekFlashCompactRepair => bytes.saturating_mul(5).div_ceil(16),
     };
     InputTokenEstimate {
         tokens: tokens.saturating_add(128),

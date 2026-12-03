@@ -564,6 +564,17 @@ impl RepairView<'_> {
         self.awaiting_assertion_edit() && self.focus.registered_assertion_scope()
     }
 
+    pub(super) fn uses_compact_flash_evidence(&self, context: &Context<'_>) -> bool {
+        self.source.is_some_and(|(_, source)| {
+            assertion::compact_flash_evidence(
+                context.profile,
+                self.focus,
+                source,
+                self.caller_source,
+            )
+        })
+    }
+
     pub(super) fn permits_batch(&self, calls: &[crate::model::ToolRequest]) -> bool {
         if self.awaiting_assertion_edit() {
             return matches!(calls, [edit] if self.permits_assertion_edit(&edit.call));

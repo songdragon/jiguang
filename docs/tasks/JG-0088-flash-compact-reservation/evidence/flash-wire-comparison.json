@@ -1,0 +1,76 @@
+{
+  "frozen_failing_turn_usage": {
+    "input_tokens": 2591,
+    "output_tokens": 138
+  },
+  "tokenizer": {
+    "source": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/517ef62/tokenizer.json",
+    "sha256": "c90dfa01249db1be4245780a052ede752e1361c612ac6d08e2bdada7d599476b",
+    "python_tokenizers_version": "0.22.2",
+    "approximation": "BPE over exact UTF-8 JSON body without server prompt template"
+  },
+  "baseline_5977195": {
+    "binary_sha256": "3ff20879a214d8229332cfdfc0b989c56d9987a9422f7b2f1e43116209566eb8",
+    "loopback_audit_cap": 10900,
+    "first_reply_usage": {
+      "input_tokens": 2,
+      "output_tokens": 1
+    },
+    "initial_request": {
+      "request_bytes": 9333,
+      "local_tokenizer_raw_tokens": 2552,
+      "standard_reservation_input": 4795,
+      "compact_reservation_input": 3045,
+      "minimum_output_tokens": 768,
+      "native_remaining_tokens": 5964,
+      "fits_compact_reservation": true,
+      "project_instructions_bytes": 2407,
+      "registered_command_footer_in_prompt": true,
+      "related_source_count": 2
+    },
+    "retry_request": {
+      "request_bytes": 9460,
+      "local_tokenizer_raw_tokens": 2575,
+      "standard_reservation_input": 4858,
+      "compact_reservation_input": 3085,
+      "minimum_output_tokens": 768,
+      "native_remaining_tokens": 3235,
+      "fits_compact_reservation": false,
+      "project_instructions_bytes": 2407,
+      "registered_command_footer_in_prompt": true,
+      "related_source_count": 2
+    }
+  },
+  "candidate": {
+    "binary_sha256": "fcfaa0fe94e719de90ae6e48826e36c526d412a49302fbebd449592bd29a3170",
+    "loopback_audit_cap": 11150,
+    "first_reply_usage": {
+      "input_tokens": 2591,
+      "output_tokens": 138
+    },
+    "initial_request": {
+      "request_bytes": 7253,
+      "local_tokenizer_raw_tokens": 1948,
+      "standard_reservation_input": 3755,
+      "compact_reservation_input": 2395,
+      "minimum_output_tokens": 768,
+      "native_remaining_tokens": 5964,
+      "fits_compact_reservation": true,
+      "project_instructions_bytes": 2407,
+      "registered_command_footer_in_prompt": false,
+      "related_source_count": 0
+    },
+    "retry_request": {
+      "request_bytes": 7379,
+      "local_tokenizer_raw_tokens": 1970,
+      "standard_reservation_input": 3818,
+      "compact_reservation_input": 2434,
+      "minimum_output_tokens": 768,
+      "native_remaining_tokens": 3235,
+      "fits_compact_reservation": true,
+      "project_instructions_bytes": 2407,
+      "registered_command_footer_in_prompt": false,
+      "related_source_count": 0
+    }
+  }
+}

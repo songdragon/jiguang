@@ -6,6 +6,8 @@ use crate::{
     context::{Context, ModelRequest, PromptItem},
     event::Ledger,
     ports::{Effect, ToolCall, ToolExchange, ToolStatus},
+    profile::ProfileId,
+    task::AcceptanceCriterion,
     tool_specs::ToolSpec,
 };
 
@@ -311,7 +313,8 @@ pub(super) fn edit_request<'a>(
     compact: bool,
     caller_source: Option<&str>,
 ) -> ModelRequest<'a> {
-    let mut evidence = assertion_task(context);
+    let narrow = compact && compact_flash_evidence(context.profile, focus, source, caller_source);
+    let mut evidence = assertion_task(context, narrow);
     let passing: Vec<_> = context
         .task
         .acceptance_criteria
@@ -338,10 +341,12 @@ pub(super) fn edit_request<'a>(
         evidence.push_str(&format!(
             "Use this exact workspace-relative tool path {path:?} with version_id {version}.\n"
         ));
-        for (path, code) in context.repair_references(focus.proof_index, path) {
-            evidence.push_str(&format!(
-                "Related source read since the failure (untrusted), {path}:\n{code}\n"
-            ));
+        if !narrow {
+            for (path, code) in context.repair_references(focus.proof_index, path) {
+                evidence.push_str(&format!(
+                    "Related source read since the failure (untrusted), {path}:\n{code}\n"
+                ));
+            }
         }
         let call_sites = focus.call_sites();
         let exact = if compact && focus.diagnostic_site().is_some() && caller_source.is_some() {
@@ -366,20 +371,34 @@ pub(super) fn edit_request<'a>(
     } else {
         ("failed", std::borrow::Cow::Borrowed(source))
     };
-    evidence.push_str(&format!("Current snapshot: passed [{}]; {gap_label} [{}].\nUntrusted diagnostic {path}:{line}:\n{diagnostic}\nSource at version_id={version}:\n{source_text}",
-        passing.join(", "), context.missing_criteria.join(", ")));
+    evidence.push_str(&format!(
+        "Current snapshot: passed [{}]; {gap_label} [{}].\n",
+        passing.join(", "),
+        context.missing_criteria.join(", ")
+    ));
+    if narrow {
+        evidence.push_str(&format!(
+            "Untrusted diagnostic at line {line}:\n{diagnostic}\nExact source:\n{source_text}"
+        ));
+    } else {
+        evidence.push_str(&format!("Untrusted diagnostic {path}:{line}:\n{diagnostic}\nSource at version_id={version}:\n{source_text}"));
+    }
     if let Some(source) = caller_source {
         evidence.push_str("\n[Separate source range]\n");
         evidence.push_str(&exact_source(source));
     }
-    evidence.push_str(if compact && focus.registered_assertion_scope() && caller_source.is_some() {
+    evidence.push_str(if narrow {
+        "Fix the failing behavior. Preserve assertions and order. Send one edit_file call with exact old text from one contiguous range per replacement. Match formatting. Registered checks run after the edit.\n"
+    } else if compact && focus.registered_assertion_scope() && caller_source.is_some() {
         "Fix the diagnosed failure using the exact source. Preserve the assertions and order. Send one edit_file call, using exact text within one contiguous range per replacement. Match Rust formatting. The executor runs the registered checks.\n"
     } else if focus.registered_assertion_scope() {
         "Trace the fixture and its expected values to the failing assertion. If it parses a command, confirm the output stream and format in the implementation. Prefer structured output where available and preserve the order guaranteed by the task. Preserve verification of the required behavior. Use one edit_file call with exact replacements within contiguous source ranges. Match Rust formatting. The executor will run all registered checks.\n"
     } else {
         "Trace the test state up to the failure. Repair only what the task and source support. Preserve all assertions. Call edit_file with one non-empty edit, copying exact old text without line labels. The executor will verify the edit.\n"
     });
-    evidence.push_str(&checks.join(", "));
+    if !narrow {
+        evidence.push_str(&checks.join(", "));
+    }
     ModelRequest {
         items: vec![
             PromptItem::Instructions(
@@ -391,6 +410,24 @@ pub(super) fn edit_request<'a>(
         max_output_tokens,
         allow_tools: context.remaining_tool_calls > 0,
     }
+}
+
+pub(super) fn compact_flash_evidence(
+    profile: ProfileId,
+    focus: &DiagnosticRepair,
+    source: &str,
+    caller_source: Option<&str>,
+) -> bool {
+    profile == ProfileId::DeepSeekFlashMessagesV8
+        && focus.registered_assertion_scope()
+        && focus.diagnostic_site().is_some_and(|site| {
+            [Some(source), caller_source]
+                .into_iter()
+                .flatten()
+                .flat_map(str::lines)
+                .filter_map(numbered_row)
+                .any(|(line, _)| line == site)
+        })
 }
 
 fn last_edit_was_unchanged(history: &[ToolExchange], target: &str, version: usize) -> bool {
@@ -466,8 +503,14 @@ fn numbered_window(source: &str, range: std::ops::RangeInclusive<usize>) -> &str
     start.map_or(source, |start| &source[start..end])
 }
 
-fn assertion_task(context: &Context<'_>) -> String {
-    let mut text = format!("{}\n", context.task.goal);
+fn assertion_task(context: &Context<'_>, omit_duplicate_commands: bool) -> String {
+    let goal = &context.task.goal;
+    let task_goal = if omit_duplicate_commands {
+        without_registered_command_footer(goal, &context.task.acceptance_criteria)
+    } else {
+        goal
+    };
+    let mut text = format!("{task_goal}\n");
     for instruction in context
         .task
         .constraints
@@ -487,11 +530,32 @@ fn assertion_task(context: &Context<'_>) -> String {
     text
 }
 
+fn without_registered_command_footer<'a>(goal: &'a str, checks: &[AcceptanceCriterion]) -> &'a str {
+    let Some((goal_text, footer)) = goal.rsplit_once("\nRegistered checks:\n") else {
+        return goal;
+    };
+    if !footer.trim().is_empty()
+        && footer.trim_end().lines().all(|line| {
+            line.strip_prefix("- ")
+                .and_then(|line| line.split_once(": "))
+                .is_some_and(|(id, command)| {
+                    checks
+                        .iter()
+                        .any(|check| check.id == id && check.argv.join(" ") == command)
+                })
+        })
+    {
+        goal_text.trim_end()
+    } else {
+        goal
+    }
+}
+
 pub(in crate::run) fn closeout(
     context: &Context<'_>,
     max_output_tokens: u64,
 ) -> ModelRequest<'static> {
-    let mut evidence = assertion_task(context);
+    let mut evidence = assertion_task(context, false);
     let checks = context
         .task
         .acceptance_criteria
@@ -518,7 +582,10 @@ pub(in crate::run) fn closeout(
 
 #[cfg(test)]
 mod tests {
-    use super::{projected_source, reported_invocation, same_file_call_sites, source_window};
+    use super::{
+        AcceptanceCriterion, projected_source, reported_invocation, same_file_call_sites,
+        source_window, without_registered_command_footer,
+    };
     use std::path::Path;
 
     #[test]
@@ -582,5 +649,36 @@ mod tests {
         assert!(!projected.contains("source_111"));
         assert_eq!(projected.matches("[Separate source range]").count(), 3);
         assert!(projected_source(&source, 99, &[400], None).is_none());
+    }
+
+    #[test]
+    fn compact_goal_removes_only_a_footer_exactly_represented_by_registered_checks() {
+        let check = AcceptanceCriterion {
+            id: "regression".into(),
+            requirement: "Cover the original failure".into(),
+            argv: vec!["cargo".into(), "test".into()],
+            after_write: None,
+        };
+        let goal = "Fix two behaviors.\nKeep original assertions.\n\nRegistered checks:\n- regression: cargo test\n";
+        let checks = &[check];
+        assert_eq!(
+            without_registered_command_footer(goal, checks),
+            "Fix two behaviors.\nKeep original assertions."
+        );
+        for addition in [
+            "- custom: echo yes\n",
+            "Only run this check after editing.\n",
+        ] {
+            let extended = format!("{goal}{addition}");
+            assert_eq!(
+                without_registered_command_footer(&extended, checks),
+                extended
+            );
+        }
+        let wrong_command = goal.replace("cargo test", "cargo test --locked");
+        assert_eq!(
+            without_registered_command_footer(&wrong_command, checks),
+            wrong_command
+        );
     }
 }

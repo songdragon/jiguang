@@ -137,6 +137,14 @@ impl ModelAdapter for Messages {
         Some(input_estimate(prepared, self.input_estimate_method))
     }
 
+    fn estimate_compact_repair_input(&self, prepared: &[u8]) -> Option<InputTokenEstimate> {
+        matches!(
+            self.input_estimate_method,
+            InputEstimateMethod::DeepSeekFlashMessages
+        )
+        .then(|| input_estimate(prepared, InputEstimateMethod::DeepSeekFlashCompactRepair))
+    }
+
     fn prepare(&self, request: &ModelRequest<'_>) -> Result<Vec<u8>, ModelError> {
         let mut system = request
             .items
@@ -962,6 +970,43 @@ mod tests {
         request.tools = &tools[..1];
         request.items = vec![PromptItem::Feedback("Ordinary edit.".into())];
         assert_eq!(body(&request)["thinking"]["type"], "enabled");
+    }
+
+    #[test]
+    fn compact_reservation_is_available_only_for_the_official_flash_binding() {
+        let estimates = |model, endpoint| {
+            let adapter = Messages::new(
+                MessagesVendor::DeepSeek,
+                endpoint,
+                model,
+                None,
+                MessagesThinking::Disabled,
+                None,
+            )
+            .unwrap();
+            (
+                adapter.estimate_input_tokens(&[b'x'; 7372]).unwrap(),
+                adapter.estimate_compact_repair_input(&[b'x'; 7372]),
+            )
+        };
+        let (standard, compact) = estimates("deepseek-flash", DEEPSEEK_MESSAGES_ENDPOINT);
+        let compact = compact.unwrap();
+        assert!(standard.tokens + 768 > 3235);
+        assert!(compact.tokens + 768 <= 3235);
+        assert!(matches!(
+            compact.method,
+            InputEstimateMethod::DeepSeekFlashCompactRepair
+        ));
+        assert!(
+            estimates("deepseek-v4-pro", DEEPSEEK_MESSAGES_ENDPOINT)
+                .1
+                .is_none()
+        );
+        assert!(
+            estimates("deepseek-flash", "http://127.0.0.1/messages")
+                .1
+                .is_none()
+        );
     }
 
     #[test]

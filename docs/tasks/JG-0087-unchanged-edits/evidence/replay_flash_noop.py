@@ -83,15 +83,19 @@ def mock_resume(binary, case, original, audit_cap, probe_retry):
         return run, list(map(json.loads, events.splitlines())), list(server.requests)
 
 
-def replay(binary: Path, out: Path, audit_cap: int, probe_retry: bool) -> dict:
-    original = json.loads(OFFICIAL.read_text())
+def seed_checkpoint(binary, out):
     subprocess.run(
         [sys.executable, "-I", CHECKPOINT, "--binary", binary, "--out", out, "--provider",
          "deepseek", "--seed-only", "--flash-streams", "--focused-closeout", "--fixture-reference",
          "--format-closeout"],
         check=True, stdout=subprocess.DEVNULL, timeout=240,
     )
-    case = out / "deepseek"
+    return out / "deepseek"
+
+
+def replay(binary: Path, out: Path, audit_cap: int, probe_retry: bool) -> dict:
+    original = json.loads(OFFICIAL.read_text())
+    case = seed_checkpoint(binary, out)
     target = case / "workspace" / original["edit"]["call"]["path"]
     original_bytes = target.read_bytes()
     run, events, requests = mock_resume(binary, case, original, audit_cap, probe_retry)

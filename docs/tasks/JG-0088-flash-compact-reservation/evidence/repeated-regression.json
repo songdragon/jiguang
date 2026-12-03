@@ -1,0 +1,194 @@
+{
+  "flash": {
+    "commit": "82e187940ef6aed6758265ebb57a1ae57bc6da10",
+    "patch_sha256": "6dbbbcb573c95d624ba1d824cee2fc7f653ac492258972d25ed6fc0bd775c969",
+    "passes": 4,
+    "failures": 6,
+    "runs": [
+      {
+        "exit_code": 101,
+        "assertion_line": 85
+      },
+      {
+        "exit_code": 101,
+        "assertion_line": 85
+      },
+      {
+        "exit_code": 101,
+        "assertion_line": 85
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 101,
+        "assertion_line": 85
+      },
+      {
+        "exit_code": 101,
+        "assertion_line": 85
+      },
+      {
+        "exit_code": 101,
+        "assertion_line": 85
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      }
+    ]
+  },
+  "antigravity": {
+    "commit": "82e187940ef6aed6758265ebb57a1ae57bc6da10",
+    "patch_sha256": "c1ac3f25b9cd80cf70b3c983d08514ef4ece8f3641e0fc90896853cb60712dc1",
+    "passes": 10,
+    "failures": 0,
+    "runs": [
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      }
+    ]
+  },
+  "zcode": {
+    "commit": "82e187940ef6aed6758265ebb57a1ae57bc6da10",
+    "patch_sha256": "9ec6a0d95f8b902d4d3916e685e3b5bf58e5861d249b4e28d438e41a37997004",
+    "passes": 10,
+    "failures": 0,
+    "runs": [
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      }
+    ]
+  },
+  "openai": {
+    "commit": "82e187940ef6aed6758265ebb57a1ae57bc6da10",
+    "patch_sha256": "44bdf35895a88d22134693210c45abf36e6a613a1ad52c89be8211d01a56db9a",
+    "passes": 10,
+    "failures": 0,
+    "runs": [
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      },
+      {
+        "exit_code": 0,
+        "assertion_line": null
+      }
+    ]
+  }
+}

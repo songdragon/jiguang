@@ -4,7 +4,7 @@ use crate::{
         RepeatedFailure,
     },
     event::Ledger,
-    model::{ModelAdapter, ModelErrorKind, ReplayScope, TokenReservation},
+    model::{InputTokenEstimate, ModelAdapter, ModelErrorKind, ReplayScope, TokenReservation},
     ports::{Effect, Snapshot, ToolCall, ToolExchange, ToolStatus},
     profile::ProfileId,
     task::AcceptanceCriterion,
@@ -290,6 +290,27 @@ impl RequestMode<'_, '_> {
             && context.needs_output_for_pending_write())
         .then_some(Self::CompactDelivery)
     }
+
+    fn estimate_input(
+        self,
+        context: &Context<'_>,
+        model: &impl ModelAdapter,
+        bytes: &[u8],
+        available_input: u64,
+    ) -> Option<InputTokenEstimate> {
+        let standard = model.estimate_input_tokens(bytes)?;
+        if standard.tokens > available_input
+            && matches!(self, Self::CompactRepair(view) if view.uses_compact_flash_evidence(context))
+        {
+            return Some(
+                model
+                    .estimate_compact_repair_input(bytes)
+                    .filter(|estimate| estimate.tokens < standard.tokens)
+                    .unwrap_or(standard),
+            );
+        }
+        Some(standard)
+    }
 }
 
 pub(super) fn prepare_request(
@@ -359,7 +380,9 @@ pub(super) fn prepare_request(
         let limit = if bytes.len() > input_bytes {
             RequestLimit::Bytes { preserves_prefix }
         } else {
-            let Some(input) = model.estimate_input_tokens(&bytes) else {
+            let minimum_output = mode.minimum_output(preferred_output, context);
+            let available_input = remaining_tokens.saturating_sub(minimum_output);
+            let Some(input) = mode.estimate_input(context, model, &bytes, available_input) else {
                 return Ok(PreparedRequest {
                     bytes,
                     completion_only,
@@ -385,7 +408,6 @@ pub(super) fn prepare_request(
                 mode = smaller;
                 continue;
             }
-            let minimum_output = mode.minimum_output(preferred_output, context);
             if affordable_output >= minimum_output {
                 if output_tokens > affordable_output {
                     output_tokens = affordable_output;
