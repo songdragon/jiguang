@@ -1,0 +1,387 @@
+diff --git a/crates/jiguang-cli/src/commands.rs b/crates/jiguang-cli/src/commands.rs
+index a506d27..76e4b6a 100644
+--- a/crates/jiguang-cli/src/commands.rs
++++ b/crates/jiguang-cli/src/commands.rs
+@@ -201,10 +201,24 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
+             task,
+             events,
+             after,
++            run_id,
++            limit,
+             json,
+         } => {
+             let id = task_id(&store, task)?;
+-            inspection::status(&store, &workspace, id, events, after, json, work).await?;
++            inspection::status(
++                &store,
++                &workspace,
++                id,
++                events.then_some(inspection::EventQuery {
++                    after,
++                    run_id: run_id.as_deref(),
++                    limit,
++                }),
++                json,
++                work,
++            )
++            .await?;
+             Ok(None)
+         }
+         Action::Tasks { limit, json, query } => {
+diff --git a/crates/jiguang-cli/src/inspection.rs b/crates/jiguang-cli/src/inspection.rs
+index e7bd37b..03191a4 100644
+--- a/crates/jiguang-cli/src/inspection.rs
++++ b/crates/jiguang-cli/src/inspection.rs
+@@ -7,17 +7,22 @@ use jiguang_platform::{storage::sqlite::SqliteStore, workspace::Workspace};
+ 
+ use crate::render;
+ 
++pub(crate) struct EventQuery<'a> {
++    pub(crate) after: u64,
++    pub(crate) run_id: Option<&'a str>,
++    pub(crate) limit: Option<u32>,
++}
++
+ pub(crate) async fn status(
+     store: &SqliteStore,
+     workspace: &Workspace,
+     id: String,
+-    events: bool,
+-    after: u64,
++    events: Option<EventQuery<'_>>,
+     json: bool,
+     work: &WorkControl,
+ ) -> Result<(), String> {
+-    if events {
+-        for event in store.read(&id, after)? {
++    if let Some(query) = events {
++        for event in store.event_page(&id, query.after, query.run_id, query.limit)? {
+             println!(
+                 "{}",
+                 serde_json::to_string(&event).map_err(|error| error.to_string())?
+diff --git a/crates/jiguang-cli/src/main.rs b/crates/jiguang-cli/src/main.rs
+index 5af67dc..db2195d 100644
+--- a/crates/jiguang-cli/src/main.rs
++++ b/crates/jiguang-cli/src/main.rs
+@@ -70,6 +70,12 @@ enum Action {
+         /// Return events following this sequence number.
+         #[arg(long, requires = "events", default_value_t = 0)]
+         after: u64,
++        /// Return only events belonging to this run.
++        #[arg(long, requires = "events")]
++        run_id: Option<String>,
++        /// Return at most this many events (1-500).
++        #[arg(long, requires = "events", value_parser = clap::value_parser!(u32).range(1..=500))]
++        limit: Option<u32>,
+         #[arg(long, conflicts_with = "events")]
+         json: bool,
+     },
+diff --git a/crates/jiguang-platform/src/storage/sqlite.rs b/crates/jiguang-platform/src/storage/sqlite.rs
+index 77d6d8c..076539a 100644
+--- a/crates/jiguang-platform/src/storage/sqlite.rs
++++ b/crates/jiguang-platform/src/storage/sqlite.rs
+@@ -75,6 +75,40 @@ impl SqliteStore {
+         .collect::<Result<_, _>>()
+         .map_err(db_error)
+     }
++
++    pub fn event_page(
++        &self,
++        task_id: &str,
++        after: u64,
++        run_id: Option<&str>,
++        limit: Option<u32>,
++    ) -> Result<Vec<Envelope>, String> {
++        if !cursor_within_sqlite_range(after) {
++            return Ok(Vec::new());
++        }
++        let after = i64::try_from(after).map_err(db_error)?;
++        let limit = limit.map(i64::from).unwrap_or(-1);
++        let mut stmt = self
++            .0
++            .prepare(
++                "SELECT envelope FROM events
++                 WHERE task_id = ?1 AND seq > ?2
++                   AND (?3 IS NULL OR json_extract(envelope, '$.run_id') = ?3)
++                 ORDER BY seq LIMIT ?4",
++            )
++            .map_err(db_error)?;
++        let rows = stmt
++            .query_map(params![task_id, after, run_id, limit], |row| {
++                row.get::<_, String>(0)
++            })
++            .map_err(db_error)?;
++        rows.map(|row| serde_json::from_str(&row.map_err(db_error)?).map_err(db_error))
++            .collect()
++    }
++}
++
++fn cursor_within_sqlite_range(cursor: u64) -> bool {
++    i64::try_from(cursor).is_ok()
+ }
+ 
+ impl EventStore for SqliteStore {
+diff --git a/crates/jiguang-cli/tests/event_pages.rs b/crates/jiguang-cli/tests/event_pages.rs
+new file mode 100644
+index 0000000..3b0d42d
+--- /dev/null
++++ b/crates/jiguang-cli/tests/event_pages.rs
+@@ -0,0 +1,258 @@
++use std::fs;
++use std::path::Path;
++use std::process::Command;
++
++use serde_json::Value;
++use tempfile::TempDir;
++
++fn run_in(dir: &Path, args: &[&str]) -> std::process::Output {
++    Command::new(env!("CARGO_BIN_EXE_jiguang"))
++        .args(args)
++        .current_dir(dir)
++        .output()
++        .expect("failed to run jiguang")
++}
++
++fn assert_success(output: &std::process::Output, context: &str) {
++    assert!(
++        output.status.success(),
++        "{context} failed: status={:?}\nstdout={}\nstderr={}",
++        output.status,
++        String::from_utf8_lossy(&output.stdout),
++        String::from_utf8_lossy(&output.stderr),
++    );
++}
++
++fn parse_json_lines(bytes: &[u8]) -> Vec<Value> {
++    String::from_utf8_lossy(bytes)
++        .lines()
++        .filter(|line| !line.trim().is_empty())
++        .map(|line| serde_json::from_str(line).expect("event line is valid JSON"))
++        .collect()
++}
++
++fn event_seq(event: &Value) -> u64 {
++    event
++        .get("seq")
++        .and_then(Value::as_u64)
++        .expect("event has numeric seq")
++}
++
++fn event_run_id(event: &Value) -> Option<&str> {
++    event.get("run_id").and_then(Value::as_str)
++}
++
++#[test]
++fn run_scoped_event_pages_match_ledger() {
++    let temp = TempDir::new().expect("temp dir");
++    let workspace = temp.path().join("workspace");
++    let data_dir = temp.path().join("data");
++    fs::create_dir_all(&workspace).expect("create workspace");
++    fs::write(workspace.join("sample.txt"), "the needle is here\n").expect("write fixture");
++    fs::write(
++        workspace.join("fake-search.json"),
++        "[\n  {\"action\":\"tool\",\"call\":{\"tool\":\"search\",\"query\":\"needle\",\"path\":\"sample.txt\"}},\n  {\"action\":\"tool\",\"call\":{\"tool\":\"verify\",\"criterion_id\":\"behavior\"}},\n  {\"action\":\"finish\",\"message\":\"Checked the fixture.\"}\n]\n",
++    )
++    .expect("write script");
++
++    let init = Command::new("git")
++        .args(["init", "-q", "--template="])
++        .current_dir(&workspace)
++        .output()
++        .expect("run git init");
++    assert_success(&init, "git init");
++
++    let data_dir_str = data_dir.to_str().expect("utf8 data dir");
++
++    let run = run_in(
++        &workspace,
++        &[
++            "run",
++            "Inspect the fixture",
++            "--data-dir",
++            data_dir_str,
++            "--fake-script",
++            "fake-search.json",
++            "--accept",
++            "{\"id\":\"behavior\",\"requirement\":\"Run the fixture check\",\"argv\":[\"true\"]}",
++        ],
++    );
++    assert_success(&run, "initial run");
++
++    let status = run_in(
++        &workspace,
++        &["status", "--json", "--data-dir", data_dir_str],
++    );
++    assert_success(&status, "status --json");
++    let status_json: Value =
++        serde_json::from_slice(&status.stdout).expect("status --json is valid JSON");
++    let task_id = status_json
++        .get("task")
++        .and_then(|task| task.get("id"))
++        .and_then(Value::as_str)
++        .expect("status --json has task.id")
++        .to_owned();
++
++    fs::write(workspace.join("sample.txt"), "the needle moved away\n").expect("change fixture");
++
++    let resume = run_in(
++        &workspace,
++        &[
++            "resume",
++            &task_id,
++            "--data-dir",
++            data_dir_str,
++            "--fake-script",
++            "fake-search.json",
++        ],
++    );
++    assert_success(&resume, "resume");
++
++    let task_events = run_in(
++        &workspace,
++        &["status", &task_id, "--events", "--data-dir", data_dir_str],
++    );
++    assert_success(&task_events, "status --events");
++    let ledger = parse_json_lines(&task_events.stdout);
++
++    let run_ids: Vec<String> = ledger
++        .iter()
++        .filter(|event| event.get("kind").and_then(Value::as_str) == Some("run_started"))
++        .filter_map(|event| event_run_id(event).map(str::to_owned))
++        .collect();
++    assert_eq!(run_ids.len(), 2, "expected two runs for the task");
++    let first_run = run_ids[0].clone();
++    let later_run = run_ids[1].clone();
++
++    let run_page = run_in(
++        &workspace,
++        &[
++            "status",
++            &task_id,
++            "--events",
++            "--run-id",
++            &later_run,
++            "--data-dir",
++            data_dir_str,
++        ],
++    );
++    assert_success(&run_page, "status --events --run-id");
++    let filtered = parse_json_lines(&run_page.stdout);
++    let expected: Vec<&Value> = ledger
++        .iter()
++        .filter(|event| event_run_id(event) == Some(later_run.as_str()))
++        .collect();
++    assert!(!expected.is_empty(), "later run has events");
++    assert_eq!(
++        filtered.len(),
++        expected.len(),
++        "filtered page covers the run"
++    );
++    for (got, want) in filtered.iter().zip(expected.iter()) {
++        assert_eq!(event_seq(got), event_seq(want));
++        assert_eq!(got, *want);
++    }
++
++    let first_page = run_in(
++        &workspace,
++        &[
++            "status",
++            &task_id,
++            "--events",
++            "--run-id",
++            &first_run,
++            "--data-dir",
++            data_dir_str,
++        ],
++    );
++    assert_success(&first_page, "status --events --run-id first");
++    let first_filtered = parse_json_lines(&first_page.stdout);
++    let first_expected: Vec<&Value> = ledger
++        .iter()
++        .filter(|event| event_run_id(event) == Some(first_run.as_str()))
++        .collect();
++    assert_eq!(first_filtered.len(), first_expected.len());
++    for (got, want) in first_filtered.iter().zip(first_expected.iter()) {
++        assert_eq!(event_seq(got), event_seq(want));
++    }
++
++    let limited = run_in(
++        &workspace,
++        &[
++            "status",
++            &task_id,
++            "--events",
++            "--run-id",
++            &later_run,
++            "--limit",
++            "2",
++            "--data-dir",
++            data_dir_str,
++        ],
++    );
++    assert_success(&limited, "status --events --limit");
++    let limited_events = parse_json_lines(&limited.stdout);
++    assert_eq!(
++        limited_events.iter().map(event_seq).collect::<Vec<_>>(),
++        expected
++            .iter()
++            .take(2)
++            .map(|event| event_seq(event))
++            .collect::<Vec<_>>(),
++    );
++
++    let cursor = event_seq(expected[0]);
++    let after_page = run_in(
++        &workspace,
++        &[
++            "status",
++            &task_id,
++            "--events",
++            "--run-id",
++            &later_run,
++            "--after",
++            &cursor.to_string(),
++            "--limit",
++            "1",
++            "--data-dir",
++            data_dir_str,
++        ],
++    );
++    assert_success(&after_page, "status --events --after");
++    let after_events = parse_json_lines(&after_page.stdout);
++    assert_eq!(after_events.len(), 1);
++    assert_eq!(event_seq(&after_events[0]), cursor + 1);
++
++    let unknown = run_in(
++        &workspace,
++        &[
++            "status",
++            &task_id,
++            "--events",
++            "--run-id",
++            "no-such-run",
++            "--data-dir",
++            data_dir_str,
++        ],
++    );
++    assert_success(&unknown, "status --events unknown run");
++    assert!(unknown.stdout.is_empty(), "unknown run yields no output");
++
++    let huge_cursor = run_in(
++        &workspace,
++        &[
++            "status",
++            &task_id,
++            "--events",
++            "--after",
++            &u64::MAX.to_string(),
++            "--data-dir",
++            data_dir_str,
++        ],
++    );
++    assert_success(&huge_cursor, "status --events out-of-range cursor");
++    assert!(
++        huge_cursor.stdout.is_empty(),
++        "cursor beyond end yields no output"
++    );
++}

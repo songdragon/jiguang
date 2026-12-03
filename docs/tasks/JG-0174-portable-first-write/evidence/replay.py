@@ -20,7 +20,7 @@ spec.loader.exec_module(first_edit)
 HERE = Path(__file__).resolve().parent
 
 
-def flash_regression(binary, out):
+def seed_flash_regression(out, replay_request=False):
     first_edit.builder.checkpoint.prior.bench.prepare("events", out)
     archive = (HERE / "flash-before-regression.jsonl").read_text()
     archive = archive.replace("/private/tmp/jg171/live-flash", str(out))
@@ -34,12 +34,18 @@ def flash_regression(binary, out):
     assert sha256(patch.read_bytes()).hexdigest() == last["report"]["workspace_diff"]["id"]
     repo = out / "workspace"
     subprocess.run(["git", "apply", patch], cwd=repo, check=True)
-    run = next(row["run"] for row in reversed(rows) if row["kind"] == "run_started")
-    run["budget"]["steps"] = last["report"]["steps"] + 1
-    run["user_input"] = (HERE / "flash-regression-input.txt").read_text().strip()
+    if replay_request:
+        run = next(row["run"] for row in reversed(rows) if row["kind"] == "run_started")
+        run["budget"]["steps"] = last["report"]["steps"] + 1
+        run["user_input"] = (HERE / "flash-regression-input.txt").read_text().strip()
     seed = out / "seed.jsonl"
     seed.write_text("".join(json.dumps(row) + "\n" for row in rows))
     first_edit.builder.checkpoint.install_cli_checkpoint(out, seed)
+    return repo
+
+
+def flash_regression(binary, out):
+    repo = seed_flash_regression(out, replay_request=True)
     command = ["git", "diff", "--binary"]
     before = subprocess.check_output(command, cwd=repo)
     result = subprocess.check_output([binary, out, "1", "11500", "24"], text=True, timeout=140)

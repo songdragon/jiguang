@@ -34,3 +34,5 @@ Flash 随后写出三个测试，因从普通命令输出解析 JSON Run ID 而�
 本轮 4 次真实请求共 **16,920 token**，GLM-5.4 为 4,561，DeepSeek Flash 为 12,359。GPT-6.2 Sol 沿用上一轮的独立 6/6 结果。最终构建通过 267 项 Rust 测试、格式检查、严格 Clippy、20 道 Fake 任务和 8 个 Messages 签名前缀场景。 [实报用量](evidence/live.json)
 
 Antigravity 及 ZCode 继续使用原题面、已捕获答复、补丁和独立评分。ZCode 的窗口查询仍返回 0，临时项目待在界面核对后清理。 [桌面基准](../JG-0073-blind-self-development/evidence/desktop-baseline/README.md)
+
+[JG-0175](../JG-0175-finish-recorded-candidates/README.md) 记录在这些快照上完成的分页回归、机器终审和 GLM 剩余预算复验。

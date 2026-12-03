@@ -249,7 +249,17 @@ impl Context<'_> {
         if let Some(finding) = &review.prior_finding {
             facts["prior_review_finding"] = json!(finding);
         }
-        items.push(PromptItem::TaskProjection(facts));
+        // Retry a fully evidenced Flash verdict without spending its answer on reasoning.
+        if verdict
+            && !preview_truncated
+            && review.has_complete_text_diff()
+            && self.profile == ProfileId::DeepSeekFlashMessagesV19
+            && self.last_turn_hit_output_limit
+        {
+            items.push(PromptItem::VerifiedCloseout(facts.to_string()));
+        } else {
+            items.push(PromptItem::TaskProjection(facts));
+        }
         let has_focused_diff = focused_diff.is_some();
         if let Some(evidence) = focused_diff {
             items.push(PromptItem::Feedback(evidence.into()));
@@ -1078,8 +1088,10 @@ impl Context<'_> {
                     3072
                 };
             if let Some(path) = fake_fixture {
-                facts["example_from_earlier_read"] =
-                    json!({"path":path,"contract":FAKE_CLI_FIXTURE});
+                let contract = example_limit
+                    .and_then(|_| compact_fake_cli_fixture())
+                    .unwrap_or_else(|| json!(FAKE_CLI_FIXTURE));
+                facts["example_from_earlier_read"] = json!({"path":path,"contract":contract});
             } else {
                 let examples: Vec<_> = self
                     .sibling_test_source(path, example_limit.unwrap_or(example_bytes))
@@ -1718,6 +1730,14 @@ impl Context<'_> {
     }
 }
 
+fn compact_fake_cli_fixture() -> Option<serde_json::Value> {
+    let (_, recipe) = FAKE_CLI_FIXTURE.split_once('\n')?;
+    Some(json!({
+        "instructions": "Run from the initialized temporary workspace and keep --data-dir outside it. Write only the script array to the script file. Pass each argv entry as one argument. Use status --json for task.id and run_started rows for run_id. To run a verified task again, change a fixture file to invalidate its verification and resume the original task.",
+        "recipe": serde_json::from_str::<serde_json::Value>(recipe).ok()?,
+    }))
+}
+
 fn named_tool_description<'a>(source: &'a str, goal: &str) -> Option<&'a str> {
     let mut matches = source.lines().filter(|row| {
         let Some((_, code)) = row.split_once(" | ") else {
@@ -1994,6 +2014,15 @@ impl Serialize for PriorObservation<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn compact_fake_fixture_keeps_the_complete_recipe() {
+        let (_, recipe) = FAKE_CLI_FIXTURE.split_once('\n').unwrap();
+        let full: serde_json::Value = serde_json::from_str(recipe).unwrap();
+        let compact = compact_fake_cli_fixture().unwrap();
+        assert_eq!(compact["recipe"], full);
+        assert!(compact.to_string().len() < json!(FAKE_CLI_FIXTURE).to_string().len());
+    }
 
     #[test]
     fn partial_read_keeps_the_complete_source_of_the_same_version() {

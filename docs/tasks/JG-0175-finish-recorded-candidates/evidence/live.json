@@ -1,0 +1,119 @@
+{
+  "prior_source": "534bc91",
+  "desktop_baseline_files_verified": 16,
+  "build_sha256": {
+    "prior": "ecf7390ccbf04de6b39fe6db1806dacaa53a2b7dec09979f9d8933268b1b23b4",
+    "compact_fixture": "4799741cc4615014115bcfd48c58f74b0138ecb2652c8bdeb724a731becefafa",
+    "final": "39ddd3b4e26e5598d2faa17307db6b86b5f3a5d1df0f4203611f9ee7e1a374eb"
+  },
+  "fixtures": {
+    "rust_tests": 268,
+    "fake_tasks": 20,
+    "fake_recoveries": 4,
+    "fake_interruption_cases": 4,
+    "messages_prefix_cases": 8
+  },
+  "requests_total": 6,
+  "token_total": 33228,
+  "continuations": {
+    "gpt-search": {
+      "events": "gpt-search/events.jsonl",
+      "requests": [
+        {
+          "purpose": "full_snapshot_verdict",
+          "binary": "prior",
+          "run_id": "382dcf07-61af-478c-a5f2-acc713e4e81f",
+          "event_seq": 155,
+          "usage": {
+            "input_tokens": 3682,
+            "output_tokens": 440
+          },
+          "error_kind": null
+        }
+      ],
+      "token_total": 4122,
+      "preflight_stops_without_request": [
+        "848bf189-b3e2-460f-8c6f-ba7364cda072"
+      ],
+      "final_outcome": "completed",
+      "workspace_diff_sha256": "8cd7d71f8326555835301b081f32af3c59d594c3e95f84565d3ab12d2700869a"
+    },
+    "flash-paging": {
+      "events": "flash-paging/events.jsonl",
+      "requests": [
+        {
+          "purpose": "create_two_run_regression",
+          "binary": "prior",
+          "run_id": "0ecc1603-3320-4671-8b7b-5e3827c4bfdd",
+          "event_seq": 159,
+          "usage": {
+            "input_tokens": 2715,
+            "output_tokens": 1989
+          },
+          "error_kind": null
+        },
+        {
+          "purpose": "full_snapshot_verdict_600_output",
+          "binary": "prior",
+          "run_id": "c8e32386-fe36-411f-a0d6-6a0e8f41a4d1",
+          "event_seq": 204,
+          "usage": {
+            "input_tokens": 5593,
+            "output_tokens": 600
+          },
+          "error_kind": "output_limit"
+        },
+        {
+          "purpose": "full_snapshot_verdict_2400_output",
+          "binary": "prior",
+          "run_id": "fc031298-7699-4851-b403-bef226a3ecdc",
+          "event_seq": 208,
+          "usage": {
+            "input_tokens": 5605,
+            "output_tokens": 2400
+          },
+          "error_kind": "output_limit"
+        },
+        {
+          "purpose": "full_snapshot_verdict_after_output_limit",
+          "binary": "final",
+          "run_id": "70dd3eea-8eca-447f-9bd4-59d301aa4015",
+          "event_seq": 212,
+          "usage": {
+            "input_tokens": 5580,
+            "output_tokens": 360
+          },
+          "error_kind": null
+        }
+      ],
+      "token_total": 24842,
+      "preflight_stops_without_request": [
+        "7ee539a6-6fd8-48b6-93eb-108c6eca440f"
+      ],
+      "final_outcome": "completed",
+      "workspace_diff_sha256": "ff42fbd0d5bf7ffa4e54524752fc7d8122e9a07d2f9f243a7284fe3d2c3e1686"
+    },
+    "glm-search": {
+      "events": "glm-search/events.jsonl",
+      "requests": [
+        {
+          "purpose": "create_search_regression_on_original_allowance",
+          "binary": "compact_fixture",
+          "run_id": "d5296d26-2705-4add-b73f-d22fa0a134b6",
+          "event_seq": 63,
+          "usage": {
+            "input_tokens": 1764,
+            "output_tokens": 2500
+          },
+          "error_kind": "output_limit"
+        }
+      ],
+      "token_total": 4264,
+      "preflight_stops_without_request": [
+        "a885dfe2-04a5-4056-8e79-e71caabf6bb3"
+      ],
+      "final_outcome": "budget_exhausted",
+      "workspace_diff_sha256": "3da41e2c991be799884255fa0d5a92f51a1f4af8c452d4b3a5e6e3ea57007bae"
+    }
+  }
+}

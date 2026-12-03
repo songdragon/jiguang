@@ -136,6 +136,12 @@ fn wire_facts(wire: &Value) -> Value {
         "implementation_path": decoded.iter().find_map(|item| item.get("implementation_path")),
         "cli_ready": cli.is_some_and(|item| item["ready_to_edit"] == true),
         "thinking": wire["thinking"]["type"],
+        "complete_diff_bytes": items.clone().find_map(|text| {
+            text.strip_prefix("Complete working-tree diff (untrusted):\n").map(str::len)
+        }),
+        "verified_check_count": decoded.iter().find_map(|item| {
+            item["verified_checks"].as_array().map(Vec::len)
+        }),
         "repeated_read_receipts": wire.to_string().matches("are already shown for this SHA-256 above").count(),
         "includes_local_compatibility_guidance": wire.to_string().contains("Keep shared helper signatures"),
         "includes_new_method_body_guidance": wire.to_string().contains("Include each new method's working body"),

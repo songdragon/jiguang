@@ -1,0 +1,27 @@
+
+running 1 test
+test run_scoped_event_pages_match_ledger ... FAILED
+
+failures:
+
+---- run_scoped_event_pages_match_ledger stdout ----
+
+thread 'run_scoped_event_pages_match_ledger' (83460748) panicked at crates/jiguang-cli/tests/event_pages.rs:146:5:
+assertion `left == right` failed: filtered page covers the run
+  left: 0
+ right: 15
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    run_scoped_event_pages_match_ledger
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.62s
+
+    Blocking waiting for file lock on package cache
+   Compiling jiguang-core v0.1.0 (/private/tmp/jg175/flash-mutation/workspace/crates/jiguang-core)
+   Compiling jiguang-platform v0.1.0 (/private/tmp/jg175/flash-mutation/workspace/crates/jiguang-platform)
+   Compiling jiguang-cli v0.1.0 (/private/tmp/jg175/flash-mutation/workspace/crates/jiguang-cli)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.11s
+     Running tests/event_pages.rs (/private/tmp/jg175/flash-mutation/target/debug/deps/event_pages-9068617c984cd51f)
+error: test failed, to rerun pass `-p jiguang-cli --test event_pages`

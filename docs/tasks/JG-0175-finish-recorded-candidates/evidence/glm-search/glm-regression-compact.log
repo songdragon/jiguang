@@ -1,0 +1,23 @@
+Task: deacf4b3-0347-4f77-9d44-8b8a623c1c5a
+Run: d5296d26-2705-4add-b73f-d22fa0a134b6
+Model profile: baseline-v1
+Model request 1 (7646 bytes)
+Model error: Messages turn exceeded the output limit.
+Run outcome: BudgetExhausted
+Model request limit reached (1/1). 6347 task-budget tokens remain.
+Model requests: 1 | Tools: 0 | Known tokens: 4264
+Verified behavior: ["/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", "-I", "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", "behavior", "--case", "/private/tmp/jg174/glm-search"]
+  stdout: /private/tmp/jg174/glm-search/state/2f144af824768d87787cfa5a5e3f26ef13e17c469df2a891ce2624795b99a640/deacf4b3-0347-4f77-9d44-8b8a623c1c5a/artifacts/1719133aaa8c13da822c7b5ee402bff4fd39609b26c0fadd0c179068c8e1f246
+  stderr: /private/tmp/jg174/glm-search/state/2f144af824768d87787cfa5a5e3f26ef13e17c469df2a891ce2624795b99a640/deacf4b3-0347-4f77-9d44-8b8a623c1c5a/artifacts/c03cc88eedd1f458d5260aca2ded6c89d99af5d8ae2ab82f9c09506913f4b1ec
+Verified compile: ["/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", "-I", "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", "compile", "--case", "/private/tmp/jg174/glm-search"]
+  stdout: /private/tmp/jg174/glm-search/state/2f144af824768d87787cfa5a5e3f26ef13e17c469df2a891ce2624795b99a640/deacf4b3-0347-4f77-9d44-8b8a623c1c5a/artifacts/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  stderr: /private/tmp/jg174/glm-search/state/2f144af824768d87787cfa5a5e3f26ef13e17c469df2a891ce2624795b99a640/deacf4b3-0347-4f77-9d44-8b8a623c1c5a/artifacts/b6240a4886a02e333dd20bd6a21462353c6535579009fde660130bf419230db1
+Verified format: ["/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", "-I", "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", "format", "--case", "/private/tmp/jg174/glm-search"]
+  stdout: /private/tmp/jg174/glm-search/state/2f144af824768d87787cfa5a5e3f26ef13e17c469df2a891ce2624795b99a640/deacf4b3-0347-4f77-9d44-8b8a623c1c5a/artifacts/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  stderr: /private/tmp/jg174/glm-search/state/2f144af824768d87787cfa5a5e3f26ef13e17c469df2a891ce2624795b99a640/deacf4b3-0347-4f77-9d44-8b8a623c1c5a/artifacts/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+Verified quality: ["/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", "-I", "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", "quality", "--case", "/private/tmp/jg174/glm-search"]
+  stdout: /private/tmp/jg174/glm-search/state/2f144af824768d87787cfa5a5e3f26ef13e17c469df2a891ce2624795b99a640/deacf4b3-0347-4f77-9d44-8b8a623c1c5a/artifacts/324f34e1d351e19744ee29be2d42879a39046b029f5b73d07628a90501241406
+  stderr: /private/tmp/jg174/glm-search/state/2f144af824768d87787cfa5a5e3f26ef13e17c469df2a891ce2624795b99a640/deacf4b3-0347-4f77-9d44-8b8a623c1c5a/artifacts/5954d604c3d02efa2d61fef30fae881ae7c8bfab09b42efe737fabfe43ea09fd
+Missing acceptance criteria: regression
+  regression: the last attempt did not pass
+Workspace diff: /private/tmp/jg174/glm-search/state/2f144af824768d87787cfa5a5e3f26ef13e17c469df2a891ce2624795b99a640/deacf4b3-0347-4f77-9d44-8b8a623c1c5a/artifacts/3da41e2c991be799884255fa0d5a92f51a1f4af8c452d4b3a5e6e3ea57007bae

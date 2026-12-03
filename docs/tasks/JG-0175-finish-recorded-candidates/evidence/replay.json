@@ -1,0 +1,200 @@
+{
+  "glm_regression": {
+    "before": {
+      "first_candidate": {
+        "input_bytes": 8902,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": null,
+      "message": "Token budget has 10611 remaining. Required context is estimated at 8903 input tokens and needs 2048 output tokens.",
+      "model_error_messages": [],
+      "outcome": "budget_exhausted",
+      "remaining": 10611,
+      "reservation": null,
+      "wire_facts": null
+    },
+    "after": {
+      "first_candidate": {
+        "input_bytes": 8901,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": 7658,
+      "message": "Captured the next request locally.",
+      "model_error_messages": [],
+      "outcome": "needs_input",
+      "remaining": 10611,
+      "reservation": {
+        "input": {
+          "method": "encoded_bytes",
+          "tokens": 7786
+        },
+        "output_tokens": 2500
+      },
+      "wire_facts": {
+        "cli_ready": false,
+        "complete_diff_bytes": null,
+        "has_baseline_assertion_tail": false,
+        "has_changed_arity_caller": false,
+        "has_current_failure": false,
+        "has_edit_parameter_feedback": false,
+        "has_fixture_helpers": false,
+        "has_project_instructions": true,
+        "has_shared_arity_repair": false,
+        "has_tool_description_anchor": false,
+        "has_two_run_fixture_contract": true,
+        "has_unchanged_tool_docs": false,
+        "has_verify_fixture": false,
+        "has_wiring_anchors": false,
+        "implementation_path": null,
+        "includes_local_compatibility_guidance": false,
+        "includes_new_method_body_guidance": false,
+        "repeated_read_receipts": 0,
+        "source": [],
+        "thinking": "disabled",
+        "tools": [
+          {
+            "name": "create_file",
+            "paths": [
+              "crates/jiguang-cli/tests/search_preview.rs"
+            ]
+          }
+        ],
+        "verified_check_count": 4
+      }
+    }
+  },
+  "flash_verdict_retry": {
+    "before": {
+      "first_candidate": {
+        "input_bytes": 21758,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": 21758,
+      "message": "Model request limit reached (1/1). 13898 task-budget tokens remain.",
+      "model_error_messages": [
+        "A completion-only request cannot execute tools."
+      ],
+      "outcome": "budget_exhausted",
+      "remaining": 13900,
+      "reservation": {
+        "input": {
+          "method": "deep_seek_flash_messages",
+          "tokens": 11007
+        },
+        "output_tokens": 2400
+      },
+      "wire_facts": {
+        "cli_ready": false,
+        "complete_diff_bytes": 12592,
+        "has_baseline_assertion_tail": false,
+        "has_changed_arity_caller": false,
+        "has_current_failure": false,
+        "has_edit_parameter_feedback": false,
+        "has_fixture_helpers": false,
+        "has_project_instructions": true,
+        "has_shared_arity_repair": false,
+        "has_tool_description_anchor": false,
+        "has_two_run_fixture_contract": false,
+        "has_unchanged_tool_docs": false,
+        "has_verify_fixture": false,
+        "has_wiring_anchors": false,
+        "implementation_path": null,
+        "includes_local_compatibility_guidance": false,
+        "includes_new_method_body_guidance": false,
+        "repeated_read_receipts": 0,
+        "source": [],
+        "thinking": "enabled",
+        "tools": [],
+        "verified_check_count": 5
+      }
+    },
+    "after": {
+      "first_candidate": {
+        "input_bytes": 21758,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": 21758,
+      "message": "Model request limit reached (1/1). 13898 task-budget tokens remain.",
+      "model_error_messages": [
+        "A completion-only request cannot execute tools."
+      ],
+      "outcome": "budget_exhausted",
+      "remaining": 13900,
+      "reservation": {
+        "input": {
+          "method": "deep_seek_flash_messages",
+          "tokens": 11007
+        },
+        "output_tokens": 2400
+      },
+      "wire_facts": {
+        "cli_ready": false,
+        "complete_diff_bytes": 12592,
+        "has_baseline_assertion_tail": false,
+        "has_changed_arity_caller": false,
+        "has_current_failure": false,
+        "has_edit_parameter_feedback": false,
+        "has_fixture_helpers": false,
+        "has_project_instructions": true,
+        "has_shared_arity_repair": false,
+        "has_tool_description_anchor": false,
+        "has_two_run_fixture_contract": false,
+        "has_unchanged_tool_docs": false,
+        "has_verify_fixture": false,
+        "has_wiring_anchors": false,
+        "implementation_path": null,
+        "includes_local_compatibility_guidance": false,
+        "includes_new_method_body_guidance": false,
+        "repeated_read_receipts": 0,
+        "source": [],
+        "thinking": "disabled",
+        "tools": [],
+        "verified_check_count": 5
+      }
+    }
+  },
+  "flash_first_verdict": {
+    "first_candidate": {
+      "input_bytes": 21660,
+      "repeated_read_receipts": 0
+    },
+    "fixture_request_bytes": 21660,
+    "message": "Model request limit reached (1/1). 13898 task-budget tokens remain.",
+    "model_error_messages": [
+      "A completion-only request cannot execute tools."
+    ],
+    "outcome": "budget_exhausted",
+    "remaining": 13900,
+    "reservation": {
+      "input": {
+        "method": "deep_seek_flash_messages",
+        "tokens": 10958
+      },
+      "output_tokens": 2400
+    },
+    "wire_facts": {
+      "cli_ready": false,
+      "complete_diff_bytes": 12592,
+      "has_baseline_assertion_tail": false,
+      "has_changed_arity_caller": false,
+      "has_current_failure": false,
+      "has_edit_parameter_feedback": false,
+      "has_fixture_helpers": false,
+      "has_project_instructions": true,
+      "has_shared_arity_repair": false,
+      "has_tool_description_anchor": false,
+      "has_two_run_fixture_contract": false,
+      "has_unchanged_tool_docs": false,
+      "has_verify_fixture": false,
+      "has_wiring_anchors": false,
+      "implementation_path": null,
+      "includes_local_compatibility_guidance": false,
+      "includes_new_method_body_guidance": false,
+      "repeated_read_receipts": 0,
+      "source": [],
+      "thinking": "enabled",
+      "tools": [],
+      "verified_check_count": 5
+    }
+  }
+}
