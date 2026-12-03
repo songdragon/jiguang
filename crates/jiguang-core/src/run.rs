@@ -552,6 +552,7 @@ async fn drive(
             repair_only,
             compact_delivery,
             cli_contract,
+            cli_edit_ready,
             compact_named_review,
             first_action,
             visible_source,
@@ -674,9 +675,12 @@ async fn drive(
                     DeliveryMode::FirstAction(action, &visible_source, &restored_source)
                 }
                 None if compact_delivery => DeliveryMode::Regression,
-                None if cli_contract => {
-                    DeliveryMode::CliContract(&guide_paths, &visible_source, pending_creation)
-                }
+                None if cli_contract => DeliveryMode::CliContract(
+                    &guide_paths,
+                    &visible_source,
+                    pending_creation,
+                    cli_edit_ready,
+                ),
                 None => DeliveryMode::Normal(pending_creation),
             };
             validate_reply(
@@ -1007,6 +1011,7 @@ enum DeliveryMode<'a> {
         &'a [&'a str],
         &'a SourceCoverage,
         Option<&'a std::path::Path>,
+        bool,
     ),
     FirstAction(
         delivery::FirstAction,
@@ -1028,13 +1033,14 @@ fn validate_reply(
         return normalize_completion_only(reply).map(|reply| (reply, false));
     }
     let normalized = match mode {
-        DeliveryMode::CliContract(guide_paths, visible, pending_creation) => {
+        DeliveryMode::CliContract(guide_paths, visible, pending_creation, edit_ready) => {
             prepare_cli_contract_reply(
                 &mut reply,
                 &ledger.task,
                 guide_paths,
                 visible,
                 pending_creation,
+                edit_ready,
             )
             .map_err(str::to_owned)
         }
@@ -1095,6 +1101,7 @@ fn prepare_cli_contract_reply(
     guide_paths: &[&str],
     visible: &SourceCoverage,
     pending_creation: Option<&std::path::Path>,
+    edit_ready: bool,
 ) -> Result<(), &'static str> {
     let Some(original) = reply.turn.tool_requests_mut() else {
         return Ok(());
@@ -1103,10 +1110,15 @@ fn prepare_cli_contract_reply(
     let mut omitted_read = false;
     let mut repeated_read = false;
     let mut deferred_file = false;
+    let mut read_in_edit_phase = false;
     for request in original.iter() {
         if let ToolCall::Verify { criterion_id } = &request.call
             && criterion_id == "behavior"
         {
+            continue;
+        }
+        if edit_ready && matches!(request.call, ToolCall::ReadFile { .. }) {
+            read_in_edit_phase = true;
             continue;
         }
         if let ToolCall::ReadFile { path, .. } | ToolCall::EditFile { path, .. } = &request.call
@@ -1158,7 +1170,9 @@ fn prepare_cli_contract_reply(
         kept.push(request);
     }
     if kept.is_empty() {
-        return Err(if deferred_file {
+        return Err(if read_in_edit_phase {
+            "The request already contains the declaration, dispatch, and callee signature. Submit an edit_file call using those observed versions."
+        } else if deferred_file {
             "The registered regression file does not exist yet. Complete the CLI implementation using the recorded source. The regression is a later creation."
         } else if repeated_read {
             "Those exact lines are already visible. Use the recorded versions to edit, or read a range with missing lines."

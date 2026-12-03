@@ -126,7 +126,7 @@ pub(crate) fn cli_contract_sources(
     task: &Task,
     history: &[ToolExchange],
     diagnostic: &str,
-) -> Option<Vec<serde_json::Value>> {
+) -> Option<serde_json::Value> {
     let search = cli_contract_search(task, diagnostic)?;
     let index = history
         .iter()
@@ -199,7 +199,77 @@ pub(crate) fn cli_contract_sources(
     if let Some(recent) = latest_cli_detail(task, relevant, index + 1, &locations, &sources) {
         sources.push(recent);
     }
-    Some(sources)
+    let ready = compiler_site::missing_pattern_site(diagnostic)
+        .is_some_and(|(path, variant)| cli_edit_ready(task, &sources, path, variant));
+    Some(serde_json::json!({"failure": diagnostic, "source": sources, "ready_to_edit": ready}))
+}
+
+fn cli_edit_ready(
+    task: &Task,
+    sources: &[serde_json::Value],
+    dispatch_path: &Path,
+    variant: &str,
+) -> bool {
+    let decoded: Vec<_> = sources
+        .iter()
+        .filter_map(|source| {
+            Some((
+                Path::new(source["path"].as_str()?),
+                source["untrusted_source"].as_str()?,
+            ))
+        })
+        .collect();
+    let declared = decoded
+        .iter()
+        .any(|(_, source)| cli_rows(source).any(|code| code == variant));
+    if !declared {
+        return false;
+    }
+    let Some(directory) = dispatch_path.parent() else {
+        return false;
+    };
+    let targets: BTreeSet<_> = decoded
+        .iter()
+        .filter(|(path, _)| *path == dispatch_path)
+        .flat_map(|(_, source)| {
+            cli_rows(source)
+                .skip_while(|code| !dispatch_variant(code, variant))
+                .skip(1)
+                .take(25)
+                .take_while(|code| !matches!(*code, "}" | "},"))
+                .filter_map(dispatch_call)
+        })
+        .filter_map(|(module, function)| {
+            let path = directory.join(format!("{module}.rs"));
+            task.names_path(&path).then_some((path, function))
+        })
+        .collect();
+    let mut targets = targets.iter();
+    let Some((path, function)) = targets.next() else {
+        return false;
+    };
+    targets.next().is_none()
+        && decoded.iter().any(|(read_path, source)| {
+            *read_path == path
+                && cli_rows(source).any(|code| {
+                    code.split_once("fn ")
+                        .and_then(|(_, name)| name.split_once('('))
+                        .is_some_and(|(name, _)| name == *function)
+                })
+        })
+}
+
+fn cli_rows(source: &str) -> impl Iterator<Item = &str> {
+    source
+        .lines()
+        .filter_map(assertion::numbered_row)
+        .map(|(_, code)| code.trim())
+}
+
+fn dispatch_call(code: &str) -> Option<(&str, &str)> {
+    let (module, call) = code.split_once("::")?;
+    let (function, _) = call.split_once('(')?;
+    (is_rust_identifier(module) && is_rust_identifier(function)).then_some((module, function))
 }
 
 fn latest_cli_detail(
@@ -382,16 +452,9 @@ impl SearchObservation<'_> {
             if code == "}" || code == "}," {
                 break;
             }
-            let Some((module, call)) = code.split_once("::") else {
+            let Some((module, _)) = dispatch_call(code) else {
                 continue;
             };
-            if !is_rust_identifier(module)
-                || !call
-                    .split_once('(')
-                    .is_some_and(|(name, _)| is_rust_identifier(name))
-            {
-                continue;
-            }
             let candidate = directory.join(format!("{module}.rs"));
             if task.names_path(&candidate) {
                 names.insert(candidate);
@@ -828,6 +891,30 @@ mod tests {
 
     const HEADER: &str =
         "Matches: 1. Unreadable, non-text or oversized files skipped: 0. Limited: false.\n";
+
+    #[test]
+    fn cli_edit_focus_requires_the_observed_callee_and_declaration() {
+        let task = Task {
+            id: "task".into(),
+            revision: 1,
+            goal: "Wire `src/{main,commands,inspection}.rs`".into(),
+            constraints: Vec::new(),
+            acceptance_criteria: Vec::new(),
+            allowed_commands: Vec::new(),
+        };
+        let observed = [
+            serde_json::json!({"path":"src/main.rs","untrusted_source":"10 |     Status {\n"}),
+            serde_json::json!({"path":"src/commands.rs","untrusted_source":concat!(
+                "40 |         Action::Status {\n41 |             task,\n42 |         } => {\n",
+                "43 |             inspection::status(task);\n44 |         }\n"
+            )}),
+            serde_json::json!({"path":"src/inspection.rs","untrusted_source":"1 | pub(crate) fn status(task: String) {\n"}),
+        ];
+        let dispatch = Path::new("src/commands.rs");
+        assert!(!cli_edit_ready(&task, &observed[..2], dispatch, "Status {"));
+        assert!(!cli_edit_ready(&task, &observed[1..], dispatch, "Status {"));
+        assert!(cli_edit_ready(&task, &observed, dispatch, "Status {"));
+    }
 
     #[test]
     fn cli_detail_adds_requested_lines_without_replaying_a_visible_range() {

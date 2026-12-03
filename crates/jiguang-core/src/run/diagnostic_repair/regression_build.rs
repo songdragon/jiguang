@@ -92,19 +92,7 @@ impl<'a> ScriptEdit<'a> {
         source: &'a str,
         fixture_verification: bool,
     ) -> Option<Self> {
-        let read = context.history.get(version.checked_sub(1)?)?;
-        let ToolCall::ReadFile {
-            start_line,
-            end_line: Some(end),
-            ..
-        } = &read.intent.call
-        else {
-            return None;
-        };
-        if start_line.is_some_and(|start| start != 1)
-            || !source.starts_with("1 | ")
-            || source.lines().count() >= *end
-        {
+        if !fully_observed(context, version, source) {
             return None;
         }
         let contract = observed_contract(context, Path::new(path)).map(|(_, source)| source);
@@ -140,6 +128,26 @@ impl<'a> ScriptEdit<'a> {
         };
         Ok(())
     }
+}
+
+pub(super) fn fully_observed(context: &Context<'_>, version: usize, source: &str) -> bool {
+    let Some(read) = version
+        .checked_sub(1)
+        .and_then(|index| context.history.get(index))
+    else {
+        return false;
+    };
+    let ToolCall::ReadFile {
+        start_line,
+        end_line: Some(end),
+        ..
+    } = &read.intent.call
+    else {
+        return false;
+    };
+    start_line.is_none_or(|start| start == 1)
+        && source.starts_with("1 | ")
+        && source.lines().count() < *end
 }
 
 pub(super) fn fixture_verify_request<'a>(
@@ -574,6 +582,11 @@ pub(super) fn detect(ledger: &Ledger, run: &Run, workspace: &Snapshot) -> Option
                 cause: Cause::RegressionBuild {
                     criterion: criterion.id.clone(),
                     missing_helper,
+                    lexical_failure: failure.result.output.lines().any(|line| {
+                        line.starts_with("error[E0765]:")
+                            || line.starts_with("error[E0748]:")
+                            || line.starts_with("error: this file contains an unclosed delimiter")
+                    }),
                 },
             })
         });

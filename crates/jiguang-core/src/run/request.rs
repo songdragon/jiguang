@@ -197,6 +197,7 @@ pub(super) struct PreparedRequest {
     pub(super) repair_only: bool,
     pub(super) compact_delivery: bool,
     pub(super) cli_contract: bool,
+    pub(super) cli_edit_ready: bool,
     pub(super) compact_named_review: bool,
     pub(super) first_action: Option<FirstAction>,
     pub(super) visible_source: SourceCoverage,
@@ -661,6 +662,9 @@ pub(super) fn prepare_request(
     let cli_contract = (!preserves_request_prefix)
         .then(|| context.cli_contract_evidence())
         .flatten();
+    let cli_edit_ready = cli_contract
+        .as_ref()
+        .is_some_and(|facts| facts["ready_to_edit"] == true);
     let review_near_limit = remaining_tokens < output_budget.saturating_mul(2);
     let mut mode = match (review, repair) {
         (Some(_), _) if let Some(finding) = &review_assertion => {
@@ -765,6 +769,7 @@ pub(super) fn prepare_request(
             .filter_map(|tool| {
                 let mut scoped = tool.clone();
                 match scoped.name {
+                    "read_file" if cli_edit_ready => return None,
                     "read_file" if !readable.is_empty() => {
                         scoped.parameters["properties"]["path"]["enum"] =
                             serde_json::json!(readable);
@@ -897,6 +902,7 @@ pub(super) fn prepare_request(
                     repair_only,
                     compact_delivery,
                     cli_contract,
+                    cli_edit_ready: cli_contract && cli_edit_ready,
                     compact_named_review,
                     first_action,
                     visible_source: visible_source(),
@@ -961,6 +967,7 @@ pub(super) fn prepare_request(
                     repair_only,
                     compact_delivery,
                     cli_contract,
+                    cli_edit_ready: cli_contract && cli_edit_ready,
                     compact_named_review,
                     first_action,
                     visible_source: visible_source(),

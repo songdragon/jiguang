@@ -1,0 +1,459 @@
+{
+  "binary_sha256": "afb893e9f2444b436c1b5260562daf156a63c1fa9e4bf3a168f7f3f8d8d3fa56",
+  "model": {
+    "provider": "messages",
+    "vendor": "deepseek",
+    "model": "deepseek-flash",
+    "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+    "api_key_env": "DEEPSEEK_API_KEY",
+    "thinking": "enabled"
+  },
+  "profile": "deepseek-flash-messages-v19",
+  "run_id": "3a7fa186-2f98-4254-b3f4-e6f4ad5968fb",
+  "resumed_from": "c1fb93b8-15f0-4d14-937d-4e2c978ce954",
+  "budget": {
+    "steps": 6,
+    "tools": 30,
+    "tokens": 13000,
+    "seconds": 150,
+    "request_seconds": 55,
+    "input_bytes": 32000,
+    "output_tokens": 4500
+  },
+  "requests": [
+    {
+      "seq": 208,
+      "attempt": 1,
+      "input_bytes": 9487,
+      "token_reservation": {
+        "input": {
+          "tokens": 4872,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 4500
+      },
+      "usage": {
+        "input_tokens": 2631,
+        "output_tokens": 484
+      },
+      "error": null,
+      "input_sample": {
+        "bytes": 9487,
+        "non_ascii_bytes": 1794,
+        "scoped_edit": true
+      }
+    },
+    {
+      "seq": 228,
+      "attempt": 2,
+      "input_bytes": 19561,
+      "token_reservation": {
+        "input": {
+          "tokens": 6668,
+          "method": "receipt_calibrated"
+        },
+        "output_tokens": 3217
+      },
+      "usage": {
+        "input_tokens": 5386,
+        "output_tokens": 152
+      },
+      "error": null,
+      "input_sample": {
+        "bytes": 19561,
+        "non_ascii_bytes": 1794,
+        "scoped_edit": false
+      }
+    }
+  ],
+  "tools": [
+    {
+      "seq": 206,
+      "call": {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/search_preview.rs",
+        "start_line": 1,
+        "end_line": 103
+      },
+      "status": "ok",
+      "result_seq": 207
+    },
+    {
+      "seq": 211,
+      "call": {
+        "tool": "edit_file",
+        "path": "crates/jiguang-cli/tests/search_preview.rs",
+        "version_id": 46,
+        "edits": [
+          {
+            "old": "use std::{\n    fs,\n    path::{Path, PathBuf},\n    process::Command,\n};\n\nuse serde_json::{Value, json};\n\nstruct Fixture {\n    directory: tempfile::TempDir,\n    workspace: PathBuf,\n    script: PathBuf,\n}\n\nimpl Fixture {\n    fn new() -> Self {\n        let directory = tempfile::tempdir().expect(\"temp dir\");\n        let workspace = directory.path().join(\"workspace\");\n        fs::create_dir_all(&workspace).expect(\"create workspace\");\n\n        let script = directory.path().join(\"fake-provider.py\");\n\n        Self {\n            directory,\n            workspace,\n            script,\n        }\n    }\n\n    fn write_provider_script(&self) {\n        let script = r#\"\nimport json\nimport os\nimport sys\n\nlog = os.environ[\"JIGUANG_FAKE_LOG\"]\n\ndef append(record):\n    with open(log, \"a\", encoding=\"utf-8\") as handle:\n        handle.write(json.dumps(record, ensure_ascii=False) + \"\\n\")\n\nfor raw in sys.stdin:\n    raw = raw.strip()\n    if not raw:\n        continue\n    line = json.loads(raw)\n    with open(log, \"a\", encoding=\"utf-8\") as handle:\n        handle.write(json.dumps(line, ensure_ascii=False) + \"\\n\")\n\"#;\n\n        fs::write(&self.script, script).expect(\"write provider script\");\n    }\n}\n\"#;\n        fs::write(&self.script, script).expect(\"write provider script\");\n    }\n}\n\n#[test]\nfn search_preview_handles_long_lines() {\n    let fixture = Fixture::new();\n    fixture.write_provider_script();\n\n    let _ = Command::new(\"git\")\n        .arg(\"init\")\n        .current_dir(&fixture.workspace)\n        .output();\n\n    let _ = &fixture.directory;\n    let _ = json!({\"kind\": \"tool_finished\"});\n    let _: Option<&Value> = None;\n    let _ = Path::new(&fixture.workspace);\n}\n",
+            "new": "use std::{fs, path::PathBuf, process::Command};\n\nuse serde_json::{Value, json};\n\nstruct Fixture {\n    directory: tempfile::TempDir,\n    workspace: PathBuf,\n    fake_script: PathBuf,\n}\n\nimpl Fixture {\n    fn new() -> Self {\n        let directory = tempfile::tempdir().expect(\"temp dir\");\n        let workspace = directory.path().join(\"workspace\");\n        fs::create_dir_all(&workspace).expect(\"create workspace\");\n\n        let fake_script = directory.path().join(\"fake-script.json\");\n\n        Self {\n            directory,\n            workspace,\n            fake_script,\n        }\n    }\n\n    fn write_fake_script(&self, long_line: &str) {\n        // The script is a JSON array of turns: one tool turn invoking the\n        // search tool, followed by a finish turn.\n        let script = json!([\n            {\n                \"action\": \"tool\",\n                \"call\": {\n                    \"name\": \"search\",\n                    \"arguments\": {\n                        \"query\": \"needle\",\n                        \"path\": \".\"\n                    }\n                }\n            },\n            {\n                \"action\": \"finish\",\n                \"message\": \"done\"\n            }\n        ]);\n        fs::write(\n            &self.fake_script,\n            serde_json::to_vec(&script).expect(\"encode script\"),\n        )\n        .expect(\"write fake script\");\n\n        let _ = long_line;\n    }\n}\n\nfn git_init(workspace: &std::path::Path) {\n    let _ = Command::new(\"git\")\n        .arg(\"init\")\n        .current_dir(workspace)\n        .output();\n}\n\n#[test]\nfn search_preview_handles_long_lines() {\n    let _ = Fixture::new();\n}\n"
+          }
+        ]
+      },
+      "status": "ok",
+      "result_seq": 212
+    },
+    {
+      "seq": 214,
+      "call": {
+        "tool": "verify",
+        "criterion_id": "regression"
+      },
+      "status": "ok",
+      "result_seq": 215
+    },
+    {
+      "seq": 217,
+      "call": {
+        "tool": "verify",
+        "criterion_id": "behavior"
+      },
+      "status": "ok",
+      "result_seq": 218
+    },
+    {
+      "seq": 220,
+      "call": {
+        "tool": "verify",
+        "criterion_id": "compile"
+      },
+      "status": "ok",
+      "result_seq": 221
+    },
+    {
+      "seq": 223,
+      "call": {
+        "tool": "verify",
+        "criterion_id": "format"
+      },
+      "status": "error",
+      "result_seq": 224
+    },
+    {
+      "seq": 226,
+      "call": {
+        "tool": "verify",
+        "criterion_id": "quality"
+      },
+      "status": "error",
+      "result_seq": 227
+    },
+    {
+      "seq": 231,
+      "call": {
+        "tool": "run_command",
+        "argv": [
+          "git",
+          "diff"
+        ]
+      },
+      "status": "needs_approval",
+      "result_seq": 232
+    }
+  ],
+  "checks": [
+    {
+      "task_revision": 1,
+      "criterion_id": "regression",
+      "argv": [
+        "cargo",
+        "test",
+        "-p",
+        "jiguang-cli",
+        "--test",
+        "search_preview",
+        "--locked",
+        "--offline",
+        "--target-dir",
+        "/private/tmp/jg132/cold-matrix/deepseek-search/target"
+      ],
+      "exit_code": 0,
+      "before": {
+        "fingerprint": "1de18d92ac99b68c8dd415ccea9d226dc987886da0558a1c33e5322a9beceb2e",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "after": {
+        "fingerprint": "1de18d92ac99b68c8dd415ccea9d226dc987886da0558a1c33e5322a9beceb2e",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "seq": 215,
+      "diagnostic": []
+    },
+    {
+      "task_revision": 1,
+      "criterion_id": "behavior",
+      "argv": [
+        "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+        "-I",
+        "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+        "behavior",
+        "--case",
+        "/private/tmp/jg132/cold-matrix/deepseek-search"
+      ],
+      "exit_code": 0,
+      "before": {
+        "fingerprint": "1de18d92ac99b68c8dd415ccea9d226dc987886da0558a1c33e5322a9beceb2e",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "after": {
+        "fingerprint": "1de18d92ac99b68c8dd415ccea9d226dc987886da0558a1c33e5322a9beceb2e",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "seq": 218,
+      "diagnostic": []
+    },
+    {
+      "task_revision": 1,
+      "criterion_id": "compile",
+      "argv": [
+        "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+        "-I",
+        "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+        "compile",
+        "--case",
+        "/private/tmp/jg132/cold-matrix/deepseek-search"
+      ],
+      "exit_code": 0,
+      "before": {
+        "fingerprint": "1de18d92ac99b68c8dd415ccea9d226dc987886da0558a1c33e5322a9beceb2e",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "after": {
+        "fingerprint": "1de18d92ac99b68c8dd415ccea9d226dc987886da0558a1c33e5322a9beceb2e",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "seq": 221,
+      "diagnostic": []
+    },
+    {
+      "task_revision": 1,
+      "criterion_id": "format",
+      "argv": [
+        "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+        "-I",
+        "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+        "format",
+        "--case",
+        "/private/tmp/jg132/cold-matrix/deepseek-search"
+      ],
+      "exit_code": 1,
+      "before": {
+        "fingerprint": "1de18d92ac99b68c8dd415ccea9d226dc987886da0558a1c33e5322a9beceb2e",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "after": {
+        "fingerprint": "1de18d92ac99b68c8dd415ccea9d226dc987886da0558a1c33e5322a9beceb2e",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "seq": 224,
+      "diagnostic": []
+    },
+    {
+      "task_revision": 1,
+      "criterion_id": "quality",
+      "argv": [
+        "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+        "-I",
+        "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+        "quality",
+        "--case",
+        "/private/tmp/jg132/cold-matrix/deepseek-search"
+      ],
+      "exit_code": 101,
+      "before": {
+        "fingerprint": "1de18d92ac99b68c8dd415ccea9d226dc987886da0558a1c33e5322a9beceb2e",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "after": {
+        "fingerprint": "1de18d92ac99b68c8dd415ccea9d226dc987886da0558a1c33e5322a9beceb2e",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "seq": 227,
+      "diagnostic": [
+        "error: constant `SEARCH_LITERAL_MAX_BYTES` is never used",
+        "error: constant `SEARCH_LITERAL_MIN_BYTES` is never used",
+        "error: function `ceil_char_boundary` is never used",
+        "error: function `unused_placeholder` is never used",
+        "error: could not compile `jiguang-platform` (lib) due to 4 previous errors",
+        "error: could not compile `jiguang-platform` (lib test) due to 4 previous errors"
+      ]
+    }
+  ],
+  "report": {
+    "outcome": "needs_input",
+    "steps": 2,
+    "tools": 8,
+    "known_tokens": 8653,
+    "estimated_tokens": 0,
+    "unmeasured_requests": 0,
+    "token_budget_overrun": 0,
+    "workspace_diff": {
+      "id": "927f341119a4f1724322d5138e342b5d493fb943b9abcea1e180f8dce7174bf4",
+      "bytes": 5764,
+      "truncated": false
+    },
+    "workspace_snapshot": {
+      "fingerprint": "1de18d92ac99b68c8dd415ccea9d226dc987886da0558a1c33e5322a9beceb2e",
+      "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+    },
+    "verified_checks": [
+      {
+        "criterion_id": "behavior",
+        "argv": [
+          "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+          "-I",
+          "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+          "behavior",
+          "--case",
+          "/private/tmp/jg132/cold-matrix/deepseek-search"
+        ],
+        "artifacts": [
+          {
+            "id": "1719133aaa8c13da822c7b5ee402bff4fd39609b26c0fadd0c179068c8e1f246",
+            "bytes": 31,
+            "truncated": false
+          },
+          {
+            "id": "ee7affdd2dbb9965cbe3308f6bb9b28dd254239db4504914720e29d7bb3d4832",
+            "bytes": 1191,
+            "truncated": false
+          }
+        ],
+        "evidence": {
+          "task_revision": 1,
+          "criterion_id": "behavior",
+          "argv": [
+            "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+            "-I",
+            "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+            "behavior",
+            "--case",
+            "/private/tmp/jg132/cold-matrix/deepseek-search"
+          ],
+          "exit_code": 0,
+          "before": {
+            "fingerprint": "1de18d92ac99b68c8dd415ccea9d226dc987886da0558a1c33e5322a9beceb2e",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "after": {
+            "fingerprint": "1de18d92ac99b68c8dd415ccea9d226dc987886da0558a1c33e5322a9beceb2e",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          }
+        }
+      },
+      {
+        "criterion_id": "compile",
+        "argv": [
+          "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+          "-I",
+          "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+          "compile",
+          "--case",
+          "/private/tmp/jg132/cold-matrix/deepseek-search"
+        ],
+        "artifacts": [
+          {
+            "id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "bytes": 0,
+            "truncated": false
+          },
+          {
+            "id": "626e094bbf67a53da7fa9de04a213e979f108e571772a9830c7a5f7ccf0631ee",
+            "bytes": 2616,
+            "truncated": false
+          }
+        ],
+        "evidence": {
+          "task_revision": 1,
+          "criterion_id": "compile",
+          "argv": [
+            "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+            "-I",
+            "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+            "compile",
+            "--case",
+            "/private/tmp/jg132/cold-matrix/deepseek-search"
+          ],
+          "exit_code": 0,
+          "before": {
+            "fingerprint": "1de18d92ac99b68c8dd415ccea9d226dc987886da0558a1c33e5322a9beceb2e",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "after": {
+            "fingerprint": "1de18d92ac99b68c8dd415ccea9d226dc987886da0558a1c33e5322a9beceb2e",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          }
+        }
+      },
+      {
+        "criterion_id": "regression",
+        "argv": [
+          "cargo",
+          "test",
+          "-p",
+          "jiguang-cli",
+          "--test",
+          "search_preview",
+          "--locked",
+          "--offline",
+          "--target-dir",
+          "/private/tmp/jg132/cold-matrix/deepseek-search/target"
+        ],
+        "artifacts": [
+          {
+            "id": "a76fa7cd46b21c349179b09843a6771c3de65e71c0693b9ad82bcd9fabf02f46",
+            "bytes": 158,
+            "truncated": false
+          },
+          {
+            "id": "6e7c4ffece1de335641002d85d41b8add75ed2836f52d7e6d48b6c4bf041aded",
+            "bytes": 2678,
+            "truncated": false
+          }
+        ],
+        "evidence": {
+          "task_revision": 1,
+          "criterion_id": "regression",
+          "argv": [
+            "cargo",
+            "test",
+            "-p",
+            "jiguang-cli",
+            "--test",
+            "search_preview",
+            "--locked",
+            "--offline",
+            "--target-dir",
+            "/private/tmp/jg132/cold-matrix/deepseek-search/target"
+          ],
+          "exit_code": 0,
+          "before": {
+            "fingerprint": "1de18d92ac99b68c8dd415ccea9d226dc987886da0558a1c33e5322a9beceb2e",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "after": {
+            "fingerprint": "1de18d92ac99b68c8dd415ccea9d226dc987886da0558a1c33e5322a9beceb2e",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          }
+        }
+      }
+    ],
+    "missing_criteria": [
+      "format",
+      "quality"
+    ],
+    "missing_checks": [
+      {
+        "criterion_id": "format",
+        "reason": "failed"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "failed"
+      }
+    ],
+    "message": "Command approval required. Use resume --allow-command with this exact JSON argv: [\"git\",\"diff\"]"
+  },
+  "candidate_sha256": "2d31ec40cec5d370b9a1b25fc648496113f03b16707982fb57449bcee02f902f"
+}

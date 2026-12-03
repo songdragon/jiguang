@@ -39,6 +39,7 @@ enum Cause {
     RegressionBuild {
         criterion: String,
         missing_helper: Option<String>,
+        lexical_failure: bool,
     },
     SignatureLint(signature_lint::Caller),
     MinimumRustVersion,
@@ -239,7 +240,7 @@ impl DiagnosticRepair {
         let caller_source = self.caller_source(history);
         let module_source = source.and_then(|(version, _)| self.module_source(history, version));
         let line_edit = self
-            .line_edit(source, caller_source, context.profile)
+            .line_edit(source, caller_source, context)
             .or_else(|| self.regression_helper_edit(context, source));
         let fixture_verification = context.profile == ProfileId::DeepSeekFlashMessagesV19
             && self.nested_fixture_check_failed();
@@ -348,15 +349,18 @@ impl DiagnosticRepair {
         &self,
         source: Option<(usize, &'a str)>,
         caller_source: Option<&'a str>,
-        profile: ProfileId,
+        context: &Context<'_>,
     ) -> Option<LineEdit<'a>> {
         let (version, primary) = source?;
+        let profile = context.profile;
         if profile == ProfileId::DeepSeekFlashMessagesV19 && matches!(self.cause, Cause::Formatter)
         {
             return formatter_line_edit(version, primary, &self.diagnostic);
         }
         if profile == ProfileId::DeepSeekFlashMessagesV19
-            && self.is_incomplete_single_line_test(primary)
+            && (self.is_incomplete_single_line_test(primary)
+                || (self.lexical_regression()
+                    && regression_build::fully_observed(context, version, primary)))
         {
             return LineEdit::new(version, primary).map(LineEdit::whole_range);
         }
@@ -511,6 +515,13 @@ impl DiagnosticRepair {
     }
 
     fn read_diagnostic_source(&self) -> ToolCall {
+        if self.read_regression_prefix() {
+            return ToolCall::ReadFile {
+                path: self.path.clone(),
+                start_line: Some(1),
+                end_line: Some(self.hunk_line.saturating_add(48).max(96)),
+            };
+        }
         let (before, after) =
             if let Cause::CompilerSite(compiler_site::Kind::UnresolvedNames { last_line }) =
                 self.cause
@@ -539,6 +550,20 @@ impl DiagnosticRepair {
             start_line: Some(self.hunk_line.saturating_sub(before).max(1)),
             end_line: Some(self.hunk_line.saturating_add(after)),
         }
+    }
+
+    fn lexical_regression(&self) -> bool {
+        matches!(
+            self.cause,
+            Cause::RegressionBuild {
+                lexical_failure: true,
+                ..
+            }
+        )
+    }
+
+    fn read_regression_prefix(&self) -> bool {
+        self.lexical_regression() && self.hunk_line <= 96
     }
 
     fn supplemental_site(&self) -> Option<usize> {
@@ -692,6 +717,17 @@ impl DiagnosticRepair {
             if let Cause::CompilerSite(kind) = &self.cause {
                 return compiler_site::source_at(entry, &self.path, self.hunk_line, Some(kind))
                     .map(|source| (version, source));
+            }
+            if self.read_regression_prefix()
+                && !matches!(
+                    &entry.intent.call,
+                    ToolCall::ReadFile {
+                        start_line: None | Some(1),
+                        ..
+                    }
+                )
+            {
+                return None;
             }
             if matches!(
                 self.cause,
@@ -1311,17 +1347,22 @@ impl RepairView<'_> {
         if self.recheck_criterion().is_some() {
             task["goal"] = json!(context.task.goal_without_registered_commands());
         }
-        let sibling_example = self.repairs_regression_build().then(|| {
-            let path = Path::new(&self.focus.path);
-            if compact {
-                return assertion::compact_regression_example(context, path);
-            }
-            context
-                .sibling_test_source(path, crate::context::REGRESSION_EXAMPLE_BYTES)
-                .into_iter()
-                .map(|(path, source)| (path, std::borrow::Cow::Borrowed(source)))
-                .collect()
-        });
+        let fake_fixture = self
+            .repairs_regression_build()
+            .then(|| context.observed_fake_fixture(Path::new(&self.focus.path)))
+            .flatten();
+        let sibling_example =
+            (self.repairs_regression_build() && fake_fixture.is_none()).then(|| {
+                let path = Path::new(&self.focus.path);
+                if compact {
+                    return assertion::compact_regression_example(context, path);
+                }
+                context
+                    .sibling_test_source(path, crate::context::REGRESSION_EXAMPLE_BYTES)
+                    .into_iter()
+                    .map(|(path, source)| (path, std::borrow::Cow::Borrowed(source)))
+                    .collect()
+            });
         let paired = self.paired_source.map(|(path, (version_id, source))| {
             json!({"path": path, "version_id": version_id, "untrusted_source": source})
         });
@@ -1340,6 +1381,7 @@ impl RepairView<'_> {
             "related_source_observation": related_source,
             "module_insertion_source": self.module_source,
             "integration_example": sibling_example,
+            "observed_fake_fixture": fake_fixture.map(|path| json!({"path":path,"contract":crate::context::FAKE_CLI_FIXTURE})),
             "caller_observation": paired,
             "action": if retry_without_reasoning {
                 format!("The previous response reached the output limit. Submit the edit tool call directly. {action}")

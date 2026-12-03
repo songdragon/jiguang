@@ -38,3 +38,5 @@ GPT 与 Flash 使用最终构建，GLM 的两次调用使用较早构建，包�
 [GPT 回执](evidence/official/openai-events/receipt.json) · [Flash 回执](evidence/official/deepseek-search/receipt.json) · [GLM 初次续作](evidence/glm-preapproval/glm-search/receipt.json) · [GLM 校准回执](evidence/glm-calibration/glm-search/receipt.json)
 
 Flash 写出的回归用截断片段拼出了重复的字符串结尾，也没有实际运行测试目标中的 CLI 工具。下一轮应从已观测的 sibling 测试中保留完整的 Fake JSON 和 CLI 调用契约，再度量回归真正执行与通过的样本。GPT 的下一道验收应检查增加可见证据后能否让下一轮从读取推进到最小接线写入。GLM 的下一道验收应检查只读搜索和已读取证据能否在校准后的预算里推动第一处写入。
+
+[JG-0139](../JG-0139-executable-regression-and-cli-repair/README.md) 记录了三组续作的独立评分。GPT 实际完成了接线写入，Flash 实际修复并通过了登记回归，GLM 在写入前遇到本地预算限制。

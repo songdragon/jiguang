@@ -1,0 +1,17 @@
+{
+  "official/openai-events": {
+    "binary_sha256": "afb893e9f2444b436c1b5260562daf156a63c1fa9e4bf3a168f7f3f8d8d3fa56",
+    "parent_run": "a97c4cbd-aed3-420e-8345-d8168b236f1c",
+    "parent_patch_sha256": "4195194d67647c9cd75cd942bffef8082d99ef87698b274c61dc7d0a39e4719e"
+  },
+  "official/deepseek-search": {
+    "binary_sha256": "afb893e9f2444b436c1b5260562daf156a63c1fa9e4bf3a168f7f3f8d8d3fa56",
+    "parent_run": "c1fb93b8-15f0-4d14-937d-4e2c978ce954",
+    "parent_patch_sha256": "6fb181e48c37621808f421855304c08fc2219d0947f47d06515c79e473335989"
+  },
+  "official/glm-search": {
+    "binary_sha256": "afb893e9f2444b436c1b5260562daf156a63c1fa9e4bf3a168f7f3f8d8d3fa56",
+    "parent_run": "8a2f6ede-76b5-4bd2-8297-da48c1c5265a",
+    "parent_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}
