@@ -1,0 +1,203 @@
+{
+  "before": {
+    "outcome": "budget_exhausted",
+    "message": "Model request limit reached (1/1). 413 task-budget tokens remain.",
+    "requests": 1,
+    "tool_calls": 1,
+    "verified": [
+      "behavior",
+      "compile",
+      "format",
+      "quality",
+      "regression"
+    ],
+    "request_bytes": 29559,
+    "has_tools": true,
+    "current_snapshot_guidance": false,
+    "prior_report_retained": true,
+    "full_diff": false,
+    "pre_edit_failure": true,
+    "witnessed_checks": [],
+    "all_changed_lines": true,
+    "repair_recorded": false
+  },
+  "two_requests_allowed": {
+    "outcome": "completed",
+    "message": "{\"outcome\": \"finish\", \"message\": \"One concrete result from the review fixture.\"}",
+    "requests": 1,
+    "tool_calls": 0,
+    "verified": [
+      "behavior",
+      "compile",
+      "format",
+      "quality",
+      "regression"
+    ],
+    "request_bytes": 29574,
+    "has_tools": true,
+    "current_snapshot_guidance": false,
+    "prior_report_retained": true,
+    "full_diff": false,
+    "pre_edit_failure": true,
+    "witnessed_checks": [],
+    "all_changed_lines": true,
+    "repair_recorded": false
+  },
+  "finish": {
+    "outcome": "completed",
+    "message": "One concrete result from the review fixture.",
+    "requests": 1,
+    "tool_calls": 0,
+    "verified": [
+      "behavior",
+      "compile",
+      "format",
+      "quality",
+      "regression"
+    ],
+    "request_bytes": 19764,
+    "has_tools": false,
+    "current_snapshot_guidance": true,
+    "prior_report_retained": true,
+    "full_diff": true,
+    "pre_edit_failure": true,
+    "witnessed_checks": [
+      "behavior",
+      "compile",
+      "format",
+      "quality",
+      "regression"
+    ],
+    "all_changed_lines": true,
+    "repair_recorded": false
+  },
+  "needs_input": {
+    "outcome": "needs_input",
+    "message": "Need the test's proof of preserving the first occurrence.",
+    "requests": 1,
+    "tool_calls": 0,
+    "verified": [
+      "behavior",
+      "compile",
+      "format",
+      "quality",
+      "regression"
+    ],
+    "request_bytes": 19769,
+    "has_tools": false,
+    "current_snapshot_guidance": true,
+    "prior_report_retained": true,
+    "full_diff": true,
+    "pre_edit_failure": true,
+    "witnessed_checks": [
+      "behavior",
+      "compile",
+      "format",
+      "quality",
+      "regression"
+    ],
+    "all_changed_lines": true,
+    "repair_recorded": false
+  },
+  "repair_regression": {
+    "outcome": "budget_exhausted",
+    "message": "Model request limit reached (1/1). 10197 task-budget tokens remain.",
+    "requests": 1,
+    "tool_calls": 0,
+    "verified": [
+      "behavior",
+      "compile",
+      "format",
+      "quality",
+      "regression"
+    ],
+    "request_bytes": 19775,
+    "has_tools": false,
+    "current_snapshot_guidance": true,
+    "prior_report_retained": true,
+    "full_diff": true,
+    "pre_edit_failure": true,
+    "witnessed_checks": [
+      "behavior",
+      "compile",
+      "format",
+      "quality",
+      "regression"
+    ],
+    "all_changed_lines": true,
+    "repair_recorded": true
+  },
+  "stale": {
+    "outcome": "blocked",
+    "message": "Workspace changed during contract review.",
+    "requests": 1,
+    "tool_calls": 0,
+    "verified": [],
+    "request_bytes": 19763,
+    "has_tools": false,
+    "current_snapshot_guidance": true,
+    "prior_report_retained": true,
+    "full_diff": true,
+    "pre_edit_failure": true,
+    "witnessed_checks": [
+      "behavior",
+      "compile",
+      "format",
+      "quality",
+      "regression"
+    ],
+    "all_changed_lines": true,
+    "repair_recorded": false
+  },
+  "tool": {
+    "outcome": "budget_exhausted",
+    "message": "Model request limit reached (1/1). 10210 task-budget tokens remain.",
+    "requests": 1,
+    "tool_calls": 0,
+    "verified": [
+      "behavior",
+      "compile",
+      "format",
+      "quality",
+      "regression"
+    ],
+    "request_bytes": 19762,
+    "has_tools": false,
+    "current_snapshot_guidance": true,
+    "prior_report_retained": true,
+    "full_diff": true,
+    "pre_edit_failure": true,
+    "witnessed_checks": [
+      "behavior",
+      "compile",
+      "format",
+      "quality",
+      "regression"
+    ],
+    "all_changed_lines": true,
+    "repair_recorded": false,
+    "model_errors": [
+      "A completion-only request cannot execute tools."
+    ]
+  },
+  "insufficient": {
+    "outcome": "budget_exhausted",
+    "message": "Token budget has 1000 remaining. Required context is estimated at 19898 input tokens and needs 128 output tokens.",
+    "requests": 0,
+    "tool_calls": 0,
+    "verified": [
+      "behavior",
+      "compile",
+      "format",
+      "quality",
+      "regression"
+    ],
+    "repair_recorded": false
+  },
+  "truncated": {
+    "outcome": "needs_input",
+    "requests": 0,
+    "truncated": true,
+    "message": "The final review needs a complete text diff; the captured change report is incomplete."
+  }
+}

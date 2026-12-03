@@ -1,0 +1,22 @@
+{
+  "binary_sha256": "79e81015ed5881b171066533595eedd048f225748ec283fbe24d0faf7f45b879",
+  "patch_sha256": "7734886754384df0a46a694544bccc689f927245dca2f5ac48f5caf0f8eff5f9",
+  "input_bytes": 20514,
+  "reservation": {
+    "input": {
+      "tokens": 10385,
+      "method": "deep_seek_flash_messages"
+    },
+    "output_tokens": 2400
+  },
+  "usage": {
+    "input_tokens": 5109,
+    "output_tokens": 82
+  },
+  "outcome": "completed",
+  "tool_calls": 0,
+  "snapshot": {
+    "fingerprint": "9a52a234f94cca97dfc49eff636ee8882f9f423e6fe7bc42e41259308bff5e74",
+    "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+  }
+}

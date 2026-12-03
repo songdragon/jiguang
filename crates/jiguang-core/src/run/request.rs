@@ -289,7 +289,40 @@ enum RequestMode<'a, 'r> {
     },
 }
 
-impl RequestMode<'_, '_> {
+impl<'a> RequestMode<'a, '_> {
+    fn initial_contract_review(
+        review: &'a ContractReview,
+        near_limit: bool,
+        last_request: bool,
+    ) -> Result<Self, (RunOutcome, String)> {
+        if last_request && review.unmodified_named_path.is_none() {
+            if review.has_complete_text_diff() {
+                return Ok(Self::ReviewDecision {
+                    review,
+                    full_diff: true,
+                });
+            }
+            let (diff, _) = review.diff_preview(usize::MAX);
+            if !diff.trim().is_empty() {
+                return Err((
+                    RunOutcome::NeedsInput,
+                    "The final review needs a complete text diff; the captured change report is incomplete."
+                        .into(),
+                ));
+            }
+        }
+        Ok(Self::ContractReview {
+            review,
+            diff_bytes: if near_limit && review.unmodified_named_path.is_some() {
+                2 * MIN_DIFF_PREVIEW_BYTES
+            } else {
+                DIFF_PREVIEW_BYTES
+            },
+            observation_bytes: SOURCE_PREVIEW_BYTES,
+            compact: false,
+        })
+    }
+
     fn input_projection(
         self,
         context: &Context<'_>,
@@ -421,7 +454,12 @@ impl RequestMode<'_, '_> {
         })
     }
 
-    fn reduce(self, context: &mut Context<'_>, preserves_prefix: bool) -> Option<Self> {
+    fn reduce(
+        self,
+        context: &mut Context<'_>,
+        preserves_prefix: bool,
+        allow_partial_review: bool,
+    ) -> Option<Self> {
         match self {
             Self::Full { .. } if !preserves_prefix && context.shorten() => Some(self),
             Self::Full { .. } if context.can_use_completion_only() => Some(Self::Completion),
@@ -479,10 +517,12 @@ impl RequestMode<'_, '_> {
             Self::ReviewDecision {
                 review,
                 full_diff: true,
-            } if context.has_review_hunk(review) => Some(Self::ReviewDecision {
-                review,
-                full_diff: false,
-            }),
+            } if allow_partial_review && context.has_review_hunk(review) => {
+                Some(Self::ReviewDecision {
+                    review,
+                    full_diff: false,
+                })
+            }
             _ => None,
         }
     }
@@ -803,16 +843,11 @@ pub(super) fn prepare_request(
         (Some(review), _) if let Some(evidence) = &retained_review => {
             RequestMode::RetainedReview(review, evidence)
         }
-        (Some(review), _) => RequestMode::ContractReview {
+        (Some(review), _) => RequestMode::initial_contract_review(
             review,
-            diff_bytes: if review_near_limit && review.unmodified_named_path.is_some() {
-                2 * MIN_DIFF_PREVIEW_BYTES
-            } else {
-                DIFF_PREVIEW_BYTES
-            },
-            observation_bytes: SOURCE_PREVIEW_BYTES,
-            compact: false,
-        },
+            review_near_limit,
+            remaining_requests == 1,
+        )?,
         (_, Some(view)) if view.is_assertion() && context.can_use_completion_only() => {
             RequestMode::AssertionCloseout
         }
@@ -1346,7 +1381,7 @@ pub(super) fn prepare_request(
                     full_after_verification.take()
                 }
             })
-            .or_else(|| mode.reduce(context, preserves_prefix))
+            .or_else(|| mode.reduce(context, preserves_prefix, remaining_requests > 1))
             .or(repair_fallback)
             .ok_or_else(|| limit.outcome(context, remaining_tokens))?;
         output_tokens = preferred_output;
