@@ -1,0 +1,215 @@
+{
+  "allowance": 11943,
+  "patch_sha256": "f6bbd69bdaa443abdffdc462afe9d6134e93caba1a07bb0ce7a8f9387e5aa44c",
+  "response_fixture": true,
+  "runs": {
+    "baseline": {
+      "events": [
+        {
+          "at_ms": 0,
+          "attempt": 1,
+          "completion_only": true,
+          "contract_review": true,
+          "input_bytes": 9680,
+          "kind": "model_started",
+          "run_id": "review-replay",
+          "schema_version": 1,
+          "seq": 173,
+          "task_id": "f9a581f6-17f9-4b8c-9095-1db9b001ae57",
+          "token_reservation": {
+            "input": {
+              "method": "encoded_bytes",
+              "tokens": 9808
+            },
+            "output_tokens": 2135
+          }
+        }
+      ],
+      "report": {
+        "outcome": "needs_input",
+        "steps": 1,
+        "tools": 0,
+        "known_tokens": 2560,
+        "missing_criteria": [],
+        "workspace_snapshot": {
+          "fingerprint": "a1880f38d0d21ea0985c1393faea82455edb1d75fb6f97dfe7a55777b41afbf3",
+          "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+        },
+        "message": "Fixture decision."
+      },
+      "wire": {
+        "pre_edit_behavior_failure": true,
+        "has_tools": false,
+        "main_source": false,
+        "fixture_source": false,
+        "main_diff": false,
+        "all_changed_lines": false
+      }
+    },
+    "accepted": {
+      "events": [
+        {
+          "at_ms": 0,
+          "attempt": 1,
+          "completion_only": true,
+          "contract_review": true,
+          "input_bytes": 21540,
+          "kind": "model_started",
+          "run_id": "review-replay",
+          "schema_version": 1,
+          "seq": 173,
+          "task_id": "f9a581f6-17f9-4b8c-9095-1db9b001ae57",
+          "token_reservation": {
+            "input": {
+              "method": "receipt_calibrated",
+              "tokens": 10261
+            },
+            "output_tokens": 1682
+          }
+        },
+        {
+          "at_ms": 0,
+          "candidate": "Fixture decision.",
+          "kind": "completion_evaluated",
+          "missing": [],
+          "missing_checks": [],
+          "run_id": "review-replay",
+          "schema_version": 1,
+          "seq": 175,
+          "snapshot": {
+            "fingerprint": "a1880f38d0d21ea0985c1393faea82455edb1d75fb6f97dfe7a55777b41afbf3",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "task_id": "f9a581f6-17f9-4b8c-9095-1db9b001ae57"
+        }
+      ],
+      "report": {
+        "outcome": "completed",
+        "steps": 1,
+        "tools": 0,
+        "known_tokens": 2560,
+        "missing_criteria": [],
+        "workspace_snapshot": {
+          "fingerprint": "a1880f38d0d21ea0985c1393faea82455edb1d75fb6f97dfe7a55777b41afbf3",
+          "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+        },
+        "message": "Fixture decision."
+      },
+      "wire": {
+        "pre_edit_behavior_failure": true,
+        "has_tools": false,
+        "main_source": true,
+        "fixture_source": true,
+        "main_diff": true,
+        "all_changed_lines": true
+      }
+    },
+    "declined": {
+      "events": [
+        {
+          "at_ms": 0,
+          "attempt": 1,
+          "completion_only": true,
+          "contract_review": true,
+          "input_bytes": 21540,
+          "kind": "model_started",
+          "run_id": "review-replay",
+          "schema_version": 1,
+          "seq": 173,
+          "task_id": "f9a581f6-17f9-4b8c-9095-1db9b001ae57",
+          "token_reservation": {
+            "input": {
+              "method": "receipt_calibrated",
+              "tokens": 10261
+            },
+            "output_tokens": 1682
+          }
+        }
+      ],
+      "report": {
+        "outcome": "needs_input",
+        "steps": 1,
+        "tools": 0,
+        "known_tokens": 2560,
+        "missing_criteria": [],
+        "workspace_snapshot": {
+          "fingerprint": "a1880f38d0d21ea0985c1393faea82455edb1d75fb6f97dfe7a55777b41afbf3",
+          "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+        },
+        "message": "Fixture decision."
+      },
+      "wire": {
+        "pre_edit_behavior_failure": true,
+        "has_tools": false,
+        "main_source": true,
+        "fixture_source": true,
+        "main_diff": true,
+        "all_changed_lines": true
+      }
+    },
+    "stale": {
+      "events": [
+        {
+          "at_ms": 0,
+          "attempt": 1,
+          "completion_only": true,
+          "contract_review": true,
+          "input_bytes": 21537,
+          "kind": "model_started",
+          "run_id": "review-replay",
+          "schema_version": 1,
+          "seq": 173,
+          "task_id": "f9a581f6-17f9-4b8c-9095-1db9b001ae57",
+          "token_reservation": {
+            "input": {
+              "method": "receipt_calibrated",
+              "tokens": 10257
+            },
+            "output_tokens": 1686
+          }
+        }
+      ],
+      "report": {
+        "outcome": "blocked",
+        "steps": 1,
+        "tools": 0,
+        "known_tokens": 2560,
+        "missing_criteria": [
+          "behavior",
+          "compile",
+          "format",
+          "quality",
+          "regression"
+        ],
+        "workspace_snapshot": {
+          "fingerprint": "a2b3fd33ef6333cdcafc525669691ad92ababdd6a6355eb8f91078b986ab2a32",
+          "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+        },
+        "message": "Workspace changed during contract review."
+      },
+      "wire": {
+        "pre_edit_behavior_failure": true,
+        "has_tools": false,
+        "main_source": true,
+        "fixture_source": true,
+        "main_diff": true,
+        "all_changed_lines": true
+      }
+    },
+    "insufficient": {
+      "events": [],
+      "report": {
+        "outcome": "budget_exhausted",
+        "steps": 0,
+        "tools": 0,
+        "known_tokens": 0,
+        "missing_criteria": [],
+        "workspace_snapshot": {
+          "fingerprint": "a1880f38d0d21ea0985c1393faea82455edb1d75fb6f97dfe7a55777b41afbf3",
+          "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+        },
+        "message": "Token budget has 1000 remaining. Required context is estimated at 10266 input tokens and needs 128 output tokens."
+      }
+    }
+  }
+}

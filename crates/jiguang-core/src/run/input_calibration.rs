@@ -37,6 +37,7 @@ pub(super) enum InputProjection {
     ResponsesPrewrite,
     ScopedRequest,
     ScopedEdit,
+    ScopedReview,
     CompactFlashFirstEdit,
 }
 
@@ -143,7 +144,10 @@ impl InputCalibration {
         projection: InputProjection,
     ) -> Option<InputTokenEstimate> {
         let receipts = self.0.as_ref()?;
-        let (samples, minimum) = if matches!(projection, InputProjection::ScopedEdit) {
+        let (samples, minimum) = if matches!(
+            projection,
+            InputProjection::ScopedEdit | InputProjection::ScopedReview
+        ) {
             (&receipts.scoped_edit, 2)
         } else {
             (&receipts.regular, MIN_SAMPLES)
@@ -151,7 +155,9 @@ impl InputCalibration {
         let concordant_pair =
             matches!(projection, InputProjection::Responses) && samples.concordant_pair(shape);
         let growth = match projection {
-            InputProjection::ResponsesPrewrite => samples.prewrite_growth(shape)?,
+            InputProjection::ResponsesPrewrite | InputProjection::ScopedReview => {
+                samples.prewrite_growth(shape)?
+            }
             _ if samples.comparable_size(shape, minimum) || concordant_pair => 0,
             _ => return None,
         };
@@ -179,13 +185,15 @@ impl InputCalibration {
             InputProjection::CompactFlashFirstEdit => return None,
             // Scoped receipts already price the retained multilingual text at a measured rate.
             // Charge the full bound again only for a materially different text mix.
-            InputProjection::ScopedEdit
+            InputProjection::ScopedEdit | InputProjection::ScopedReview
                 if concentration == 0
                     && shape.non_ascii_bytes <= samples.largest_non_ascii_bytes =>
             {
                 0
             }
-            InputProjection::ScopedRequest | InputProjection::ScopedEdit => shape.non_ascii_bytes,
+            InputProjection::ScopedRequest
+            | InputProjection::ScopedEdit
+            | InputProjection::ScopedReview => shape.non_ascii_bytes,
         };
         let tokens = shape
             .bytes
@@ -334,6 +342,26 @@ mod tests {
                 .estimate(unicode, InputProjection::Regular)
                 .is_none()
         );
+    }
+
+    #[test]
+    fn scoped_review_charges_for_growth_beyond_the_edit_sample_range() {
+        let mut calibration = InputCalibration::new(true);
+        let sample = calibration.measure_scoped_edit(&[b'a'; 16_000]).unwrap();
+        for measured in [3600, 3700, 3650] {
+            calibration.record(Some(sample), Some(usage(measured)), None, true);
+        }
+        let estimate =
+            |bytes, projection| calibration.estimate(InputSample { bytes, ..sample }, projection);
+        let ordinary_limit = estimate(20_000, InputProjection::ScopedReview)
+            .unwrap()
+            .tokens;
+        let above_limit = estimate(21_000, InputProjection::ScopedReview)
+            .unwrap()
+            .tokens;
+        assert!(above_limit >= ordinary_limit + 1000);
+        assert!(estimate(21_000, InputProjection::ScopedEdit).is_none());
+        assert!(estimate(24_001, InputProjection::ScopedReview).is_none());
     }
 
     #[test]

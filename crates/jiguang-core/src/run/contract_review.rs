@@ -5,6 +5,7 @@ use std::{
 };
 
 use crate::{
+    context::SourceView,
     event::{Event, Ledger},
     model::{
         InputEstimateMethod, InputTokenEstimate, ModelError, ModelErrorKind, ModelReply, ModelTurn,
@@ -142,6 +143,12 @@ pub(crate) struct ContractReview {
     pub(crate) unmodified_named_path: Option<String>,
     pub(crate) verified_review_delta: Option<serde_json::Value>,
     pub(crate) prior_finding: Option<String>,
+    support_scopes: Vec<ToolCall>,
+}
+
+pub(crate) struct RetainedReviewEvidence {
+    pub(crate) changed_lines: String,
+    pub(crate) references: Vec<String>,
 }
 
 pub(crate) struct ReviewFinding {
@@ -337,10 +344,46 @@ impl ContractReview {
             snapshot: snapshot.clone(),
             changed_ranges: changed_ranges(&diff),
             unmodified_named_path: unmodified_named_path(&ledger.task, &diff).map(str::to_owned),
+            support_scopes: review_support_scopes(ledger).unwrap_or_default(),
             diff,
             history_start,
             verified_review_delta,
             prior_finding,
+        })
+    }
+
+    pub(super) fn retained_evidence(
+        &self,
+        history: &[ToolExchange],
+    ) -> Option<RetainedReviewEvidence> {
+        if self.support_scopes.is_empty() {
+            return None;
+        }
+
+        // The diff is cached by snapshot, but the reviewer can keep reading within that snapshot.
+        // Select the latest complete matching reads after the last possible mutation.
+        let observations = history
+            .iter()
+            .enumerate()
+            .skip(self.history_start)
+            .rev()
+            .take_while(|(_, entry)| !entry.may_change_workspace());
+        let references = self
+            .support_scopes
+            .iter()
+            .map(|call| {
+                let (index, entry) = observations
+                    .clone()
+                    .find(|(_, entry)| entry.intent.call == *call)?;
+                if entry.result.output.ends_with("\n[preview truncated]") {
+                    return None;
+                }
+                Some(SourceView::from_read(index, entry)?.edit_source_text())
+            })
+            .collect::<Option<Vec<_>>>()?;
+        Some(RetainedReviewEvidence {
+            changed_lines: changed_lines_for_review(&self.diff)?,
+            references,
         })
     }
 
@@ -618,6 +661,45 @@ fn self_negating_assertion(row: &str) -> Option<(usize, &str)> {
         .then_some((line.parse().ok()?, statement))
 }
 
+fn review_support_scopes(ledger: &Ledger) -> Option<Vec<ToolCall>> {
+    let finding = ledger
+        .review_finding
+        .as_ref()
+        .filter(|finding| finding.edited)?;
+    let index = ledger.last_review_edit?;
+    let repair = ReviewRepair {
+        finding,
+        path: finding.path(&ledger.task)?,
+    };
+    let mut scopes = Vec::new();
+    for (index, entry) in repair.support_reads(ledger.history.get(..index)?) {
+        if SourceView::from_read(index, entry).is_some() && !scopes.contains(&entry.intent.call) {
+            scopes.push(entry.intent.call.clone());
+        }
+        if scopes.len() == 2 {
+            break;
+        }
+    }
+    Some(scopes)
+}
+
+fn changed_lines_for_review(diff: &str) -> Option<String> {
+    complete_status_paths(diff)?;
+    let mut inside_hunk = false;
+    Some(
+        diff.split_inclusive('\n')
+            .filter(|line| {
+                if line.starts_with("diff --git ") {
+                    inside_hunk = false;
+                } else if line.starts_with("@@ ") {
+                    inside_hunk = true;
+                }
+                !(inside_hunk && line.starts_with(' '))
+            })
+            .collect(),
+    )
+}
+
 fn verified_review_delta(
     ledger: &Ledger,
     snapshot: &Snapshot,
@@ -805,6 +887,7 @@ mod tests {
             unmodified_named_path: None,
             verified_review_delta: None,
             prior_finding: None,
+            support_scopes: Vec::new(),
         };
         assert!(review.has_complete_text_diff());
         review
@@ -813,6 +896,78 @@ mod tests {
         assert!(!review.has_complete_text_diff());
         review.diff = diff.replacen(" M src/api.rs", "R  old.rs -> src/api.rs", 1);
         assert!(!review.has_complete_text_diff());
+    }
+
+    #[test]
+    fn review_retains_current_references_and_every_changed_line() {
+        use crate::ports::{Effect, FileReadDigest, ToolIntent, ToolResult, ToolStatus};
+
+        let mut history = Vec::new();
+        for (path, text) in [
+            ("src/cli.rs", "old"),
+            ("src/cli.rs", "fresh"),
+            ("tests/cli.rs", "fixture"),
+        ] {
+            let mut result =
+                ToolResult::new(ToolStatus::Ok, format!("{path} sha256=hash\n7 | {text}"));
+            result.file_read_sha256 = Some(Box::new(FileReadDigest("hash".into())));
+            history.push(ToolExchange {
+                intent: ToolIntent {
+                    execution_id: history.len().to_string(),
+                    batch_id: None,
+                    call: ToolCall::ReadFile {
+                        path: path.into(),
+                        start_line: Some(7),
+                        end_line: Some(7),
+                    },
+                    effect: Effect::ReadOnly,
+                    replay: None,
+                },
+                result,
+            });
+        }
+        let review = ContractReview {
+            snapshot: Snapshot { fingerprint: "snapshot".into(), head: None },
+            diff: concat!(
+                " M src/cli.rs\n M src/store.rs\n\n",
+                "diff --git a/src/cli.rs b/src/cli.rs\n--- a/src/cli.rs\n+++ b/src/cli.rs\n",
+                "@@ -3,3 +3,3 @@\n context\n-old cli\n+new cli\n context\n",
+                "diff --git a/src/store.rs b/src/store.rs\n--- a/src/store.rs\n+++ b/src/store.rs\n",
+                "@@ -8,2 +8,2 @@\n-old storage\n+new storage\n context\n",
+            ).into(),
+            history_start: 1,
+            changed_ranges: Vec::new(),
+            unmodified_named_path: None,
+            verified_review_delta: None,
+            prior_finding: None,
+            support_scopes: history[1..].iter().map(|entry| entry.intent.call.clone()).collect(),
+        };
+        assert!(review.retained_evidence(&history[..2]).is_none());
+        let evidence = review.retained_evidence(&history).unwrap();
+        assert_eq!(evidence.references.len(), 2);
+        assert!(evidence.references[0].ends_with("\nfresh"));
+        assert!(evidence.references[1].ends_with("\nfixture"));
+        assert!(!evidence.changed_lines.contains(" context"));
+        assert!(
+            evidence
+                .changed_lines
+                .starts_with(" M src/cli.rs\n M src/store.rs")
+        );
+        assert!(
+            evidence
+                .changed_lines
+                .contains("-old cli\n+new cli\ndiff --git a/src/store.rs")
+        );
+        assert!(
+            evidence
+                .changed_lines
+                .ends_with("-old storage\n+new storage\n")
+        );
+        history[2].result.output.push_str("\n[preview truncated]");
+        assert!(review.retained_evidence(&history).is_none());
+        history[2].result.output = "uncertain".into();
+        history[2].result.status = ToolStatus::Uncertain;
+        assert!(review.retained_evidence(&history).is_none());
     }
 
     #[test]
@@ -847,6 +1002,7 @@ mod tests {
             unmodified_named_path: None,
             verified_review_delta: None,
             prior_finding: None,
+            support_scopes: Vec::new(),
         };
         let (path, implementation) = review.implementation_hunk(&task).unwrap();
         assert_eq!(path, "src/store.rs");
@@ -907,6 +1063,7 @@ mod tests {
             unmodified_named_path: Some("src/description.rs".into()),
             verified_review_delta: None,
             prior_finding: None,
+            support_scopes: Vec::new(),
         };
         let read = |file: &str, end_line| {
             ModelTurn::Tool(ToolRequest {
@@ -1001,6 +1158,7 @@ mod tests {
             unmodified_named_path: None,
             verified_review_delta: None,
             prior_finding: None,
+            support_scopes: Vec::new(),
         };
         assert_eq!(review.diff_preview(2), ("", true));
         assert_eq!(review.diff_preview(8), ("旧", true));
@@ -1021,6 +1179,7 @@ mod tests {
             unmodified_named_path: None,
             verified_review_delta: None,
             prior_finding: None,
+            support_scopes: Vec::new(),
         };
         let seen = diff.find("+assert!").unwrap();
         assert_eq!(

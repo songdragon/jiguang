@@ -46,3 +46,5 @@
 GPT 补丁的独立评分验证了当前差异，已通过的交付保留为工作区证据。最后一轮审查从可读写请求收缩到 9,669 字节的只读请求，重新索要刚读过的参考与多个具名文件中的实现。下一步用这次审查和同一快照回放收缩过程。 [GPT 回执](evidence/support-official/gpt/receipt.json) · [独立评分](evidence/support-official/gpt/grade.json) · [真实补丁反例](evidence/gpt-mutation.json) · [后续任务](../JG-0155-review-evidence-retention/README.md)
 
 当前代码通过格式、严格 Clippy、245 项 Rust 测试、20/20 离线任务及 4/4 中断恢复。 [离线任务](evidence/support-offline-evals.json) · [Messages 恢复](evidence/support-offline-recovery.json)
+
+GPT 分页题随后在不改补丁的情况下完成真实机器复核。终审保留了两段同快照参考、全部改动和写前失败证据，所有登记检查及 6/6 独立评分对应同一补丁。 [续作与证据](../JG-0155-review-evidence-retention/README.md)

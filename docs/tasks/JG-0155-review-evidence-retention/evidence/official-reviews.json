@@ -1,0 +1,81 @@
+{
+  "model": "gpt-6.2-sol",
+  "token_budget_per_resume": 11943,
+  "usage_sum": 11329,
+  "independent_grade_at_same_patch": {
+    "behavior": true,
+    "independent_behavior": true,
+    "compile": true,
+    "format": true,
+    "quality": true,
+    "regression": true
+  },
+  "runs": {
+    "missing_original_failure": {
+      "binary_sha256": "222ea76e7c1151c7192a2c8257a51c67b06458b2e76c5fdc9f6d712c0063d112",
+      "patch_sha256": "f6bbd69bdaa443abdffdc462afe9d6134e93caba1a07bb0ce7a8f9387e5aa44c",
+      "run_id": "822a4137-c9db-4d36-bf91-15b6bb51cbb3",
+      "input_bytes": 21578,
+      "reservation": {
+        "input": {
+          "tokens": 10317,
+          "method": "receipt_calibrated"
+        },
+        "output_tokens": 1626
+      },
+      "usage": {
+        "input_tokens": 5327,
+        "output_tokens": 423
+      },
+      "outcome": "needs_input",
+      "tools": 0,
+      "known_tokens": 5750,
+      "unmeasured_requests": 0,
+      "workspace_snapshot": {
+        "fingerprint": "a1880f38d0d21ea0985c1393faea82455edb1d75fb6f97dfe7a55777b41afbf3",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "verified_criteria": [
+        "behavior",
+        "compile",
+        "format",
+        "quality",
+        "regression"
+      ],
+      "message": "The regression covers the original defect: it requests two events from the later of two runs on the same task, using a cursor before the earlier run\u2019s events, and asserts that the page contains exactly the later run\u2019s first two events. The registered checks are reported as passing on the final diff, but that does not establish that the public behavior check was run before editing. Please provide the pre-edit check result."
+    },
+    "retained_original_failure": {
+      "binary_sha256": "5409173ddac700aa322c6fc61802f2c440c5b96918f16807a3c1e5f95727ee34",
+      "patch_sha256": "f6bbd69bdaa443abdffdc462afe9d6134e93caba1a07bb0ce7a8f9387e5aa44c",
+      "run_id": "7a265762-6e06-490b-b9f5-a6f1401bad04",
+      "input_bytes": 21789,
+      "reservation": {
+        "input": {
+          "tokens": 10593,
+          "method": "receipt_calibrated"
+        },
+        "output_tokens": 1350
+      },
+      "usage": {
+        "input_tokens": 5398,
+        "output_tokens": 181
+      },
+      "outcome": "completed",
+      "tools": 0,
+      "known_tokens": 5579,
+      "unmeasured_requests": 0,
+      "workspace_snapshot": {
+        "fingerprint": "a1880f38d0d21ea0985c1393faea82455edb1d75fb6f97dfe7a55777b41afbf3",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "verified_criteria": [
+        "behavior",
+        "compile",
+        "format",
+        "quality",
+        "regression"
+      ],
+      "message": "The diff stays within the permitted files. SQLite applies the task, cursor, and exact run filters before limiting the ascending results, and cursors above SQLite\u2019s signed range return an empty page. The CLI preserves default task selection and JSON Lines output. The regression creates two runs on the same task and requests a two-event page for the later run from a cursor before the earlier run\u2019s events, so it catches both a missing run filter and a filter applied after the limit. The supplied record shows the behavior check failed before editing and all registered checks passed on the final diff."
+    }
+  }
+}

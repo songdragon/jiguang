@@ -17,7 +17,8 @@ use super::{
     Run, RunOutcome,
     contract_review::{
         ContractReview, DIFF_PREVIEW_BYTES, MIN_DIFF_PREVIEW_BYTES, MIN_SOURCE_PREVIEW_BYTES,
-        RegressionAssertion, ReviewRepair, ReviewUsage, SOURCE_PREVIEW_BYTES,
+        RegressionAssertion, RetainedReviewEvidence, ReviewRepair, ReviewUsage,
+        SOURCE_PREVIEW_BYTES,
     },
     delivery::{DeliveryBudget, FirstAction},
     diagnostic_repair::{RepairView, compiler_site},
@@ -267,6 +268,7 @@ enum RequestMode<'a, 'r> {
     VerifiedCloseout,
     AssertionCloseout,
     ReviewCloseout(&'a serde_json::Value),
+    RetainedReview(&'a ContractReview, &'a RetainedReviewEvidence),
     ReviewDecision {
         review: &'a ContractReview,
         full_diff: bool,
@@ -289,6 +291,10 @@ impl RequestMode<'_, '_> {
         first_action: Option<FirstAction>,
         method: InputEstimateMethod,
     ) -> InputProjection {
+        if self.is_metered_full_review(context) && matches!(self, Self::RetainedReview(..)) {
+            // This projection retains two fresh reference ranges beside the patch.
+            return InputProjection::ScopedReview;
+        }
         if self.is_scoped_edit(context) || self.is_metered_full_review(context) {
             return InputProjection::ScopedEdit;
         }
@@ -349,7 +355,7 @@ impl RequestMode<'_, '_> {
                 edit_ready: true,
             } => context.verification_edit_output_floor(failures),
             Self::VerificationRepair { .. } => 768,
-            Self::ReviewDecision { .. } => 128,
+            Self::ReviewDecision { .. } | Self::RetainedReview(..) => 128,
             Self::ContractReview { .. }
             | Self::CompactNamedReview(_)
             | Self::ReviewAssertion(_)
@@ -368,6 +374,7 @@ impl RequestMode<'_, '_> {
                 | Self::AssertionCloseout
                 | Self::ReviewCloseout(_)
                 | Self::ReviewDecision { .. }
+                | Self::RetainedReview(..)
         )
     }
 
@@ -530,6 +537,7 @@ impl RequestMode<'_, '_> {
                 Self::ContractReview { .. }
                     | Self::CompactNamedReview(_)
                     | Self::ReviewDecision { .. }
+                    | Self::RetainedReview(..)
             )
             && model.supports_receipt_calibration()
             && let Some(estimate) = review_usage
@@ -588,7 +596,7 @@ impl RequestMode<'_, '_> {
                 Self::ReviewDecision {
                     full_diff: true,
                     ..
-                }
+                } | Self::RetainedReview(..)
             )
     }
 
@@ -767,10 +775,14 @@ pub(super) fn prepare_request(
         });
     let mut full_after_verification = None;
     let review_near_limit = remaining_tokens < output_budget.saturating_mul(2);
+    let retained_review = review.and_then(|review| review.retained_evidence(context.history));
     let mut mode = match (review, repair) {
         _ if let Some(finding) = review_repair => RequestMode::ReviewRepair(finding),
         (Some(_), _) if let Some(finding) = &review_assertion => {
             RequestMode::ReviewAssertion(finding)
+        }
+        (Some(review), _) if let Some(evidence) = &retained_review => {
+            RequestMode::RetainedReview(review, evidence)
         }
         (Some(review), _) => RequestMode::ContractReview {
             review,
@@ -1017,6 +1029,9 @@ pub(super) fn prepare_request(
             RequestMode::ReviewCloseout(delta) => {
                 context.review_closeout_request(delta, output_tokens)
             }
+            RequestMode::RetainedReview(review, evidence) => {
+                context.retained_review_request(review, evidence, output_tokens)
+            }
             RequestMode::ReviewDecision { review, full_diff } => context.contract_review_request(
                 review,
                 if full_diff {
@@ -1083,7 +1098,7 @@ pub(super) fn prepare_request(
             RequestMode::ReviewDecision {
                 full_diff: true,
                 ..
-            }
+            } | RequestMode::RetainedReview(..)
         ) && context.profile.uses_version_id();
         let verification_edit_ready = matches!(
             mode,
