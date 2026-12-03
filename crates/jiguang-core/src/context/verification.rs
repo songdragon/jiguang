@@ -153,6 +153,9 @@ impl Context<'_> {
         if failures.is_empty() || self.recovery_start.is_some() {
             return Vec::new();
         }
+        if let Some(windows) = self.prewrite_behavior_windows() {
+            return windows;
+        }
         let repair_window = self
             .failed_repair()
             .and_then(|repair| repair.source_window());
@@ -267,6 +270,32 @@ impl Context<'_> {
             }
         }
         windows
+    }
+
+    fn prewrite_behavior_windows(&self) -> Option<Vec<SourceWindow>> {
+        if self.profile != ProfileId::OpenAiResponsesV9 || !self.can_project_prewrite() {
+            return None;
+        }
+        let criterion = self.task.criterion("behavior")?;
+        let (failure_index, diagnostic) =
+            self.history.iter().enumerate().find_map(|(index, entry)| {
+                let proof = entry.failed_verification(criterion, self.task.revision)?;
+                if proof.before != *self.workspace {
+                    return None;
+                }
+                let assertion = entry
+                    .result
+                    .output
+                    .lines()
+                    .rev()
+                    .find_map(|line| line.strip_prefix("AssertionError: "))?;
+                Some((index, assertion))
+            })?;
+        let evidence = self.history.get(failure_index + 1..)?;
+        if evidence.iter().any(ToolExchange::may_change_workspace) {
+            return None;
+        }
+        behavior_callee(self.task, evidence, diagnostic)
     }
 
     pub(crate) fn unwritten_implementation(&self, failures: &[Value]) -> Option<SourceWindow> {
@@ -539,6 +568,9 @@ impl Context<'_> {
         failures: &[Value],
         windows: &'a [SourceWindow],
     ) -> Option<&'a str> {
+        if let Some(path) = self.implementation_edit_path(failures, windows) {
+            return Some(path);
+        }
         if self.profile != ProfileId::BaselineV1 {
             return None;
         }
@@ -546,12 +578,34 @@ impl Context<'_> {
         if windows.iter().any(|window| window.path != path) {
             return None;
         }
-        (self.unwritten_implementation(failures).is_some()
-            || self.regression_compiler_failure(failures, path).is_some()
+        (self.regression_compiler_failure(failures, path).is_some()
             || self
                 .failing_fixture()
                 .is_some_and(|fixture| fixture.path == path))
         .then_some(path)
+    }
+
+    fn implementation_edit_path<'a>(
+        &self,
+        failures: &[Value],
+        windows: &'a [SourceWindow],
+    ) -> Option<&'a str> {
+        if let [window] = windows
+            && let Some(implementation) = self.unwritten_implementation(failures)
+            && window.path == implementation.path
+            && window.start == implementation.start
+        {
+            return Some(&window.path);
+        }
+        let target = self.prewrite_behavior_windows()?;
+        (windows.len() == target.len()
+            && windows.iter().zip(target).all(|(observed, target)| {
+                observed.path == target.path
+                    && observed.start == target.start
+                    && observed.end == target.end
+            }))
+        .then(|| windows.first().map(|window| window.path.as_str()))
+        .flatten()
     }
 
     fn regression_compiler_failure<'a>(
@@ -577,13 +631,10 @@ impl Context<'_> {
     ) -> ModelRequest<'a> {
         if edit_ready
             && local_compiler_failure(failures, self.task).is_none()
-            && let Some(implementation) = self.unwritten_implementation(failures)
-            && let [window] = windows
-            && window.path == implementation.path
-            && window.start == implementation.start
+            && let Some(path) = self.implementation_edit_path(failures, windows)
             && let Some(source) = self.verification_view(windows)
         {
-            return self.implementation_repair_request(implementation, source, output, tools);
+            return self.implementation_repair_request(path, source, output, tools);
         }
         if edit_ready
             && let Some(fixture) = self.failing_fixture()
@@ -739,7 +790,7 @@ impl Context<'_> {
 
     fn implementation_repair_request<'a>(
         &'a self,
-        implementation: SourceWindow,
+        path: &str,
         source: SourceView<'a>,
         output: u64,
         tools: &'a [ToolSpec],
@@ -757,7 +808,7 @@ impl Context<'_> {
             tools,
             "Implement the failing behavior in the indicated source file. Use the fresh observed source and version_id for one precise edit_file call. The tool arguments have path and version_id at the top level, and old and new strings in each edits entry. Preserve the task boundaries, existing tests and lint policy. The registered test file still needs to be created after the implementation. The runtime checks the edited workspace.",
             json!({
-                "implementation_path": implementation.path,
+                "implementation_path": path,
                 "failed_behavior_output_untrusted": behavior,
                 "remaining_checks": self.missing_criteria,
                 "registered_test_to_create_after_implementation": self.pending_creation,
@@ -1124,6 +1175,84 @@ fn function_name(code: &str) -> Option<&str> {
     Some(name.trim())
 }
 
+fn behavior_callee(
+    task: &Task,
+    history: &[ToolExchange],
+    diagnostic: &str,
+) -> Option<Vec<SourceWindow>> {
+    let words: BTreeSet<_> = diagnostic
+        .split(|ch: char| !ch.is_alphanumeric() && ch != '_')
+        .collect();
+    let candidates: BTreeSet<_> = history
+        .iter()
+        .filter_map(|entry| {
+            let ToolCall::Search {
+                path: Some(path), ..
+            } = &entry.intent.call
+            else {
+                return None;
+            };
+            let (line, name) = unique_search_declaration(entry, path)?;
+            (path.ends_with(".rs") && task.names_path(Path::new(path)) && words.contains(name))
+                .then_some((path.as_str(), line, name))
+        })
+        .collect();
+    let mut candidates = candidates.into_iter();
+    let (path, declaration, name) = candidates.next()?;
+    if candidates.next().is_some() {
+        return None;
+    }
+    let reads = history
+        .iter()
+        .rev()
+        .filter_map(source_view::observed_read)
+        .filter(|row| row.0 == path);
+    let (_, digest, _) = reads.clone().next()?;
+    let source = || {
+        reads
+            .clone()
+            .filter(move |row| row.1 == digest)
+            .flat_map(|(_, _, source)| {
+                source.lines().filter_map(|row| {
+                    let line = source_view::line_number(row)?;
+                    let (_, code) = row.split_once(" | ")?;
+                    Some((line, code))
+                })
+            })
+    };
+    source().find(|(line, code)| *line == declaration && function_name(code) == Some(name))?;
+    let invocation = format!("{name}(");
+    let callers: BTreeSet<_> = source()
+        .filter_map(|(line, code)| {
+            let (before, _) = code.split_once(&invocation)?;
+            (!code.trim_start().starts_with("//")
+                && function_name(code).is_none()
+                && !before
+                    .ends_with(|ch: char| ch.is_alphanumeric() || matches!(ch, '_' | ':' | '.')))
+            .then_some(line)
+        })
+        .collect();
+    if callers.is_empty() || callers.len() > 3 {
+        return None;
+    }
+    let mut windows = Vec::new();
+    for call in callers {
+        add_window(
+            &mut windows,
+            path,
+            call.saturating_sub(9).max(1),
+            call.saturating_add(5),
+        );
+    }
+    add_window(
+        &mut windows,
+        path,
+        declaration.saturating_sub(2).max(1),
+        declaration.saturating_add(17),
+    );
+    Some(windows)
+}
+
 fn search_function_scope<'a>(
     recent: impl Iterator<Item = &'a ToolExchange>,
     path: &'a str,
@@ -1166,6 +1295,66 @@ fn diagnostic(output: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_behavior_edit_requires_current_observations_of_the_named_caller_and_definition() {
+        use crate::ports::{FileReadDigest, ToolIntent, ToolResult};
+
+        let path = "src/search.rs";
+        let task = Task {
+            id: "search".into(),
+            revision: 1,
+            goal: format!("Fix `{path}`."),
+            constraints: vec![],
+            acceptance_criteria: vec![],
+            allowed_commands: vec![],
+        };
+        let exchange = |call, result| ToolExchange {
+            intent: ToolIntent {
+                execution_id: "observation".into(),
+                batch_id: None,
+                call,
+                effect: Effect::ReadOnly,
+                replay: None,
+            },
+            result,
+        };
+        let read = |digest: &str, text: &str| {
+            let mut result =
+                ToolResult::new(ToolStatus::Ok, format!("{path} sha256={digest}\n{text}"));
+            result.file_read_sha256 = Some(Box::new(FileReadDigest(digest.into())));
+            exchange(
+                ToolCall::ReadFile {
+                    path: path.into(),
+                    start_line: None,
+                    end_line: None,
+                },
+                result,
+            )
+        };
+        let mut history = vec![
+            read("current", "61 |     preview(text, 512)\n"),
+            exchange(
+                ToolCall::Search {
+                    query: "fn preview".into(),
+                    path: Some(path.into()),
+                },
+                ToolResult::new(
+                    ToolStatus::Ok,
+                    "Matches: 1. Limited: false.\nsrc/search.rs:108:fn preview(text: &str, limit: usize) -> String {",
+                ),
+            ),
+            read(
+                "current",
+                "108 | fn preview(text: &str, limit: usize) -> String {\n",
+            ),
+        ];
+        let locations = behavior_callee(&task, &history, "the preview omitted the match").unwrap();
+        assert!(locations[0].contains(path, 61) && locations[1].contains(path, 108));
+        assert!(behavior_callee(&task, &history, "unrelated behavior failed").is_none());
+        history[0] = read("stale", "61 |     preview(text, 512)\n");
+        assert!(behavior_callee(&task, &history, "the preview omitted the match").is_none());
+    }
 
     #[test]
     fn verified_fixture_windows_include_both_panics_and_same_file_lints() {

@@ -80,7 +80,7 @@ pub(super) fn cli_contract_observation(
     workspace: &Snapshot,
     delivery: Option<&DeliveryBudget<'_>>,
 ) -> Option<ToolCall> {
-    if run.profile != ProfileId::OpenAiResponsesV9
+    if !run.profile.uses_cli_contract()
         || ledger.recovery_start.is_some()
         || !delivery.is_some_and(DeliveryBudget::can_inspect_before_edit)
     {
@@ -94,7 +94,11 @@ pub(super) fn cli_contract_observation(
         .rposition(|entry| entry.confirmed_single_file_edit().is_some())
     {
         Some(edit) => revision_start + edit + 1,
-        None if run.resumed_from.is_none() && workspace == &run.baseline => proof_index + 1,
+        None if workspace == &run.baseline
+            && !prior_history.iter().any(ToolExchange::may_change_workspace) =>
+        {
+            proof_index + 1
+        }
         None => return None,
     };
     let history = &ledger.history[history_start..];
@@ -109,9 +113,64 @@ pub(super) fn cli_contract_observation(
             .declaration_read(history)
             .or_else(|| observation.dispatch_read(history))
             .or_else(|| observation.dispatch_callee_read(history, &ledger.task))
-            .or_else(|| cli_definition_read(&ledger.task, history));
+            .or_else(|| cli_definition_read(&ledger.task, history))
+            .or_else(|| {
+                (run.profile == ProfileId::DeepSeekFlashMessagesV19)
+                    .then(|| {
+                        cli_dependency_search(
+                            &ledger.task,
+                            history,
+                            &observation,
+                            &failure.result.output,
+                        )
+                    })
+                    .flatten()
+            });
     }
     Some(search)
+}
+
+fn cli_dependency_search(
+    task: &Task,
+    history: &[ToolExchange],
+    observation: &SearchObservation<'_>,
+    diagnostic: &str,
+) -> Option<ToolCall> {
+    let ToolCall::ReadFile { path: dispatch, .. } = observation.dispatch_read(&[])? else {
+        return None;
+    };
+    let directory = Path::new(&dispatch).parent()?;
+    let files = task.named_files();
+    let mut dependencies = files.iter().filter(|path| {
+        path.ends_with(".rs")
+            && !Path::new(path).starts_with(directory)
+            && !task
+                .acceptance_criteria
+                .iter()
+                .any(|check| check.after_write.as_ref() == Some(path))
+    });
+    let dependency = dependencies.next()?;
+    if dependencies.next().is_some() {
+        return None;
+    }
+    let facts = cli_contract_sources(task, history, diagnostic)?;
+    let source = cli_callee_source(
+        task,
+        facts["source"].as_array()?,
+        Path::new(&dispatch),
+        observation.query,
+    )?;
+    let method = cli_rows(source).find_map(|code| {
+        let (_, call) = code.strip_prefix("for ")?.split_once(" in ")?;
+        let (receiver, member) = call.split_once('.')?;
+        let (method, _) = member.split_once('(')?;
+        (is_rust_identifier(receiver) && is_rust_identifier(method)).then_some(method)
+    })?;
+    let search = ToolCall::Search {
+        query: format!("fn {method}("),
+        path: Some(dependency.clone()),
+    };
+    (!history.iter().any(|row| row.intent.call == search)).then_some(search)
 }
 
 pub(super) fn named_definition_search(task: &Task, call: &ToolCall) -> bool {
@@ -240,7 +299,7 @@ fn unique_callee<'a>(source: &'a str, diagnostic: &str) -> Option<&'a str> {
         .flatten()
 }
 
-fn cli_contract_search(task: &Task, diagnostic: &str) -> Option<ToolCall> {
+pub(super) fn cli_contract_search(task: &Task, diagnostic: &str) -> Option<ToolCall> {
     let directory = named_cli_directory(task)?;
     let query = if let Some(query) = rejected_cli_declaration(diagnostic) {
         query
@@ -273,44 +332,26 @@ pub(crate) fn cli_contract_sources(
     let observation = source_search(&history[index], task)?;
     let definition = cli_definition(task, relevant);
     let is_definition = |entry: &ToolExchange| {
-        definition.as_ref().is_some_and(|location| {
-            entry
-                .file_version()
-                .is_some_and(|(path, _)| path == location.path)
-                && entry
-                    .result
-                    .output
-                    .lines()
-                    .filter_map(assertion::numbered_row)
-                    .any(|(line, code)| {
-                        line == location.line && code.trim() == location.source.trim()
-                    })
-        })
+        definition
+            .as_ref()
+            .is_some_and(|site| site.appears_in(entry))
     };
     let locations = [
         observation.declaration_read(&[]),
         observation.dispatch_read(&[]),
     ];
-    let is_entry = |entry: &ToolExchange| {
-        locations
-            .iter()
-            .flatten()
-            .any(|call| *call == entry.intent.call)
-    };
-    let evidence = |(index, entry): (usize, &ToolExchange)| {
+    let entry_sites = [
+        observation.unique_location(|code| code == observation.query),
+        observation.unique_location(|code| dispatch_variant(code, observation.query)),
+    ];
+    let stable_start = history[..index]
+        .iter()
+        .rposition(ToolExchange::may_change_workspace)
+        .map_or(0, |index| index + 1);
+    let evidence = |(index, entry): (usize, &ToolExchange), site: Option<&SourceLocation<'_>>| {
         let (path, _) = entry.file_version()?;
         let (_, source) = entry.result.output.split_once('\n')?;
-        let source = if is_definition(entry)
-            && let Some(location) = &definition
-        {
-            cli_source_excerpt(source, location.line, location.source)
-        } else if is_entry(entry)
-            && let Some(site) = observation.locations.iter().find(|site| {
-                site.path == path
-                    && (site.source.trim() == observation.query
-                        || dispatch_variant(site.source.trim(), observation.query))
-            })
-        {
+        let source = if let Some(site) = site {
             cli_source_excerpt(source, site.line, site.source)
         } else {
             source.lines().take(40).collect::<Vec<_>>().join("\n")
@@ -321,21 +362,20 @@ pub(crate) fn cli_contract_sources(
             "untrusted_source": source,
         }))
     };
-    let mut sources: Vec<_> = history
-        .iter()
-        .enumerate()
-        .skip(index + 1)
-        .filter(|(_, entry)| is_entry(entry))
-        .filter_map(evidence)
-        .take(2)
+    let stable_reads = history.iter().enumerate().skip(stable_start).rev();
+    let mut sources: Vec<_> = entry_sites
+        .into_iter()
+        .flatten()
+        .filter_map(|site| {
+            let read = stable_reads
+                .clone()
+                .find(|(_, entry)| site.appears_in(entry))?;
+            evidence(read, Some(site))
+        })
         .collect();
     if sources.is_empty() {
         return None;
     }
-    let stable_start = history[..index]
-        .iter()
-        .rposition(ToolExchange::may_change_workspace)
-        .map_or(0, |index| index + 1);
     sources.extend(
         history
             .iter()
@@ -343,23 +383,18 @@ pub(crate) fn cli_contract_sources(
             .skip(index + 1)
             .rev()
             .find(|(_, entry)| is_definition(entry))
-            .and_then(evidence),
+            .and_then(|read| evidence(read, definition.as_ref())),
     );
     sources.extend(
-        history
-            .iter()
-            .enumerate()
-            .skip(stable_start)
-            .rev()
+        stable_reads
             .filter(|(_, entry)| {
-                !is_entry(entry)
-                    && !is_definition(entry)
+                !is_definition(entry)
                     && entry.file_version().is_some_and(|(path, _)| {
                         task.names_path(Path::new(path))
                             && !observation.locations.iter().any(|site| site.path == path)
                     })
             })
-            .filter_map(evidence)
+            .filter_map(|read| evidence(read, None))
             .take(2),
     );
     if let Some(recent) = latest_cli_detail(task, relevant, index + 1, &locations, &sources) {
@@ -612,6 +647,20 @@ struct SourceLocation<'a> {
     source: &'a str,
 }
 
+impl SourceLocation<'_> {
+    fn appears_in(&self, entry: &ToolExchange) -> bool {
+        entry
+            .file_version()
+            .is_some_and(|(path, _)| path == self.path)
+            && entry
+                .result
+                .output
+                .lines()
+                .filter_map(assertion::numbered_row)
+                .any(|(line, code)| line == self.line && code.trim() == self.source.trim())
+    }
+}
+
 impl SearchObservation<'_> {
     fn focused_read(&self) -> Option<ToolCall> {
         let [target] = self.locations.as_slice() else {
@@ -697,19 +746,21 @@ impl SearchObservation<'_> {
         .then_some(call)
     }
 
-    fn read_cli_location(
-        &self,
-        history: &[ToolExchange],
-        matches: impl Fn(&str) -> bool,
-    ) -> Option<ToolCall> {
+    fn unique_location(&self, matches: impl Fn(&str) -> bool) -> Option<&SourceLocation<'_>> {
         let mut candidates = self
             .locations
             .iter()
             .filter(|hit| matches(hit.source.trim()));
         let target = candidates.next()?;
-        if candidates.next().is_some() {
-            return None;
-        }
+        candidates.next().is_none().then_some(target)
+    }
+
+    fn read_cli_location(
+        &self,
+        history: &[ToolExchange],
+        matches: impl Fn(&str) -> bool,
+    ) -> Option<ToolCall> {
+        let target = self.unique_location(matches)?;
         let observation = ToolCall::ReadFile {
             path: target.path.to_owned(),
             start_line: Some(target.line.saturating_sub(18).max(1)),

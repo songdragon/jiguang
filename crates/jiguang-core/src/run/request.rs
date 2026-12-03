@@ -22,6 +22,7 @@ use super::{
     },
     delivery::{DeliveryBudget, FirstAction},
     diagnostic_repair::{RepairView, compiler_site},
+    early_checks,
     input_calibration::{InputCalibration, InputProjection},
 };
 
@@ -76,7 +77,7 @@ pub(super) fn observed_checks<'a>(
                 }
                 let matches_workspace =
                     evidence.before == *workspace && evidence.after.as_ref() == Some(workspace);
-                let current_untrusted_log_tail = (run.profile == ProfileId::OpenAiResponsesV9
+                let current_untrusted_log_tail = (run.profile.uses_cli_contract()
                     && criterion.id == "behavior"
                     && matches_workspace
                     && exchange
@@ -84,9 +85,14 @@ pub(super) fn observed_checks<'a>(
                         .is_some())
                 .then(|| {
                     let output = &exchange.result.output;
-                    compiler_site::missing_pattern_diagnostic(output)
-                        .unwrap_or_else(|| log_tail(output, 768))
-                });
+                    (run.profile == ProfileId::OpenAiResponsesV9
+                        || early_checks::cli_contract_search(&ledger.task, output).is_some())
+                    .then(|| {
+                        compiler_site::missing_pattern_diagnostic(output)
+                            .unwrap_or_else(|| log_tail(output, 768))
+                    })
+                })
+                .flatten();
                 Some(ObservedCheck {
                     criterion_id: &criterion.id,
                     exit_code,
@@ -1179,7 +1185,8 @@ pub(super) fn prepare_request(
         });
         let verification_edit = if verification_edit_ready {
             Some(VerificationActions {
-                bind_file_versions: versioned_verification.is_some(),
+                bind_file_versions: versioned_verification.is_some()
+                    && context.profile == ProfileId::BaselineV1,
                 edits: source_view
                     .or(review_source.as_ref())
                     .ok_or_else(|| {

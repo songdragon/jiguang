@@ -727,6 +727,23 @@ mod tests {
         };
         assert!(scope.validate(&edit(8)).is_ok());
         assert!(scope.validate(&edit(7)).is_err());
+        for invalid_path in ["/workspace/src/lib.rs", "src/../src/lib.rs"] {
+            let ToolCall::EditFile {
+                version_id, edits, ..
+            } = edit(8)
+            else {
+                unreachable!();
+            };
+            assert!(
+                scope
+                    .validate(&ToolCall::EditFile {
+                        path: invalid_path.into(),
+                        version_id,
+                        edits,
+                    })
+                    .is_err()
+            );
+        }
         assert!(
             scope
                 .validate(&patch(

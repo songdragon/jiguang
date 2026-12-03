@@ -461,6 +461,13 @@ impl ProfileId {
         )
     }
 
+    pub(crate) fn uses_cli_contract(self) -> bool {
+        matches!(
+            self,
+            Self::OpenAiResponsesV9 | Self::DeepSeekFlashMessagesV19
+        )
+    }
+
     pub(crate) fn place_user_input(self, input: &str) -> (&str, &str) {
         if self.preserves_responses_task_history() {
             ("", input)

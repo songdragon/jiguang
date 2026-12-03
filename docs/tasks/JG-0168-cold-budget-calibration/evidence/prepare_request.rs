@@ -11,15 +11,16 @@ use jiguang_core::{
 };
 use jiguang_platform::{
     providers::{messages::Messages, responses::Responses},
-    storage::{artifacts::ArtifactStore, sqlite::SqliteStore},
+    storage::{artifacts::ArtifactStore, replay::PrivateReplayStore, sqlite::SqliteStore},
     tools::WorkspaceTools,
     workspace::Workspace,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 
 struct LocalReply<T> {
     provider: T,
     request_bytes: Option<usize>,
+    wire_facts: Option<Value>,
 }
 
 impl<T: ModelAdapter> ModelAdapter for LocalReply<T> {
@@ -45,6 +46,7 @@ impl<T: ModelAdapter> ModelAdapter for LocalReply<T> {
         _: &mut impl FnMut(&str),
     ) -> Result<ModelReply, ModelError> {
         assert!(self.request_bytes.replace(bytes.len()).is_none());
+        self.wire_facts = Some(wire_facts(&serde_json::from_slice(&bytes).unwrap()));
         Ok(ModelReply {
             turn: ModelTurn::NeedsInput {
                 message: "Captured the next request locally.".into(),
@@ -58,6 +60,62 @@ impl<T: ModelAdapter> ModelAdapter for LocalReply<T> {
     }
 }
 
+fn wire_facts(wire: &Value) -> Value {
+    let tools: Vec<_> = wire["tools"].as_array().into_iter().flatten()
+        .map(|tool| json!({
+            "name": tool["name"],
+            "paths": tool.get("input_schema").unwrap_or(&tool["parameters"])["properties"]["path"]["enum"],
+        }))
+        .collect();
+    let items = wire["input"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|row| row["content"].as_str())
+        .chain(
+            wire["messages"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .flat_map(|message| {
+                    message["content"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|block| block["text"].as_str())
+                }),
+        );
+    let decoded: Vec<Value> = items
+        .filter_map(|text| serde_json::from_str(text).ok())
+        .collect();
+    let sources = decoded
+        .iter()
+        .filter_map(|item| item["source_view"].as_array())
+        .flatten();
+    let cli = decoded
+        .iter()
+        .find_map(|item| item.get("current_behavior_and_cli_source"));
+    let source_rows: Vec<_> = sources.chain(cli.into_iter().flat_map(|item| item["source"].as_array().into_iter().flatten()))
+        .map(|row| {
+            let text = row.get("source").unwrap_or(&row["untrusted_source"]).as_str().unwrap_or_default();
+            json!({"path":row["path"],"version_id":row["version_id"],
+                   "shows_caller":text.contains("preview(line, 512)"),
+                   "shows_definition":text.contains("fn preview("), "shows_cli_argument":text.contains("Status {"),
+                   "shows_store_read":text.contains("fn read(")})
+        })
+        .collect();
+    json!({
+        "tools": tools, "source": source_rows,
+        "implementation_path": decoded.iter().find_map(|item| item.get("implementation_path")),
+        "cli_ready": cli.is_some_and(|item| item["ready_to_edit"] == true),
+        "has_current_failure": decoded.iter().any(|item| {
+            item["failed_behavior_output_untrusted"].is_string() ||
+            item["current_behavior_and_cli_source"]["failure"].is_string()
+        }),
+        "has_project_instructions": decoded.iter().any(|item| item["project_instructions"].is_string()),
+    })
+}
+
 async fn replay(
     transport: impl ModelAdapter,
     ledger: &mut Ledger,
@@ -69,6 +127,7 @@ async fn replay(
     let mut model = LocalReply {
         provider: transport,
         request_bytes: None,
+        wire_facts: None,
     };
     let task = ledger.task.clone();
     let artifacts = ArtifactStore::open(workspace.state.join(&task.id).join("artifacts")).unwrap();
@@ -110,6 +169,7 @@ async fn replay(
         json!({
             "remaining": remaining, "outcome": report.outcome, "message": report.message,
             "fixture_request_bytes": model.request_bytes, "reservation": reservation,
+            "wire_facts": model.wire_facts,
         })
     );
 }
@@ -131,6 +191,9 @@ async fn main() {
     run.baseline = before.workspace_snapshot.clone().unwrap();
     run.budget.tokens -= before.known_tokens + before.estimated_tokens;
     run.budget.steps -= before.steps;
+    if let Some(limit) = env::args().nth(2) {
+        run.budget.steps = run.budget.steps.min(limit.parse().unwrap());
+    }
     run.budget.tools -= before.tools;
     match run.model.clone() {
         ModelBinding::Responses {
@@ -145,8 +208,14 @@ async fn main() {
             endpoint,
             thinking,
             ..
-        } if thinking.is_disabled() => {
-            let transport = Messages::new(vendor, &endpoint, &model, None, thinking, None).unwrap();
+        } => {
+            let private_replay = (!thinking.is_disabled()).then(|| {
+                let task_state = workspace.state.join(&task);
+                std::fs::create_dir_all(&task_state).unwrap();
+                PrivateReplayStore::open(task_state.join("private-model-replay")).unwrap()
+            });
+            let transport =
+                Messages::new(vendor, &endpoint, &model, None, thinking, private_replay).unwrap();
             replay(transport, &mut ledger, &mut store, run, &workspace, &work).await;
         }
         _ => panic!("The archived case requires an unsupported replay transport."),
