@@ -26,14 +26,13 @@ mod diagnostic_repair;
 mod early_checks;
 mod failure;
 mod file_version;
-mod input_calibration;
+pub(crate) mod input_calibration;
 mod request;
 
 use contract_review::ContractReview;
 use diagnostic_repair::{Recovery, RecoveryEntry};
 use failure::{FailureAction, decide_model_failure, retry_delay};
 use file_version::bind_file_version;
-use input_calibration::InputCalibration;
 use request::{PreparedRequest, RequestLimits};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -326,7 +325,6 @@ async fn drive(
         client: model.client_id(),
     };
     let mut recovery = Recovery::new(ledger, run, model.preserves_request_prefix());
-    let mut calibration = InputCalibration::new(model.supports_receipt_calibration());
     let mut review: Option<ContractReview> = None;
     let model_has_commands = (!ledger.task.allowed_commands.is_empty()
         || !run.granted_commands.is_empty())
@@ -488,7 +486,7 @@ async fn drive(
                 input_bytes,
                 remaining_tokens,
                 output_budget: run.budget.output_tokens,
-                calibration: &calibration,
+                calibration: &ledger.input_calibration,
                 review_usage: &ledger.review_usage,
                 first_edit_reads,
             },
@@ -589,15 +587,13 @@ async fn drive(
         });
         ledger.record(
             store,
-            Event::ModelFinished { usage, error },
+            Event::ModelFinished {
+                usage,
+                error,
+                input_sample: calibration_sample.filter(|_| metered_response && usage.is_some()),
+            },
             &mut control.on_event,
         )?;
-        calibration.record(
-            calibration_sample,
-            usage,
-            token_reservation.map(|reservation| reservation.input),
-            metered_response,
-        );
         let accounted_tokens = ledger.accounted_tokens();
         if accounted_tokens > run.budget.tokens {
             return Ok((

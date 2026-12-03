@@ -1,7 +1,7 @@
-//! Input reservations learned from metered requests in the current Run.
+//! Input reservations learned from metered requests for the same task and model binding.
 
 use crate::{
-    model::{InputEstimateMethod, InputTokenEstimate, ModelErrorKind, Usage},
+    model::{InputEstimateMethod, InputSample, InputTokenEstimate, ModelErrorKind, Usage},
     profile::ProfileId,
 };
 
@@ -11,14 +11,7 @@ const NON_ASCII_MARGIN: u64 = 20_000;
 const ENVELOPE_TOKENS: u64 = 256;
 const MIN_SAMPLES: u64 = 3;
 
-#[derive(Clone, Copy)]
-pub(super) struct InputShape {
-    bytes: u64,
-    non_ascii_bytes: u64,
-    scoped_assertion: bool,
-}
-
-impl InputShape {
+impl InputSample {
     fn measure(bytes: &[u8]) -> Option<Self> {
         let count = bytes.len() as u64;
         if count == 0 {
@@ -28,7 +21,7 @@ impl InputShape {
         Some(Self {
             bytes: count,
             non_ascii_bytes: non_ascii,
-            scoped_assertion: false,
+            scoped_edit: false,
         })
     }
 
@@ -41,7 +34,7 @@ impl InputShape {
 pub(super) enum InputProjection {
     Regular,
     ScopedCompiler,
-    ScopedAssertion,
+    ScopedEdit,
     CompactFlashFirstEdit,
 }
 
@@ -56,7 +49,7 @@ struct Observations {
 }
 
 impl Observations {
-    fn record(&mut self, shape: InputShape, input: u64) {
+    fn record(&mut self, shape: InputSample, input: u64) {
         if self.count == 0 {
             self.smallest_bytes = shape.bytes;
         }
@@ -70,7 +63,7 @@ impl Observations {
         self.largest_non_ascii_bytes = self.largest_non_ascii_bytes.max(shape.non_ascii_bytes);
     }
 
-    fn comparable_size(&self, shape: InputShape, minimum_samples: u64) -> bool {
+    fn comparable_size(&self, shape: InputSample, minimum_samples: u64) -> bool {
         self.count >= minimum_samples
             && shape.bytes >= self.smallest_bytes.div_ceil(2)
             && shape.bytes <= self.largest_bytes.saturating_add(self.largest_bytes / 4)
@@ -80,45 +73,51 @@ impl Observations {
 #[derive(Default)]
 struct ReceiptSamples {
     regular: Observations,
-    scoped_assertion: Observations,
+    scoped_edit: Observations,
 }
 
 impl ReceiptSamples {
-    fn for_shape(&mut self, shape: InputShape) -> &mut Observations {
-        if shape.scoped_assertion {
-            &mut self.scoped_assertion
+    fn for_shape(&mut self, shape: InputSample) -> &mut Observations {
+        if shape.scoped_edit {
+            &mut self.scoped_edit
         } else {
             &mut self.regular
         }
     }
 }
 
-pub(super) struct InputCalibration(Option<ReceiptSamples>);
+pub(crate) struct InputCalibration(Option<ReceiptSamples>);
 
 impl InputCalibration {
-    pub(super) fn new(enabled: bool) -> Self {
+    pub(crate) fn new(enabled: bool) -> Self {
         Self(enabled.then(ReceiptSamples::default))
     }
 
-    pub(super) fn measure(&self, bytes: &[u8]) -> Option<InputShape> {
-        self.0.as_ref()?;
-        InputShape::measure(bytes)
+    pub(crate) fn begin_run(&mut self, retain: bool) {
+        if !retain || self.0.is_none() {
+            self.0 = Some(ReceiptSamples::default());
+        }
     }
 
-    pub(super) fn measure_assertion(&self, bytes: &[u8]) -> Option<InputShape> {
+    pub(super) fn measure(&self, bytes: &[u8]) -> Option<InputSample> {
+        self.0.as_ref()?;
+        InputSample::measure(bytes)
+    }
+
+    pub(super) fn measure_scoped_edit(&self, bytes: &[u8]) -> Option<InputSample> {
         let mut shape = self.measure(bytes)?;
-        shape.scoped_assertion = true;
+        shape.scoped_edit = true;
         Some(shape)
     }
 
     fn estimate(
         &self,
-        shape: InputShape,
+        shape: InputSample,
         projection: InputProjection,
     ) -> Option<InputTokenEstimate> {
         let receipts = self.0.as_ref()?;
-        let (samples, minimum) = if matches!(projection, InputProjection::ScopedAssertion) {
-            (&receipts.scoped_assertion, 2)
+        let (samples, minimum) = if matches!(projection, InputProjection::ScopedEdit) {
+            (&receipts.scoped_edit, 2)
         } else {
             (&receipts.regular, MIN_SAMPLES)
         };
@@ -143,9 +142,7 @@ impl InputCalibration {
                     .div_ceil(RATE_SCALE)
             }
             InputProjection::CompactFlashFirstEdit => return None,
-            InputProjection::ScopedCompiler | InputProjection::ScopedAssertion => {
-                shape.non_ascii_bytes
-            }
+            InputProjection::ScopedCompiler | InputProjection::ScopedEdit => shape.non_ascii_bytes,
         };
         let tokens = shape
             .bytes
@@ -161,7 +158,7 @@ impl InputCalibration {
 
     pub(super) fn choose(
         &self,
-        sample: Option<InputShape>,
+        sample: Option<InputSample>,
         standard: InputTokenEstimate,
         remaining: u64,
         desired_output: u64,
@@ -176,9 +173,9 @@ impl InputCalibration {
             .unwrap_or(standard)
     }
 
-    pub(super) fn record(
+    pub(crate) fn record(
         &mut self,
-        shape: Option<InputShape>,
+        shape: Option<InputSample>,
         usage: Option<Usage>,
         reservation: Option<InputTokenEstimate>,
         metered_response: bool,
@@ -316,10 +313,10 @@ mod tests {
     #[test]
     fn comparable_flash_receipts_restore_edit_output_after_action_rejections() {
         let mut calibration = InputCalibration::new(true);
-        let shape = |bytes| InputShape {
+        let shape = |bytes| InputSample {
             bytes,
             non_ascii_bytes: 1791,
-            scoped_assertion: false,
+            scoped_edit: false,
         };
         let standard = InputTokenEstimate {
             tokens: 6128,
@@ -358,10 +355,10 @@ mod tests {
         assert_eq!(chosen.tokens, 4723);
         assert!(6899 - chosen.tokens >= 2048);
 
-        let unseen = InputShape {
+        let unseen = InputSample {
             bytes: 12000,
             non_ascii_bytes: 1792,
-            scoped_assertion: false,
+            scoped_edit: false,
         };
         assert_eq!(
             reserve(&calibration, unseen, InputProjection::CompactFlashFirstEdit).tokens,
@@ -395,16 +392,16 @@ mod tests {
     }
 
     #[test]
-    fn scoped_assertion_calibrates_separately_from_ordinary_requests() {
+    fn scoped_edit_calibrates_separately_from_ordinary_requests() {
         let mut calibration = InputCalibration::new(true);
-        let candidate = calibration.measure_assertion(&[b'x'; 11_354]).unwrap();
+        let candidate = calibration.measure_scoped_edit(&[b'x'; 11_354]).unwrap();
         let standard = InputTokenEstimate {
             tokens: 11_482,
             method: InputEstimateMethod::EncodedBytes,
         };
         let ordinary = calibration.measure(&[b'x'; 11_165]);
         calibration.record(ordinary, Some(usage(2564)), None, true);
-        let first = calibration.measure_assertion(&[b'x'; 14_859]);
+        let first = calibration.measure_scoped_edit(&[b'x'; 14_859]);
         calibration.record(first, Some(usage(3435)), None, true);
         assert_eq!(
             calibration
@@ -413,19 +410,19 @@ mod tests {
                     standard,
                     11926,
                     768,
-                    InputProjection::ScopedAssertion,
+                    InputProjection::ScopedEdit,
                 )
                 .tokens,
             standard.tokens
         );
-        let second = calibration.measure_assertion(&[b'x'; 11_165]);
+        let second = calibration.measure_scoped_edit(&[b'x'; 11_165]);
         calibration.record(second, Some(usage(2564)), None, true);
         let selected = calibration.choose(
             Some(candidate),
             standard,
             11926,
             768,
-            InputProjection::ScopedAssertion,
+            InputProjection::ScopedEdit,
         );
         assert!(matches!(
             selected.method,

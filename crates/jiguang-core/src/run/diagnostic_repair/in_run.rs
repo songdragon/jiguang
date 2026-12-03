@@ -209,15 +209,27 @@ impl Recovery {
             return Some(append_example(entry, example));
         }
         let repair = self.current_registered_assertion(ledger, run, workspace)?;
+        let distant_fixture = flash && repair.hunk_line > 96;
         let example = can_read_example
             .then(|| {
                 regression_build::sibling_read(
                     &ledger.history,
                     std::path::Path::new(&repair.path),
-                    125,
+                    if distant_fixture { 200 } else { 125 },
                 )
             })
             .flatten();
+        let fixture = (distant_fixture
+            && run.budget.tools.saturating_sub(ledger.run_tools)
+                > ledger.task.acceptance_criteria.len() as u64 + 4
+            && repair
+                .fixture_source(&ledger.history[repair.proof_index + 1..])
+                .is_none())
+        .then(|| ToolCall::ReadFile {
+            path: repair.path.clone(),
+            start_line: Some(1),
+            end_line: Some(96),
+        });
         let diagnostic_read = repair.read_diagnostic_source();
         let prefix = (repair.hunk_line <= 96
             && !repair
@@ -239,7 +251,7 @@ impl Recovery {
             (RecoveryEntry::WithSource, Some(prefix)) => RecoveryEntry::Read(vec![prefix]),
             (entry, _) => entry,
         };
-        Some(append_example(entry, example))
+        Some(append_example(append_example(entry, fixture), example))
     }
 
     fn can_enter(&self, ledger: &Ledger) -> bool {

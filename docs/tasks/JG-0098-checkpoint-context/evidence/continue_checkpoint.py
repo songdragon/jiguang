@@ -86,6 +86,8 @@ POLICIES = {
                            "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 10000, "events"),
     "flash-quality-pair": ("deepseek-flash-messages-v19", "deepseek-flash-messages-v19", "deepseek-flash",
                             "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 11000, "events"),
+    "flash-fixture-lifecycle": ("deepseek-flash-messages-v19", "deepseek-flash-messages-v19", "deepseek-flash",
+                                "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 14000, "events"),
 }
 
 

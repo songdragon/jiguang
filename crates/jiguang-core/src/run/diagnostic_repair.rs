@@ -241,6 +241,9 @@ impl DiagnosticRepair {
             tools,
             source,
             caller_source,
+            fixture_source: (context.profile == ProfileId::DeepSeekFlashMessagesV19)
+                .then(|| self.fixture_source(history))
+                .flatten(),
             line_edit,
             inspection_directory,
             paired_source,
@@ -392,6 +395,24 @@ impl DiagnosticRepair {
             .iter()
             .rev()
             .find_map(|entry| assertion::caller_source_at(entry, &self.path, digest, site))
+    }
+
+    fn fixture_source<'a>(&self, history: &'a [ToolExchange]) -> Option<&'a str> {
+        let Cause::Assertion {
+            digest,
+            registered: true,
+            ..
+        } = &self.cause
+        else {
+            return None;
+        };
+        if self.hunk_line <= 96 {
+            return None;
+        }
+        history.iter().rev().find_map(|entry| {
+            assertion::observed_source(entry, &self.path, digest)
+                .filter(|source| source.starts_with("1 | ") && source.len() <= 4_500)
+        })
     }
 
     fn read_supplemental_site(&self, history: &[ToolExchange]) -> Option<ToolCall> {
@@ -723,6 +744,7 @@ pub(super) struct RepairView<'a> {
     tools: Vec<ToolSpec>,
     source: Option<(usize, &'a str)>,
     caller_source: Option<&'a str>,
+    fixture_source: Option<&'a str>,
     line_edit: Option<LineEdit<'a>>,
     inspection_directory: Option<&'a Path>,
     paired_source: Option<(&'a str, (usize, &'a str))>,
@@ -766,6 +788,10 @@ impl RepairView<'_> {
 
     pub(super) fn recheck_criterion(&self) -> Option<&str> {
         self.focus.recheck_criterion()
+    }
+
+    pub(super) fn awaiting_rechecked_edit(&self) -> bool {
+        matches!(self.stage, Stage::Edit) && self.recheck_criterion().is_some()
     }
 
     pub(super) fn repairs_regression_build(&self) -> bool {
@@ -864,6 +890,9 @@ impl RepairView<'_> {
             assertion::contains_edit_source(source, &edit.old)
                 || self
                     .caller_source
+                    .is_some_and(|source| assertion::contains_edit_source(source, &edit.old))
+                || self
+                    .fixture_source
                     .is_some_and(|source| assertion::contains_edit_source(source, &edit.old))
         }).then_some(()).ok_or(
             "Copy each old fragment exactly from one observed source range, without line labels or range separators.",
@@ -1360,6 +1389,7 @@ mod tests {
             source: assertion::source_at(&read, PATH, "new", 42, false, false)
                 .map(|source| (2, source)),
             caller_source: None,
+            fixture_source: None,
             line_edit: None,
             inspection_directory: None,
             paired_source: None,
@@ -1455,6 +1485,7 @@ mod tests {
             tools: vec![],
             source: None,
             caller_source: None,
+            fixture_source: None,
             line_edit: None,
             inspection_directory: None,
             paired_source: None,

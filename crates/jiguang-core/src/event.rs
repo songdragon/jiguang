@@ -4,10 +4,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     completion::MissingCheck,
-    model::{ModelError, ReplayRef, TokenReservation, Usage},
+    model::{InputSample, ModelError, ReplayRef, TokenReservation, Usage},
     ports::{PlannedTool, Snapshot, ToolExchange, ToolIntent, ToolResult, ToolStatus},
     profile::ProfileId,
-    run::{Run, RunOutcome, RunReport, RunSettings, contract_review::ReviewUsage},
+    run::{
+        Run, RunOutcome, RunReport, RunSettings, contract_review::ReviewUsage,
+        input_calibration::InputCalibration,
+    },
     task::Task,
 };
 
@@ -40,6 +43,8 @@ pub enum Event {
     ModelFinished {
         usage: Option<Usage>,
         error: Option<ModelError>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        input_sample: Option<InputSample>,
     },
     ToolBatchAccepted {
         batch_id: String,
@@ -162,6 +167,7 @@ pub struct Ledger {
     run_unmeasured_requests: u64,
     pending_reservation: Option<TokenReservation>,
     pub(crate) review_usage: ReviewUsage,
+    pub(crate) input_calibration: InputCalibration,
     in_contract_review: bool,
     pub(crate) last_review_edit: Option<usize>,
     pub run_tools: u64,
@@ -226,6 +232,7 @@ impl Ledger {
             run_unmeasured_requests: 0,
             pending_reservation: None,
             review_usage: ReviewUsage::default(),
+            input_calibration: InputCalibration::new(true),
             in_contract_review: false,
             last_review_edit: None,
             run_tools: 0,
@@ -304,13 +311,15 @@ impl Ledger {
                 }
                 self.resumed_discovery_start = self.reusable_discovery_start(&run);
                 self.initial_baseline_open = self.run.is_none();
-                self.review_usage
-                    .begin_run(self.run.as_ref().is_some_and(|previous| {
-                        previous.task_revision == run.task_revision
-                            && previous.model == run.model
-                            && previous.profile == run.profile
-                            && previous.client == run.client
-                    }));
+                let same_model_context = self.run.as_ref().is_some_and(|previous| {
+                    previous.task_revision == run.task_revision
+                        && previous.model == run.model
+                        && previous.profile == run.profile
+                        && previous.client == run.client
+                });
+                self.review_usage.begin_run(same_model_context);
+                self.input_calibration
+                    .begin_run(same_model_context && self.pending_reservation.is_none());
                 self.run = Some(run);
                 self.report = None;
                 self.run_attempts = 0;
@@ -336,8 +345,18 @@ impl Ledger {
                 self.review_usage
                     .begin_request(input_bytes, contract_review, completion_only);
             }
-            Event::ModelFinished { usage, error } => {
+            Event::ModelFinished {
+                usage,
+                error,
+                input_sample,
+            } => {
                 let reservation = self.pending_reservation.take();
+                self.input_calibration.record(
+                    input_sample,
+                    usage,
+                    reservation.map(|reservation| reservation.input),
+                    input_sample.is_some(),
+                );
                 self.in_contract_review &= error.is_none();
                 let output_limited = error.as_ref().is_some_and(|error| {
                     error.kind == crate::model::ModelErrorKind::InvalidOutput

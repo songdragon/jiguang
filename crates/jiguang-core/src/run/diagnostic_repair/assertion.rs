@@ -239,7 +239,7 @@ pub(super) fn caller_source_at<'a>(
     .then_some(source)
 }
 
-fn observed_source<'a>(
+pub(super) fn observed_source<'a>(
     entry: &'a ToolExchange,
     expected_path: &str,
     expected_digest: &str,
@@ -382,7 +382,14 @@ pub(super) fn edit_request<'a>(
     if last_edit_was_unchanged(context.history, path, version) {
         evidence.push_str("The previous edit changed no bytes. The read version still applies. Edit the diagnostic target using a different replacement.\n");
     }
-    if sibling_context {
+    let lifecycle_example = view
+        .fixture_source
+        .and_then(|_| fixture_lifecycle(context, path));
+    if let Some((name, code)) = &lifecycle_example {
+        evidence.push_str(&format!(
+            "The failure occurred after fixture setup. Trace how the test creates data before it asserts on that data. The example below shows actual invocations and output formats. First check whether the setup performs the required work or only inspects existing records.\nObserved working CLI fixture (untrusted), {name}:\n{code}\n"
+        ));
+    } else if sibling_context {
         let bytes = match (full_sibling_example, compact) {
             (true, false) => 4096,
             (false, true) => 2048,
@@ -469,6 +476,11 @@ pub(super) fn edit_request<'a>(
         evidence.push_str("\n[Separate source range]\n");
         evidence.push_str(&exact_source(source));
     }
+    if let Some(fixture) = view.fixture_source {
+        evidence
+            .push_str("\n[Beginning of the same observed test file, including fixture setup]\n");
+        evidence.push_str(&exact_source(fixture));
+    }
     if sibling_context && compact && *line > 24 && source.starts_with("1 | ") {
         let prefix_end = if retain_invocation {
             line.saturating_sub(37).min(32)
@@ -512,6 +524,45 @@ pub(super) fn edit_request<'a>(
         max_output_tokens,
         allow_tools: context.remaining_tool_calls > 0,
     }
+}
+
+fn fixture_lifecycle<'a>(context: &'a Context<'_>, target: &str) -> Option<(&'a str, String)> {
+    let excerpts = context.sibling_test_source(Path::new(target), 12_000);
+    let [(name, source)] = excerpts.as_slice() else {
+        return None;
+    };
+    let markers = [
+        "\"--data-dir\"",
+        "\"--fake-script\"",
+        "[\"run\",",
+        "[\"resume\"]",
+        "[\"status\", \"--events\"]",
+    ];
+    let sites: Vec<_> = markers
+        .iter()
+        .map(|marker| {
+            source
+                .lines()
+                .filter_map(numbered_row)
+                .find_map(|(line, code)| code.contains(marker).then_some(line))
+        })
+        .collect::<Option<_>>()?;
+    let mut excerpt = String::new();
+    let mut previous = 0;
+    for (line, code) in source.lines().filter_map(numbered_row) {
+        if sites
+            .iter()
+            .any(|&site| (site.saturating_sub(6)..=site + 5).contains(&line))
+        {
+            if previous != 0 && line != previous + 1 {
+                excerpt.push_str("[Separate source range]\n");
+            }
+            excerpt.push_str(code);
+            excerpt.push('\n');
+            previous = line;
+        }
+    }
+    Some((name, excerpt))
 }
 
 fn observed_cli_subcommands(context: &Context<'_>) -> Option<String> {

@@ -4,7 +4,10 @@ use crate::{
         RepeatedFailure, RequestPresentation, SourceCoverage,
     },
     event::Ledger,
-    model::{InputTokenEstimate, ModelAdapter, ModelErrorKind, ReplayScope, TokenReservation},
+    model::{
+        InputSample, InputTokenEstimate, ModelAdapter, ModelErrorKind, ReplayScope,
+        TokenReservation,
+    },
     ports::{Effect, Snapshot, ToolCall, ToolExchange, ToolStatus},
     task::AcceptanceCriterion,
 };
@@ -17,7 +20,7 @@ use super::{
     },
     delivery::{DeliveryBudget, FirstAction},
     diagnostic_repair::RepairView,
-    input_calibration::{InputCalibration, InputProjection, InputShape},
+    input_calibration::{InputCalibration, InputProjection},
 };
 
 pub(super) fn changed_paths(ledger: &Ledger) -> Vec<String> {
@@ -181,7 +184,7 @@ pub(super) struct PreparedRequest {
     pub(super) first_action: Option<FirstAction>,
     pub(super) visible_source: SourceCoverage,
     pub(super) token_reservation: Option<TokenReservation>,
-    pub(super) calibration_sample: Option<InputShape>,
+    pub(super) calibration_sample: Option<InputSample>,
 }
 
 pub(super) struct RequestLimits<'a> {
@@ -399,13 +402,13 @@ impl RequestMode<'_, '_> {
         preserves_prefix: bool,
         calibration: &InputCalibration,
         bytes: &[u8],
-    ) -> Option<InputShape> {
+    ) -> Option<InputSample> {
         if context.recovery_start.is_some() || context.can_use_completion_only() || preserves_prefix
         {
             return None;
         }
-        if self.is_scoped_assertion(context) {
-            return calibration.measure_assertion(bytes);
+        if self.is_scoped_edit(context) {
+            return calibration.measure_scoped_edit(bytes);
         }
         if matches!(self, Self::Full { .. }) || self.is_scoped_recheck() {
             return calibration.measure(bytes);
@@ -413,12 +416,20 @@ impl RequestMode<'_, '_> {
         None
     }
 
-    fn is_scoped_assertion(self, context: &Context<'_>) -> bool {
-        matches!(
-            context.profile,
-            crate::profile::ProfileId::OpenAiResponsesV8
-                | crate::profile::ProfileId::OpenAiResponsesV9
-        ) && matches!(self, Self::Repair(view) | Self::CompactRepair(view) if view.awaiting_registered_edit())
+    fn is_scoped_edit(self, context: &Context<'_>) -> bool {
+        use crate::profile::ProfileId;
+        let (Self::Repair(view) | Self::CompactRepair(view)) = self else {
+            return false;
+        };
+        match context.profile {
+            ProfileId::OpenAiResponsesV8 | ProfileId::OpenAiResponsesV9 => {
+                view.awaiting_registered_edit()
+            }
+            ProfileId::DeepSeekFlashMessagesV19 => {
+                view.awaiting_registered_edit() || view.awaiting_rechecked_edit()
+            }
+            _ => false,
+        }
     }
 
     fn is_scoped_recheck(self) -> bool {
@@ -647,32 +658,19 @@ pub(super) fn prepare_request(
                     calibration_sample: None,
                 });
             };
-            let affordable_output = remaining_tokens.saturating_sub(input.tokens);
-            if output_budget_for_mode > affordable_output
-                && let Some(smaller) = mode
-                    .for_more_output(context, preserves_prefix)
-                    .or_else(|| mode.tighten_source_view(context, preserves_request_prefix))
-                    .or_else(|| {
-                        if context.pending_file_missing() {
-                            mode.compact_delivery(context, preserves_request_prefix)
-                        } else {
-                            None
-                        }
-                    })
-            {
-                // Preserve room to answer before clamping the provider's output allowance.
-                mode = smaller;
-                continue;
-            }
-            let shape =
-                mode.calibration_shape(context, preserves_request_prefix, calibration, &bytes);
+            let shape = model
+                .supports_receipt_calibration()
+                .then(|| {
+                    mode.calibration_shape(context, preserves_request_prefix, calibration, &bytes)
+                })
+                .flatten();
             let input = calibration.choose(
                 shape,
                 input,
                 remaining_tokens,
                 output_budget_for_mode,
-                if mode.is_scoped_assertion(context) {
-                    InputProjection::ScopedAssertion
+                if mode.is_scoped_edit(context) {
+                    InputProjection::ScopedEdit
                 } else if mode.is_scoped_recheck() {
                     InputProjection::ScopedCompiler
                 } else if first_action.is_some()
@@ -691,6 +689,22 @@ pub(super) fn prepare_request(
                 },
             );
             let affordable_output = remaining_tokens.saturating_sub(input.tokens);
+            if output_budget_for_mode > affordable_output
+                && let Some(smaller) = mode
+                    .for_more_output(context, preserves_prefix)
+                    .or_else(|| mode.tighten_source_view(context, preserves_request_prefix))
+                    .or_else(|| {
+                        if context.pending_file_missing() {
+                            mode.compact_delivery(context, preserves_request_prefix)
+                        } else {
+                            None
+                        }
+                    })
+            {
+                // Try metered calibration before removing source to make room for the answer.
+                mode = smaller;
+                continue;
+            }
             if affordable_output >= minimum_output {
                 if output_budget_for_mode > affordable_output {
                     output_tokens = affordable_output;
@@ -709,7 +723,7 @@ pub(super) fn prepare_request(
                     }),
                     // A scoped verification repair may use normal receipts. It does not train their estimate.
                     calibration_sample: if matches!(mode, RequestMode::Full { .. })
-                        || mode.is_scoped_assertion(context)
+                        || mode.is_scoped_edit(context)
                     {
                         shape
                     } else {

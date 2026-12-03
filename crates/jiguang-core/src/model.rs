@@ -46,6 +46,14 @@ pub enum MessagesThinking {
     Adaptive,
 }
 
+/// The size and composition of an eligible metered request, without its contents.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub struct InputSample {
+    pub(crate) bytes: u64,
+    pub(crate) non_ascii_bytes: u64,
+    pub(crate) scoped_edit: bool,
+}
+
 impl MessagesThinking {
     pub fn is_disabled(&self) -> bool {
         *self == Self::Disabled

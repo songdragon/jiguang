@@ -154,9 +154,10 @@ impl Harness {
         )
         .await
         .unwrap();
-        let events = self.events();
+        let events = self.store.0.iter().filter_map(|event| {
+            (event.run_id.as_deref() == Some(self.run.id.as_str())).then_some(&event.event)
+        });
         let attempts: Vec<_> = events
-            .iter()
             .filter(|event| {
                 matches!(
                     event,
@@ -238,6 +239,72 @@ async fn measured_receipts_admit_a_regular_request_without_increasing_the_run_bu
         InputEstimateMethod::ReceiptCalibrated
     ));
     assert!(reservations[3].input.tokens + reservations[3].output_tokens <= 7600);
+}
+
+#[tokio::test]
+async fn compatible_resumes_rebuild_input_calibration_from_measured_events() {
+    let mut fixture = Harness::new(Budget {
+        steps: 1,
+        tokens: 8_600,
+        output_tokens: 600,
+        ..Budget::default()
+    });
+    for step in 0..9 {
+        if step > 0 {
+            let serialized = serde_json::to_vec(&fixture.store.0).unwrap();
+            fixture.ledger = Ledger::replay(serde_json::from_slice(&serialized).unwrap()).unwrap();
+            fixture.run.resumed_from = Some(std::mem::replace(
+                &mut fixture.run.id,
+                format!("resume-{step}"),
+            ));
+        }
+        if step == 3 {
+            fixture.run.budget.tokens = 8_400;
+        }
+        if step == 8 {
+            fixture.run.model = ModelBinding::Fake {
+                script: "different-binding".into(),
+            };
+        }
+        let receipt = (step != 4).then_some(500);
+        let turn = ModelTurn::NeedsInput {
+            message: "Pause between processes".into(),
+        };
+        let mut model = Script::new([reply(turn, receipt)]);
+        model.estimate = Some(8_000);
+        model.calibrate = true;
+        let report = fixture.run(&mut model).await;
+        assert_eq!(report.outcome, RunOutcome::NeedsInput);
+        let reservation = fixture
+            .events()
+            .into_iter()
+            .rev()
+            .find_map(|event| match event {
+                Event::ModelStarted {
+                    token_reservation, ..
+                } => *token_reservation,
+                _ => None,
+            })
+            .unwrap();
+        if (3..=4).contains(&step) {
+            assert!(matches!(
+                reservation.input.method,
+                InputEstimateMethod::ReceiptCalibrated
+            ));
+            assert_eq!(reservation.output_tokens, 600);
+        } else {
+            assert!(matches!(
+                reservation.input.method,
+                InputEstimateMethod::EncodedBytes
+            ));
+        }
+        if step == 4 {
+            assert_eq!(
+                report.estimated_tokens,
+                reservation.input.tokens + reservation.output_tokens
+            );
+        }
+    }
 }
 
 #[tokio::test]
@@ -396,7 +463,7 @@ async fn invalid_output_preserves_reported_usage_and_recovery_context() {
     );
     assert!(model.requests[1].contains("Use the recovered tool history below."));
     assert!(fixture.events().iter().any(|event| {
-        matches!(event, Event::ModelFinished { usage: Some(recorded), error: Some(model_error) }
+        matches!(event, Event::ModelFinished { usage: Some(recorded), error: Some(model_error), .. }
             if *recorded == usage(15) && model_error.kind == InvalidOutput
                 && model_error.usage == Some(usage(15))
                 && model_error.message == "Model returned an empty or oversized tool batch.")
@@ -527,7 +594,7 @@ async fn cancellation_distinguishes_an_in_flight_request_from_backoff() {
             (52, 1)
         );
         assert!(fixture.events().iter().any(|event| {
-            matches!(event, Event::ModelFinished { usage: None, error: Some(error) }
+            matches!(event, Event::ModelFinished { usage: None, error: Some(error), .. }
                 if error.kind == expected_kind)
         }));
     }
@@ -564,7 +631,7 @@ async fn deadline_caps_backoff_and_settles_an_exhausted_request_timeout() {
         (156, 3)
     );
     assert!(fixture.events().iter().any(|event| {
-        matches!(event, Event::ModelFinished { usage: None, error: Some(error) }
+        matches!(event, Event::ModelFinished { usage: None, error: Some(error), .. }
             if error.kind == Timeout && error.message == "Model request timed out.")
     }));
 }
