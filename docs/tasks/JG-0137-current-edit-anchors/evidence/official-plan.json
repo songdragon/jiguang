@@ -1,0 +1,26 @@
+{
+  "binary_sha256": "8b052426b7910710d4a3668a7a06af53fce87c507a057a59e3c969374652a831",
+  "cases": {
+    "openai-events": {
+      "parent_run": "51174254-ab96-4eb1-9bd2-cc4572d549f0",
+      "parent_patch_sha256": "4195194d67647c9cd75cd942bffef8082d99ef87698b274c61dc7d0a39e4719e"
+    },
+    "deepseek-search": {
+      "parent_run": "bfdd8470-cedb-4d67-a8f2-25b674d67959",
+      "parent_patch_sha256": "bcd7a794929a3d9ad585efdf8fd5fb6f5f74793b738a285893dfb000bb2eeb71"
+    },
+    "glm-search": {
+      "parent_run": "9c34b92b-ff06-43d8-a7c8-0b4be619b21f",
+      "parent_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "glm-exact-approval": {
+      "parent_run": "6581532f-fe54-46f0-8880-1c8094eb3aec",
+      "parent_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "followup": {
+    "binary_sha256": "c319bfcb855555247f5d86c4ca725958ff31e33c0c46251c764f0dad8c9ec0a7",
+    "parent_run": "1069ef59-f6f7-4bf1-b690-2c9f7cada9bd",
+    "parent_patch_sha256": "68f85ef34a701868a59e3ac55f638e84e821eae78ddad35351711ff6ac1fa7da"
+  }
+}

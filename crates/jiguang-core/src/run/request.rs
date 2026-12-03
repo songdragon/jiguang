@@ -733,9 +733,15 @@ pub(super) fn prepare_request(
         })
         .collect();
     let cli_tools: Vec<_> = if cli_contract.is_some() {
-        let files = context.task.named_files();
+        let pending = context.pending_creation;
+        let mut files = context.task.named_files();
+        files.retain(|path| pending != Some(std::path::Path::new(path)));
         let mut readable = files.iter().map(String::as_str).collect::<Vec<_>>();
-        readable.extend(Context::instruction_docs(context.project_instructions));
+        readable.extend(
+            Context::instruction_docs(context.project_instructions)
+                .into_iter()
+                .filter(|path| pending != Some(std::path::Path::new(path))),
+        );
         readable.sort_unstable();
         readable.dedup();
         context
@@ -1355,6 +1361,7 @@ mod tests {
             remaining_tool_calls: 7,
             remaining_tokens: 13000,
             delivery: Some(&delivery),
+            pending_creation: None,
             discovery_streak: 0,
             user_input: "",
             trailing_user_input: "",
@@ -1578,6 +1585,7 @@ mod tests {
             remaining_tool_calls: 12,
             remaining_tokens: 30_000,
             delivery: None,
+            pending_creation: None,
             discovery_streak: 0,
             granted_commands: &[],
             user_input: "",
@@ -1708,6 +1716,7 @@ mod tests {
             remaining_tool_calls: 30,
             remaining_tokens: 8_175,
             delivery: delivery.as_ref(),
+            pending_creation: None,
             discovery_streak: 1,
             granted_commands: &[],
             user_input: "",
@@ -1878,6 +1887,7 @@ mod tests {
             remaining_tool_calls: 12,
             remaining_tokens: 18_000,
             delivery: delivery.as_ref(),
+            pending_creation: None,
             discovery_streak: 6,
             granted_commands: &[],
             user_input: "",

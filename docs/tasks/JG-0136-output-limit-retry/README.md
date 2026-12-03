@@ -38,3 +38,5 @@ Responses 的 CLI 接线请求根据实际投影中的编号行计算覆盖。�
 对智谱 Messages 端点做了两条最小工具调用探针。思考开关均获 HTTP 200 并返回工具调用，两条都未出现 thinking 块，合计实报 340 token。最小请求未复现正式任务收到的块，尚未确认思考内容的签名与后续回填规则。 [接口探针结果](evidence/glm-protocol.json) · [本地参数校验](evidence/glm-thinking-preflight.log)
 
 下一轮按这三条不同的失败路径验证。GPT 把已确认缺失的登记文件标为待创建，在当前接线阶段从读取候选移除该路径。Flash 扩充定义插入位置和可复用 helper 的版本源码，再度量第一个通过编译的写入。GLM 先验证兼容端点的思考块形状与回填要求，再选择独立适配方式。
+
+当前快照的待创建事实、模块锚点和三模型续作见 [JG-0137](../JG-0137-current-edit-anchors/README.md)。

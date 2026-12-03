@@ -3,7 +3,7 @@ use std::{collections::BTreeSet, path::Path};
 use crate::{
     context::{SourceCoverage, hidden_read_range, unseen_read_range},
     event::Ledger,
-    model::{MAX_TOOL_BATCH, ToolRequest},
+    model::{MAX_TOOL_BATCH, ModelReply, ToolRequest},
     ports::ToolCall,
     tool_specs::{CREATE_FILE_TOOL, ToolSpec},
 };
@@ -252,8 +252,17 @@ impl<'a> DeliveryBudget<'a> {
         self.pending_file_missing && self.remaining_tools > self.reserved
     }
 
-    pub(crate) fn guidance(&self, remaining_tokens: u64) -> String {
-        let missing_deliverables = if self.pending_paths.is_empty() {
+    pub(crate) fn guidance(
+        &self,
+        remaining_tokens: u64,
+        pending_creation: Option<&Path>,
+    ) -> String {
+        let missing_deliverables = if let Some(path) = pending_creation {
+            format!(
+                "The registered file {} is absent. Create it with complete contents when ready. ",
+                path.display()
+            )
+        } else if self.pending_paths.is_empty() {
             String::new()
         } else {
             format!(
@@ -388,4 +397,85 @@ pub(super) fn is_discovery(call: &ToolCall) -> bool {
             | ToolCall::ListFiles { .. }
             | ToolCall::ReadArtifact { .. }
     )
+}
+
+pub(super) fn omit_pending_read(reply: &mut ModelReply, pending: &Path) -> Result<(), String> {
+    let Some(original) = reply.turn.tool_requests_mut() else {
+        return Ok(());
+    };
+    let mut known_absent = true;
+    let kept: Vec<_> = original
+        .iter()
+        .filter(|request| match &request.call {
+            ToolCall::ReadFile { path, .. } if Path::new(path) == pending => !known_absent,
+            ToolCall::WriteFile { path, .. } if Path::new(path) == pending => {
+                known_absent = false;
+                true
+            }
+            ToolCall::RunCommand { .. } | ToolCall::Verify { .. } => {
+                known_absent = false;
+                true
+            }
+            _ => true,
+        })
+        .cloned()
+        .collect();
+    if kept.len() == original.len() {
+        return Ok(());
+    }
+    if kept.is_empty() {
+        return Err(format!(
+            "The registered file {} is absent. Supply a creation with complete contents when ready, or work on the existing implementation.",
+            pending.display()
+        ));
+    }
+    super::replace_tool_batch(reply, kept);
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::ModelTurn;
+
+    #[test]
+    fn absent_read_is_omitted_until_the_batch_can_create_the_file() {
+        let pending = "tests/regression.rs";
+        let read = ToolRequest {
+            call: ToolCall::ReadFile {
+                path: pending.into(),
+                start_line: Some(1),
+                end_line: Some(20),
+            },
+            provider_call: None,
+        };
+        let create = ToolRequest {
+            call: ToolCall::WriteFile {
+                path: pending.into(),
+                contents: "fn regression() {}".into(),
+                expected_sha256: None,
+            },
+            provider_call: None,
+        };
+        let mut reply = ModelReply {
+            turn: ModelTurn::ToolBatch {
+                calls: vec![read.clone(), create.clone(), read.clone()],
+            },
+            usage: None,
+            assistant_replay: None,
+        };
+        omit_pending_read(&mut reply, Path::new(pending)).unwrap();
+        assert_eq!(
+            reply.turn,
+            ModelTurn::ToolBatch {
+                calls: vec![create, read.clone()]
+            }
+        );
+        reply.turn = ModelTurn::Tool(read);
+        assert!(
+            omit_pending_read(&mut reply, Path::new(pending))
+                .unwrap_err()
+                .contains(pending)
+        );
+    }
 }

@@ -1,0 +1,32 @@
+Task: d01e5699-dba6-4543-9454-ae0b3f151345
+Run: 54d77531-c89f-4e99-b18d-b3fd85880bef
+Model profile: openai-responses-v9
+Model request 1 (14810 bytes)
+Tool: read_file
+Tool result: Ok (crates/jiguang-cli/src/commands.rs sha256=a914bc5bb98e0d32d55aba3c0150f092558340a586840d8c8f30a719844e5920)
+Model request 2 (14810 bytes)
+Accepted 2 tool calls for sequential execution
+Tool: read_file
+Tool result: Ok (crates/jiguang-cli/src/inspection.rs sha256=554911fd2cf40741ba728dd3027eb3548291b92e66929901e719adf3e2d1a3dc)
+Tool: read_file
+Tool result: Ok (crates/jiguang-cli/src/commands.rs sha256=a914bc5bb98e0d32d55aba3c0150f092558340a586840d8c8f30a719844e5920)
+Model request 3 (14813 bytes)
+Accepted 4 tool calls for sequential execution
+Tool: read_file
+Tool result: Ok (crates/jiguang-platform/src/storage/sqlite.rs sha256=09c994e498efee278e1caf440382385ce10e7462d1360772682bf9e1a893fbe1)
+Tool: read_file
+Tool result: Ok (crates/jiguang-cli/src/commands.rs sha256=a914bc5bb98e0d32d55aba3c0150f092558340a586840d8c8f30a719844e5920)
+Tool: read_file
+Tool result: Ok (crates/jiguang-cli/src/inspection.rs sha256=554911fd2cf40741ba728dd3027eb3548291b92e66929901e719adf3e2d1a3dc)
+Tool: read_file
+Tool result: Ok (docs/tasks/README.md sha256=e8ec2073a15d03a8d80e88a5e6c31be437748df97e8681c22c022b1d7c786aa7)
+Run outcome: BudgetExhausted
+Token budget has 8548 remaining. Required context is estimated at 7458 input tokens and needs 1536 output tokens.
+Model requests: 3 | Tools: 7 | Known tokens: 11452
+Missing acceptance criteria: behavior, compile, format, quality, regression
+  behavior: the last attempt did not pass
+  compile: the registered check has not run
+  format: the registered check has not run
+  quality: the registered check has not run
+  regression: the registered check has not run
+Workspace diff: /private/tmp/jg137/official/openai-events/state/fff7a379ae76fc709e5db08d92cf3f312bf4b7a6c35e7f68c9f151e6bf8715e5/d01e5699-dba6-4543-9454-ae0b3f151345/artifacts/f7b540e49f77492f20c9628dfdf60ad9be8979c18108537956d4f2e12d6895e2

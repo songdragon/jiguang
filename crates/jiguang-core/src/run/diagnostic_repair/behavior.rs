@@ -1,11 +1,15 @@
-use std::path::Path;
+use std::{collections::BTreeSet, path::Path};
 
 use crate::{
     event::Ledger,
     ports::{Snapshot, ToolCall, ToolExchange, ToolStatus},
 };
 
-use super::{Cause, DiagnosticRepair, Run, assertion::numbered_row, current_failure};
+use super::{
+    Cause, DiagnosticRepair, Run,
+    assertion::{numbered_row, observed_source},
+    current_failure,
+};
 
 pub(super) fn after_edit(
     ledger: &Ledger,
@@ -37,7 +41,7 @@ pub(super) fn after_edit(
     {
         return None;
     }
-    let line = edit_line(history, last_edit, &change.path)?;
+    let (line, changed_lines) = edit_line(history, last_edit, &change.path)?;
     let output = &failed.result.output;
     let mut offset = output.len().saturating_sub(1536);
     while !output.is_char_boundary(offset) {
@@ -48,11 +52,11 @@ pub(super) fn after_edit(
         hunk_line: line,
         diagnostic: output[offset..].to_owned(),
         proof_index,
-        cause: Cause::BehaviorAfterEdit,
+        cause: Cause::BehaviorAfterEdit { changed_lines },
     })
 }
 
-fn edit_line(history: &[ToolExchange], index: usize, path: &str) -> Option<usize> {
+fn edit_line(history: &[ToolExchange], index: usize, path: &str) -> Option<(usize, usize)> {
     let ToolCall::EditFile {
         version_id, edits, ..
     } = &history[index].intent.call
@@ -60,18 +64,31 @@ fn edit_line(history: &[ToolExchange], index: usize, path: &str) -> Option<usize
         return None;
     };
     let receipt = history.get(..index)?.get(version_id.checked_sub(1)?)?;
-    if receipt.file_version()?.0 != path
-        || !matches!(receipt.intent.call, ToolCall::ReadFile { .. })
-    {
+    let (observed_path, digest) = receipt.file_version()?;
+    if observed_path != path {
         return None;
     }
-    let first = edits.first()?.old.lines().next()?;
-    let mut matches = receipt
-        .result
-        .output
-        .lines()
-        .filter_map(numbered_row)
-        .filter(|(_, text)| *text == first);
-    let line = matches.next()?.0;
-    matches.next().is_none().then_some(line)
+    let edit = edits.first()?;
+    let first = edit.old.lines().next()?;
+    let matches = |source: &str| {
+        source
+            .lines()
+            .filter_map(numbered_row)
+            .filter_map(|(line, text)| (text == first).then_some(line))
+            .collect::<BTreeSet<_>>()
+    };
+    let lines = matches(observed_source(receipt, path, digest)?);
+    let lines = if lines.is_empty() {
+        history[..index]
+            .iter()
+            .filter_map(|entry| observed_source(entry, path, digest))
+            .flat_map(matches)
+            .collect()
+    } else {
+        lines
+    };
+    if lines.len() != 1 {
+        return None;
+    }
+    Some((*lines.first()?, edit.new.lines().count().clamp(1, 80)))
 }

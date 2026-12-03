@@ -401,7 +401,7 @@ impl Recovery {
         repair: DiagnosticRepair,
     ) -> Option<RecoveryEntry> {
         let allow_changed_diagnostic = run.profile == ProfileId::OpenAiResponsesV9
-            || matches!(repair.cause, super::Cause::BehaviorAfterEdit)
+            || matches!(repair.cause, super::Cause::BehaviorAfterEdit { .. })
             || repair.diagnostic == regression_build::ZERO_TESTS_DIAGNOSTIC;
         let reached_fixture_verification = run.profile == ProfileId::DeepSeekFlashMessagesV19
             && repair.nested_fixture_check_failed();

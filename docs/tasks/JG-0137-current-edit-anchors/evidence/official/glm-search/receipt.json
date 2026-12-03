@@ -1,0 +1,109 @@
+{
+  "binary_sha256": "8b052426b7910710d4a3668a7a06af53fce87c507a057a59e3c969374652a831",
+  "model": {
+    "provider": "messages",
+    "vendor": "anthropic",
+    "model": "glm-5.4",
+    "endpoint": "http://127.0.0.1:63133/messages",
+    "api_key_env": "JG_LOCAL_RELAY_KEY"
+  },
+  "profile": "baseline-v1",
+  "run_id": "6581532f-fe54-46f0-8880-1c8094eb3aec",
+  "resumed_from": "9c34b92b-ff06-43d8-a7c8-0b4be619b21f",
+  "budget": {
+    "steps": 3,
+    "tools": 30,
+    "tokens": 15000,
+    "seconds": 100,
+    "request_seconds": 60,
+    "input_bytes": 32000,
+    "output_tokens": 3500
+  },
+  "requests": [
+    {
+      "seq": 65,
+      "attempt": 1,
+      "input_bytes": 11197,
+      "token_reservation": {
+        "input": {
+          "tokens": 11325,
+          "method": "encoded_bytes"
+        },
+        "output_tokens": 3500
+      },
+      "usage": {
+        "input_tokens": 2765,
+        "output_tokens": 64
+      },
+      "error": null,
+      "input_sample": null
+    }
+  ],
+  "tools": [
+    {
+      "seq": 68,
+      "call": {
+        "tool": "run_command",
+        "argv": [
+          "grep",
+          "-n",
+          "search",
+          "crates/jiguang-platform/src/tools.rs"
+        ]
+      },
+      "status": "needs_approval",
+      "result_seq": 69
+    }
+  ],
+  "checks": [],
+  "report": {
+    "outcome": "needs_input",
+    "steps": 1,
+    "tools": 1,
+    "known_tokens": 2829,
+    "estimated_tokens": 0,
+    "unmeasured_requests": 0,
+    "token_budget_overrun": 0,
+    "workspace_diff": {
+      "id": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "bytes": 1,
+      "truncated": false
+    },
+    "workspace_snapshot": {
+      "fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48",
+      "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+    },
+    "verified_checks": [],
+    "missing_criteria": [
+      "behavior",
+      "compile",
+      "format",
+      "quality",
+      "regression"
+    ],
+    "missing_checks": [
+      {
+        "criterion_id": "behavior",
+        "reason": "failed"
+      },
+      {
+        "criterion_id": "compile",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "format",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "regression",
+        "reason": "not_run"
+      }
+    ],
+    "message": "Command approval required. Use resume --allow-command with this exact JSON argv: [\"grep\",\"-n\",\"search\",\"crates/jiguang-platform/src/tools.rs\"]"
+  },
+  "candidate_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+}

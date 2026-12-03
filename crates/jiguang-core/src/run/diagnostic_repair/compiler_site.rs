@@ -7,6 +7,8 @@ use crate::{
 
 use super::{Cause, DiagnosticRepair, assertion::numbered_row, compiler_location};
 
+pub(super) const MODULE_PREFIX_LINES: usize = 32;
+
 pub(super) enum Kind {
     MissingFields,
     ArityMismatch,
@@ -444,6 +446,24 @@ pub(super) fn related_source<'a>(
         .then_some(())?;
         let (_, source) = entry.result.output.split_once('\n')?;
         let end = source.len().min(2304);
+        let boundary = source.as_bytes()[..end]
+            .iter()
+            .rposition(|byte| *byte == b'\n')?;
+        Some(&source[..boundary])
+    })
+}
+
+pub(super) fn module_source<'a>(
+    history: &'a [ToolExchange],
+    path: &str,
+    digest: &str,
+) -> Option<&'a str> {
+    history.iter().rev().find_map(|entry| {
+        let source = super::assertion::observed_source(entry, path, digest)?;
+        if !source.starts_with("1 | ") {
+            return None;
+        }
+        let end = source.len().min(2000);
         let boundary = source.as_bytes()[..end]
             .iter()
             .rposition(|byte| *byte == b'\n')?;

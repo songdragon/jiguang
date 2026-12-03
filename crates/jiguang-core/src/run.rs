@@ -497,6 +497,10 @@ async fn drive(
         let observed_checks = request::observed_checks(ledger, run, &workspace);
         let historical_baseline_failures = request::historical_baseline_failures(ledger, run);
         let (user_input, trailing_user_input) = run.profile.place_user_input(&run.user_input);
+        let pending_creation = delivery
+            .as_ref()
+            .and_then(delivery::DeliveryBudget::pending_path)
+            .filter(|path| !model.preserves_request_prefix() && tools.file_is_missing(path, work));
         let mut context = Context {
             task: &ledger.task,
             project_instructions: project_instructions.as_deref(),
@@ -509,6 +513,7 @@ async fn drive(
             remaining_tool_calls: remaining_tools,
             remaining_tokens,
             delivery: delivery.as_ref(),
+            pending_creation,
             discovery_streak: if run.profile.compacts_discovery() {
                 ledger
                     .resumed_discovery(&workspace)
@@ -669,8 +674,10 @@ async fn drive(
                     DeliveryMode::FirstAction(action, &visible_source, &restored_source)
                 }
                 None if compact_delivery => DeliveryMode::Regression,
-                None if cli_contract => DeliveryMode::CliContract(&guide_paths, &visible_source),
-                None => DeliveryMode::Normal,
+                None if cli_contract => {
+                    DeliveryMode::CliContract(&guide_paths, &visible_source, pending_creation)
+                }
+                None => DeliveryMode::Normal(pending_creation),
             };
             validate_reply(
                 reply,
@@ -994,9 +1001,13 @@ fn recover_pending(
 }
 
 enum DeliveryMode<'a> {
-    Normal,
+    Normal(Option<&'a std::path::Path>),
     Regression,
-    CliContract(&'a [&'a str], &'a SourceCoverage),
+    CliContract(
+        &'a [&'a str],
+        &'a SourceCoverage,
+        Option<&'a std::path::Path>,
+    ),
     FirstAction(
         delivery::FirstAction,
         &'a SourceCoverage,
@@ -1016,23 +1027,33 @@ fn validate_reply(
     if completion_only {
         return normalize_completion_only(reply).map(|reply| (reply, false));
     }
-    if let DeliveryMode::CliContract(guide_paths, visible) = mode {
-        prepare_cli_contract_reply(&mut reply, &ledger.task, guide_paths, visible).map_err(
-            |message| ModelError {
-                kind: ModelErrorKind::InvalidOutput,
-                message: message.into(),
-                usage: reply.usage,
-                retry_after_ms: None,
-            },
-        )?;
-    }
+    let normalized = match mode {
+        DeliveryMode::CliContract(guide_paths, visible, pending_creation) => {
+            prepare_cli_contract_reply(
+                &mut reply,
+                &ledger.task,
+                guide_paths,
+                visible,
+                pending_creation,
+            )
+            .map_err(str::to_owned)
+        }
+        DeliveryMode::Normal(Some(path)) => delivery::omit_pending_read(&mut reply, path),
+        _ => Ok(()),
+    };
+    normalized.map_err(|message| ModelError {
+        kind: ModelErrorKind::InvalidOutput,
+        message,
+        usage: reply.usage,
+        retry_after_ms: None,
+    })?;
     let mut restores_source = false;
     if let Some(calls) = reply.turn.tool_requests_mut() {
         let checked = resolve_line_edits(repair, calls)
             .and_then(|()| validate_calls(calls, ledger, scope).map_err(str::to_owned))
             .and_then(|()| {
                 match mode {
-                    DeliveryMode::Normal => delivery
+                    DeliveryMode::Normal(_) => delivery
                         .map_or(Ok(()), |budget| budget.validate_batch(calls))
                         .map(|()| None),
                     DeliveryMode::Regression => delivery
@@ -1073,6 +1094,7 @@ fn prepare_cli_contract_reply(
     task: &crate::task::Task,
     guide_paths: &[&str],
     visible: &SourceCoverage,
+    pending_creation: Option<&std::path::Path>,
 ) -> Result<(), &'static str> {
     let Some(original) = reply.turn.tool_requests_mut() else {
         return Ok(());
@@ -1080,10 +1102,17 @@ fn prepare_cli_contract_reply(
     let mut kept = Vec::with_capacity(original.len());
     let mut omitted_read = false;
     let mut repeated_read = false;
+    let mut deferred_file = false;
     for request in original.iter() {
         if let ToolCall::Verify { criterion_id } = &request.call
             && criterion_id == "behavior"
         {
+            continue;
+        }
+        if let ToolCall::ReadFile { path, .. } | ToolCall::EditFile { path, .. } = &request.call
+            && pending_creation == Some(std::path::Path::new(path))
+        {
+            deferred_file = true;
             continue;
         }
         let mut request = request.clone();
@@ -1129,7 +1158,9 @@ fn prepare_cli_contract_reply(
         kept.push(request);
     }
     if kept.is_empty() {
-        return Err(if repeated_read {
+        return Err(if deferred_file {
+            "The registered regression file does not exist yet. Complete the CLI implementation using the recorded source. The regression is a later creation."
+        } else if repeated_read {
             "Those exact lines are already visible. Use the recorded versions to edit, or read a range with missing lines."
         } else if omitted_read {
             "Select a path from the read_file tool or use the observed source to edit a named file."
@@ -1138,13 +1169,17 @@ fn prepare_cli_contract_reply(
         });
     }
     if kept.as_slice() != original {
-        for request in &mut kept {
-            request.provider_call = None;
-        }
-        reply.turn = ModelTurn::ToolBatch { calls: kept };
-        reply.assistant_replay = None;
+        replace_tool_batch(reply, kept);
     }
     Ok(())
+}
+
+fn replace_tool_batch(reply: &mut ModelReply, mut calls: Vec<ToolRequest>) {
+    for request in &mut calls {
+        request.provider_call = None;
+    }
+    reply.turn = ModelTurn::ToolBatch { calls };
+    reply.assistant_replay = None;
 }
 
 fn resolve_line_edits(
