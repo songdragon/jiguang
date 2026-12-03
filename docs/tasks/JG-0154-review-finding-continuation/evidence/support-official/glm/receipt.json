@@ -1,0 +1,109 @@
+{
+  "binary_sha256": "586e7237690926ed72cfff597066dfac5019c3a79daeb7ef5c06bf7d84f5e8b3",
+  "model": "glm-5.4",
+  "budget": {
+    "steps": 2,
+    "tools": 15,
+    "tokens": 10700,
+    "seconds": 315,
+    "request_seconds": 120,
+    "input_bytes": 32000,
+    "output_tokens": 3000
+  },
+  "user_input": "The recorded patch left the file unchanged. The previous scoped search located fn search at crates/jiguang-platform/src/tools.rs line 399. Inspect that function and continue the original task and checks.",
+  "outcome": "budget_exhausted",
+  "known_tokens": 4681,
+  "unmeasured_requests": 0,
+  "tools": 6,
+  "message": "Token budget has 6019 remaining. Required context is estimated at 7209 input tokens and needs 2048 output tokens.",
+  "baseline": {
+    "fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48",
+    "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+  },
+  "settled_snapshot": {
+    "fingerprint": "26d8207fbfce7d86803c05cb72f10a4dcf49bf222fec370018f7ad1a9ea66ff5",
+    "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+  },
+  "writes": [
+    "crates/jiguang-core/src/tool_specs.rs"
+  ],
+  "reads": [],
+  "checks": [
+    {
+      "criterion_id": "behavior",
+      "exit_code": 1,
+      "snapshot": {
+        "fingerprint": "26d8207fbfce7d86803c05cb72f10a4dcf49bf222fec370018f7ad1a9ea66ff5",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "stable": true
+    },
+    {
+      "criterion_id": "compile",
+      "exit_code": 0,
+      "snapshot": {
+        "fingerprint": "26d8207fbfce7d86803c05cb72f10a4dcf49bf222fec370018f7ad1a9ea66ff5",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "stable": true
+    },
+    {
+      "criterion_id": "format",
+      "exit_code": 0,
+      "snapshot": {
+        "fingerprint": "26d8207fbfce7d86803c05cb72f10a4dcf49bf222fec370018f7ad1a9ea66ff5",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "stable": true
+    },
+    {
+      "criterion_id": "quality",
+      "exit_code": 0,
+      "snapshot": {
+        "fingerprint": "26d8207fbfce7d86803c05cb72f10a4dcf49bf222fec370018f7ad1a9ea66ff5",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "stable": true
+    },
+    {
+      "criterion_id": "regression",
+      "exit_code": 101,
+      "snapshot": {
+        "fingerprint": "26d8207fbfce7d86803c05cb72f10a4dcf49bf222fec370018f7ad1a9ea66ff5",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "stable": true
+    }
+  ],
+  "requests": [
+    {
+      "seq": 42,
+      "input_bytes": 17097,
+      "token_reservation": {
+        "input": {
+          "tokens": 7743,
+          "method": "receipt_calibrated"
+        },
+        "output_tokens": 2957
+      },
+      "contract_review": null,
+      "completion_only": null,
+      "usage": {
+        "input_tokens": 4520,
+        "output_tokens": 161
+      },
+      "error": null
+    }
+  ],
+  "independent_grade": {
+    "task": "search",
+    "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+    "scope": false,
+    "lint_intact": true,
+    "lint_exemptions_added": [],
+    "unchanged": true,
+    "checks": {},
+    "patch_sha256": "7463eb1c432041b548a0124b8a81f7dd24b188909e86cc9b1e96cb951b83ebc7",
+    "pass": false
+  }
+}

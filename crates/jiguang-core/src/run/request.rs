@@ -939,7 +939,15 @@ pub(super) fn prepare_request(
         .filter(|tool| tool.name != "run_command" || !context.granted_commands.is_empty())
         .cloned()
         .collect();
-    let support_paths = if verification_edit && remaining_requests > 1 {
+    let support_paths = if remaining_requests <= 1 {
+        Vec::new()
+    } else if let Some(repair) = review_repair {
+        if repair.support_reads(context.history).next().is_some() {
+            Vec::new()
+        } else {
+            repair.support_paths(context.task, context.history)
+        }
+    } else if verification_edit {
         context.verification_support_paths(&verification_windows)
     } else {
         Vec::new()
@@ -947,9 +955,18 @@ pub(super) fn prepare_request(
     let support_read = context.verification_support_tool(&support_paths);
     let mut offer_support_read = support_read.is_some();
     let mut verification_tools_with_read = verification_tools.clone();
+    let mut review_tools_with_read = review_tools.clone();
     if let Some(read) = support_read {
+        if review_repair.is_some() {
+            review_tools_with_read.push(read.clone());
+        }
         verification_tools_with_read.push(read);
     }
+    let review_support: Vec<_> = review_repair
+        .into_iter()
+        .flat_map(|repair| repair.support_reads(context.history).take(2))
+        .filter_map(|(index, entry)| SourceView::from_read(index, entry))
+        .collect();
     let review_source = review_repair
         .map(|repair| {
             repair
@@ -1021,7 +1038,12 @@ pub(super) fn prepare_request(
             RequestMode::ReviewRepair(repair) => context.review_repair_request(
                 repair.finding,
                 review_source.as_ref().expect("prepared review source"),
-                &review_tools,
+                &review_support,
+                if offer_support_read {
+                    &review_tools_with_read
+                } else {
+                    &review_tools
+                },
                 output_tokens,
             ),
             RequestMode::CompactNamedReview(review) => context
@@ -1174,13 +1196,15 @@ pub(super) fn prepare_request(
                 })
                 .flatten();
             let projection = mode.input_projection(context, first_action, input.method);
-            let calibrated = calibration.choose(
-                shape,
-                input,
-                remaining_tokens,
-                output_budget_for_mode,
-                projection,
-            );
+            let follow_up = |input: u64| input.saturating_add(minimum_output).saturating_add(768);
+            let desired_output =
+                if checking_support_read && matches!(mode, RequestMode::ReviewRepair(_)) {
+                    output_budget_for_mode.max(follow_up(input.tokens))
+                } else {
+                    output_budget_for_mode
+                };
+            let calibrated =
+                calibration.choose(shape, input, remaining_tokens, desired_output, projection);
             let input = if cli_contract && calibrated.tokens == input.tokens {
                 calibration.choose(
                     shape,
@@ -1194,13 +1218,7 @@ pub(super) fn prepare_request(
             };
             let affordable_output = remaining_tokens.saturating_sub(input.tokens);
             // A read consumes this input and needs another input reservation plus an edit.
-            if checking_support_read
-                && affordable_output
-                    < input
-                        .tokens
-                        .saturating_add(minimum_output)
-                        .saturating_add(768)
-            {
+            if checking_support_read && affordable_output < follow_up(input.tokens) {
                 offer_support_read = false;
                 continue;
             }

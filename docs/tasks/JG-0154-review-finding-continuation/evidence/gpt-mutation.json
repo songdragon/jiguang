@@ -1,0 +1,7 @@
+{
+  "patch_sha256": "f6bbd69bdaa443abdffdc462afe9d6134e93caba1a07bb0ce7a8f9387e5aa44c",
+  "rejected_the_previous_mutation": true,
+  "failing_tests": [
+    "event_pages"
+  ]
+}

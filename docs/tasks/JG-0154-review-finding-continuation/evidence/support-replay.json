@@ -1,0 +1,433 @@
+{
+  "review": {
+    "outcome": "budget_exhausted",
+    "known_tokens": 2555,
+    "missing_checks": [],
+    "message": "Model request limit reached (1/1). 4010 task-budget tokens remain.",
+    "requests": [
+      {
+        "seq": 108,
+        "input_bytes": 17650,
+        "token_reservation": {
+          "input": {
+            "tokens": 5952,
+            "method": "receipt_calibrated"
+          },
+          "output_tokens": 613
+        },
+        "contract_review": true,
+        "usage": {
+          "input_tokens": 2500,
+          "output_tokens": 55
+        },
+        "error": null
+      }
+    ],
+    "tools": []
+  },
+  "wrong-path": {
+    "outcome": "budget_exhausted",
+    "known_tokens": 2555,
+    "missing_checks": [],
+    "message": "Model request limit reached (1/1). 25445 task-budget tokens remain.",
+    "requests": [
+      {
+        "seq": 116,
+        "input_bytes": 12750,
+        "token_reservation": {
+          "input": {
+            "tokens": 12878,
+            "method": "encoded_bytes"
+          },
+          "output_tokens": 6000
+        },
+        "contract_review": null,
+        "usage": {
+          "input_tokens": 2500,
+          "output_tokens": 55
+        },
+        "error": {
+          "kind": "invalid_output",
+          "message": "Edit only a file with source shown in this request's source_view.",
+          "usage": {
+            "input_tokens": 2500,
+            "output_tokens": 55
+          }
+        }
+      }
+    ],
+    "tools": [
+      {
+        "seq": 114,
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/event_pages.rs",
+        "start_line": null,
+        "end_line": null
+      }
+    ]
+  },
+  "stale-version": {
+    "outcome": "budget_exhausted",
+    "known_tokens": 2555,
+    "missing_checks": [],
+    "message": "Model request limit reached (1/1). 25445 task-budget tokens remain.",
+    "requests": [
+      {
+        "seq": 116,
+        "input_bytes": 12750,
+        "token_reservation": {
+          "input": {
+            "tokens": 12878,
+            "method": "encoded_bytes"
+          },
+          "output_tokens": 6000
+        },
+        "contract_review": null,
+        "usage": {
+          "input_tokens": 2500,
+          "output_tokens": 55
+        },
+        "error": {
+          "kind": "invalid_output",
+          "message": "Use the file version in this request's source_view.",
+          "usage": {
+            "input_tokens": 2500,
+            "output_tokens": 55
+          }
+        }
+      }
+    ],
+    "tools": [
+      {
+        "seq": 114,
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/event_pages.rs",
+        "start_line": null,
+        "end_line": null
+      }
+    ]
+  },
+  "outside-read": {
+    "outcome": "needs_input",
+    "known_tokens": 5110,
+    "missing_checks": [],
+    "message": "Fixture attempted an unoffered read.",
+    "requests": [
+      {
+        "seq": 116,
+        "input_bytes": 13442,
+        "token_reservation": {
+          "input": {
+            "tokens": 4594,
+            "method": "receipt_calibrated"
+          },
+          "output_tokens": 6000
+        },
+        "contract_review": null,
+        "usage": {
+          "input_tokens": 2500,
+          "output_tokens": 55
+        },
+        "error": {
+          "kind": "invalid_output",
+          "message": "Read only paths offered for this verification request.",
+          "usage": {
+            "input_tokens": 2500,
+            "output_tokens": 55
+          }
+        }
+      },
+      {
+        "seq": 118,
+        "input_bytes": 12926,
+        "token_reservation": {
+          "input": {
+            "tokens": 13054,
+            "method": "encoded_bytes"
+          },
+          "output_tokens": 6000
+        },
+        "contract_review": null,
+        "usage": {
+          "input_tokens": 2500,
+          "output_tokens": 55
+        },
+        "error": null
+      }
+    ],
+    "tools": [
+      {
+        "seq": 114,
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/event_pages.rs",
+        "start_line": null,
+        "end_line": null
+      }
+    ]
+  },
+  "support-edit": {
+    "outcome": "budget_exhausted",
+    "known_tokens": 5110,
+    "missing_checks": [],
+    "message": "Model request limit reached (2/2). 22890 task-budget tokens remain.",
+    "requests": [
+      {
+        "seq": 116,
+        "input_bytes": 13442,
+        "token_reservation": {
+          "input": {
+            "tokens": 4594,
+            "method": "receipt_calibrated"
+          },
+          "output_tokens": 6000
+        },
+        "contract_review": null,
+        "usage": {
+          "input_tokens": 2500,
+          "output_tokens": 55
+        },
+        "error": null
+      },
+      {
+        "seq": 123,
+        "input_bytes": 15344,
+        "token_reservation": {
+          "input": {
+            "tokens": 15472,
+            "method": "encoded_bytes"
+          },
+          "output_tokens": 6000
+        },
+        "contract_review": null,
+        "usage": {
+          "input_tokens": 2500,
+          "output_tokens": 55
+        },
+        "error": {
+          "kind": "invalid_output",
+          "message": "Edit only a file with source shown in this request's source_view.",
+          "usage": {
+            "input_tokens": 2500,
+            "output_tokens": 55
+          }
+        }
+      }
+    ],
+    "tools": [
+      {
+        "seq": 114,
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/event_pages.rs",
+        "start_line": null,
+        "end_line": null
+      },
+      {
+        "seq": 119,
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/src/main.rs",
+        "start_line": 79,
+        "end_line": 103
+      },
+      {
+        "seq": 121,
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/completion_contract.rs",
+        "start_line": 167,
+        "end_line": 200
+      }
+    ]
+  },
+  "budget": {
+    "outcome": "needs_input",
+    "known_tokens": 2555,
+    "missing_checks": [],
+    "message": "Captured the budget for the focused edit.",
+    "requests": [
+      {
+        "seq": 116,
+        "input_bytes": 12750,
+        "token_reservation": {
+          "input": {
+            "tokens": 12878,
+            "method": "encoded_bytes"
+          },
+          "output_tokens": 2800
+        },
+        "contract_review": null,
+        "usage": {
+          "input_tokens": 2500,
+          "output_tokens": 55
+        },
+        "error": null
+      }
+    ],
+    "tools": [
+      {
+        "seq": 114,
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/event_pages.rs",
+        "start_line": null,
+        "end_line": null
+      }
+    ]
+  },
+  "repair": {
+    "outcome": "completed",
+    "known_tokens": 7665,
+    "missing_checks": [],
+    "message": "Fixture reviewed the corrected coverage.",
+    "requests": [
+      {
+        "seq": 116,
+        "input_bytes": 13442,
+        "token_reservation": {
+          "input": {
+            "tokens": 4594,
+            "method": "receipt_calibrated"
+          },
+          "output_tokens": 6000
+        },
+        "contract_review": null,
+        "usage": {
+          "input_tokens": 2500,
+          "output_tokens": 55
+        },
+        "error": null
+      },
+      {
+        "seq": 123,
+        "input_bytes": 15344,
+        "token_reservation": {
+          "input": {
+            "tokens": 15472,
+            "method": "encoded_bytes"
+          },
+          "output_tokens": 6000
+        },
+        "contract_review": null,
+        "usage": {
+          "input_tokens": 2500,
+          "output_tokens": 55
+        },
+        "error": null
+      },
+      {
+        "seq": 164,
+        "input_bytes": 18621,
+        "token_reservation": {
+          "input": {
+            "tokens": 18749,
+            "method": "encoded_bytes"
+          },
+          "output_tokens": 4141
+        },
+        "contract_review": true,
+        "usage": {
+          "input_tokens": 2500,
+          "output_tokens": 55
+        },
+        "error": null
+      }
+    ],
+    "tools": [
+      {
+        "seq": 114,
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/event_pages.rs",
+        "start_line": null,
+        "end_line": null
+      },
+      {
+        "seq": 119,
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/src/main.rs",
+        "start_line": 79,
+        "end_line": 103
+      },
+      {
+        "seq": 121,
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/completion_contract.rs",
+        "start_line": 167,
+        "end_line": 200
+      },
+      {
+        "seq": 126,
+        "tool": "edit_file",
+        "path": "crates/jiguang-cli/tests/event_pages.rs",
+        "version_id": 34
+      },
+      {
+        "seq": 129,
+        "tool": "verify",
+        "criterion_id": "regression",
+        "verification": null
+      },
+      {
+        "seq": 132,
+        "tool": "verify",
+        "criterion_id": "behavior",
+        "verification": null
+      },
+      {
+        "seq": 135,
+        "tool": "verify",
+        "criterion_id": "compile",
+        "verification": null
+      },
+      {
+        "seq": 138,
+        "tool": "verify",
+        "criterion_id": "format",
+        "verification": null
+      },
+      {
+        "seq": 141,
+        "tool": "verify",
+        "criterion_id": "quality",
+        "verification": null
+      },
+      {
+        "seq": 144,
+        "tool": "run_command"
+      },
+      {
+        "seq": 147,
+        "tool": "verify",
+        "criterion_id": "regression",
+        "verification": null
+      },
+      {
+        "seq": 150,
+        "tool": "verify",
+        "criterion_id": "behavior",
+        "verification": null
+      },
+      {
+        "seq": 153,
+        "tool": "verify",
+        "criterion_id": "compile",
+        "verification": null
+      },
+      {
+        "seq": 156,
+        "tool": "verify",
+        "criterion_id": "format",
+        "verification": null
+      },
+      {
+        "seq": 159,
+        "tool": "verify",
+        "criterion_id": "quality",
+        "verification": null
+      },
+      {
+        "seq": 162,
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/event_pages.rs",
+        "start_line": 157,
+        "end_line": 212
+      }
+    ]
+  }
+}

@@ -6,7 +6,9 @@ use std::{
 use jiguang_core::{
     context::ModelRequest,
     event::{Envelope, Event, EventStore, Ledger},
-    model::{InputTokenEstimate, ModelAdapter, ModelError, ModelReply, ModelTurn, Usage},
+    model::{
+        InputTokenEstimate, ModelAdapter, ModelError, ModelReply, ModelTurn, ToolRequest, Usage,
+    },
     ports::{TextReplacement, ToolCall, ToolExecutor, WorkControl},
     run::{RunControl, run_task},
 };
@@ -56,6 +58,17 @@ struct Fixture {
 fn response(message: Value) -> ModelTurn {
     ModelTurn::Finish {
         message: message.to_string(),
+    }
+}
+
+const CLI: &str = "crates/jiguang-cli/src/main.rs";
+const EXAMPLE: &str = "crates/jiguang-cli/tests/completion_contract.rs";
+
+fn read(path: &str, start_line: usize, end_line: usize) -> ToolCall {
+    ToolCall::ReadFile {
+        path: path.into(),
+        start_line: Some(start_line),
+        end_line: Some(end_line),
     }
 }
 
@@ -129,12 +142,75 @@ impl ModelAdapter for Fixture {
                 ModelTurn::NeedsInput {
                     message: "Captured the budget for the focused edit.".into(),
                 }
+            } else if self.action == "outside-read" && self.requests.is_empty() {
+                ModelTurn::tool(read("README.md", 1, 18))
+            } else if self.action == "outside-read" {
+                ModelTurn::NeedsInput {
+                    message: "Fixture attempted an unoffered read.".into(),
+                }
+            } else if matches!(self.action.as_str(), "repair" | "support-edit")
+                && self.requests.is_empty()
+            {
+                let tools = request["tools"].as_array().unwrap();
+                let support = tools
+                    .iter()
+                    .find(|tool| tool["name"] == "read_file")
+                    .unwrap();
+                for path in [CLI, EXAMPLE] {
+                    assert!(
+                        support["parameters"]["properties"]["path"]["enum"]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .any(|value| value == path)
+                    );
+                }
+                ModelTurn::ToolBatch {
+                    calls: [read(CLI, 79, 103), read(EXAMPLE, 167, 200)]
+                        .into_iter()
+                        .map(|call| ToolRequest {
+                            call,
+                            provider_call: None,
+                        })
+                        .collect(),
+                }
             } else {
+                if matches!(self.action.as_str(), "repair" | "support-edit") {
+                    let references = request["input"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .filter_map(|item| {
+                            item["content"]
+                                .as_str()?
+                                .strip_prefix("Supporting reference, read-only.\n")
+                        })
+                        .collect::<Vec<_>>();
+                    assert_eq!(references.len(), 2);
+                    assert!(
+                        references
+                            .iter()
+                            .any(|source| source.contains("Resume {") && source.contains(CLI))
+                    );
+                    assert!(
+                        references
+                            .iter()
+                            .any(|source| source.contains("fixture.run(&[\"resume\"]")
+                                && source.contains(EXAMPLE))
+                    );
+                    assert!(
+                        !request["tools"]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .any(|tool| tool["name"] == "read_file")
+                    );
+                }
                 ModelTurn::tool(ToolCall::EditFile {
-                    path: if self.action == "wrong-path" {
-                        "README.md"
-                    } else {
-                        path
+                    path: match self.action.as_str() {
+                        "wrong-path" => "README.md",
+                        "support-edit" => CLI,
+                        _ => path,
                     }
                     .into(),
                     version_id: if self.action == "stale-version" {

@@ -181,13 +181,42 @@ impl ReviewRepair<'_> {
         }
     }
 
+    pub(super) fn support_paths(&self, task: &Task, history: &[ToolExchange]) -> Vec<String> {
+        let directory = Path::new(self.path).parent();
+        let mut paths = task.named_files();
+        paths.retain(|path| path != self.path);
+        paths.extend(history.iter().filter_map(|entry| {
+            let ToolCall::ReadFile { path, .. } = &entry.intent.call else {
+                return None;
+            };
+            (path != self.path
+                && entry.file_version().is_some()
+                && Path::new(path).parent() == directory)
+                .then(|| path.clone())
+        }));
+        paths.sort_unstable();
+        paths.dedup();
+        paths
+    }
+
+    pub(super) fn support_reads<'a>(
+        &self,
+        history: &'a [ToolExchange],
+    ) -> impl Iterator<Item = (usize, &'a ToolExchange)> {
+        history.iter().enumerate().skip(self.finding.history_start).rev()
+            .take_while(|(_, entry)| !entry.may_change_workspace())
+            .filter(|(_, entry)| matches!(&entry.intent.call, ToolCall::ReadFile { path, .. } if path != self.path))
+    }
+
     pub(super) fn validate_reply(reply: &ModelReply) -> Result<(), ModelError> {
         match &reply.turn {
             ModelTurn::Tool(_) | ModelTurn::NeedsInput { .. } => Ok(()),
             ModelTurn::ToolBatch { calls } if calls.len() == 1 => Ok(()),
+            ModelTurn::ToolBatch { calls } if calls.len() == 2
+                && calls.iter().all(|request| matches!(request.call, ToolCall::ReadFile { .. })) => Ok(()),
             _ => Err(ModelError {
                 kind: ModelErrorKind::InvalidOutput,
-                message: "Submit one edit_file call for the recorded regression finding or request missing information.".into(),
+                message: "Submit one edit_file call, a separate batch of at most two offered reads, or request missing information.".into(),
                 usage: reply.usage,
                 retry_after_ms: None,
             }),

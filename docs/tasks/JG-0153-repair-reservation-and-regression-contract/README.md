@@ -37,3 +37,9 @@ GPT 的冷启动补丁通过全部登记检查和独立验收。吉光还要执�
 冻结的 Antigravity 与 ZCode 分页回归均在同一任务中调用 `resume`，并校验第二次运行的记录，其中也包含对过滤结果应用页大小的检查。吉光目前还需要补齐这项交付质量差距。 [Antigravity 补丁](../JG-0073-blind-self-development/evidence/desktop-baseline/antigravity-events/candidate.diff) · [ZCode 补丁](../JG-0073-blind-self-development/evidence/desktop-baseline/zcode-events/candidate.diff)
 
 当前代码通过格式、严格 Clippy、245 项 Rust 测试、20/20 离线任务及 4/4 中断恢复。 [离线任务](evidence/review-offline.json) · [Messages 恢复](evidence/review-recovery.json)
+
+## 搜索检查点续作
+
+Flash 在原余量 6,406 token 下首次发出真实修复请求，实报 2,898 token。收到的编辑参数未通过校验，失败的回归保持原样。随后将已观察到的 Rust CLI 启动方式写进提示，保留原 JSON 契约。更新后的离线回放仍可在原预算内发出请求。 [官方回执](../JG-0154-review-finding-continuation/evidence/support-official/flash/receipt.json) · [启动提示回放](../JG-0154-review-finding-continuation/evidence/flash-launch-replay.json)
+
+GLM 使用前轮已观察到的 `fn search` 位置作为引导，官方续作实报 4,681 token，从空补丁推进到工具说明，编译、格式和质量检查均通过。行为与新增回归仍缺，剩余 6,019 token 在估算 7,209 输入和 2,048 输出时停止。 [官方回执](../JG-0154-review-finding-continuation/evidence/support-official/glm/receipt.json)

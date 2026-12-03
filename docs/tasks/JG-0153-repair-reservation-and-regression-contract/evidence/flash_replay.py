@@ -109,6 +109,13 @@ def main():
     assert removed and all(before_facts[key] in (None, "") for key in removed)
     retained = list(after_facts)
     for key in retained:
+        if key == "observed_fake_fixture" and before_facts[key] != after_facts[key]:
+            before_fixture, after_fixture = before_facts[key], after_facts[key]
+            new_launch, new_sample = after_fixture["contract"].split("\n", 1)
+            assert "CARGO_BIN_EXE_jiguang" in new_launch and "--data-dir" in new_launch
+            assert before_fixture["path"] == after_fixture["path"]
+            assert json.loads(before_fixture["contract"].split("\n", 1)[1]) == json.loads(new_sample)
+            continue
         before_value = json.dumps(before_facts[key]).replace(str(args.out / "roomy"), "CASE")
         after_value = json.dumps(after_facts[key]).replace(str(args.out / "after"), "CASE")
         assert before_value == after_value, key

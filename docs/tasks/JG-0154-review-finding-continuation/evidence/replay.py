@@ -73,10 +73,10 @@ def main():
     finding, = (event for event in review["events"] if event["kind"] == "review_repair_requested")
     assert finding["criterion_id"] == "regression"
     outcomes = {"review": review}
-    for label, witness in (("wrong-path", "only a file"), ("stale-version", "file version")):
-        failed, _ = trial(binary, directory, finding_tape, label, 24000, 1)
-        assert failed["request_count"] == 1
-        errors = [row["error"]["message"] for row in failed["events"] if row["kind"] == "model_finished"]
+    for label, witness, steps in (("wrong-path", "only a file", 1), ("stale-version", "file version", 1),
+                                  ("outside-read", "Only paths offered", 2), ("support-edit", "only a file", 2)):
+        failed, _ = trial(binary, directory, finding_tape, label, 28000, steps)
+        errors = [row["error"]["message"] for row in failed["events"] if row["kind"] == "model_finished" and row["error"]]
         assert len(errors) == 1 and witness.casefold() in errors[0].casefold(), failed
         assert all(row["intent"]["call"]["tool"] == "read_file" for row in failed["events"] if row["kind"] == "tool_started")
         outcomes[label] = failed
@@ -85,14 +85,16 @@ def main():
     assert budget["report"]["outcome"] == "needs_input" and request["token_reservation"]["output_tokens"] == 2800, budget["report"]
     assert request["token_reservation"]["input"]["method"] == "encoded_bytes"
     outcomes["budget"] = budget
-    repair, _ = trial(binary, directory, finding_tape, "repair", 24000, 2)
+    repair, _ = trial(binary, directory, finding_tape, "repair", 28000, 3)
     assert repair["report"]["outcome"] == "completed", repair["report"]
-    assert repair["request_count"] == 2 and repair["report"]["missing_checks"] == []
+    assert repair["request_count"] == 3 and repair["report"]["missing_checks"] == []
     model = [event for event in repair["events"] if event["kind"] == "model_started"]
     runs = [(row["intent"]["call"], row["seq"]) for row in repair["events"] if row["kind"] == "tool_started"]
-    assert not model[0].get("contract_review", False) and model[1]["contract_review"]
+    assert all(not event.get("contract_review", False) for event in model[:2]) and model[2]["contract_review"]
     edit, = (seq for call, seq in runs if call["tool"] == "edit_file" and call["path"] == REGRESSION)
-    checks = [call["criterion_id"] for call, seq in runs if edit < seq < model[1]["seq"] and call["tool"] == "verify"]
+    support = [call["path"] for call, seq in runs if model[0]["seq"] < seq < model[1]["seq"] and call["tool"] == "read_file"]
+    assert support == ["crates/jiguang-cli/src/main.rs", "crates/jiguang-cli/tests/completion_contract.rs"]
+    checks = [call["criterion_id"] for call, seq in runs if edit < seq < model[2]["seq"] and call["tool"] == "verify"]
     assert set(checks) == {"regression", "behavior", "compile", "format", "quality"}
     outcomes["repair"] = repair
     print(json.dumps(outcomes, indent=2))
