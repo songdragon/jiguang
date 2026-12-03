@@ -15,6 +15,37 @@ use serde_json::{Value, json};
 
 #[test]
 fn compact_delivery_verifies_missing_file_creation_after_the_last_model_token() {
+    assert_compact_delivery(FormatCloseout::Unconfigured);
+}
+
+#[test]
+fn registered_format_closeout_rechecks_everything_without_another_model_turn() {
+    assert_compact_delivery(FormatCloseout::Authorized);
+}
+
+#[test]
+fn registered_format_closeout_requires_scope_passing_behavior_and_tool_slots() {
+    for case in [
+        FormatCloseout::WrongFile,
+        FormatCloseout::OtherFailure,
+        FormatCloseout::ToolLimit,
+    ] {
+        assert_compact_delivery(case);
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FormatCloseout {
+    Unconfigured,
+    Authorized,
+    WrongFile,
+    OtherFailure,
+    ToolLimit,
+}
+
+fn assert_compact_delivery(format: FormatCloseout) {
+    const SOURCE: &str = "fn regression(){let n=1;}\n";
+    const FORMATTED: &str = "fn regression() {\n    let n = 1;\n}\n";
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().join("repo");
     fs::create_dir_all(root.join("tests")).unwrap();
@@ -42,12 +73,22 @@ fn compact_delivery_verifies_missing_file_creation_after_the_last_model_token() 
         {"action":"tool","call":{"tool":"verify","criterion_id":"behavior"}},
         {"action":"needs_input","message":"Production is ready."}
     ]"#).unwrap();
-    let seed = cli().args([
+    let mut seed = cli();
+    let regression_argv = if format == FormatCloseout::OtherFailure {
+        json!(["false"])
+    } else {
+        json!(["test", "-f", "tests/regression.rs"])
+    };
+    let regression = json!({"id":"regression", "requirement":"Create the regression", "argv":regression_argv, "after_write":"tests/regression.rs"});
+    seed.args([
         "run", "Add tests/regression.rs as the regression file.",
         "--accept", r#"{"id":"behavior","requirement":"Keep production","argv":["test","-f","production.txt"]}"#,
-        "--accept", r#"{"id":"regression","requirement":"Create the regression","argv":["test","-f","tests/regression.rs"],"after_write":"tests/regression.rs"}"#,
-        "--fake-script",
-    ]).arg(&script).output().unwrap();
+        "--accept", &regression.to_string(),
+    ]);
+    if format != FormatCloseout::Unconfigured {
+        seed.args(["--accept", r#"{"id":"format","requirement":"Check Rustfmt","argv":["rustfmt","--check","--edition","2024","--config","skip_children=true","tests/regression.rs"]}"#]);
+    }
+    let seed = seed.arg("--fake-script").arg(&script).output().unwrap();
     assert_eq!(
         seed.status.code(),
         Some(1),
@@ -69,10 +110,7 @@ fn compact_delivery_verifies_missing_file_creation_after_the_last_model_token() 
             assert_eq!(properties["path"]["enum"], json!(["tests/regression.rs"]));
             assert!(properties.get("expected_sha256").is_none());
             assert!(request.to_string().contains("regression file is missing"));
-            let output = function_call(
-                "create_file",
-                json!({"path":target,"contents":"recorded regression"}),
-            );
+            let output = function_call("create_file", json!({"path":target,"contents":SOURCE}));
             let usage = if target == "other.txt" {
                 json!({"input_tokens":100,"output_tokens":50})
             } else {
@@ -86,29 +124,58 @@ fn compact_delivery_verifies_missing_file_creation_after_the_last_model_token() 
             send_body(&mut stream, &format!("data: {event}\n\n"));
         }
     });
-    let output = cli()
-        .args([
-            "resume",
-            "--model",
-            "fixture",
-            "--profile",
-            "openai-responses-v2",
-            "--endpoint",
-            &endpoint,
-            "--api-key-env",
-            "JIGUANG_TEST_COMPACT_KEY",
-            "--max-tokens",
-            "6000",
-            "--request-timeout",
-            "3",
-        ])
+    let mut resume = cli();
+    resume.args([
+        "resume",
+        "--model",
+        "fixture",
+        "--profile",
+        "openai-responses-v2",
+        "--endpoint",
+        &endpoint,
+        "--api-key-env",
+        "JIGUANG_TEST_COMPACT_KEY",
+        "--max-tokens",
+        "6000",
+        "--request-timeout",
+        "3",
+    ]);
+    if format != FormatCloseout::Unconfigured {
+        let target = if format == FormatCloseout::WrongFile {
+            "tests/other.rs"
+        } else {
+            "tests/regression.rs"
+        };
+        let rustfmt = json!([
+            "rustfmt",
+            "--edition",
+            "2024",
+            "--config",
+            "skip_children=true",
+            target
+        ]);
+        resume.args([
+            "--format-on-closeout",
+            "format",
+            "--allow-command",
+            &rustfmt.to_string(),
+        ]);
+    }
+    if format == FormatCloseout::ToolLimit {
+        resume.args(["--max-tools", "7"]);
+    }
+    let output = resume
         .env("JIGUANG_TEST_COMPACT_KEY", "test-only-token")
         .output()
         .unwrap();
     server.join().unwrap();
     assert_eq!(
         output.status.code(),
-        Some(1),
+        Some(if format == FormatCloseout::Authorized {
+            0
+        } else {
+            1
+        }),
         "{}\n{}",
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
@@ -116,10 +183,23 @@ fn compact_delivery_verifies_missing_file_creation_after_the_last_model_token() 
     assert!(!root.join("other.txt").exists());
     let status = cli().args(["status", "--json"]).output().unwrap();
     let status: Value = serde_json::from_slice(&status.stdout).unwrap();
-    assert_eq!(status["report"]["outcome"], "budget_exhausted");
+    let completed = format == FormatCloseout::Authorized;
+    assert_eq!(
+        status["report"]["outcome"],
+        if completed {
+            "completed"
+        } else {
+            "budget_exhausted"
+        }
+    );
     assert_eq!(status["report"]["known_tokens"], 6000);
     let checks = status["report"]["verified_checks"].as_array().unwrap();
-    assert_eq!(checks.len(), 2);
+    let expected_checks = match format {
+        FormatCloseout::Authorized => 3,
+        FormatCloseout::OtherFailure => 1,
+        _ => 2,
+    };
+    assert_eq!(checks.len(), expected_checks);
     let snapshot = &status["report"]["workspace_snapshot"];
     assert!(snapshot["fingerprint"].is_string());
     for check in checks {
@@ -128,7 +208,7 @@ fn compact_delivery_verifies_missing_file_creation_after_the_last_model_token() 
     }
     assert_eq!(
         fs::read_to_string(root.join("tests/regression.rs")).unwrap(),
-        "recorded regression"
+        if completed { FORMATTED } else { SOURCE }
     );
 }
 

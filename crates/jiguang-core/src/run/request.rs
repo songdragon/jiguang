@@ -579,6 +579,7 @@ mod tests {
             budget: Budget::default(),
             user_input: String::new(),
             granted_commands: vec![],
+            format_on_closeout: None,
             acknowledge_uncertain: false,
         };
         let gpt = serde_json::to_value(&observed_checks(&ledger, &run, &snapshot)[0]).unwrap();
@@ -668,6 +669,7 @@ mod tests {
             budget: Budget::default(),
             user_input: String::new(),
             granted_commands: vec![],
+            format_on_closeout: None,
             acknowledge_uncertain: false,
         };
         let checks = observed_checks(&ledger, &run, &current);
@@ -752,6 +754,7 @@ mod tests {
             budget: Budget::default(),
             user_input: String::new(),
             granted_commands: vec![],
+            format_on_closeout: None,
             acknowledge_uncertain: false,
         };
         (ledger, run, check)

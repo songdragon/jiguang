@@ -41,6 +41,9 @@ enum Action {
         /// Permit an additional exact command for the task.
         #[arg(long, value_name = "JSON_ARGV", value_parser = parse_argv)]
         allow_command: Vec<CommandArgs>,
+        /// At focused closeout, run an authorized single-file rustfmt when only this check fails.
+        #[arg(long, requires = "allow_command", value_name = "CHECK_ID")]
+        format_on_closeout: Option<String>,
         /// Bound the number of runs in this invocation, including budget continuations.
         #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u8).range(1..=20))]
         max_runs: u8,
@@ -81,6 +84,9 @@ enum Action {
         /// Approve an exact command for this run.
         #[arg(long, value_name = "JSON_ARGV", value_parser = parse_argv)]
         allow_command: Vec<CommandArgs>,
+        /// At focused closeout, run an authorized single-file rustfmt when only this check fails.
+        #[arg(long, requires = "allow_command", value_name = "CHECK_ID")]
+        format_on_closeout: Option<String>,
         /// Confirm that you inspected an ambiguous interrupted operation.
         #[arg(long)]
         acknowledge_uncertain: bool,

@@ -109,10 +109,16 @@ def capture(binary: Path, case: Path, fake_contract: bool) -> dict:
             "startup_parser_error": "Expected a JSON argv array" in text}
 
 
-def official(binary: Path, case: Path, fake_contract: bool) -> dict:
+def official(binary: Path, case: Path, fake_contract: bool, format_closeout: bool) -> dict:
     prefix = prepare_case(binary, case, fake_contract)
     budget = FOLLOWUP_BUDGET if fake_contract else BUDGET
-    exit_code = resume(prefix, case, ["--allow-command", '["cargo","fmt","--all"]'], os.environ, budget)
+    if format_closeout:
+        formatter = ["rustfmt", "--edition", "2024", "--config", "skip_children=true",
+                     "crates/jiguang-cli/tests/event_pages.rs"]
+        options = ["--format-on-closeout", "format", "--allow-command", json.dumps(formatter)]
+    else:
+        options = ["--allow-command", '["cargo","fmt","--all"]']
+    exit_code = resume(prefix, case, options, os.environ, budget)
     with (case / "judge.log").open("x") as log:
         judge = subprocess.run([sys.executable, str(BENCH / "grade.py"), "judge", "--case", case],
                                stdout=log, stderr=subprocess.STDOUT, timeout=840)
@@ -129,9 +135,10 @@ def official(binary: Path, case: Path, fake_contract: bool) -> dict:
         if row["kind"] == "model_finished":
             requests[-1].update(usage=row["usage"], error=row["error"])
         if row["kind"] == "tool_started":
-            actions.append({"seq": row["seq"], "tool": row["intent"]["call"]["tool"]})
+            call = row["intent"]["call"]
+            actions.append({"seq": row["seq"], **{key: call[key] for key in ("tool", "criterion_id", "argv") if key in call}})
     return {"binary_sha256": hashlib.sha256(binary.read_bytes()).hexdigest(), "budget": budget,
-            "exit_code": exit_code, "requests": requests, "actions": actions, "report": status["report"],
+            "run_id": run_id, "exit_code": exit_code, "requests": requests, "actions": actions, "report": status["report"],
             "independent_grade": json.loads((case / "grade.json").read_text())}
 
 
@@ -143,11 +150,15 @@ def main():
     parser.add_argument("--official", action="store_true")
     parser.add_argument("--fake-contract", action="store_true",
                         help="Replay the post-argv failure under its recorded remaining budget.")
+    parser.add_argument("--format-closeout", action="store_true",
+                        help="Authorize single-file Rustfmt as part of the same official run.")
     args = parser.parse_args()
+    if args.format_closeout and not (args.official and args.fake_contract):
+        parser.error("Format closeout requires --official and --fake-contract.")
     if args.official:
         if not os.environ.get("OPENAI_API_KEY"):
             parser.error("Set OPENAI_API_KEY for the optional official run.")
-        result = official(args.candidate.resolve(), args.out.resolve(), args.fake_contract)
+        result = official(args.candidate.resolve(), args.out.resolve(), args.fake_contract, args.format_closeout)
     else:
         if not args.control:
             parser.error("Provide both pinned builds for offline capture.")

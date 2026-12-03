@@ -80,6 +80,7 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
             verify,
             accept,
             allow_command,
+            format_on_closeout,
             max_runs,
             model,
             budget,
@@ -109,6 +110,7 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
                 settings,
                 user_input: String::new(),
                 grants: Vec::new(),
+                format_on_closeout,
                 acknowledge_uncertain: false,
             };
             execute_runs(&workspace, &mut store, &mut ledger, run, max_runs, work)
@@ -119,6 +121,7 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
             task,
             input,
             allow_command,
+            format_on_closeout,
             acknowledge_uncertain,
             max_runs,
             model,
@@ -152,6 +155,7 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
                 user_input,
                 acknowledge_uncertain,
                 grants: allow_command.into_iter().map(|args| args.0).collect(),
+                format_on_closeout,
             };
             execute_runs(&workspace, &mut store, &mut ledger, run, max_runs, work)
                 .await
@@ -430,6 +434,7 @@ struct NewRun {
     settings: RunSettings,
     user_input: String,
     grants: Vec<Vec<String>>,
+    format_on_closeout: Option<String>,
     acknowledge_uncertain: bool,
 }
 
@@ -448,6 +453,7 @@ async fn execute_runs(
             settings: options.settings.clone(),
             user_input: options.user_input.clone(),
             grants: std::mem::take(&mut options.grants),
+            format_on_closeout: options.format_on_closeout.take(),
             acknowledge_uncertain: std::mem::take(&mut options.acknowledge_uncertain),
         };
         let outcome = execute(workspace, store, ledger, next, None, work).await?;
@@ -586,6 +592,7 @@ async fn execute(
         budget,
         user_input: options.user_input,
         granted_commands: options.grants.clone(),
+        format_on_closeout: options.format_on_closeout,
         acknowledge_uncertain: options.acknowledge_uncertain,
     };
     let report = match &run.model {
@@ -788,6 +795,7 @@ async fn demo(
         },
         user_input: String::new(),
         grants: Vec::new(),
+        format_on_closeout: None,
         acknowledge_uncertain: false,
     };
     let outcome = execute(&workspace, &mut store, &mut ledger, run, demo_model, work).await?;

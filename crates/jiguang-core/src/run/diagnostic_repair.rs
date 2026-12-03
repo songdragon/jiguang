@@ -368,7 +368,7 @@ fn includes_old_lines(diagnostic: &str, source: &str) -> bool {
         })
 }
 
-fn current_failure<'a>(
+pub(super) fn current_failure<'a>(
     ledger: &'a Ledger,
     run: &Run,
     workspace: &Snapshot,

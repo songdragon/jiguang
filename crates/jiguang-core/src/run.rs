@@ -19,6 +19,7 @@ use crate::{
     profile::ProfileId,
 };
 
+mod closeout_format;
 pub(crate) mod delivery;
 mod diagnostic_repair;
 mod early_checks;
@@ -79,6 +80,8 @@ pub struct Run {
     pub budget: Budget,
     pub user_input: String,
     pub granted_commands: Vec<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub format_on_closeout: Option<String>,
     pub acknowledge_uncertain: bool,
 }
 
@@ -132,6 +135,11 @@ pub async fn run_task(
 ) -> Result<RunReport, String> {
     if run.task_revision != ledger.task.revision {
         return Err("Run must use the current task revision.".into());
+    }
+    if let Some(id) = &run.format_on_closeout
+        && ledger.task.criterion(id).is_none()
+    {
+        return Err(format!("Unknown format-on-closeout check: {id}."));
     }
     if !run.profile.supports(&run.model) {
         return Err(format!(
@@ -635,18 +643,19 @@ async fn drive(
                 if dispatch_assertion_checks {
                     recovery.record_edit_attempt();
                 }
-                if focused {
-                    // Each registered check runs on its own so an ordinary failure cannot skip
-                    // the other checks that must prove the current workspace.
-                    for check in diagnostic_repair::assertion::checks_after_edit(ledger) {
-                        queue_runtime_tool(ledger, store, check, &mut control.on_event)?;
-                        if let Some(outcome) =
-                            execute_batch(ledger, store, tools, run, control, work, &mut progress)
-                                .await?
-                        {
-                            return Ok(outcome);
-                        }
-                    }
+                if focused
+                    && let Some(outcome) = closeout_format::verify_edit(
+                        ledger,
+                        store,
+                        tools,
+                        run,
+                        control,
+                        work,
+                        &mut progress,
+                    )
+                    .await?
+                {
+                    return Ok(outcome);
                 }
                 feedback.clear();
             }

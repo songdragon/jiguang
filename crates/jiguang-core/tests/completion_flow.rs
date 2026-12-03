@@ -319,6 +319,7 @@ fn fixture_run(baseline: Snapshot, budget: Budget) -> Run {
         budget,
         user_input: String::new(),
         granted_commands: vec![],
+        format_on_closeout: None,
         acknowledge_uncertain: false,
     }
 }
