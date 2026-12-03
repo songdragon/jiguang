@@ -90,6 +90,7 @@
 | [JG-0082](JG-0082-fixture-contract-projection/README.md) | 核对夹具契约投影与写后第二轮修复 | P0 | 进行中 | JG-0081 |
 | [JG-0083](JG-0083-backtrace-call-sites/README.md) | 在定向修复中保留失败调用点 | P0 | 进行中 | JG-0082 |
 | [JG-0084](JG-0084-failed-command-evidence/README.md) | 保留回归里实际失败的子进程诊断 | P0 | 进行中 | JG-0083 |
+| [JG-0085](JG-0085-followup-repair-budget/README.md) | 在剩余预算内修复 Fake 脚本夹具 | P0 | 进行中 | JG-0084 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

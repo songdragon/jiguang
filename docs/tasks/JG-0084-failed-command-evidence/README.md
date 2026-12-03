@@ -33,3 +33,5 @@ Flash 仅在隔离构建中去掉定向修复的禁用思考分支。主线保�
 离线人工参考在隔离工作树修正 `--verify` 的 JSON argv、Fake 脚本的 `ToolCall` 字段并运行 Rustfmt。公开和保留行为、全目标编译、格式、严格质量以及新增回归全部通过。该样本确认这份 GPT 起始补丁可以在原评分下完成，保留模型补丁的原独立分数。下一轮应给模型保留真实 `ScriptEntry` 契约与可编辑位置，并在 7,451 token 的实际剩余额度内先证明请求可发送。 [人工参考补丁与评分](evidence/fixture-reference-grade.json)
 
 最后构建通过 Rustfmt、严格 Clippy、137 个 Rust 测试、20 个 Fake 任务和四个中断恢复场景，误完成 0。八个本地签名回放与恢复夹具通过。
+
+Fake 夹具的剩余额度和定向修复见 [JG-0085](../JG-0085-followup-repair-budget/README.md)。
