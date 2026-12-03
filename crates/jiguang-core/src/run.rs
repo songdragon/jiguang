@@ -1094,6 +1094,19 @@ fn validate_reply(
         usage: reply.usage,
         retry_after_ms: None,
     })?;
+    if let ModelTurn::ToolBatch { calls } = &reply.turn
+        && let Some(view) = repair
+        && validate_calls(calls, ledger, scope).is_ok()
+        && let Some(call) = view.merge_assertion_edits(calls)
+    {
+        replace_tool_batch(
+            &mut reply,
+            vec![ToolRequest {
+                call,
+                provider_call: None,
+            }],
+        );
+    }
     let mut restores_source = false;
     if let Some(calls) = reply.turn.tool_requests_mut() {
         let checked = resolve_line_edits(repair, calls)

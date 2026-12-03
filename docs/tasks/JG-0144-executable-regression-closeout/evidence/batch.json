@@ -1,0 +1,50 @@
+{
+  "candidate_sha256": "127148d75489cb327b01061192d5eb28165fd7ddeefa7e9f884fdf00e6fb1d16",
+  "cases": {
+    "before": {
+      "errors": [
+        "Focused repair needs one edit_file call. Put the replacements in its edits list."
+      ],
+      "writes": 0,
+      "patch_sha256": "f6d6dcdf7e61154366de1e5f51fa757ff9b061cda5b60d91920df814bea3a535",
+      "replacement_count": 0,
+      "tool_failures": []
+    },
+    "after": {
+      "errors": [],
+      "writes": 1,
+      "patch_sha256": "d828c1560ab701928c1ef07db3c712b7046658f9b13433db3421162f61475246",
+      "replacement_count": 2,
+      "tool_failures": [
+        "Command [\"cargo\", \"test\", \"-p\", \"jiguang-cli\", \"--test\", \"search_preview\", \"--locked\", \"--offline\", \"--target-dir\", \"/private/tmp/jg132/cold-matrix/deepseek-search/target\"] exited with exit st"
+      ]
+    },
+    "other_file": {
+      "errors": [
+        "Focused repair needs one edit_file call. Put the replacements in its edits list."
+      ],
+      "writes": 0,
+      "patch_sha256": "f6d6dcdf7e61154366de1e5f51fa757ff9b061cda5b60d91920df814bea3a535",
+      "replacement_count": 0,
+      "tool_failures": []
+    },
+    "other_version": {
+      "errors": [
+        "Focused repair needs one edit_file call. Put the replacements in its edits list."
+      ],
+      "writes": 0,
+      "patch_sha256": "f6d6dcdf7e61154366de1e5f51fa757ff9b061cda5b60d91920df814bea3a535",
+      "replacement_count": 0,
+      "tool_failures": []
+    },
+    "overlap": {
+      "errors": [],
+      "writes": 1,
+      "patch_sha256": "f6d6dcdf7e61154366de1e5f51fa757ff9b061cda5b60d91920df814bea3a535",
+      "replacement_count": 2,
+      "tool_failures": [
+        "Original fragments in crates/jiguang-cli/tests/search_preview.rs overlap."
+      ]
+    }
+  }
+}

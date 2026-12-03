@@ -241,6 +241,7 @@ impl Recovery {
         let distant_fixture = flash && repair.hunk_line > 96;
         let read_lifecycle = distant_fixture
             || repair.rejected_cli_subcommand().is_some()
+            || repair.fixture_setup_needs_prefix()
             || repair.fixture_setup_failed();
         let example = can_read_example
             .then(|| {
@@ -269,10 +270,11 @@ impl Recovery {
             end_line: Some(96),
         });
         let diagnostic_read = repair.read_diagnostic_source();
-        let cli_argument = run.profile == ProfileId::OpenAiResponsesV9
-            && (repair.rejected_cli_argument().is_some()
-                || repair.required_cli_argument().is_some());
-        let prefix = (cli_argument
+        let setup_prefix = (flash && repair.fixture_setup_needs_prefix())
+            || (run.profile == ProfileId::OpenAiResponsesV9
+                && (repair.rejected_cli_argument().is_some()
+                    || repair.required_cli_argument().is_some()));
+        let prefix = (setup_prefix
             || (repair.hunk_line <= 96
                 && !repair
                     .recent_source(&ledger.history[repair.proof_index + 1..])
@@ -280,7 +282,7 @@ impl Recovery {
         .then(|| ToolCall::ReadFile {
             path: repair.path.clone(),
             start_line: Some(1),
-            end_line: Some(if cli_argument {
+            end_line: Some(if setup_prefix {
                 160
             } else {
                 repair.hunk_line.saturating_add(42)

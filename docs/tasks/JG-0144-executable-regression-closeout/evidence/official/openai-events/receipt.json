@@ -1,0 +1,339 @@
+{
+  "binary_sha256": "a24a70bd597ff91813be29cd62622f79dc9f24ee94d17b56bd70844c7884b07a",
+  "model": {
+    "provider": "responses",
+    "model": "gpt-6.2-sol",
+    "endpoint": "https://api.openai.com/v1/responses",
+    "api_key_env": "OPENAI_API_KEY"
+  },
+  "profile": "openai-responses-v9",
+  "run_id": "b0745e9f-e6f9-4f1d-aee6-cd55f3010579",
+  "resumed_from": "849ec9d0-6c4a-4cdb-a7ae-890065f952f4",
+  "budget": {
+    "steps": 2,
+    "tools": 30,
+    "tokens": 10000,
+    "seconds": 180,
+    "request_seconds": 55,
+    "input_bytes": 32000,
+    "output_tokens": 1400
+  },
+  "requests": [
+    {
+      "seq": 321,
+      "attempt": 1,
+      "input_bytes": 14135,
+      "token_reservation": {
+        "input": {
+          "tokens": 7360,
+          "method": "receipt_calibrated"
+        },
+        "output_tokens": 1400
+      },
+      "usage": {
+        "input_tokens": 3097,
+        "output_tokens": 168
+      },
+      "error": null,
+      "input_sample": null
+    }
+  ],
+  "tools": [
+    {
+      "seq": 324,
+      "call": {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/event_pages.rs",
+        "start_line": 37,
+        "end_line": null
+      },
+      "status": "ok",
+      "result_seq": 325
+    },
+    {
+      "seq": 326,
+      "call": {
+        "tool": "search",
+        "query": "fn read",
+        "path": "crates/jiguang-platform/src/storage/sqlite.rs"
+      },
+      "status": "ok",
+      "result_seq": 327
+    },
+    {
+      "seq": 328,
+      "call": {
+        "tool": "search",
+        "query": "run_id:",
+        "path": "crates/jiguang-cli/src/main.rs"
+      },
+      "status": "ok",
+      "result_seq": 329
+    },
+    {
+      "seq": 330,
+      "call": {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/src/inspection.rs",
+        "start_line": 1,
+        "end_line": null
+      },
+      "status": "ok",
+      "result_seq": 331
+    },
+    {
+      "seq": 332,
+      "call": {
+        "tool": "read_file",
+        "path": "docs/code-design.md",
+        "start_line": 1,
+        "end_line": null
+      },
+      "status": "ok",
+      "result_seq": 333
+    }
+  ],
+  "checks": [],
+  "report": {
+    "outcome": "budget_exhausted",
+    "steps": 1,
+    "tools": 5,
+    "known_tokens": 3265,
+    "estimated_tokens": 0,
+    "unmeasured_requests": 0,
+    "token_budget_overrun": 0,
+    "workspace_diff": {
+      "id": "3c40cdf54087be8c26933abefae697baf6970544ee20c9fbbd09b43fc0909be3",
+      "bytes": 10704,
+      "truncated": false
+    },
+    "workspace_snapshot": {
+      "fingerprint": "a47cc37958454dedf45d72584dcf7aafe57419a31731d99274c3c19249cbd12d",
+      "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+    },
+    "verified_checks": [
+      {
+        "criterion_id": "behavior",
+        "argv": [
+          "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+          "-I",
+          "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+          "behavior",
+          "--case",
+          "/private/tmp/jg132/cold-matrix/openai-events"
+        ],
+        "artifacts": [
+          {
+            "id": "699ecdd8d1d7880b86c2c1b147d8940432f8931ceb157956b77e68d50363ad89",
+            "bytes": 31,
+            "truncated": false
+          },
+          {
+            "id": "cbdfb519c16ecfbe28ae0efd718a7b8b1a816589310ee23fc56618bf88836431",
+            "bytes": 298,
+            "truncated": false
+          }
+        ],
+        "evidence": {
+          "task_revision": 1,
+          "criterion_id": "behavior",
+          "argv": [
+            "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+            "-I",
+            "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+            "behavior",
+            "--case",
+            "/private/tmp/jg132/cold-matrix/openai-events"
+          ],
+          "exit_code": 0,
+          "before": {
+            "fingerprint": "a47cc37958454dedf45d72584dcf7aafe57419a31731d99274c3c19249cbd12d",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "after": {
+            "fingerprint": "a47cc37958454dedf45d72584dcf7aafe57419a31731d99274c3c19249cbd12d",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          }
+        }
+      },
+      {
+        "criterion_id": "compile",
+        "argv": [
+          "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+          "-I",
+          "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+          "compile",
+          "--case",
+          "/private/tmp/jg132/cold-matrix/openai-events"
+        ],
+        "artifacts": [
+          {
+            "id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "bytes": 0,
+            "truncated": false
+          },
+          {
+            "id": "5c533bd649bb0f3ae68f73f4b0737c393b94ac2849a237565a900711ecda57f1",
+            "bytes": 298,
+            "truncated": false
+          }
+        ],
+        "evidence": {
+          "task_revision": 1,
+          "criterion_id": "compile",
+          "argv": [
+            "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+            "-I",
+            "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+            "compile",
+            "--case",
+            "/private/tmp/jg132/cold-matrix/openai-events"
+          ],
+          "exit_code": 0,
+          "before": {
+            "fingerprint": "a47cc37958454dedf45d72584dcf7aafe57419a31731d99274c3c19249cbd12d",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "after": {
+            "fingerprint": "a47cc37958454dedf45d72584dcf7aafe57419a31731d99274c3c19249cbd12d",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          }
+        }
+      },
+      {
+        "criterion_id": "format",
+        "argv": [
+          "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+          "-I",
+          "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+          "format",
+          "--case",
+          "/private/tmp/jg132/cold-matrix/openai-events"
+        ],
+        "artifacts": [
+          {
+            "id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "bytes": 0,
+            "truncated": false
+          },
+          {
+            "id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "bytes": 0,
+            "truncated": false
+          }
+        ],
+        "evidence": {
+          "task_revision": 1,
+          "criterion_id": "format",
+          "argv": [
+            "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+            "-I",
+            "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+            "format",
+            "--case",
+            "/private/tmp/jg132/cold-matrix/openai-events"
+          ],
+          "exit_code": 0,
+          "before": {
+            "fingerprint": "a47cc37958454dedf45d72584dcf7aafe57419a31731d99274c3c19249cbd12d",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "after": {
+            "fingerprint": "a47cc37958454dedf45d72584dcf7aafe57419a31731d99274c3c19249cbd12d",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          }
+        }
+      },
+      {
+        "criterion_id": "quality",
+        "argv": [
+          "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+          "-I",
+          "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+          "quality",
+          "--case",
+          "/private/tmp/jg132/cold-matrix/openai-events"
+        ],
+        "artifacts": [
+          {
+            "id": "84a78bc36c89a12ec2fa5205ed3a05f1f5980645fbe9086c20b21e5672e023ae",
+            "bytes": 11181,
+            "truncated": false
+          },
+          {
+            "id": "5556ac1b89fb9d900231f72da84bc35fd516652ee8d980599913abe1e263edf9",
+            "bytes": 1698,
+            "truncated": false
+          }
+        ],
+        "evidence": {
+          "task_revision": 1,
+          "criterion_id": "quality",
+          "argv": [
+            "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+            "-I",
+            "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+            "quality",
+            "--case",
+            "/private/tmp/jg132/cold-matrix/openai-events"
+          ],
+          "exit_code": 0,
+          "before": {
+            "fingerprint": "a47cc37958454dedf45d72584dcf7aafe57419a31731d99274c3c19249cbd12d",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "after": {
+            "fingerprint": "a47cc37958454dedf45d72584dcf7aafe57419a31731d99274c3c19249cbd12d",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          }
+        }
+      },
+      {
+        "criterion_id": "regression",
+        "argv": [
+          "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+          "-I",
+          "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0089-stable-regression-repair/evidence/check_order_regression.py",
+          "--case",
+          "/private/tmp/jg132/cold-matrix/openai-events"
+        ],
+        "artifacts": [
+          {
+            "id": "7171c006aee46c688e2335773356b16d6899786d7e675f00117dabc1b8cbf17d",
+            "bytes": 47,
+            "truncated": false
+          },
+          {
+            "id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "bytes": 0,
+            "truncated": false
+          }
+        ],
+        "evidence": {
+          "task_revision": 1,
+          "criterion_id": "regression",
+          "argv": [
+            "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+            "-I",
+            "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0089-stable-regression-repair/evidence/check_order_regression.py",
+            "--case",
+            "/private/tmp/jg132/cold-matrix/openai-events"
+          ],
+          "exit_code": 0,
+          "before": {
+            "fingerprint": "a47cc37958454dedf45d72584dcf7aafe57419a31731d99274c3c19249cbd12d",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "after": {
+            "fingerprint": "a47cc37958454dedf45d72584dcf7aafe57419a31731d99274c3c19249cbd12d",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          }
+        }
+      }
+    ],
+    "missing_criteria": [],
+    "missing_checks": [],
+    "message": "Token budget has 6735 remaining. Required context is estimated at 7265 input tokens and needs 1024 output tokens."
+  },
+  "candidate_sha256": "24d37a45058a0ac0fa2fe9cb36a1ff21775319f381884e6e446954cf2f763b78"
+}

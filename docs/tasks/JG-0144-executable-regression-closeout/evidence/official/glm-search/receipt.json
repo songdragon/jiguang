@@ -1,0 +1,213 @@
+{
+  "binary_sha256": "a24a70bd597ff91813be29cd62622f79dc9f24ee94d17b56bd70844c7884b07a",
+  "model": {
+    "provider": "messages",
+    "vendor": "anthropic",
+    "model": "glm-5.4",
+    "endpoint": "https://open.bigmodel.cn/api/anthropic",
+    "api_key_env": "GLM_API_KEY"
+  },
+  "profile": "baseline-v1",
+  "run_id": "b9590c1b-dd33-4f81-89d7-fdf7b7aefaaa",
+  "resumed_from": "5a451022-e98a-4caf-8876-2f79a4aa8649",
+  "budget": {
+    "steps": 2,
+    "tools": 30,
+    "tokens": 15000,
+    "seconds": 180,
+    "request_seconds": 55,
+    "input_bytes": 32000,
+    "output_tokens": 3600
+  },
+  "requests": [
+    {
+      "seq": 238,
+      "attempt": 1,
+      "input_bytes": 12231,
+      "token_reservation": {
+        "input": {
+          "tokens": 12359,
+          "method": "encoded_bytes"
+        },
+        "output_tokens": 2641
+      },
+      "usage": null,
+      "error": {
+        "kind": "retryable",
+        "message": "Messages stream ended without message_stop.",
+        "usage": null
+      },
+      "input_sample": null
+    }
+  ],
+  "tools": [],
+  "checks": [],
+  "report": {
+    "outcome": "budget_exhausted",
+    "steps": 1,
+    "tools": 0,
+    "known_tokens": 0,
+    "estimated_tokens": 15000,
+    "unmeasured_requests": 1,
+    "token_budget_overrun": 0,
+    "workspace_diff": {
+      "id": "23e03ec5dd7ff327389808af90b373ddf03b6dd17f617d19f77a87a6ebfb9550",
+      "bytes": 3589,
+      "truncated": false
+    },
+    "workspace_snapshot": {
+      "fingerprint": "03777ed4874e304e8f761234cb774b131323ac0b738b2270d191e2d5b2bbe925",
+      "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+    },
+    "verified_checks": [
+      {
+        "criterion_id": "compile",
+        "argv": [
+          "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+          "-I",
+          "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+          "compile",
+          "--case",
+          "/private/tmp/jg132/cold-matrix/glm-search"
+        ],
+        "artifacts": [
+          {
+            "id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "bytes": 0,
+            "truncated": false
+          },
+          {
+            "id": "b40f91f21b59ca48cd394957f7f7aac6ad2496a15a5fe488ba6b1f3832796da9",
+            "bytes": 399,
+            "truncated": false
+          }
+        ],
+        "evidence": {
+          "task_revision": 1,
+          "criterion_id": "compile",
+          "argv": [
+            "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+            "-I",
+            "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+            "compile",
+            "--case",
+            "/private/tmp/jg132/cold-matrix/glm-search"
+          ],
+          "exit_code": 0,
+          "before": {
+            "fingerprint": "03777ed4874e304e8f761234cb774b131323ac0b738b2270d191e2d5b2bbe925",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "after": {
+            "fingerprint": "03777ed4874e304e8f761234cb774b131323ac0b738b2270d191e2d5b2bbe925",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          }
+        }
+      },
+      {
+        "criterion_id": "format",
+        "argv": [
+          "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+          "-I",
+          "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+          "format",
+          "--case",
+          "/private/tmp/jg132/cold-matrix/glm-search"
+        ],
+        "artifacts": [
+          {
+            "id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "bytes": 0,
+            "truncated": false
+          },
+          {
+            "id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "bytes": 0,
+            "truncated": false
+          }
+        ],
+        "evidence": {
+          "task_revision": 1,
+          "criterion_id": "format",
+          "argv": [
+            "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+            "-I",
+            "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+            "format",
+            "--case",
+            "/private/tmp/jg132/cold-matrix/glm-search"
+          ],
+          "exit_code": 0,
+          "before": {
+            "fingerprint": "03777ed4874e304e8f761234cb774b131323ac0b738b2270d191e2d5b2bbe925",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "after": {
+            "fingerprint": "03777ed4874e304e8f761234cb774b131323ac0b738b2270d191e2d5b2bbe925",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          }
+        }
+      },
+      {
+        "criterion_id": "quality",
+        "argv": [
+          "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+          "-I",
+          "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+          "quality",
+          "--case",
+          "/private/tmp/jg132/cold-matrix/glm-search"
+        ],
+        "artifacts": [
+          {
+            "id": "584606c16e4188e8fbecfe4e40438c3c1f3d1918939718b37fc41de9f3f7c33a",
+            "bytes": 10917,
+            "truncated": false
+          },
+          {
+            "id": "2ce3a863550ff370e32f9d8aa19a2ac7882a6bfef9a5e7e2dd7f2f13820570c5",
+            "bytes": 2025,
+            "truncated": false
+          }
+        ],
+        "evidence": {
+          "task_revision": 1,
+          "criterion_id": "quality",
+          "argv": [
+            "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+            "-I",
+            "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+            "quality",
+            "--case",
+            "/private/tmp/jg132/cold-matrix/glm-search"
+          ],
+          "exit_code": 0,
+          "before": {
+            "fingerprint": "03777ed4874e304e8f761234cb774b131323ac0b738b2270d191e2d5b2bbe925",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "after": {
+            "fingerprint": "03777ed4874e304e8f761234cb774b131323ac0b738b2270d191e2d5b2bbe925",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          }
+        }
+      }
+    ],
+    "missing_criteria": [
+      "behavior",
+      "regression"
+    ],
+    "missing_checks": [
+      {
+        "criterion_id": "behavior",
+        "reason": "failed"
+      },
+      {
+        "criterion_id": "regression",
+        "reason": "failed"
+      }
+    ],
+    "message": "Task token budget exhausted. 0 tokens remain, below the 16-token request minimum."
+  },
+  "candidate_sha256": "99656b44db0b19811ac14d549bfdd19b203b26de680e922e2eab2d95049d4034"
+}

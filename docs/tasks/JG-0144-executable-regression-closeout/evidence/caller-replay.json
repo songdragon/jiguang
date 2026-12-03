@@ -1,0 +1,21 @@
+{
+  "input_bytes": 9992,
+  "tools": [
+    "edit_file"
+  ],
+  "pre_model_tools": [
+    {
+      "tool": "read_file",
+      "path": "crates/jiguang-cli/tests/search_preview.rs",
+      "start_line": 96,
+      "end_line": 152
+    }
+  ],
+  "source": {},
+  "thinking": "disabled",
+  "edit_guidance": false,
+  "rust_index_failure_visible": true,
+  "caller_assertion_visible": true,
+  "caller_binding_visible": true,
+  "version_id": 108
+}

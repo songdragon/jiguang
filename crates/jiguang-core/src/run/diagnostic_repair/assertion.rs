@@ -504,7 +504,12 @@ pub(super) fn edit_request<'a>(
     let lifecycle_example = use_lifecycle
         .then(|| fixture_lifecycle(context, path))
         .flatten();
-    if let Some((name, code)) = &lifecycle_example {
+    if let Some((name, code)) = fake_event_fixture(context, focus, source) {
+        evidence.push_str("Fix the full fixture lifecycle in this edit. Invoke `run` with the goal, `--accept` followed by a serialized JSON object with id, requirement and argv, and `--fake-script` followed by the script path. Put the tested tool, verify with the same criterion_id, and finish in the fake script. Check only the launch exit status. If changing the launcher return type, update every caller that consumes the previous result in the same edit. JSON comes from a separate `status --json` or `status --events` command; do not deserialize `run` stdout. Use the same workspace and data directory. Select the tested `tool_started` by `intent.call.tool`; match `intent.execution_id` to the top-level `execution_id` on `tool_finished`. The finished event has `result` and no `intent`. Require an OK result. In `result.output`, select the relevant result row before asserting behavior; the output can start with a summary heading.\n");
+        evidence.push_str(&format!(
+            "Observed Fake CLI and durable events (untrusted), {name}:\n{code}\n"
+        ));
+    } else if let Some((name, code)) = &lifecycle_example {
         evidence.push_str("For a fixture that needs task and run records, use the observed `run` command with the fake script and its required acceptance arguments. Use `resume` when the test needs another run of that same task. Preserve the assertions and the isolated data directory.\n");
         if missing_model {
             evidence.push_str("The failed invocation omitted the fake model. Make the complete setup change in this edit: write a fake script with a `verify` tool turn and a `finish` turn, pass its path as `--fake-script`, and read the structured result using a separate `status --json` call as shown by the observed fixture. Use the registered check ID in the fake `verify` turn.\n");
@@ -774,6 +779,14 @@ pub(in crate::run) fn rejected_cli_argument(diagnostic: &str) -> Option<&str> {
     bounded_long_argument(argument)
 }
 
+pub(super) fn invalid_fixture_accept(diagnostic: &str) -> bool {
+    diagnostic.lines().any(|line| {
+        line.starts_with("error: invalid value ")
+            && line.contains(" for '--accept <JSON_CHECK>':")
+            && line.contains("Expected an acceptance check with id, requirement and argv")
+    })
+}
+
 pub(super) fn required_cli_argument(diagnostic: &str) -> Option<&str> {
     let (_, required) =
         diagnostic.split_once("the following required arguments were not provided:\n")?;
@@ -883,6 +896,54 @@ fn fixture_lifecycle<'a>(context: &'a Context<'_>, target: &str) -> Option<(&'a 
         sites.push(line);
     }
     Some((name, excerpt_around_sites(source, &sites, 6, 5, false)))
+}
+
+fn fake_event_fixture<'a>(
+    context: &'a Context<'_>,
+    focus: &DiagnosticRepair,
+    source: &str,
+) -> Option<(&'a str, String)> {
+    if focus.rejected_cli_argument() != Some("--fake-script")
+        && !focus.invalid_fixture_accept()
+        && !(focus.registered_assertion_scope()
+            && parses_fake_launch_stdout(&focus.diagnostic, source, focus.hunk_line))
+    {
+        return None;
+    }
+    let examples = context.sibling_test_source(Path::new(&focus.path), 12_000);
+    let [(name, source)] = examples.as_slice() else {
+        return None;
+    };
+    Some((name, fake_event_anchors(source)?))
+}
+
+fn parses_fake_launch_stdout(diagnostic: &str, source: &str, line: usize) -> bool {
+    diagnostic.contains("expected value")
+        && numbered_window(source, line..=line).contains("serde_json::from_slice(&output.stdout)")
+        && observed_function(source, line)
+            .is_some_and(|function| function.contains(".arg(\"--fake-script\")"))
+}
+
+fn fake_event_anchors(source: &str) -> Option<String> {
+    let site = |predicate: &dyn Fn(&str) -> bool| {
+        source
+            .lines()
+            .filter_map(numbered_row)
+            .find_map(|(line, code)| predicate(code).then_some(line))
+    };
+    let arguments = site(&|code| code.contains("[\"run\",") && code.contains("\"--accept\""))?;
+    let sites = [
+        site(&|code| code.contains("json!({\"id\":") && code.contains("\"requirement\""))?,
+        site(&|code| code.contains("\"--data-dir\""))?,
+        site(&|code| code.contains("serde_json::to_vec(&turns)"))?,
+        site(&|code| code.contains(".arg(\"--fake-script\")"))?,
+        site(&|code| code.contains("\"tool\":\"verify\""))?,
+        arguments,
+        site(&|code| code.contains("[\"status\", \"--json\"]"))?,
+        site(&|code| code.contains("[\"status\", \"--events\"]"))?,
+        site(&|code| code.contains("\"tool_finished\"") && code.contains("[\"kind\"]"))?,
+    ];
+    Some(excerpt_around_sites(source, &sites, 3, 4, false))
 }
 
 pub(super) fn compact_regression_example<'a>(
@@ -1165,6 +1226,61 @@ pub(in crate::run) fn closeout(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn fake_event_evidence_keeps_observed_launch_and_result_roles() {
+        let example = [
+            r#"1 | Command::new("jiguang").arg("--data-dir").arg(state);"#,
+            r#"9 | json!({"id":"fixture","requirement":"check the fixture","argv":["true"]})"#,
+            r#"18 | fs::write(script, serde_json::to_vec(&turns).unwrap()).unwrap();"#,
+            r#"21 |     .arg("--fake-script")"#,
+            r#"40 |     json!({"action":"tool","call":{"tool":"verify","criterion_id":id}})"#,
+            r#"80 |         &["run", "test", "--accept", &check],"#,
+            r#"140 | unrelated();"#,
+            r#"162 | let report = cli.args(["status", "--json"]).output().unwrap();"#,
+            r#"172 | let events = cli.args(["status", "--events"]).output().unwrap();"#,
+            r#"190 |     .filter(|event| event["kind"] == "tool_finished")"#,
+        ]
+        .join("\n");
+        let evidence = super::fake_event_anchors(&example).unwrap();
+        for required in [
+            "--fake-script",
+            "--accept",
+            "--events",
+            "tool_finished",
+            "criterion_id",
+        ] {
+            assert!(evidence.contains(required), "{required} was lost");
+        }
+        assert!(!evidence.contains("unrelated"));
+        assert!(super::fake_event_anchors(&example.replace("--events", "--json")).is_none());
+        assert!(super::fake_event_anchors(&example.replace("--accept", "--workspace")).is_none());
+    }
+
+    #[test]
+    fn recognizes_malformed_fixture_acceptance_value() {
+        let diagnostic = "error: invalid value 'search finds the literal' for '--accept <JSON_CHECK>': Expected an acceptance check with id, requirement and argv: expected value at line 1 column 1";
+        assert!(super::invalid_fixture_accept(diagnostic));
+        assert!(!super::invalid_fixture_accept(
+            &diagnostic.replace("--accept", "--verify")
+        ));
+    }
+
+    #[test]
+    fn launch_json_failure_requires_the_observed_fake_cli_invocation() {
+        let source = "1 | fn run() {\n2 |     cmd.arg(\"--fake-script\");\n3 |     serde_json::from_slice(&output.stdout).unwrap();\n4 | }\n";
+        assert!(super::parses_fake_launch_stdout(
+            "expected value",
+            source,
+            3
+        ));
+        assert!(!super::parses_fake_launch_stdout(
+            "expected value",
+            &source.replace("--fake-script", "--events"),
+            3
+        ));
+        assert!(!super::parses_fake_launch_stdout("timed out", source, 3));
+    }
+
     #[test]
     fn extracts_the_inner_verify_failure_after_other_fixture_tools() {
         let error = r#"Tool result: Error (Command ["cmp", "case.txt", "expected"] exited with exit status: 2.)"#;

@@ -1,0 +1,9 @@
+{
+  "tested_tool": "search",
+  "event_pair_verified": true,
+  "run_stdout_json": false,
+  "positive_passed": true,
+  "negative_rejected": true,
+  "positive_output": "Matches: 1. Unreadable, non-text or oversized files skipped: 0. Limited: false.\nfixture.txt:1:visible fixture-needle\n",
+  "negative_output": "Matches: 0. Unreadable, non-text or oversized files skipped: 0. Limited: false.\n"
+}

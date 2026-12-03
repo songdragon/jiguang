@@ -467,10 +467,23 @@ impl DiagnosticRepair {
             .flatten()
     }
 
+    fn invalid_fixture_accept(&self) -> bool {
+        self.registered_assertion_scope() && assertion::invalid_fixture_accept(&self.diagnostic)
+    }
+
+    fn fixture_setup_needs_prefix(&self) -> bool {
+        self.invalid_fixture_accept()
+            || (self.registered_assertion_scope()
+                && self
+                    .diagnostic
+                    .contains("Error(\"expected value\", line: 1, column: 1)"))
+    }
+
     fn needs_fixture_example(&self) -> bool {
         matches!(self.cause, Cause::RegressionBuild { .. })
             || self.rejected_cli_argument().is_some()
             || self.required_cli_argument().is_some()
+            || self.fixture_setup_needs_prefix()
             || self.fake_script_format_failed()
             || self.rejected_cli_subcommand().is_some()
             || self.fixture_setup_failed()
@@ -1201,6 +1214,43 @@ impl RepairView<'_> {
             return Ok(());
         }
         self.validate_batch(calls).map_err(str::to_owned)
+    }
+
+    pub(super) fn merge_assertion_edits(
+        &self,
+        calls: &[crate::model::ToolRequest],
+    ) -> Option<ToolCall> {
+        if !self.awaiting_assertion_edit()
+            || self.line_edit.is_some()
+            || self.script_edit.is_some()
+            || calls.len() < 2
+        {
+            return None;
+        }
+        let (version, _) = self.source?;
+        let mut edits = Vec::new();
+        for request in calls {
+            let ToolCall::EditFile {
+                path,
+                version_id,
+                edits: replacements,
+            } = &request.call
+            else {
+                return None;
+            };
+            if path != &self.focus.path || *version_id != version || replacements.is_empty() {
+                return None;
+            }
+            edits.extend(replacements.iter().cloned());
+        }
+        let merged = ToolCall::EditFile {
+            path: self.focus.path.clone(),
+            version_id: version,
+            edits,
+        };
+        self.validate_observed_edit(&merged)
+            .is_ok()
+            .then_some(merged)
     }
 
     fn validate_observed_edit(&self, call: &ToolCall) -> Result<(), &'static str> {

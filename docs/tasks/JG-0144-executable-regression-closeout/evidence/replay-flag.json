@@ -1,0 +1,66 @@
+{
+  "baseline": {
+    "input_bytes": 14361,
+    "tools": [
+      "edit_file"
+    ],
+    "pre_model_tools": [
+      {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/search_preview.rs",
+        "start_line": 1,
+        "end_line": 95
+      },
+      {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/completion_contract.rs",
+        "start_line": 1,
+        "end_line": 125
+      }
+    ],
+    "source": {},
+    "thinking": "disabled",
+    "edit_guidance": false,
+    "binary_sha256": "12cbff66d064fe86f2c3a209c859776c57737dd4d43479fb207c94e977b26444",
+    "fixture_start": false,
+    "script_arg": false,
+    "matching_verify": false,
+    "event_query": false,
+    "event_filter": false,
+    "correlation": false,
+    "target_edit_version": true,
+    "untrusted_diagnostic": true
+  },
+  "candidate": {
+    "input_bytes": 11879,
+    "tools": [
+      "edit_file"
+    ],
+    "pre_model_tools": [
+      {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/search_preview.rs",
+        "start_line": 1,
+        "end_line": 95
+      },
+      {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/completion_contract.rs",
+        "start_line": 1,
+        "end_line": 125
+      }
+    ],
+    "source": {},
+    "thinking": "disabled",
+    "edit_guidance": false,
+    "binary_sha256": "a24a70bd597ff91813be29cd62622f79dc9f24ee94d17b56bd70844c7884b07a",
+    "fixture_start": true,
+    "script_arg": true,
+    "matching_verify": true,
+    "event_query": true,
+    "event_filter": true,
+    "correlation": true,
+    "target_edit_version": true,
+    "untrusted_diagnostic": true
+  }
+}
