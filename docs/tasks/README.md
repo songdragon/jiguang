@@ -139,6 +139,7 @@
 | [JG-0131](JG-0131-fake-fixture-verification/README.md) | 修复 Fake 回归中失败的内层验收与结果读取 | P0 | 进行中 | JG-0130 |
 | [JG-0132](JG-0132-cross-layer-delivery/README.md) | 在跨层冷启动任务中及早覆盖剩余交付项 | P0 | 进行中 | JG-0130 |
 | [JG-0133](JG-0133-focused-write-retries/README.md) | 保留跨层 CLI 与编译修复的写入阶段 | P0 | 进行中 | JG-0132 |
+| [JG-0134](JG-0134-compiler-contract-continuation/README.md) | 从编译诊断继续 CLI 接线与缺失定义修复 | P0 | 进行中 | JG-0133 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

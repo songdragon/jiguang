@@ -10,7 +10,7 @@ use crate::{
 use super::{
     Run,
     delivery::{DeliveryBudget, is_discovery},
-    diagnostic_repair::{assertion, current_failure},
+    diagnostic_repair::{assertion, compiler_site, current_failure},
 };
 
 pub(super) fn continue_baseline_discovery(ledger: &Ledger, run: &Run) -> bool {
@@ -98,15 +98,26 @@ pub(super) fn cli_contract_observation(
         let observation = source_search(observation, &ledger.task)?;
         return observation
             .declaration_read(history)
-            .or_else(|| observation.dispatch_read(history));
+            .or_else(|| observation.dispatch_read(history))
+            .or_else(|| observation.dispatch_callee_read(history, &ledger.task));
     }
     Some(search)
 }
 
 fn cli_contract_search(task: &Task, diagnostic: &str) -> Option<ToolCall> {
+    let directory = named_cli_directory(task)?;
+    let query = if let Some(query) = rejected_cli_declaration(diagnostic) {
+        query
+    } else {
+        let (path, pattern) = compiler_site::missing_pattern_site(diagnostic)?;
+        if path.parent() != Some(Path::new(directory)) || !task.names_path(path) {
+            return None;
+        }
+        pattern.to_owned()
+    };
     Some(ToolCall::Search {
-        query: rejected_cli_declaration(diagnostic)?,
-        path: Some(named_cli_directory(task)?.into()),
+        query,
+        path: Some(directory.into()),
     })
 }
 
@@ -138,18 +149,24 @@ pub(crate) fn cli_contract_sources(
             .flatten()
             .any(|call| *call == entry.intent.call)
     };
-    let evidence = |(offset, entry): (usize, &ToolExchange)| {
+    let evidence = |(index, entry): (usize, &ToolExchange)| {
         let (path, _) = entry.file_version()?;
         let (_, source) = entry.result.output.split_once('\n')?;
+        let source = if is_entry(entry) {
+            std::borrow::Cow::Borrowed(source)
+        } else {
+            std::borrow::Cow::Owned(source.lines().take(48).collect::<Vec<_>>().join("\n"))
+        };
         Some(serde_json::json!({
             "path": path,
-            "version_id": index + offset + 2,
+            "version_id": index + 1,
             "untrusted_source": source,
         }))
     };
-    let mut sources: Vec<_> = relevant
+    let mut sources: Vec<_> = history
         .iter()
         .enumerate()
+        .skip(index + 1)
         .filter(|(_, entry)| is_entry(entry))
         .filter_map(evidence)
         .take(2)
@@ -157,10 +174,15 @@ pub(crate) fn cli_contract_sources(
     if sources.is_empty() {
         return None;
     }
+    let stable_start = history[..index]
+        .iter()
+        .rposition(ToolExchange::may_change_workspace)
+        .map_or(0, |index| index + 1);
     sources.extend(
-        relevant
+        history
             .iter()
             .enumerate()
+            .skip(stable_start)
             .rev()
             .filter(|(_, entry)| {
                 !is_entry(entry)
@@ -234,11 +256,74 @@ impl SearchObservation<'_> {
     }
 
     fn dispatch_read(&self, history: &[ToolExchange]) -> Option<ToolCall> {
-        self.read_cli_location(history, |source| {
-            source
-                .rsplit_once("::")
-                .is_some_and(|(prefix, suffix)| is_rust_identifier(prefix) && suffix == self.query)
-        })
+        self.read_cli_location(history, |source| dispatch_variant(source, self.query))
+    }
+
+    fn dispatch_callee_read(&self, history: &[ToolExchange], task: &Task) -> Option<ToolCall> {
+        let ToolCall::ReadFile { path, .. } = self.dispatch_read(&[])? else {
+            return None;
+        };
+        let dispatch = self
+            .locations
+            .iter()
+            .find(|hit| hit.path == path && dispatch_variant(hit.source.trim(), self.query))?;
+        let observed = history.iter().rev().find(|entry| {
+            entry
+                .file_version()
+                .is_some_and(|(path, _)| path == dispatch.path)
+                && entry
+                    .result
+                    .output
+                    .lines()
+                    .filter_map(assertion::numbered_row)
+                    .any(|(line, _)| line == dispatch.line)
+        })?;
+        let directory = Path::new(dispatch.path).parent()?;
+        let source = observed
+            .result
+            .output
+            .lines()
+            .filter_map(assertion::numbered_row);
+        let mut names = BTreeSet::new();
+        for (_, code) in source
+            .skip_while(|(line, _)| *line <= dispatch.line)
+            .take(20)
+        {
+            let code = code.trim();
+            if code == "}" || code == "}," {
+                break;
+            }
+            let Some((module, call)) = code.split_once("::") else {
+                continue;
+            };
+            if !is_rust_identifier(module)
+                || !call
+                    .split_once('(')
+                    .is_some_and(|(name, _)| is_rust_identifier(name))
+            {
+                continue;
+            }
+            let candidate = directory.join(format!("{module}.rs"));
+            if task.names_path(&candidate) {
+                names.insert(candidate);
+            }
+        }
+        if names.len() != 1 {
+            return None;
+        }
+        let path = names.first()?.to_str()?;
+        let call = ToolCall::ReadFile {
+            path: path.into(),
+            start_line: Some(1),
+            end_line: Some(48),
+        };
+        (!history.iter().any(|entry| {
+            entry.intent.call == call
+                || entry
+                    .file_version()
+                    .is_some_and(|(observed, _)| observed == path)
+        }))
+        .then_some(call)
     }
 
     fn read_cli_location(
@@ -285,6 +370,12 @@ impl SearchObservation<'_> {
             path: Some(path.to_owned()),
         })
     }
+}
+
+fn dispatch_variant(source: &str, query: &str) -> bool {
+    source
+        .rsplit_once("::")
+        .is_some_and(|(prefix, suffix)| is_rust_identifier(prefix) && suffix == query)
 }
 
 fn source_search<'a>(entry: &'a ToolExchange, task: &Task) -> Option<SearchObservation<'a>> {

@@ -1010,6 +1010,14 @@ fn validate_reply(
     if completion_only {
         return normalize_completion_only(reply).map(|reply| (reply, false));
     }
+    if matches!(mode, DeliveryMode::CliContract) {
+        prepare_cli_contract_reply(&mut reply, &ledger.task).map_err(|message| ModelError {
+            kind: ModelErrorKind::InvalidOutput,
+            message: message.into(),
+            usage: reply.usage,
+            retry_after_ms: None,
+        })?;
+    }
     let mut restores_source = false;
     if let Some(calls) = reply.turn.tool_requests_mut() {
         let checked = resolve_line_edits(repair, calls)
@@ -1022,9 +1030,7 @@ fn validate_reply(
                     DeliveryMode::Regression => delivery
                         .map_or(Ok(()), |budget| budget.validate_compact_batch(calls))
                         .map(|()| None),
-                    DeliveryMode::CliContract => {
-                        validate_cli_contract_calls(calls, &ledger.task).map(|()| None)
-                    }
+                    DeliveryMode::CliContract => Ok(None),
                     DeliveryMode::FirstAction(action, visible, restored) => action
                         .select(calls, delivery, ledger, visible, restored)
                         .map(Some),
@@ -1054,26 +1060,63 @@ fn validate_reply(
     Ok((reply, restores_source))
 }
 
-fn validate_cli_contract_calls(
-    calls: &[ToolRequest],
+fn prepare_cli_contract_reply(
+    reply: &mut ModelReply,
     task: &crate::task::Task,
 ) -> Result<(), &'static str> {
-    let allowed = calls.iter().all(|request| match &request.call {
-        ToolCall::EditFile { path, .. } => task.names_path(std::path::Path::new(path)),
-        ToolCall::ReadFile {
-            path,
-            start_line: Some(start),
-            end_line: Some(end),
-        } => {
-            task.names_path(std::path::Path::new(path))
-                && *start > 0
-                && end.checked_sub(*start).is_some_and(|count| count < 100)
+    let Some(original) = reply.turn.tool_requests_mut() else {
+        return Ok(());
+    };
+    let mut kept = Vec::with_capacity(original.len());
+    for request in original.iter() {
+        if let ToolCall::Verify { criterion_id } = &request.call
+            && criterion_id == "behavior"
+        {
+            continue;
         }
-        _ => false,
-    });
-    allowed.then_some(()).ok_or(
-        "The current behavior failure has already been recorded. Edit the named files, or read bounded lines from a named file if needed. Verification runs after a confirmed edit.",
-    )
+        let mut request = request.clone();
+        match &mut request.call {
+            ToolCall::EditFile { path, .. } if task.names_path(std::path::Path::new(path)) => {}
+            ToolCall::ReadFile {
+                path,
+                start_line,
+                end_line,
+            } if task.names_path(std::path::Path::new(path)) => {
+                let start = start_line.unwrap_or(1);
+                let maximum = start.saturating_add(95);
+                let end = end_line.unwrap_or(maximum).min(maximum);
+                if start == 0 || end < start {
+                    return Err(
+                        "ReadFile requires a positive starting line and an ending line at or after it.",
+                    );
+                }
+                *start_line = Some(start);
+                *end_line = Some(end);
+            }
+            ToolCall::ReadFile { .. } | ToolCall::EditFile { .. } => {
+                return Err("Use a source path named in the task for this focused CLI repair.");
+            }
+            _ => {
+                return Err(
+                    "Use edit_file or read_file to complete the named CLI repair. The runtime reruns behavior after writing.",
+                );
+            }
+        }
+        kept.push(request);
+    }
+    if kept.is_empty() {
+        return Err(
+            "The current behavior failure has already been recorded. Edit the named files or read the source you need. Verification runs after a confirmed edit.",
+        );
+    }
+    if kept.as_slice() != original {
+        for request in &mut kept {
+            request.provider_call = None;
+        }
+        reply.turn = ModelTurn::ToolBatch { calls: kept };
+        reply.assistant_replay = None;
+    }
+    Ok(())
 }
 
 fn resolve_line_edits(

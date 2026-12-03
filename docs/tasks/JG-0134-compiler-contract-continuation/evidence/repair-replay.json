@@ -1,0 +1,28 @@
+{
+  "openai-events": {
+    "writes": 2,
+    "verified": [
+      "behavior",
+      "quality"
+    ],
+    "verification_ran_after_writes": true,
+    "request_bytes": [
+      18502,
+      11553
+    ],
+    "original_checkpoint_unchanged": true
+  },
+  "deepseek-search": {
+    "writes": 1,
+    "verified": [
+      "compile",
+      "behavior"
+    ],
+    "verification_ran_after_writes": true,
+    "request_bytes": [
+      7760,
+      12555
+    ],
+    "original_checkpoint_unchanged": true
+  }
+}

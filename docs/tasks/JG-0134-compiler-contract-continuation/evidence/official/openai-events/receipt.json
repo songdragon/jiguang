@@ -1,0 +1,109 @@
+{
+  "binary_sha256": "36e911dcff557b70e65e607380b623fa065e52a26984d62dc5536a9d32dcb0c3",
+  "model": {
+    "provider": "responses",
+    "model": "gpt-6.2-sol",
+    "endpoint": "https://api.openai.com/v1/responses",
+    "api_key_env": "OPENAI_API_KEY"
+  },
+  "profile": "openai-responses-v9",
+  "run_id": "293b107d-0ca6-4b04-aa80-375b9666d275",
+  "resumed_from": "d74b3975-cc50-4345-b57d-b9fa9ff032b8",
+  "token_cap": 16000,
+  "known_tokens": 9275,
+  "outcome": "budget_exhausted",
+  "message": "Token budget has 6725 remaining. Required context is estimated at 7555 input tokens and needs 1536 output tokens.",
+  "requests": [
+    {
+      "seq": 124,
+      "attempt": 1,
+      "input_bytes": 18502,
+      "token_reservation": {
+        "input": {
+          "tokens": 7469,
+          "method": "receipt_calibrated"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 4517,
+        "output_tokens": 147
+      },
+      "error": {
+        "kind": "invalid_output",
+        "message": "The current behavior failure has already been recorded. Edit the named files, or read bounded lines from a named file if needed. Verification runs after a confirmed edit.",
+        "usage": {
+          "input_tokens": 4517,
+          "output_tokens": 147
+        }
+      }
+    },
+    {
+      "seq": 126,
+      "attempt": 2,
+      "input_bytes": 18794,
+      "token_reservation": {
+        "input": {
+          "tokens": 7555,
+          "method": "receipt_calibrated"
+        },
+        "output_tokens": 3781
+      },
+      "usage": {
+        "input_tokens": 4573,
+        "output_tokens": 38
+      },
+      "error": {
+        "kind": "invalid_output",
+        "message": "The current behavior failure has already been recorded. Edit the named files, or read bounded lines from a named file if needed. Verification runs after a confirmed edit.",
+        "usage": {
+          "input_tokens": 4573,
+          "output_tokens": 38
+        }
+      }
+    }
+  ],
+  "tools": [
+    {
+      "seq": 116,
+      "call": {
+        "tool": "search",
+        "query": "Status {",
+        "path": "crates/jiguang-cli/src"
+      },
+      "status": "ok"
+    },
+    {
+      "seq": 119,
+      "call": {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/src/main.rs",
+        "start_line": 47,
+        "end_line": 117
+      },
+      "status": "ok"
+    },
+    {
+      "seq": 122,
+      "call": {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/src/commands.rs",
+        "start_line": 182,
+        "end_line": 252
+      },
+      "status": "ok"
+    }
+  ],
+  "checks": [],
+  "grade": {
+    "task": "events",
+    "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+    "scope": false,
+    "lint_intact": true,
+    "lint_exemptions_added": [],
+    "unchanged": true,
+    "checks": {},
+    "patch_sha256": "4195194d67647c9cd75cd942bffef8082d99ef87698b274c61dc7d0a39e4719e",
+    "pass": false
+  }
+}

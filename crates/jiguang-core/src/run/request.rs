@@ -20,7 +20,7 @@ use super::{
         RegressionAssertion, ReviewUsage, SOURCE_PREVIEW_BYTES,
     },
     delivery::{DeliveryBudget, FirstAction},
-    diagnostic_repair::RepairView,
+    diagnostic_repair::{RepairView, compiler_site},
     input_calibration::{InputCalibration, InputProjection},
 };
 
@@ -76,7 +76,11 @@ pub(super) fn observed_checks<'a>(
                     && exchange
                         .failed_verification(criterion, run.task_revision)
                         .is_some())
-                .then(|| log_tail(&exchange.result.output, 768));
+                .then(|| {
+                    let output = &exchange.result.output;
+                    compiler_site::missing_pattern_diagnostic(output)
+                        .unwrap_or_else(|| log_tail(output, 768))
+                });
                 Some(ObservedCheck {
                     criterion_id: &criterion.id,
                     exit_code,

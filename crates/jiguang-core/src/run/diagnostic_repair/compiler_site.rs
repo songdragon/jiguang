@@ -1,7 +1,7 @@
 use std::{collections::BTreeSet, path::Path};
 
 use crate::{
-    ports::{ToolCall, ToolExchange},
+    ports::{TextReplacement, ToolCall, ToolExchange},
     task::Task,
 };
 
@@ -31,7 +31,7 @@ impl Kind {
                 "Implement the missing method on the shown type. Use the original task and call site to determine its behavior. Reuse the storage or data access conventions in the observed source. Use one edit_file call with exact observed source. The runtime reruns the registered compile check after the edit."
             }
             Self::UnresolvedNames { .. } => {
-                "Resolve the listed names in the shown implementation. Ensure local constants and helpers are defined and that any associated function is called with the correct qualifier. Preserve the task's required behavior. Use one edit_file call with exact observed source. The runtime reruns the registered compile check after the edit."
+                "Resolve each diagnosed missing name. For a name that is still used, include its actual definition or binding in the same edit. A renamed call requires a definition too. Preserve the task's required behavior. Use one edit_file call with exact observed source. The runtime reruns the registered compile check after the edit."
             }
         }
     }
@@ -199,18 +199,123 @@ fn missing_fields(description: &str) -> bool {
         })
 }
 
+pub(in crate::run) fn missing_pattern_diagnostic(log: &str) -> Option<&str> {
+    let start = log.find("error[E0027]: pattern does not mention field")?;
+    let diagnostic = &log[start..];
+    let end = diagnostic
+        .find("\nhelp:")
+        .or_else(|| diagnostic.find("\n\n"))
+        .unwrap_or(diagnostic.len());
+    let excerpt = &diagnostic[..end];
+    let header = excerpt.lines().next()?;
+    if excerpt.len() > 768 || !missing_fields(header) {
+        return None;
+    }
+    let mut errors = log.lines().filter(|line| line.starts_with("error[E"));
+    (errors.next()? == header && errors.next().is_none()).then_some(excerpt)
+}
+
+pub(in crate::run) fn missing_pattern_site(log: &str) -> Option<(&Path, &str)> {
+    let excerpt = missing_pattern_diagnostic(log)?;
+    let mut lines = excerpt.lines().skip(1);
+    let (path, target) = compiler_location(lines.next()?)?;
+    let (_, source) = lines
+        .filter_map(numbered_row)
+        .find(|(line, _)| *line == target)?;
+    let source = source.trim_start();
+    let (owner, pattern) = source
+        .strip_prefix('/')
+        .unwrap_or(source)
+        .trim_start()
+        .split_once("::")?;
+    if !is_rust_name(owner) {
+        return None;
+    }
+    let name = pattern.strip_suffix(" {")?;
+    (is_rust_name(name) && name.as_bytes().first().is_some_and(u8::is_ascii_uppercase))
+        .then_some((path, pattern))
+}
+
+pub(super) fn validate_unresolved_edits(
+    diagnostic: &str,
+    edits: &[TextReplacement],
+) -> Result<(), &'static str> {
+    let unresolved: Vec<_> = diagnostic
+        .lines()
+        .filter_map(|line| {
+            let (_, broken) = line.split_once("error[E0425]: cannot find ")?;
+            let (kind, tail) = broken.split_once(" `")?;
+            let (name, _) = tail.split_once('`')?;
+            (matches!(kind, "function" | "value") && is_rust_name(name)).then_some(name)
+        })
+        .collect();
+    let mut leaves_unresolved_use = false;
+    let mut changes_code = false;
+    for edit in edits {
+        let old = code_without_comments(&edit.old);
+        let new = code_without_comments(&edit.new);
+        if old == new {
+            continue;
+        }
+        changes_code = true;
+        let (Some(_), Some(words)) = (bare_call(&old), bare_call(&new)) else {
+            // Let the compiler check definitions, imports, qualified calls and other code changes.
+            return Ok(());
+        };
+        leaves_unresolved_use |= words.iter().any(|word| unresolved.contains(word));
+    }
+    if !changes_code {
+        return Err(
+            "Whitespace and comments leave the reported compiler failure unresolved. Supply the code for a definition or a complete replacement.",
+        );
+    }
+    if leaves_unresolved_use {
+        return Err(
+            "The proposed change leaves a reported missing name in a call. Add its definition or binding in the same edit, or replace that use with complete code grounded in the observed source.",
+        );
+    }
+    Ok(())
+}
+
+fn code_without_comments(source: &str) -> String {
+    source
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with("//"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn bare_call(source: &str) -> Option<Vec<&str>> {
+    let (name, args) = source.trim_end_matches([';', ',']).split_once('(')?;
+    let args = args.strip_suffix(')')?;
+    let name = name.trim();
+    if !is_rust_name(name) {
+        return None;
+    }
+    let mut words = vec![name];
+    words.extend(args.split(',').map(str::trim).filter(|arg| !arg.is_empty()));
+    words
+        .iter()
+        .all(|word| is_rust_name(word) || word.bytes().all(|b| b.is_ascii_digit()))
+        .then_some(words)
+}
+
+fn is_rust_name(word: &str) -> bool {
+    let mut bytes = word.bytes();
+    word.len() <= 100
+        && bytes
+            .next()
+            .is_some_and(|byte| byte.is_ascii_alphabetic() || byte == b'_')
+        && bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+}
+
 fn missing_method_receiver(description: &str) -> Option<&str> {
     let (_, receiver) = description
         .strip_prefix("error[E0599]: no method named `")?
         .split_once("` found for reference `&")?;
     let receiver = receiver.strip_suffix("` in the current scope")?;
-    let mut bytes = receiver.bytes();
-    (receiver.len() <= 100
-        && bytes
-            .next()
-            .is_some_and(|byte| byte.is_ascii_alphabetic() || byte == b'_')
-        && bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_'))
-    .then_some(receiver)
+    is_rust_name(receiver).then_some(receiver)
 }
 
 fn observed_impl<'a>(
@@ -330,6 +435,53 @@ pub(super) fn related_source<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn compact_pattern_failure_retains_the_reported_cli_variant() {
+        let source = concat!(
+            "build\nerror[E0027]: pattern does not mention fields `run_id`, `limit`\n",
+            "   --> src/commands.rs:200:9\n",
+            "    |\n200 | /         Action::Status {\n",
+            "201 | |             task,\n",
+            "    | |_________^ missing fields `run_id`, `limit`\n",
+            "help: include the missing fields in the pattern\n",
+        );
+        let compact = missing_pattern_diagnostic(source).unwrap();
+        let site = Some((Path::new("src/commands.rs"), "Status {"));
+        assert_eq!(missing_pattern_site(source), site);
+        assert_eq!(missing_pattern_site(compact), site);
+        assert!(!compact.contains("help:"));
+        let mixed = format!("error[E0425]: cannot find value `other`\n{source}");
+        assert!(missing_pattern_site(&mixed).is_none());
+    }
+
+    #[test]
+    fn call_only_edits_cannot_leave_reported_missing_names() {
+        let diagnostic = concat!(
+            "src/tool.rs:446: error[E0425]: cannot find function `render_match` in this scope\n",
+            "src/tool.rs:446: error[E0425]: cannot find value `LIMIT` in this scope",
+        );
+        let rename = TextReplacement {
+            old: "render_match(line, query, LIMIT)".into(),
+            new: "render_preview(line, query, LIMIT)".into(),
+        };
+        let comment = TextReplacement {
+            old: "check()?;".into(),
+            new: "check()?;\n// Definition below".into(),
+        };
+        assert!(validate_unresolved_edits(diagnostic, std::slice::from_ref(&comment)).is_err());
+        assert!(validate_unresolved_edits(diagnostic, &[rename.clone(), comment]).is_err());
+        let binding = TextReplacement {
+            old: "start();".into(),
+            new: "start();\nlet LIMIT = 512;".into(),
+        };
+        assert!(validate_unresolved_edits(diagnostic, &[rename, binding]).is_ok());
+        let replacement = TextReplacement {
+            old: "render_match(line, query, LIMIT)".into(),
+            new: "render_known(line, query, 512)".into(),
+        };
+        assert!(validate_unresolved_edits(diagnostic, &[replacement]).is_ok());
+    }
 
     #[test]
     fn groups_unresolved_names_in_the_same_bounded_file_region() {

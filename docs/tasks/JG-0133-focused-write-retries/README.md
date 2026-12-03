@@ -37,3 +37,5 @@ GPT 回放中请求从 **27,186** 降到 **14,507 字节**，已包含两个 CLI
 [第一版 GPT](evidence/warm/openai-events/receipt.json) · [第一版 Flash](evidence/warm/deepseek-search/receipt.json) · [第一版 GLM](evidence/warm/glm-search/receipt.json) · [修订版 GPT](evidence/warm-v2/openai-events/receipt.json) · [修订版 Flash](evidence/warm-v2/deepseek-search/receipt.json)
 
 Rust 全量 224 项、格式、严格 Clippy、离线评估 20/20、写后恢复 4/4 和签名 Messages 回放通过。[离线评估](evidence/offline.json) · [签名恢复](evidence/recovery.json)
+
+缺字段和未定义名称的后续请求、官方续作与离线写后验证见 [JG-0134](../JG-0134-compiler-contract-continuation/README.md)。

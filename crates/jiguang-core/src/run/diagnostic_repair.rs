@@ -15,7 +15,7 @@ use super::Run;
 
 pub(super) mod assertion;
 mod behavior;
-mod compiler_site;
+pub(super) mod compiler_site;
 mod in_run;
 mod line_edit;
 mod missing_function;
@@ -1129,6 +1129,12 @@ impl RepairView<'_> {
             return Err(
                 "Supply at least one replacement that changes the observed source. The current file version is still valid.",
             );
+        }
+        if matches!(
+            self.focus.cause,
+            Cause::CompilerSite(compiler_site::Kind::UnresolvedNames { .. })
+        ) {
+            compiler_site::validate_unresolved_edits(&self.focus.diagnostic, edits)?;
         }
         if let Some(command) = self.focus.rejected_cli_subcommand()
             && edits.iter().any(|edit| {
