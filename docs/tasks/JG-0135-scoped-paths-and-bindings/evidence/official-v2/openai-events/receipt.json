@@ -1,0 +1,220 @@
+{
+  "binary_sha256": "a5c550ac23ca6c37b7e45bb5d455bd37cf2aebc9b0b212df96b027da0264ad9d",
+  "model": {
+    "provider": "responses",
+    "model": "gpt-6.2-sol",
+    "endpoint": "https://api.openai.com/v1/responses",
+    "api_key_env": "OPENAI_API_KEY"
+  },
+  "profile": "openai-responses-v9",
+  "run_id": "12a92d7f-9279-4ce7-acdb-4bc16381c4d3",
+  "resumed_from": "e445959d-49dd-431d-914c-d83bb10fd234",
+  "budget": {
+    "steps": 16,
+    "tools": 30,
+    "tokens": 14000,
+    "seconds": 135,
+    "request_seconds": 50,
+    "input_bytes": 32000,
+    "output_tokens": 5000
+  },
+  "requests": [
+    {
+      "seq": 134,
+      "attempt": 1,
+      "input_bytes": 13232,
+      "token_reservation": {
+        "input": {
+          "tokens": 7263,
+          "method": "receipt_calibrated"
+        },
+        "output_tokens": 5000
+      },
+      "usage": {
+        "input_tokens": 3244,
+        "output_tokens": 38
+      },
+      "error": null,
+      "input_sample": null
+    },
+    {
+      "seq": 139,
+      "attempt": 2,
+      "input_bytes": 14654,
+      "token_reservation": {
+        "input": {
+          "tokens": 7680,
+          "method": "receipt_calibrated"
+        },
+        "output_tokens": 3038
+      },
+      "usage": {
+        "input_tokens": 3646,
+        "output_tokens": 153
+      },
+      "error": null,
+      "input_sample": null
+    },
+    {
+      "seq": 147,
+      "attempt": 3,
+      "input_bytes": 18283,
+      "token_reservation": {
+        "input": {
+          "tokens": 5614,
+          "method": "receipt_calibrated"
+        },
+        "output_tokens": 1305
+      },
+      "usage": {
+        "input_tokens": 4122,
+        "output_tokens": 167
+      },
+      "error": null,
+      "input_sample": {
+        "bytes": 18283,
+        "non_ascii_bytes": 1791,
+        "scoped_edit": false
+      }
+    }
+  ],
+  "tools": [
+    {
+      "seq": 137,
+      "call": {
+        "tool": "read_file",
+        "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+        "start_line": 1,
+        "end_line": 96
+      },
+      "status": "ok",
+      "result_seq": 138
+    },
+    {
+      "seq": 142,
+      "call": {
+        "tool": "read_file",
+        "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+        "start_line": 40,
+        "end_line": 135
+      },
+      "status": "ok",
+      "result_seq": 143
+    },
+    {
+      "seq": 144,
+      "call": {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/event_pages.rs",
+        "start_line": 1,
+        "end_line": 96
+      },
+      "status": "error",
+      "result_seq": 145
+    },
+    {
+      "seq": 150,
+      "call": {
+        "tool": "read_file",
+        "path": "docs/code-design.md",
+        "start_line": 1,
+        "end_line": 70
+      },
+      "status": "ok",
+      "result_seq": 151
+    },
+    {
+      "seq": 152,
+      "call": {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/src/commands.rs",
+        "start_line": 185,
+        "end_line": 230
+      },
+      "status": "ok",
+      "result_seq": 153
+    },
+    {
+      "seq": 154,
+      "call": {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/src/inspection.rs",
+        "start_line": 1,
+        "end_line": 150
+      },
+      "status": "ok",
+      "result_seq": 155
+    },
+    {
+      "seq": 156,
+      "call": {
+        "tool": "read_file",
+        "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+        "start_line": 135,
+        "end_line": 180
+      },
+      "status": "ok",
+      "result_seq": 157
+    },
+    {
+      "seq": 158,
+      "call": {
+        "tool": "list_files",
+        "path": "crates/jiguang-cli/tests"
+      },
+      "status": "ok",
+      "result_seq": 159
+    }
+  ],
+  "checks": [],
+  "report": {
+    "outcome": "budget_exhausted",
+    "steps": 3,
+    "tools": 8,
+    "known_tokens": 11370,
+    "estimated_tokens": 0,
+    "unmeasured_requests": 0,
+    "token_budget_overrun": 0,
+    "workspace_diff": {
+      "id": "f7b540e49f77492f20c9628dfdf60ad9be8979c18108537956d4f2e12d6895e2",
+      "bytes": 2466,
+      "truncated": false
+    },
+    "workspace_snapshot": {
+      "fingerprint": "ab1c833a768dafa9ecbfafb0755db86e0c706ce2eb092993696dd6b4b1ec871d",
+      "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+    },
+    "verified_checks": [],
+    "missing_criteria": [
+      "behavior",
+      "compile",
+      "format",
+      "quality",
+      "regression"
+    ],
+    "missing_checks": [
+      {
+        "criterion_id": "behavior",
+        "reason": "failed"
+      },
+      {
+        "criterion_id": "compile",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "format",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "regression",
+        "reason": "not_run"
+      }
+    ],
+    "message": "Token budget has 2630 remaining. Required context is estimated at 3996 input tokens and needs 16 output tokens."
+  },
+  "candidate_sha256": "4195194d67647c9cd75cd942bffef8082d99ef87698b274c61dc7d0a39e4719e"
+}

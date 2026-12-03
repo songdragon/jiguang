@@ -316,7 +316,9 @@ impl RequestMode<'_, '_> {
                 2048
             }
             Self::Repair(view) | Self::CompactRepair(view)
-                if view.awaiting_registered_edit() || view.repairs_observed_regression_helper() =>
+                if view.awaiting_registered_edit()
+                    || view.repairs_observed_regression_helper()
+                    || view.repairs_unresolved_names() =>
             {
                 768
             }
@@ -713,11 +715,29 @@ pub(super) fn prepare_request(
         })
         .collect();
     let cli_tools: Vec<_> = if cli_contract.is_some() {
+        let files = context.task.named_files();
+        let mut readable = files.iter().map(String::as_str).collect::<Vec<_>>();
+        readable.extend(Context::instruction_docs(context.project_instructions));
+        readable.sort_unstable();
+        readable.dedup();
         context
             .tools
             .iter()
-            .filter(|tool| matches!(tool.name, "read_file" | "edit_file" | "request_input"))
-            .cloned()
+            .filter_map(|tool| {
+                let mut scoped = tool.clone();
+                match scoped.name {
+                    "read_file" if !readable.is_empty() => {
+                        scoped.parameters["properties"]["path"]["enum"] =
+                            serde_json::json!(readable);
+                    }
+                    "edit_file" if !files.is_empty() => {
+                        scoped.parameters["properties"]["path"]["enum"] = serde_json::json!(files);
+                    }
+                    "read_file" | "edit_file" | "request_input" => {}
+                    _ => return None,
+                }
+                Some(scoped)
+            })
             .collect()
     } else {
         Vec::new()

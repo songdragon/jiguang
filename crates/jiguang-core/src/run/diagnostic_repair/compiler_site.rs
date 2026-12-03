@@ -249,32 +249,66 @@ pub(super) fn validate_unresolved_edits(
             (matches!(kind, "function" | "value") && is_rust_name(name)).then_some(name)
         })
         .collect();
-    let mut leaves_unresolved_use = false;
-    let mut changes_code = false;
-    for edit in edits {
-        let old = code_without_comments(&edit.old);
-        let new = code_without_comments(&edit.new);
-        if old == new {
-            continue;
-        }
-        changes_code = true;
-        let (Some(_), Some(words)) = (bare_call(&old), bare_call(&new)) else {
-            // Let the compiler check definitions, imports, qualified calls and other code changes.
-            return Ok(());
-        };
-        leaves_unresolved_use |= words.iter().any(|word| unresolved.contains(word));
-    }
-    if !changes_code {
+    let changed: Vec<_> = edits
+        .iter()
+        .map(|edit| {
+            (
+                code_without_comments(&edit.old),
+                code_without_comments(&edit.new),
+            )
+        })
+        .filter(|(old, new)| old != new)
+        .collect();
+    if changed.is_empty() {
         return Err(
             "Whitespace and comments leave the reported compiler failure unresolved. Supply the code for a definition or a complete replacement.",
         );
     }
-    if leaves_unresolved_use {
+    if unresolved.iter().any(|name| {
+        changed.iter().any(|(old, _)| uses_bare_name(old, name))
+            && changed.iter().any(|(_, new)| uses_bare_name(new, name))
+            && !changed.iter().any(|(_, new)| adds_binding(new, name))
+    }) {
         return Err(
             "The proposed change leaves a reported missing name in a call. Add its definition or binding in the same edit, or replace that use with complete code grounded in the observed source.",
         );
     }
     Ok(())
+}
+
+fn uses_bare_name(code: &str, name: &str) -> bool {
+    identifier_occurrences(code, name)
+        .any(|(before, _)| !before.trim_end().ends_with("::") && !before.trim_end().ends_with('.'))
+}
+
+fn identifier_occurrences<'a>(
+    code: &'a str,
+    name: &'a str,
+) -> impl Iterator<Item = (&'a str, &'a str)> {
+    let inside_name = |ch: char| ch.is_alphanumeric() || ch == '_';
+    code.match_indices(name).filter_map(move |(index, word)| {
+        let before = &code[..index];
+        let after = &code[index + word.len()..];
+        (!before.chars().next_back().is_some_and(inside_name)
+            && !after.chars().next().is_some_and(inside_name))
+        .then_some((before, after))
+    })
+}
+
+fn adds_binding(code: &str, name: &str) -> bool {
+    identifier_occurrences(code, name).any(|(before, after)| {
+        let mut prefix = before.split_whitespace().rev();
+        let keyword = match prefix.next() {
+            Some("mut") => prefix.next(),
+            other => other,
+        };
+        let declaration = matches!(keyword, Some("fn" | "let" | "const" | "static"));
+        let parameter = before.trim_end().ends_with(['(', ','])
+            && after.trim_start().starts_with(':')
+            && !after.trim_start().starts_with("::");
+        let line = before.rsplit('\n').next().unwrap_or_default().trim();
+        declaration || parameter || line.starts_with("use ") || line.starts_with("pub use ")
+    })
 }
 
 fn code_without_comments(source: &str) -> String {
@@ -284,21 +318,6 @@ fn code_without_comments(source: &str) -> String {
         .filter(|line| !line.is_empty() && !line.starts_with("//"))
         .collect::<Vec<_>>()
         .join("\n")
-}
-
-fn bare_call(source: &str) -> Option<Vec<&str>> {
-    let (name, args) = source.trim_end_matches([';', ',']).split_once('(')?;
-    let args = args.strip_suffix(')')?;
-    let name = name.trim();
-    if !is_rust_name(name) {
-        return None;
-    }
-    let mut words = vec![name];
-    words.extend(args.split(',').map(str::trim).filter(|arg| !arg.is_empty()));
-    words
-        .iter()
-        .all(|word| is_rust_name(word) || word.bytes().all(|b| b.is_ascii_digit()))
-        .then_some(words)
 }
 
 fn is_rust_name(word: &str) -> bool {
@@ -471,6 +490,16 @@ mod tests {
         };
         assert!(validate_unresolved_edits(diagnostic, std::slice::from_ref(&comment)).is_err());
         assert!(validate_unresolved_edits(diagnostic, &[rename.clone(), comment]).is_err());
+        let fake_definition = TextReplacement {
+            old: "return render_match(line, query, LIMIT);".into(),
+            new: "let rendered = render_match(line, query, LIMIT);\nfn unused_placeholder() {}\nreturn rendered;".into(),
+        };
+        assert!(validate_unresolved_edits(diagnostic, &[fake_definition]).is_err());
+        let correct_definitions = TextReplacement {
+            old: "return render_match(line, query, LIMIT);".into(),
+            new: "const LIMIT: usize = 512;\nfn render_match(line: &str, query: &str, limit: usize) -> String { make_preview(line, query, limit) }\nreturn render_match(line, query, LIMIT);".into(),
+        };
+        assert!(validate_unresolved_edits(diagnostic, &[correct_definitions]).is_ok());
         let binding = TextReplacement {
             old: "start();".into(),
             new: "start();\nlet LIMIT = 512;".into(),

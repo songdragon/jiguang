@@ -127,10 +127,6 @@ pub(crate) fn cli_contract_sources(
     diagnostic: &str,
 ) -> Option<Vec<serde_json::Value>> {
     let search = cli_contract_search(task, diagnostic)?;
-    let (path, _) = history.last()?.file_version()?;
-    if !task.names_path(Path::new(path)) {
-        return None;
-    }
     let index = history
         .iter()
         .rposition(|entry| entry.intent.call == search)?;
@@ -152,10 +148,15 @@ pub(crate) fn cli_contract_sources(
     let evidence = |(index, entry): (usize, &ToolExchange)| {
         let (path, _) = entry.file_version()?;
         let (_, source) = entry.result.output.split_once('\n')?;
-        let source = if is_entry(entry) {
-            std::borrow::Cow::Borrowed(source)
+        let source = if is_entry(entry)
+            && let Some(site) = observation.locations.iter().find(|site| {
+                site.path == path
+                    && (site.source.trim() == observation.query
+                        || dispatch_variant(site.source.trim(), observation.query))
+            }) {
+            cli_source_excerpt(source, site.line, site.source)
         } else {
-            std::borrow::Cow::Owned(source.lines().take(48).collect::<Vec<_>>().join("\n"))
+            source.lines().take(40).collect::<Vec<_>>().join("\n")
         };
         Some(serde_json::json!({
             "path": path,
@@ -186,14 +187,40 @@ pub(crate) fn cli_contract_sources(
             .rev()
             .filter(|(_, entry)| {
                 !is_entry(entry)
-                    && entry
-                        .file_version()
-                        .is_some_and(|(path, _)| task.names_path(Path::new(path)))
+                    && entry.file_version().is_some_and(|(path, _)| {
+                        task.names_path(Path::new(path))
+                            && !observation.locations.iter().any(|site| site.path == path)
+                    })
             })
             .filter_map(evidence)
             .take(2),
     );
     Some(sources)
+}
+
+fn cli_source_excerpt(source: &str, line: usize, header: &str) -> String {
+    let indentation = header.len() - header.trim_start().len();
+    let start = line.saturating_sub(3);
+    let mut excerpt = Vec::new();
+    for row in source.lines() {
+        let Some((number, code)) = assertion::numbered_row(row) else {
+            continue;
+        };
+        if number < start {
+            continue;
+        }
+        if number > line.saturating_add(40) {
+            break;
+        }
+        excerpt.push(row);
+        if number > line
+            && code.len() - code.trim_start().len() == indentation
+            && matches!(code.trim(), "}" | "},")
+        {
+            break;
+        }
+    }
+    excerpt.join("\n")
 }
 
 fn rejected_cli_declaration(diagnostic: &str) -> Option<String> {

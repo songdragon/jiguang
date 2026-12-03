@@ -177,6 +177,14 @@ impl InputCalibration {
                     .div_ceil(RATE_SCALE)
             }
             InputProjection::CompactFlashFirstEdit => return None,
+            // Scoped receipts already price the retained multilingual text at a measured rate.
+            // Charge the full bound again only for a materially different text mix.
+            InputProjection::ScopedEdit
+                if concentration == 0
+                    && shape.non_ascii_bytes <= samples.largest_non_ascii_bytes =>
+            {
+                0
+            }
             InputProjection::ScopedRequest | InputProjection::ScopedEdit => shape.non_ascii_bytes,
         };
         let tokens = shape
@@ -576,6 +584,38 @@ mod tests {
         ));
         assert!(selected.tokens + 768 < 11926);
         assert!(selected.tokens > 3435);
+    }
+
+    #[test]
+    fn scoped_edit_reuses_priced_multilingual_context_when_receipts_match() {
+        let mut calibration = InputCalibration::new(true);
+        let shape = |bytes, non_ascii_bytes| InputSample {
+            bytes,
+            non_ascii_bytes,
+            scoped_edit: true,
+        };
+        calibration.record(Some(shape(7_761, 1_794)), Some(usage(2_082)), None, true);
+        calibration.record(Some(shape(7_993, 1_794)), Some(usage(2_125)), None, true);
+        let standard = InputTokenEstimate {
+            tokens: 4_090,
+            method: InputEstimateMethod::DeepSeekFlashMessages,
+        };
+        let select = |candidate| {
+            calibration.choose(
+                Some(candidate),
+                standard,
+                3_800,
+                768,
+                InputProjection::ScopedEdit,
+            )
+        };
+        let matching = select(shape(7_924, 1_794));
+        assert!(matches!(
+            matching.method,
+            InputEstimateMethod::ReceiptCalibrated
+        ));
+        assert!(matching.tokens > 2_125 && matching.tokens + 768 <= 3_800);
+        assert_eq!(select(shape(7_924, 2_300)).tokens, standard.tokens);
     }
 
     #[test]

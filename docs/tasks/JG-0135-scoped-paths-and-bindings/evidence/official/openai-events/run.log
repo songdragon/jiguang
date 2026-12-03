@@ -1,0 +1,15 @@
+Task: d01e5699-dba6-4543-9454-ae0b3f151345
+Run: e445959d-49dd-431d-914c-d83bb10fd234
+Model profile: openai-responses-v9
+Model request 1 (18703 bytes)
+Model error: Use a source path named in the task for this focused CLI repair.
+Run outcome: BudgetExhausted
+Token budget has 7332 remaining. Required context is estimated at 7524 input tokens and needs 1536 output tokens.
+Model requests: 1 | Tools: 0 | Known tokens: 4668
+Missing acceptance criteria: behavior, compile, format, quality, regression
+  behavior: the last attempt did not pass
+  compile: the registered check has not run
+  format: the registered check has not run
+  quality: the registered check has not run
+  regression: the registered check has not run
+Workspace diff: /private/tmp/jg135/official/openai-events/state/fff7a379ae76fc709e5db08d92cf3f312bf4b7a6c35e7f68c9f151e6bf8715e5/d01e5699-dba6-4543-9454-ae0b3f151345/artifacts/f7b540e49f77492f20c9628dfdf60ad9be8979c18108537956d4f2e12d6895e2

@@ -658,12 +658,17 @@ async fn drive(
                     })?;
             }
             let repair = repair_view.as_ref().filter(|_| repair_only);
+            let guide_paths = if cli_contract {
+                Context::instruction_docs(project_instructions.as_deref())
+            } else {
+                Vec::new()
+            };
             let mode = match first_action {
                 Some(action) => {
                     DeliveryMode::FirstAction(action, &visible_source, &restored_source)
                 }
                 None if compact_delivery => DeliveryMode::Regression,
-                None if cli_contract => DeliveryMode::CliContract,
+                None if cli_contract => DeliveryMode::CliContract(&guide_paths),
                 None => DeliveryMode::Normal,
             };
             validate_reply(
@@ -990,7 +995,7 @@ fn recover_pending(
 enum DeliveryMode<'a> {
     Normal,
     Regression,
-    CliContract,
+    CliContract(&'a [&'a str]),
     FirstAction(
         delivery::FirstAction,
         &'a SourceCoverage,
@@ -1010,12 +1015,14 @@ fn validate_reply(
     if completion_only {
         return normalize_completion_only(reply).map(|reply| (reply, false));
     }
-    if matches!(mode, DeliveryMode::CliContract) {
-        prepare_cli_contract_reply(&mut reply, &ledger.task).map_err(|message| ModelError {
-            kind: ModelErrorKind::InvalidOutput,
-            message: message.into(),
-            usage: reply.usage,
-            retry_after_ms: None,
+    if let DeliveryMode::CliContract(guide_paths) = mode {
+        prepare_cli_contract_reply(&mut reply, &ledger.task, guide_paths).map_err(|message| {
+            ModelError {
+                kind: ModelErrorKind::InvalidOutput,
+                message: message.into(),
+                usage: reply.usage,
+                retry_after_ms: None,
+            }
         })?;
     }
     let mut restores_source = false;
@@ -1030,7 +1037,7 @@ fn validate_reply(
                     DeliveryMode::Regression => delivery
                         .map_or(Ok(()), |budget| budget.validate_compact_batch(calls))
                         .map(|()| None),
-                    DeliveryMode::CliContract => Ok(None),
+                    DeliveryMode::CliContract(_) => Ok(None),
                     DeliveryMode::FirstAction(action, visible, restored) => action
                         .select(calls, delivery, ledger, visible, restored)
                         .map(Some),
@@ -1063,11 +1070,13 @@ fn validate_reply(
 fn prepare_cli_contract_reply(
     reply: &mut ModelReply,
     task: &crate::task::Task,
+    guide_paths: &[&str],
 ) -> Result<(), &'static str> {
     let Some(original) = reply.turn.tool_requests_mut() else {
         return Ok(());
     };
     let mut kept = Vec::with_capacity(original.len());
+    let mut omitted_read = false;
     for request in original.iter() {
         if let ToolCall::Verify { criterion_id } = &request.call
             && criterion_id == "behavior"
@@ -1081,7 +1090,9 @@ fn prepare_cli_contract_reply(
                 path,
                 start_line,
                 end_line,
-            } if task.names_path(std::path::Path::new(path)) => {
+            } if task.names_path(std::path::Path::new(path))
+                || guide_paths.contains(&path.as_str()) =>
+            {
                 let start = start_line.unwrap_or(1);
                 let maximum = start.saturating_add(95);
                 let end = end_line.unwrap_or(maximum).min(maximum);
@@ -1093,8 +1104,14 @@ fn prepare_cli_contract_reply(
                 *start_line = Some(start);
                 *end_line = Some(end);
             }
-            ToolCall::ReadFile { .. } | ToolCall::EditFile { .. } => {
-                return Err("Use a source path named in the task for this focused CLI repair.");
+            ToolCall::ReadFile { .. } => {
+                omitted_read = true;
+                continue;
+            }
+            ToolCall::EditFile { .. } => {
+                return Err(
+                    "The proposed edit targets a file outside the named task scope. Select a path from the edit_file tool.",
+                );
             }
             _ => {
                 return Err(
@@ -1105,9 +1122,11 @@ fn prepare_cli_contract_reply(
         kept.push(request);
     }
     if kept.is_empty() {
-        return Err(
-            "The current behavior failure has already been recorded. Edit the named files or read the source you need. Verification runs after a confirmed edit.",
-        );
+        return Err(if omitted_read {
+            "Select a path from the read_file tool or use the observed source to edit a named file."
+        } else {
+            "The current behavior failure has already been recorded. Edit the named files or read the source you need. Verification runs after a confirmed edit."
+        });
     }
     if kept.as_slice() != original {
         for request in &mut kept {

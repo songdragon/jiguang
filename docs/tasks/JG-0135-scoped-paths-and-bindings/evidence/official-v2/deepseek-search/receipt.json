@@ -1,0 +1,139 @@
+{
+  "binary_sha256": "a5c550ac23ca6c37b7e45bb5d455bd37cf2aebc9b0b212df96b027da0264ad9d",
+  "model": {
+    "provider": "messages",
+    "vendor": "deepseek",
+    "model": "deepseek-flash",
+    "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+    "api_key_env": "DEEPSEEK_API_KEY",
+    "thinking": "enabled"
+  },
+  "profile": "deepseek-flash-messages-v19",
+  "run_id": "9b48f703-e09e-4757-88f5-e992dd5959c5",
+  "resumed_from": "aabcf2cd-8fec-4331-9478-639d8bb11bc4",
+  "budget": {
+    "steps": 16,
+    "tools": 30,
+    "tokens": 9500,
+    "seconds": 135,
+    "request_seconds": 50,
+    "input_bytes": 32000,
+    "output_tokens": 3500
+  },
+  "requests": [
+    {
+      "seq": 125,
+      "attempt": 1,
+      "input_bytes": 7862,
+      "token_reservation": {
+        "input": {
+          "tokens": 4059,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 3500
+      },
+      "usage": {
+        "input_tokens": 2121,
+        "output_tokens": 3500
+      },
+      "error": {
+        "kind": "invalid_output",
+        "message": "Messages turn exceeded the output limit.",
+        "usage": {
+          "input_tokens": 2121,
+          "output_tokens": 3500
+        }
+      },
+      "input_sample": null
+    },
+    {
+      "seq": 127,
+      "attempt": 2,
+      "input_bytes": 8002,
+      "token_reservation": {
+        "input": {
+          "tokens": 2883,
+          "method": "receipt_calibrated"
+        },
+        "output_tokens": 995
+      },
+      "usage": {
+        "input_tokens": 2149,
+        "output_tokens": 995
+      },
+      "error": {
+        "kind": "invalid_output",
+        "message": "Messages turn exceeded the output limit.",
+        "usage": {
+          "input_tokens": 2149,
+          "output_tokens": 995
+        }
+      },
+      "input_sample": null
+    }
+  ],
+  "tools": [
+    {
+      "seq": 123,
+      "call": {
+        "tool": "read_file",
+        "path": "crates/jiguang-platform/src/tools.rs",
+        "start_line": 430,
+        "end_line": 448
+      },
+      "status": "ok",
+      "result_seq": 124
+    }
+  ],
+  "checks": [],
+  "report": {
+    "outcome": "budget_exhausted",
+    "steps": 2,
+    "tools": 1,
+    "known_tokens": 8765,
+    "estimated_tokens": 0,
+    "unmeasured_requests": 0,
+    "token_budget_overrun": 0,
+    "workspace_diff": {
+      "id": "70f6625469b762beebe25bfa796b0e3d2871453fbf9054ca86bda5232f9757cf",
+      "bytes": 1062,
+      "truncated": false
+    },
+    "workspace_snapshot": {
+      "fingerprint": "c6624bf75d7745ef42b926334523c9225422b5548fb8bb5428cd231dd0acb854",
+      "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+    },
+    "verified_checks": [],
+    "missing_criteria": [
+      "behavior",
+      "compile",
+      "format",
+      "quality",
+      "regression"
+    ],
+    "missing_checks": [
+      {
+        "criterion_id": "behavior",
+        "reason": "workspace_changed"
+      },
+      {
+        "criterion_id": "compile",
+        "reason": "failed"
+      },
+      {
+        "criterion_id": "format",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "regression",
+        "reason": "not_run"
+      }
+    ],
+    "message": "Token budget has 735 remaining. Required context is estimated at 2883 input tokens and needs 735 output tokens."
+  },
+  "candidate_sha256": "bcd7a794929a3d9ad585efdf8fd5fb6f5f74793b738a285893dfb000bb2eeb71"
+}

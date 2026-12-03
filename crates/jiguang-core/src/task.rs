@@ -65,6 +65,25 @@ impl Task {
             .flat_map(|text| text.split('`').skip(1).step_by(2))
     }
 
+    pub(crate) fn named_files(&self) -> Vec<String> {
+        let mut files = std::collections::BTreeSet::new();
+        for reference in self.inline_references() {
+            if let Some((prefix, rest)) = reference.split_once('{')
+                && let Some((names, suffix)) = rest.split_once('}')
+            {
+                files.extend(
+                    names
+                        .split(',')
+                        .map(|name| format!("{prefix}{name}{suffix}"))
+                        .filter(|path| is_named_file(path)),
+                );
+            } else if is_named_file(reference) {
+                files.insert(reference.to_owned());
+            }
+        }
+        files.into_iter().collect()
+    }
+
     pub(crate) fn validate(&self) -> Result<(), String> {
         use std::collections::HashSet;
 
@@ -100,6 +119,16 @@ impl Task {
         }
         Ok(())
     }
+}
+
+fn is_named_file(path: &str) -> bool {
+    let dir = Path::new(path);
+    path.len() <= 240
+        && !path.contains(['{', '}', '\n', '\0'])
+        && dir.extension().is_some()
+        && dir
+            .components()
+            .all(|piece| matches!(piece, Component::Normal(_)))
 }
 
 fn named_path(reference: &str, path: &str) -> bool {

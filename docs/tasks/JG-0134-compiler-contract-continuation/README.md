@@ -35,3 +35,5 @@ Flash 的局部编译修复要求调用和定义一起提交。简单调用改�
 之后追加的批次保留和空白检查用上述离线回放验证，尚无该最终构建的官方验收结果。下一轮仍需检验模型能否自行生成脚本中已经能够被吉光正确执行的修复，然后补足真实回归和独立评分。[GPT 回执](evidence/official/openai-events/receipt.json) · [Flash 回执](evidence/official/deepseek-search/receipt.json)
 
 最终代码通过 226 项 Rust 测试、格式、严格 Clippy、离线评估 20/20、写后恢复 4/4 及签名 Messages 恢复回放。[离线评估](evidence/offline.json) · [签名恢复](evidence/recovery.json)
+
+最终构建的官方续作和后续工具路径、缺失名称与预算修复见 [JG-0135](../JG-0135-scoped-paths-and-bindings/README.md)。

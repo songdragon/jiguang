@@ -1,0 +1,40 @@
+{
+  "openai-events": {
+    "writes": 2,
+    "verified": [
+      "behavior",
+      "quality"
+    ],
+    "executed_reads": [
+      "docs/code-design.md",
+      "crates/jiguang-cli/tests/event_pages.rs",
+      "docs/code-design.md",
+      "crates/jiguang-cli/tests/completion_contract.rs"
+    ],
+    "verification_ran_after_writes": true,
+    "request_bytes": [
+      13137,
+      13137,
+      11553
+    ],
+    "kept_focused_request_after_read_error": true,
+    "original_checkpoint_unchanged": true
+  },
+  "deepseek-search": {
+    "writes": 1,
+    "verified": [
+      "compile",
+      "behavior"
+    ],
+    "executed_reads": [
+      "crates/jiguang-platform/src/tools.rs",
+      "crates/jiguang-cli/tests/completion_contract.rs"
+    ],
+    "verification_ran_after_writes": true,
+    "request_bytes": [
+      7862,
+      12555
+    ],
+    "original_checkpoint_unchanged": true
+  }
+}
