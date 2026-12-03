@@ -80,6 +80,55 @@ fn verify(id: &str) -> Value {
 }
 
 #[test]
+fn a_wrong_creation_digest_reports_the_null_value_needed_to_recover() {
+    let fixture = Fixture::new("original\n");
+    let check = fixture.acceptance("expected", "original\n");
+    let write = |expected_sha256: Value| {
+        json!({"action":"tool","call":{
+            "tool":"write_file", "path":"regression.txt", "contents":"test\n",
+            "expected_sha256":expected_sha256
+        }})
+    };
+    let status = fixture.run(
+        &["run", "Create the regression fixture", "--accept", &check],
+        &[write(json!("null")), write(Value::Null), verify("behavior")],
+        0,
+    );
+    assert_eq!(status["outcome"], "completed");
+    assert_eq!(
+        fs::read_to_string(fixture.workspace.join("regression.txt")).unwrap(),
+        "test\n"
+    );
+    let output = fixture.cli().args(["status", "--events"]).output().unwrap();
+    assert!(output.status.success());
+    let records: Vec<Value> = String::from_utf8(output.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    let writes: Vec<_> = records
+        .iter()
+        .filter(|event| {
+            event["kind"] == "tool_started" && event["intent"]["call"]["tool"] == "write_file"
+        })
+        .collect();
+    assert_eq!(writes.len(), 2);
+    assert_eq!(writes[0]["intent"]["effect"], "read_only");
+    let invalid_id = &writes[0]["intent"]["execution_id"];
+    let rejected = records
+        .iter()
+        .find(|event| event["kind"] == "tool_finished" && &event["execution_id"] == invalid_id)
+        .unwrap();
+    assert_eq!(rejected["result"]["status"], "error");
+    assert!(
+        rejected["result"]["output"]
+            .as_str()
+            .unwrap()
+            .contains("use the JSON value null for expected_sha256")
+    );
+}
+
+#[test]
 fn registered_acceptance_command_can_be_corrected_to_verify_in_the_same_run() {
     let initial = "boundary = 19\n";
     let expected = "boundary = 18\n";

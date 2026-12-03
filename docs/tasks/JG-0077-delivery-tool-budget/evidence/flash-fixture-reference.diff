@@ -1,0 +1,57 @@
+--- a/crates/jiguang-cli/tests/event_pages.rs
++++ b/crates/jiguang-cli/tests/event_pages.rs
+@@ -28,11 +28,9 @@
+         .arg(&script)
+         .output()
+         .unwrap();
+-    let report = String::from_utf8_lossy(&run.stdout).into_owned();
+-    assert_eq!(
+-        report.lines().filter(|line| line.starts_with("Run: ")).count(),
+-        2,
+-        "{report}"
++    assert!(
++        !run.status.success(),
++        "each fixture run exhausts its one-step budget"
+     );
+ 
+     let all = events(fixture.events(&[]));
+@@ -55,13 +53,12 @@
+         .cloned()
+         .collect();
+     assert!(!tagged.is_empty(), "expected run-tagged envelopes");
+-    let mut run_ids: Vec<String> = tagged
++    let run_ids: Vec<String> = all
+         .iter()
++        .filter(|envelope| envelope["kind"] == "run_started")
+         .map(|envelope| envelope["run_id"].as_str().unwrap().to_owned())
+         .collect();
+-    run_ids.sort();
+-    run_ids.dedup();
+-    assert!(run_ids.len() >= 2, "expected a continuation run: {run_ids:?}");
++    assert_eq!(run_ids.len(), 2, "expected two durable run starts");
+ 
+     let mut selected = Vec::new();
+     for run_id in &run_ids {
+@@ -79,7 +76,7 @@
+         events(fixture.events(&["--limit", "2", "--run-id", &run_ids[1]])),
+         tagged
+             .iter()
+-            .filter(|envelope| envelope["run_id"] == run_ids[1].clone())
++            .filter(|envelope| envelope["run_id"].as_str() == Some(run_ids[1].as_str()))
+             .take(2)
+             .cloned()
+             .collect::<Vec<_>>()
+@@ -115,7 +112,12 @@
+         );
+     }
+     for detached in [vec!["--limit", "1"], vec!["--run-id", "run"]] {
+-        let output = fixture.command().arg("status").args(&detached).output().unwrap();
++        let output = fixture
++            .command()
++            .arg("status")
++            .args(&detached)
++            .output()
++            .unwrap();
+         assert_eq!(
+             output.status.code(),
+             Some(2),

@@ -196,7 +196,12 @@ impl WorkspaceTools<'_> {
             } => {
                 self.check_scope(Path::new(path), work)?;
                 if let Some(digest) = expected_sha256 {
-                    validate_expected_sha256(path, digest)?;
+                    validate_expected_sha256(path, digest).map_err(|mut result| {
+                        result.output.push_str(
+                            " To create a new file, use the JSON value null for expected_sha256, without quotes.",
+                        );
+                        result
+                    })?;
                 }
                 let current = files::current(root, Path::new(path))
                     .map_err(|error| files::tool_io(Path::new(path), error))?;

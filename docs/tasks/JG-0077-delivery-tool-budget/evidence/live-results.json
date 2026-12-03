@@ -1,0 +1,421 @@
+{
+  "build_commit": "24ff2e5",
+  "task": "events",
+  "runs_per_model": 1,
+  "configured_token_limit": 540000,
+  "known_tokens": 490479,
+  "cases": [
+    {
+      "provider": "openai",
+      "binary_sha256": "3a2f164d33612b263f5856e09fc80751f407f48551d3a9963ff4e8b3d8c56cd2",
+      "model_argv": [
+        "--provider",
+        "openai",
+        "--model",
+        "gpt-6.2-sol",
+        "--profile",
+        "openai-responses-v2"
+      ],
+      "budget_argv": [
+        "--max-runs",
+        "1",
+        "--max-steps",
+        "32",
+        "--max-tools",
+        "46",
+        "--max-tokens",
+        "180000",
+        "--max-input-bytes",
+        "96000",
+        "--max-output-tokens",
+        "6000",
+        "--timeout",
+        "450",
+        "--request-timeout",
+        "80"
+      ],
+      "cli_exit": 1,
+      "run_seconds": 147.943,
+      "ledger": {
+        "source_sha256": "9ba4a10fb637e46684ca20c96630c3c2627cc2b0a37a19b6b81c291436ee5b81",
+        "run": "81966ff3-ea3c-421e-8025-3a9d1ef29a42",
+        "binding": {
+          "provider": "responses",
+          "model": "gpt-6.2-sol",
+          "endpoint": "https://api.openai.com/v1/responses"
+        },
+        "profile": "openai-responses-v2",
+        "model_errors": [
+          {
+            "kind": "invalid_output",
+            "message": "Responses turn incomplete (max_output_tokens).",
+            "usage": {
+              "input_tokens": 5665,
+              "output_tokens": 1492
+            }
+          },
+          {
+            "kind": "invalid_output",
+            "message": "Responses turn incomplete (max_output_tokens).",
+            "usage": {
+              "input_tokens": 4025,
+              "output_tokens": 1006
+            }
+          }
+        ],
+        "first_write": {
+          "event_seq": 32,
+          "model_requests": 4,
+          "known_input_tokens": 18526,
+          "known_output_tokens": 385,
+          "paths": [
+            "crates/jiguang-cli/src/main.rs"
+          ]
+        },
+        "before_write_or_settlement": {
+          "read_file": 2,
+          "search": 4,
+          "list_files": 1
+        },
+        "observed_source_overlap": {
+          "numbered_reads": 2,
+          "numbered_lines": 69,
+          "overlapping_numbered_lines": 0,
+          "reads_with_overlap": 0,
+          "reads_with_no_new_numbered_lines": 0
+        },
+        "same_snapshot_same_result_verification_repeats": 0,
+        "report": {
+          "outcome": "budget_exhausted",
+          "known_tokens": 166423,
+          "estimated_tokens": 0,
+          "unmeasured_requests": 0,
+          "token_budget_overrun": 0,
+          "missing_checks": [
+            {
+              "criterion_id": "compile",
+              "reason": "not_run"
+            },
+            {
+              "criterion_id": "format",
+              "reason": "not_run"
+            },
+            {
+              "criterion_id": "quality",
+              "reason": "not_run"
+            },
+            {
+              "criterion_id": "regression",
+              "reason": "not_run"
+            }
+          ],
+          "workspace_snapshot": {
+            "fingerprint": "4f0974ab23cb1356208454e8702cd4b745909c25fb779b3433aab423fd99d1c4",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "steps": 19,
+          "tools": 45,
+          "message": "Token budget has 13577 remaining. Required context is estimated at 14489 input tokens and needs 16 output tokens."
+        }
+      },
+      "regression_attempts": [],
+      "grade": {
+        "task": "events",
+        "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+        "scope": false,
+        "lint_intact": true,
+        "lint_exemptions_added": [],
+        "unchanged": true,
+        "checks": {},
+        "patch_sha256": "4a21d803d405c4a84f90f9d52bbccd289eb4245bb01e615e9fe6b00db1107b19",
+        "pass": false
+      },
+      "reproducing_verify_observation": {
+        "expected_failure_visible": true,
+        "reads_of_its_captured_artifacts": 0
+      },
+      "discovery_batches_rejected": 0,
+      "supplemental_behavior": {
+        "public_behavior": true,
+        "independent_behavior": true
+      }
+    },
+    {
+      "provider": "deepseek",
+      "binary_sha256": "3a2f164d33612b263f5856e09fc80751f407f48551d3a9963ff4e8b3d8c56cd2",
+      "model_argv": [
+        "--provider",
+        "deepseek",
+        "--model",
+        "deepseek-flash",
+        "--protocol",
+        "messages",
+        "--thinking",
+        "enabled",
+        "--profile",
+        "deepseek-flash-messages-v8"
+      ],
+      "budget_argv": [
+        "--max-runs",
+        "1",
+        "--max-steps",
+        "32",
+        "--max-tools",
+        "46",
+        "--max-tokens",
+        "180000",
+        "--max-input-bytes",
+        "96000",
+        "--max-output-tokens",
+        "6000",
+        "--timeout",
+        "450",
+        "--request-timeout",
+        "80"
+      ],
+      "cli_exit": 1,
+      "run_seconds": 111.196,
+      "ledger": {
+        "source_sha256": "6b232adcd1322d6582eebb1fb1245af15c9177a77983735a8847b418e2f714ab",
+        "run": "6c8a8cc6-f9b2-4a58-a1d9-f37449770cca",
+        "binding": {
+          "provider": "messages",
+          "vendor": "deepseek",
+          "model": "deepseek-flash",
+          "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+          "thinking": "enabled"
+        },
+        "profile": "deepseek-flash-messages-v8",
+        "model_errors": [],
+        "first_write": {
+          "event_seq": 50,
+          "model_requests": 7,
+          "known_input_tokens": 55197,
+          "known_output_tokens": 4357,
+          "paths": [
+            "crates/jiguang-platform/src/storage/sqlite.rs"
+          ]
+        },
+        "before_write_or_settlement": {
+          "list_files": 2,
+          "search": 2,
+          "read_file": 6,
+          "read_artifact": 1
+        },
+        "observed_source_overlap": {
+          "numbered_reads": 6,
+          "numbered_lines": 631,
+          "overlapping_numbered_lines": 36,
+          "reads_with_overlap": 1,
+          "reads_with_no_new_numbered_lines": 0
+        },
+        "same_snapshot_same_result_verification_repeats": 0,
+        "report": {
+          "outcome": "budget_exhausted",
+          "known_tokens": 174036,
+          "estimated_tokens": 0,
+          "unmeasured_requests": 0,
+          "token_budget_overrun": 0,
+          "missing_checks": [
+            {
+              "criterion_id": "behavior",
+              "reason": "workspace_changed"
+            },
+            {
+              "criterion_id": "compile",
+              "reason": "not_run"
+            },
+            {
+              "criterion_id": "format",
+              "reason": "not_run"
+            },
+            {
+              "criterion_id": "quality",
+              "reason": "not_run"
+            },
+            {
+              "criterion_id": "regression",
+              "reason": "failed"
+            }
+          ],
+          "workspace_snapshot": {
+            "fingerprint": "944d45f640a9547911a888288da2ce47cb1116c8f8dfe461eb772dbf52012b67",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "steps": 17,
+          "tools": 31,
+          "message": "Token budget has 5964 remaining. Required context is estimated at 6926 input tokens and needs 16 output tokens."
+        }
+      },
+      "regression_attempts": [
+        {
+          "seq": 107,
+          "status": "error",
+          "runtime_dispatched": true
+        },
+        {
+          "seq": 117,
+          "status": "error",
+          "runtime_dispatched": false
+        }
+      ],
+      "grade": {
+        "task": "events",
+        "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+        "scope": true,
+        "lint_intact": true,
+        "lint_exemptions_added": [],
+        "unchanged": true,
+        "checks": {
+          "behavior": true,
+          "independent_behavior": true,
+          "compile": true,
+          "format": false,
+          "quality": false,
+          "regression": false
+        },
+        "patch_sha256": "fc69f3447b0deae7aa7e936bc0cb192eac15c7546cb2e25cda7bfac8cda7d13a",
+        "pass": false
+      },
+      "reproducing_verify_observation": {
+        "expected_failure_visible": true,
+        "reads_of_its_captured_artifacts": 1
+      },
+      "discovery_batches_rejected": 0
+    },
+    {
+      "provider": "glm",
+      "binary_sha256": "6325952a2433e357681f4dc5ff1b631887227cc26d2c9e2ce4cf1e5a5616135e",
+      "model_argv": [
+        "--provider",
+        "anthropic",
+        "--model",
+        "glm-5.4",
+        "--protocol",
+        "messages",
+        "--endpoint",
+        "https://open.bigmodel.cn/api/anthropic/v1/messages",
+        "--api-key-env",
+        "GLM_API_KEY",
+        "--profile",
+        "baseline",
+        "--allow-command",
+        "[\"ls\",\"crates/jiguang-cli/tests\"]"
+      ],
+      "budget_argv": [
+        "--max-runs",
+        "1",
+        "--max-steps",
+        "32",
+        "--max-tools",
+        "46",
+        "--max-tokens",
+        "180000",
+        "--max-input-bytes",
+        "96000",
+        "--max-output-tokens",
+        "6000",
+        "--timeout",
+        "450",
+        "--request-timeout",
+        "80"
+      ],
+      "cli_exit": 1,
+      "run_seconds": 124.23,
+      "ledger": {
+        "source_sha256": "9deebc122972a92ecb7566672376d5b48e2af4ceee1d46dc1091415eb114ee5c",
+        "run": "912b8758-cbb5-4778-b0e1-45271e3701b9",
+        "binding": {
+          "provider": "messages",
+          "vendor": "anthropic",
+          "model": "glm-5.4",
+          "endpoint": "https://open.bigmodel.cn/api/anthropic/v1/messages"
+        },
+        "profile": "baseline-v1",
+        "model_errors": [],
+        "first_write": {
+          "event_seq": 53,
+          "model_requests": 7,
+          "known_input_tokens": 68001,
+          "known_output_tokens": 3868,
+          "paths": [
+            "crates/jiguang-cli/src/main.rs",
+            "crates/jiguang-cli/src/commands.rs",
+            "crates/jiguang-cli/src/inspection.rs",
+            "crates/jiguang-platform/src/storage/sqlite.rs"
+          ]
+        },
+        "before_write_or_settlement": {
+          "read_file": 9,
+          "run_command": 1,
+          "search": 1
+        },
+        "observed_source_overlap": {
+          "numbered_reads": 9,
+          "numbered_lines": 905,
+          "overlapping_numbered_lines": 1,
+          "reads_with_overlap": 1,
+          "reads_with_no_new_numbered_lines": 0
+        },
+        "same_snapshot_same_result_verification_repeats": 0,
+        "report": {
+          "outcome": "needs_input",
+          "known_tokens": 150020,
+          "estimated_tokens": 0,
+          "unmeasured_requests": 0,
+          "token_budget_overrun": 0,
+          "missing_checks": [
+            {
+              "criterion_id": "behavior",
+              "reason": "workspace_changed"
+            },
+            {
+              "criterion_id": "compile",
+              "reason": "not_run"
+            },
+            {
+              "criterion_id": "format",
+              "reason": "not_run"
+            },
+            {
+              "criterion_id": "quality",
+              "reason": "not_run"
+            },
+            {
+              "criterion_id": "regression",
+              "reason": "not_run"
+            }
+          ],
+          "workspace_snapshot": {
+            "fingerprint": "cab01fe8830179329b4815373b1c717a5d18e75ee5fbe586799f1a6b6762405e",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "steps": 13,
+          "tools": 21,
+          "message": "Command approval required. Use resume --allow-command with this exact JSON argv: [\"cat\",\"crates/jiguang-cli/src/main.rs\"]"
+        }
+      },
+      "regression_attempts": [],
+      "grade": {
+        "task": "events",
+        "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+        "scope": false,
+        "lint_intact": true,
+        "lint_exemptions_added": [],
+        "unchanged": true,
+        "checks": {},
+        "patch_sha256": "55a8755aa27d5e0bfb3e363228250c450b87e2038dd8a0af34f7b5dbf39c430d",
+        "pass": false
+      },
+      "reproducing_verify_observation": {
+        "expected_failure_visible": true,
+        "reads_of_its_captured_artifacts": 0
+      },
+      "discovery_batches_rejected": 0,
+      "supplemental_behavior": {
+        "public_behavior": true,
+        "independent_behavior": true
+      }
+    }
+  ]
+}
