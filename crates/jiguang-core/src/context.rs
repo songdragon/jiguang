@@ -25,7 +25,9 @@ mod verification;
 pub use source_view::SourceView;
 pub(crate) const REGRESSION_EXAMPLE_BYTES: usize = 5 * 1024;
 pub(crate) const FAKE_CLI_FIXTURE: &str = concat!(
-    "Launch with std::process::Command::new(env!(\"CARGO_BIN_EXE_jiguang\")). Initialize the temporary workspace with workspace_setup_argv and check that it succeeds. Keep --data-dir outside it. Write fixture_contents and serialize only the script array. Pass each run_args entry as one argument, including inline JSON after --accept. Its argv runs an external program. Parse status JSON lines. Select tool_started by intent.call.tool and match its intent.execution_id to tool_finished.execution_id. Use the status_event_examples for the event field names and success status. Assert the recorded search output. The integration test can use std, tempfile and serde_json directly.\n",
+    "Launch with std::process::Command::new(env!(\"CARGO_BIN_EXE_jiguang\")) from the temporary workspace. Initialize it with workspace_setup_argv and check that it succeeds. Keep --data-dir outside it. Write fixture_contents and serialize only the script array. Pass each run_args entry as one argument, including inline JSON after --accept. Its argv runs an external program. ",
+    "Read the Task ID from task.id in status --json and Run IDs from the top-level run_id of run_started rows in status --events. For two Runs of one Task, invalidate the first Run's verification by changing a fixture file, then resume with the original Task ID and the Fake script. Account for task-level rows with a null run_id in run-filter assertions. ",
+    "For a tool result, select tool_started by intent.call.tool and match its intent.execution_id to tool_finished.execution_id. When testing search, assert the recorded search output. The integration test can use std, tempfile and serde_json directly.\n",
     include_str!("context/fake_cli_fixture.json"),
 );
 pub(crate) use source_view::{
@@ -751,7 +753,11 @@ impl Context<'_> {
         matches!(
             self.profile,
             ProfileId::OpenAiResponsesV9 | ProfileId::DeepSeekFlashMessagesV19
-        ) && self.recovery_start.is_none()
+        ) && self.prewrite_delivery_ready()
+    }
+
+    fn prewrite_delivery_ready(&self) -> bool {
+        self.recovery_start.is_none()
             && self.changed_paths.is_empty()
             && self.workspace == self.baseline
             && self.delivery.is_some_and(|plan| plan.has_pending_write())

@@ -160,6 +160,11 @@ fn wire_facts(wire: &Value) -> Value {
         "has_fixture_helpers": items.clone().any(|text| {
             text.contains("[Editable source]") && text.contains("fn collect_durable_previews(")
         }),
+        "has_two_run_fixture_contract": items.clone().any(|text| {
+            text.contains("task_status_args")
+                && text.contains("run_started")
+                && text.contains("resume_args")
+        }),
         "has_wiring_anchors": items.clone().any(|text| {
             text.contains("Current dependency signature (untrusted):\npub fn event_page(")
                 && text.contains("Action::Status {")

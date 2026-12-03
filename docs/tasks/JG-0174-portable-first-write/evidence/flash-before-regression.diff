@@ -1,0 +1,128 @@
+ M crates/jiguang-cli/src/commands.rs
+ M crates/jiguang-cli/src/inspection.rs
+ M crates/jiguang-cli/src/main.rs
+ M crates/jiguang-platform/src/storage/sqlite.rs
+
+diff --git a/crates/jiguang-cli/src/commands.rs b/crates/jiguang-cli/src/commands.rs
+index a506d27..76e4b6a 100644
+--- a/crates/jiguang-cli/src/commands.rs
++++ b/crates/jiguang-cli/src/commands.rs
+@@ -201,10 +201,24 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
+             task,
+             events,
+             after,
++            run_id,
++            limit,
+             json,
+         } => {
+             let id = task_id(&store, task)?;
+-            inspection::status(&store, &workspace, id, events, after, json, work).await?;
++            inspection::status(
++                &store,
++                &workspace,
++                id,
++                events.then_some(inspection::EventQuery {
++                    after,
++                    run_id: run_id.as_deref(),
++                    limit,
++                }),
++                json,
++                work,
++            )
++            .await?;
+             Ok(None)
+         }
+         Action::Tasks { limit, json, query } => {
+diff --git a/crates/jiguang-cli/src/inspection.rs b/crates/jiguang-cli/src/inspection.rs
+index e7bd37b..03191a4 100644
+--- a/crates/jiguang-cli/src/inspection.rs
++++ b/crates/jiguang-cli/src/inspection.rs
+@@ -7,17 +7,22 @@ use jiguang_platform::{storage::sqlite::SqliteStore, workspace::Workspace};
+ 
+ use crate::render;
+ 
++pub(crate) struct EventQuery<'a> {
++    pub(crate) after: u64,
++    pub(crate) run_id: Option<&'a str>,
++    pub(crate) limit: Option<u32>,
++}
++
+ pub(crate) async fn status(
+     store: &SqliteStore,
+     workspace: &Workspace,
+     id: String,
+-    events: bool,
+-    after: u64,
++    events: Option<EventQuery<'_>>,
+     json: bool,
+     work: &WorkControl,
+ ) -> Result<(), String> {
+-    if events {
+-        for event in store.read(&id, after)? {
++    if let Some(query) = events {
++        for event in store.event_page(&id, query.after, query.run_id, query.limit)? {
+             println!(
+                 "{}",
+                 serde_json::to_string(&event).map_err(|error| error.to_string())?
+diff --git a/crates/jiguang-cli/src/main.rs b/crates/jiguang-cli/src/main.rs
+index 5af67dc..db2195d 100644
+--- a/crates/jiguang-cli/src/main.rs
++++ b/crates/jiguang-cli/src/main.rs
+@@ -70,6 +70,12 @@ enum Action {
+         /// Return events following this sequence number.
+         #[arg(long, requires = "events", default_value_t = 0)]
+         after: u64,
++        /// Return only events belonging to this run.
++        #[arg(long, requires = "events")]
++        run_id: Option<String>,
++        /// Return at most this many events (1-500).
++        #[arg(long, requires = "events", value_parser = clap::value_parser!(u32).range(1..=500))]
++        limit: Option<u32>,
+         #[arg(long, conflicts_with = "events")]
+         json: bool,
+     },
+diff --git a/crates/jiguang-platform/src/storage/sqlite.rs b/crates/jiguang-platform/src/storage/sqlite.rs
+index 77d6d8c..076539a 100644
+--- a/crates/jiguang-platform/src/storage/sqlite.rs
++++ b/crates/jiguang-platform/src/storage/sqlite.rs
+@@ -75,6 +75,40 @@ impl SqliteStore {
+         .collect::<Result<_, _>>()
+         .map_err(db_error)
+     }
++
++    pub fn event_page(
++        &self,
++        task_id: &str,
++        after: u64,
++        run_id: Option<&str>,
++        limit: Option<u32>,
++    ) -> Result<Vec<Envelope>, String> {
++        if !cursor_within_sqlite_range(after) {
++            return Ok(Vec::new());
++        }
++        let after = i64::try_from(after).map_err(db_error)?;
++        let limit = limit.map(i64::from).unwrap_or(-1);
++        let mut stmt = self
++            .0
++            .prepare(
++                "SELECT envelope FROM events
++                 WHERE task_id = ?1 AND seq > ?2
++                   AND (?3 IS NULL OR json_extract(envelope, '$.run_id') = ?3)
++                 ORDER BY seq LIMIT ?4",
++            )
++            .map_err(db_error)?;
++        let rows = stmt
++            .query_map(params![task_id, after, run_id, limit], |row| {
++                row.get::<_, String>(0)
++            })
++            .map_err(db_error)?;
++        rows.map(|row| serde_json::from_str(&row.map_err(db_error)?).map_err(db_error))
++            .collect()
++    }
++}
++
++fn cursor_within_sqlite_range(cursor: u64) -> bool {
++    i64::try_from(cursor).is_ok()
+ }
+ 
+ impl EventStore for SqliteStore {

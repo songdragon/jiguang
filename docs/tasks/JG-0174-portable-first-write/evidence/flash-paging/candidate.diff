@@ -1,0 +1,428 @@
+diff --git a/crates/jiguang-cli/src/commands.rs b/crates/jiguang-cli/src/commands.rs
+index a506d27..76e4b6a 100644
+--- a/crates/jiguang-cli/src/commands.rs
++++ b/crates/jiguang-cli/src/commands.rs
+@@ -201,10 +201,24 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
+             task,
+             events,
+             after,
++            run_id,
++            limit,
+             json,
+         } => {
+             let id = task_id(&store, task)?;
+-            inspection::status(&store, &workspace, id, events, after, json, work).await?;
++            inspection::status(
++                &store,
++                &workspace,
++                id,
++                events.then_some(inspection::EventQuery {
++                    after,
++                    run_id: run_id.as_deref(),
++                    limit,
++                }),
++                json,
++                work,
++            )
++            .await?;
+             Ok(None)
+         }
+         Action::Tasks { limit, json, query } => {
+diff --git a/crates/jiguang-cli/src/inspection.rs b/crates/jiguang-cli/src/inspection.rs
+index e7bd37b..03191a4 100644
+--- a/crates/jiguang-cli/src/inspection.rs
++++ b/crates/jiguang-cli/src/inspection.rs
+@@ -7,17 +7,22 @@ use jiguang_platform::{storage::sqlite::SqliteStore, workspace::Workspace};
+ 
+ use crate::render;
+ 
++pub(crate) struct EventQuery<'a> {
++    pub(crate) after: u64,
++    pub(crate) run_id: Option<&'a str>,
++    pub(crate) limit: Option<u32>,
++}
++
+ pub(crate) async fn status(
+     store: &SqliteStore,
+     workspace: &Workspace,
+     id: String,
+-    events: bool,
+-    after: u64,
++    events: Option<EventQuery<'_>>,
+     json: bool,
+     work: &WorkControl,
+ ) -> Result<(), String> {
+-    if events {
+-        for event in store.read(&id, after)? {
++    if let Some(query) = events {
++        for event in store.event_page(&id, query.after, query.run_id, query.limit)? {
+             println!(
+                 "{}",
+                 serde_json::to_string(&event).map_err(|error| error.to_string())?
+diff --git a/crates/jiguang-cli/src/main.rs b/crates/jiguang-cli/src/main.rs
+index 5af67dc..db2195d 100644
+--- a/crates/jiguang-cli/src/main.rs
++++ b/crates/jiguang-cli/src/main.rs
+@@ -70,6 +70,12 @@ enum Action {
+         /// Return events following this sequence number.
+         #[arg(long, requires = "events", default_value_t = 0)]
+         after: u64,
++        /// Return only events belonging to this run.
++        #[arg(long, requires = "events")]
++        run_id: Option<String>,
++        /// Return at most this many events (1-500).
++        #[arg(long, requires = "events", value_parser = clap::value_parser!(u32).range(1..=500))]
++        limit: Option<u32>,
+         #[arg(long, conflicts_with = "events")]
+         json: bool,
+     },
+diff --git a/crates/jiguang-platform/src/storage/sqlite.rs b/crates/jiguang-platform/src/storage/sqlite.rs
+index 77d6d8c..076539a 100644
+--- a/crates/jiguang-platform/src/storage/sqlite.rs
++++ b/crates/jiguang-platform/src/storage/sqlite.rs
+@@ -75,6 +75,40 @@ impl SqliteStore {
+         .collect::<Result<_, _>>()
+         .map_err(db_error)
+     }
++
++    pub fn event_page(
++        &self,
++        task_id: &str,
++        after: u64,
++        run_id: Option<&str>,
++        limit: Option<u32>,
++    ) -> Result<Vec<Envelope>, String> {
++        if !cursor_within_sqlite_range(after) {
++            return Ok(Vec::new());
++        }
++        let after = i64::try_from(after).map_err(db_error)?;
++        let limit = limit.map(i64::from).unwrap_or(-1);
++        let mut stmt = self
++            .0
++            .prepare(
++                "SELECT envelope FROM events
++                 WHERE task_id = ?1 AND seq > ?2
++                   AND (?3 IS NULL OR json_extract(envelope, '$.run_id') = ?3)
++                 ORDER BY seq LIMIT ?4",
++            )
++            .map_err(db_error)?;
++        let rows = stmt
++            .query_map(params![task_id, after, run_id, limit], |row| {
++                row.get::<_, String>(0)
++            })
++            .map_err(db_error)?;
++        rows.map(|row| serde_json::from_str(&row.map_err(db_error)?).map_err(db_error))
++            .collect()
++    }
++}
++
++fn cursor_within_sqlite_range(cursor: u64) -> bool {
++    i64::try_from(cursor).is_ok()
+ }
+ 
+ impl EventStore for SqliteStore {
+diff --git a/crates/jiguang-cli/tests/event_pages.rs b/crates/jiguang-cli/tests/event_pages.rs
+new file mode 100644
+index 0000000..f58c575
+--- /dev/null
++++ b/crates/jiguang-cli/tests/event_pages.rs
+@@ -0,0 +1,299 @@
++//! Regression: bounded, run-scoped event inspection through the public CLI.
++//!
++//! Each test drives a real temporary workspace with a real SQLite ledger. Two
++//! separate `jiguang run` invocations against the same task produce two run
++//! IDs, and `jiguang status --events` is then queried for run filtering, the
++//! `--limit` page, and the `--after` cursor (including a cursor above the
++//! signed 64-bit range that SQLite stores).
++
++use std::path::{Path, PathBuf};
++use std::process::Command;
++
++use serde_json::Value;
++
++fn bin() -> Command {
++    Command::new(env!("CARGO_BIN_EXE_jiguang"))
++}
++
++/// Fresh temporary workspace with an isolated ledger outside of it.
++struct Fixture {
++    dir: tempfile::TempDir,
++    root: PathBuf,
++    data_dir: PathBuf,
++}
++
++impl Fixture {
++    fn new() -> Self {
++        let dir = tempfile::tempdir().expect("temporary directory");
++        let root = dir.path().join("workspace");
++        let data_dir = dir.path().join("data");
++        std::fs::create_dir_all(&root).expect("workspace directory");
++        std::fs::create_dir_all(&data_dir).expect("data directory");
++
++        let status = Command::new("git")
++            .args(["init", "-q", "--template="])
++            .current_dir(&root)
++            .status()
++            .expect("git init runs");
++        assert!(status.success(), "git init succeeds");
++
++        std::fs::write(root.join("sample.txt"), "the needle is here\n")
++            .expect("fixture file written");
++        std::fs::write(
++            root.join("fake-search.json"),
++            r#"[
++  {"action":"tool","call":{"tool":"search","query":"needle","path":"sample.txt"}},
++  {"action":"tool","call":{"tool":"verify","criterion_id":"behavior"}},
++  {"action":"finish","message":"Checked the fixture."}
++]"#,
++        )
++        .expect("script file written");
++
++        Self { dir, root, data_dir }
++    }
++
++    fn data_dir(&self) -> &Path {
++        &self.data_dir
++    }
++
++    fn command(&self) -> Command {
++        let mut cmd = bin();
++        cmd.current_dir(&self.root)
++            .arg("--data-dir")
++            .arg(self.data_dir());
++        cmd
++    }
++
++    /// Runs the fixture script and returns the run ID that was recorded.
++    fn run_once(&self) -> String {
++        let output = self
++            .command()
++            .arg("run")
++            .arg("Inspect the fixture")
++            .arg("--fake-script")
++            .arg("fake-search.json")
++            .arg("--accept")
++            .arg(
++                r#"{"id":"behavior","requirement":"Run the fixture check","argv":["true"]}"#,
++            )
++            .output()
++            .expect("run command executes");
++        assert!(
++            output.status.success(),
++            "run failed: stderr={}",
++            String::from_utf8_lossy(&output.stderr)
++        );
++
++        let stdout = String::from_utf8(output.stdout).expect("run stdout is utf-8");
++        let run_id = extract_run_id(&stdout).expect("run reports a run id");
++        run_id
++    }
++
++    /// Runs `jiguang status --events` with extra arguments, returning the
++    /// trimmed stdout lines. Success with no output is the empty vector.
++    fn events(&self, extra: &[&str]) -> Vec<Value> {
++        let mut cmd = self.command();
++        cmd.arg("status").arg("--events");
++        for arg in extra {
++            cmd.arg(arg);
++        }
++        let output = cmd.output().expect("status command executes");
++        assert!(
++            output.status.success(),
++            "status --events {:?} failed: stderr={}",
++            extra,
++            String::from_utf8_lossy(&output.stderr)
++        );
++        let stdout = String::from_utf8(output.stdout).expect("status stdout is utf-8");
++        stdout
++            .lines()
++            .filter(|line| !line.trim().is_empty())
++            .map(|line| serde_json::from_str::<Value>(line).expect("event line is JSON"))
++            .collect()
++    }
++
++    fn workspace(&self) -> &Path {
++        &self.root
++    }
++}
++
++impl Drop for Fixture {
++    fn drop(&mut self) {
++        // `TempDir` owns the files; nothing else to release.
++        let _ = &self.dir;
++    }
++}
++
++/// Pulls a run ID out of the JSON-ish status lines emitted by `run`.
++fn extract_run_id(stdout: &str) -> Option<String> {
++    for line in stdout.lines() {
++        let line = line.trim();
++        if line.is_empty() {
++            continue;
++        }
++        let Ok(value) = serde_json::from_str::<Value>(line) else {
++            continue;
++        };
++        if let Some(id) = find_run_id(&value) {
++            return Some(id);
++        }
++    }
++    None
++}
++
++fn find_run_id(value: &Value) -> Option<String> {
++    match value {
++        Value::Object(map) => {
++            if let Some(Value::String(id)) = map.get("run_id") {
++                return Some(id.clone());
++            }
++            if let Some(Value::String(id)) = map.get("id") {
++                if map.contains_key("tool_steps")
++                    || map.contains_key("run")
++                    || map.contains_key("status")
++                {
++                    return Some(id.clone());
++                }
++            }
++            map.values().find_map(find_run_id)
++        }
++        Value::Array(items) => items.iter().find_map(find_run_id),
++        _ => None,
++    }
++}
++
++fn seq(value: &Value) -> u64 {
++    value
++        .get("seq")
++        .and_then(Value::as_u64)
++        .expect("event carries a numeric seq")
++}
++
++fn run_id_of(value: &Value) -> Option<&str> {
++    value.get("run_id").and_then(Value::as_str)
++}
++
++fn is_strictly_increasing(events: &[Value]) -> bool {
++    events.windows(2).all(|pair| seq(&pair[0]) < seq(&pair[1]))
++}
++
++/// A first and a second run of the same task, with the run filter selecting
++/// each run's events (including the second one) in sequence order.
++#[test]
++fn run_filter_selects_events_from_each_run() {
++    let fixture = Fixture::new();
++    assert!(
++        fixture.workspace().join("sample.txt").exists(),
++        "fixture file present"
++    );
++
++    let first = fixture.run_once();
++    let second = fixture.run_once();
++    assert_ne!(first, second, "each run gets a distinct run id");
++
++    let all = fixture.events(&[]);
++    assert!(!all.is_empty(), "unfiltered output reports events");
++    assert!(is_strictly_increasing(&all), "default output is ordered");
++
++    let first_only = fixture.events(&["--run-id", &first]);
++    assert!(!first_only.is_empty(), "first run has events");
++    assert!(
++        first_only.iter().all(|event| run_id_of(event) == Some(first.as_str())),
++        "first run filter excludes other runs"
++    );
++    assert!(
++        is_strictly_increasing(&first_only),
++        "first run events are in ascending sequence"
++    );
++
++    let second_only = fixture.events(&["--run-id", &second]);
++    assert!(!second_only.is_empty(), "second run has events");
++    assert!(
++        second_only.iter().all(|event| run_id_of(event) == Some(second.as_str())),
++        "second run filter excludes other runs"
++    );
++    assert!(
++        is_strictly_increasing(&second_only),
++        "second run events are in ascending sequence"
++    );
++
++    // Both runs belong to the same task, so the union matches the full ledger.
++    assert_eq!(
++        first_only.len() + second_only.len(),
++        all.len(),
++        "run filters partition the task's events"
++    );
++
++    // An unknown run id is a success with no output.
++    assert!(
++        fixture.events(&["--run-id", "does-not-exist"]).is_empty(),
++        "unknown run yields no output"
++    );
++}
++
++/// `--limit` caps the page and keeps descending selection ascending by `seq`.
++#[test]
++fn limit_returns_first_n_eligible_events_in_order() {
++    let fixture = Fixture::new();
++    let run = fixture.run_once();
++
++    let all = fixture.events(&["--run-id", &run]);
++    assert!(all.len() >= 2, "fixture run emits multiple events");
++
++    let limited = fixture.events(&["--run-id", &run, "--limit", "2"]);
++    assert_eq!(limited.len(), 2, "limit caps the page");
++    assert!(is_strictly_increasing(&limited), "limited page is ordered");
++
++    let expected: Vec<u64> = all.iter().take(2).map(seq).collect();
++    let seen: Vec<u64> = limited.iter().map(seq).collect();
++    assert_eq!(seen, expected, "limit returns the first eligible events");
++
++    // A limit larger than the ledger returns everything.
++    let generous = fixture.events(&["--run-id", &run, "--limit", "500"]);
++    assert_eq!(generous.len(), all.len(), "generous limit returns all events");
++}
++
++/// `--after` filters by cursor, and a cursor beyond the end returns nothing,
++/// including a cursor above SQLite's signed 64-bit range.
++#[test]
++fn cursor_filters_events_and_overflows_are_empty() {
++    let fixture = Fixture::new();
++    let run = fixture.run_once();
++
++    let all = fixture.events(&["--run-id", &run]);
++    let first_seq = seq(&all[0]);
++    let last_seq = seq(all.last().expect("events present"));
++
++    let after_first = fixture.events(&["--run-id", &run, "--after", &first_seq.to_string()]);
++    assert_eq!(
++        after_first.len(),
++        all.len() - 1,
++        "cursor excludes the first event"
++    );
++    assert!(
++        after_first.iter().all(|event| seq(event) > first_seq),
++        "cursor only keeps later events"
++    );
++    assert!(is_strictly_increasing(&after_first), "cursor page is ordered");
++
++    let after_last = fixture.events(&["--run-id", &run, "--after", &last_seq.to_string()]);
++    assert!(after_last.is_empty(), "cursor beyond the end is empty");
++
++    let huge = fixture.events(&["--run-id", &run, "--after", "18446744073709551615"]);
++    assert!(
++        huge.is_empty(),
++        "u64 cursor above the signed range is empty"
++    );
++
++    // Cursor and limit compose: at most N events after the cursor.
++    let page = fixture.events(&[
++        "--run-id",
++        &run,
++        "--after",
++        &first_seq.to_string(),
++        "--limit",
++        "1",
++    ]);
++    assert_eq!(page.len(), 1, "cursor + limit returns one event");
++    assert!(seq(&page[0]) > first_seq, "cursor + limit respects cursor");
++}

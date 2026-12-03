@@ -1,0 +1,74 @@
+diff --git a/crates/jiguang-platform/src/tools.rs b/crates/jiguang-platform/src/tools.rs
+index 8fc3f22..bf7db2a 100644
+--- a/crates/jiguang-platform/src/tools.rs
++++ b/crates/jiguang-platform/src/tools.rs
+@@ -441,7 +441,7 @@ impl WorkspaceTools<'_> {
+                     "{}:{}:{}",
+                     path.display(),
+                     index + 1,
+-                    preview(line, 512)
++                    line_preview(line, query)
+                 );
+                 hits += 1;
+                 if hits == 200 {
+@@ -654,6 +654,60 @@ pub fn validate_argv(argv: &[String]) -> Result<(), ToolResult> {
+     Ok(())
+ }
+ 
++/// Render a matching line so the first occurrence of `query` stays visible.
++///
++/// Lines up to 512 bytes are returned unchanged. Longer lines keep a window
++/// around the match, marking any omitted prefix or suffix with a single
++/// ellipsis, and never exceed 512 bytes including the markers.
++fn line_preview(line: &str, query: &str) -> String {
++    const LIMIT: usize = 512;
++    if line.len() <= LIMIT {
++        return line.to_owned();
++    }
++    let start = line.find(query).unwrap_or(0);
++    let mut keep = query.len().min(256);
++    while !line.is_char_boundary(start + keep) {
++        keep -= 1;
++    }
++    let tail_start = start + keep;
++    let tail_len = line.len() - tail_start;
++    let mut before = start;
++    let mut after = tail_len;
++    loop {
++        let markers = 3 * (usize::from(before < start) + usize::from(after < tail_len));
++        if keep + before + after + markers <= LIMIT {
++            break;
++        }
++        if before >= after && before > 0 {
++            before -= 1;
++            while !line.is_char_boundary(start - before) {
++                before -= 1;
++            }
++        } else if after > 0 {
++            after -= 1;
++            while !line.is_char_boundary(tail_start + after) {
++                after -= 1;
++            }
++        } else if before > 0 {
++            before -= 1;
++            while !line.is_char_boundary(start - before) {
++                before -= 1;
++            }
++        } else {
++            break;
++        }
++    }
++    let mut out = String::with_capacity(LIMIT);
++    if before < start {
++        out.push('…');
++    }
++    out.push_str(&line[start - before..tail_start + after]);
++    if after < tail_len {
++        out.push('…');
++    }
++    out
++}
++
+ fn preview(text: &str, limit: usize) -> String {
+     if text.len() <= limit {
+         return text.to_owned();

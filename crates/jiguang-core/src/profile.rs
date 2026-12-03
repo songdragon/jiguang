@@ -468,6 +468,13 @@ impl ProfileId {
         )
     }
 
+    pub(crate) fn uses_diagnostic_prewrite(self) -> bool {
+        matches!(
+            self,
+            Self::BaselineV1 | Self::OpenAiResponsesV9 | Self::DeepSeekFlashMessagesV19
+        )
+    }
+
     pub(crate) fn place_user_input(self, input: &str) -> (&str, &str) {
         if self.preserves_responses_task_history() {
             ("", input)

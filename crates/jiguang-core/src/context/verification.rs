@@ -286,7 +286,7 @@ impl Context<'_> {
     }
 
     fn prewrite_behavior_windows(&self) -> Option<Vec<SourceWindow>> {
-        if !self.can_project_prewrite() {
+        if !self.profile.uses_diagnostic_prewrite() || !self.prewrite_delivery_ready() {
             return None;
         }
         let criterion = self.task.criterion("behavior")?;

@@ -36,3 +36,5 @@ GPT 搜索已经通过实现的独立行为检查，缺工具说明和集成回�
 ### 桌面基准
 
 复用冻结的 Antigravity 2/2、ZCode 1/2。局部续作、原实现反例和完整冷启动各自计分。本轮窗口查询仍返回 0，ZCode 测试项目仍待到可交互界面核对路径后清理。 [桌面基准](../JG-0073-blind-self-development/evidence/desktop-baseline/README.md)
+
+[JG-0174](../JG-0174-portable-first-write/README.md) 记录 GLM 的首写，以及 Flash 分页通过严格质量后暴露的回归问题。

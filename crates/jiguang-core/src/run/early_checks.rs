@@ -41,10 +41,8 @@ pub(super) fn prewrite_search_action(
     workspace: &Snapshot,
     delivery: Option<&DeliveryBudget<'_>>,
 ) -> Option<ToolCall> {
-    if !matches!(
-        run.profile,
-        ProfileId::OpenAiResponsesV9 | ProfileId::DeepSeekFlashMessagesV19
-    ) || ledger.recovery_start.is_some()
+    if !run.profile.uses_diagnostic_prewrite()
+        || ledger.recovery_start.is_some()
         || workspace != &run.baseline
     {
         return None;
@@ -1243,7 +1241,9 @@ pub(super) fn quality_after_verified_behavior(
     missing: &[String],
     delivery: Option<&DeliveryBudget<'_>>,
 ) -> Option<ToolCall> {
-    if run.profile != ProfileId::OpenAiResponsesV9
+    let flash = run.profile == ProfileId::DeepSeekFlashMessagesV19;
+    if (!flash && run.profile != ProfileId::OpenAiResponsesV9)
+        || (flash && missing.iter().any(|id| id == "compile"))
         || ledger.recovery_start.is_some()
         || missing.iter().any(|id| id == "behavior")
         || !missing.iter().any(|id| id == "quality")
@@ -1257,14 +1257,15 @@ pub(super) fn quality_after_verified_behavior(
         .criterion("quality")
         .filter(|check| check.after_write.is_none())?;
     let history = ledger.revision_history();
-    let edited = history
+    let last_edit = history
         .iter()
-        .any(|entry| !entry.confirmed_file_edits().is_empty());
-    let attempted = history.iter().any(|entry| {
+        .rposition(|entry| !entry.confirmed_file_edits().is_empty())?;
+    let since = if flash { last_edit + 1 } else { 0 };
+    let attempted = history[since..].iter().any(|entry| {
         entry.result.status != ToolStatus::Skipped
             && matches!(&entry.intent.call, ToolCall::Verify { criterion_id } if *criterion_id == quality.id)
     });
-    (edited && !attempted).then(|| ToolCall::Verify {
+    (!attempted).then(|| ToolCall::Verify {
         criterion_id: quality.id.clone(),
     })
 }
@@ -1637,6 +1638,7 @@ mod tests {
         for profile in [
             ProfileId::DeepSeekFlashMessagesV19,
             ProfileId::OpenAiResponsesV9,
+            ProfileId::BaselineV1,
         ] {
             run.profile = profile;
             assert_eq!(
