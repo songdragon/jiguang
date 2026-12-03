@@ -33,6 +33,7 @@ impl InputSample {
 #[derive(Clone, Copy)]
 pub(super) enum InputProjection {
     Regular,
+    Responses,
     ScopedCompiler,
     ScopedEdit,
     CompactFlashFirstEdit,
@@ -41,6 +42,7 @@ pub(super) enum InputProjection {
 #[derive(Default)]
 struct Observations {
     count: u64,
+    lowest_input_rate: u64,
     highest_input_rate: u64,
     smallest_bytes: u64,
     largest_bytes: u64,
@@ -50,13 +52,14 @@ struct Observations {
 
 impl Observations {
     fn record(&mut self, shape: InputSample, input: u64) {
+        let rate = per_byte_rate(input, shape.bytes);
         if self.count == 0 {
             self.smallest_bytes = shape.bytes;
+            self.lowest_input_rate = rate;
         }
         self.count += 1;
-        self.highest_input_rate = self
-            .highest_input_rate
-            .max(per_byte_rate(input, shape.bytes));
+        self.lowest_input_rate = self.lowest_input_rate.min(rate);
+        self.highest_input_rate = self.highest_input_rate.max(rate);
         self.smallest_bytes = self.smallest_bytes.min(shape.bytes);
         self.largest_bytes = self.largest_bytes.max(shape.bytes);
         self.highest_non_ascii_rate = self.highest_non_ascii_rate.max(shape.non_ascii_rate());
@@ -67,6 +70,14 @@ impl Observations {
         self.count >= minimum_samples
             && shape.bytes >= self.smallest_bytes.div_ceil(2)
             && shape.bytes <= self.largest_bytes.saturating_add(self.largest_bytes / 4)
+    }
+
+    fn concordant_pair(&self, shape: InputSample) -> bool {
+        self.count == 2
+            && self.highest_input_rate <= self.lowest_input_rate + self.lowest_input_rate / 10
+            && self.largest_bytes <= self.smallest_bytes + self.smallest_bytes / 8
+            && shape.bytes >= self.smallest_bytes - self.smallest_bytes / 8
+            && shape.bytes <= self.largest_bytes + self.largest_bytes / 8
     }
 }
 
@@ -121,7 +132,9 @@ impl InputCalibration {
         } else {
             (&receipts.regular, MIN_SAMPLES)
         };
-        if !samples.comparable_size(shape, minimum) {
+        let concordant_pair =
+            matches!(projection, InputProjection::Responses) && samples.concordant_pair(shape);
+        if !samples.comparable_size(shape, minimum) && !concordant_pair {
             return None;
         }
         let non_ascii_limit = samples
@@ -129,8 +142,8 @@ impl InputCalibration {
             .saturating_add(NON_ASCII_MARGIN);
         let concentration = shape.non_ascii_rate().saturating_sub(non_ascii_limit);
         let extra = match projection {
-            InputProjection::Regular if concentration == 0 => 0,
-            InputProjection::Regular => return None,
+            InputProjection::Regular | InputProjection::Responses if concentration == 0 => 0,
+            InputProjection::Regular | InputProjection::Responses => return None,
             // A compact projection can remove ASCII while retaining the same multilingual
             // instructions. Reserve separately for the increased share seen in this body.
             InputProjection::CompactFlashFirstEdit
@@ -280,6 +293,80 @@ mod tests {
         assert!(
             calibration
                 .estimate(unicode, InputProjection::Regular)
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn two_concordant_responses_receipts_open_the_third_request() {
+        // Exact shape and receipts from the two cold runs in JG-0113.
+        for (first, second, unicode, measured, remaining) in [
+            (13_920, 14_176, 1_791, [3_113, 3_195], 13_528),
+            (13_932, 14_188, 1_794, [3_098, 3_180], 13_600),
+        ] {
+            let shape = |bytes, non_ascii_bytes| InputSample {
+                bytes,
+                non_ascii_bytes,
+                scoped_edit: false,
+            };
+            let standard = InputTokenEstimate {
+                tokens: second + 128,
+                method: InputEstimateMethod::EncodedBytes,
+            };
+            let output = 6_000;
+            let candidate = shape(second, unicode);
+            let mut calibration = InputCalibration::new(true);
+            let choose = |calibration: &InputCalibration, projection| {
+                calibration.choose(Some(candidate), standard, remaining, output, projection)
+            };
+            calibration.record(
+                Some(shape(first, unicode)),
+                Some(usage(measured[0])),
+                None,
+                true,
+            );
+            assert_eq!(
+                choose(&calibration, InputProjection::Responses).tokens,
+                standard.tokens
+            );
+            calibration.record(Some(candidate), Some(usage(measured[1])), None, true);
+            assert_eq!(
+                choose(&calibration, InputProjection::Regular).tokens,
+                standard.tokens
+            );
+            let selected = choose(&calibration, InputProjection::Responses);
+            assert!(matches!(
+                selected.method,
+                InputEstimateMethod::ReceiptCalibrated
+            ));
+            assert!(selected.tokens > measured[1]);
+            assert!(selected.tokens + output < remaining);
+            assert!(
+                calibration
+                    .estimate(
+                        shape(second + second / 8 + 1, unicode),
+                        InputProjection::Responses
+                    )
+                    .is_none()
+            );
+            assert!(
+                calibration
+                    .estimate(shape(second, unicode + 600), InputProjection::Responses)
+                    .is_none()
+            );
+        }
+    }
+
+    #[test]
+    fn two_responses_receipts_with_different_token_density_keep_the_standard_bound() {
+        let mut calibration = InputCalibration::new(true);
+        let shape = calibration.measure(&[b'x'; 14_000]).unwrap();
+        for tokens in [3_200, 3_600] {
+            calibration.record(Some(shape), Some(usage(tokens)), None, true);
+        }
+        assert!(
+            calibration
+                .estimate(shape, InputProjection::Responses)
                 .is_none()
         );
     }

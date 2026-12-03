@@ -5,10 +5,11 @@ use crate::{
     },
     event::Ledger,
     model::{
-        InputSample, InputTokenEstimate, ModelAdapter, ModelErrorKind, ReplayScope,
-        TokenReservation,
+        InputEstimateMethod, InputSample, InputTokenEstimate, ModelAdapter, ModelErrorKind,
+        ReplayScope, TokenReservation,
     },
     ports::{Effect, Snapshot, ToolCall, ToolExchange, ToolStatus},
+    profile::ProfileId,
     task::AcceptanceCriterion,
 };
 
@@ -248,6 +249,38 @@ enum RequestMode<'a, 'r> {
 }
 
 impl RequestMode<'_, '_> {
+    fn input_projection(
+        self,
+        context: &Context<'_>,
+        first_action: Option<FirstAction>,
+        method: InputEstimateMethod,
+    ) -> InputProjection {
+        if self.is_scoped_edit(context) {
+            return InputProjection::ScopedEdit;
+        }
+        if self.is_scoped_recheck() {
+            return InputProjection::ScopedCompiler;
+        }
+        match context.profile {
+            ProfileId::DeepSeekFlashMessagesV15
+            | ProfileId::DeepSeekFlashMessagesV16
+            | ProfileId::DeepSeekFlashMessagesV17
+            | ProfileId::DeepSeekFlashMessagesV18
+            | ProfileId::DeepSeekFlashMessagesV19
+                if first_action.is_some() =>
+            {
+                InputProjection::CompactFlashFirstEdit
+            }
+            ProfileId::OpenAiResponsesV9
+                if matches!(self, Self::Full { .. })
+                    && matches!(method, InputEstimateMethod::EncodedBytes) =>
+            {
+                InputProjection::Responses
+            }
+            _ => InputProjection::Regular,
+        }
+    }
+
     fn minimum_output(self, preferred_output: u64, context: &Context<'_>, first_edit: bool) -> u64 {
         let floor = match self {
             Self::Full { .. } | Self::CompactDelivery
@@ -693,24 +726,7 @@ pub(super) fn prepare_request(
                 input,
                 remaining_tokens,
                 output_budget_for_mode,
-                if mode.is_scoped_edit(context) {
-                    InputProjection::ScopedEdit
-                } else if mode.is_scoped_recheck() {
-                    InputProjection::ScopedCompiler
-                } else if first_action.is_some()
-                    && matches!(
-                        context.profile,
-                        crate::profile::ProfileId::DeepSeekFlashMessagesV15
-                            | crate::profile::ProfileId::DeepSeekFlashMessagesV16
-                            | crate::profile::ProfileId::DeepSeekFlashMessagesV17
-                            | crate::profile::ProfileId::DeepSeekFlashMessagesV18
-                            | crate::profile::ProfileId::DeepSeekFlashMessagesV19
-                    )
-                {
-                    InputProjection::CompactFlashFirstEdit
-                } else {
-                    InputProjection::Regular
-                },
+                mode.input_projection(context, first_action, input.method),
             );
             let affordable_output = remaining_tokens.saturating_sub(input.tokens);
             if output_budget_for_mode > affordable_output
@@ -1426,6 +1442,124 @@ mod tests {
         assert!(encoded.contains("latest tool result"));
         assert!(!encoded.contains("old broad discovery"));
         assert!(!encoded.contains("100 |"));
+    }
+
+    #[test]
+    fn flash_focuses_on_an_observed_edit_before_repeating_the_baseline_check() {
+        let (mut ledger, mut run, behavior) = baseline_fixture();
+        run.profile = ProfileId::DeepSeekFlashMessagesV19;
+        ledger.task.goal = "Fix `src/a.rs` and add the regression.".into();
+        ledger.task.acceptance_criteria.push(AcceptanceCriterion {
+            id: "regression".into(),
+            after_write: Some("tests/verify.rs".into()),
+            ..behavior.clone()
+        });
+        let discovery = |call, result| ToolExchange {
+            intent: ToolIntent {
+                execution_id: "discovery".into(),
+                batch_id: None,
+                call,
+                effect: Effect::ReadOnly,
+                replay: None,
+            },
+            result,
+        };
+        let failed = verification(&behavior, &run.baseline, 1);
+        let mut read = ToolResult::new(
+            ToolStatus::Ok,
+            "src/a.rs sha256=digest\n3 | fn target() {}\n",
+        );
+        read.file_read_sha256 = Some(Box::new(FileReadDigest("digest".into())));
+        ledger.history = vec![
+            failed,
+            discovery(
+                ToolCall::Search {
+                    query: "target".into(),
+                    path: Some("src/a.rs".into()),
+                },
+                ToolResult::new(ToolStatus::Ok, "1 match"),
+            ),
+            discovery(
+                ToolCall::ListFiles {
+                    path: Some("src".into()),
+                },
+                ToolResult::new(ToolStatus::Ok, "src/a.rs"),
+            ),
+            discovery(
+                ToolCall::ReadFile {
+                    path: "src/a.rs".into(),
+                    start_line: Some(3),
+                    end_line: Some(3),
+                },
+                read,
+            ),
+        ];
+        let missing = ["behavior".into(), "regression".into()];
+        let delivery = DeliveryBudget::plan(&ledger, &missing, 30);
+        let checks = observed_checks(&ledger, &run, &run.baseline);
+        let mut context = Context {
+            task: &ledger.task,
+            project_instructions: None,
+            baseline: &run.baseline,
+            workspace: &run.baseline,
+            changed_paths: &[],
+            missing_criteria: &missing,
+            observed_checks: &checks,
+            historical_baseline_failures: &[],
+            remaining_tool_calls: 30,
+            remaining_tokens: 8_175,
+            delivery: delivery.as_ref(),
+            discovery_streak: 2,
+            granted_commands: &[],
+            user_input: "",
+            trailing_user_input: "",
+            profile: run.profile,
+            tools: &run.profile.tools(false),
+            feedback: "",
+            omitted_tool_exchanges: 0,
+            history: &ledger.history,
+            assistant_replays: &ledger.assistant_replays,
+            recovery_start: None,
+        };
+        assert!(!context.can_focus_first_edit());
+        context.discovery_streak = 3;
+        context.observed_checks = &[];
+        assert!(!context.can_focus_first_edit());
+        context.observed_checks = &checks;
+        let scope = ReplayScope {
+            binding: &run.model,
+            version: 1,
+            profile: run.profile,
+            client: WireFixture.client_id(),
+        };
+        let result = prepare_request(
+            &mut context,
+            None,
+            None,
+            scope,
+            &WireFixture,
+            RequestLimits {
+                input_bytes: 32_000,
+                remaining_tokens: 8_175,
+                output_budget: 6_000,
+                calibration: &InputCalibration::new(false),
+                review_usage: &ReviewUsage::default(),
+                first_edit_reads: 0,
+            },
+        )
+        .unwrap();
+        assert!(matches!(
+            result.first_action,
+            Some(FirstAction::InspectVisible)
+        ));
+        let request: serde_json::Value = serde_json::from_slice(&result.bytes).unwrap();
+        let tools = request["tools"].as_array().unwrap();
+        assert!(tools.iter().any(|tool| tool["name"] == "edit_file"));
+        assert!(!tools.iter().any(|tool| tool["name"] == "verify"));
+        let prompt = String::from_utf8(result.bytes).unwrap();
+        assert!(prompt.contains("\"version_id\":4"));
+        assert!(prompt.contains("3 | fn target() {}"));
+        assert!(prompt.contains("failure_before_first_recorded_edit"));
     }
 
     #[test]

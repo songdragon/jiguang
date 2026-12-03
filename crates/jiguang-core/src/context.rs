@@ -56,6 +56,7 @@ const ARTIFACT_PREVIEW_NOTE: &str =
     "\n[Replay preview shortened. Use read_artifact with the captured output references.]";
 const FILE_PREVIEW_NOTE: &str = "\n[Earlier source preview shortened.]";
 const RECENT_DISCOVERY_CALLS: usize = 6;
+const BASELINE_DISCOVERY_CALLS: usize = 3;
 
 #[derive(Clone, Copy)]
 pub(crate) enum RequestPresentation<'a> {
@@ -893,6 +894,11 @@ impl Context<'_> {
                 "A registered check has failed repeatedly on the current workspace. Use its latest diagnostic to inspect or repair the cause. Retry unchanged inputs when there is a concrete reason to expect a transient result.".into(),
             ));
         }
+        if action.is_none() && self.has_flash_baseline_diagnostic() {
+            items.push(PromptItem::Feedback(
+                "The baseline failure is already recorded for this workspace. Use that diagnostic to locate the implementation change. After editing, run the required checks on the changed workspace.".into(),
+            ));
+        }
         if !self.feedback.is_empty() {
             items.push(PromptItem::Feedback(self.feedback.into()));
         }
@@ -944,6 +950,11 @@ impl Context<'_> {
     }
 
     pub(crate) fn can_focus_first_edit(&self) -> bool {
+        let discovery_limit = if self.has_flash_baseline_diagnostic() {
+            BASELINE_DISCOVERY_CALLS
+        } else {
+            RECENT_DISCOVERY_CALLS
+        };
         matches!(
             self.profile,
             ProfileId::DeepSeekFlashMessagesV10
@@ -958,7 +969,7 @@ impl Context<'_> {
                 | ProfileId::DeepSeekFlashMessagesV19
         ) && self.recovery_start.is_none()
             && self.changed_paths.is_empty()
-            && self.discovery_streak >= RECENT_DISCOVERY_CALLS
+            && self.discovery_streak >= discovery_limit
             && self.delivery.is_some_and(|plan| plan.has_pending_write())
             && self
                 .history
@@ -969,6 +980,23 @@ impl Context<'_> {
                 .any(|(path, _, source)| {
                     !source.is_empty() && self.task.names_path(std::path::Path::new(path))
                 })
+    }
+
+    fn has_flash_baseline_diagnostic(&self) -> bool {
+        self.profile == ProfileId::DeepSeekFlashMessagesV19
+            && self.recovery_start.is_none()
+            && self.changed_paths.is_empty()
+            && self.observed_checks.iter().any(|check| {
+                check.exit_code != 0
+                    && check.matches_workspace
+                    && check.matches_run_baseline
+                    && check
+                        .failure_before_first_recorded_edit
+                        .as_ref()
+                        .is_some_and(|failure| {
+                            failure.workspace_fingerprint == self.workspace.fingerprint
+                        })
+            })
     }
 
     fn source_view<'a>(
