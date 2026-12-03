@@ -400,6 +400,7 @@ fn resolve_profile(
         Some(ProfileChoice::OpenAiResponsesV3) => ProfileId::OpenAiResponsesV3,
         Some(ProfileChoice::OpenAiResponsesV4) => ProfileId::OpenAiResponsesV4,
         Some(ProfileChoice::OpenAiResponsesV5) => ProfileId::OpenAiResponsesV5,
+        Some(ProfileChoice::OpenAiResponsesV6) => ProfileId::OpenAiResponsesV6,
         Some(ProfileChoice::DeepSeekV4Pro) => ProfileId::DeepSeekV4ProV1,
         Some(ProfileChoice::DeepSeekV4ProV2) => ProfileId::DeepSeekV4ProV2,
         Some(ProfileChoice::DeepSeekFlashMessages) => ProfileId::DeepSeekFlashMessagesV1,
@@ -414,6 +415,8 @@ fn resolve_profile(
         Some(ProfileChoice::DeepSeekFlashMessagesV11) => ProfileId::DeepSeekFlashMessagesV11,
         Some(ProfileChoice::DeepSeekFlashMessagesV12) => ProfileId::DeepSeekFlashMessagesV12,
         Some(ProfileChoice::DeepSeekFlashMessagesV13) => ProfileId::DeepSeekFlashMessagesV13,
+        Some(ProfileChoice::DeepSeekFlashMessagesV14) => ProfileId::DeepSeekFlashMessagesV14,
+        Some(ProfileChoice::DeepSeekFlashMessagesV15) => ProfileId::DeepSeekFlashMessagesV15,
         None => previous
             .filter(|run| run.model == *binding)
             .map_or_else(automatic, |run| run.profile),

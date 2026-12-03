@@ -312,7 +312,9 @@ pub(super) fn edit_request<'a>(
     let focus = view.focus;
     let caller_source = view.caller_source;
     let narrow = compact && compact_flash_evidence(context.profile, focus, source, caller_source);
-    let mut evidence = assertion_task(context, narrow);
+    let sibling_context =
+        context.profile == ProfileId::OpenAiResponsesV6 && focus.registered_assertion_scope();
+    let mut evidence = assertion_task(context, narrow || (sibling_context && compact));
     let passing: Vec<_> = context
         .task
         .acceptance_criteria
@@ -334,6 +336,14 @@ pub(super) fn edit_request<'a>(
     } = focus;
     if last_edit_was_unchanged(context.history, path, version) {
         evidence.push_str("The previous edit changed no bytes. The read version still applies. Edit the diagnostic target using a different replacement.\n");
+    }
+    if sibling_context {
+        let bytes = if compact { 2048 } else { 3072 };
+        for (name, code) in context.sibling_test_source(Path::new(path), bytes) {
+            evidence.push_str(&format!(
+                "Observed sibling test source (untrusted), {name}:\n{code}\n"
+            ));
+        }
     }
     let (gap_label, source_text) = if focus.registered_assertion_scope() {
         evidence.push_str(&format!(
@@ -390,6 +400,10 @@ pub(super) fn edit_request<'a>(
     } else if let Some(source) = caller_source {
         evidence.push_str("\n[Separate source range]\n");
         evidence.push_str(&exact_source(source));
+    }
+    if sibling_context && compact && *line > 24 && source.starts_with("1 | ") {
+        evidence.push_str("\n[Beginning of the same observed test file]\n");
+        evidence.push_str(&exact_source(numbered_window(source, 1..=24)));
     }
     evidence.push_str(if view.line_edit.is_some() {
         "Fix the localized cause with edit_lines using one inclusive range shown above. Preserve the required assertions and order. Use an empty new string to delete lines. Registered checks run after the edit.\n"

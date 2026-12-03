@@ -1,0 +1,100 @@
+{
+  "v14": {
+    "next_request": {
+      "refused": "Token budget has 6899 remaining. Required context is estimated at 6872 input tokens and needs 2048 output tokens."
+    },
+    "profile": "deepseek-flash-messages-v14",
+    "remaining_tokens": 6899,
+    "requests": [
+      {
+        "event_seq": 44,
+        "focused_first_action": true,
+        "reservation": {
+          "input": {
+            "method": "deep_seek_flash_messages",
+            "tokens": 9487
+          },
+          "output_tokens": 6000
+        },
+        "wire_bytes": 18718
+      },
+      {
+        "event_seq": 46,
+        "focused_first_action": true,
+        "reservation": {
+          "input": {
+            "method": "deep_seek_flash_messages",
+            "tokens": 9643
+          },
+          "output_tokens": 6000
+        },
+        "wire_bytes": 19029
+      },
+      {
+        "event_seq": 51,
+        "focused_first_action": true,
+        "reservation": {
+          "input": {
+            "method": "deep_seek_flash_messages",
+            "tokens": 9009
+          },
+          "output_tokens": 3776
+        },
+        "wire_bytes": 17762
+      }
+    ]
+  },
+  "v15": {
+    "next_request": {
+      "focused_first_action": true,
+      "reservation": {
+        "input": {
+          "method": "receipt_calibrated",
+          "tokens": 4820
+        },
+        "output_tokens": 2079
+      },
+      "wire_bytes": 12438
+    },
+    "profile": "deepseek-flash-messages-v15",
+    "remaining_tokens": 6899,
+    "requests": [
+      {
+        "event_seq": 44,
+        "focused_first_action": true,
+        "reservation": {
+          "input": {
+            "method": "deep_seek_flash_messages",
+            "tokens": 9347
+          },
+          "output_tokens": 6000
+        },
+        "wire_bytes": 18438
+      },
+      {
+        "event_seq": 46,
+        "focused_first_action": true,
+        "reservation": {
+          "input": {
+            "method": "deep_seek_flash_messages",
+            "tokens": 9503
+          },
+          "output_tokens": 6000
+        },
+        "wire_bytes": 18749
+      },
+      {
+        "event_seq": 51,
+        "focused_first_action": true,
+        "reservation": {
+          "input": {
+            "method": "deep_seek_flash_messages",
+            "tokens": 8869
+          },
+          "output_tokens": 3916
+        },
+        "wire_bytes": 17482
+      }
+    ]
+  }
+}

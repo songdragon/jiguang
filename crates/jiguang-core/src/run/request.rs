@@ -368,12 +368,17 @@ pub(super) fn prepare_request(
     let preserves_request_prefix = model.preserves_request_prefix();
     let first_edit = !preserves_request_prefix && context.can_focus_first_edit();
     let first_action = (first_edit
-        && context.profile == crate::profile::ProfileId::DeepSeekFlashMessagesV13)
-        .then_some(if first_edit_read_used {
-            FirstAction::Edit
-        } else {
-            FirstAction::InspectOrEdit
-        });
+        && matches!(
+            context.profile,
+            crate::profile::ProfileId::DeepSeekFlashMessagesV13
+                | crate::profile::ProfileId::DeepSeekFlashMessagesV14
+                | crate::profile::ProfileId::DeepSeekFlashMessagesV15
+        ))
+    .then_some(if first_edit_read_used {
+        FirstAction::Edit
+    } else {
+        FirstAction::InspectOrEdit
+    });
     let action_tools = first_action.map(|action| action.tools(context.tools));
     // Evidence comes from the full history, independently of the replay messages we can afford.
     let edit_presentation = RequestPresentation::FirstEdit {
@@ -483,6 +488,10 @@ pub(super) fn prepare_request(
                 output_tokens,
                 if mode.is_scoped_compiler() {
                     InputProjection::ScopedCompiler
+                } else if first_action.is_some()
+                    && context.profile == crate::profile::ProfileId::DeepSeekFlashMessagesV15
+                {
+                    InputProjection::CompactFlashFirstEdit
                 } else {
                     InputProjection::Regular
                 },

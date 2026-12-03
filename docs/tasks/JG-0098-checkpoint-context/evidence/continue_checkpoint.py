@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Resume a frozen checkpoint in its original isolated checkout and grade its patch."""
+
+import argparse
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+sys.dont_write_bytecode = True
+TASKS = Path(__file__).resolve().parents[2]
+BENCH = TASKS / "JG-0073-blind-self-development/evidence"
+sys.path.insert(0, str(TASKS / "JG-0091-clean-tree-matrix/evidence"))
+from run_matrix import check_desktop, dump, observe, trace_summary
+
+sys.path.insert(0, str(BENCH))
+from grade import migration
+
+POLICIES = {
+    "gpt-search": ("openai-responses-v5", "openai-responses-v6", "gpt-6.2-sol",
+                   "https://api.openai.com/v1/responses", "OPENAI_API_KEY", 16000, "search"),
+    "flash-events": ("deepseek-flash-messages-v13", "deepseek-flash-messages-v14", "deepseek-flash",
+                     "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 24000, "events"),
+}
+
+
+def load(path):
+    return json.loads(path.read_bytes())
+
+
+def run(args, case):
+    previous_profile, profile, model, endpoint, key, cap, subject = POLICIES[args.case]
+    original = load(args.checkpoint / "status.json")
+    prior = original["run"]
+    assert prior["profile"] == previous_profile
+    assert (prior["model"]["model"], prior["model"]["endpoint"]) == (model, endpoint)
+    assert load(case / "case.json")["task"] == subject
+    paths, patch = migration.paths_and_patch(args.workspace)
+    assert patch.encode() == (case / "candidate.diff").read_bytes()
+    assert os.environ.get(key)
+    args.out.mkdir(mode=0o700)
+    shutil.copytree(args.workspace, args.out / "workspace-before", symlinks=True)
+    shutil.copytree(args.checkpoint / "state", args.out / "state")
+    env = {name: value for name, value in os.environ.items()
+           if not name.endswith("_API_KEY") or name == key}
+    prefix = [args.binary, "--workspace", args.workspace, "--data-dir", args.out / "state"]
+    before = json.loads(subprocess.check_output([*prefix, "status", "--json"], env=env))
+    assert before["run"]["id"] == prior["id"]
+    assert before["report"] == original["report"]
+    target = f"crates/jiguang-cli/tests/{'search_preview' if subject == 'search' else 'event_pages'}.rs"
+    formatter = ["rustfmt", "--edition", "2024", "--config", "skip_children=true", target]
+    settings = ["--profile", profile, "--max-tokens", str(cap), "--max-input-bytes", "32000",
+                "--max-output-tokens", "6000", "--max-tools", "18", "--max-steps", "10",
+                "--max-runs", "1", "--timeout", "300", "--request-timeout", "70",
+                "--format-on-closeout", prior["format_on_closeout"],
+                "--allow-command", json.dumps(formatter)]
+    dump(args.out / "manifest.json", {
+        "binary_sha256": sha256(args.binary.read_bytes()).hexdigest(),
+        "subject": subject, "start_run": prior["id"], "start_paths": paths,
+        "start_patch_sha256": sha256(patch.encode()).hexdigest(),
+        "prior_outcome": original["report"]["outcome"],
+        "prior_run_tokens": original["report"]["known_tokens"],
+        "prior_cumulative_tokens": sum(
+            row["report"]["known_tokens"] for line in
+            (args.checkpoint / "events.jsonl").read_text().splitlines()
+            if (row := json.loads(line))["kind"] == "run_settled"
+        ),
+        "provider": prior["model"], "settings": settings,
+    })
+    with (args.out / "run.log").open("x") as log:
+        result = subprocess.run([*prefix, "resume", *settings], cwd=args.workspace, env=env,
+                                stdout=log, stderr=subprocess.STDOUT, timeout=335)
+    for file, flag in (("status.json", "--json"), ("events.jsonl", "--events")):
+        with (args.out / file).open("x") as output:
+            subprocess.run([*prefix, "status", flag], env=env, stdout=output,
+                           check=True, timeout=30)
+    return result.returncode
+
+
+def grade(args, case, cli_exit):
+    original = load(args.checkpoint / "status.json")
+    after = load(args.out / "status.json")
+    manifest = load(args.out / "manifest.json")
+    assert after["run"]["resumed_from"] == original["run"]["id"] == manifest["start_run"]
+    assert after["task"] == original["task"]
+    run_id = after["run"]["id"]
+    events = args.out / "events.jsonl"
+    rows = [row for line in events.read_text().splitlines()
+            if (row := json.loads(line)).get("run_id") == run_id]
+    requests, checks = trace_summary(rows)
+    judge = args.out / "judge"
+    judge.mkdir()
+    shutil.copytree(args.workspace, judge / "workspace", symlinks=True)
+    shutil.copyfile(case / "case.json", judge / "case.json")
+    env = {key: value for key, value in os.environ.items() if not key.endswith("_API_KEY")}
+    with (args.out / "judge.log").open("x") as log:
+        result = subprocess.run([sys.executable, BENCH / "grade.py", "judge", "--case", judge],
+                                env=env, stdout=log, stderr=subprocess.STDOUT, timeout=840)
+    assert result.returncode in (0, 1)
+    report = {"cli_exit": cli_exit, "ledger": observe(events, run_id), "requests": requests,
+              "checks": checks, "grade": load(judge / "grade.json"),
+              "cumulative_known_tokens": manifest["prior_cumulative_tokens"]
+              + after["report"]["known_tokens"]}
+    dump(args.out / "receipt.json", report)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--case", choices=POLICIES, required=True)
+    for name in ("checkpoint", "workspace", "out"):
+        parser.add_argument(f"--{name}", type=lambda value: Path(value).resolve(), required=True)
+    parser.add_argument("--binary", type=lambda value: Path(value).resolve())
+    parser.add_argument("--settled", action="store_true",
+                        help="Score an existing checkpoint output without a model call.")
+    args = parser.parse_args()
+    check_desktop()
+    case = args.checkpoint / "judge" if args.case == "gpt-search" else args.checkpoint
+    if not args.settled and not args.binary:
+        parser.error("Live continuation requires --binary")
+    grade(args, case, None if args.settled else run(args, case))

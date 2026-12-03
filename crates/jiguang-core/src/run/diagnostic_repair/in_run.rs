@@ -77,7 +77,9 @@ impl Recovery {
     ) -> Option<ToolCall> {
         if !matches!(
             run.profile,
-            ProfileId::OpenAiResponsesV4 | ProfileId::OpenAiResponsesV5
+            ProfileId::OpenAiResponsesV4
+                | ProfileId::OpenAiResponsesV5
+                | ProfileId::OpenAiResponsesV6
         ) || !self.can_enter(ledger)
             || run.budget.tools.saturating_sub(ledger.run_tools)
                 <= ledger.task.acceptance_criteria.len() as u64 + 2
@@ -93,8 +95,10 @@ impl Recovery {
                 Some((check.id.as_str(), index, failure))
             })
             .max_by_key(|(_, index, _)| *index)?;
-        let first_write = if run.profile == ProfileId::OpenAiResponsesV5
-            && run.resumed_from.is_some()
+        let first_write = if matches!(
+            run.profile,
+            ProfileId::OpenAiResponsesV5 | ProfileId::OpenAiResponsesV6
+        ) && run.resumed_from.is_some()
             && workspace == &run.baseline
         {
             // The verifier still has to match the current revision and the exact resumed snapshot.
@@ -107,6 +111,45 @@ impl Recovery {
         match self.activate(ledger, run, workspace, repair)? {
             RecoveryEntry::WithSource => None,
             RecoveryEntry::Read(calls) => calls.into_iter().next(),
+        }
+    }
+
+    pub(in crate::run) fn prepare_resumed_regression(
+        &mut self,
+        ledger: &Ledger,
+        run: &Run,
+        workspace: &Snapshot,
+    ) -> Option<RecoveryEntry> {
+        if run.profile != ProfileId::OpenAiResponsesV6
+            || run.resumed_from.is_none()
+            || workspace != &run.baseline
+            || !self.can_enter(ledger)
+            || run.budget.tools.saturating_sub(ledger.run_tools)
+                <= ledger.task.acceptance_criteria.len() as u64 + 1
+        {
+            return None;
+        }
+        let repair = self.current_registered_assertion(ledger, run, workspace)?;
+        let diagnostic_read = repair.read_diagnostic_source();
+        let prefix = (repair.hunk_line <= 96
+            && !repair
+                .recent_source(&ledger.history[repair.proof_index + 1..])
+                .is_some_and(|(_, source)| source.starts_with("1 | ")))
+        .then(|| ToolCall::ReadFile {
+            path: repair.path.clone(),
+            start_line: Some(1),
+            end_line: Some(repair.hunk_line.saturating_add(42)),
+        });
+        let entry = self.activate(ledger, run, workspace, repair)?;
+        match (entry, prefix) {
+            (RecoveryEntry::Read(mut calls), Some(prefix))
+                if calls.first() == Some(&diagnostic_read) =>
+            {
+                calls[0] = prefix;
+                Some(RecoveryEntry::Read(calls))
+            }
+            (RecoveryEntry::WithSource, Some(prefix)) => Some(RecoveryEntry::Read(vec![prefix])),
+            (entry, _) => Some(entry),
         }
     }
 
@@ -125,10 +168,12 @@ impl Recovery {
     ) -> Option<RecoveryEntry> {
         let site = (repair.path.clone(), repair.hunk_line);
         if self.attempted_sites.contains(&site)
-            || self
-                .focus
-                .as_ref()
-                .is_some_and(|focus| focus.repair.proof_index >= repair.proof_index)
+            || self.focus.as_ref().is_some_and(|focus| {
+                focus.repair.proof_index > repair.proof_index
+                    || (focus.repair.proof_index == repair.proof_index
+                        && (!repair.registered_assertion_scope()
+                            || focus.repair.registered_assertion_scope()))
+            })
         {
             return None;
         }

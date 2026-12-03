@@ -36,6 +36,7 @@ impl InputShape {
 pub(super) enum InputProjection {
     Regular,
     ScopedCompiler,
+    CompactFlashFirstEdit,
 }
 
 #[derive(Default)]
@@ -45,6 +46,7 @@ struct Observations {
     smallest_bytes: u64,
     largest_bytes: u64,
     highest_non_ascii_rate: u64,
+    largest_non_ascii_bytes: u64,
 }
 
 impl Observations {
@@ -59,6 +61,7 @@ impl Observations {
         self.smallest_bytes = self.smallest_bytes.min(shape.bytes);
         self.largest_bytes = self.largest_bytes.max(shape.bytes);
         self.highest_non_ascii_rate = self.highest_non_ascii_rate.max(shape.non_ascii_rate());
+        self.largest_non_ascii_bytes = self.largest_non_ascii_bytes.max(shape.non_ascii_bytes);
     }
 
     fn comparable_size(&self, shape: InputShape) -> bool {
@@ -89,18 +92,24 @@ impl InputCalibration {
             .0
             .as_ref()
             .filter(|samples| samples.comparable_size(shape))?;
+        let non_ascii_limit = samples
+            .highest_non_ascii_rate
+            .saturating_add(NON_ASCII_MARGIN);
+        let concentration = shape.non_ascii_rate().saturating_sub(non_ascii_limit);
         let extra = match projection {
-            InputProjection::Regular => {
-                if shape.non_ascii_rate()
-                    > samples
-                        .highest_non_ascii_rate
-                        .saturating_add(NON_ASCII_MARGIN)
-                {
-                    return None;
-                }
-                0
+            InputProjection::Regular if concentration == 0 => 0,
+            InputProjection::Regular => return None,
+            // A compact projection can remove ASCII while retaining the same multilingual
+            // instructions. Reserve separately for the increased share seen in this body.
+            InputProjection::CompactFlashFirstEdit
+                if shape.non_ascii_bytes <= samples.largest_non_ascii_bytes =>
+            {
+                shape
+                    .bytes
+                    .saturating_mul(concentration)
+                    .div_ceil(RATE_SCALE)
             }
-            // Project instructions can occupy a greater share of a compact request.
+            InputProjection::CompactFlashFirstEdit => return None,
             InputProjection::ScopedCompiler => shape.non_ascii_bytes,
         };
         let tokens = shape
@@ -137,7 +146,7 @@ impl InputCalibration {
         shape: Option<InputShape>,
         usage: Option<Usage>,
         reservation: Option<InputTokenEstimate>,
-        successful: bool,
+        metered_response: bool,
     ) {
         let Some(samples) = self.0.as_mut() else {
             return;
@@ -153,7 +162,7 @@ impl InputCalibration {
             self.0 = None;
             return;
         }
-        if let Some(shape) = shape.filter(|_| successful) {
+        if let Some(shape) = shape.filter(|_| metered_response) {
             samples.record(shape, usage.input_tokens);
         }
     }
@@ -245,6 +254,60 @@ mod tests {
             calibration
                 .estimate(too_short, InputProjection::ScopedCompiler)
                 .is_none()
+        );
+    }
+
+    #[test]
+    fn comparable_flash_receipts_restore_edit_output_after_action_rejections() {
+        let mut calibration = InputCalibration::new(true);
+        let shape = |bytes| InputShape {
+            bytes,
+            non_ascii_bytes: 1791,
+        };
+        let standard = InputTokenEstimate {
+            tokens: 6128,
+            method: InputEstimateMethod::DeepSeekFlashMessages,
+        };
+        let reserve = |calibration: &InputCalibration, body, projection| {
+            calibration.choose(Some(body), standard, 6899, 2048, projection)
+        };
+        // The compact request drops ASCII replay while retaining the multilingual instructions.
+        for (bytes, tokens) in [(18_438, 5261), (18_749, 5324)] {
+            calibration.record(Some(shape(bytes)), Some(usage(tokens)), None, true);
+        }
+        assert_eq!(
+            reserve(
+                &calibration,
+                shape(12000),
+                InputProjection::CompactFlashFirstEdit
+            )
+            .tokens,
+            standard.tokens,
+        );
+        calibration.record(Some(shape(17_482)), Some(usage(4824)), None, true);
+        assert_eq!(
+            reserve(&calibration, shape(12000), InputProjection::Regular).tokens,
+            standard.tokens,
+        );
+        let chosen = reserve(
+            &calibration,
+            shape(12000),
+            InputProjection::CompactFlashFirstEdit,
+        );
+        assert!(matches!(
+            chosen.method,
+            InputEstimateMethod::ReceiptCalibrated
+        ));
+        assert_eq!(chosen.tokens, 4723);
+        assert!(6899 - chosen.tokens >= 2048);
+
+        let unseen = InputShape {
+            bytes: 12000,
+            non_ascii_bytes: 1792,
+        };
+        assert_eq!(
+            reserve(&calibration, unseen, InputProjection::CompactFlashFirstEdit).tokens,
+            standard.tokens,
         );
     }
 

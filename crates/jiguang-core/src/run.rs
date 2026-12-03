@@ -365,14 +365,26 @@ async fn drive(
                 early_checks::delivery_recheck(ledger, run, &workspace, &missing, delivery.as_ref())
             })
             .flatten();
-        if let Some(action) =
-            delivery_check.or_else(|| recovery.prepare_compiler_repair(ledger, run, &workspace))
-        {
-            queue_runtime_tool(ledger, store, action, &mut control.on_event)?;
-            if let Some(outcome) =
-                execute_batch(ledger, store, tools, run, control, work, &mut progress).await?
-            {
-                return Ok(outcome);
+        let runtime_actions = if let Some(check) = delivery_check {
+            vec![check]
+        } else {
+            match recovery.prepare_resumed_regression(ledger, run, &workspace) {
+                Some(RecoveryEntry::Read(calls)) => calls,
+                Some(RecoveryEntry::WithSource) => Vec::new(),
+                None => recovery
+                    .prepare_compiler_repair(ledger, run, &workspace)
+                    .into_iter()
+                    .collect(),
+            }
+        };
+        if !runtime_actions.is_empty() {
+            for action in runtime_actions {
+                queue_runtime_tool(ledger, store, action, &mut control.on_event)?;
+                if let Some(outcome) =
+                    execute_batch(ledger, store, tools, run, control, work, &mut progress).await?
+                {
+                    return Ok(outcome);
+                }
             }
             continue;
         }
@@ -392,7 +404,9 @@ async fn drive(
             remaining_tokens,
             delivery: delivery.as_ref(),
             discovery_streak: if run.profile.compacts_discovery() {
-                ledger.history[progress.history_start..]
+                ledger
+                    .resumed_discovery(&workspace)
+                    .unwrap_or(&ledger.history[progress.history_start..])
                     .iter()
                     .rev()
                     .take_while(|exchange| exchange.intent.effect == Effect::ReadOnly)
@@ -493,26 +507,42 @@ async fn drive(
         (control.on_event)(&start);
         let request_time = Duration::from_secs(run.budget.request_seconds)
             .min(deadline.saturating_duration_since(Instant::now()));
-        let result = tokio::select! {
+        let model_reply = tokio::select! {
             biased;
             _ = cancel.cancelled() => Err(ModelError::new(ModelErrorKind::Cancelled, "Model request cancelled.")),
             result = timeout(request_time, model.next_turn(request, &mut control.on_text)) =>
                 result.unwrap_or_else(|_| Err(ModelError::new(ModelErrorKind::Timeout, "Model request timed out."))),
-        }
-        .and_then(|reply| {
+        };
+        let decoded_reply = model_reply.is_ok();
+        let result = model_reply.and_then(|reply| {
             let repair = repair_view.as_ref().filter(|_| repair_only);
             let mode = match first_action {
                 Some(action) => DeliveryMode::FirstAction(action),
                 None if compact_delivery => DeliveryMode::Regression,
                 None => DeliveryMode::Normal,
             };
-            validate_reply(reply, completion_only, repair, delivery.as_ref(), mode, ledger, scope)
+            validate_reply(
+                reply,
+                completion_only,
+                repair,
+                delivery.as_ref(),
+                mode,
+                ledger,
+                scope,
+            )
         });
         ledger.apply(start)?;
         let (usage, error) = match &result {
             Ok(reply) => (reply.usage, None),
             Err(error) => (error.usage, Some(error.clone())),
         };
+        // Rejected actions do not change the measured input cost of a decoded response.
+        let metered_response = result.is_ok()
+            || (run.profile == ProfileId::DeepSeekFlashMessagesV15
+                && decoded_reply
+                && error
+                    .as_ref()
+                    .is_some_and(|error| error.kind == ModelErrorKind::InvalidOutput));
         ledger.record(
             store,
             Event::ModelFinished { usage, error },
@@ -522,7 +552,7 @@ async fn drive(
             calibration_sample,
             usage,
             token_reservation.map(|reservation| reservation.input),
-            result.is_ok(),
+            metered_response,
         );
         let accounted_tokens = ledger.accounted_tokens();
         if accounted_tokens > run.budget.tokens {

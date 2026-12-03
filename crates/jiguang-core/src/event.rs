@@ -6,6 +6,7 @@ use crate::{
     completion::MissingCheck,
     model::{ModelError, ReplayRef, TokenReservation, Usage},
     ports::{PlannedTool, Snapshot, ToolExchange, ToolIntent, ToolResult, ToolStatus},
+    profile::ProfileId,
     run::{Run, RunOutcome, RunReport, RunSettings},
     task::Task,
 };
@@ -160,6 +161,7 @@ pub struct Ledger {
     pending_reservation: Option<TokenReservation>,
     pub run_tools: u64,
     run_history_start: usize,
+    resumed_discovery_start: Option<usize>,
     revision_history_start: usize,
 }
 
@@ -220,6 +222,7 @@ impl Ledger {
             pending_reservation: None,
             run_tools: 0,
             run_history_start: 0,
+            resumed_discovery_start: None,
             revision_history_start: 0,
         };
         for event in events {
@@ -290,6 +293,7 @@ impl Ledger {
                 if run.task_revision != self.task.revision {
                     return Err("Run is bound to the wrong task revision.".into());
                 }
+                self.resumed_discovery_start = self.reusable_discovery_start(&run);
                 self.initial_baseline_open = self.run.is_none();
                 self.run = Some(run);
                 self.report = None;
@@ -427,6 +431,37 @@ impl Ledger {
 
     pub(crate) fn run_history(&self) -> &[ToolExchange] {
         &self.history[self.run_history_start..]
+    }
+
+    fn reusable_discovery_start(&self, run: &Run) -> Option<usize> {
+        if !matches!(
+            run.profile,
+            ProfileId::DeepSeekFlashMessagesV14 | ProfileId::DeepSeekFlashMessagesV15
+        ) || self.pending.is_some()
+            || self.pending_batch.is_some()
+            || self.recovery_start.is_some()
+        {
+            return None;
+        }
+        let previous = self.run.as_ref()?;
+        let report = self.current_report()?;
+        (run.resumed_from.as_deref() == Some(previous.id.as_str())
+            && report.outcome != RunOutcome::Completed
+            && report.workspace_snapshot.as_ref() == Some(&run.baseline))
+        .then_some(match run.profile {
+            ProfileId::DeepSeekFlashMessagesV15 => self
+                .resumed_discovery_start
+                .unwrap_or(self.run_history_start),
+            _ => self.run_history_start,
+        })
+    }
+
+    pub(crate) fn resumed_discovery(&self, workspace: &Snapshot) -> Option<&[ToolExchange]> {
+        let start = self.resumed_discovery_start?;
+        self.run
+            .as_ref()
+            .filter(|run| &run.baseline == workspace && self.recovery_start.is_none())
+            .map(|_| &self.history[start..])
     }
 
     pub(crate) fn revision_history(&self) -> &[ToolExchange] {

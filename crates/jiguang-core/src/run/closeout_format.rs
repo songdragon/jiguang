@@ -96,7 +96,10 @@ fn authorized_formatter(ledger: &Ledger, run: &Run) -> Option<(String, Vec<Strin
 pub(super) fn formatter_only_for_model(ledger: &Ledger, run: &Run) -> bool {
     if !matches!(
         run.profile,
-        ProfileId::DeepSeekFlashMessagesV12 | ProfileId::DeepSeekFlashMessagesV13
+        ProfileId::DeepSeekFlashMessagesV12
+            | ProfileId::DeepSeekFlashMessagesV13
+            | ProfileId::DeepSeekFlashMessagesV14
+            | ProfileId::DeepSeekFlashMessagesV15
     ) || run.format_on_closeout.is_none()
     {
         return false;

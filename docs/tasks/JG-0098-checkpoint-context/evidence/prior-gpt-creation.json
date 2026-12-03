@@ -1,0 +1,18 @@
+{
+  "contains_durable_events_argv": false,
+  "contains_fake_script_argv": false,
+  "contains_verify": true,
+  "example_bytes": 1355,
+  "example_path": "crates/jiguang-cli/tests/completion_contract.rs",
+  "first_line": "116",
+  "last_line": "145",
+  "seq": 116,
+  "token_reservation": {
+    "input": {
+      "method": "encoded_bytes",
+      "tokens": 7901
+    },
+    "output_tokens": 2360
+  },
+  "wire_bytes": 7773
+}

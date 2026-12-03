@@ -138,6 +138,13 @@ impl<'a> DeliveryBudget<'a> {
         )
     }
 
+    pub(crate) fn first_edit_guidance(&self, remaining_tokens: u64) -> String {
+        format!(
+            "{} tools and {remaining_tokens} tokens remain. Reserve {} tools for pending writes and checks. Make a required implementation change. Create only a registered regression file.",
+            self.remaining_tools, self.reserved,
+        )
+    }
+
     pub(crate) fn has_pending_write(&self) -> bool {
         !self.pending_paths.is_empty()
     }
