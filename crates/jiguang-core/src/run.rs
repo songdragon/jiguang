@@ -351,11 +351,24 @@ async fn drive(
         let remaining_tools = run.budget.tools.saturating_sub(ledger.run_tools);
         let mut delivery = delivery::DeliveryBudget::plan(ledger, &missing, remaining_tools);
         let changed_paths = request::changed_paths(ledger);
+        let near_delivery = early_checks::near_delivery_budget(run, remaining_tokens);
         if !changed_paths.is_empty()
-            && missing.len() < ledger.task.acceptance_criteria.len()
+            && (near_delivery || missing.len() < ledger.task.acceptance_criteria.len())
             && let Some(plan) = &mut delivery
         {
             plan.observe_pending_file(|path| tools.file_is_missing(path, work));
+        }
+        if near_delivery
+            && let Some(check) =
+                early_checks::delivery_recheck(ledger, run, &workspace, &missing, delivery.as_ref())
+        {
+            queue_runtime_tool(ledger, store, check, &mut control.on_event)?;
+            if let Some(outcome) =
+                execute_batch(ledger, store, tools, run, control, work, &mut progress).await?
+            {
+                return Ok(outcome);
+            }
+            continue;
         }
         let observed_checks = request::observed_checks(ledger, run, &workspace);
         let historical_baseline_failures = request::historical_baseline_failures(ledger, run);

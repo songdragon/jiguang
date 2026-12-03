@@ -13,17 +13,20 @@ use crate::{
 
 const MAX_FILES: usize = 8;
 const INLINE_BYTES: usize = 8 * 1024;
+const SHORT_SOURCE_BYTES: usize = 2560;
 
 pub(super) struct Limits {
     file_bytes: usize,
     total_bytes: usize,
+    prioritize_short_source: bool,
 }
 
 impl Limits {
-    pub(super) fn focused(low_budget: bool) -> Self {
+    pub(super) fn focused(profile: ProfileId, low_budget: bool) -> Self {
         Self {
             file_bytes: 3 * 1024,
             total_bytes: if low_budget { 3 } else { 8 } * 1024,
+            prioritize_short_source: profile == ProfileId::DeepSeekFlashMessagesV11,
         }
     }
 
@@ -33,19 +36,22 @@ impl Limits {
             ProfileId::DeepSeekFlashMessagesV8
             | ProfileId::DeepSeekFlashMessagesV9
             | ProfileId::DeepSeekFlashMessagesV10
+            | ProfileId::DeepSeekFlashMessagesV11
                 if tight =>
             {
                 (6, 12)
             }
             ProfileId::DeepSeekFlashMessagesV8
             | ProfileId::DeepSeekFlashMessagesV9
-            | ProfileId::DeepSeekFlashMessagesV10 => (12, 24),
-            ProfileId::OpenAiResponsesV2 if tight => (3, 6),
+            | ProfileId::DeepSeekFlashMessagesV10
+            | ProfileId::DeepSeekFlashMessagesV11 => (12, 24),
+            ProfileId::OpenAiResponsesV2 | ProfileId::OpenAiResponsesV3 if tight => (3, 6),
             _ => (7, 14),
         };
         Self {
             file_bytes: file_kib * 1024,
             total_bytes: total_kib * 1024,
+            prioritize_short_source: false,
         }
     }
 }
@@ -128,8 +134,14 @@ impl<'a> SourceView<'a> {
         }
 
         if let Some(task) = prioritized_task {
-            // Preserve recency within each group. The task's paths only affect presentation.
-            files.sort_by_key(|file| !task.names_path(Path::new(file.path)));
+            // Within each group keep recency and favor an intact short excerpt during the first edit.
+            files.sort_by_key(|file| {
+                (
+                    !task.names_path(Path::new(file.path)),
+                    limits.prioritize_short_source
+                        && !(1..=SHORT_SOURCE_BYTES).contains(&file.bytes),
+                )
+            });
         }
         let mut remaining = limits.total_bytes;
         let source_view: Vec<_> = files
@@ -282,6 +294,7 @@ mod tests {
             Limits {
                 file_bytes: 40,
                 total_bytes: 22,
+                prioritize_short_source: false,
             },
             Some(&task),
         )
@@ -292,6 +305,44 @@ mod tests {
         assert_eq!(view.source_view[1].path, "src/stays.rs");
         assert_eq!(view.source_view[1].source, "1 | stable\n");
         assert!(view.source_view[2].source.is_empty());
+    }
+
+    #[test]
+    fn first_edit_retains_an_intact_short_excerpt_ahead_of_a_newer_large_file() {
+        let large: String = (1..90)
+            .map(|line| format!("{line} | {}\n", "a".repeat(90)))
+            .collect();
+        let history = [
+            read("src/small.rs", "old", "1 | stale\n"),
+            read("src/small.rs", "current", "1 | first\n2 | second\n"),
+            read("src/large.rs", "large", &large),
+        ];
+        let task = Task {
+            id: "fixture".into(),
+            revision: 1,
+            goal: "Edit `src/{large,small}.rs`".into(),
+            constraints: vec![],
+            acceptance_criteria: vec![],
+            allowed_commands: vec![],
+        };
+        let view = |profile| {
+            SourceView::from_history(
+                &history,
+                0,
+                history.len(),
+                None,
+                Limits::focused(profile, true),
+                Some(&task),
+            )
+            .unwrap()
+            .source_view
+        };
+        let original = view(ProfileId::DeepSeekFlashMessagesV10);
+        assert!(original[1].source.is_empty());
+        let compact = view(ProfileId::DeepSeekFlashMessagesV11);
+        assert_eq!(compact[0].path, "src/small.rs");
+        assert_eq!(compact[0].version_id, 2);
+        assert_eq!(compact[0].source, "1 | first\n2 | second\n");
     }
 
     #[test]

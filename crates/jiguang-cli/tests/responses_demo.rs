@@ -19,6 +19,108 @@ fn compact_delivery_verifies_missing_file_creation_after_the_last_model_token() 
 }
 
 #[test]
+fn late_budget_rechecks_baseline_failure_and_delivers_the_missing_regression() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().join("repo");
+    fs::create_dir_all(root.join("tests")).unwrap();
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(&root)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let data = directory.path().join("state");
+    let mut command = Command::new(env!("CARGO_BIN_EXE_jiguang"));
+    command
+        .arg("--workspace")
+        .arg(&root)
+        .arg("--data-dir")
+        .arg(&data);
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let endpoint = format!("http://{}/responses", listener.local_addr().unwrap());
+    let server = thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(15);
+        let turns = [
+            function_call("verify", json!({"criterion_id":"behavior"})),
+            function_call(
+                "write_file",
+                json!({
+                    "path":"production.txt", "contents":"ready", "expected_sha256":null
+                }),
+            ),
+            function_call(
+                "create_file",
+                json!({
+                    "path":"tests/regression.rs", "contents":"fn regression() {}\n"
+                }),
+            ),
+        ];
+        for (index, output) in turns.into_iter().enumerate() {
+            let mut stream = accept_until(&listener, deadline);
+            let (request, _) = read_request(&stream);
+            if index == 2 {
+                assert_eq!(request["tools"].as_array().unwrap().len(), 1);
+                assert_eq!(request["tools"][0]["name"], "create_file");
+                assert!(
+                    request
+                        .to_string()
+                        .contains(r#"\"verified_checks\":[\"behavior\"]"#)
+                );
+            }
+            let response = json!({"type": "response.completed", "response": {
+                "status": "completed", "output": [output], "usage": {"input_tokens":1400, "output_tokens":100}
+            }});
+            send_body(&mut stream, &format!("data: {response}\n\n"));
+        }
+    });
+    let result = command.args([
+        "run", "Reproduce the missing production file, create it, then add the required regression.",
+        "--accept", r#"{"id":"behavior","requirement":"Production exists","argv":["test","-f","production.txt"]}"#,
+        "--accept", r#"{"id":"regression","requirement":"Regression exists","argv":["test","-f","tests/regression.rs"],"after_write":"tests/regression.rs"}"#,
+        "--accept", r#"{"id":"format","requirement":"Check format","argv":["rustfmt","--check","--edition","2024","--config","skip_children=true","tests/regression.rs"]}"#,
+        "--format-on-closeout", "format", "--allow-command",
+        r#"["rustfmt","--edition","2024","--config","skip_children=true","tests/regression.rs"]"#,
+        "--model", "fixture", "--profile", "openai-responses-v3",
+        "--endpoint", &endpoint, "--api-key-env", "JIGUANG_TEST_LATE_RECHECK_KEY",
+        "--max-tokens", "9000", "--max-output-tokens", "3500", "--request-timeout", "3",
+    ]).env("JIGUANG_TEST_LATE_RECHECK_KEY", "test-only-token").output().unwrap();
+    server.join().unwrap();
+    assert!(
+        result.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&result.stdout),
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(
+        fs::read_to_string(root.join("tests/regression.rs")).unwrap(),
+        "fn regression() {}\n"
+    );
+    let events = Command::new(env!("CARGO_BIN_EXE_jiguang"))
+        .arg("--workspace")
+        .arg(&root)
+        .arg("--data-dir")
+        .arg(&data)
+        .args(["status", "--events"])
+        .output()
+        .unwrap();
+    let evidence: Vec<_> = String::from_utf8(events.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .filter(|event| event["result"]["verification_evidence"]["criterion_id"] == "behavior")
+        .map(|event| {
+            event["result"]["verification_evidence"]["exit_code"]
+                .as_i64()
+                .unwrap()
+        })
+        .collect();
+    assert_eq!(evidence, [1, 0, 0]);
+}
+
+#[test]
 fn registered_format_closeout_rechecks_everything_without_another_model_turn() {
     assert_compact_delivery(FormatCloseout::Authorized);
 }

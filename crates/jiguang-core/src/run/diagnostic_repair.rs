@@ -7,7 +7,6 @@ use crate::{
     context::{Context, ModelRequest, PromptItem},
     event::Ledger,
     ports::{Snapshot, ToolCall, ToolExchange, ToolStatus},
-    profile::ProfileId,
     tool_specs::ToolSpec,
 };
 
@@ -76,7 +75,7 @@ impl DiagnosticRepair {
     }
 
     fn supports(run: &Run) -> bool {
-        run.profile == ProfileId::OpenAiResponsesV2 || run.profile.uses_flash_recovery()
+        run.profile.preserves_responses_task_history() || run.profile.uses_flash_recovery()
     }
 
     fn assertion(

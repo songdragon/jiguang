@@ -1,0 +1,121 @@
+{
+  "case": "deepseek-events",
+  "provider": "deepseek",
+  "binding": {
+    "provider": "messages",
+    "vendor": "deepseek",
+    "model": "deepseek-flash",
+    "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+    "thinking": "enabled"
+  },
+  "subject": "events",
+  "cli_exit": 1,
+  "run_seconds": 18.94,
+  "ledger": {
+    "source_sha256": "5aadeef77ef322b5701047e89488ebb2daf047b003339daa11baa13b804688eb",
+    "run": "b4cf2842-e5c7-48aa-ad40-0869c6366169",
+    "binding": {
+      "provider": "messages",
+      "vendor": "deepseek",
+      "model": "deepseek-flash",
+      "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+      "thinking": "enabled"
+    },
+    "profile": "deepseek-flash-messages-v11",
+    "model_errors": [],
+    "first_write": null,
+    "before_write_or_settlement": {},
+    "observed_source_overlap": {},
+    "same_snapshot_same_result_verification_repeats": 0,
+    "report": {
+      "outcome": "needs_input",
+      "known_tokens": 7663,
+      "estimated_tokens": 0,
+      "unmeasured_requests": 0,
+      "token_budget_overrun": 0,
+      "missing_checks": [
+        {
+          "criterion_id": "behavior",
+          "reason": "failed"
+        },
+        {
+          "criterion_id": "compile",
+          "reason": "not_run"
+        },
+        {
+          "criterion_id": "format",
+          "reason": "not_run"
+        },
+        {
+          "criterion_id": "quality",
+          "reason": "not_run"
+        },
+        {
+          "criterion_id": "regression",
+          "reason": "not_run"
+        }
+      ],
+      "workspace_snapshot": {
+        "fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "steps": 2,
+      "tools": 2,
+      "message": "Command approval required. Use resume --allow-command with this exact JSON argv: [\"rg\",\"-n\",\"events|after|EventStore|run_id\",\"crates/jiguang-cli/src/main.rs\",\"crates/jiguang-cli/src/commands.rs\",\"crates/jiguang-cli/src/inspection.rs\"]"
+    }
+  },
+  "requests": [
+    {
+      "seq": 3,
+      "input_bytes": 11181,
+      "token_reservation": {
+        "input": {
+          "tokens": 5719,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 3003,
+        "output_tokens": 136
+      },
+      "error": null
+    },
+    {
+      "seq": 9,
+      "input_bytes": 15920,
+      "token_reservation": {
+        "input": {
+          "tokens": 8088,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 4368,
+        "output_tokens": 156
+      },
+      "error": null
+    }
+  ],
+  "checks": [
+    {
+      "seq": 7,
+      "criterion_id": "behavior",
+      "exit_code": 1,
+      "same_workspace": true
+    }
+  ],
+  "grade": {
+    "task": "events",
+    "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+    "scope": false,
+    "lint_intact": true,
+    "lint_exemptions_added": [],
+    "unchanged": true,
+    "checks": {},
+    "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pass": false
+  },
+  "patch_bytes": 0
+}

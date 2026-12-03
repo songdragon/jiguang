@@ -16,6 +16,8 @@ pub enum ProfileId {
     OpenAiResponsesV1,
     #[serde(rename = "openai-responses-v2")]
     OpenAiResponsesV2,
+    #[serde(rename = "openai-responses-v3")]
+    OpenAiResponsesV3,
     #[serde(rename = "deepseek-v4-pro-v1")]
     DeepSeekV4ProV1,
     #[serde(rename = "deepseek-v4-pro-v2")]
@@ -38,6 +40,8 @@ pub enum ProfileId {
     DeepSeekFlashMessagesV9,
     #[serde(rename = "deepseek-flash-messages-v10")]
     DeepSeekFlashMessagesV10,
+    #[serde(rename = "deepseek-flash-messages-v11")]
+    DeepSeekFlashMessagesV11,
 }
 
 impl ProfileId {
@@ -46,6 +50,7 @@ impl ProfileId {
             Self::BaselineV1 => "baseline-v1",
             Self::OpenAiResponsesV1 => "openai-responses-v1",
             Self::OpenAiResponsesV2 => "openai-responses-v2",
+            Self::OpenAiResponsesV3 => "openai-responses-v3",
             Self::DeepSeekV4ProV1 => "deepseek-v4-pro-v1",
             Self::DeepSeekV4ProV2 => "deepseek-v4-pro-v2",
             Self::DeepSeekFlashMessagesV1 => "deepseek-flash-messages-v1",
@@ -57,13 +62,14 @@ impl ProfileId {
             Self::DeepSeekFlashMessagesV8 => "deepseek-flash-messages-v8",
             Self::DeepSeekFlashMessagesV9 => "deepseek-flash-messages-v9",
             Self::DeepSeekFlashMessagesV10 => "deepseek-flash-messages-v10",
+            Self::DeepSeekFlashMessagesV11 => "deepseek-flash-messages-v11",
         }
     }
 
     pub fn supports(self, binding: &ModelBinding) -> bool {
         match self {
             Self::BaselineV1 => true,
-            Self::OpenAiResponsesV1 | Self::OpenAiResponsesV2 => {
+            Self::OpenAiResponsesV1 | Self::OpenAiResponsesV2 | Self::OpenAiResponsesV3 => {
                 matches!(binding, ModelBinding::Responses { .. })
             }
             Self::DeepSeekV4ProV1 => {
@@ -83,7 +89,8 @@ impl ProfileId {
             | Self::DeepSeekFlashMessagesV7
             | Self::DeepSeekFlashMessagesV8
             | Self::DeepSeekFlashMessagesV9
-            | Self::DeepSeekFlashMessagesV10 => matches!(binding,
+            | Self::DeepSeekFlashMessagesV10
+            | Self::DeepSeekFlashMessagesV11 => matches!(binding,
                 ModelBinding::Messages { vendor: MessagesVendor::DeepSeek, model, .. }
                 if model == "deepseek-flash"),
         }
@@ -92,14 +99,16 @@ impl ProfileId {
     pub(crate) fn instructions(self) -> Option<&'static str> {
         match self {
             Self::BaselineV1 => None,
-            Self::OpenAiResponsesV1 | Self::OpenAiResponsesV2 => Some(concat!(
-                "Run the registered verify check first when the task asks to reproduce a failure. ",
-                "Use search with a literal symbol and path=null for the entire repository. Use list_files with path=null for the root. ",
-                "Read short line ranges around the target. Use the retained source_view to avoid reading the same lines again. ",
-                "Use edit_file with the current version_id and exact source text without line labels. ",
-                "Once a target snippet is clear, make a focused edit and move on to the remaining change or registered verify check. ",
-                "Use the task's changed paths and observed checks to continue after history is trimmed."
-            )),
+            Self::OpenAiResponsesV1 | Self::OpenAiResponsesV2 | Self::OpenAiResponsesV3 => {
+                Some(concat!(
+                    "Run the registered verify check first when the task asks to reproduce a failure. ",
+                    "Use search with a literal symbol and path=null for the entire repository. Use list_files with path=null for the root. ",
+                    "Read short line ranges around the target. Use the retained source_view to avoid reading the same lines again. ",
+                    "Use edit_file with the current version_id and exact source text without line labels. ",
+                    "Once a target snippet is clear, make a focused edit and move on to the remaining change or registered verify check. ",
+                    "Use the task's changed paths and observed checks to continue after history is trimmed."
+                ))
+            }
             Self::DeepSeekV4ProV1 => Some(concat!(
                 "Use list_files {} to discover the repository and search {\"query\":\"name\"} to search its entire tree. ",
                 "A path, when supplied, is a repository-relative child such as src. Omit it for the root. ",
@@ -136,7 +145,8 @@ impl ProfileId {
             )),
             Self::DeepSeekFlashMessagesV8
             | Self::DeepSeekFlashMessagesV9
-            | Self::DeepSeekFlashMessagesV10 => Some(concat!(
+            | Self::DeepSeekFlashMessagesV10
+            | Self::DeepSeekFlashMessagesV11 => Some(concat!(
                 "Reproduce first with verify if requested. Work on one requirement at a time. ",
                 "Start at named files or search for one relevant symbol, then read the needed function or about 60 lines. ",
                 "Use exact source and version_id from the latest tool result or source_view. ",
@@ -160,7 +170,7 @@ impl ProfileId {
     pub(crate) fn invalid_output_hint(self) -> &'static str {
         match self {
             Self::BaselineV1 => "",
-            Self::OpenAiResponsesV1 | Self::OpenAiResponsesV2 => {
+            Self::OpenAiResponsesV1 | Self::OpenAiResponsesV2 | Self::OpenAiResponsesV3 => {
                 " Issue one focused tool call using the schema. Pass null for a root search or listing path."
             }
             Self::DeepSeekV4ProV1
@@ -173,7 +183,8 @@ impl ProfileId {
             | Self::DeepSeekFlashMessagesV7
             | Self::DeepSeekFlashMessagesV8
             | Self::DeepSeekFlashMessagesV9
-            | Self::DeepSeekFlashMessagesV10 => {
+            | Self::DeepSeekFlashMessagesV10
+            | Self::DeepSeekFlashMessagesV11 => {
                 " Re-read the tool schema. For root discovery, call list_files with {}."
             }
         }
@@ -196,6 +207,7 @@ impl ProfileId {
             self,
             Self::OpenAiResponsesV1
                 | Self::OpenAiResponsesV2
+                | Self::OpenAiResponsesV3
                 | Self::DeepSeekFlashMessagesV3
                 | Self::DeepSeekFlashMessagesV4
                 | Self::DeepSeekFlashMessagesV5
@@ -203,6 +215,7 @@ impl ProfileId {
                 | Self::DeepSeekFlashMessagesV8
                 | Self::DeepSeekFlashMessagesV9
                 | Self::DeepSeekFlashMessagesV10
+                | Self::DeepSeekFlashMessagesV11
         )
     }
 
@@ -211,12 +224,14 @@ impl ProfileId {
             self,
             Self::OpenAiResponsesV1
                 | Self::OpenAiResponsesV2
+                | Self::OpenAiResponsesV3
                 | Self::DeepSeekFlashMessagesV4
                 | Self::DeepSeekFlashMessagesV5
                 | Self::DeepSeekFlashMessagesV7
                 | Self::DeepSeekFlashMessagesV8
                 | Self::DeepSeekFlashMessagesV9
                 | Self::DeepSeekFlashMessagesV10
+                | Self::DeepSeekFlashMessagesV11
         )
     }
 
@@ -225,11 +240,13 @@ impl ProfileId {
             self,
             Self::OpenAiResponsesV1
                 | Self::OpenAiResponsesV2
+                | Self::OpenAiResponsesV3
                 | Self::DeepSeekFlashMessagesV5
                 | Self::DeepSeekFlashMessagesV7
                 | Self::DeepSeekFlashMessagesV8
                 | Self::DeepSeekFlashMessagesV9
                 | Self::DeepSeekFlashMessagesV10
+                | Self::DeepSeekFlashMessagesV11
         )
     }
 
@@ -240,6 +257,7 @@ impl ProfileId {
                 | Self::DeepSeekFlashMessagesV8
                 | Self::DeepSeekFlashMessagesV9
                 | Self::DeepSeekFlashMessagesV10
+                | Self::DeepSeekFlashMessagesV11
         )
     }
 
@@ -249,13 +267,16 @@ impl ProfileId {
             Self::DeepSeekFlashMessagesV8
                 | Self::DeepSeekFlashMessagesV9
                 | Self::DeepSeekFlashMessagesV10
+                | Self::DeepSeekFlashMessagesV11
         )
     }
 
     pub(crate) fn projects_flash_context(self) -> bool {
         matches!(
             self,
-            Self::DeepSeekFlashMessagesV9 | Self::DeepSeekFlashMessagesV10
+            Self::DeepSeekFlashMessagesV9
+                | Self::DeepSeekFlashMessagesV10
+                | Self::DeepSeekFlashMessagesV11
         )
     }
 
@@ -264,8 +285,12 @@ impl ProfileId {
             || self.uses_version_id()
     }
 
+    pub(crate) fn preserves_responses_task_history(self) -> bool {
+        matches!(self, Self::OpenAiResponsesV2 | Self::OpenAiResponsesV3)
+    }
+
     pub(crate) fn place_user_input(self, input: &str) -> (&str, &str) {
-        if self == Self::OpenAiResponsesV2 {
+        if self.preserves_responses_task_history() {
             ("", input)
         } else {
             (input, "")
@@ -350,7 +375,10 @@ impl ProfileId {
     }
 
     fn uses_strict_paths(self) -> bool {
-        matches!(self, Self::OpenAiResponsesV1 | Self::OpenAiResponsesV2)
+        matches!(
+            self,
+            Self::OpenAiResponsesV1 | Self::OpenAiResponsesV2 | Self::OpenAiResponsesV3
+        )
     }
 }
 

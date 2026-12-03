@@ -418,11 +418,15 @@ impl Ledger {
     }
 
     pub fn pending_approval(&self) -> Option<&ToolExchange> {
-        self.history[self.run_history_start..]
+        self.run_history()
             .iter()
             .rev()
             .find(|entry| entry.result.status != ToolStatus::Skipped)
             .filter(|entry| entry.result.status == ToolStatus::NeedsApproval)
+    }
+
+    pub(crate) fn run_history(&self) -> &[ToolExchange] {
+        &self.history[self.run_history_start..]
     }
 
     pub(crate) fn revision_history(&self) -> &[ToolExchange] {

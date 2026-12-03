@@ -51,6 +51,10 @@ impl<'a> DeliveryBudget<'a> {
         self.pending_file_missing
     }
 
+    pub(super) fn can_recheck_before_write(&self) -> bool {
+        self.pending_file_missing && self.remaining_tools > self.reserved
+    }
+
     pub(crate) fn guidance(&self, remaining_tokens: u64) -> String {
         let missing_deliverables = if self.pending_paths.is_empty() {
             String::new()

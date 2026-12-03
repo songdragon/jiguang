@@ -496,8 +496,10 @@ impl Context<'_> {
     }
 
     pub(crate) fn can_focus_first_edit(&self) -> bool {
-        self.profile == ProfileId::DeepSeekFlashMessagesV10
-            && self.recovery_start.is_none()
+        matches!(
+            self.profile,
+            ProfileId::DeepSeekFlashMessagesV10 | ProfileId::DeepSeekFlashMessagesV11
+        ) && self.recovery_start.is_none()
             && self.changed_paths.is_empty()
             && self.discovery_streak >= RECENT_DISCOVERY_CALLS
             && self.delivery.is_some_and(|plan| plan.has_pending_write())
@@ -530,7 +532,7 @@ impl Context<'_> {
             } => (
                 source_history,
                 omitted,
-                source_view::Limits::focused(low_budget),
+                source_view::Limits::focused(self.profile, low_budget),
             ),
             other => (
                 self.history,

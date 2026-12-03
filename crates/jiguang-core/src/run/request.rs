@@ -6,7 +6,6 @@ use crate::{
     event::Ledger,
     model::{InputTokenEstimate, ModelAdapter, ModelErrorKind, ReplayScope, TokenReservation},
     ports::{Effect, Snapshot, ToolCall, ToolExchange, ToolStatus},
-    profile::ProfileId,
     task::AcceptanceCriterion,
 };
 
@@ -39,7 +38,7 @@ pub(super) fn observed_checks<'a>(
     if !run.profile.shows_check_history() {
         return Vec::new();
     }
-    let show_repeated_failures = run.profile == ProfileId::OpenAiResponsesV2;
+    let show_repeated_failures = run.profile.preserves_responses_task_history();
     let prior_edits = if show_repeated_failures || run.profile.uses_flash_recovery() {
         pre_edit_history(&ledger.history)
     } else {
@@ -92,7 +91,7 @@ pub(super) fn historical_baseline_failures<'a>(
     ledger: &'a Ledger,
     run: &Run,
 ) -> Vec<HistoricalBaselineFailure<'a>> {
-    if run.profile != ProfileId::OpenAiResponsesV2 && !run.profile.uses_flash_recovery() {
+    if !run.profile.preserves_responses_task_history() && !run.profile.uses_flash_recovery() {
         return Vec::new();
     }
     ledger
@@ -502,6 +501,7 @@ mod tests {
         event::{Envelope, Event},
         model::{InputEstimateMethod, ModelBinding, ModelError, ModelReply},
         ports::{FileChange, FileReadDigest, ToolIntent, ToolResult, VerificationEvidence},
+        profile::ProfileId,
         run::Budget,
         task::Task,
     };
@@ -602,7 +602,7 @@ mod tests {
     }
 
     #[test]
-    fn only_gpt_v2_projects_repeated_failure_without_replacing_check_evidence() {
+    fn responses_delivery_profiles_project_repeated_failure_without_replacing_check_evidence() {
         let check = AcceptanceCriterion {
             id: "quality".into(),
             requirement: "Pass quality checks".into(),
@@ -655,6 +655,11 @@ mod tests {
             acknowledge_uncertain: false,
         };
         let gpt = serde_json::to_value(&observed_checks(&ledger, &run, &snapshot)[0]).unwrap();
+        run.profile = ProfileId::OpenAiResponsesV3;
+        assert_eq!(
+            serde_json::to_value(&observed_checks(&ledger, &run, &snapshot)[0]).unwrap(),
+            gpt
+        );
         run.profile = ProfileId::DeepSeekFlashMessagesV7;
         let flash = serde_json::to_value(&observed_checks(&ledger, &run, &snapshot)[0]).unwrap();
         assert_eq!(gpt["repeated_failure"]["attempts"], 2);

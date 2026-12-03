@@ -28,7 +28,11 @@ MODELS_TO_TRY = ("openai", "deepseek")
 SUBJECTS = ("events", "search")
 CASE_KEYS = {f"{provider}-{task}": (provider, task)
              for provider in MODELS_TO_TRY for task in SUBJECTS}
-FLASH_PROFILES = ("deepseek-flash-messages-v9", "deepseek-flash-messages-v10")
+PROFILES = {
+    "deepseek": ("deepseek-flash-messages-v9", "deepseek-flash-messages-v10",
+                 "deepseek-flash-messages-v11"),
+    "openai": ("openai-responses-v3",),
+}
 ORDER_CHECK = TASKS / "JG-0089-stable-regression-repair/evidence/check_order_regression.py"
 BUDGET = {
     "max-runs": 1, "max-steps": 32, "max-tools": 46, "max-tokens": 64000,
@@ -70,15 +74,15 @@ def prepare_one(task, provider, directory):
             "formatter": ["rustfmt", "--edition", "2024", "--config", "skip_children=true", path]}
 
 
-def make_plan(out, binary, names, flash_profile=None):
+def make_plan(out, binary, names, profiles):
     baseline = check_desktop()
     out.mkdir(mode=0o700)
     cases = []
     for name in names:
         provider, task = CASE_KEYS[name]
         case = prepare_one(task, provider, out / name)
-        if provider == "deepseek" and flash_profile:
-            case["profile"] = flash_profile
+        if profile := profiles.get(provider):
+            case["profile"] = profile
         cases.append(case)
     assert all(case["commit"] == baseline["base_commit"] and case["tree"] == baseline["base_tree"]
                for case in cases)
@@ -130,7 +134,7 @@ def run_one(settings, case, binary, budget):
     prefix = [binary, "--workspace", workspace, "--data-dir", case / "state"]
     model_options = MODELS[provider].copy()
     if profile := settings.get("profile"):
-        assert provider == "deepseek" and profile in FLASH_PROFILES
+        assert profile in PROFILES[provider]
         model_options[model_options.index("--profile") + 1] = profile
     args = [*prefix, "run", task.decode(), *model_options, *options, *caps,
             "--format-on-closeout", "format", "--allow-command", json.dumps(settings["formatter"])]
@@ -192,17 +196,21 @@ if __name__ == "__main__":
     parser.add_argument("--binary", required=True, type=Path)
     parser.add_argument("--case", dest="cases", action="append", choices=tuple(CASE_KEYS),
                         help="Prepare only the named cases. The default prepares all four.")
-    parser.add_argument("--flash-profile", choices=FLASH_PROFILES,
+    parser.add_argument("--flash-profile", choices=PROFILES["deepseek"],
                         help="Seal a Flash profile override during preparation.")
+    parser.add_argument("--openai-profile", choices=PROFILES["openai"],
+                        help="Seal an OpenAI profile override during preparation.")
     args = parser.parse_args()
     if args.mode == "prepare":
         names = args.cases or list(CASE_KEYS)
         if len(set(names)) != len(names):
             parser.error("case names must be unique")
-        if args.flash_profile and not any(CASE_KEYS[name][0] == "deepseek" for name in names):
-            parser.error("--flash-profile requires at least one DeepSeek case")
-        make_plan(args.out.resolve(), args.binary.resolve(), names, args.flash_profile)
+        profiles = {"deepseek": args.flash_profile, "openai": args.openai_profile}
+        active_providers = {CASE_KEYS[name][0] for name in names}
+        if any(profile and provider not in active_providers for provider, profile in profiles.items()):
+            parser.error("A profile override requires a case for its provider")
+        make_plan(args.out.resolve(), args.binary.resolve(), names, profiles)
     else:
-        if args.cases or args.flash_profile:
+        if args.cases or args.flash_profile or args.openai_profile:
             parser.error("official mode uses the cases and profiles sealed by prepare")
         run(args.out.resolve(), args.binary.resolve())
