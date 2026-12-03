@@ -110,7 +110,10 @@ fn latest_version_for(path: &Path, history: &[ToolExchange]) -> Option<usize> {
         }
         if entry.result.status != ToolStatus::Skipped
             && let Effect::Files(changes) = &entry.intent.effect
-            && changes.iter().any(|change| Path::new(&change.path) == path)
+            && changes.iter().any(|change| {
+                Path::new(&change.path) == path
+                    && change.before.as_deref() != Some(change.after.as_str())
+            })
         {
             return None;
         }
@@ -223,5 +226,18 @@ mod tests {
             .unwrap_err();
         assert!(stale.output.contains("updated by a successful write"));
         assert!(stale.output.contains("version_id=2"));
+    }
+
+    #[test]
+    fn old_equal_hash_receipts_do_not_replace_the_last_changed_version() {
+        let history = [
+            write(PATH, "initial", "current"),
+            write(PATH, "current", "current"),
+        ];
+        let profile = ProfileId::DeepSeekFlashMessagesV8;
+        assert_eq!(history[1].file_version(), None);
+        let invalid = bind_file_version(&edit(2), &history, profile).unwrap_err();
+        assert!(invalid.output.contains("version_id for this path is 1"));
+        assert!(bind_file_version(&edit(1), &history, profile).is_ok());
     }
 }

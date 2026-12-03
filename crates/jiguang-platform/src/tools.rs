@@ -255,7 +255,14 @@ impl WorkspaceTools<'_> {
                     let text =
                         std::str::from_utf8(&bytes).map_err(|error| files::tool_io(path, error))?;
                     let changed = patch_file(text, &group)?.into_bytes();
-                    pending.push((file_change(name, Some(hash), &changed), changed));
+                    if changed != bytes {
+                        pending.push((file_change(name, Some(hash), &changed), changed));
+                    }
+                }
+                if pending.is_empty() {
+                    return Err(error(
+                        "No changes applied. Supply a replacement that changes the file contents. You can reuse the same read version if the file has not changed.",
+                    ));
                 }
                 pending
             }
@@ -703,6 +710,72 @@ fn error(output: impl Into<String>) -> ToolResult {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn preparing_a_patch_keeps_only_edits_that_change_file_contents() {
+        let fixture = tempfile::tempdir().unwrap();
+        let root = fixture.path().join("work");
+        std::fs::create_dir(&root).unwrap();
+        assert!(
+            std::process::Command::new("git")
+                .args(["init", "-q", "--template="])
+                .current_dir(&root)
+                .status()
+                .unwrap()
+                .success()
+        );
+        let work = WorkControl::default();
+        let workspace = Workspace::discover(&root, Some(fixture.path()), &work).unwrap();
+        let artifacts = ArtifactStore::open(fixture.path().join("artifacts")).unwrap();
+        let task = Task {
+            id: "fixture".into(),
+            revision: 1,
+            goal: "Edit one file".into(),
+            constraints: vec![],
+            acceptance_criteria: vec![],
+            allowed_commands: vec![],
+        };
+        let mut tools = WorkspaceTools {
+            workspace: &workspace,
+            artifacts: &artifacts,
+            task: &task,
+            grants: &[],
+        };
+        let edit = |path: &str, replacement: &str| FileEdit {
+            path: path.into(),
+            expected_sha256: sha256(b"original\n"),
+            old: "original".into(),
+            new: replacement.into(),
+        };
+        for path in ["kept.txt", "edited.txt"] {
+            std::fs::write(root.join(path), "original\n").unwrap();
+        }
+        let unchanged = edit("kept.txt", "original");
+        let failure = tools
+            .prepare(
+                &ToolCall::ApplyPatch {
+                    edits: vec![unchanged.clone()],
+                },
+                &work,
+            )
+            .unwrap_err();
+        assert_eq!(failure.status, ToolStatus::Error);
+        assert!(failure.output.contains("No changes applied"));
+        let effect = tools
+            .prepare(
+                &ToolCall::ApplyPatch {
+                    edits: vec![unchanged, edit("edited.txt", "updated")],
+                },
+                &work,
+            )
+            .unwrap();
+        let Effect::Files(changes) = effect else {
+            panic!("Expected a file change");
+        };
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].path, "edited.txt");
+        assert_eq!(changes[0].after, sha256(b"updated\n"));
+    }
 
     #[test]
     fn failed_verify_preview_surfaces_the_final_diagnostic_without_exceeding_its_limit() {

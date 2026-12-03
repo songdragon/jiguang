@@ -256,7 +256,7 @@ impl ToolExchange {
 
     pub(crate) fn confirmed_single_file_edit(&self) -> Option<&FileChange> {
         match self.confirmed_file_edits() {
-            [change] => Some(change),
+            [change] if change.before.as_deref() != Some(change.after.as_str()) => Some(change),
             _ => None,
         }
     }

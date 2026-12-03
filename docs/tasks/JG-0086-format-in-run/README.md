@@ -42,6 +42,8 @@ jiguang resume --format-on-closeout format \
 
 此处有两个可独立复现的问题。编辑请求没有改变文件时，工具仍报告更新成功。Run 又按完整定向上下文估算下一次请求，没有为紧凑纠正留下空间。Flash 端点没有返回上下文超限错误；停止发生在吉光的 Run 预飞。应先让编辑工具明确回报无变化并保留文件版本，再离线复放失败编辑，验证紧凑纠正请求能否在剩余预算内保留目标行、验收契约和下一步工具。GPT 与 Flash 此轮合计使用 **4,867 token**，冻结桌面基准直接复用，未重新调用桌面代理。
 
+无变化编辑、文件版本和纠正请求的离线复放见 [JG-0087](../JG-0087-unchanged-edits/README.md)。
+
 ## 离线验证
 
 - `cargo fmt --all -- --check`、严格 Clippy、`cargo test --workspace --locked --offline` 全部通过，工作区测试共 139 项。
