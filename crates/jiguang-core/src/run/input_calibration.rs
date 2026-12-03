@@ -36,6 +36,7 @@ pub(super) enum InputProjection {
     BaselineDiscovery,
     Responses,
     ResponsesSource,
+    ResponsesNamed,
     ScopedRequest,
     ScopedEdit,
     ScopedReview,
@@ -108,8 +109,8 @@ impl Observations {
         .then(|| shape.bytes.saturating_sub(self.largest_bytes))
     }
 
-    fn source_projection_growth(&self, shape: InputSample) -> Option<u64> {
-        let in_range = shape.bytes >= self.smallest_bytes.div_ceil(2)
+    fn source_projection_growth(&self, shape: InputSample, compression: u64) -> Option<u64> {
+        let in_range = shape.bytes >= self.smallest_bytes.div_ceil(compression)
             && shape.bytes <= self.largest_bytes.saturating_add(self.largest_bytes / 2);
         if !in_range || (self.count < MIN_SAMPLES && !self.has_concordant_pair(4)) {
             return None;
@@ -178,8 +179,9 @@ impl InputCalibration {
             matches!(projection, InputProjection::Responses) && samples.concordant_pair(shape);
         let growth = match projection {
             InputProjection::ResponsesSource | InputProjection::ScopedReview => {
-                samples.source_projection_growth(shape)?
+                samples.source_projection_growth(shape, 2)?
             }
+            InputProjection::ResponsesNamed => samples.source_projection_growth(shape, 3)?,
             _ if samples.comparable_size(shape, minimum) || concordant_pair => 0,
             InputProjection::BaselineDiscovery | InputProjection::ScopedRequest => {
                 samples.discovery_pair_growth(shape)?
@@ -202,7 +204,7 @@ impl InputCalibration {
             | InputProjection::BaselineDiscovery
             | InputProjection::Responses => return None,
             // Newly retained localized source and policy text may be denser than the samples.
-            InputProjection::ResponsesSource => shape
+            InputProjection::ResponsesSource | InputProjection::ResponsesNamed => shape
                 .non_ascii_bytes
                 .saturating_sub(samples.largest_non_ascii_bytes),
             // A compact projection can remove ASCII while retaining the same multilingual

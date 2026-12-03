@@ -1,0 +1,1 @@
+Use SqliteStore::event_page(&self, task_id: &str, after: u64, run_id: Option<&str>, limit: Option<u32>) for events. Match the updated caller and preserve normal status.

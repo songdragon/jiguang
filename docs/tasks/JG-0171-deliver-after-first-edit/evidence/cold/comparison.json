@@ -1,0 +1,587 @@
+{
+  "before_binary": "79e81015ed5881b171066533595eedd048f225748ec283fbe24d0faf7f45b879",
+  "after_binary": "080e0f56db5be9b641b38542fcfae52828e05407b9f26cfdf9c1d2bf5e2dad02",
+  "budget": {
+    "max-runs": 1,
+    "max-steps": 32,
+    "max-tools": 46,
+    "max-tokens": 26000,
+    "max-input-bytes": 32000,
+    "max-output-tokens": 6000,
+    "timeout": 450,
+    "request-timeout": 80
+  },
+  "desktop": [
+    {
+      "app": "Antigravity",
+      "case": "events",
+      "pass": true
+    },
+    {
+      "app": "Antigravity",
+      "case": "search",
+      "pass": true
+    },
+    {
+      "app": "ZCode",
+      "case": "events",
+      "pass": true
+    },
+    {
+      "app": "ZCode",
+      "case": "search",
+      "pass": false
+    }
+  ],
+  "cases": {
+    "deepseek-events": {
+      "before": {
+        "outcome": "budget_exhausted",
+        "cause": "Token budget has 7333 remaining. Required context is estimated at 7498 input tokens and needs 768 output tokens.",
+        "steps": 4,
+        "known_input": 17966,
+        "known_output": 701,
+        "reserved_without_usage": 0,
+        "unmeasured_requests": 0,
+        "model_errors": [],
+        "first_write": null,
+        "source_reads": {
+          "numbered_reads": 3,
+          "numbered_lines": 225,
+          "overlapping_numbered_lines": 0,
+          "reads_with_overlap": 0,
+          "reads_with_no_new_numbered_lines": 0
+        },
+        "repeated_checks_on_same_snapshot": 0,
+        "scope": false,
+        "independent_checks": {},
+        "independent_pass": false,
+        "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "compile",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "regression",
+            "reason": "not_run"
+          }
+        ]
+      },
+      "after": {
+        "outcome": "budget_exhausted",
+        "cause": "Token budget has 3015 remaining. Required context is estimated at 5673 input tokens and needs 1536 output tokens.",
+        "steps": 5,
+        "known_input": 20406,
+        "known_output": 2579,
+        "reserved_without_usage": 0,
+        "unmeasured_requests": 0,
+        "model_errors": [],
+        "first_write": null,
+        "source_reads": {
+          "numbered_reads": 20,
+          "numbered_lines": 1611,
+          "overlapping_numbered_lines": 1107,
+          "reads_with_overlap": 15,
+          "reads_with_no_new_numbered_lines": 13
+        },
+        "repeated_checks_on_same_snapshot": 0,
+        "scope": false,
+        "independent_checks": {},
+        "independent_pass": false,
+        "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "compile",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "regression",
+            "reason": "not_run"
+          }
+        ]
+      }
+    },
+    "deepseek-search": {
+      "before": {
+        "outcome": "needs_input",
+        "cause": "read",
+        "steps": 5,
+        "known_input": 19752,
+        "known_output": 869,
+        "reserved_without_usage": 0,
+        "unmeasured_requests": 0,
+        "model_errors": [],
+        "first_write": null,
+        "source_reads": {
+          "numbered_reads": 3,
+          "numbered_lines": 256,
+          "overlapping_numbered_lines": 0,
+          "reads_with_overlap": 0,
+          "reads_with_no_new_numbered_lines": 0
+        },
+        "repeated_checks_on_same_snapshot": 0,
+        "scope": false,
+        "independent_checks": {},
+        "independent_pass": false,
+        "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "compile",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "regression",
+            "reason": "not_run"
+          }
+        ]
+      },
+      "after": {
+        "outcome": "budget_exhausted",
+        "cause": "Token budget has 1359 remaining. Required context is estimated at 5014 input tokens and needs 768 output tokens.",
+        "steps": 5,
+        "known_input": 18907,
+        "known_output": 5734,
+        "reserved_without_usage": 0,
+        "unmeasured_requests": 0,
+        "model_errors": [
+          {
+            "kind": "output_limit",
+            "message": "Messages turn exceeded the output limit.",
+            "usage": {
+              "input_tokens": 4561,
+              "output_tokens": 2303
+            }
+          }
+        ],
+        "first_write": null,
+        "source_reads": {
+          "numbered_reads": 3,
+          "numbered_lines": 115,
+          "overlapping_numbered_lines": 0,
+          "reads_with_overlap": 0,
+          "reads_with_no_new_numbered_lines": 0
+        },
+        "repeated_checks_on_same_snapshot": 0,
+        "scope": false,
+        "independent_checks": {},
+        "independent_pass": false,
+        "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "compile",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "regression",
+            "reason": "not_run"
+          }
+        ]
+      }
+    },
+    "glm-events": {
+      "before": {
+        "outcome": "budget_exhausted",
+        "cause": "Token budget has 18781 remaining. Required context is estimated at 19295 input tokens and needs 768 output tokens.",
+        "steps": 2,
+        "known_input": 7051,
+        "known_output": 168,
+        "reserved_without_usage": 0,
+        "unmeasured_requests": 0,
+        "model_errors": [],
+        "first_write": null,
+        "source_reads": {
+          "numbered_reads": 3,
+          "numbered_lines": 469,
+          "overlapping_numbered_lines": 0,
+          "reads_with_overlap": 0,
+          "reads_with_no_new_numbered_lines": 0
+        },
+        "repeated_checks_on_same_snapshot": 0,
+        "scope": false,
+        "independent_checks": {},
+        "independent_pass": false,
+        "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "compile",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "regression",
+            "reason": "not_run"
+          }
+        ]
+      },
+      "after": {
+        "outcome": "budget_exhausted",
+        "cause": "Token budget has 2397 remaining. Required context is estimated at 6278 input tokens and needs 2048 output tokens.",
+        "steps": 6,
+        "known_input": 23151,
+        "known_output": 452,
+        "reserved_without_usage": 0,
+        "unmeasured_requests": 0,
+        "model_errors": [],
+        "first_write": null,
+        "source_reads": {
+          "numbered_reads": 7,
+          "numbered_lines": 1225,
+          "overlapping_numbered_lines": 469,
+          "reads_with_overlap": 3,
+          "reads_with_no_new_numbered_lines": 1
+        },
+        "repeated_checks_on_same_snapshot": 0,
+        "scope": false,
+        "independent_checks": {},
+        "independent_pass": false,
+        "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "compile",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "regression",
+            "reason": "not_run"
+          }
+        ]
+      }
+    },
+    "glm-search": {
+      "before": {
+        "outcome": "budget_exhausted",
+        "cause": "Token budget has 2194 remaining. Required context is estimated at 3766 input tokens and needs 16 output tokens.",
+        "steps": 7,
+        "known_input": 23462,
+        "known_output": 344,
+        "reserved_without_usage": 0,
+        "unmeasured_requests": 0,
+        "model_errors": [],
+        "first_write": null,
+        "source_reads": {
+          "numbered_reads": 6,
+          "numbered_lines": 1176,
+          "overlapping_numbered_lines": 843,
+          "reads_with_overlap": 4,
+          "reads_with_no_new_numbered_lines": 3
+        },
+        "repeated_checks_on_same_snapshot": 1,
+        "scope": false,
+        "independent_checks": {},
+        "independent_pass": false,
+        "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "compile",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "regression",
+            "reason": "not_run"
+          }
+        ]
+      },
+      "after": {
+        "outcome": "budget_exhausted",
+        "cause": "Token budget has 2779 remaining. Required context is estimated at 5929 input tokens and needs 2048 output tokens.",
+        "steps": 6,
+        "known_input": 22930,
+        "known_output": 291,
+        "reserved_without_usage": 0,
+        "unmeasured_requests": 0,
+        "model_errors": [],
+        "first_write": null,
+        "source_reads": {
+          "numbered_reads": 6,
+          "numbered_lines": 458,
+          "overlapping_numbered_lines": 143,
+          "reads_with_overlap": 4,
+          "reads_with_no_new_numbered_lines": 2
+        },
+        "repeated_checks_on_same_snapshot": 0,
+        "scope": false,
+        "independent_checks": {},
+        "independent_pass": false,
+        "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "compile",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "regression",
+            "reason": "not_run"
+          }
+        ]
+      }
+    },
+    "openai-events": {
+      "before": {
+        "outcome": "budget_exhausted",
+        "cause": "Token budget has 4131 remaining. Required context is estimated at 4541 input tokens and needs 1024 output tokens.",
+        "steps": 5,
+        "known_input": 17146,
+        "known_output": 4723,
+        "reserved_without_usage": 0,
+        "unmeasured_requests": 0,
+        "model_errors": [],
+        "first_write": {
+          "event_seq": 38,
+          "model_requests": 3,
+          "known_input_tokens": 9563,
+          "known_output_tokens": 1789,
+          "paths": [
+            "crates/jiguang-cli/src/main.rs"
+          ]
+        },
+        "source_reads": {
+          "numbered_reads": 7,
+          "numbered_lines": 420,
+          "overlapping_numbered_lines": 0,
+          "reads_with_overlap": 0,
+          "reads_with_no_new_numbered_lines": 0
+        },
+        "repeated_checks_on_same_snapshot": 0,
+        "scope": true,
+        "independent_checks": {
+          "behavior": true,
+          "independent_behavior": true,
+          "compile": true,
+          "format": true,
+          "quality": true,
+          "regression": true
+        },
+        "independent_pass": true,
+        "patch_sha256": "300cda3fb9d409390398ab9128f37ec6c51ee7a7b0a7912ecb0e48d5a041336b",
+        "missing_checks": []
+      },
+      "after": {
+        "outcome": "budget_exhausted",
+        "cause": "Token budget has 5165 remaining. Required context is estimated at 4159 input tokens and needs 1024 output tokens.",
+        "steps": 5,
+        "known_input": 16468,
+        "known_output": 4367,
+        "reserved_without_usage": 0,
+        "unmeasured_requests": 0,
+        "model_errors": [],
+        "first_write": {
+          "event_seq": 40,
+          "model_requests": 3,
+          "known_input_tokens": 9320,
+          "known_output_tokens": 1697,
+          "paths": [
+            "crates/jiguang-cli/src/main.rs"
+          ]
+        },
+        "source_reads": {
+          "numbered_reads": 8,
+          "numbered_lines": 425,
+          "overlapping_numbered_lines": 55,
+          "reads_with_overlap": 2,
+          "reads_with_no_new_numbered_lines": 1
+        },
+        "repeated_checks_on_same_snapshot": 0,
+        "scope": true,
+        "independent_checks": {
+          "behavior": true,
+          "independent_behavior": true,
+          "compile": true,
+          "format": true,
+          "quality": true,
+          "regression": true
+        },
+        "independent_pass": true,
+        "patch_sha256": "8faabdb2ff4c4c22c9941be21012c481f871ad9dec7d4023c20f9206700337a7",
+        "missing_checks": []
+      }
+    },
+    "openai-search": {
+      "before": {
+        "outcome": "budget_exhausted",
+        "cause": "Token budget has 12618 remaining. Required context is estimated at 15015 input tokens and needs 768 output tokens.",
+        "steps": 4,
+        "known_input": 12913,
+        "known_output": 469,
+        "reserved_without_usage": 0,
+        "unmeasured_requests": 0,
+        "model_errors": [],
+        "first_write": null,
+        "source_reads": {
+          "numbered_reads": 5,
+          "numbered_lines": 210,
+          "overlapping_numbered_lines": 46,
+          "reads_with_overlap": 2,
+          "reads_with_no_new_numbered_lines": 2
+        },
+        "repeated_checks_on_same_snapshot": 1,
+        "scope": false,
+        "independent_checks": {},
+        "independent_pass": false,
+        "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "compile",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "regression",
+            "reason": "not_run"
+          }
+        ]
+      },
+      "after": {
+        "outcome": "budget_exhausted",
+        "cause": "Token budget has 3778 remaining. Required context is estimated at 4212 input tokens and needs 2048 output tokens.",
+        "steps": 6,
+        "known_input": 21451,
+        "known_output": 771,
+        "reserved_without_usage": 0,
+        "unmeasured_requests": 0,
+        "model_errors": [],
+        "first_write": null,
+        "source_reads": {
+          "numbered_reads": 5,
+          "numbered_lines": 169,
+          "overlapping_numbered_lines": 69,
+          "reads_with_overlap": 3,
+          "reads_with_no_new_numbered_lines": 3
+        },
+        "repeated_checks_on_same_snapshot": 0,
+        "scope": false,
+        "independent_checks": {},
+        "independent_pass": false,
+        "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "compile",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "regression",
+            "reason": "not_run"
+          }
+        ]
+      }
+    }
+  }
+}

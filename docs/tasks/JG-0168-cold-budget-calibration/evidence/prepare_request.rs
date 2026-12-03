@@ -32,6 +32,10 @@ impl<T: ModelAdapter> ModelAdapter for LocalReply<T> {
         self.provider.estimate_input_tokens(bytes)
     }
 
+    fn estimate_compact_repair_input(&self, bytes: &[u8]) -> Option<InputTokenEstimate> {
+        self.provider.estimate_compact_repair_input(bytes)
+    }
+
     fn supports_receipt_calibration(&self) -> bool {
         self.provider.supports_receipt_calibration()
     }
@@ -128,6 +132,16 @@ fn wire_facts(wire: &Value) -> Value {
         "has_fixture_helpers": items.clone().any(|text| {
             text.contains("[Editable source]") && text.contains("fn collect_durable_previews(")
         }),
+        "has_wiring_anchors": items.clone().any(|text| {
+            text.contains("Current dependency signature (untrusted):\npub fn event_page(")
+                && text.contains("Action::Status {")
+                && text.contains("async fn status(")
+                && text.contains("if events {")
+        }),
+        "has_tool_description_anchor": items.clone().any(|text| {
+            text.contains("Current tool declaration, crates/jiguang-core/src/tool_specs.rs")
+                && text.contains("(\"search\", \"Search tracked")
+        }),
         "has_current_failure": decoded.iter().any(|item| {
             item["failed_behavior_output_untrusted"].is_string() ||
             item["current_behavior_and_cli_source"]["failure"].is_string()
@@ -215,6 +229,12 @@ async fn main() {
         run.budget.steps = run.budget.steps.min(limit.parse().unwrap());
     }
     run.budget.tools -= before.tools;
+    if let Some(tokens) = env::args().nth(3) {
+        run.budget.tokens = tokens.parse().unwrap();
+    }
+    if let Some(tools) = env::args().nth(4) {
+        run.budget.tools = tools.parse().unwrap();
+    }
     match run.model.clone() {
         ModelBinding::Responses {
             model, endpoint, ..

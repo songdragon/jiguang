@@ -424,11 +424,113 @@ pub(crate) fn cli_contract_sources(
             .and_then(|(path, variant)| cli_callee_source(task, &sources, path, variant))
             .is_some()
     };
+    let dependency = definition.filter(|_| missing_cli_argument && ready);
+    let dependency_method = dependency
+        .as_ref()
+        .and_then(|site| added_public_method(history, stable_start, site.path));
+    if let (Some(site), Some(_)) = (&dependency, &dependency_method) {
+        trim_cli_wiring_sources(&mut sources, &observation, site);
+    }
     Some(
         serde_json::json!({"failure": diagnostic, "source": sources, "ready_to_edit": ready,
         "missing_cli_argument": missing_cli_argument,
-        "observed_dependency": definition.filter(|_| missing_cli_argument && ready).map(|site| site.path)}),
+        "observed_dependency": dependency.map(|site| site.path),
+        "dependency_method": dependency_method}),
     )
+}
+
+fn trim_cli_wiring_sources(
+    sources: &mut [serde_json::Value],
+    observation: &SearchObservation<'_>,
+    dependency: &SourceLocation<'_>,
+) {
+    let Some((method, _)) = dependency
+        .source
+        .split_once("fn ")
+        .and_then(|(_, rest)| rest.split_once('('))
+    else {
+        return;
+    };
+    let invocation = format!(".{method}(");
+    for item in sources {
+        let (Some(path), Some(source)) = (item["path"].as_str(), item["untrusted_source"].as_str())
+        else {
+            continue;
+        };
+        if path == dependency.path {
+            continue;
+        }
+        if let Some(site) = observation.locations.iter().find(|site| site.path == path) {
+            item["untrusted_source"] =
+                serde_json::json!(assertion::numbered_window(source, site.line..=usize::MAX));
+            continue;
+        }
+        let numbered: Vec<_> = source.lines().filter_map(assertion::numbered_row).collect();
+        let Some((call, _)) = numbered.iter().find(|(_, code)| code.contains(&invocation)) else {
+            continue;
+        };
+        let Some((start, _)) = numbered
+            .iter()
+            .rev()
+            .find(|(line, code)| line <= call && code.contains("fn "))
+        else {
+            continue;
+        };
+        let end = call.saturating_add(11);
+        item["untrusted_source"] =
+            serde_json::json!(assertion::numbered_window(source, *start..=end));
+    }
+}
+
+fn added_public_method(
+    history: &[ToolExchange],
+    stable_start: usize,
+    path: &str,
+) -> Option<serde_json::Value> {
+    let edit = history.get(stable_start.checked_sub(1)?)?;
+    let change = edit.confirmed_single_file_edit()?;
+    if change.path != path {
+        return None;
+    }
+    let ToolCall::EditFile { edits, .. } = &edit.intent.call else {
+        return None;
+    };
+    let mut declarations = edits.iter().flat_map(|edit| {
+        edit.new.lines().map(str::trim).filter(|line| {
+            line.starts_with("pub fn ") && !edit.old.lines().any(|old| old.trim() == *line)
+        })
+    });
+    let declaration = declarations.next()?;
+    if declarations.next().is_some() {
+        return None;
+    }
+    let (index, signature) = history
+        .iter()
+        .enumerate()
+        .skip(stable_start)
+        .rev()
+        .find_map(|(index, entry)| {
+            let source = assertion::observed_source(entry, path, &change.after)?;
+            Some((index, observed_public_signature(source, declaration)?))
+        })?;
+    Some(serde_json::json!({"path": path, "version_id": index + 1, "signature": signature}))
+}
+
+fn observed_public_signature(source: &str, declaration: &str) -> Option<String> {
+    let mut lines = source.lines().filter_map(assertion::numbered_row);
+    let (first, header) = lines.find(|(_, code)| code.trim() == declaration)?;
+    let mut signature = header.trim().to_owned();
+    for (expected, (actual, row)) in ((first + 1)..=first + 10).zip(lines) {
+        if signature.ends_with('{') {
+            break;
+        }
+        if expected != actual {
+            return None;
+        }
+        signature.push('\n');
+        signature.push_str(row.trim_end());
+    }
+    (signature.ends_with('{') && signature.len() <= 640).then_some(signature)
 }
 
 fn cli_dependency_ready(
@@ -1171,6 +1273,17 @@ pub(super) fn quality_after_verified_behavior(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn added_method_signature_must_be_contiguous_in_the_current_read() {
+        let declaration = "pub fn page(";
+        let source = "17 |     pub fn page(\n18 |         &self,\n19 |         after: u64,\n20 |     ) -> Vec<Event> {\n21 |         Vec::new()";
+        let signature = observed_public_signature(source, declaration).unwrap();
+        assert!(signature.contains("after: u64") && signature.ends_with('{'));
+        assert!(!signature.contains("Vec::new()"));
+        assert!(observed_public_signature(&source.replace("19 |", "21 |"), declaration).is_none());
+        assert!(observed_public_signature(source, "pub fn obsolete(").is_none());
+    }
     use crate::{
         event::{Envelope, Event},
         model::ModelBinding,

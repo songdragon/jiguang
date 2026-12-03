@@ -12,7 +12,7 @@ import sys
 from review_replay import CASE, bench
 
 
-def disable_later_runs(workspace):
+def disable_later_runs(workspace, *, all_occurrences=False):
     storage = workspace / "crates/jiguang-platform/src/storage/sqlite.rs"
     old = "AND (?3 IS NULL OR json_extract(envelope, '$.run_id') = ?3)"
     new = """AND (?3 IS NULL OR (json_extract(envelope, '$.run_id') = ?3 AND ?3 = (
@@ -21,7 +21,7 @@ def disable_later_runs(workspace):
                        ORDER BY first.seq LIMIT 1
                    )))"""
     source = storage.read_text()
-    assert source.count(old) == 1
+    assert old in source and (all_occurrences or source.count(old) == 1)
     storage.write_text(source.replace(old, new))
 
 

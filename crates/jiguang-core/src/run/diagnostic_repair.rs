@@ -1183,6 +1183,14 @@ impl RepairView<'_> {
         matches!(self.stage, Stage::Edit) && self.recheck_criterion().is_some()
     }
 
+    pub(super) fn repairs_arity_mismatch(&self) -> bool {
+        self.awaiting_rechecked_edit()
+            && matches!(
+                self.focus.cause,
+                Cause::CompilerSite(compiler_site::Kind::ArityMismatch)
+            )
+    }
+
     pub(super) fn repairs_unresolved_names(&self) -> bool {
         matches!(self.stage, Stage::Edit)
             && matches!(
@@ -1216,6 +1224,8 @@ impl RepairView<'_> {
 
     pub(super) fn uses_compact_flash_evidence(&self, context: &Context<'_>) -> bool {
         self.script_edit.is_some()
+            || (context.profile == ProfileId::DeepSeekFlashMessagesV19
+                && self.repairs_arity_mismatch())
             || self.source.is_some_and(|(_, source)| {
                 assertion::compact_flash_evidence(
                     context.profile,
@@ -1547,8 +1557,15 @@ impl RepairView<'_> {
             },
             "feedback": context.feedback,
         });
-        if compact && let Some(fields) = data.as_object_mut() {
+        let local_arity =
+            context.profile == ProfileId::DeepSeekFlashMessagesV19 && self.repairs_arity_mismatch();
+        if (compact || local_arity)
+            && let Some(fields) = data.as_object_mut()
+        {
             fields.retain(|_, value| !value.is_null() && value.as_str() != Some(""));
+            if local_arity {
+                fields.remove("workspace");
+            }
         }
         ModelRequest {
             items: vec![
@@ -1564,6 +1581,7 @@ impl RepairView<'_> {
                     Cause::CompilerSite(
                         compiler_site::Kind::MissingMethod { .. }
                             | compiler_site::Kind::ArgumentTypeMismatch
+                            | compiler_site::Kind::ArityMismatch
                     ) | Cause::BehaviorAfterEdit { .. }
                         | Cause::RegressionBuild { .. }
                         | Cause::SignatureLint(_)

@@ -176,7 +176,8 @@
 | [JG-0168](JG-0168-cold-budget-calibration/README.md) | 用冷启动回执校准首写前的预算 | P0 | 已完成 | JG-0167 |
 | [JG-0169](JG-0169-evidence-to-first-edit/README.md) | 把已读取的证据转为第一次有效编辑 | P0 | 进行中 | JG-0167、JG-0168 |
 | [JG-0170](JG-0170-edit-ready-and-repair-reservations/README.md) | 让低预算首写与测试修复用上精确证据 | P0 | 进行中 | JG-0169 |
-| [JG-0171](JG-0171-deliver-after-first-edit/README.md) | 从有效局部编辑推进剩余交付与结案 | P0 | 待办 | JG-0170 |
+| [JG-0171](JG-0171-deliver-after-first-edit/README.md) | 从有效局部编辑推进剩余交付与结案 | P0 | 进行中 | JG-0170 |
+| [JG-0172](JG-0172-preserve-first-edit-evidence/README.md) | 防止重复发现消耗首写预算 | P0 | 进行中 | JG-0171 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

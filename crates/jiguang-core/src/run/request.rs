@@ -210,7 +210,7 @@ pub(super) struct PreparedRequest {
     pub(super) compact_delivery: bool,
     pub(super) cli_contract: bool,
     pub(super) cli_edit_ready: bool,
-    pub(super) cli_dependency_path: Option<String>,
+    pub(super) cli_dependency: Option<CliDependencyEdit>,
     pub(super) verification_edit: Option<VerificationActions>,
     pub(super) compact_named_review: bool,
     pub(super) review_decision: bool,
@@ -218,6 +218,11 @@ pub(super) struct PreparedRequest {
     pub(super) visible_source: SourceCoverage,
     pub(super) token_reservation: Option<TokenReservation>,
     pub(super) calibration_sample: Option<InputSample>,
+}
+
+pub(super) enum CliDependencyEdit {
+    Implement(String),
+    Wire(String),
 }
 
 pub(super) struct RequestLimits<'a> {
@@ -336,6 +341,9 @@ impl<'a> RequestMode<'a, '_> {
         first_action: Option<FirstAction>,
         method: InputEstimateMethod,
     ) -> InputProjection {
+        if self.is_tool_description_review(context) {
+            return InputProjection::ResponsesNamed;
+        }
         if self.is_metered_full_review(context) && matches!(self, Self::RetainedReview(..)) {
             // This projection retains two fresh reference ranges beside the patch.
             return InputProjection::ScopedReview;
@@ -402,10 +410,17 @@ impl<'a> RequestMode<'a, '_> {
                 768
             }
             Self::Repair(view) | Self::CompactRepair(view)
+                if context.profile == ProfileId::DeepSeekFlashMessagesV19
+                    && view.repairs_arity_mismatch() =>
+            {
+                512
+            }
+            Self::Repair(view) | Self::CompactRepair(view)
                 if view.recheck_criterion().is_some() =>
             {
                 1024
             }
+            Self::CliContract(facts) if facts["wire_completed_dependency"] == true => 512,
             Self::CliContract(_) => 1536,
             Self::VerificationRepair {
                 failures,
@@ -413,6 +428,7 @@ impl<'a> RequestMode<'a, '_> {
             } => context.verification_edit_output_floor(failures),
             Self::VerificationRepair { .. } => 768,
             Self::ReviewDecision { .. } | Self::RetainedReview(..) => 128,
+            Self::CompactNamedReview(_) if self.is_tool_description_review(context) => 384,
             Self::ContractReview { .. }
             | Self::CompactNamedReview(_)
             | Self::ReviewAssertion(_)
@@ -487,7 +503,10 @@ impl<'a> RequestMode<'a, '_> {
                 })
             }
             Self::Repair(view)
-                if view.awaiting_registered_edit() || view.can_compact_regression_build() =>
+                if view.awaiting_registered_edit()
+                    || view.can_compact_regression_build()
+                    || (context.profile == ProfileId::DeepSeekFlashMessagesV19
+                        && view.repairs_arity_mismatch()) =>
             {
                 Some(Self::CompactRepair(view))
             }
@@ -611,7 +630,8 @@ impl<'a> RequestMode<'a, '_> {
             return Some(estimate);
         }
         if standard.tokens > available_input
-            && matches!(self, Self::CompactRepair(view) if view.uses_compact_flash_evidence(context))
+            && (matches!(self, Self::CompactRepair(view) if view.uses_compact_flash_evidence(context))
+                || matches!(self, Self::CliContract(facts) if facts["wire_completed_dependency"] == true))
         {
             return Some(
                 model
@@ -632,6 +652,9 @@ impl<'a> RequestMode<'a, '_> {
     ) -> Option<InputSample> {
         if context.recovery_start.is_some() || preserves_prefix {
             return None;
+        }
+        if self.is_tool_description_review(context) {
+            return calibration.measure(bytes);
         }
         // A complete patch shares the local source and project policy with metered edits.
         // Use those receipts for this decision without recording it as another edit sample.
@@ -662,6 +685,11 @@ impl<'a> RequestMode<'a, '_> {
                     ..
                 } | Self::RetainedReview(..)
             )
+    }
+
+    fn is_tool_description_review(self, context: &Context<'_>) -> bool {
+        context.profile == ProfileId::OpenAiResponsesV9
+            && matches!(self, Self::CompactNamedReview(review) if context.has_named_tool_description(review))
     }
 
     fn is_scoped_edit(self, context: &Context<'_>) -> bool {
@@ -843,6 +871,16 @@ pub(super) fn prepare_request(
     let cli_dependency_path = cli_contract
         .as_ref()
         .and_then(|facts| facts["first_dependency_edit"].as_str());
+    let wiring_path = cli_contract.as_ref().and_then(|facts| {
+        (facts["wire_completed_dependency"] == true)
+            .then(|| facts["dependency_method"]["path"].as_str())
+            .flatten()
+    });
+    let cli_dependency = || {
+        cli_dependency_path
+            .map(|path| CliDependencyEdit::Implement(path.to_owned()))
+            .or_else(|| wiring_path.map(|path| CliDependencyEdit::Wire(path.to_owned())))
+    };
     let current_failures = if !preserves_request_prefix && context.recovery_start.is_none() {
         context.current_failures()
     } else {
@@ -873,6 +911,11 @@ pub(super) fn prepare_request(
         )?,
         (_, Some(view)) if view.is_assertion() && context.can_use_completion_only() => {
             RequestMode::AssertionCloseout
+        }
+        _ if let Some(evidence) = &cli_contract
+            && evidence["wire_completed_dependency"] == true =>
+        {
+            RequestMode::CliContract(evidence)
         }
         (_, Some(view)) if !view.awaiting_assertion_edit() || view.awaiting_registered_edit() => {
             RequestMode::Repair(view)
@@ -979,6 +1022,7 @@ pub(super) fn prepare_request(
         let pending = context.pending_creation;
         let mut files = context.task.named_files();
         files.retain(|path| pending != Some(std::path::Path::new(path)));
+        files.retain(|path| Some(path.as_str()) != wiring_path);
         if let Some(target) = cli_dependency_path {
             files.retain(|path| path == target);
         }
@@ -997,12 +1041,21 @@ pub(super) fn prepare_request(
                 let mut scoped = tool.clone();
                 match scoped.name {
                     "read_file" | "search" if cli_edit_ready => return None,
+                    "request_input" if wiring_path.is_some() => return None,
                     "read_file" if !readable.is_empty() => {
                         scoped.parameters["properties"]["path"]["enum"] =
                             serde_json::json!(readable);
                     }
                     "edit_file" if !files.is_empty() => {
                         scoped.parameters["properties"]["path"]["enum"] = serde_json::json!(files);
+                        if wiring_path.is_some() {
+                            scoped.description = "Replace exact text at the given version.";
+                            if let Some(fields) = scoped.parameters["properties"].as_object_mut() {
+                                for field in fields.values_mut().filter_map(serde_json::Value::as_object_mut) {
+                                    field.remove("description");
+                                }
+                            }
+                        }
                     }
                     "search" if !files.is_empty() => {
                         scoped.description = "Locate a missing Rust declaration in one named file. Search for the exact prefix `fn NAME(`.";
@@ -1286,9 +1339,7 @@ pub(super) fn prepare_request(
                     compact_delivery,
                     cli_contract,
                     cli_edit_ready: cli_contract && cli_edit_ready,
-                    cli_dependency_path: cli_dependency_path
-                        .filter(|_| cli_contract)
-                        .map(str::to_owned),
+                    cli_dependency: cli_contract.then(cli_dependency).flatten(),
                     verification_edit,
                     compact_named_review,
                     review_decision,
@@ -1377,9 +1428,7 @@ pub(super) fn prepare_request(
                     compact_delivery,
                     cli_contract,
                     cli_edit_ready: cli_contract && cli_edit_ready,
-                    cli_dependency_path: cli_dependency_path
-                        .filter(|_| cli_contract)
-                        .map(str::to_owned),
+                    cli_dependency: cli_contract.then(cli_dependency).flatten(),
                     verification_edit,
                     compact_named_review,
                     review_decision,

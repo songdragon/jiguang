@@ -35,7 +35,7 @@ use contract_review::{ContractReview, ReviewRepair};
 use diagnostic_repair::{Recovery, RecoveryEntry};
 use failure::{FailureAction, decide_model_failure, retry_delay};
 use file_version::bind_file_version;
-use request::{PreparedRequest, RequestLimits};
+use request::{CliDependencyEdit, PreparedRequest, RequestLimits};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Budget {
@@ -652,7 +652,7 @@ async fn drive(
             compact_delivery,
             cli_contract,
             cli_edit_ready,
-            cli_dependency_path,
+            cli_dependency,
             verification_edit,
             compact_named_review,
             review_decision,
@@ -759,6 +759,14 @@ async fn drive(
                         usage: reply.usage,
                         retry_after_ms: None,
                     })?;
+                if matches!(reply.turn, ModelTurn::Finish { .. })
+                    && context.has_named_tool_description(review)
+                {
+                    reply.turn = ModelTurn::NeedsInput {
+                        message: "The focused description check has no full-diff review verdict."
+                            .into(),
+                    };
+                }
             }
             if run.profile.uses_version_id()
                 && let Some(finding) = review_turn
@@ -793,7 +801,7 @@ async fn drive(
                     &visible_source,
                     pending_creation,
                     cli_edit_ready,
-                    cli_dependency_path.as_deref(),
+                    cli_dependency.as_ref(),
                 ),
                 None if let Some(scope) = verification_edit.as_ref() => {
                     DeliveryMode::VerificationEdit(scope)
@@ -1153,7 +1161,7 @@ enum DeliveryMode<'a> {
         &'a SourceCoverage,
         Option<&'a std::path::Path>,
         bool,
-        Option<&'a str>,
+        Option<&'a CliDependencyEdit>,
     ),
     FirstAction(
         delivery::FirstAction,
@@ -1282,15 +1290,22 @@ fn prepare_cli_contract_reply(
     visible: &SourceCoverage,
     pending_creation: Option<&std::path::Path>,
     edit_ready: bool,
-    dependency: Option<&str>,
+    dependency: Option<&CliDependencyEdit>,
 ) -> Result<(), &'static str> {
     let Some(original) = reply.turn.tool_requests_mut() else {
         return Ok(());
     };
-    if let Some(target) = dependency
+    if let Some(CliDependencyEdit::Implement(target)) = dependency
         && !matches!(original, [edit] if matches!(&edit.call, ToolCall::EditFile { path, .. } if path == target))
     {
         return Err("Use one edit_file on the observed dependency before editing its callers.");
+    }
+    if let Some(CliDependencyEdit::Wire(target)) = dependency
+        && original
+            .iter()
+            .any(|edit| matches!(&edit.call, ToolCall::EditFile { path, .. } if path == target))
+    {
+        return Err("Use the completed dependency as read-only evidence for wiring its callers.");
     }
     let task = &ledger.task;
     let mut kept = Vec::with_capacity(original.len());
