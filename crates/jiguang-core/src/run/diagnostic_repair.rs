@@ -1075,15 +1075,21 @@ pub(super) fn formatter_hunk(
     Some((relative.into(), line, diff.into()))
 }
 
-pub(super) fn formatter_file<'a>(output: &str, history: &'a [ToolExchange]) -> Option<&'a str> {
+pub(super) fn formatter_files<'a>(
+    output: &str,
+    history: &'a [ToolExchange],
+) -> Option<Vec<&'a str>> {
     if output.contains("[earlier output omitted]") || output.contains("[preview truncated]") {
         return None;
     }
-    let mut diffs = output.split("\nDiff in ").skip(1);
-    let (path, _, _) = formatter_location(diffs.next()?, history)?;
-    diffs
-        .all(|diff| formatter_location(diff, history).is_some_and(|(other, _, _)| other == path))
-        .then_some(path)
+    let mut paths: Vec<_> = output
+        .split("\nDiff in ")
+        .skip(1)
+        .map(|section| formatter_location(section, history).map(|(path, _, _)| path))
+        .collect::<Option<_>>()?;
+    paths.sort_unstable();
+    paths.dedup();
+    (!paths.is_empty()).then_some(paths)
 }
 
 fn formatter_location<'a, 'b>(
@@ -1872,12 +1878,16 @@ mod tests {
         assert!(formatter_hunk(&log.replace(":42:", ":0:"), &changed).is_none());
         let second = log.replace(":42:", ":61:");
         assert_eq!(
-            formatter_file(&format!("{log}{second}"), &changed),
-            Some(PATH)
+            formatter_files(&format!("{log}{second}"), &changed),
+            Some(vec![PATH])
         );
         let other = second.replace(PATH, "src/other.rs");
-        assert!(formatter_file(&format!("{log}{other}"), &changed).is_none());
-        assert!(formatter_file(&format!("[earlier output omitted]\n{log}"), &changed).is_none());
+        assert_eq!(
+            formatter_files(&format!("{log}{other}"), &changed),
+            Some(vec![PATH, "src/other.rs"])
+        );
+        assert!(formatter_files(&format!("{log}{other}"), &changed[..1]).is_none());
+        assert!(formatter_files(&format!("[earlier output omitted]\n{log}"), &changed).is_none());
         let focus = DiagnosticRepair {
             path: PATH.into(),
             hunk_line: 42,

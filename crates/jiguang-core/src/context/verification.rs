@@ -91,7 +91,10 @@ struct FixtureFailure<'a> {
 impl FixtureFailure<'_> {
     fn windows(&self, lints: &[(usize, &str)]) -> Vec<SourceWindow> {
         let mut windows = Vec::new();
-        for &(line, _) in &self.failures {
+        for &(line, message) in &self.failures {
+            if message.contains("Fake script: No such file or directory") {
+                add_window(&mut windows, self.path, 1, 64);
+            }
             add_window(
                 &mut windows,
                 self.path,
@@ -169,6 +172,12 @@ impl Context<'_> {
         if let Some(windows) = self.prewrite_behavior_windows() {
             return windows;
         }
+        if let Some(quality) = self.closeout_quality_failure(failures) {
+            let windows = diagnostic_windows(self.task, std::slice::from_ref(quality), true);
+            if !windows.is_empty() {
+                return windows;
+            }
+        }
         let repair_window = self
             .failed_repair()
             .and_then(|repair| repair.source_window());
@@ -192,6 +201,7 @@ impl Context<'_> {
         let mut windows = diagnostic_windows(
             self.task,
             compiler_failure.map_or(failures, std::slice::from_ref),
+            false,
         );
         if let Some(failure) = compiler_failure {
             let diagnostic = failure["untrusted_diagnostic"].as_str().unwrap_or_default();
@@ -315,7 +325,7 @@ impl Context<'_> {
         if self.profile != ProfileId::BaselineV1
             || self.pending_creation.is_none()
             || !failures.iter().any(|row| row["criterion_id"] == "behavior")
-            || !diagnostic_windows(self.task, failures).is_empty()
+            || !diagnostic_windows(self.task, failures, false).is_empty()
         {
             return None;
         }
@@ -512,7 +522,24 @@ impl Context<'_> {
         })
     }
 
+    fn closeout_quality_failure<'a>(&self, failures: &'a [Value]) -> Option<&'a Value> {
+        if self.profile != ProfileId::DeepSeekFlashMessagesV19
+            || self
+                .missing_criteria
+                .iter()
+                .any(|criterion| !matches!(criterion.as_str(), "format" | "quality"))
+        {
+            return None;
+        }
+        failures
+            .iter()
+            .find(|failure| failure["criterion_id"] == "quality")
+    }
+
     pub(crate) fn verification_edit_output_floor(&self, failures: &[Value]) -> u64 {
+        if self.closeout_quality_failure(failures).is_some() {
+            return 1024;
+        }
         let localized_syntax = local_compiler_failure(failures, self.task)
             .and_then(|failure| failure["untrusted_diagnostic"].as_str())
             .is_some_and(|log| {
@@ -642,6 +669,21 @@ impl Context<'_> {
         windows: &[SourceWindow],
         edit_ready: bool,
     ) -> ModelRequest<'a> {
+        if edit_ready
+            && let Some(quality) = self.closeout_quality_failure(failures)
+            && let Some(source) = self.verification_view(windows)
+        {
+            return self.versioned_repair_request(
+                source,
+                output,
+                tools,
+                "Fix the indicated strict quality diagnostics using the current source and exact replacements. Preserve the passing behavior and regression. Edit only the shown files, keeping related declarations and callers consistent. The runtime reruns the registered checks.",
+                json!({
+                    "quality_failure": quality,
+                    "remaining_checks": self.missing_criteria,
+                }),
+            );
+        }
         if edit_ready
             && local_compiler_failure(failures, self.task).is_none()
             && let Some(path) = self.implementation_edit_path(failures, windows)
@@ -846,7 +888,7 @@ impl Context<'_> {
         let tests_cli_tool_events =
             facts["regression_path"].is_string() && source.tests_cli_events();
         let facts = if self.profile == ProfileId::DeepSeekFlashMessagesV19
-            && facts["implementation_path"].is_string()
+            && (facts["implementation_path"].is_string() || facts["quality_failure"].is_object())
         {
             PromptItem::LocalizedRepair(facts.to_string())
         } else {
@@ -1062,7 +1104,11 @@ fn local_compiler_failure<'a>(failures: &'a [Value], task: &Task) -> Option<&'a 
     })
 }
 
-fn diagnostic_windows(task: &Task, failures: &[Value]) -> Vec<SourceWindow> {
+fn diagnostic_windows(
+    task: &Task,
+    failures: &[Value],
+    closeout_quality: bool,
+) -> Vec<SourceWindow> {
     let mut windows = Vec::new();
     let failed_quality_without_compile = failures
         .iter()
@@ -1080,7 +1126,9 @@ fn diagnostic_windows(task: &Task, failures: &[Value]) -> Vec<SourceWindow> {
             && path.extension().is_some_and(|ext| ext == "rs")
             && let Some(path) = path.to_str()
         {
-            let (before, after) = if line < 48 {
+            let (before, after) = if closeout_quality {
+                (if line < 48 { 32 } else { 12 }, 16)
+            } else if line < 48 {
                 (32, 61)
             } else if failed_quality_without_compile && line < 128 {
                 (34, 38)
@@ -1577,7 +1625,7 @@ mod tests {
             "error: example\n --> src/lib.rs:20:3\n --> src/lib.rs:33:7\n",
             " --> src/foreign.rs:522:11\n --> ../src/lib.rs:70:1\n --> src/lib.rs:520:9"
         )});
-        let windows = diagnostic_windows(&task, &[failure]);
+        let windows = diagnostic_windows(&task, &[failure], false);
         assert_eq!(windows.len(), 2);
         assert!(windows[0].contains("src/lib.rs", 20) && windows[0].contains("src/lib.rs", 33));
         assert!(!windows[0].contains("src/lib.rs", 500) && windows[1].contains("src/lib.rs", 520));

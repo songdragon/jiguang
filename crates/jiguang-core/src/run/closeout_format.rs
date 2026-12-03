@@ -165,10 +165,10 @@ pub(super) async fn resume(
         Ok(snapshot) => snapshot,
         Err(error) => return Ok(Some((RunOutcome::Blocked, error))),
     };
-    let Some(command) = resumed_formatter(ledger, run, &snapshot) else {
+    let Some(commands) = resumed_formatters(ledger, run, &snapshot) else {
         return Ok(None);
     };
-    for action in std::iter::once(command).chain(registered_checks(ledger)) {
+    for action in commands.into_iter().chain(registered_checks(ledger)) {
         let formatting = matches!(action, ToolCall::RunCommand { .. });
         queue_runtime_tool(ledger, store, action, &mut control.on_event)?;
         if let Some(outcome) =
@@ -194,26 +194,48 @@ pub(super) async fn resume(
     }
 }
 
-fn resumed_formatter(ledger: &Ledger, run: &Run, snapshot: &Snapshot) -> Option<ToolCall> {
+fn resumed_formatters(ledger: &Ledger, run: &Run, snapshot: &Snapshot) -> Option<Vec<ToolCall>> {
     if run.resumed_from.is_none()
         || ledger.recovery_start.is_some()
         || ledger.pending_batch.is_some()
     {
         return None;
     }
-    let (criterion, formatter) = authorized_formatter(ledger, run)?;
-    if !only_format_failed(ledger, run, snapshot, &criterion) {
+    let criterion = run.format_on_closeout.as_deref()?;
+    if !only_format_failed(ledger, run, snapshot, criterion) {
         return None;
     }
-    let (index, failure) = diagnostic_repair::current_failure(ledger, run, snapshot, &criterion)?;
+    let (index, failure) = diagnostic_repair::current_failure(ledger, run, snapshot, criterion)?;
     let argv = &failure.result.verification_evidence.as_ref()?.argv;
-    let direct_check = matches!(argv.as_slice(), [program, check, args @ ..]
-        if program == "rustfmt" && check == "--check" && args == &formatter[1..]);
-    let diagnostic_matches = || {
-        diagnostic_repair::formatter_file(&failure.result.output, &ledger.history[..index])
-            .is_some_and(|path| is_single_file_rustfmt(&formatter, path))
+    let formatters = match authorized_formatter(ledger, run) {
+        Some((_, formatter))
+            if matches!(argv.as_slice(), [program, check, args @ ..]
+                if program == "rustfmt" && check == "--check" && args == &formatter[1..]) =>
+        {
+            vec![ToolCall::RunCommand { argv: formatter }]
+        }
+        _ => {
+            let paths = diagnostic_repair::formatter_files(
+                &failure.result.output,
+                &ledger.history[..index],
+            )?;
+            registered_formatters(ledger, run, &paths)?
+        }
     };
-    (direct_check || diagnostic_matches()).then_some(ToolCall::RunCommand { argv: formatter })
+    let available = run.budget.tools.saturating_sub(ledger.run_tools);
+    let required = (ledger.task.acceptance_criteria.len() + formatters.len()) as u64;
+    (available >= required).then_some(formatters)
+}
+
+fn registered_formatters(ledger: &Ledger, run: &Run, paths: &[&str]) -> Option<Vec<ToolCall>> {
+    paths
+        .iter()
+        .map(|path| {
+            Some(ToolCall::RunCommand {
+                argv: formatter_for_path(ledger, run, path)?.to_vec(),
+            })
+        })
+        .collect()
 }
 
 fn authorized_formatter(ledger: &Ledger, run: &Run) -> Option<(String, Vec<String>)> {
@@ -224,12 +246,16 @@ fn authorized_formatter(ledger: &Ledger, run: &Run) -> Option<(String, Vec<Strin
         .rev()
         .find(|exchange| exchange.may_change_workspace())?
         .confirmed_single_file_edit()?;
-    let argv = run
-        .granted_commands
+    let argv = formatter_for_path(ledger, run, &edit.path)?;
+    Some((criterion.clone(), argv.to_vec()))
+}
+
+fn formatter_for_path<'a>(ledger: &'a Ledger, run: &'a Run, path: &str) -> Option<&'a [String]> {
+    run.granted_commands
         .iter()
         .chain(&ledger.task.allowed_commands)
-        .find(|argv| is_single_file_rustfmt(argv, &edit.path))?;
-    Some((criterion.clone(), argv.clone()))
+        .find(|argv| is_single_file_rustfmt(argv, path))
+        .map(Vec::as_slice)
 }
 
 pub(super) fn formatter_only_for_model(ledger: &Ledger, run: &Run) -> bool {
@@ -287,7 +313,7 @@ fn verified_closeout(
         return Ok(None);
     }
     let candidate = if formatted {
-        "Authorized single-file formatting finished and all registered checks passed on the resulting workspace."
+        "Authorized formatting finished and all registered checks passed on the resulting workspace."
     } else {
         "All registered checks passed on the edited workspace."
     }.to_owned();

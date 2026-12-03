@@ -1,0 +1,161 @@
+
+running 1 test
+test event_pages_are_run_scoped_bounded_and_cursor_safe ... FAILED
+
+failures:
+
+---- event_pages_are_run_scoped_bounded_and_cursor_safe stdout ----
+
+thread 'event_pages_are_run_scoped_bounded_and_cursor_safe' (85153817) panicked at crates/jiguang-cli/tests/event_pages.rs:169:9:
+run 8bfddaad-17a6-46f9-b6e1-6bf753097397 must have events
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    event_pages_are_run_scoped_bounded_and_cursor_safe
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.63s
+
+   Compiling libc v0.2.189
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.15
+   Compiling pkg-config v0.3.34
+   Compiling stable_deref_trait v1.2.1
+   Compiling pin-project-lite v0.2.17
+   Compiling bytes v1.12.1
+   Compiling version_check v0.9.5
+   Compiling once_cell v1.21.4
+   Compiling futures-core v0.3.34
+   Compiling dunce v1.0.5
+   Compiling fs_extra v1.3.0
+   Compiling itoa v1.0.18
+   Compiling smallvec v1.16.3
+   Compiling aws-lc-rs v1.18.2
+   Compiling litemap v0.8.3
+   Compiling cfg-if v1.0.5
+   Compiling writeable v0.6.4
+   Compiling icu_properties_data v2.4.0
+   Compiling zeroize v1.9.1
+   Compiling utf8_iter v1.0.4
+   Compiling icu_normalizer_data v2.4.0
+   Compiling bitflags v2.13.2
+   Compiling serde_core v1.0.229
+   Compiling slab v0.4.12
+   Compiling httparse v1.10.1
+   Compiling rustls v0.23.46
+   Compiling generic-array v0.14.7
+   Compiling rustls-pki-types v1.15.1
+   Compiling percent-encoding v2.3.2
+   Compiling untrusted v0.9.0
+   Compiling zerocopy v0.8.63
+   Compiling futures-task v0.3.34
+   Compiling ahash v0.8.12
+   Compiling try-lock v0.2.5
+   Compiling tower-service v0.3.3
+   Compiling typenum v1.20.1
+   Compiling futures-util v0.3.34
+   Compiling getrandom v0.4.3
+   Compiling core-foundation-sys v0.8.7
+   Compiling zmij v1.0.23
+   Compiling http v1.5.0
+   Compiling subtle v2.6.1
+   Compiling want v0.3.2
+   Compiling tracing-core v0.1.36
+   Compiling atomic-waker v1.1.2
+   Compiling serde_json v1.0.154
+   Compiling vcpkg v0.2.15
+   Compiling serde v1.0.229
+   Compiling form_urlencoded v1.2.2
+   Compiling futures-channel v0.3.34
+   Compiling tracing v0.1.44
+   Compiling sync_wrapper v1.0.2
+   Compiling tower-layer v0.3.3
+   Compiling rustix v1.1.5
+   Compiling http-body v1.1.0
+   Compiling futures-sink v0.3.34
+   Compiling base64 v0.23.1
+   Compiling memchr v2.8.3
+   Compiling utf8parse v0.2.2
+   Compiling ipnet v2.12.3
+   Compiling anstyle-parse v1.0.0
+   Compiling jobserver v0.1.35
+   Compiling errno v0.3.14
+   Compiling syn v3.0.10
+   Compiling mio v1.2.4
+   Compiling socket2 v0.6.5
+   Compiling core-foundation v0.10.1
+   Compiling signal-hook-registry v1.4.8
+   Compiling security-framework-sys v2.17.0
+   Compiling cc v1.2.67
+   Compiling anstyle-query v1.1.5
+   Compiling anstyle v1.0.14
+   Compiling is_terminal_polyfill v1.70.2
+   Compiling log v0.4.34
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling colorchoice v1.0.5
+   Compiling security-framework v3.7.0
+   Compiling uuid v1.28.0
+   Compiling cpufeatures v0.2.17
+   Compiling http-body-util v0.1.5
+   Compiling digest v0.10.7
+   Compiling anstream v1.0.0
+   Compiling strsim v0.11.1
+   Compiling fallible-iterator v0.3.0
+   Compiling fastrand v2.5.0
+   Compiling fallible-streaming-iterator v0.1.9
+   Compiling clap_lex v1.1.1
+   Compiling heck v0.5.0
+   Compiling httpdate v1.0.3
+   Compiling sha2 v0.10.9
+   Compiling clap_builder v4.6.7
+   Compiling cmake v0.1.58
+   Compiling libsqlite3-sys v0.30.1
+   Compiling aws-lc-sys v0.46.0
+   Compiling tempfile v3.27.0
+   Compiling synstructure v0.14.0
+   Compiling hashbrown v0.14.5
+   Compiling zerovec-derive v0.11.7
+   Compiling displaydoc v0.2.7
+   Compiling tokio-macros v2.7.2
+   Compiling serde_derive v1.0.229
+   Compiling clap_derive v4.6.7
+   Compiling zerofrom-derive v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling hashlink v0.9.1
+   Compiling tokio v1.54.1
+   Compiling zerofrom v0.1.8
+   Compiling clap v4.6.7
+   Compiling yoke v0.8.4
+   Compiling zerovec v0.11.9
+   Compiling zerotrie v0.2.5
+   Compiling rusqlite v0.32.1
+   Compiling tinystr v0.8.5
+   Compiling icu_locale_core v2.4.0
+   Compiling potential_utf v0.1.6
+   Compiling icu_collections v2.4.0
+   Compiling icu_provider v2.4.0
+   Compiling icu_properties v2.4.0
+   Compiling icu_normalizer v2.4.0
+   Compiling hyper v1.12.0
+   Compiling tokio-util v0.7.20
+   Compiling tower v0.5.3
+   Compiling jiguang-core v0.1.0 (/private/tmp/jg182/glm-mutant/workspace/crates/jiguang-core)
+   Compiling idna_adapter v1.2.2
+   Compiling idna v1.1.0
+   Compiling hyper-util v0.1.21
+   Compiling url v2.5.8
+   Compiling tower-http v0.6.11
+   Compiling rustls-webpki v0.103.16
+   Compiling tokio-rustls v0.26.6
+   Compiling rustls-platform-verifier v0.7.1
+   Compiling hyper-rustls v0.27.10
+   Compiling reqwest v0.13.5
+   Compiling jiguang-platform v0.1.0 (/private/tmp/jg182/glm-mutant/workspace/crates/jiguang-platform)
+   Compiling jiguang-cli v0.1.0 (/private/tmp/jg182/glm-mutant/workspace/crates/jiguang-cli)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 10.92s
+     Running tests/event_pages.rs (/private/tmp/jg182/glm-mutant/target/debug/deps/event_pages-9068617c984cd51f)
+error: test failed, to rerun pass `-p jiguang-cli --test event_pages`

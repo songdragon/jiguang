@@ -80,6 +80,98 @@ fn verify(id: &str) -> Value {
 }
 
 #[test]
+fn resumed_formatter_requires_every_diagnosed_file_to_be_granted() {
+    let fixture = Fixture::new("unchanged\n");
+    fs::create_dir(fixture.workspace.join("src")).unwrap();
+    fs::write(
+        fixture.workspace.join("Cargo.toml"),
+        "[package]\nname = \"format-closeout\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+    )
+    .unwrap();
+    let library = "mod helper;\npub fn value( )->i32{helper::value()}\n";
+    let helper = "pub fn value( )->i32{42}\n";
+    let create = |path: &str, contents: &str| {
+        json!({"action":"tool","call":{"tool":"write_file","path":path,
+            "contents":contents,"expected_sha256":null}})
+    };
+    fixture.run(
+        &[
+            "run",
+            "Create src/lib.rs and src/helper.rs",
+            "--accept",
+            r#"{"id":"format","requirement":"Rust source is formatted","argv":["cargo","fmt","--all","--","--check"]}"#,
+        ],
+        &[
+            create("src/lib.rs", library),
+            create("src/helper.rs", helper),
+            verify("format"),
+        ],
+        1,
+    );
+
+    let lib_grant =
+        r#"["rustfmt","--edition","2024","--config","skip_children=true","src/lib.rs"]"#;
+    let helper_grant =
+        r#"["rustfmt","--edition","2024","--config","skip_children=true","src/helper.rs"]"#;
+    fixture.run(
+        &[
+            "resume",
+            "--format-on-closeout",
+            "format",
+            "--allow-command",
+            lib_grant,
+            "--max-steps",
+            "1",
+        ],
+        &[],
+        1,
+    );
+    assert_eq!(
+        fs::read_to_string(fixture.workspace.join("src/lib.rs")).unwrap(),
+        library
+    );
+    assert_eq!(
+        fs::read_to_string(fixture.workspace.join("src/helper.rs")).unwrap(),
+        helper
+    );
+
+    fixture.run(
+        &[
+            "resume",
+            "--format-on-closeout",
+            "format",
+            "--allow-command",
+            lib_grant,
+            "--allow-command",
+            helper_grant,
+            "--max-steps",
+            "1",
+        ],
+        &[],
+        0,
+    );
+    let events = fixture.cli().args(["status", "--events"]).output().unwrap();
+    assert!(events.status.success());
+    let rows: Vec<Value> = String::from_utf8(events.stdout)
+        .unwrap()
+        .lines()
+        .map(|row| serde_json::from_str(row).unwrap())
+        .collect();
+    let start = rows
+        .iter()
+        .rposition(|row| row["kind"] == "run_started")
+        .unwrap();
+    let current = &rows[start..];
+    assert!(current.iter().all(|row| row["kind"] != "model_started"));
+    let formatters: Vec<_> = current
+        .iter()
+        .filter_map(|row| row["intent"]["call"]["argv"].as_array())
+        .filter_map(|argv| argv.last()?.as_str())
+        .collect();
+    assert_eq!(formatters, ["src/helper.rs", "src/lib.rs"]);
+}
+
+#[test]
 fn baseline_review_repair_binds_current_test_version_and_rejects_other_paths() {
     let fixture = Fixture::new("implementation\n");
     let path = fixture.workspace.join("regression.txt");

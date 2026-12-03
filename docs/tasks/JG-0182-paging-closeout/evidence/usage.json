@@ -1,0 +1,40 @@
+{
+  "flash": {
+    "model_requests": 3,
+    "input_tokens": 15824,
+    "output_tokens": 865,
+    "review_tokens": 6563,
+    "known_tokens": 16689,
+    "patch_sha256": "e2e1f7b0b92c58c260d3f0407f644dc9e34e8d2fa45e1c545c818b8323928218",
+    "machine_snapshot": "61572844bf791d103e09090e4ca4b5e82c075c177db9d6e6e6d2469e9c4754d7",
+    "machine_diff_artifact_sha256": "b03b1c44a5a04d4c922bcbe3ecafdab7345c96139e27dea3cd2a379570fc61f5",
+    "machine_patch_matches_independent": true,
+    "machine_diff_status_header": [
+      " M crates/jiguang-cli/src/commands.rs",
+      " M crates/jiguang-cli/src/inspection.rs",
+      " M crates/jiguang-cli/src/main.rs",
+      " M crates/jiguang-platform/src/storage/sqlite.rs",
+      "?? crates/jiguang-cli/tests/event_pages.rs"
+    ]
+  },
+  "glm": {
+    "model_requests": 6,
+    "input_tokens": 22921,
+    "output_tokens": 1290,
+    "review_tokens": 6865,
+    "known_tokens": 24211,
+    "patch_sha256": "3791e2fd2a9d7face6eabdcb744738ac8a402efc0a915383c67307b307ea3e6a",
+    "machine_snapshot": "3f15133395b28874aeed96bc9b6fe98876bd6afec99556817ae97cde45cf9c30",
+    "machine_diff_artifact_sha256": "da282d855050d26706b0e96fe93f9b280e8e9d87c6d30b16cca05dce870f185f",
+    "machine_patch_matches_independent": true,
+    "machine_diff_status_header": [
+      " M crates/jiguang-cli/src/commands.rs",
+      " M crates/jiguang-cli/src/inspection.rs",
+      " M crates/jiguang-cli/src/main.rs",
+      " M crates/jiguang-platform/src/storage/sqlite.rs",
+      "?? crates/jiguang-cli/tests/event_pages.rs"
+    ]
+  },
+  "total_tokens": 40900,
+  "format_and_review_binary_sha256": "5af8db013cf18fbee728241af6df3f312daf40a4d59926dace291a40ad8d5963"
+}
