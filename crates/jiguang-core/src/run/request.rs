@@ -370,6 +370,9 @@ impl<'a> RequestMode<'a, '_> {
                     InputProjection::Responses
                 }
             }
+            ProfileId::BaselineV1 if matches!(self, Self::Full { .. }) => {
+                InputProjection::BaselineDiscovery
+            }
             _ => InputProjection::Regular,
         }
     }
@@ -684,9 +687,9 @@ impl<'a> RequestMode<'a, '_> {
     fn retains_calibration_sample(self, context: &Context<'_>) -> bool {
         matches!(self, Self::Full { .. })
             || self.is_scoped_edit(context)
-            // Baseline verification discovery belongs to ordinary discovery. A restricted
-            // edit with different tools uses that cohort without training it.
-            || (context.profile == ProfileId::BaselineV1
+            // Verification discovery can retain ordinary receipts. A restricted edit
+            // uses that cohort without training it with a different tool set.
+            || (matches!(context.profile, ProfileId::BaselineV1 | ProfileId::OpenAiResponsesV9)
                 && matches!(self, Self::VerificationRepair { edit_ready: false, .. }))
     }
 

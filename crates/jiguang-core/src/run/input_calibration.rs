@@ -33,6 +33,7 @@ impl InputSample {
 #[derive(Clone, Copy)]
 pub(super) enum InputProjection {
     Regular,
+    BaselineDiscovery,
     Responses,
     ResponsesPrewrite,
     ScopedRequest,
@@ -51,6 +52,7 @@ struct Observations {
     largest_bytes: u64,
     highest_non_ascii_rate: u64,
     largest_non_ascii_bytes: u64,
+    smallest_non_ascii_bytes: u64,
 }
 
 impl Observations {
@@ -59,6 +61,7 @@ impl Observations {
         if self.count == 0 {
             self.smallest_bytes = shape.bytes;
             self.lowest_input_rate = rate;
+            self.smallest_non_ascii_bytes = shape.non_ascii_bytes;
         }
         self.count += 1;
         self.lowest_input_rate = self.lowest_input_rate.min(rate);
@@ -67,6 +70,7 @@ impl Observations {
         self.largest_bytes = self.largest_bytes.max(shape.bytes);
         self.highest_non_ascii_rate = self.highest_non_ascii_rate.max(shape.non_ascii_rate());
         self.largest_non_ascii_bytes = self.largest_non_ascii_bytes.max(shape.non_ascii_bytes);
+        self.smallest_non_ascii_bytes = self.smallest_non_ascii_bytes.min(shape.non_ascii_bytes);
     }
 
     fn comparable_size(&self, shape: InputSample, minimum_samples: u64) -> bool {
@@ -82,9 +86,26 @@ impl Observations {
     }
 
     fn has_concordant_pair(&self, size_divisor: u64) -> bool {
+        self.concordant_rates()
+            && self.largest_bytes <= self.smallest_bytes + self.smallest_bytes / size_divisor
+    }
+
+    fn concordant_rates(&self) -> bool {
         self.count == 2
             && self.highest_input_rate <= self.lowest_input_rate + self.lowest_input_rate / 10
-            && self.largest_bytes <= self.smallest_bytes + self.smallest_bytes / size_divisor
+    }
+
+    fn discovery_pair_growth(&self, shape: InputSample) -> Option<u64> {
+        // Trust the measured mix when the two receipts and the next request retain
+        // the same amount of non-ASCII text. Charge growth beyond the largest receipt
+        // at the byte bound in addition to the measured rate.
+        (self.concordant_rates()
+            && self.largest_bytes > self.smallest_bytes.saturating_add(self.smallest_bytes / 8)
+            && self.smallest_non_ascii_bytes == shape.non_ascii_bytes
+            && self.largest_non_ascii_bytes == shape.non_ascii_bytes
+            && shape.bytes >= self.smallest_bytes
+            && shape.bytes <= self.largest_bytes.saturating_add(self.largest_bytes / 4))
+        .then(|| shape.bytes.saturating_sub(self.largest_bytes))
     }
 
     fn prewrite_growth(&self, shape: InputSample) -> Option<u64> {
@@ -160,6 +181,9 @@ impl InputCalibration {
                 samples.prewrite_growth(shape)?
             }
             _ if samples.comparable_size(shape, minimum) || concordant_pair => 0,
+            InputProjection::BaselineDiscovery | InputProjection::ScopedRequest => {
+                samples.discovery_pair_growth(shape)?
+            }
             _ => return None,
         };
         let non_ascii_limit = samples
@@ -167,8 +191,16 @@ impl InputCalibration {
             .saturating_add(NON_ASCII_MARGIN);
         let concentration = shape.non_ascii_rate().saturating_sub(non_ascii_limit);
         let extra = match projection {
-            InputProjection::Regular | InputProjection::Responses if concentration == 0 => 0,
-            InputProjection::Regular | InputProjection::Responses => return None,
+            InputProjection::Regular
+            | InputProjection::BaselineDiscovery
+            | InputProjection::Responses
+                if concentration == 0 =>
+            {
+                0
+            }
+            InputProjection::Regular
+            | InputProjection::BaselineDiscovery
+            | InputProjection::Responses => return None,
             // Newly retained localized source and policy text may be denser than the samples.
             InputProjection::ResponsesPrewrite => shape
                 .non_ascii_bytes
@@ -197,7 +229,9 @@ impl InputCalibration {
                 ),
             // Scoped receipts already price the retained multilingual text at a measured rate.
             // Charge the full bound again only for a materially different text mix.
-            InputProjection::ScopedEdit | InputProjection::ScopedReview
+            InputProjection::ScopedRequest
+            | InputProjection::ScopedEdit
+            | InputProjection::ScopedReview
                 if concentration == 0
                     && shape.non_ascii_bytes <= samples.largest_non_ascii_bytes =>
             {
@@ -434,6 +468,126 @@ mod tests {
                     .is_none()
             );
         }
+    }
+
+    #[test]
+    fn bounded_discovery_pairs_use_the_cold_matrix_receipts_without_repricing_known_text() {
+        for (small, large, used, unicode, next, remaining, projection) in [
+            (
+                10_221,
+                17_005,
+                [2570, 4481],
+                1791,
+                19_167,
+                18_781,
+                InputProjection::BaselineDiscovery,
+            ),
+            (
+                11_520,
+                14_223,
+                [2459, 3116],
+                1794,
+                15_122,
+                12_618,
+                InputProjection::ScopedRequest,
+            ),
+        ] {
+            let shape = |bytes, non_ascii_bytes| InputSample {
+                bytes,
+                non_ascii_bytes,
+                scoped_edit: false,
+            };
+            let mut calibration = InputCalibration::new(true);
+            calibration.record(
+                Some(shape(small, unicode)),
+                Some(usage(used[0])),
+                None,
+                true,
+            );
+            assert!(
+                calibration
+                    .estimate(shape(next, unicode), projection)
+                    .is_none()
+            );
+            calibration.record(
+                Some(shape(large, unicode)),
+                Some(usage(used[1])),
+                None,
+                true,
+            );
+            let reserve = calibration
+                .estimate(shape(next, unicode), projection)
+                .unwrap();
+            assert!(matches!(
+                reserve.method,
+                InputEstimateMethod::ReceiptCalibrated
+            ));
+            assert!(reserve.tokens >= used[1] + next - large);
+            assert!(reserve.tokens + 6_000 <= remaining);
+            assert!(
+                calibration
+                    .estimate(shape(next, unicode + 1), projection)
+                    .is_none()
+            );
+            assert!(
+                calibration
+                    .estimate(shape(large + large / 4 + 1, unicode), projection)
+                    .is_none()
+            );
+        }
+    }
+
+    #[test]
+    fn scoped_observation_reuses_measured_multilingual_input_without_an_extra_charge() {
+        let mut calibration = InputCalibration::new(true);
+        for (bytes, input) in [
+            (10_811, 2909),
+            (13_471, 3586),
+            (22_960, 6895),
+            (16_286, 4576),
+        ] {
+            calibration.record(
+                Some(InputSample {
+                    bytes,
+                    non_ascii_bytes: 1791,
+                    scoped_edit: false,
+                }),
+                Some(usage(input)),
+                None,
+                true,
+            );
+        }
+        let next = InputSample {
+            bytes: 15_200,
+            non_ascii_bytes: 1791,
+            scoped_edit: false,
+        };
+        let standard = InputTokenEstimate {
+            tokens: 7728,
+            method: InputEstimateMethod::DeepSeekFlashMessages,
+        };
+        let selected = calibration.choose(
+            Some(next),
+            standard,
+            7333,
+            768,
+            InputProjection::ScopedRequest,
+        );
+        assert!(matches!(
+            selected.method,
+            InputEstimateMethod::ReceiptCalibrated
+        ));
+        assert!(selected.tokens + 768 < 7333);
+        let extra = calibration
+            .estimate(
+                InputSample {
+                    non_ascii_bytes: 2391,
+                    ..next
+                },
+                InputProjection::ScopedRequest,
+            )
+            .unwrap();
+        assert_eq!(extra.tokens - selected.tokens, 2391);
     }
 
     #[test]

@@ -1,0 +1,601 @@
+{
+  "before_binary": "0cfe26abd08eebbd2e0d4cb032aa0cc6b128f482c391f9c585854ad214582924",
+  "after_binary": "79e81015ed5881b171066533595eedd048f225748ec283fbe24d0faf7f45b879",
+  "budget": {
+    "max-runs": 1,
+    "max-steps": 32,
+    "max-tools": 46,
+    "max-tokens": 26000,
+    "max-input-bytes": 32000,
+    "max-output-tokens": 6000,
+    "timeout": 450,
+    "request-timeout": 80
+  },
+  "desktop": [
+    {
+      "app": "Antigravity",
+      "case": "events",
+      "pass": true
+    },
+    {
+      "app": "Antigravity",
+      "case": "search",
+      "pass": true
+    },
+    {
+      "app": "ZCode",
+      "case": "events",
+      "pass": true
+    },
+    {
+      "app": "ZCode",
+      "case": "search",
+      "pass": false
+    }
+  ],
+  "cases": {
+    "deepseek-events": {
+      "before": {
+        "outcome": "budget_exhausted",
+        "cause": "Token budget has 1931 remaining. Required context is estimated at 4075 input tokens and needs 16 output tokens.",
+        "steps": 5,
+        "known_input": 22340,
+        "known_output": 1729,
+        "reserved_without_usage": 0,
+        "unmeasured_requests": 0,
+        "model_errors": [],
+        "first_write": {
+          "event_seq": 21,
+          "model_requests": 3,
+          "known_input_tokens": 12216,
+          "known_output_tokens": 1060,
+          "paths": [
+            "crates/jiguang-cli/src/inspection.rs"
+          ]
+        },
+        "source_reads": {
+          "numbered_reads": 2,
+          "numbered_lines": 317,
+          "overlapping_numbered_lines": 0,
+          "reads_with_overlap": 0,
+          "reads_with_no_new_numbered_lines": 0
+        },
+        "repeated_checks_on_same_snapshot": 0,
+        "scope": false,
+        "independent_checks": {},
+        "independent_pass": false,
+        "patch_sha256": "7ed8176b7c7530cb6c8da276bc3bd65ea06f9bb83e059e29227246fa0e168e38",
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "compile",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "regression",
+            "reason": "not_run"
+          }
+        ]
+      },
+      "after": {
+        "outcome": "budget_exhausted",
+        "cause": "Token budget has 7333 remaining. Required context is estimated at 7498 input tokens and needs 768 output tokens.",
+        "steps": 4,
+        "known_input": 17966,
+        "known_output": 701,
+        "reserved_without_usage": 0,
+        "unmeasured_requests": 0,
+        "model_errors": [],
+        "first_write": null,
+        "source_reads": {
+          "numbered_reads": 3,
+          "numbered_lines": 225,
+          "overlapping_numbered_lines": 0,
+          "reads_with_overlap": 0,
+          "reads_with_no_new_numbered_lines": 0
+        },
+        "repeated_checks_on_same_snapshot": 0,
+        "scope": false,
+        "independent_checks": {},
+        "independent_pass": false,
+        "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "compile",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "regression",
+            "reason": "not_run"
+          }
+        ]
+      }
+    },
+    "deepseek-search": {
+      "before": {
+        "outcome": "needs_input",
+        "cause": "I need to see the current `preview` function in crates/jiguang-platform/src/tools.rs (only lines 359-454 were provided; `preview` is defined elsewhere, likely earlier and/or in a `mod` or private helper), plus the exact `search` tool description in crates/jiguang-core/src/tool_specs.rs, and the current contents of crates/jiguang-cli/tests/search_preview.rs. Please provide those source ranges so I can make exact replacements.",
+        "steps": 5,
+        "known_input": 20390,
+        "known_output": 737,
+        "reserved_without_usage": 0,
+        "unmeasured_requests": 0,
+        "model_errors": [
+          {
+            "kind": "invalid_output",
+            "message": "Make one required edit in the current source focus using exact text and version_id. Read a named file only for a needed range the current source view does not show.",
+            "usage": {
+              "input_tokens": 4713,
+              "output_tokens": 101
+            }
+          }
+        ],
+        "first_write": null,
+        "source_reads": {
+          "numbered_reads": 3,
+          "numbered_lines": 217,
+          "overlapping_numbered_lines": 6,
+          "reads_with_overlap": 1,
+          "reads_with_no_new_numbered_lines": 0
+        },
+        "repeated_checks_on_same_snapshot": 0,
+        "scope": false,
+        "independent_checks": {},
+        "independent_pass": false,
+        "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "compile",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "regression",
+            "reason": "not_run"
+          }
+        ]
+      },
+      "after": {
+        "outcome": "needs_input",
+        "cause": "read",
+        "steps": 5,
+        "known_input": 19752,
+        "known_output": 869,
+        "reserved_without_usage": 0,
+        "unmeasured_requests": 0,
+        "model_errors": [],
+        "first_write": null,
+        "source_reads": {
+          "numbered_reads": 3,
+          "numbered_lines": 256,
+          "overlapping_numbered_lines": 0,
+          "reads_with_overlap": 0,
+          "reads_with_no_new_numbered_lines": 0
+        },
+        "repeated_checks_on_same_snapshot": 0,
+        "scope": false,
+        "independent_checks": {},
+        "independent_pass": false,
+        "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "compile",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "regression",
+            "reason": "not_run"
+          }
+        ]
+      }
+    },
+    "glm-events": {
+      "before": {
+        "outcome": "progress_stalled",
+        "cause": "Repeated tool calls yielded the same observations.",
+        "steps": 2,
+        "known_input": 5151,
+        "known_output": 215,
+        "reserved_without_usage": 0,
+        "unmeasured_requests": 0,
+        "model_errors": [],
+        "first_write": null,
+        "source_reads": {
+          "numbered_reads": 6,
+          "numbered_lines": 840,
+          "overlapping_numbered_lines": 420,
+          "reads_with_overlap": 3,
+          "reads_with_no_new_numbered_lines": 3
+        },
+        "repeated_checks_on_same_snapshot": 0,
+        "scope": false,
+        "independent_checks": {},
+        "independent_pass": false,
+        "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "compile",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "regression",
+            "reason": "not_run"
+          }
+        ]
+      },
+      "after": {
+        "outcome": "budget_exhausted",
+        "cause": "Token budget has 18781 remaining. Required context is estimated at 19295 input tokens and needs 768 output tokens.",
+        "steps": 2,
+        "known_input": 7051,
+        "known_output": 168,
+        "reserved_without_usage": 0,
+        "unmeasured_requests": 0,
+        "model_errors": [],
+        "first_write": null,
+        "source_reads": {
+          "numbered_reads": 3,
+          "numbered_lines": 469,
+          "overlapping_numbered_lines": 0,
+          "reads_with_overlap": 0,
+          "reads_with_no_new_numbered_lines": 0
+        },
+        "repeated_checks_on_same_snapshot": 0,
+        "scope": false,
+        "independent_checks": {},
+        "independent_pass": false,
+        "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "compile",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "regression",
+            "reason": "not_run"
+          }
+        ]
+      }
+    },
+    "glm-search": {
+      "before": {
+        "outcome": "needs_input",
+        "cause": "I only received crates/jiguang-platform/src/tools.rs lines 380–427 (the search function up to the UTF-8 decode `continue`), and I have no file-read tool in this session. To make an exact patch I need the rest of `search` (the per-line match loop and the return/summary, through the end of the function, roughly lines 427–475), plus the current contents of `crates/jiguang-cli/tests/search_preview.rs` if it already exists (and its expected_sha256 values). Could you paste those ranges?",
+        "steps": 3,
+        "known_input": 11125,
+        "known_output": 1292,
+        "reserved_without_usage": 0,
+        "unmeasured_requests": 0,
+        "model_errors": [],
+        "first_write": null,
+        "source_reads": {
+          "numbered_reads": 3,
+          "numbered_lines": 164,
+          "overlapping_numbered_lines": 0,
+          "reads_with_overlap": 0,
+          "reads_with_no_new_numbered_lines": 0
+        },
+        "repeated_checks_on_same_snapshot": 0,
+        "scope": false,
+        "independent_checks": {},
+        "independent_pass": false,
+        "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "compile",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "regression",
+            "reason": "not_run"
+          }
+        ]
+      },
+      "after": {
+        "outcome": "budget_exhausted",
+        "cause": "Token budget has 2194 remaining. Required context is estimated at 3766 input tokens and needs 16 output tokens.",
+        "steps": 7,
+        "known_input": 23462,
+        "known_output": 344,
+        "reserved_without_usage": 0,
+        "unmeasured_requests": 0,
+        "model_errors": [],
+        "first_write": null,
+        "source_reads": {
+          "numbered_reads": 6,
+          "numbered_lines": 1176,
+          "overlapping_numbered_lines": 843,
+          "reads_with_overlap": 4,
+          "reads_with_no_new_numbered_lines": 3
+        },
+        "repeated_checks_on_same_snapshot": 1,
+        "scope": false,
+        "independent_checks": {},
+        "independent_pass": false,
+        "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "compile",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "regression",
+            "reason": "not_run"
+          }
+        ]
+      }
+    },
+    "openai-events": {
+      "before": {
+        "outcome": "budget_exhausted",
+        "cause": "Token budget has 3955 remaining. Required context is estimated at 4219 input tokens and needs 2048 output tokens.",
+        "steps": 6,
+        "known_input": 21311,
+        "known_output": 734,
+        "reserved_without_usage": 0,
+        "unmeasured_requests": 0,
+        "model_errors": [],
+        "first_write": null,
+        "source_reads": {
+          "numbered_reads": 12,
+          "numbered_lines": 1129,
+          "overlapping_numbered_lines": 423,
+          "reads_with_overlap": 5,
+          "reads_with_no_new_numbered_lines": 4
+        },
+        "repeated_checks_on_same_snapshot": 0,
+        "scope": false,
+        "independent_checks": {},
+        "independent_pass": false,
+        "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "compile",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "regression",
+            "reason": "not_run"
+          }
+        ]
+      },
+      "after": {
+        "outcome": "budget_exhausted",
+        "cause": "Token budget has 4131 remaining. Required context is estimated at 4541 input tokens and needs 1024 output tokens.",
+        "steps": 5,
+        "known_input": 17146,
+        "known_output": 4723,
+        "reserved_without_usage": 0,
+        "unmeasured_requests": 0,
+        "model_errors": [],
+        "first_write": {
+          "event_seq": 38,
+          "model_requests": 3,
+          "known_input_tokens": 9563,
+          "known_output_tokens": 1789,
+          "paths": [
+            "crates/jiguang-cli/src/main.rs"
+          ]
+        },
+        "source_reads": {
+          "numbered_reads": 7,
+          "numbered_lines": 420,
+          "overlapping_numbered_lines": 0,
+          "reads_with_overlap": 0,
+          "reads_with_no_new_numbered_lines": 0
+        },
+        "repeated_checks_on_same_snapshot": 0,
+        "scope": true,
+        "independent_checks": {
+          "behavior": true,
+          "independent_behavior": true,
+          "compile": true,
+          "format": true,
+          "quality": true,
+          "regression": true
+        },
+        "independent_pass": true,
+        "patch_sha256": "300cda3fb9d409390398ab9128f37ec6c51ee7a7b0a7912ecb0e48d5a041336b",
+        "missing_checks": []
+      }
+    },
+    "openai-search": {
+      "before": {
+        "outcome": "progress_stalled",
+        "cause": "Repeated tool calls yielded the same observations.",
+        "steps": 4,
+        "known_input": 12854,
+        "known_output": 461,
+        "reserved_without_usage": 0,
+        "unmeasured_requests": 0,
+        "model_errors": [],
+        "first_write": null,
+        "source_reads": {
+          "numbered_reads": 4,
+          "numbered_lines": 146,
+          "overlapping_numbered_lines": 46,
+          "reads_with_overlap": 2,
+          "reads_with_no_new_numbered_lines": 2
+        },
+        "repeated_checks_on_same_snapshot": 1,
+        "scope": false,
+        "independent_checks": {},
+        "independent_pass": false,
+        "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "compile",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "regression",
+            "reason": "not_run"
+          }
+        ]
+      },
+      "after": {
+        "outcome": "budget_exhausted",
+        "cause": "Token budget has 12618 remaining. Required context is estimated at 15015 input tokens and needs 768 output tokens.",
+        "steps": 4,
+        "known_input": 12913,
+        "known_output": 469,
+        "reserved_without_usage": 0,
+        "unmeasured_requests": 0,
+        "model_errors": [],
+        "first_write": null,
+        "source_reads": {
+          "numbered_reads": 5,
+          "numbered_lines": 210,
+          "overlapping_numbered_lines": 46,
+          "reads_with_overlap": 2,
+          "reads_with_no_new_numbered_lines": 2
+        },
+        "repeated_checks_on_same_snapshot": 1,
+        "scope": false,
+        "independent_checks": {},
+        "independent_pass": false,
+        "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "compile",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "regression",
+            "reason": "not_run"
+          }
+        ]
+      }
+    }
+  }
+}
