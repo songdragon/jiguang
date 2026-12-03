@@ -169,6 +169,120 @@ fn assert_late_regression(compiler: bool) {
 }
 
 #[test]
+fn resume_reuses_the_current_snapshot_compiler_diagnostic_and_read() {
+    const BROKEN: &str = "pub fn production() -> u8 { helper() }";
+    const FIXED: &str = "pub fn production() -> u8 { helper() }\nfn helper() -> u8 { 1 }";
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().join("repo");
+    fs::create_dir_all(&root).unwrap();
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(&root)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let cli = || {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_jiguang"));
+        command
+            .arg("--workspace")
+            .arg(&root)
+            .arg("--data-dir")
+            .arg(directory.path().join("state"));
+        command
+    };
+    let seed = directory.path().join("seed.json");
+    fs::write(&seed, json!([
+        {"action":"tool","call":{"tool":"write_file","path":"production.rs","contents":BROKEN,"expected_sha256":null}},
+        {"action":"tool","call":{"tool":"verify","criterion_id":"compile"}},
+        {"action":"tool","call":{"tool":"read_file","path":"production.rs","start_line":1,"end_line":20}},
+        {"action":"needs_input","message":"Seed stopped after confirming the compiler failure."}
+    ]).to_string()).unwrap();
+    let behavior = json!({"id":"compile","requirement":"Production compiles","argv":[
+        "rustc", "--crate-type=lib", "--emit=metadata", "-o", directory.path().join("proof.rmeta"), "production.rs"
+    ]});
+    let original = cli()
+        .args([
+            "run",
+            "Implement the helper and verify.",
+            "--accept",
+            &behavior.to_string(),
+            "--fake-script",
+        ])
+        .arg(&seed)
+        .output()
+        .unwrap();
+    assert_eq!(original.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&original.stderr).contains("Tool: read_file"));
+
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let endpoint = format!("http://{}/responses", listener.local_addr().unwrap());
+    let server = thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(15);
+        let mut edit = accept_until(&listener, deadline);
+        let (request, _) = read_request(&edit);
+        assert_eq!(request["tools"].as_array().unwrap().len(), 1);
+        assert_eq!(request["tools"][0]["name"], "edit_file");
+        assert!(request.to_string().contains("error[E0425]"));
+        let call = function_call(
+            "edit_file",
+            json!({
+                "path":"production.rs","version_id":3,"edits":[{"old":BROKEN,"new":FIXED}]
+            }),
+        );
+        let response = json!({"type":"response.completed","response":{
+            "status":"completed","output":[call],"usage":{"input_tokens":600,"output_tokens":200}
+        }});
+        send_body(&mut edit, &format!("data: {response}\n\n"));
+        let mut finish = accept_until(&listener, deadline);
+        let (request, _) = read_request(&finish);
+        assert!(
+            request
+                .to_string()
+                .contains("registered acceptance checks have passed")
+        );
+        let response = json!({"type":"response.completed","response":{
+            "status":"completed","output":[{"type":"message","role":"assistant","status":"completed",
+                "content":[{"type":"output_text","text":"The helper compiles."}]}],
+            "usage":{"input_tokens":600,"output_tokens":50}
+        }});
+        send_body(&mut finish, &format!("data: {response}\n\n"));
+    });
+    let output = cli()
+        .args([
+            "resume",
+            "--model",
+            "fixture",
+            "--profile",
+            "openai-responses-v5",
+            "--endpoint",
+            &endpoint,
+            "--api-key-env",
+            "JIGUANG_TEST_RESUMED_COMPILER_KEY",
+            "--max-tokens",
+            "15000",
+            "--max-output-tokens",
+            "3500",
+            "--request-timeout",
+            "5",
+        ])
+        .env("JIGUANG_TEST_RESUMED_COMPILER_KEY", "test-only-token")
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(output.status.success(), "{stderr}");
+    server.join().unwrap();
+    assert!(!stderr.contains("Tool: read_file"));
+    assert!(stderr.contains("Tool: verify"));
+    assert_eq!(
+        fs::read_to_string(root.join("production.rs")).unwrap(),
+        FIXED
+    );
+}
+
+#[test]
 fn registered_format_closeout_rechecks_everything_without_another_model_turn() {
     assert_compact_delivery(FormatCloseout::Authorized);
 }
@@ -1328,6 +1442,113 @@ fn flash_uses_built_in_discovery_when_only_the_closeout_formatter_is_granted() {
     assert!(!stderr.contains("Tool: run_command"));
     assert!(stderr.contains("Tool: list_files"));
     assert!(root.join("tests/regression.rs").exists());
+}
+
+#[test]
+fn flash_selects_one_eligible_first_action_and_closes_the_read_before_editing() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().join("repo");
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::create_dir_all(root.join("tests")).unwrap();
+    fs::write(
+        root.join("src/code.rs"),
+        "pub fn ready() -> bool { false }\n",
+    )
+    .unwrap();
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(&root)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let endpoint = format!("http://{}/messages", listener.local_addr().unwrap());
+    let server = thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        let read = |id: &str| {
+            let mut call = messages_tool(
+                "read_file",
+                json!({"path":"src/code.rs","start_line":1,"end_line":1}),
+            );
+            call["id"] = json!(id);
+            call
+        };
+        let mut discover = vec![read("initial_read")];
+        for query in ["ready", "bool", "false", "fn", "pub"] {
+            let mut call = messages_tool("search", json!({"path":"src","query":query}));
+            call["id"] = json!(format!("search_{query}"));
+            discover.push(call);
+        }
+        let mut too_wide = read("too_wide");
+        too_wide["input"]["end_line"] = json!(200);
+        let turns = [
+            discover,
+            vec![too_wide, read("targeted_read")],
+            vec![messages_tool(
+                "edit_file",
+                json!({
+                    "path":"src/code.rs","version_id":7,"edits":[{"old":"false","new":"true"}]
+                }),
+            )],
+            vec![messages_tool(
+                "write_file",
+                json!({
+                    "path":"tests/regression.rs","contents":"fn regression() {}\n","expected_sha256":null
+                }),
+            )],
+            Vec::new(),
+        ];
+        for (index, calls) in turns.into_iter().enumerate() {
+            let mut connection = accept_until(&listener, deadline);
+            let (request, _) = read_protocol_request(&connection, true);
+            let has_tool = |name| {
+                request["tools"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|tool| tool["name"] == name)
+            };
+            if (1..=2).contains(&index) {
+                assert!(has_tool("edit_file"));
+                assert!(!has_tool("search"));
+                assert_eq!(has_tool("read_file"), index == 1);
+                assert!(request.to_string().contains("pub fn ready()"));
+            }
+            if index == 2 {
+                let text = request.to_string();
+                assert!(text.contains("The targeted read is complete"));
+                assert!(!text.contains("too_wide"));
+                assert!(!text.contains("targeted_read"));
+            }
+            if index == 3 {
+                assert!(has_tool("search"));
+            }
+            send_body(
+                &mut connection,
+                &messages_body(&calls, "tool_use", true, true),
+            );
+        }
+    });
+    let output = Command::new(env!("CARGO_BIN_EXE_jiguang"))
+        .arg("--workspace").arg(&root).arg("--data-dir").arg(directory.path().join("state"))
+        .args([
+            "run", "Fix `src/code.rs` and add the registered regression.",
+            "--provider", "deepseek", "--model", "deepseek-flash", "--protocol", "messages",
+            "--profile", "deepseek-flash-messages-v13", "--endpoint", &endpoint, "--api-key-env",
+            "JIGUANG_TEST_FIRST_ACTION_KEY", "--request-timeout", "4",
+            "--accept", r#"{"id":"regression","requirement":"Create regression","argv":["test","-f","tests/regression.rs"],"after_write":"tests/regression.rs"}"#,
+        ]).env("JIGUANG_TEST_FIRST_ACTION_KEY", "test-only-token").output().unwrap();
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(output.status.success(), "{stderr}");
+    server.join().unwrap();
+    assert_eq!(stderr.matches("Tool: read_file").count(), 2);
+    assert_eq!(
+        fs::read_to_string(root.join("src/code.rs")).unwrap(),
+        "pub fn ready() -> bool { true }\n"
+    );
 }
 
 #[test]

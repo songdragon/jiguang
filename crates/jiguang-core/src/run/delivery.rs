@@ -7,6 +7,72 @@ use crate::{
     tool_specs::{CREATE_FILE_TOOL, ToolSpec},
 };
 
+const FIRST_ACTION_READ_LINES: usize = 96;
+
+#[derive(Clone, Copy)]
+pub(crate) enum FirstAction {
+    InspectOrEdit,
+    Edit,
+}
+
+impl FirstAction {
+    pub(super) fn tools(self, tools: &[ToolSpec]) -> Vec<ToolSpec> {
+        tools
+            .iter()
+            .filter(|tool| {
+                matches!(tool.name, "edit_file" | "write_file" | "request_input")
+                    || (matches!(self, Self::InspectOrEdit) && tool.name == "read_file")
+            })
+            .cloned()
+            .collect()
+    }
+
+    pub(crate) fn guidance(self) -> &'static str {
+        match self {
+            Self::InspectOrEdit => {
+                "Take one action. Use edit_file on the exact source and version_id, or create the new registered file. If a specific detail is missing, you can first read one range of at most 96 lines."
+            }
+            Self::Edit => {
+                "The targeted read is complete. Use one edit_file call with exact observed source and version_id, or create the new registered file. Continue the other requirements after this change."
+            }
+        }
+    }
+
+    pub(super) fn select(
+        self,
+        calls: &[ToolRequest],
+        delivery: Option<&DeliveryBudget<'_>>,
+    ) -> Result<usize, &'static str> {
+        calls
+            .iter()
+            .position(|request| self.permits(&request.call, delivery))
+            .ok_or(self.guidance())
+    }
+
+    fn permits(self, call: &ToolCall, delivery: Option<&DeliveryBudget<'_>>) -> bool {
+        match call {
+            ToolCall::EditFile { .. } => true,
+            ToolCall::WriteFile {
+                path,
+                expected_sha256: None,
+                ..
+            } => delivery.is_some_and(|plan| plan.pending_paths().contains(Path::new(path))),
+            ToolCall::ReadFile {
+                start_line: Some(start),
+                end_line: Some(end),
+                ..
+            } => {
+                matches!(self, Self::InspectOrEdit)
+                    && *start > 0
+                    && end
+                        .checked_sub(*start)
+                        .is_some_and(|distance| distance < FIRST_ACTION_READ_LINES)
+            }
+            _ => false,
+        }
+    }
+}
+
 pub(crate) struct DeliveryBudget<'a> {
     pending_paths: BTreeSet<&'a Path>,
     remaining_tools: u64,

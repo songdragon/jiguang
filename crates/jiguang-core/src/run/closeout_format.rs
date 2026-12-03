@@ -94,7 +94,11 @@ fn authorized_formatter(ledger: &Ledger, run: &Run) -> Option<(String, Vec<Strin
 }
 
 pub(super) fn formatter_only_for_model(ledger: &Ledger, run: &Run) -> bool {
-    if run.profile != ProfileId::DeepSeekFlashMessagesV12 || run.format_on_closeout.is_none() {
+    if !matches!(
+        run.profile,
+        ProfileId::DeepSeekFlashMessagesV12 | ProfileId::DeepSeekFlashMessagesV13
+    ) || run.format_on_closeout.is_none()
+    {
         return false;
     }
     let mut commands = run

@@ -309,6 +309,7 @@ async fn drive(
     let mut feedback = String::new();
     let mut completion_retries = 0;
     let mut retry_count = 0;
+    let mut first_edit_read_used = false;
     let mut input_bytes = run.budget.input_bytes;
     let scope = ReplayScope {
         binding: &run.model,
@@ -417,6 +418,7 @@ async fn drive(
             completion_only,
             repair_only,
             compact_delivery,
+            first_action,
             token_reservation,
             calibration_sample,
         } = match request::prepare_request(
@@ -429,6 +431,7 @@ async fn drive(
                 remaining_tokens,
                 output_budget: run.budget.output_tokens,
                 calibration: &calibration,
+                first_edit_read_used,
             },
         ) {
             Ok(prepared) => prepared,
@@ -498,7 +501,12 @@ async fn drive(
         }
         .and_then(|reply| {
             let repair = repair_view.as_ref().filter(|_| repair_only);
-            validate_reply(reply, completion_only, repair, delivery.as_ref(), compact_delivery, ledger, scope)
+            let mode = match first_action {
+                Some(action) => DeliveryMode::FirstAction(action),
+                None if compact_delivery => DeliveryMode::Regression,
+                None => DeliveryMode::Normal,
+            };
+            validate_reply(reply, completion_only, repair, delivery.as_ref(), mode, ledger, scope)
         });
         ledger.apply(start)?;
         let (usage, error) = match &result {
@@ -682,6 +690,14 @@ async fn drive(
                 if dispatch_assertion_checks || compiler_check.is_some() {
                     recovery.record_edit_attempt();
                 }
+                if first_action.is_some()
+                    && ledger.history.last().is_some_and(|entry| {
+                        matches!(entry.intent.call, ToolCall::ReadFile { .. })
+                            && entry.result.status == ToolStatus::Ok
+                    })
+                {
+                    first_edit_read_used = true;
+                }
                 if let Some(check) = compiler_check {
                     if ledger
                         .history
@@ -763,12 +779,18 @@ fn recover_pending(
     Ok(None)
 }
 
+enum DeliveryMode {
+    Normal,
+    Regression,
+    FirstAction(delivery::FirstAction),
+}
+
 fn validate_reply(
     mut reply: ModelReply,
     completion_only: bool,
     repair: Option<&diagnostic_repair::RepairView<'_>>,
     delivery: Option<&delivery::DeliveryBudget<'_>>,
-    compact_delivery: bool,
+    mode: DeliveryMode,
     ledger: &Ledger,
     scope: ReplayScope<'_>,
 ) -> Result<ModelReply, ModelError> {
@@ -778,21 +800,28 @@ fn validate_reply(
     if let Some(calls) = reply.turn.tool_requests_mut() {
         let checked = resolve_line_edits(repair, calls)
             .and_then(|()| validate_calls(calls, ledger, scope))
-            .and_then(|()| {
-                delivery.map_or(Ok(()), |budget| {
-                    if compact_delivery {
-                        budget.validate_compact_batch(calls)
-                    } else {
-                        budget.validate_batch(calls)
-                    }
-                })
+            .and_then(|()| match mode {
+                DeliveryMode::Normal => delivery
+                    .map_or(Ok(()), |budget| budget.validate_batch(calls))
+                    .map(|()| None),
+                DeliveryMode::Regression => delivery
+                    .map_or(Ok(()), |budget| budget.validate_compact_batch(calls))
+                    .map(|()| None),
+                DeliveryMode::FirstAction(action) => action.select(calls, delivery).map(Some),
             });
-        checked.map_err(|message| ModelError {
+        let keep = checked.map_err(|message| ModelError {
             kind: ModelErrorKind::InvalidOutput,
             message: message.into(),
             usage: reply.usage,
             retry_after_ms: None,
         })?;
+        if let Some(index) = keep.filter(|_| calls.len() > 1) {
+            // A partial batch cannot replay the provider's original assistant/tool pair.
+            let mut selected = calls[index].clone();
+            selected.provider_call = None;
+            reply.turn = ModelTurn::Tool(selected);
+            reply.assistant_replay = None;
+        }
     }
     Ok(reply)
 }

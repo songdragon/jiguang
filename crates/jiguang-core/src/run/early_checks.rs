@@ -13,7 +13,7 @@ pub(super) fn near_delivery_budget(run: &Run, remaining_tokens: u64) -> bool {
     let output = run.budget.output_tokens;
     matches!(
         run.profile,
-        ProfileId::OpenAiResponsesV3 | ProfileId::OpenAiResponsesV4
+        ProfileId::OpenAiResponsesV3 | ProfileId::OpenAiResponsesV4 | ProfileId::OpenAiResponsesV5
     ) && remaining_tokens <= output.saturating_mul(2).saturating_add(output / 2)
 }
 

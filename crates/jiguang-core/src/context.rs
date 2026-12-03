@@ -10,6 +10,7 @@ use crate::{
     model::{ProviderCall, ReplayRef, ReplayScope},
     ports::{Artifact, Effect, Snapshot, ToolCall, ToolExchange, ToolResult, ToolStatus},
     profile::ProfileId,
+    run::delivery::FirstAction,
     task::Task,
     tool_specs::ToolSpec,
 };
@@ -51,6 +52,7 @@ pub(crate) enum RequestPresentation<'a> {
         source_history: &'a [ToolExchange],
         omitted: usize,
         low_budget: bool,
+        action: Option<(FirstAction, &'a [ToolSpec])>,
     },
 }
 
@@ -237,7 +239,7 @@ impl Context<'_> {
                 self.history
                     .iter()
                     .rev()
-                    .take_while(|entry| !entry.may_change_workspace())
+                    .take_while(|entry| self.keeps_delivery_example(entry, directory))
                     .filter_map(source_view::observed_read)
                     .find(|(path, _, _)| std::path::Path::new(path).parent() == Some(directory))
             })
@@ -247,8 +249,12 @@ impl Context<'_> {
                     "code": source_view::complete_prefix(code, 1536),
                 })
             });
+        let mut task = self.task_requirements();
+        if self.profile == ProfileId::OpenAiResponsesV5 {
+            task["goal"] = json!(self.task.goal_without_registered_commands());
+        }
         let facts = json!({
-            "task": self.task_requirements(),
+            "task": task,
             "project_instructions": self.project_instructions,
             "changed_paths": self.changed_paths,
             "pending_checks": self.missing_criteria,
@@ -281,6 +287,20 @@ impl Context<'_> {
             max_output_tokens,
             allow_tools: true,
         }
+    }
+
+    fn keeps_delivery_example(&self, entry: &ToolExchange, directory: &std::path::Path) -> bool {
+        if !entry.may_change_workspace() {
+            return true;
+        }
+        if self.profile != ProfileId::OpenAiResponsesV5 {
+            return false;
+        }
+        let changes = entry.confirmed_file_edits();
+        !changes.is_empty()
+            && changes
+                .iter()
+                .all(|change| !std::path::Path::new(&change.path).starts_with(directory))
     }
 
     fn pending_file_observation(&self) -> Option<serde_json::Value> {
@@ -354,6 +374,11 @@ impl Context<'_> {
         let projected =
             focused && self.profile.projects_flash_context() && self.recovery_start.is_none();
         let first_edit = matches!(presentation, RequestPresentation::FirstEdit { .. });
+        let action = match presentation {
+            RequestPresentation::FirstEdit { action, .. } => action,
+            _ => None,
+        };
+        let request_tools = action.map_or(self.tools, |(_, tools)| tools);
         self.append_task(&mut items, projected);
         let latest = self
             .history
@@ -408,7 +433,7 @@ impl Context<'_> {
             };
             if group.iter().all(|e| {
                 e.intent.replay.as_ref().is_some_and(|r| {
-                    r.matches(scope) && self.tools.iter().any(|tool| tool.name == r.call.name)
+                    r.matches(scope) && request_tools.iter().any(|tool| tool.name == r.call.name)
                 })
             }) {
                 if let Some(reference) = assistant_replay {
@@ -466,7 +491,9 @@ impl Context<'_> {
                 delivery.guidance(self.remaining_tokens).into(),
             ));
         }
-        if first_edit {
+        if let Some((action, _)) = action {
+            items.push(PromptItem::Feedback(action.guidance().into()));
+        } else if first_edit {
             items.push(PromptItem::Feedback(
                 "Work on one small required change now using the exact source and version_id in source_view. Continue with the other files and the registered regression after that change. If the source for the next edit is missing, request one precise range.".into(),
             ));
@@ -489,7 +516,7 @@ impl Context<'_> {
         self.append_user_input(&mut items);
         ModelRequest {
             items,
-            tools: self.tools,
+            tools: request_tools,
             max_output_tokens,
             allow_tools: self.remaining_tool_calls > 0,
         }
@@ -501,6 +528,7 @@ impl Context<'_> {
             ProfileId::DeepSeekFlashMessagesV10
                 | ProfileId::DeepSeekFlashMessagesV11
                 | ProfileId::DeepSeekFlashMessagesV12
+                | ProfileId::DeepSeekFlashMessagesV13
         ) && self.recovery_start.is_none()
             && self.changed_paths.is_empty()
             && self.discovery_streak >= RECENT_DISCOVERY_CALLS
@@ -531,11 +559,16 @@ impl Context<'_> {
                 source_history,
                 omitted,
                 low_budget,
-            } => (
-                source_history,
-                omitted,
-                source_view::Limits::focused(self.profile, low_budget),
-            ),
+                action,
+            } => {
+                let limits = source_view::Limits::focused(self.profile, low_budget);
+                let limits = if matches!(action, Some((FirstAction::Edit, _))) {
+                    limits.with_targeted_read()
+                } else {
+                    limits
+                };
+                (source_history, omitted, limits)
+            }
             other => (
                 self.history,
                 self.omitted_tool_exchanges,

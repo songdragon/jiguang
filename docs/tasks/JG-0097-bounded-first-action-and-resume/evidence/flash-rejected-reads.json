@@ -1,0 +1,98 @@
+{
+  "source_events_sha256": "6b153758bccc33c48df9ff21c2720c7dfbe5532eb8b3dbbe66163f486793b5a1",
+  "sequence_basis": "Local persistence order of three unreferenced tool response receipts",
+  "batches": [
+    {
+      "model_finish_seq": 37,
+      "emitted_calls": [
+        {
+          "tool": "read_file",
+          "path": "crates/jiguang-cli/src/main.rs",
+          "start": 27,
+          "end": 110,
+          "lines": 84
+        },
+        {
+          "tool": "read_file",
+          "path": "crates/jiguang-cli/src/commands.rs",
+          "start": 1,
+          "end": 120,
+          "lines": 120
+        },
+        {
+          "tool": "read_file",
+          "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+          "start": 100,
+          "end": 180,
+          "lines": 81
+        }
+      ],
+      "selected_under_revised_policy": {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/src/main.rs",
+        "start": 27,
+        "end": 110,
+        "lines": 84
+      }
+    },
+    {
+      "model_finish_seq": 39,
+      "emitted_calls": [
+        {
+          "tool": "read_file",
+          "path": "crates/jiguang-cli/src/main.rs",
+          "start": 26,
+          "end": 110,
+          "lines": 85
+        },
+        {
+          "tool": "read_file",
+          "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+          "start": 100,
+          "end": 190,
+          "lines": 91
+        }
+      ],
+      "selected_under_revised_policy": {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/src/main.rs",
+        "start": 26,
+        "end": 110,
+        "lines": 85
+      }
+    },
+    {
+      "model_finish_seq": 41,
+      "emitted_calls": [
+        {
+          "tool": "read_file",
+          "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+          "start": 100,
+          "end": 230,
+          "lines": 131
+        },
+        {
+          "tool": "read_file",
+          "path": "crates/jiguang-cli/src/main.rs",
+          "start": 27,
+          "end": 110,
+          "lines": 84
+        },
+        {
+          "tool": "read_file",
+          "path": "crates/jiguang-cli/src/commands.rs",
+          "start": 1,
+          "end": 80,
+          "lines": 80
+        }
+      ],
+      "selected_under_revised_policy": {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/src/main.rs",
+        "start": 27,
+        "end": 110,
+        "lines": 84
+      }
+    }
+  ]
+}

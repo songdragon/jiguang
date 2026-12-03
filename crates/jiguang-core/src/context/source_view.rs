@@ -19,6 +19,7 @@ pub(super) struct Limits {
     file_bytes: usize,
     total_bytes: usize,
     prioritize_short_source: bool,
+    prioritize_latest_read: bool,
 }
 
 impl Limits {
@@ -28,8 +29,11 @@ impl Limits {
             total_bytes: if low_budget { 3 } else { 8 } * 1024,
             prioritize_short_source: matches!(
                 profile,
-                ProfileId::DeepSeekFlashMessagesV11 | ProfileId::DeepSeekFlashMessagesV12
+                ProfileId::DeepSeekFlashMessagesV11
+                    | ProfileId::DeepSeekFlashMessagesV12
+                    | ProfileId::DeepSeekFlashMessagesV13
             ),
+            prioritize_latest_read: false,
         }
     }
 
@@ -41,6 +45,7 @@ impl Limits {
             | ProfileId::DeepSeekFlashMessagesV10
             | ProfileId::DeepSeekFlashMessagesV11
             | ProfileId::DeepSeekFlashMessagesV12
+            | ProfileId::DeepSeekFlashMessagesV13
                 if tight =>
             {
                 (6, 12)
@@ -49,10 +54,12 @@ impl Limits {
             | ProfileId::DeepSeekFlashMessagesV9
             | ProfileId::DeepSeekFlashMessagesV10
             | ProfileId::DeepSeekFlashMessagesV11
-            | ProfileId::DeepSeekFlashMessagesV12 => (12, 24),
+            | ProfileId::DeepSeekFlashMessagesV12
+            | ProfileId::DeepSeekFlashMessagesV13 => (12, 24),
             ProfileId::OpenAiResponsesV2
             | ProfileId::OpenAiResponsesV3
             | ProfileId::OpenAiResponsesV4
+            | ProfileId::OpenAiResponsesV5
                 if tight =>
             {
                 (3, 6)
@@ -63,7 +70,13 @@ impl Limits {
             file_bytes: file_kib * 1024,
             total_bytes: total_kib * 1024,
             prioritize_short_source: false,
+            prioritize_latest_read: false,
         }
+    }
+
+    pub(super) fn with_targeted_read(mut self) -> Self {
+        self.prioritize_latest_read = true;
+        self
     }
 }
 
@@ -145,9 +158,20 @@ impl<'a> SourceView<'a> {
         }
 
         if let Some(task) = prioritized_task {
+            let targeted = limits
+                .prioritize_latest_read
+                .then(|| {
+                    history
+                        .iter()
+                        .rev()
+                        .find_map(observed_read)
+                        .map(|(path, _, _)| path)
+                })
+                .flatten();
             // Within each group keep recency and favor an intact short excerpt during the first edit.
             files.sort_by_key(|file| {
                 (
+                    Some(file.path) != targeted,
                     !task.names_path(Path::new(file.path)),
                     limits.prioritize_short_source
                         && !(1..=SHORT_SOURCE_BYTES).contains(&file.bytes),
@@ -306,6 +330,7 @@ mod tests {
                 file_bytes: 40,
                 total_bytes: 22,
                 prioritize_short_source: false,
+                prioritize_latest_read: false,
             },
             Some(&task),
         )
@@ -354,6 +379,17 @@ mod tests {
         assert_eq!(compact[0].path, "src/small.rs");
         assert_eq!(compact[0].version_id, 2);
         assert_eq!(compact[0].source, "1 | first\n2 | second\n");
+        let targeted = SourceView::from_history(
+            &history,
+            0,
+            history.len(),
+            None,
+            Limits::focused(ProfileId::DeepSeekFlashMessagesV13, true).with_targeted_read(),
+            Some(&task),
+        )
+        .unwrap();
+        assert_eq!(targeted.source_view[0].path, "src/large.rs");
+        assert_eq!(targeted.source_view[0].version_id, 3);
     }
 
     #[test]

@@ -1,0 +1,78 @@
+--- a/crates/jiguang-core/src/run/trace_request_visibility.rs
++++ b/crates/jiguang-core/src/run/trace_request_visibility.rs
+@@ -15,6 +15,8 @@
+     let mut pending_sample = None;
+     let mut retry_count = 0;
+     let mut input_limit = None;
++    let mut first_edit_read_used = false;
++    let mut first_action = false;
+     for event in events {
+         match &event.event {
+             Event::ModelStarted {
+@@ -25,7 +27,7 @@
+             } => {
+                 let run = ledger.run.as_ref().ok_or("missing run")?;
+                 let bytes_limit = *input_limit.get_or_insert(run.budget.input_bytes);
+-                let rebuilt = reconstruct(&ledger, run, model, &feedback, instructions, &calibration, bytes_limit)
++                let rebuilt = reconstruct(&ledger, run, model, &feedback, instructions, &calibration, (bytes_limit, first_edit_read_used))
+                     .map_err(|message| format!("request {}: {message}", event.seq))?;
+                 if std::env::var_os("JIGUANG_DIAGNOSTIC_ALLOW_CHANGED_LENGTH").is_none()
+                     && (rebuilt.completion_only != *completion_only
+@@ -37,6 +39,7 @@
+                         event.seq
+                     ));
+                 }
++                first_action = rebuilt.first_action.is_some();
+                 pending_sample = Some((rebuilt.calibration_sample, rebuilt.token_reservation));
+                 requests.push((event.seq, *input_bytes, rebuilt.bytes));
+             }
+@@ -80,6 +83,11 @@
+             }
+             Event::ToolBatchAccepted { .. } => feedback.clear(),
+             Event::ToolFinished { result, .. } => {
++                if first_action && result.status == crate::ports::ToolStatus::Ok
++                    && ledger.pending.as_ref().is_some_and(|intent| matches!(intent.call, crate::ports::ToolCall::ReadFile { .. }))
++                {
++                    first_edit_read_used = true;
++                }
+                 if let Some(evidence) = result.verification_evidence.as_deref() {
+                     let baseline = &ledger.run.as_ref().ok_or("missing run")?.baseline;
+                     if &evidence.before != baseline || evidence.after.as_ref() != Some(baseline) {
+@@ -101,13 +109,14 @@
+     feedback: &str,
+     instructions: &str,
+     calibration: &InputCalibration,
+-    input_bytes: usize,
++    (input_bytes, first_edit_read_used): (usize, bool),
+ ) -> Result<PreparedRequest, String> {
+     let workspace = run.baseline.clone();
+     let remaining_tokens = run.budget.tokens.saturating_sub(ledger.accounted_tokens());
+-    let model_tools = run
+-        .profile
+-        .tools(!ledger.task.allowed_commands.is_empty() || !run.granted_commands.is_empty());
++    let model_has_commands = (!ledger.task.allowed_commands.is_empty()
++        || !run.granted_commands.is_empty())
++        && !closeout_format::formatter_only_for_model(ledger, run);
++    let model_tools = run.profile.tools(model_has_commands);
+     let scope = ReplayScope {
+         binding: &run.model,
+         version: model.replay_version(),
+@@ -168,6 +177,7 @@
+             remaining_tokens,
+             output_budget: run.budget.output_tokens,
+             calibration,
++            first_edit_read_used,
+         },
+     )
+     .map_err(|(_, message)| message)
+--- a/crates/jiguang-core/src/run/delivery.rs
++++ b/crates/jiguang-core/src/run/delivery.rs
+@@ -30,7 +30,7 @@
+     pub(crate) fn guidance(self) -> &'static str {
+         match self {
+             Self::InspectOrEdit => {
+-                "Take one action. Use edit_file on the exact source and version_id, or create the new registered file. If a specific detail is missing, you can first read one range of at most 96 lines."
++                "Take one action. Use edit_file on the exact source and version_id, or create the new registered file. If a specific detail is missing, you can first read one range of at most 80 lines."
+             }
+             Self::Edit => {
+                 "The targeted read is complete. Use one edit_file call with exact observed source and version_id, or create the new registered file. Continue the other requirements after this change."

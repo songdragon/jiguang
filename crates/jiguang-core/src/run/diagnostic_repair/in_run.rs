@@ -75,8 +75,10 @@ impl Recovery {
         run: &Run,
         workspace: &Snapshot,
     ) -> Option<ToolCall> {
-        if run.profile != ProfileId::OpenAiResponsesV4
-            || !self.can_enter(ledger)
+        if !matches!(
+            run.profile,
+            ProfileId::OpenAiResponsesV4 | ProfileId::OpenAiResponsesV5
+        ) || !self.can_enter(ledger)
             || run.budget.tools.saturating_sub(ledger.run_tools)
                 <= ledger.task.acceptance_criteria.len() as u64 + 2
         {
@@ -91,7 +93,16 @@ impl Recovery {
                 Some((check.id.as_str(), index, failure))
             })
             .max_by_key(|(_, index, _)| *index)?;
-        let writes = ledger.history.get(self.history_start..proof_index)?;
+        let first_write = if run.profile == ProfileId::OpenAiResponsesV5
+            && run.resumed_from.is_some()
+            && workspace == &run.baseline
+        {
+            // The verifier still has to match the current revision and the exact resumed snapshot.
+            ledger.history.len() - ledger.revision_history().len()
+        } else {
+            self.history_start
+        };
+        let writes = ledger.history.get(first_write..proof_index)?;
         let repair = missing_function::from_failure(criterion, proof_index, failure, writes)?;
         match self.activate(ledger, run, workspace, repair)? {
             RecoveryEntry::WithSource => None,

@@ -1,0 +1,59 @@
+{
+  "reference_events_sha256": "cd9b78c4758359a4ab5b75aa26e0873181e659ffdd27921fe7295d995cd61455",
+  "source_profile": "deepseek-flash-messages-v12",
+  "first_edit_batches": [
+    {
+      "model_request_seq": 31,
+      "tool_count": 3,
+      "tools": [
+        "read_file",
+        "search",
+        "read_file"
+      ],
+      "has_range_over_80": false,
+      "valid_under_one_action_rule": false
+    },
+    {
+      "model_request_seq": 40,
+      "tool_count": 2,
+      "tools": [
+        "read_file",
+        "read_file"
+      ],
+      "has_range_over_80": false,
+      "valid_under_one_action_rule": false
+    },
+    {
+      "model_request_seq": 47,
+      "tool_count": 2,
+      "tools": [
+        "read_file",
+        "read_file"
+      ],
+      "has_range_over_80": true,
+      "valid_under_one_action_rule": false
+    },
+    {
+      "model_request_seq": 54,
+      "tool_count": 3,
+      "tools": [
+        "read_file",
+        "read_file",
+        "read_artifact"
+      ],
+      "has_range_over_80": false,
+      "valid_under_one_action_rule": false
+    },
+    {
+      "model_request_seq": 63,
+      "tool_count": 3,
+      "tools": [
+        "read_file",
+        "search",
+        "search"
+      ],
+      "has_range_over_80": true,
+      "valid_under_one_action_rule": false
+    }
+  ]
+}

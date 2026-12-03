@@ -11,6 +11,7 @@ use crate::{
 
 use super::{
     Run, RunOutcome,
+    delivery::FirstAction,
     diagnostic_repair::RepairView,
     input_calibration::{InputCalibration, InputProjection, InputShape},
 };
@@ -173,6 +174,7 @@ pub(super) struct PreparedRequest {
     pub(super) completion_only: bool,
     pub(super) repair_only: bool,
     pub(super) compact_delivery: bool,
+    pub(super) first_action: Option<FirstAction>,
     pub(super) token_reservation: Option<TokenReservation>,
     pub(super) calibration_sample: Option<InputShape>,
 }
@@ -182,6 +184,7 @@ pub(super) struct RequestLimits<'a> {
     pub(super) remaining_tokens: u64,
     pub(super) output_budget: u64,
     pub(super) calibration: &'a InputCalibration,
+    pub(super) first_edit_read_used: bool,
 }
 
 enum RequestLimit {
@@ -359,15 +362,25 @@ pub(super) fn prepare_request(
         remaining_tokens,
         output_budget,
         calibration,
+        first_edit_read_used,
     } = limits;
     let preferred_output = output_budget.min(remaining_tokens);
     let preserves_request_prefix = model.preserves_request_prefix();
     let first_edit = !preserves_request_prefix && context.can_focus_first_edit();
+    let first_action = (first_edit
+        && context.profile == crate::profile::ProfileId::DeepSeekFlashMessagesV13)
+        .then_some(if first_edit_read_used {
+            FirstAction::Edit
+        } else {
+            FirstAction::InspectOrEdit
+        });
+    let action_tools = first_action.map(|action| action.tools(context.tools));
     // Evidence comes from the full history, independently of the replay messages we can afford.
     let edit_presentation = RequestPresentation::FirstEdit {
         source_history: context.history,
         omitted: context.omitted_tool_exchanges,
         low_budget: remaining_tokens < preferred_output.saturating_mul(2),
+        action: first_action.zip(action_tools.as_deref()),
     };
     let mut mode = match repair {
         Some(view) if view.is_assertion() && context.can_use_completion_only() => {
@@ -411,6 +424,10 @@ pub(super) fn prepare_request(
         let completion_only = mode.completion_only();
         let repair_only = matches!(mode, RequestMode::Repair(_) | RequestMode::CompactRepair(_));
         let compact_delivery = matches!(mode, RequestMode::CompactDelivery);
+        let first_action = match mode {
+            RequestMode::Full { .. } => first_action,
+            _ => None,
+        };
         let preserves_prefix = preserves_request_prefix
             && input
                 .items
@@ -435,6 +452,7 @@ pub(super) fn prepare_request(
                     completion_only,
                     repair_only,
                     compact_delivery,
+                    first_action,
                     token_reservation: None,
                     calibration_sample: None,
                 });
@@ -480,6 +498,7 @@ pub(super) fn prepare_request(
                     completion_only,
                     repair_only,
                     compact_delivery,
+                    first_action,
                     token_reservation: Some(TokenReservation {
                         input,
                         output_tokens,
@@ -1142,6 +1161,7 @@ mod tests {
                 remaining_tokens: available,
                 output_budget: 512,
                 calibration: &InputCalibration::new(false),
+                first_edit_read_used: false,
             },
         )
         .map_err(|(_, message)| message)
@@ -1246,6 +1266,7 @@ mod tests {
                 remaining_tokens: 18_000,
                 output_budget: 6000,
                 calibration: &InputCalibration::new(false),
+                first_edit_read_used: false,
             },
         )
         .unwrap();
