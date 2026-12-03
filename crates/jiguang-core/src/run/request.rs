@@ -184,7 +184,7 @@ pub(super) struct RequestLimits<'a> {
     pub(super) remaining_tokens: u64,
     pub(super) output_budget: u64,
     pub(super) calibration: &'a InputCalibration,
-    pub(super) first_edit_read_used: bool,
+    pub(super) first_edit_reads: u8,
 }
 
 enum RequestLimit {
@@ -362,7 +362,7 @@ pub(super) fn prepare_request(
         remaining_tokens,
         output_budget,
         calibration,
-        first_edit_read_used,
+        first_edit_reads,
     } = limits;
     let preferred_output = output_budget.min(remaining_tokens);
     let preserves_request_prefix = model.preserves_request_prefix();
@@ -373,13 +373,17 @@ pub(super) fn prepare_request(
             crate::profile::ProfileId::DeepSeekFlashMessagesV13
                 | crate::profile::ProfileId::DeepSeekFlashMessagesV14
                 | crate::profile::ProfileId::DeepSeekFlashMessagesV15
+                | crate::profile::ProfileId::DeepSeekFlashMessagesV16
         ))
-    .then_some(if first_edit_read_used {
-        FirstAction::Edit
-    } else {
-        FirstAction::InspectOrEdit
+    .then_some(match (context.profile, first_edit_reads) {
+        (crate::profile::ProfileId::DeepSeekFlashMessagesV16, 0..=1) => FirstAction::InspectNamed,
+        (_, 0) => FirstAction::InspectOrEdit,
+        _ => FirstAction::Edit,
     });
-    let action_tools = first_action.map(|action| action.tools(context.tools));
+    let scoped_delivery = (context.profile == crate::profile::ProfileId::DeepSeekFlashMessagesV16)
+        .then_some(context.delivery)
+        .flatten();
+    let action_tools = first_action.map(|action| action.tools(context.tools, scoped_delivery));
     // Evidence comes from the full history, independently of the replay messages we can afford.
     let edit_presentation = RequestPresentation::FirstEdit {
         source_history: context.history,
@@ -489,7 +493,11 @@ pub(super) fn prepare_request(
                 if mode.is_scoped_compiler() {
                     InputProjection::ScopedCompiler
                 } else if first_action.is_some()
-                    && context.profile == crate::profile::ProfileId::DeepSeekFlashMessagesV15
+                    && matches!(
+                        context.profile,
+                        crate::profile::ProfileId::DeepSeekFlashMessagesV15
+                            | crate::profile::ProfileId::DeepSeekFlashMessagesV16
+                    )
                 {
                     InputProjection::CompactFlashFirstEdit
                 } else {
@@ -1170,7 +1178,7 @@ mod tests {
                 remaining_tokens: available,
                 output_budget: 512,
                 calibration: &InputCalibration::new(false),
-                first_edit_read_used: false,
+                first_edit_reads: 0,
             },
         )
         .map_err(|(_, message)| message)
@@ -1275,7 +1283,7 @@ mod tests {
                 remaining_tokens: 18_000,
                 output_budget: 6000,
                 calibration: &InputCalibration::new(false),
-                first_edit_read_used: false,
+                first_edit_reads: 0,
             },
         )
         .unwrap();

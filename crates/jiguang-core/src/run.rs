@@ -309,7 +309,7 @@ async fn drive(
     let mut feedback = String::new();
     let mut completion_retries = 0;
     let mut retry_count = 0;
-    let mut first_edit_read_used = false;
+    let mut first_edit_reads = 0;
     let mut input_bytes = run.budget.input_bytes;
     let scope = ReplayScope {
         binding: &run.model,
@@ -368,7 +368,7 @@ async fn drive(
         let runtime_actions = if let Some(check) = delivery_check {
             vec![check]
         } else {
-            match recovery.prepare_resumed_regression(ledger, run, &workspace) {
+            match recovery.prepare_registered_regression(ledger, run, &workspace) {
                 Some(RecoveryEntry::Read(calls)) => calls,
                 Some(RecoveryEntry::WithSource) => Vec::new(),
                 None => recovery
@@ -445,7 +445,7 @@ async fn drive(
                 remaining_tokens,
                 output_budget: run.budget.output_tokens,
                 calibration: &calibration,
-                first_edit_read_used,
+                first_edit_reads,
             },
         ) {
             Ok(prepared) => prepared,
@@ -538,8 +538,10 @@ async fn drive(
         };
         // Rejected actions do not change the measured input cost of a decoded response.
         let metered_response = result.is_ok()
-            || (run.profile == ProfileId::DeepSeekFlashMessagesV15
-                && decoded_reply
+            || (matches!(
+                run.profile,
+                ProfileId::DeepSeekFlashMessagesV15 | ProfileId::DeepSeekFlashMessagesV16
+            ) && decoded_reply
                 && error
                     .as_ref()
                     .is_some_and(|error| error.kind == ModelErrorKind::InvalidOutput));
@@ -717,7 +719,12 @@ async fn drive(
                 {
                     return Ok(outcome);
                 }
-                if dispatch_assertion_checks || compiler_check.is_some() {
+                if (dispatch_assertion_checks || compiler_check.is_some())
+                    && ledger
+                        .history
+                        .last()
+                        .is_some_and(|entry| matches!(entry.intent.call, ToolCall::EditFile { .. }))
+                {
                     recovery.record_edit_attempt();
                 }
                 if first_action.is_some()
@@ -726,7 +733,7 @@ async fn drive(
                             && entry.result.status == ToolStatus::Ok
                     })
                 {
-                    first_edit_read_used = true;
+                    first_edit_reads += 1;
                 }
                 if let Some(check) = compiler_check {
                     if ledger
@@ -837,7 +844,9 @@ fn validate_reply(
                 DeliveryMode::Regression => delivery
                     .map_or(Ok(()), |budget| budget.validate_compact_batch(calls))
                     .map(|()| None),
-                DeliveryMode::FirstAction(action) => action.select(calls, delivery).map(Some),
+                DeliveryMode::FirstAction(action) => {
+                    action.select(calls, delivery, ledger).map(Some)
+                }
             });
         let keep = checked.map_err(|message| ModelError {
             kind: ModelErrorKind::InvalidOutput,

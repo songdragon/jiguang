@@ -7,6 +7,7 @@ use crate::{
     context::{Context, ModelRequest, PromptItem},
     event::Ledger,
     ports::{Snapshot, ToolCall, ToolExchange, ToolStatus},
+    profile::ProfileId,
     tool_specs::ToolSpec,
 };
 
@@ -175,10 +176,14 @@ impl DiagnosticRepair {
                 return None;
             }
         }
+        let directory = self.inspection_directory(context, stage, history);
         let mut tools: Vec<_> = context
             .tools
             .iter()
-            .filter(|tool| self.offers(stage, tool.name))
+            .filter(|tool| {
+                self.offers(stage, tool.name)
+                    || (directory.is_some() && matches!(tool.name, "read_file" | "search"))
+            })
             .cloned()
             .collect();
         if (self.is_assertion() || self.missing_function_criterion().is_some())
@@ -201,6 +206,12 @@ impl DiagnosticRepair {
         if let Some(edit) = &line_edit {
             tools = vec![edit.tool()];
         }
+        let inspection_directory = line_edit.is_none().then_some(directory).flatten();
+        if let Some(directory) = inspection_directory
+            && let Some(search) = tools.iter_mut().find(|tool| tool.name == "search")
+        {
+            search.parameters["properties"]["path"]["enum"] = json!([directory]);
+        }
         Some(RepairView {
             focus: self,
             stage,
@@ -208,7 +219,33 @@ impl DiagnosticRepair {
             source,
             caller_source,
             line_edit,
+            inspection_directory,
         })
+    }
+
+    fn inspection_directory(
+        &self,
+        context: &Context<'_>,
+        stage: Stage,
+        history: &[ToolExchange],
+    ) -> Option<&Path> {
+        if context.profile != ProfileId::OpenAiResponsesV7
+            || !self.registered_assertion_scope()
+            || !matches!(stage, Stage::Edit)
+            || context.remaining_tool_calls <= context.task.acceptance_criteria.len() as u64 + 1
+        {
+            return None;
+        }
+        let directory = Path::new(&self.path).parent()?;
+        if directory.as_os_str().is_empty() {
+            return None;
+        }
+        let used = history
+            .iter()
+            .filter(|entry| sibling_inspection(&entry.intent.call, directory, &self.path))
+            .take(2)
+            .count();
+        (used < 2).then_some(directory)
     }
 
     fn line_edit<'a>(
@@ -596,6 +633,30 @@ pub(super) struct RepairView<'a> {
     source: Option<(usize, &'a str)>,
     caller_source: Option<&'a str>,
     line_edit: Option<LineEdit<'a>>,
+    inspection_directory: Option<&'a Path>,
+}
+
+fn sibling_inspection(call: &ToolCall, directory: &Path, target: &str) -> bool {
+    match call {
+        ToolCall::Search {
+            path: Some(path), ..
+        } => Path::new(path) == directory,
+        ToolCall::ReadFile {
+            path,
+            start_line: Some(start),
+            end_line: Some(end),
+        } => {
+            let file = Path::new(path);
+            path != target
+                && file.parent() == Some(directory)
+                && file.extension().is_some_and(|ext| ext == "rs")
+                && *start > 0
+                && end
+                    .checked_sub(*start)
+                    .is_some_and(|distance| distance < 72)
+        }
+        _ => false,
+    }
 }
 
 impl RepairView<'_> {
@@ -636,6 +697,11 @@ impl RepairView<'_> {
                     "Focused repair needs one edit_file call. Put the replacements in its edits list.",
                 );
             };
+            if self.inspection_directory.is_some_and(|directory| {
+                sibling_inspection(&edit.call, directory, &self.focus.path)
+            }) {
+                return Ok(());
+            }
             return self.validate_observed_edit(&edit.call);
         }
         calls
@@ -1092,6 +1158,7 @@ mod tests {
             source: assertion::source_at(&read, PATH, "new", 42, false).map(|source| (2, source)),
             caller_source: None,
             line_edit: None,
+            inspection_directory: None,
         };
         assert!(view.validate_batch(std::slice::from_ref(&proposed)).is_ok());
         assert!(
@@ -1185,6 +1252,7 @@ mod tests {
             source: None,
             caller_source: None,
             line_edit: None,
+            inspection_directory: None,
         };
         assert!(view.permits(&read_call));
         assert!(!view.permits(&ToolCall::ReadFile {

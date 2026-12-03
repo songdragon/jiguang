@@ -166,6 +166,8 @@ enum ProfileChoice {
     OpenAiResponsesV5,
     #[value(name = "openai-responses-v6")]
     OpenAiResponsesV6,
+    #[value(name = "openai-responses-v7")]
+    OpenAiResponsesV7,
     #[value(name = "deepseek-v4-pro")]
     DeepSeekV4Pro,
     #[value(name = "deepseek-v4-pro-v2")]
@@ -198,6 +200,8 @@ enum ProfileChoice {
     DeepSeekFlashMessagesV14,
     #[value(name = "deepseek-flash-messages-v15")]
     DeepSeekFlashMessagesV15,
+    #[value(name = "deepseek-flash-messages-v16")]
+    DeepSeekFlashMessagesV16,
 }
 
 #[derive(Args)]

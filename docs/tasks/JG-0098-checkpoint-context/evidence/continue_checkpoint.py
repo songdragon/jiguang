@@ -24,6 +24,12 @@ POLICIES = {
                    "https://api.openai.com/v1/responses", "OPENAI_API_KEY", 16000, "search"),
     "flash-events": ("deepseek-flash-messages-v13", "deepseek-flash-messages-v14", "deepseek-flash",
                      "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 24000, "events"),
+    "flash-edit": ("deepseek-flash-messages-v14", "deepseek-flash-messages-v15", "deepseek-flash",
+                   "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 24000, "events"),
+    "flash-named": ("deepseek-flash-messages-v15", "deepseek-flash-messages-v16", "deepseek-flash",
+                   "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 24000, "events"),
+    "gpt-fixture": ("openai-responses-v6", "openai-responses-v7", "gpt-6.2-sol",
+                    "https://api.openai.com/v1/responses", "OPENAI_API_KEY", 18000, "search"),
 }
 
 
@@ -117,7 +123,7 @@ if __name__ == "__main__":
                         help="Score an existing checkpoint output without a model call.")
     args = parser.parse_args()
     check_desktop()
-    case = args.checkpoint / "judge" if args.case == "gpt-search" else args.checkpoint
+    case = args.checkpoint if args.case == "flash-events" else args.checkpoint / "judge"
     if not args.settled and not args.binary:
         parser.error("Live continuation requires --binary")
     grade(args, case, None if args.settled else run(args, case))

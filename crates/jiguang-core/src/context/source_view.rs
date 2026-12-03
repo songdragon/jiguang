@@ -34,6 +34,7 @@ impl Limits {
                     | ProfileId::DeepSeekFlashMessagesV13
                     | ProfileId::DeepSeekFlashMessagesV14
                     | ProfileId::DeepSeekFlashMessagesV15
+                    | ProfileId::DeepSeekFlashMessagesV16
             ),
             prioritize_latest_read: false,
         }
@@ -50,6 +51,7 @@ impl Limits {
             | ProfileId::DeepSeekFlashMessagesV13
             | ProfileId::DeepSeekFlashMessagesV14
             | ProfileId::DeepSeekFlashMessagesV15
+            | ProfileId::DeepSeekFlashMessagesV16
                 if tight =>
             {
                 (6, 12)
@@ -61,12 +63,14 @@ impl Limits {
             | ProfileId::DeepSeekFlashMessagesV12
             | ProfileId::DeepSeekFlashMessagesV13
             | ProfileId::DeepSeekFlashMessagesV14
-            | ProfileId::DeepSeekFlashMessagesV15 => (12, 24),
+            | ProfileId::DeepSeekFlashMessagesV15
+            | ProfileId::DeepSeekFlashMessagesV16 => (12, 24),
             ProfileId::OpenAiResponsesV2
             | ProfileId::OpenAiResponsesV3
             | ProfileId::OpenAiResponsesV4
             | ProfileId::OpenAiResponsesV5
             | ProfileId::OpenAiResponsesV6
+            | ProfileId::OpenAiResponsesV7
                 if tight =>
             {
                 (3, 6)

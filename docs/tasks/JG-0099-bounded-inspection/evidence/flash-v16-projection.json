@@ -1,0 +1,145 @@
+{
+  "next_request": {
+    "refused": "Token budget has 5761 remaining. Required context is estimated at 4733 input tokens and needs 2048 output tokens."
+  },
+  "profile": "deepseek-flash-messages-v16",
+  "remaining_tokens": 5761,
+  "requests": [
+    {
+      "event_seq": 68,
+      "focused_first_action": true,
+      "reservation": {
+        "input": {
+          "method": "deep_seek_flash_messages",
+          "tokens": 9152
+        },
+        "output_tokens": 6000
+      },
+      "source_visible": [
+        {
+          "numbered_line_ranges": [
+            [
+              110,
+              195
+            ],
+            [
+              200,
+              200
+            ]
+          ],
+          "path": "crates/jiguang-cli/src/main.rs",
+          "version_id": 11
+        },
+        {
+          "numbered_line_ranges": [
+            [
+              1,
+              69
+            ]
+          ],
+          "path": "crates/jiguang-cli/src/inspection.rs",
+          "version_id": 4
+        }
+      ],
+      "wire_bytes": 18047
+    },
+    {
+      "event_seq": 73,
+      "focused_first_action": true,
+      "reservation": {
+        "input": {
+          "method": "deep_seek_flash_messages",
+          "tokens": 10710
+        },
+        "output_tokens": 6000
+      },
+      "source_visible": [
+        {
+          "numbered_line_ranges": [
+            [
+              1,
+              78
+            ]
+          ],
+          "path": "crates/jiguang-cli/src/commands.rs",
+          "version_id": 12
+        },
+        {
+          "numbered_line_ranges": [
+            [
+              1,
+              69
+            ]
+          ],
+          "path": "crates/jiguang-cli/src/inspection.rs",
+          "version_id": 4
+        },
+        {
+          "numbered_line_ranges": [
+            [
+              110,
+              191
+            ]
+          ],
+          "path": "crates/jiguang-cli/src/main.rs",
+          "version_id": 11
+        }
+      ],
+      "wire_bytes": 21163
+    },
+    {
+      "event_seq": 78,
+      "focused_first_action": true,
+      "reservation": {
+        "input": {
+          "method": "deep_seek_flash_messages",
+          "tokens": 10504
+        },
+        "output_tokens": 2063
+      },
+      "source_visible": [
+        {
+          "numbered_line_ranges": [
+            [
+              1,
+              81
+            ]
+          ],
+          "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+          "version_id": 13
+        },
+        {
+          "numbered_line_ranges": [
+            [
+              1,
+              69
+            ]
+          ],
+          "path": "crates/jiguang-cli/src/inspection.rs",
+          "version_id": 4
+        },
+        {
+          "numbered_line_ranges": [
+            [
+              1,
+              73
+            ]
+          ],
+          "path": "crates/jiguang-cli/src/commands.rs",
+          "version_id": 12
+        },
+        {
+          "numbered_line_ranges": [
+            [
+              110,
+              111
+            ]
+          ],
+          "path": "crates/jiguang-cli/src/main.rs",
+          "version_id": 11
+        }
+      ],
+      "wire_bytes": 20751
+    }
+  ]
+}

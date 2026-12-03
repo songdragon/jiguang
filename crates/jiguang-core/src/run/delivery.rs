@@ -12,18 +12,31 @@ const FIRST_ACTION_READ_LINES: usize = 96;
 #[derive(Clone, Copy)]
 pub(crate) enum FirstAction {
     InspectOrEdit,
+    InspectNamed,
     Edit,
 }
 
 impl FirstAction {
-    pub(super) fn tools(self, tools: &[ToolSpec]) -> Vec<ToolSpec> {
+    pub(super) fn tools(
+        self,
+        tools: &[ToolSpec],
+        scoped_delivery: Option<&DeliveryBudget<'_>>,
+    ) -> Vec<ToolSpec> {
         tools
             .iter()
             .filter(|tool| {
                 matches!(tool.name, "edit_file" | "write_file" | "request_input")
-                    || (matches!(self, Self::InspectOrEdit) && tool.name == "read_file")
+                    || (!matches!(self, Self::Edit) && tool.name == "read_file")
             })
             .cloned()
+            .map(|mut tool| {
+                if let Some(plan) = scoped_delivery && tool.name == "write_file" {
+                    tool.description = "Create the registered regression with complete contents. For a production change to an existing file use edit_file.";
+                    tool.parameters["properties"]["path"]["enum"] =
+                        serde_json::json!(plan.pending_paths());
+                }
+                tool
+            })
             .collect()
     }
 
@@ -31,6 +44,9 @@ impl FirstAction {
         match self {
             Self::InspectOrEdit => {
                 "Take one action. Use edit_file on the exact source and version_id, or create the new registered file. If a specific detail is missing, you can first read one range of at most 96 lines."
+            }
+            Self::InspectNamed => {
+                "Choose one required change and edit it using exact source. If its source is missing, read at most 96 lines from an explicitly named file. At most two targeted reads are available."
             }
             Self::Edit => {
                 "The targeted read is complete. Use one edit_file call with exact observed source and version_id, or create the new registered file. Continue the other requirements after this change."
@@ -42,14 +58,27 @@ impl FirstAction {
         self,
         calls: &[ToolRequest],
         delivery: Option<&DeliveryBudget<'_>>,
+        ledger: &Ledger,
     ) -> Result<usize, &'static str> {
+        if matches!(self, Self::InspectNamed)
+            && let Some(edit) = calls
+                .iter()
+                .position(|request| matches!(request.call, ToolCall::EditFile { .. }))
+        {
+            return Ok(edit);
+        }
         calls
             .iter()
-            .position(|request| self.permits(&request.call, delivery))
+            .position(|request| self.permits(&request.call, delivery, ledger))
             .ok_or(self.guidance())
     }
 
-    fn permits(self, call: &ToolCall, delivery: Option<&DeliveryBudget<'_>>) -> bool {
+    fn permits(
+        self,
+        call: &ToolCall,
+        delivery: Option<&DeliveryBudget<'_>>,
+        ledger: &Ledger,
+    ) -> bool {
         match call {
             ToolCall::EditFile { .. } => true,
             ToolCall::WriteFile {
@@ -60,9 +89,15 @@ impl FirstAction {
             ToolCall::ReadFile {
                 start_line: Some(start),
                 end_line: Some(end),
-                ..
+                path,
             } => {
-                matches!(self, Self::InspectOrEdit)
+                !matches!(self, Self::Edit)
+                    && (!matches!(self, Self::InspectNamed)
+                        || (ledger.task.names_path(Path::new(path))
+                            && !ledger.run_history().iter().any(|entry| {
+                                entry.intent.call == *call
+                                    && entry.result.status == crate::ports::ToolStatus::Ok
+                            })))
                     && *start > 0
                     && end
                         .checked_sub(*start)

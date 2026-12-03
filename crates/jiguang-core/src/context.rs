@@ -256,7 +256,9 @@ impl Context<'_> {
         let mut task = self.task_requirements();
         if matches!(
             self.profile,
-            ProfileId::OpenAiResponsesV5 | ProfileId::OpenAiResponsesV6
+            ProfileId::OpenAiResponsesV5
+                | ProfileId::OpenAiResponsesV6
+                | ProfileId::OpenAiResponsesV7
         ) {
             task["goal"] = json!(self.task.goal_without_registered_commands());
         }
@@ -279,8 +281,10 @@ impl Context<'_> {
             "user_input": self.user_input,
             "feedback": self.feedback,
         });
-        if self.profile == ProfileId::OpenAiResponsesV6
-            && let Some(path) = target
+        if matches!(
+            self.profile,
+            ProfileId::OpenAiResponsesV6 | ProfileId::OpenAiResponsesV7
+        ) && let Some(path) = target
         {
             let examples: Vec<_> = self
                 .sibling_test_source(path, 3072)
@@ -314,7 +318,9 @@ impl Context<'_> {
         }
         if !matches!(
             self.profile,
-            ProfileId::OpenAiResponsesV5 | ProfileId::OpenAiResponsesV6
+            ProfileId::OpenAiResponsesV5
+                | ProfileId::OpenAiResponsesV6
+                | ProfileId::OpenAiResponsesV7
         ) {
             return false;
         }
@@ -393,6 +399,33 @@ impl Context<'_> {
             })
     }
 
+    pub(crate) fn latest_test_search(
+        &self,
+        proof_index: usize,
+        directory: &std::path::Path,
+    ) -> Option<(&str, &str)> {
+        let start = (proof_index + 1).checked_sub(self.omitted_tool_exchanges)?;
+        self.history
+            .get(start..)?
+            .iter()
+            .rev()
+            .take_while(|entry| !entry.may_change_workspace())
+            .find_map(|entry| match &entry.intent.call {
+                ToolCall::Search {
+                    query,
+                    path: Some(path),
+                } if std::path::Path::new(path) == directory
+                    && entry.result.status == ToolStatus::Ok =>
+                {
+                    Some((
+                        query.as_str(),
+                        source_view::complete_prefix(&entry.result.output, 1536),
+                    ))
+                }
+                _ => None,
+            })
+    }
+
     pub(crate) fn repair_references(&self, proof_index: usize, target: &str) -> Vec<(&str, &str)> {
         let Some(start) = (proof_index + 1).checked_sub(self.omitted_tool_exchanges) else {
             return Vec::new();
@@ -419,15 +452,17 @@ impl Context<'_> {
         preserves_request_prefix: bool,
         presentation: RequestPresentation<'a>,
     ) -> ModelRequest<'a> {
-        let compact_first_edit = self.profile == ProfileId::DeepSeekFlashMessagesV15
-            && matches!(
-                presentation,
-                RequestPresentation::FirstEdit {
-                    low_budget: true,
-                    action: Some(_),
-                    ..
-                }
-            );
+        let compact_first_edit = matches!(
+            self.profile,
+            ProfileId::DeepSeekFlashMessagesV15 | ProfileId::DeepSeekFlashMessagesV16
+        ) && matches!(
+            presentation,
+            RequestPresentation::FirstEdit {
+                low_budget: true,
+                action: Some(_),
+                ..
+            }
+        );
         let mut items = vec![PromptItem::Instructions(if compact_first_edit {
             FIRST_EDIT_INSTRUCTIONS
         } else if self.profile.uses_version_id() {
@@ -567,12 +602,15 @@ impl Context<'_> {
             items.push(PromptItem::Feedback(self.feedback.into()));
         }
         if let Some(delivery) = self.delivery {
-            let guidance =
-                if self.profile == ProfileId::DeepSeekFlashMessagesV15 && action.is_some() {
-                    delivery.first_edit_guidance(self.remaining_tokens)
-                } else {
-                    delivery.guidance(self.remaining_tokens)
-                };
+            let guidance = if matches!(
+                self.profile,
+                ProfileId::DeepSeekFlashMessagesV15 | ProfileId::DeepSeekFlashMessagesV16
+            ) && action.is_some()
+            {
+                delivery.first_edit_guidance(self.remaining_tokens)
+            } else {
+                delivery.guidance(self.remaining_tokens)
+            };
             items.push(PromptItem::Feedback(guidance.into()));
         }
         if let Some((action, _)) = action {
@@ -615,6 +653,7 @@ impl Context<'_> {
                 | ProfileId::DeepSeekFlashMessagesV13
                 | ProfileId::DeepSeekFlashMessagesV14
                 | ProfileId::DeepSeekFlashMessagesV15
+                | ProfileId::DeepSeekFlashMessagesV16
         ) && self.recovery_start.is_none()
             && self.changed_paths.is_empty()
             && self.discovery_streak >= RECENT_DISCOVERY_CALLS
@@ -648,7 +687,10 @@ impl Context<'_> {
                 action,
             } => {
                 let limits = source_view::Limits::focused(self.profile, low_budget);
-                let limits = if matches!(action, Some((FirstAction::Edit, _))) {
+                let limits = if matches!(
+                    action,
+                    Some((FirstAction::Edit | FirstAction::InspectNamed, _))
+                ) {
                     limits.with_targeted_read()
                 } else {
                     limits

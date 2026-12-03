@@ -80,6 +80,7 @@ impl Recovery {
             ProfileId::OpenAiResponsesV4
                 | ProfileId::OpenAiResponsesV5
                 | ProfileId::OpenAiResponsesV6
+                | ProfileId::OpenAiResponsesV7
         ) || !self.can_enter(ledger)
             || run.budget.tools.saturating_sub(ledger.run_tools)
                 <= ledger.task.acceptance_criteria.len() as u64 + 2
@@ -97,7 +98,9 @@ impl Recovery {
             .max_by_key(|(_, index, _)| *index)?;
         let first_write = if matches!(
             run.profile,
-            ProfileId::OpenAiResponsesV5 | ProfileId::OpenAiResponsesV6
+            ProfileId::OpenAiResponsesV5
+                | ProfileId::OpenAiResponsesV6
+                | ProfileId::OpenAiResponsesV7
         ) && run.resumed_from.is_some()
             && workspace == &run.baseline
         {
@@ -114,15 +117,20 @@ impl Recovery {
         }
     }
 
-    pub(in crate::run) fn prepare_resumed_regression(
+    pub(in crate::run) fn prepare_registered_regression(
         &mut self,
         ledger: &Ledger,
         run: &Run,
         workspace: &Snapshot,
     ) -> Option<RecoveryEntry> {
-        if run.profile != ProfileId::OpenAiResponsesV6
-            || run.resumed_from.is_none()
-            || workspace != &run.baseline
+        let eligible = match run.profile {
+            ProfileId::OpenAiResponsesV6 => {
+                run.resumed_from.is_some() && workspace == &run.baseline
+            }
+            ProfileId::OpenAiResponsesV7 => true,
+            _ => false,
+        };
+        if !eligible
             || !self.can_enter(ledger)
             || run.budget.tools.saturating_sub(ledger.run_tools)
                 <= ledger.task.acceptance_criteria.len() as u64 + 1

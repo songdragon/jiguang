@@ -17,6 +17,7 @@ pub(super) fn near_delivery_budget(run: &Run, remaining_tokens: u64) -> bool {
             | ProfileId::OpenAiResponsesV4
             | ProfileId::OpenAiResponsesV5
             | ProfileId::OpenAiResponsesV6
+            | ProfileId::OpenAiResponsesV7
     ) && remaining_tokens <= output.saturating_mul(2).saturating_add(output / 2)
 }
 

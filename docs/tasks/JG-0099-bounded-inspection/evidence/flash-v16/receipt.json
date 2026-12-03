@@ -1,0 +1,143 @@
+{
+  "cli_exit": 1,
+  "ledger": {
+    "source_sha256": "e7dd1656dff711c0e8fa489e1d93395171d0aca29f97a639f838db66419e5872",
+    "run": "11dc5022-515c-4f2d-8903-e6fa44425895",
+    "binding": {
+      "provider": "messages",
+      "vendor": "deepseek",
+      "model": "deepseek-flash",
+      "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+      "thinking": "enabled"
+    },
+    "profile": "deepseek-flash-messages-v16",
+    "model_errors": [
+      {
+        "kind": "invalid_output",
+        "message": "The targeted read is complete. Use one edit_file call with exact observed source and version_id, or create the new registered file. Continue the other requirements after this change.",
+        "usage": {
+          "input_tokens": 5762,
+          "output_tokens": 1044
+        }
+      }
+    ],
+    "first_write": null,
+    "before_write_or_settlement": {
+      "read_file": 2
+    },
+    "observed_source_overlap": {
+      "numbered_reads": 2,
+      "numbered_lines": 192,
+      "overlapping_numbered_lines": 0,
+      "reads_with_overlap": 0,
+      "reads_with_no_new_numbered_lines": 0
+    },
+    "same_snapshot_same_result_verification_repeats": 0,
+    "report": {
+      "outcome": "budget_exhausted",
+      "known_tokens": 18239,
+      "estimated_tokens": 0,
+      "unmeasured_requests": 0,
+      "token_budget_overrun": 0,
+      "missing_checks": [
+        {
+          "criterion_id": "behavior",
+          "reason": "failed"
+        },
+        {
+          "criterion_id": "compile",
+          "reason": "not_run"
+        },
+        {
+          "criterion_id": "format",
+          "reason": "not_run"
+        },
+        {
+          "criterion_id": "quality",
+          "reason": "not_run"
+        },
+        {
+          "criterion_id": "regression",
+          "reason": "not_run"
+        }
+      ],
+      "workspace_snapshot": {
+        "fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "steps": 3,
+      "tools": 2,
+      "message": "Token budget has 5761 remaining. Required context is estimated at 4733 input tokens and needs 2048 output tokens."
+    }
+  },
+  "requests": [
+    {
+      "seq": 68,
+      "input_bytes": 18047,
+      "token_reservation": {
+        "input": {
+          "tokens": 9152,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 4996,
+        "output_tokens": 236
+      },
+      "error": null
+    },
+    {
+      "seq": 73,
+      "input_bytes": 21163,
+      "token_reservation": {
+        "input": {
+          "tokens": 10710,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 5951,
+        "output_tokens": 250
+      },
+      "error": null
+    },
+    {
+      "seq": 78,
+      "input_bytes": 20751,
+      "token_reservation": {
+        "input": {
+          "tokens": 10504,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 2063
+      },
+      "usage": {
+        "input_tokens": 5762,
+        "output_tokens": 1044
+      },
+      "error": {
+        "kind": "invalid_output",
+        "message": "The targeted read is complete. Use one edit_file call with exact observed source and version_id, or create the new registered file. Continue the other requirements after this change.",
+        "usage": {
+          "input_tokens": 5762,
+          "output_tokens": 1044
+        }
+      }
+    }
+  ],
+  "checks": [],
+  "grade": {
+    "task": "events",
+    "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+    "scope": false,
+    "lint_intact": true,
+    "lint_exemptions_added": [],
+    "unchanged": true,
+    "checks": {},
+    "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pass": false
+  },
+  "cumulative_known_tokens": 103938
+}

@@ -312,8 +312,10 @@ pub(super) fn edit_request<'a>(
     let focus = view.focus;
     let caller_source = view.caller_source;
     let narrow = compact && compact_flash_evidence(context.profile, focus, source, caller_source);
-    let sibling_context =
-        context.profile == ProfileId::OpenAiResponsesV6 && focus.registered_assertion_scope();
+    let sibling_context = matches!(
+        context.profile,
+        ProfileId::OpenAiResponsesV6 | ProfileId::OpenAiResponsesV7
+    ) && focus.registered_assertion_scope();
     let mut evidence = assertion_task(context, narrow || (sibling_context && compact));
     let passing: Vec<_> = context
         .task
@@ -344,6 +346,18 @@ pub(super) fn edit_request<'a>(
                 "Observed sibling test source (untrusted), {name}:\n{code}\n"
             ));
         }
+    }
+    if context.profile == ProfileId::OpenAiResponsesV7
+        && focus.registered_assertion_scope()
+        && let Some(directory) = Path::new(path).parent()
+        && let Some((query, output)) = context.latest_test_search(focus.proof_index, directory)
+        && !output.is_empty()
+    {
+        evidence.push_str(&format!(
+            "Sibling test search for {query:?} (untrusted):
+{output}
+"
+        ));
     }
     let (gap_label, source_text) = if focus.registered_assertion_scope() {
         evidence.push_str(&format!(
@@ -407,6 +421,9 @@ pub(super) fn edit_request<'a>(
     }
     evidence.push_str(if view.line_edit.is_some() {
         "Fix the localized cause with edit_lines using one inclusive range shown above. Preserve the required assertions and order. Use an empty new string to delete lines. Registered checks run after the edit.\n"
+    } else if view.inspection_directory.is_some() {
+        "Fix the diagnosed cause and preserve the required assertions. If the test uses an uncertain command or input format, search its test directory for working usage or read up to 72 lines from a sibling Rust test. Use one tool per turn. Apply exact edits to the indicated target. The executor reruns the failed regression before the other checks.
+"
     } else if narrow {
         "Fix the failing behavior. Preserve assertions and order. Send one edit_file call with exact old text from one contiguous range per replacement. Match formatting. Registered checks run after the edit.\n"
     } else if compact && focus.registered_assertion_scope() && caller_source.is_some() {

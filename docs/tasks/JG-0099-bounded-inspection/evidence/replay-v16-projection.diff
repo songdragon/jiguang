@@ -1,0 +1,145 @@
+--- a/crates/jiguang-core/src/run/trace_checkpoint.rs
++++ b/crates/jiguang-core/src/run/trace_checkpoint.rs
+@@ -6,7 +6,7 @@
+     feedback: &str,
+     instructions: &str,
+     calibration: &InputCalibration,
+-    (input_bytes, first_edit_read_used): (usize, bool),
++    (input_bytes, first_edit_reads): (usize, u8),
+ ) -> Result<PreparedRequest, String> {
+     let workspace = run.baseline.clone();
+     let remaining_tokens = run.budget.tokens.saturating_sub(ledger.accounted_tokens());
+@@ -80,7 +80,7 @@
+             remaining_tokens,
+             output_budget: run.budget.output_tokens,
+             calibration,
+-            first_edit_read_used,
++            first_edit_reads,
+         },
+     )
+     .map_err(|(_, message)| message)
+@@ -95,29 +95,26 @@
+     let mut ledger = Ledger::replay(vec![events.next().ok_or("missing creation event")?])?;
+     let mut calibration = InputCalibration::new(model.supports_receipt_calibration());
+     let mut pending_sample = None;
+-    let mut first_edit_read_used = false;
++    let mut first_edit_reads = 0;
+     let mut focused = false;
+     let mut feedback = String::new();
+     let mut attempts = 0;
+     let mut input_limit = 0;
+     let mut active = false;
+     let mut requests = Vec::new();
+-    let simulate = std::env::var_os("JIGUANG_REPLAY_V15").is_some();
+-    for mut event in events {
+-        if let Event::RunStarted { run } = &mut event.event {
+-            active = run.profile == ProfileId::DeepSeekFlashMessagesV14;
++
++    for event in events {
++        if let Event::RunStarted { run } = &event.event {
++            active = run.profile == ProfileId::DeepSeekFlashMessagesV16;
+             if active {
+                 input_limit = run.budget.input_bytes;
+-                if simulate {
+-                    run.profile = ProfileId::DeepSeekFlashMessagesV15;
+-                }
+             }
+             ledger.apply(event)?;
+             continue;
+         }
+         if active {
+             let run = ledger.run.as_ref().ok_or("missing run")?;
+-            let settings = (input_limit, first_edit_read_used);
++            let settings = (input_limit, first_edit_reads);
+             match &event.event {
+                 Event::ModelStarted {
+                     input_bytes,
+@@ -134,18 +131,17 @@
+                         settings,
+                     )
+                     .map_err(|message| format!("request {}: {message}", event.seq))?;
+-                    if !simulate {
+-                        assert_eq!(rebuilt.bytes.len(), *input_bytes);
+-                        assert_eq!(
+-                            serde_json::to_value(rebuilt.token_reservation).ok(),
+-                            serde_json::to_value(token_reservation).ok()
+-                        );
+-                    }
++                    assert_eq!(rebuilt.bytes.len(), *input_bytes);
++                    assert_eq!(
++                        serde_json::to_value(rebuilt.token_reservation).ok(),
++                        serde_json::to_value(token_reservation).ok()
++                    );
+                     focused = rebuilt.first_action.is_some();
+                     pending_sample = Some((rebuilt.calibration_sample, rebuilt.token_reservation));
+                     requests.push(serde_json::json!({
+                         "event_seq": event.seq, "wire_bytes": rebuilt.bytes.len(),
+                         "reservation": rebuilt.token_reservation, "focused_first_action": focused,
++                        "source_visible": source_summary(&rebuilt.bytes)?,
+                     }));
+                 }
+                 Event::ModelFinished { usage, error } => {
+@@ -155,7 +151,7 @@
+                     let policy_rejection = error.as_ref().is_some_and(|err| {
+                         err.kind == ModelErrorKind::InvalidOutput
+                             && [
+-                                delivery::FirstAction::InspectOrEdit,
++                                delivery::FirstAction::InspectNamed,
+                                 delivery::FirstAction::Edit,
+                             ]
+                             .iter()
+@@ -165,7 +161,7 @@
+                         shape,
+                         *usage,
+                         estimate.map(|entry| entry.input),
+-                        error.is_none() || (simulate && policy_rejection),
++                        error.is_none() || policy_rejection,
+                     );
+                     if let Some(error) = error {
+                         match decide_model_failure(
+@@ -201,7 +197,7 @@
+                     assert!(ledger.pending.as_ref().is_some_and(|intent| {
+                         matches!(intent.call, ToolCall::ReadFile { .. })
+                     }));
+-                    first_edit_read_used = true;
++                    first_edit_reads += 1;
+                 }
+                 Event::RunSettled { .. } => {
+                     let remaining = run.budget.tokens.saturating_sub(ledger.accounted_tokens());
+@@ -230,3 +226,36 @@
+     }
+     Err("no settlement to audit".into())
+ }
++
++fn source_summary(bytes: &[u8]) -> Result<Vec<serde_json::Value>, String> {
++    let body: serde_json::Value =
++        serde_json::from_slice(bytes).map_err(|error| error.to_string())?;
++    let mut summary = Vec::new();
++    for message in body["messages"].as_array().into_iter().flatten() {
++        for item in message["content"].as_array().into_iter().flatten() {
++            let Some(value) = item["text"]
++                .as_str()
++                .and_then(|text| serde_json::from_str::<serde_json::Value>(text).ok())
++            else {
++                continue;
++            };
++            for file in value["source_view"].as_array().into_iter().flatten() {
++                let source = file["source"].as_str().unwrap_or_default();
++                let mut ranges: Vec<(usize, usize)> = Vec::new();
++                for number in source
++                    .lines()
++                    .filter_map(|row| row.split_once(" | ")?.0.trim().parse::<usize>().ok())
++                {
++                    match ranges.last_mut() {
++                        Some((_, end)) if *end + 1 == number => *end = number,
++                        _ => ranges.push((number, number)),
++                    }
++                }
++                summary.push(serde_json::json!({
++                    "path":file["path"], "version_id":file["version_id"], "numbered_line_ranges":ranges
++                }));
++            }
++        }
++    }
++    Ok(summary)
++}

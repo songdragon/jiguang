@@ -18,20 +18,30 @@ pub(super) async fn verify_edit(
     work: &WorkControl,
     progress: &mut ToolProgress,
 ) -> Result<Option<(RunOutcome, String)>, String> {
-    let checks = diagnostic_repair::assertion::checks_after_edit(ledger);
+    let mut checks = diagnostic_repair::assertion::checks_after_edit(ledger);
     if checks.is_empty() {
         return Ok(None);
     }
+    let regression_gate = prioritize_regression(ledger, run, &mut checks);
     let command = authorized_formatter(ledger, run);
     let mut formatted = false;
     loop {
         // Independent batches ensure one failing check cannot skip the other checks.
-        for check in &checks {
+        for (index, check) in checks.iter().enumerate() {
             queue_runtime_tool(ledger, store, check.clone(), &mut control.on_event)?;
             if let Some(outcome) =
                 execute_batch(ledger, store, tools, run, control, work, progress).await?
             {
                 return Ok(Some(outcome));
+            }
+            if index == 0
+                && regression_gate
+                && !ledger
+                    .history
+                    .last()
+                    .is_some_and(|entry| entry.result.status == ToolStatus::Ok)
+            {
+                return Ok(None);
             }
         }
         let Some((criterion, argv)) = &command else {
@@ -71,6 +81,33 @@ pub(super) async fn verify_edit(
     }
 }
 
+fn prioritize_regression(ledger: &Ledger, run: &Run, checks: &mut [ToolCall]) -> bool {
+    let Some(edit) = ledger
+        .history
+        .last()
+        .and_then(ToolExchange::confirmed_single_file_edit)
+    else {
+        return false;
+    };
+    if run.profile != ProfileId::OpenAiResponsesV7 {
+        return false;
+    }
+    let mut regressions = ledger
+        .task
+        .acceptance_criteria
+        .iter()
+        .enumerate()
+        .filter(|(_, criterion)| criterion.after_write.as_deref() == Some(&edit.path));
+    let Some((index, _)) = regressions.next() else {
+        return false;
+    };
+    if regressions.next().is_some() {
+        return false;
+    }
+    checks[..=index].rotate_right(1);
+    true
+}
+
 fn only_format_failed(ledger: &Ledger, run: &Run, snapshot: &Snapshot, criterion: &str) -> bool {
     let gaps = completion::gaps(&ledger.task, &ledger.history, snapshot);
     matches!(gaps.as_slice(), [gap] if gap.criterion_id == criterion && gap.reason == MissingReason::Failed)
@@ -100,6 +137,7 @@ pub(super) fn formatter_only_for_model(ledger: &Ledger, run: &Run) -> bool {
             | ProfileId::DeepSeekFlashMessagesV13
             | ProfileId::DeepSeekFlashMessagesV14
             | ProfileId::DeepSeekFlashMessagesV15
+            | ProfileId::DeepSeekFlashMessagesV16
     ) || run.format_on_closeout.is_none()
     {
         return false;
