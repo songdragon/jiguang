@@ -21,16 +21,19 @@ spec.loader.exec_module(previous)
 from replay import BENCH, prepare, regression, turn
 
 BUDGET = 9536
+FOLLOWUP_BUDGET = 7451
 
 
-def prepare_case(binary: Path, case: Path) -> list:
+def prepare_case(binary: Path, case: Path, fake_contract: bool) -> list:
     prepare("events", case)
     workspace = case / "workspace"
-    patch = PREVIOUS / "openai-events-resume.diff"
+    patch = HERE / "openai-resume.diff" if fake_contract else PREVIOUS / "openai-events-resume.diff"
     subprocess.run(["git", "apply", patch], cwd=workspace, check=True)
     checks = json.loads((case / "criteria.json").read_text())
     registered = regression("events", case)
     registered["argv"] = [sys.executable, "-I", str(HERE / "verify_fixture.py"), "--case", str(case)]
+    if fake_contract:
+        registered["argv"].append("--fake-contract")
     checks.append(registered)
     path = registered["after_write"]
     source = (workspace / path).read_text()
@@ -50,15 +53,19 @@ def prepare_case(binary: Path, case: Path) -> list:
     failed = next(event["result"] for event in previous.event_rows(prefix)
                   if event.get("result", {}).get("verification_evidence", {}).get("criterion_id") == "regression")
     assert failed["verification_evidence"]["exit_code"] == 101
-    assert "event_pages.rs:125:18" in failed["output"]
-    assert "Expected a JSON argv array" in failed["output"]
+    if fake_contract:
+        assert "event_pages.rs:133:5" in failed["output"]
+        assert "working_example" in failed["output"]
+    else:
+        assert "event_pages.rs:125:18" in failed["output"]
+        assert "Expected a JSON argv array" in failed["output"]
     return prefix
 
 
-def resume(prefix: list, case: Path, extra: list, environment: dict) -> int:
+def resume(prefix: list, case: Path, extra: list, environment: dict, budget: int) -> int:
     with (case / "resume.log").open("x") as log:
         result = subprocess.run([*prefix, "resume", "--provider", "openai", "--model", "gpt-6.2-sol",
-                                 "--profile", "openai-responses-v2", "--max-tokens", str(BUDGET),
+                                 "--profile", "openai-responses-v2", "--max-tokens", str(budget),
                                  "--max-runs", "1", "--max-steps", "4", "--max-tools", "16",
                                  "--max-output-tokens", "6000", "--request-timeout", "85", *extra],
                                 cwd=case / "workspace", env=environment, stdout=log,
@@ -66,33 +73,46 @@ def resume(prefix: list, case: Path, extra: list, environment: dict) -> int:
     return result.returncode
 
 
-def capture(binary: Path, case: Path) -> dict:
-    prefix = prepare_case(binary, case)
+def capture(binary: Path, case: Path, fake_contract: bool) -> dict:
+    prefix = prepare_case(binary, case, fake_contract)
+    budget = FOLLOWUP_BUDGET if fake_contract else BUDGET
     server, requests = previous.responses_fixture()
     thread = Thread(target=server.serve_forever)
     thread.start()
     try:
         endpoint = f"http://127.0.0.1:{server.server_port}/responses"
         resume(prefix, case, ["--endpoint", endpoint, "--api-key-env", "JIGUANG_LOCAL_KEY"],
-               {**os.environ, "JIGUANG_LOCAL_KEY": "fixture-only"})
+               {**os.environ, "JIGUANG_LOCAL_KEY": "fixture-only"}, budget)
     finally:
         server.shutdown()
         thread.join()
         server.server_close()
+    if fake_contract and not requests:
+        status = json.loads(subprocess.check_output([*prefix, "status", "--json"], timeout=15))
+        assert status["report"]["outcome"] == "budget_exhausted", status
+        return {"request_bytes": None, "admission": status["report"]["message"]}
     assert len(requests) == 1, (case / "resume.log").read_text()
     raw, = requests
     (case / "request.json").write_bytes(raw)
     request = json.loads(raw)
     text = "\n".join(row["content"] for row in request["input"] if isinstance(row.get("content"), str))
     assert [tool["name"] for tool in request["tools"]] == ["edit_file"]
+    if fake_contract:
+        return {"request_bytes": len(raw), "max_output_tokens": request["max_output_tokens"],
+                "working_example": "working_example" in text,
+                "editable_fault": '"id": id, "name": "read_file"' in text,
+                "reported_error": "untagged enum ScriptEntry" in text,
+                "full_task_and_project_rules": (case / "task.txt").read_text().strip() in text
+                and (case / "workspace/AGENTS.md").read_text().strip() in text}
     assert "let ledger = events(&workspace" in text and "This workspace has no tasks" in text
     return {"request_bytes": len(raw), "max_output_tokens": request["max_output_tokens"],
             "startup_parser_error": "Expected a JSON argv array" in text}
 
 
-def official(binary: Path, case: Path) -> dict:
-    prefix = prepare_case(binary, case)
-    exit_code = resume(prefix, case, ["--allow-command", '["cargo","fmt","--all"]'], os.environ)
+def official(binary: Path, case: Path, fake_contract: bool) -> dict:
+    prefix = prepare_case(binary, case, fake_contract)
+    budget = FOLLOWUP_BUDGET if fake_contract else BUDGET
+    exit_code = resume(prefix, case, ["--allow-command", '["cargo","fmt","--all"]'], os.environ, budget)
     with (case / "judge.log").open("x") as log:
         judge = subprocess.run([sys.executable, str(BENCH / "grade.py"), "judge", "--case", case],
                                stdout=log, stderr=subprocess.STDOUT, timeout=840)
@@ -110,7 +130,7 @@ def official(binary: Path, case: Path) -> dict:
             requests[-1].update(usage=row["usage"], error=row["error"])
         if row["kind"] == "tool_started":
             actions.append({"seq": row["seq"], "tool": row["intent"]["call"]["tool"]})
-    return {"binary_sha256": hashlib.sha256(binary.read_bytes()).hexdigest(), "budget": BUDGET,
+    return {"binary_sha256": hashlib.sha256(binary.read_bytes()).hexdigest(), "budget": budget,
             "exit_code": exit_code, "requests": requests, "actions": actions, "report": status["report"],
             "independent_grade": json.loads((case / "grade.json").read_text())}
 
@@ -121,22 +141,26 @@ def main():
     parser.add_argument("--control", type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--official", action="store_true")
+    parser.add_argument("--fake-contract", action="store_true",
+                        help="Replay the post-argv failure under its recorded remaining budget.")
     args = parser.parse_args()
     if args.official:
         if not os.environ.get("OPENAI_API_KEY"):
             parser.error("Set OPENAI_API_KEY for the optional official run.")
-        result = official(args.candidate.resolve(), args.out.resolve())
+        result = official(args.candidate.resolve(), args.out.resolve(), args.fake_contract)
     else:
         if not args.control:
             parser.error("Provide both pinned builds for offline capture.")
         root = args.out.resolve()
         root.mkdir(mode=0o700)
         with ThreadPoolExecutor() as pool:
-            left = pool.submit(capture, args.control.resolve(), root / "left")
-            right = pool.submit(capture, args.candidate.resolve(), root / "rght")
-            result = {"budget": BUDGET, "left": left.result(), "right": right.result()}
-        assert not result["left"]["startup_parser_error"], result
-        assert result["right"]["startup_parser_error"], result
+            left = pool.submit(capture, args.control.resolve(), root / "left", args.fake_contract)
+            right = pool.submit(capture, args.candidate.resolve(), root / "rght", args.fake_contract)
+            result = {"budget": FOLLOWUP_BUDGET if args.fake_contract else BUDGET,
+                      "left": left.result(), "right": right.result()}
+        if not args.fake_contract:
+            assert not result["left"]["startup_parser_error"], result
+            assert result["right"]["startup_parser_error"], result
     print(json.dumps(result, indent=2, ensure_ascii=False))
 
 

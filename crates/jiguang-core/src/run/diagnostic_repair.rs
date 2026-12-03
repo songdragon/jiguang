@@ -25,6 +25,7 @@ enum Cause {
         digest: String,
         registered: bool,
         call_sites: Vec<usize>,
+        diagnostic_site: Option<usize>,
     },
 }
 
@@ -91,6 +92,7 @@ impl DiagnosticRepair {
                 digest: evidence.digest,
                 registered: false,
                 call_sites: evidence.call_sites,
+                diagnostic_site: evidence.diagnostic_site,
             },
         })
     }
@@ -112,6 +114,7 @@ impl DiagnosticRepair {
                 digest: evidence.digest,
                 registered: true,
                 call_sites: evidence.call_sites,
+                diagnostic_site: evidence.diagnostic_site,
             },
         })
     }
@@ -216,6 +219,15 @@ impl DiagnosticRepair {
         }
     }
 
+    fn diagnostic_site(&self) -> Option<usize> {
+        match self.cause {
+            Cause::Assertion {
+                diagnostic_site, ..
+            } => diagnostic_site,
+            _ => None,
+        }
+    }
+
     fn registered_assertion_scope(&self) -> bool {
         matches!(
             self.cause,
@@ -240,6 +252,11 @@ impl DiagnosticRepair {
     }
 
     fn supplemental_site(&self) -> Option<usize> {
+        if let Some(site) = self.diagnostic_site()
+            && site.abs_diff(self.hunk_line) > 3
+        {
+            return Some(site);
+        }
         let assertion_window =
             self.hunk_line.saturating_sub(31)..=self.hunk_line.saturating_add(42);
         self.call_sites()
@@ -261,12 +278,17 @@ impl DiagnosticRepair {
 
     fn read_supplemental_site(&self, history: &[ToolExchange]) -> Option<ToolCall> {
         let site = self.supplemental_site()?;
+        let (before, after) = if Some(site) == self.diagnostic_site() {
+            (6, 10)
+        } else {
+            (16, 3)
+        };
         self.caller_source(history)
             .is_none()
             .then(|| ToolCall::ReadFile {
                 path: self.path.clone(),
-                start_line: Some(site.saturating_sub(16).max(1)),
-                end_line: Some(site.saturating_add(3)),
+                start_line: Some(site.saturating_sub(before).max(1)),
+                end_line: Some(site.saturating_add(after)),
             })
     }
 
@@ -836,7 +858,7 @@ mod tests {
 
     #[test]
     fn distant_call_site_is_read_once_at_the_assertion_file_version() {
-        let focus = DiagnosticRepair {
+        let mut focus = DiagnosticRepair {
             path: PATH.into(),
             hunk_line: 39,
             diagnostic: "test failed".into(),
@@ -845,6 +867,7 @@ mod tests {
                 digest: "current".into(),
                 registered: true,
                 call_sites: vec![54, 125],
+                diagnostic_site: None,
             },
         };
         let call = ToolCall::ReadFile {
@@ -866,6 +889,20 @@ mod tests {
             Some("125 |     call_test_fixture();\n")
         );
         assert!(focus.read_supplemental_site(&[read]).is_none());
+        if let Cause::Assertion {
+            diagnostic_site, ..
+        } = &mut focus.cause
+        {
+            *diagnostic_site = Some(99);
+        }
+        assert_eq!(
+            focus.read_supplemental_site(&[]),
+            Some(ToolCall::ReadFile {
+                path: PATH.into(),
+                start_line: Some(93),
+                end_line: Some(109),
+            })
+        );
     }
 
     #[test]
@@ -932,6 +969,7 @@ mod tests {
                 digest: diagnostic.digest,
                 registered: false,
                 call_sites: vec![],
+                diagnostic_site: None,
             },
         };
         let view = RepairView {

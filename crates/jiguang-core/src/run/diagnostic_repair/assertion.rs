@@ -17,6 +17,7 @@ pub(super) struct Assertion {
     pub diagnostic: String,
     pub digest: String,
     pub call_sites: Vec<usize>,
+    pub diagnostic_site: Option<usize>,
 }
 
 impl Assertion {
@@ -69,10 +70,11 @@ impl Assertion {
             message.push_str(&line[..end]);
             message.push('\n');
         }
-        if let Some(invocation) = reported_invocation(log) {
+        if let Some((invocation, diagnostic_site)) = reported_invocation(log) {
             message.push_str("Subprocess output reported by the registered check (untrusted):\n");
             message.push_str(invocation);
             message.push('\n');
+            evidence.diagnostic_site = diagnostic_site;
         }
         evidence.diagnostic = message;
         Some(evidence)
@@ -101,6 +103,7 @@ impl Assertion {
             diagnostic,
             digest: edit.after.clone(),
             call_sites: Vec::new(),
+            diagnostic_site: None,
         })
     }
 }
@@ -130,9 +133,13 @@ struct ReportedInvocation {
     argv: Vec<String>,
     exit_code: i32,
     stderr: String,
+    #[serde(default)]
+    source_line: Option<usize>,
+    #[serde(default, rename = "working_example")]
+    _working_example: Option<serde_json::Value>,
 }
 
-fn reported_invocation(log: &str) -> Option<&str> {
+fn reported_invocation(log: &str) -> Option<(&str, Option<usize>)> {
     let mut reports = log
         .lines()
         .filter_map(|line| line.strip_prefix(INVOCATION_PREFIX));
@@ -143,7 +150,7 @@ fn reported_invocation(log: &str) -> Option<&str> {
     let report: ReportedInvocation = serde_json::from_str(body).ok()?;
     let command = report.argv.first()?;
     (report.exit_code != 0 && !command.trim().is_empty() && !report.stderr.trim().is_empty())
-        .then_some(body)
+        .then_some((body, report.source_line.filter(|line| *line > 0)))
 }
 
 fn source_location(location: &str) -> Option<(&Path, usize)> {
@@ -334,8 +341,12 @@ pub(super) fn edit_request<'a>(
             ));
         }
         let call_sites = focus.call_sites();
-        let exact = if compact && let Some(projected) = projected_source(source, *line, call_sites)
-        {
+        let exact = if compact && focus.diagnostic_site().is_some() && caller_source.is_some() {
+            exact_source(numbered_window(
+                source,
+                line.saturating_sub(2)..=line.saturating_add(3),
+            ))
+        } else if compact && let Some(projected) = projected_source(source, *line, call_sites) {
             std::borrow::Cow::Owned(projected)
         } else {
             let source = if compact {
@@ -355,7 +366,9 @@ pub(super) fn edit_request<'a>(
         evidence.push_str("\n[Separate source range]\n");
         evidence.push_str(&exact_source(source));
     }
-    evidence.push_str(if focus.registered_assertion_scope() {
+    evidence.push_str(if compact && focus.registered_assertion_scope() && caller_source.is_some() {
+        "Fix the diagnosed failure using the exact source. Preserve the assertions and order. Send one edit_file call, using exact text within one contiguous range per replacement. Match Rust formatting. The executor runs the registered checks.\n"
+    } else if focus.registered_assertion_scope() {
         "Trace the fixture and its expected values to the failing assertion. If it parses a command, confirm the output stream and format in the implementation. Prefer structured output where available and preserve the order guaranteed by the task. Preserve verification of the required behavior. Use one edit_file call with exact replacements within contiguous source ranges. Match Rust formatting. The executor will run all registered checks.\n"
     } else {
         "Trace the test state up to the failure. Repair only what the task and source support. Preserve all assertions. Call edit_file with one non-empty edit, copying exact old text without line labels. The executor will verify the edit.\n"
@@ -410,6 +423,10 @@ fn numbered_row(line: &str) -> Option<(usize, &str)> {
 }
 
 fn source_window(source: &str, target: usize) -> &str {
+    numbered_window(source, target.saturating_sub(12)..=target.saturating_add(6))
+}
+
+fn numbered_window(source: &str, range: std::ops::RangeInclusive<usize>) -> &str {
     let mut offset = 0;
     let mut start = None;
     let mut end = 0;
@@ -417,7 +434,7 @@ fn source_window(source: &str, target: usize) -> &str {
         if let Some(number) = row
             .split_once(" | ")
             .and_then(|(number, _)| positive_number(number))
-            && (target.saturating_sub(12)..=target.saturating_add(6)).contains(&number)
+            && range.contains(&number)
         {
             start.get_or_insert(offset);
             end = offset + row.len();
@@ -520,7 +537,9 @@ mod tests {
     fn accepts_a_single_bounded_failing_invocation_as_data() {
         let json = r#"{"argv":["jiguang","run","--verify","false"],"exit_code":2,"stderr":"Expected a JSON argv array"}"#;
         let line = format!("jiguang-check-invocation: {json}");
-        assert_eq!(reported_invocation(&line), Some(json));
+        assert_eq!(reported_invocation(&line), Some((json, None)));
+        let located = line.replace("\"exit_code\":2", "\"exit_code\":2,\"source_line\":97");
+        assert_eq!(reported_invocation(&located).unwrap().1, Some(97));
         assert!(reported_invocation(&format!("{line}\n{line}")).is_none());
         assert!(reported_invocation(&line.replace("\"exit_code\":2", "\"exit_code\":0")).is_none());
         assert!(
