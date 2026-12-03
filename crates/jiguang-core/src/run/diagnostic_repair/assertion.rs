@@ -40,9 +40,15 @@ impl Assertion {
             Self::from_location(location, String::new(), history, Some(Path::new(path)))?;
         evidence.call_sites =
             same_file_call_sites(backtrace.skip(1), Path::new(path), evidence.line);
+        let stderr = if is_equality {
+            assertion_stderr(lines.clone())
+        } else {
+            Vec::new()
+        };
         let details = lines
             .map(str::trim)
             .take_while(|line| *line != "stack backtrace:")
+            .filter(|line| !line.starts_with(INVOCATION_PREFIX))
             .filter(|line| {
                 if is_equality {
                     line.starts_with("left: ") || line.starts_with("right: ")
@@ -52,7 +58,10 @@ impl Assertion {
             });
         let mut message = String::new();
         let detail_limit = if is_equality { 2 } else { 3 };
-        for line in std::iter::once(assertion).chain(details.take(detail_limit)) {
+        for line in std::iter::once(assertion)
+            .chain(details.take(detail_limit))
+            .chain(stderr)
+        {
             let mut end = line.len().min(240);
             while !line.is_char_boundary(end) {
                 end -= 1;
@@ -94,6 +103,23 @@ impl Assertion {
             call_sites: Vec::new(),
         })
     }
+}
+
+fn assertion_stderr<'a>(lines: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
+    let mut lines = lines.map(str::trim);
+    let Some(first) = lines.find_map(|line| line.strip_prefix("stderr:")) else {
+        return Vec::new();
+    };
+    std::iter::once(first.trim())
+        .chain(lines)
+        .take_while(|line| {
+            !line.starts_with("left: ")
+                && !line.starts_with("right: ")
+                && *line != "stack backtrace:"
+        })
+        .filter(|line| !line.is_empty() && !line.starts_with(INVOCATION_PREFIX))
+        .take(2)
+        .collect()
 }
 
 const INVOCATION_PREFIX: &str = "jiguang-check-invocation: ";

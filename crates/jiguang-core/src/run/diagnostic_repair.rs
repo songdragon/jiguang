@@ -781,6 +781,18 @@ mod tests {
         assert_eq!(diagnostic.line, 42);
         assert_eq!(diagnostic.digest, "new");
         assert!(diagnostic.diagnostic.contains("expected durable events"));
+        let command_log = log.replace(
+            "  left: 0",
+            "stdout:\n\nstderr:\nTask: fixture\nFake script did not match ScriptEntry\n\n  left: 0",
+        );
+        let command_diagnostic =
+            assertion::Assertion::from_registered_log(&command_log, &history, PATH).unwrap();
+        assert!(
+            command_diagnostic
+                .diagnostic
+                .contains("Fake script did not match ScriptEntry")
+        );
+        assert!(command_diagnostic.diagnostic.contains("left: 0\nright: 2"));
         assert!(
             assertion::Assertion::from_registered_log(log, &history, "tests/other.rs").is_none()
         );

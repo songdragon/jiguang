@@ -47,3 +47,5 @@ GPT 的上一份真实补丁在通用断言助手中报告 CLI 退出码 2。上
 在同一失败工作区运行构建后的 CLI 验证子命令和原参数。`run --help` 成功并声明 `--verify <JSON_ARGV>`，`loop --help` 返回未知子命令，`run --verify false` 在启动前报错，因为 `false` 是布尔值而该参数要求 JSON argv 数组。后续实验将保留失败调用自身的退出码和 stderr，核对 CLI 参数契约后再提出修复。当前可见的 `status` 失败只证明工作区没有任务，无法解释前一个 `run` 为什么没有创建任务。全部官方调用合计 **19,518 token**。 [定向续跑和本地命令探测](evidence/targeted-resume.json)
 
 最终构建通过 Rustfmt、严格 Clippy、136 个 Rust 测试和 20 个 Fake 任务，误完成 0。四个中断恢复场景和八个签名回放及恢复夹具通过。
+
+启动命令真实错误的对照见 [JG-0084](../JG-0084-failed-command-evidence/README.md)。
