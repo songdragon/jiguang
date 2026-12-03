@@ -4,6 +4,7 @@ use crate::{
     event::Ledger,
     model::{MAX_TOOL_BATCH, ToolRequest},
     ports::ToolCall,
+    tool_specs::ToolSpec,
 };
 
 pub(crate) struct DeliveryBudget<'a> {
@@ -66,10 +67,45 @@ impl<'a> DeliveryBudget<'a> {
     }
 
     pub(crate) fn pending_test_directory(&self) -> Option<&Path> {
-        if self.pending_paths.len() != 1 {
-            return None;
+        self.pending_path()?.parent()
+    }
+
+    pub(super) fn pending_path(&self) -> Option<&Path> {
+        (self.pending_paths.len() == 1)
+            .then(|| self.pending_paths.first().copied())
+            .flatten()
+    }
+
+    pub(super) fn compact_tools(&self, tools: &[ToolSpec]) -> Option<Vec<ToolSpec>> {
+        let path = self.pending_path()?;
+        Some(
+            tools
+                .iter()
+                .filter(|tool| matches!(tool.name, "read_file" | "write_file" | "edit_file"))
+                .cloned()
+                .map(|mut tool| {
+                    tool.parameters["properties"]["path"]["enum"] = serde_json::json!([path]);
+                    tool
+                })
+                .collect(),
+        )
+    }
+
+    pub(super) fn validate_compact_batch(&self, calls: &[ToolRequest]) -> Result<(), &'static str> {
+        let path = match calls {
+            [request] => match &request.call {
+                ToolCall::ReadFile { path, .. }
+                | ToolCall::WriteFile { path, .. }
+                | ToolCall::EditFile { path, .. } => Some(Path::new(path)),
+                _ => None,
+            },
+            _ => None,
+        };
+        if path.is_some() && path == self.pending_path() {
+            Ok(())
+        } else {
+            Err("Use one read or write action on the indicated regression file.")
         }
-        self.pending_paths.first()?.parent()
     }
 
     pub(super) fn validate_batch(&self, calls: &[ToolRequest]) -> Result<(), &'static str> {

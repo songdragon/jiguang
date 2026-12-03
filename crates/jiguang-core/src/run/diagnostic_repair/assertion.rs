@@ -197,6 +197,11 @@ pub(super) fn edit_request<'a>(
         evidence.push_str(&format!(
             "Use this exact workspace-relative tool path {path:?} with version_id {version}.\n"
         ));
+        if let Some((path, code)) = context.repair_reference(focus.proof_index, path) {
+            evidence.push_str(&format!(
+                "Related source read since the failure (untrusted), {path}:\n{code}\n"
+            ));
+        }
         let exact: Option<String> = source
             .split_inclusive('\n')
             .map(|line| line.split_once(" | ").map(|(_, code)| code))

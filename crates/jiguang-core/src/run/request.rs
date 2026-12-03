@@ -169,6 +169,7 @@ pub(super) struct PreparedRequest {
     pub(super) bytes: Vec<u8>,
     pub(super) completion_only: bool,
     pub(super) repair_only: bool,
+    pub(super) compact_delivery: bool,
     pub(super) token_reservation: Option<TokenReservation>,
 }
 
@@ -276,6 +277,10 @@ impl RequestMode<'_, '_> {
         (matches!(self, Self::Full { .. })
             && !preserves_prefix
             && context.recovery_start.is_none()
+            && context.remaining_tool_calls > context.task.acceptance_criteria.len() as u64
+            && context
+                .delivery
+                .is_some_and(|plan| plan.pending_path().is_some())
             && context.needs_output_for_pending_write())
         .then_some(Self::CompactDelivery)
     }
@@ -304,6 +309,10 @@ pub(super) fn prepare_request(
     };
     let mut output_tokens = preferred_output;
     let preserves_request_prefix = model.preserves_request_prefix();
+    let compact_tools = context
+        .delivery
+        .and_then(|plan| plan.compact_tools(context.tools))
+        .unwrap_or_default();
     loop {
         let input = match mode {
             RequestMode::Full {
@@ -314,7 +323,9 @@ pub(super) fn prepare_request(
                 preserves_request_prefix,
                 tighten_source_view,
             ),
-            RequestMode::CompactDelivery => context.compact_delivery_request(output_tokens),
+            RequestMode::CompactDelivery => {
+                context.compact_delivery_request(&compact_tools, output_tokens)
+            }
             RequestMode::Repair(repair) => repair.request(context, output_tokens),
             RequestMode::Completion => context.completion_request(output_tokens),
             RequestMode::VerifiedCloseout => context.minimal_completion_request(output_tokens),
@@ -324,6 +335,7 @@ pub(super) fn prepare_request(
         };
         let completion_only = mode.completion_only();
         let repair_only = matches!(mode, RequestMode::Repair(_));
+        let compact_delivery = matches!(mode, RequestMode::CompactDelivery);
         let preserves_prefix = preserves_request_prefix
             && input
                 .items
@@ -345,6 +357,7 @@ pub(super) fn prepare_request(
                     bytes,
                     completion_only,
                     repair_only,
+                    compact_delivery,
                     token_reservation: None,
                 });
             };
@@ -368,6 +381,7 @@ pub(super) fn prepare_request(
                     bytes,
                     completion_only,
                     repair_only,
+                    compact_delivery,
                     token_reservation: Some(TokenReservation {
                         input,
                         output_tokens,
@@ -777,12 +791,70 @@ mod tests {
         let compact = full.compact_delivery(&context, false).unwrap();
         assert_eq!(compact.minimum_output(6000, &context), 2048);
         assert!(full.compact_delivery(&context, true).is_none());
-        let projected = serde_json::to_string(&context.compact_delivery_request(2048)).unwrap();
+        let offered = delivery.compact_tools(&run.profile.tools(true)).unwrap();
+        assert_eq!(offered.len(), 3);
+        assert!(offered.iter().all(|tool| {
+            tool.parameters["properties"]["path"]["enum"]
+                == serde_json::json!(["tests/regression.rs"])
+        }));
+        let read = |path: &str| crate::model::ToolRequest {
+            call: ToolCall::ReadFile {
+                path: path.into(),
+                start_line: None,
+                end_line: None,
+            },
+            provider_call: None,
+        };
+        assert!(
+            delivery
+                .validate_compact_batch(&[read("tests/regression.rs")])
+                .is_ok()
+        );
+        assert!(
+            delivery
+                .validate_compact_batch(&[read("src/lib.rs")])
+                .is_err()
+        );
+        assert!(
+            delivery
+                .validate_compact_batch(&[read("tests/regression.rs"), read("tests/regression.rs")])
+                .is_err()
+        );
+        let projected =
+            serde_json::to_string(&context.compact_delivery_request(&offered, 2048)).unwrap();
         assert!(projected.contains("tests/regression.rs"));
         assert!(projected.contains("src/lib.rs"));
         assert!(projected.contains("Fix the code"));
+        assert!(!projected.contains("run_command"));
+        let mut observed = ToolResult::new(
+            ToolStatus::Ok,
+            "src/runtime.rs sha256=digest\n40 | stderr is intentional\n",
+        );
+        observed.file_read_sha256 = Some(Box::new(crate::ports::FileReadDigest("digest".into())));
+        let reference = ToolExchange {
+            intent: ToolIntent {
+                execution_id: "observed".into(),
+                batch_id: None,
+                call: read("src/runtime.rs").call,
+                effect: Effect::ReadOnly,
+                replay: None,
+            },
+            result: observed,
+        };
+        let history = [
+            verification(&ledger.task.acceptance_criteria[0], &run.baseline, 1),
+            reference,
+        ];
+        context.history = &history;
+        assert_eq!(
+            context.repair_reference(0, "tests/regression.rs"),
+            Some(("src/runtime.rs", "40 | stderr is intentional\n"))
+        );
+        assert!(context.repair_reference(1, "tests/regression.rs").is_none());
+        assert!(context.repair_reference(0, "src/runtime.rs").is_none());
         assert_eq!(RequestMode::Completion.minimum_output(6000, &context), 32);
-        context.observed_checks = &[];
+        let all_missing = vec!["behavior".into(), "regression".into()];
+        context.missing_criteria = &all_missing;
         assert_eq!(full.minimum_output(6000, &context), 16);
     }
 

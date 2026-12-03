@@ -26,7 +26,7 @@ PATCHES = TASKS / "JG-0077-delivery-tool-budget" / "evidence"
 BUDGET = {"deepseek": 5964, "openai": 15000, "glm": 32000}
 
 
-def run_case(provider, case, binary, seed_only):
+def run_case(provider, case, binary, seed_only, focused_closeout):
     prepare("events", case)
     workspace = case / "workspace"
     patch = PATCHES / f"{provider}-events.diff"
@@ -43,6 +43,9 @@ def run_case(provider, case, binary, seed_only):
         trigger.unlink()
         actions.append(turn("write_file", path=check["after_write"], contents=contents,
                             expected_sha256=None))
+        if focused_closeout:
+            actions.append(turn("read_file", path="crates/jiguang-cli/src/render.rs",
+                                start_line=40, end_line=45))
     else:
         path = "crates/jiguang-platform/src/storage/sqlite.rs"
         previous = subprocess.check_output(["git", "show", f"HEAD:{path}"], cwd=workspace)
@@ -50,7 +53,7 @@ def run_case(provider, case, binary, seed_only):
         (workspace / path).write_bytes(previous)
         actions.insert(0, turn("write_file", path=path, contents=changed,
                                expected_sha256=hashlib.sha256(previous).hexdigest()))
-        if provider == "openai":
+        if provider == "openai" or focused_closeout:
             actions.append(turn("read_file", path="crates/jiguang-cli/tests/smoke.rs",
                                 start_line=1, end_line=42))
     actions.append({"action": "needs_input", "message": "Checkpoint seeded."})
@@ -81,7 +84,8 @@ def run_case(provider, case, binary, seed_only):
         "and their order. Preserve the required behavior and strict engineering checks. "
         "The verification scripts may be external; invoke verify by criterion ID."
     )
-    limits = ["--max-tokens", str(BUDGET[provider]), "--max-runs", "1", "--max-steps", "12",
+    budget = 15000 if focused_closeout and provider == "glm" else BUDGET[provider]
+    limits = ["--max-tokens", str(budget), "--max-runs", "1", "--max-steps", "12",
               "--max-tools", "16", "--max-output-tokens", "6000", "--timeout", "240"]
     with (case / "resume.log").open("x") as f:
         resumed = subprocess.run(
@@ -100,7 +104,7 @@ def run_case(provider, case, binary, seed_only):
     runs = observe(case / "events.jsonl", run)
     requests = [e for e in events if e["kind"] == "model_started" and e.get("run_id") == run]
     result = {
-        "provider": provider, "max_tokens": BUDGET[provider],
+        "provider": provider, "max_tokens": budget,
         "engine_sha256": hashlib.sha256(binary.read_bytes()).hexdigest(),
         "starting_patch_sha256": hashlib.sha256(patch.read_bytes()).hexdigest(),
         "resume_exit": resumed.returncode, "ledger": runs,
@@ -118,6 +122,8 @@ if __name__ == "__main__":
     parser.add_argument("--glm-binary", type=Path)
     parser.add_argument("--provider", choices=tuple(MODELS), action="append")
     parser.add_argument("--seed-only", action="store_true")
+    parser.add_argument("--focused-closeout", action="store_true",
+                        help="Seed one additional exact reference for focused delivery.")
     args = parser.parse_args()
     providers = args.provider or list(MODELS)
     if not args.seed_only:
@@ -130,5 +136,5 @@ if __name__ == "__main__":
     with ThreadPoolExecutor(max_workers=len(providers)) as pool:
         futures = [pool.submit(run_case, name, args.out.resolve() / name,
                                (args.glm_binary or args.binary if name == "glm" else args.binary).resolve(),
-                               args.seed_only) for name in providers]
+                               args.seed_only, args.focused_closeout) for name in providers]
         print(json.dumps([f.result() for f in futures], indent=2))

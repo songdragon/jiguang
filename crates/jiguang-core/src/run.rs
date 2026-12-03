@@ -381,6 +381,7 @@ async fn drive(
             bytes: request,
             completion_only,
             repair_only,
+            compact_delivery,
             token_reservation,
         } = match request::prepare_request(
             &mut context,
@@ -442,7 +443,7 @@ async fn drive(
         }
         .and_then(|reply| {
             let repair = repair_view.as_ref().filter(|_| repair_only);
-            validate_reply(reply, completion_only, repair, delivery.as_ref(), ledger, scope)
+            validate_reply(reply, completion_only, repair, delivery.as_ref(), compact_delivery, ledger, scope)
         });
         ledger.apply(start)?;
         let (usage, error) = match &result {
@@ -557,7 +558,8 @@ async fn drive(
                 );
             }
             turn => {
-                if dispatch_assertion_checks {
+                let focused = dispatch_assertion_checks || compact_delivery;
+                if focused {
                     match tools.snapshot(work).await {
                         Ok(current) if current == workspace => {}
                         Ok(_) => {
@@ -583,7 +585,7 @@ async fn drive(
                         call: request.call,
                         replay: request
                             .provider_call
-                            .filter(|_| !dispatch_assertion_checks)
+                            .filter(|_| !focused)
                             .map(|call| CallReplay {
                                 binding: run.model.clone(),
                                 version: scope.version,
@@ -598,7 +600,7 @@ async fn drive(
                     Event::ToolBatchAccepted {
                         batch_id: uuid::Uuid::new_v4().to_string(),
                         calls,
-                        assistant_replay: assistant_replay.filter(|_| !dispatch_assertion_checks),
+                        assistant_replay: assistant_replay.filter(|_| !focused),
                     },
                     &mut control.on_event,
                 )?;
@@ -609,6 +611,8 @@ async fn drive(
                 }
                 if dispatch_assertion_checks {
                     recovery.record_edit_attempt();
+                }
+                if focused {
                     // Each registered check runs on its own so an ordinary failure cannot skip
                     // the other checks that must prove the current workspace.
                     for check in diagnostic_repair::assertion::checks_after_edit(ledger) {
@@ -678,6 +682,7 @@ fn validate_reply(
     completion_only: bool,
     repair: Option<&diagnostic_repair::RepairView<'_>>,
     delivery: Option<&delivery::DeliveryBudget<'_>>,
+    compact_delivery: bool,
     ledger: &Ledger,
     scope: ReplayScope<'_>,
 ) -> Result<ModelReply, ModelError> {
@@ -689,8 +694,15 @@ fn validate_reply(
             Some(view) if !view.permits_batch(calls) => {
                 Err("Focused repair requires the indicated file and tools.")
             }
-            _ => validate_calls(calls, ledger, scope)
-                .and_then(|()| delivery.map_or(Ok(()), |budget| budget.validate_batch(calls))),
+            _ => validate_calls(calls, ledger, scope).and_then(|()| {
+                delivery.map_or(Ok(()), |budget| {
+                    if compact_delivery {
+                        budget.validate_compact_batch(calls)
+                    } else {
+                        budget.validate_batch(calls)
+                    }
+                })
+            }),
         };
         checked.map_err(|message| ModelError {
             kind: ModelErrorKind::InvalidOutput,
