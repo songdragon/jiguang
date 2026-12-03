@@ -214,11 +214,12 @@ pub(super) fn accepts_failure_receipt(
     match profile {
         // Responses can give a final input receipt even when the output is capped
         // before it forms a usable turn. Only a measured receipt becomes a sample.
-        ProfileId::OpenAiResponsesV8 => true,
+        ProfileId::OpenAiResponsesV8 | ProfileId::OpenAiResponsesV9 => true,
         ProfileId::DeepSeekFlashMessagesV15
         | ProfileId::DeepSeekFlashMessagesV16
         | ProfileId::DeepSeekFlashMessagesV17
-        | ProfileId::DeepSeekFlashMessagesV18 => decoded_reply,
+        | ProfileId::DeepSeekFlashMessagesV18
+        | ProfileId::DeepSeekFlashMessagesV19 => decoded_reply,
         _ => false,
     }
 }

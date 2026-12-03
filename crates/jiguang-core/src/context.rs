@@ -261,6 +261,7 @@ impl Context<'_> {
                 | ProfileId::OpenAiResponsesV6
                 | ProfileId::OpenAiResponsesV7
                 | ProfileId::OpenAiResponsesV8
+                | ProfileId::OpenAiResponsesV9
         ) {
             task["goal"] = json!(self.task.goal_without_registered_commands());
         }
@@ -288,6 +289,7 @@ impl Context<'_> {
             ProfileId::OpenAiResponsesV6
                 | ProfileId::OpenAiResponsesV7
                 | ProfileId::OpenAiResponsesV8
+                | ProfileId::OpenAiResponsesV9
         ) && let Some(path) = target
         {
             let examples: Vec<_> = self
@@ -326,6 +328,7 @@ impl Context<'_> {
                 | ProfileId::OpenAiResponsesV6
                 | ProfileId::OpenAiResponsesV7
                 | ProfileId::OpenAiResponsesV8
+                | ProfileId::OpenAiResponsesV9
         ) {
             return false;
         }
@@ -372,7 +375,10 @@ impl Context<'_> {
             {
                 continue;
             }
-            if self.profile == ProfileId::OpenAiResponsesV8 {
+            if matches!(
+                self.profile,
+                ProfileId::OpenAiResponsesV8 | ProfileId::OpenAiResponsesV9
+            ) {
                 if source.len() <= bytes {
                     return vec![(name, source)];
                 }
@@ -479,6 +485,7 @@ impl Context<'_> {
                 | ProfileId::DeepSeekFlashMessagesV16
                 | ProfileId::DeepSeekFlashMessagesV17
                 | ProfileId::DeepSeekFlashMessagesV18
+                | ProfileId::DeepSeekFlashMessagesV19
         ) && matches!(
             presentation,
             RequestPresentation::FirstEdit {
@@ -600,8 +607,10 @@ impl Context<'_> {
         }
         if let Some(source) = self.source_view(presentation, latest.len(), inline_limit, projected)
         {
-            if self.profile == ProfileId::DeepSeekFlashMessagesV18
-                && first_edit
+            if matches!(
+                self.profile,
+                ProfileId::DeepSeekFlashMessagesV18 | ProfileId::DeepSeekFlashMessagesV19
+            ) && first_edit
                 && let Some(path) = source.primary_path()
             {
                 items.push(PromptItem::Feedback(format!(
@@ -640,6 +649,7 @@ impl Context<'_> {
                     | ProfileId::DeepSeekFlashMessagesV16
                     | ProfileId::DeepSeekFlashMessagesV17
                     | ProfileId::DeepSeekFlashMessagesV18
+                    | ProfileId::DeepSeekFlashMessagesV19
             ) && action.is_some()
             {
                 delivery.first_edit_guidance(self.remaining_tokens)
@@ -691,6 +701,7 @@ impl Context<'_> {
                 | ProfileId::DeepSeekFlashMessagesV16
                 | ProfileId::DeepSeekFlashMessagesV17
                 | ProfileId::DeepSeekFlashMessagesV18
+                | ProfileId::DeepSeekFlashMessagesV19
         ) && self.recovery_start.is_none()
             && self.changed_paths.is_empty()
             && self.discovery_streak >= RECENT_DISCOVERY_CALLS

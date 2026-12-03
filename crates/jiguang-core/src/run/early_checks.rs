@@ -19,6 +19,7 @@ pub(super) fn near_delivery_budget(run: &Run, remaining_tokens: u64) -> bool {
             | ProfileId::OpenAiResponsesV6
             | ProfileId::OpenAiResponsesV7
             | ProfileId::OpenAiResponsesV8
+            | ProfileId::OpenAiResponsesV9
     ) && remaining_tokens <= output.saturating_mul(2).saturating_add(output / 2)
 }
 
@@ -85,8 +86,10 @@ pub(super) fn next_check(ledger: &Ledger, tool_limit: u64) -> Option<ToolCall> {
 }
 
 pub(super) fn after_first_source_edit(ledger: &Ledger, run: &Run) -> Option<ToolCall> {
-    if run.profile != ProfileId::DeepSeekFlashMessagesV18
-        || ledger.recovery_start.is_some()
+    if !matches!(
+        run.profile,
+        ProfileId::DeepSeekFlashMessagesV18 | ProfileId::DeepSeekFlashMessagesV19
+    ) || ledger.recovery_start.is_some()
         || run.budget.tools.saturating_sub(ledger.run_tools)
             <= ledger.task.acceptance_criteria.len() as u64 + 1
     {

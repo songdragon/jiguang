@@ -1,8 +1,6 @@
-use std::path::{Component, Path};
-
 use crate::ports::{ToolCall, ToolExchange};
 
-use super::{Cause, DiagnosticRepair, confirmed_path};
+use super::{Cause, DiagnosticRepair, compiler_location, confirmed_path};
 
 const DIAGNOSTIC_START: &str = "error[E0425]: cannot find function `";
 
@@ -26,7 +24,7 @@ pub(super) fn from_failure(
     {
         return None;
     }
-    let (path, line) = relative_location(lines.next()?)?;
+    let (path, line) = compiler_location(lines.next()?)?;
     if lines.any(|line| line.starts_with("error[E")) {
         return None;
     }
@@ -41,18 +39,6 @@ pub(super) fn from_failure(
             criterion: criterion.into(),
         },
     })
-}
-
-fn relative_location(location: &str) -> Option<(&Path, usize)> {
-    let location = location.trim().strip_prefix("--> ")?;
-    let (file_and_line, column) = location.rsplit_once(':')?;
-    column.parse::<usize>().ok().filter(|column| *column > 0)?;
-    let (file, line) = file_and_line.rsplit_once(':')?;
-    let line = line.parse::<usize>().ok().filter(|line| *line > 0)?;
-    let path = Path::new(file);
-    path.components()
-        .all(|component| matches!(component, Component::Normal(_)))
-        .then_some((path, line))
 }
 
 pub(super) fn source_at<'a>(

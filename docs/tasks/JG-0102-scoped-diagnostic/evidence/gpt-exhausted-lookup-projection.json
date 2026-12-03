@@ -1,0 +1,9 @@
+{
+  "scheduled_tools": [],
+  "model_tools": [
+    "edit_file"
+  ],
+  "wire_bytes": 12119,
+  "localized_regression": true,
+  "expect_panic": true
+}

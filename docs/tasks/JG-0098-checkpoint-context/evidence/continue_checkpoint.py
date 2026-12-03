@@ -38,6 +38,16 @@ POLICIES = {
                      "https://api.openai.com/v1/responses", "OPENAI_API_KEY", 26000, "search"),
     "flash-visible": ("deepseek-flash-messages-v17", "deepseek-flash-messages-v18", "deepseek-flash",
                       "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 28000, "events"),
+    "flash-pattern": ("deepseek-flash-messages-v18", "deepseek-flash-messages-v19", "deepseek-flash",
+                      "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 28000, "events"),
+    "gpt-large-regression": ("openai-responses-v8", "openai-responses-v9", "gpt-6.2-sol",
+                              "https://api.openai.com/v1/responses", "OPENAI_API_KEY", 26000, "search"),
+    "flash-arity": ("deepseek-flash-messages-v19", "deepseek-flash-messages-v19", "deepseek-flash",
+                    "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 18000, "events"),
+    "gpt-panic": ("openai-responses-v9", "openai-responses-v9", "gpt-6.2-sol",
+                  "https://api.openai.com/v1/responses", "OPENAI_API_KEY", 23000, "search"),
+    "gpt-panic-finish": ("openai-responses-v9", "openai-responses-v9", "gpt-6.2-sol",
+                         "https://api.openai.com/v1/responses", "OPENAI_API_KEY", 16271, "search"),
 }
 
 
@@ -67,7 +77,7 @@ def run(args, case):
     target = f"crates/jiguang-cli/tests/{'search_preview' if subject == 'search' else 'event_pages'}.rs"
     formatter = ["rustfmt", "--edition", "2024", "--config", "skip_children=true", target]
     settings = ["--profile", profile, "--max-tokens", str(cap), "--max-input-bytes", "32000",
-                "--max-output-tokens", "6000", "--max-tools", "18", "--max-steps", "10",
+                "--max-output-tokens", "6000", "--max-tools", "18", "--max-steps", str(args.steps),
                 "--max-runs", "1", "--timeout", "300", "--request-timeout", "70",
                 "--format-on-closeout", prior["format_on_closeout"],
                 "--allow-command", json.dumps(formatter)]
@@ -127,6 +137,7 @@ if __name__ == "__main__":
     for name in ("checkpoint", "workspace", "out"):
         parser.add_argument(f"--{name}", type=lambda value: Path(value).resolve(), required=True)
     parser.add_argument("--binary", type=lambda value: Path(value).resolve())
+    parser.add_argument("--steps", type=int, default=10, choices=range(1, 11))
     parser.add_argument("--settled", action="store_true",
                         help="Score an existing checkpoint output without a model call.")
     args = parser.parse_args()

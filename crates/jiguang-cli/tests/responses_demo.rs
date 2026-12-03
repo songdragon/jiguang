@@ -339,8 +339,14 @@ fn focused_repair_keeps_both_halves_of_a_working_sibling_example() {
     assert_registered_repair("openai-responses-v8");
 }
 
+#[test]
+fn focused_repair_uses_a_complete_observation_over_four_kibibytes() {
+    assert_registered_repair("openai-responses-v9");
+}
+
 fn assert_registered_repair(profile: &'static str) {
-    let keeps_output_example = profile.ends_with("v8");
+    let keeps_output_example = !profile.ends_with("v7");
+    let large_source = profile.ends_with("v9");
     let example = format!(
         "fn fixture_uses_status_events() {{}}
 {}fn read_durable_output() {{}}
@@ -349,7 +355,7 @@ fn assert_registered_repair(profile: &'static str) {
 "
         .repeat(40)
     );
-    let temp = seed_registered_regression(&example);
+    let temp = seed_registered_regression_sized(&example, large_source);
     let cli = || regression_cli(temp.path());
     let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     listener.set_nonblocking(true).unwrap();
@@ -436,6 +442,10 @@ fn regression_cli(root: &std::path::Path) -> Command {
 }
 
 fn seed_registered_regression(example: &str) -> tempfile::TempDir {
+    seed_registered_regression_sized(example, false)
+}
+
+fn seed_registered_regression_sized(example: &str, large_source: bool) -> tempfile::TempDir {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("repo");
     fs::create_dir_all(root.join("tests")).unwrap();
@@ -458,12 +468,25 @@ fn seed_registered_regression(example: &str) -> tempfile::TempDir {
     );
     let cli = || regression_cli(temp.path());
     let script = temp.path().join("seed.json");
-    fs::write(&script, json!([
-        {"action":"tool","call":{"tool":"read_file","path":"tests/example.rs"}},
-        {"action":"tool","call":{"tool":"write_file","path":"tests/regression.rs",
-            "contents":"#[test]\nfn checks_fixture() {\n    let actual = 4;\n    assert_eq!(actual, 2);\n}\n", "expected_sha256":null}},
-        {"action":"needs_input","message":"Stop after the automatic regression check."}
-    ]).to_string()).unwrap();
+    let leading = if large_source {
+        "// Setup lines retained in the exact current test file source and used for regression debugging.\n".repeat(52)
+    } else {
+        String::new()
+    };
+    let contents = format!(
+        "{leading}#[test]\nfn checks_fixture() {{\n    let actual = 4;\n    assert_eq!(actual, 2);\n}}\n"
+    );
+    fs::write(
+        &script,
+        json!([
+            {"action":"tool","call":{"tool":"read_file","path":"tests/example.rs"}},
+            {"action":"tool","call":{"tool":"write_file","path":"tests/regression.rs",
+                "contents":contents, "expected_sha256":null}},
+            {"action":"needs_input","message":"Stop after the automatic regression check."}
+        ])
+        .to_string(),
+    )
+    .unwrap();
     let seed = cli().args([
         "run","Fix the fixture and keep the registered assertion.",
         "--accept",r#"{"id":"regression","requirement":"Keep the asserted expectation","argv":["cargo","test","--offline","--test","regression"],"after_write":"tests/regression.rs"}"#,
@@ -2095,6 +2118,162 @@ fn flash_restores_source_omitted_from_the_request_then_edits_its_current_version
             .unwrap()
             .contains("{ true }")
     );
+}
+
+#[test]
+fn flash_follows_compiler_diagnostics_across_two_named_files() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("repo");
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::write(
+        root.join("Cargo.toml"),
+        r#"[package]
+name = "compile-repair"
+version = "0.1.0"
+edition = "2024"
+"#,
+    )
+    .unwrap();
+    fs::write(root.join(".gitignore"), "target/\nCargo.lock\n").unwrap();
+    fs::write(
+        root.join("src/inspect.rs"),
+        "pub fn status(after: u64) -> u64 { after }\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("src/lib.rs"),
+        concat!(
+            "pub mod flags;\nmod inspect;\nuse flags::Action;\npub fn decode(action: Action) -> u64 {\n",
+            "    match action {\n        Action::Status { after } => after,\n    }\n}\n"
+        ),
+    )
+    .unwrap();
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(&root)
+            .status()
+            .unwrap()
+            .success()
+    );
+
+    let cli = || {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_jiguang"));
+        cmd.arg("--workspace")
+            .arg(&root)
+            .arg("--data-dir")
+            .arg(temp.path().join("state"));
+        cmd
+    };
+    let script = temp.path().join("seed.json");
+    fs::write(&script, json!([
+        {"action":"tool","call":{"tool":"write_file","path":"src/flags.rs",
+            "contents":"pub enum Action { Status { after: u64, limit: u64 } }\n","expected_sha256":null}},
+        {"action":"needs_input","message":"Stop after introducing the new arguments."}
+    ]).to_string()).unwrap();
+    let seed = cli().args([
+        "run","Use the new limit in `src/{flags,lib,inspect}.rs`.",
+        "--accept",r#"{"id":"compile","requirement":"Compile the workspace","argv":["cargo","check","--offline","--quiet"]}"#,
+        "--fake-script",
+    ]).arg(script).output().unwrap();
+    assert_eq!(seed.status.code(), Some(1));
+
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let endpoint = format!("http://{}/messages", listener.local_addr().unwrap());
+    let server = thread::spawn(move || {
+        let mut connection = accept_until(&listener, Instant::now() + Duration::from_secs(20));
+        let (request, _) = read_protocol_request(&connection, true);
+        let text = request.to_string();
+        assert!(
+            text.contains("error[E0027]: pattern does not mention field"),
+            "{text}"
+        );
+        assert!(text.contains("Action::Status { after } => after"));
+        let tools = request["tools"].as_array().unwrap();
+        assert_eq!(tools.len(), 1);
+        assert_eq!(tools[0]["name"], "edit_file");
+        assert_eq!(
+            tools[0]["input_schema"]["properties"]["path"]["enum"],
+            json!(["src/lib.rs"])
+        );
+        let edit = messages_tool(
+            "edit_file",
+            json!({"path":"src/lib.rs","version_id":3,
+                "edits":[{"old":"Action::Status { after } => after","new":"Action::Status { after, limit } => inspect::status(after, limit)"}]
+            }),
+        );
+        send_body(
+            &mut connection,
+            &messages_body(&[edit], "tool_use", true, true),
+        );
+
+        let mut connection = accept_until(&listener, Instant::now() + Duration::from_secs(20));
+        let (request, _) = read_protocol_request(&connection, true);
+        let text = request.to_string();
+        assert!(
+            text.contains("error[E0061]:") && text.contains("inspect::status(after, limit)"),
+            "{text}"
+        );
+        let tools = request["tools"].as_array().unwrap();
+        assert_eq!(tools.len(), 1);
+        assert_eq!(
+            tools[0]["input_schema"]["properties"]["path"]["enum"],
+            json!(["src/inspect.rs"])
+        );
+        let callee = messages_tool(
+            "edit_file",
+            json!({"path":"src/inspect.rs","version_id":6,
+                "edits":[
+                    {"old":"pub fn status(after: u64)","new":"pub fn status(after: u64, limit: u64)"},
+                    {"old":"{ after }","new":"{ after + limit }"}
+                ]
+            }),
+        );
+        send_body(
+            &mut connection,
+            &messages_body(&[callee], "tool_use", true, true),
+        );
+
+        let mut connection = accept_until(&listener, Instant::now() + Duration::from_secs(20));
+        let (_request, _) = read_protocol_request(&connection, true);
+        let completion = json!({"outcome":"finish","message":"The compile check passed."});
+        let wire = messages_body(&[], "end_turn", true, true).replace(
+            &json!("Done.").to_string(),
+            &json!(completion.to_string()).to_string(),
+        );
+        send_body(&mut connection, &wire);
+    });
+    let output = cli()
+        .args([
+            "resume",
+            "--provider",
+            "deepseek",
+            "--protocol",
+            "messages",
+            "--model",
+            "deepseek-flash",
+            "--profile",
+            "deepseek-flash-messages-v19",
+            "--endpoint",
+            &endpoint,
+            "--api-key-env",
+            "JIGUANG_TEST_PATTERN_FIELDS_KEY",
+            "--request-timeout",
+            "5",
+        ])
+        .env("JIGUANG_TEST_PATTERN_FIELDS_KEY", "test-only-token")
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(output.status.success(), "{stderr}");
+    server.join().unwrap();
+    assert!(
+        fs::read_to_string(root.join("src/inspect.rs"))
+            .unwrap()
+            .contains("pub fn status(after: u64, limit: u64)")
+    );
+    assert_eq!(stderr.matches("Tool: verify").count(), 3);
 }
 
 #[test]

@@ -1,0 +1,11 @@
+{
+  "scheduled_tools": [],
+  "model_tools": [
+    "read_file",
+    "search",
+    "edit_file"
+  ],
+  "wire_bytes": 14373,
+  "localized_regression": true,
+  "expect_panic": true
+}

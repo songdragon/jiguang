@@ -241,7 +241,7 @@ impl RequestMode<'_, '_> {
             Self::Repair(view) | Self::CompactRepair(view) if view.awaiting_registered_edit() => {
                 768
             }
-            Self::Repair(view) if view.missing_function_criterion().is_some() => 1024,
+            Self::Repair(view) if view.compiler_recheck_criterion().is_some() => 1024,
             mode if mode.completion_only() => 32,
             _ => 16,
         };
@@ -349,12 +349,15 @@ impl RequestMode<'_, '_> {
     }
 
     fn is_scoped_assertion(self, context: &Context<'_>) -> bool {
-        context.profile == crate::profile::ProfileId::OpenAiResponsesV8
-            && matches!(self, Self::Repair(view) | Self::CompactRepair(view) if view.awaiting_registered_edit())
+        matches!(
+            context.profile,
+            crate::profile::ProfileId::OpenAiResponsesV8
+                | crate::profile::ProfileId::OpenAiResponsesV9
+        ) && matches!(self, Self::Repair(view) | Self::CompactRepair(view) if view.awaiting_registered_edit())
     }
 
     fn is_scoped_compiler(self) -> bool {
-        matches!(self, Self::Repair(view) if view.missing_function_criterion().is_some())
+        matches!(self, Self::Repair(view) if view.compiler_recheck_criterion().is_some())
     }
 }
 
@@ -384,18 +387,24 @@ pub(super) fn prepare_request(
                 | crate::profile::ProfileId::DeepSeekFlashMessagesV16
                 | crate::profile::ProfileId::DeepSeekFlashMessagesV17
                 | crate::profile::ProfileId::DeepSeekFlashMessagesV18
+                | crate::profile::ProfileId::DeepSeekFlashMessagesV19
         ))
     .then_some(match (context.profile, first_edit_reads) {
         (
             profile @ (crate::profile::ProfileId::DeepSeekFlashMessagesV17
-            | crate::profile::ProfileId::DeepSeekFlashMessagesV18),
+            | crate::profile::ProfileId::DeepSeekFlashMessagesV18
+            | crate::profile::ProfileId::DeepSeekFlashMessagesV19),
             _,
         ) => {
             if context
                 .delivery
                 .is_some_and(DeliveryBudget::can_inspect_before_edit)
             {
-                if profile == crate::profile::ProfileId::DeepSeekFlashMessagesV18 {
+                if matches!(
+                    profile,
+                    crate::profile::ProfileId::DeepSeekFlashMessagesV18
+                        | crate::profile::ProfileId::DeepSeekFlashMessagesV19
+                ) {
                     FirstAction::InspectVisible
                 } else {
                     FirstAction::InspectUnseen
@@ -412,12 +421,14 @@ pub(super) fn prepare_request(
         context.profile,
         crate::profile::ProfileId::DeepSeekFlashMessagesV17
             | crate::profile::ProfileId::DeepSeekFlashMessagesV18
+            | crate::profile::ProfileId::DeepSeekFlashMessagesV19
     );
     let scoped_delivery = matches!(
         context.profile,
         crate::profile::ProfileId::DeepSeekFlashMessagesV16
             | crate::profile::ProfileId::DeepSeekFlashMessagesV17
             | crate::profile::ProfileId::DeepSeekFlashMessagesV18
+            | crate::profile::ProfileId::DeepSeekFlashMessagesV19
     )
     .then_some(context.delivery)
     .flatten();
@@ -552,6 +563,7 @@ pub(super) fn prepare_request(
                             | crate::profile::ProfileId::DeepSeekFlashMessagesV16
                             | crate::profile::ProfileId::DeepSeekFlashMessagesV17
                             | crate::profile::ProfileId::DeepSeekFlashMessagesV18
+                            | crate::profile::ProfileId::DeepSeekFlashMessagesV19
                     )
                 {
                     InputProjection::CompactFlashFirstEdit

@@ -107,6 +107,7 @@
 | [JG-0099](JG-0099-bounded-inspection/README.md) | 首写前有限补读与回归优先复验 | P0 | 进行中 | JG-0098 |
 | [JG-0100](JG-0100-retained-source/README.md) | 保留编辑所需源码并校准未完成响应的输入回执 | P0 | 进行中 | JG-0099 |
 | [JG-0101](JG-0101-visible-source/README.md) | 恢复当前请求裁掉的源码并复核首写 | P0 | 进行中 | JG-0100 |
+| [JG-0102](JG-0102-scoped-diagnostic/README.md) | 定向消化跨文件编译错误与回归 panic | P0 | 进行中 | JG-0101 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

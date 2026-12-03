@@ -1,0 +1,44 @@
+{
+  "binary_sha256": "a17ff0142db93bec0c740ee91fd626269e77c8893519875e757fe639df8b2d7f",
+  "subject": "search",
+  "start_run": "2400c8fe-c228-4259-ae56-26b4806a7aec",
+  "start_paths": [
+    " M crates/jiguang-core/src/tool_specs.rs",
+    " M crates/jiguang-platform/src/tools.rs",
+    "?? crates/jiguang-cli/tests/search_preview.rs"
+  ],
+  "start_patch_sha256": "00b5b8160654eec1737b7ca4f803ad412e9c03d860f76703d41317baf015bc29",
+  "prior_outcome": "budget_exhausted",
+  "prior_run_tokens": 12538,
+  "prior_cumulative_tokens": 98542,
+  "provider": {
+    "api_key_env": "OPENAI_API_KEY",
+    "endpoint": "https://api.openai.com/v1/responses",
+    "model": "gpt-6.2-sol",
+    "provider": "responses"
+  },
+  "settings": [
+    "--profile",
+    "openai-responses-v9",
+    "--max-tokens",
+    "26000",
+    "--max-input-bytes",
+    "32000",
+    "--max-output-tokens",
+    "6000",
+    "--max-tools",
+    "18",
+    "--max-steps",
+    "10",
+    "--max-runs",
+    "1",
+    "--timeout",
+    "300",
+    "--request-timeout",
+    "70",
+    "--format-on-closeout",
+    "format",
+    "--allow-command",
+    "[\"rustfmt\", \"--edition\", \"2024\", \"--config\", \"skip_children=true\", \"crates/jiguang-cli/tests/search_preview.rs\"]"
+  ]
+}

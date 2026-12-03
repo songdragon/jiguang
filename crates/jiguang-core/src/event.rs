@@ -441,6 +441,7 @@ impl Ledger {
                 | ProfileId::DeepSeekFlashMessagesV16
                 | ProfileId::DeepSeekFlashMessagesV17
                 | ProfileId::DeepSeekFlashMessagesV18
+                | ProfileId::DeepSeekFlashMessagesV19
         ) || self.pending.is_some()
             || self.pending_batch.is_some()
             || self.recovery_start.is_some()
@@ -456,7 +457,8 @@ impl Ledger {
             ProfileId::DeepSeekFlashMessagesV15
             | ProfileId::DeepSeekFlashMessagesV16
             | ProfileId::DeepSeekFlashMessagesV17
-            | ProfileId::DeepSeekFlashMessagesV18 => self
+            | ProfileId::DeepSeekFlashMessagesV18
+            | ProfileId::DeepSeekFlashMessagesV19 => self
                 .resumed_discovery_start
                 .unwrap_or(self.run_history_start),
             _ => self.run_history_start,

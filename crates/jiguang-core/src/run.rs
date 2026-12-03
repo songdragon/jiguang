@@ -489,7 +489,7 @@ async fn drive(
         let compiler_check = repair_view
             .as_ref()
             .filter(|_| repair_only)
-            .and_then(|view| view.missing_function_criterion())
+            .and_then(|view| view.compiler_recheck_criterion())
             .map(|id| ToolCall::Verify {
                 criterion_id: id.to_owned(),
             });

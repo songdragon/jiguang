@@ -194,14 +194,16 @@ pub(super) fn source_at<'a>(
     expected_digest: &str,
     target_line: usize,
     registered: bool,
+    full_observation: bool,
 ) -> Option<&'a str> {
     let source = observed_source(entry, expected_path, expected_digest)?;
     let max_bytes = if registered { 4096 } else { 1200 };
-    (source.len() <= max_bytes
+    ((full_observation || source.len() <= max_bytes)
         && source.lines().any(|line| {
             line.split_once(" | ").is_some_and(|(number, code)| {
                 positive_number(number) == Some(target_line)
-                    && (code.contains("assert_eq!(")
+                    && (full_observation
+                        || code.contains("assert_eq!(")
                         || registered
                             && (code.contains("assert!(") || code.contains("assert_ne!(")))
             })
@@ -314,10 +316,17 @@ pub(super) fn edit_request<'a>(
     let narrow = compact && compact_flash_evidence(context.profile, focus, source, caller_source);
     let sibling_context = matches!(
         context.profile,
-        ProfileId::OpenAiResponsesV6 | ProfileId::OpenAiResponsesV7 | ProfileId::OpenAiResponsesV8
+        ProfileId::OpenAiResponsesV6
+            | ProfileId::OpenAiResponsesV7
+            | ProfileId::OpenAiResponsesV8
+            | ProfileId::OpenAiResponsesV9
     ) && focus.registered_assertion_scope();
-    let full_sibling_example =
-        context.profile == ProfileId::OpenAiResponsesV8 && focus.registered_assertion_scope();
+    let full_sibling_example = matches!(
+        context.profile,
+        ProfileId::OpenAiResponsesV8 | ProfileId::OpenAiResponsesV9
+    ) && focus.registered_assertion_scope();
+    let retain_invocation =
+        context.profile == ProfileId::OpenAiResponsesV9 && focus.registered_assertion_scope();
     let mut evidence = assertion_task(
         context,
         narrow || (sibling_context && compact) || full_sibling_example,
@@ -358,7 +367,7 @@ pub(super) fn edit_request<'a>(
     }
     if matches!(
         context.profile,
-        ProfileId::OpenAiResponsesV7 | ProfileId::OpenAiResponsesV8
+        ProfileId::OpenAiResponsesV7 | ProfileId::OpenAiResponsesV8 | ProfileId::OpenAiResponsesV9
     ) && focus.registered_assertion_scope()
         && let Some(directory) = Path::new(path).parent()
         && let Some((query, output)) = context.latest_test_search(focus.proof_index, directory)
@@ -384,7 +393,12 @@ pub(super) fn edit_request<'a>(
         let call_sites = focus.call_sites();
         let has_narrow_source = view.line_edit.is_some()
             || (focus.diagnostic_site().is_some() && caller_source.is_some());
-        let exact = if compact && has_narrow_source {
+        let exact = if compact && retain_invocation && !has_narrow_source {
+            exact_source(numbered_window(
+                source,
+                line.saturating_sub(36)..=line.saturating_add(10),
+            ))
+        } else if compact && has_narrow_source {
             exact_source(numbered_window(
                 source,
                 line.saturating_sub(2)..=line.saturating_add(3),
@@ -427,8 +441,15 @@ pub(super) fn edit_request<'a>(
         evidence.push_str(&exact_source(source));
     }
     if sibling_context && compact && *line > 24 && source.starts_with("1 | ") {
-        evidence.push_str("\n[Beginning of the same observed test file]\n");
-        evidence.push_str(&exact_source(numbered_window(source, 1..=24)));
+        let prefix_end = if retain_invocation {
+            line.saturating_sub(37).min(32)
+        } else {
+            24
+        };
+        if prefix_end > 0 {
+            evidence.push_str("\n[Beginning of the same observed test file]\n");
+            evidence.push_str(&exact_source(numbered_window(source, 1..=prefix_end)));
+        }
     }
     evidence.push_str(if view.line_edit.is_some() {
         "Fix the localized cause with edit_lines using one inclusive range shown above. Preserve the required assertions and order. Use an empty new string to delete lines. Registered checks run after the edit.\n"

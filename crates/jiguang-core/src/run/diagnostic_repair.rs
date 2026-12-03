@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Component, Path};
 
 use serde_json::json;
 
@@ -14,6 +14,7 @@ use crate::{
 use super::Run;
 
 pub(super) mod assertion;
+mod compiler_site;
 mod in_run;
 mod line_edit;
 mod missing_function;
@@ -28,9 +29,11 @@ enum Cause {
         symbol: String,
         criterion: String,
     },
+    CompilerSite(compiler_site::Kind),
     Assertion {
         digest: String,
         registered: bool,
+        full_observation: bool,
         call_sites: Vec<usize>,
         diagnostic_site: Option<usize>,
     },
@@ -98,6 +101,7 @@ impl DiagnosticRepair {
             cause: Cause::Assertion {
                 digest: evidence.digest,
                 registered: false,
+                full_observation: false,
                 call_sites: evidence.call_sites,
                 diagnostic_site: evidence.diagnostic_site,
             },
@@ -109,6 +113,7 @@ impl DiagnosticRepair {
         failure: &ToolExchange,
         history: &[ToolExchange],
         path: &str,
+        full_observation: bool,
     ) -> Option<Self> {
         let evidence =
             assertion::Assertion::from_registered_log(&failure.result.output, history, path)?;
@@ -120,6 +125,7 @@ impl DiagnosticRepair {
             cause: Cause::Assertion {
                 digest: evidence.digest,
                 registered: true,
+                full_observation,
                 call_sites: evidence.call_sites,
                 diagnostic_site: evidence.diagnostic_site,
             },
@@ -159,7 +165,7 @@ impl DiagnosticRepair {
         }
         let history = context.history.get(self.proof_index + 1..)?;
         let stage = self.stage(history, anchor, context.workspace)?;
-        if self.missing_function_criterion().is_some() && !matches!(stage, Stage::Edit) {
+        if self.compiler_recheck_criterion().is_some() && !matches!(stage, Stage::Edit) {
             return None;
         }
         if self.is_assertion()
@@ -186,14 +192,14 @@ impl DiagnosticRepair {
             })
             .cloned()
             .collect();
-        if (self.is_assertion() || self.missing_function_criterion().is_some())
+        if (self.is_assertion() || self.compiler_recheck_criterion().is_some())
             && matches!(stage, Stage::Edit)
             && let Some(tool) = tools.iter_mut().find(|tool| tool.name == "edit_file")
         {
             tool.description =
                 "Replace exact old text in the recorded file version. Supply at least one edit.";
             tool.parameters["properties"]["edits"]["minItems"] = json!(1);
-            if self.registered_assertion_scope() || self.missing_function_criterion().is_some() {
+            if self.registered_assertion_scope() || self.compiler_recheck_criterion().is_some() {
                 tool.parameters["properties"]["path"]["enum"] = json!([self.path]);
             }
         }
@@ -231,7 +237,9 @@ impl DiagnosticRepair {
     ) -> Option<&Path> {
         if !matches!(
             context.profile,
-            ProfileId::OpenAiResponsesV7 | ProfileId::OpenAiResponsesV8
+            ProfileId::OpenAiResponsesV7
+                | ProfileId::OpenAiResponsesV8
+                | ProfileId::OpenAiResponsesV9
         ) || !self.registered_assertion_scope()
             || !matches!(stage, Stage::Edit)
             || context.remaining_tool_calls <= context.task.acceptance_criteria.len() as u64 + 1
@@ -268,7 +276,10 @@ impl DiagnosticRepair {
         stage.offers(name)
             && !(matches!(
                 self.cause,
-                Cause::Compiler(_) | Cause::Assertion { .. } | Cause::MissingFunction { .. }
+                Cause::Compiler(_)
+                    | Cause::Assertion { .. }
+                    | Cause::MissingFunction { .. }
+                    | Cause::CompilerSite(_)
             ) && matches!((stage, name), (Stage::Edit, "verify")))
     }
 
@@ -283,11 +294,11 @@ impl DiagnosticRepair {
         matches!(self.cause, Cause::Assertion { .. })
     }
 
-    fn missing_function_criterion(&self) -> Option<&str> {
-        if let Cause::MissingFunction { criterion, .. } = &self.cause {
-            Some(criterion)
-        } else {
-            None
+    fn compiler_recheck_criterion(&self) -> Option<&str> {
+        match &self.cause {
+            Cause::MissingFunction { criterion, .. } => Some(criterion),
+            Cause::CompilerSite(_) => Some("compile"),
+            _ => None,
         }
     }
 
@@ -318,7 +329,9 @@ impl DiagnosticRepair {
     }
 
     fn read_diagnostic_source(&self) -> ToolCall {
-        let (before, after) = if self.missing_function_criterion().is_some() {
+        let (before, after) = if matches!(self.cause, Cause::CompilerSite(_)) {
+            (12, 36)
+        } else if self.compiler_recheck_criterion().is_some() {
             (21, 35)
         } else if self.registered_assertion_scope() {
             (31, 42)
@@ -405,7 +418,10 @@ impl DiagnosticRepair {
         history.iter().enumerate().rev().find_map(|(index, entry)| {
             let version = self.proof_index + index + 2;
             if let Cause::Assertion {
-                digest, registered, ..
+                digest,
+                registered,
+                full_observation,
+                ..
             } = &self.cause
             {
                 return assertion::source_at(
@@ -414,11 +430,16 @@ impl DiagnosticRepair {
                     digest,
                     self.hunk_line,
                     *registered,
+                    *full_observation,
                 )
                 .map(|source| (version, source));
             }
             if let Cause::MissingFunction { symbol, .. } = &self.cause {
                 return missing_function::source_at(entry, &self.path, self.hunk_line, symbol)
+                    .map(|source| (version, source));
+            }
+            if matches!(self.cause, Cause::CompilerSite(_)) {
+                return compiler_site::source_at(entry, &self.path, self.hunk_line)
                     .map(|source| (version, source));
             }
             let (read_path, _) = entry.file_version()?;
@@ -519,6 +540,18 @@ fn lifetime_diagnostic(output: &str, history: &[ToolExchange]) -> Option<Lifetim
         description: description.into(),
         signature: changed_signature(history, path)?,
     })
+}
+
+fn compiler_location(location: &str) -> Option<(&Path, usize)> {
+    let location = location.trim().strip_prefix("--> ")?;
+    let (file_and_line, column) = location.rsplit_once(':')?;
+    column.parse::<usize>().ok().filter(|column| *column > 0)?;
+    let (file, line) = file_and_line.rsplit_once(':')?;
+    let line = line.parse::<usize>().ok().filter(|line| *line > 0)?;
+    let path = Path::new(file);
+    path.components()
+        .all(|component| matches!(component, Component::Normal(_)))
+        .then_some((path, line))
 }
 
 fn diagnostic_path(location: &str) -> Option<&Path> {
@@ -674,8 +707,8 @@ impl RepairView<'_> {
         self.awaiting_assertion_edit() && self.focus.registered_assertion_scope()
     }
 
-    pub(super) fn missing_function_criterion(&self) -> Option<&str> {
-        self.focus.missing_function_criterion()
+    pub(super) fn compiler_recheck_criterion(&self) -> Option<&str> {
+        self.focus.compiler_recheck_criterion()
     }
 
     pub(super) fn uses_compact_flash_evidence(&self, context: &Context<'_>) -> bool {
@@ -693,7 +726,7 @@ impl RepairView<'_> {
         &self,
         calls: &[crate::model::ToolRequest],
     ) -> Result<(), &'static str> {
-        if self.awaiting_assertion_edit() || self.missing_function_criterion().is_some() {
+        if self.awaiting_assertion_edit() || self.compiler_recheck_criterion().is_some() {
             let [edit] = calls else {
                 return Err(
                     "Focused repair needs one edit_file call. Put the replacements in its edits list.",
@@ -733,9 +766,11 @@ impl RepairView<'_> {
         let Some((_, source)) = self.source.filter(|_| self.permits(call)) else {
             return Err("Copy the exact path and version_id shown in the focused repair request.");
         };
-        if edits.is_empty() || (!self.focus.registered_assertion_scope() && edits.len() != 1) {
+        let permits_multiple = self.focus.registered_assertion_scope()
+            || matches!(self.focus.cause, Cause::CompilerSite(_));
+        if edits.is_empty() || (!permits_multiple && edits.len() != 1) {
             return Err(
-                "Supply a nonempty edits list. This focused repair takes one replacement unless it covers a registered assertion.",
+                "Supply a nonempty edits list. This focused repair takes one replacement unless it covers a registered assertion or named compiler site.",
             );
         }
         edits.iter().all(|edit| {
@@ -787,7 +822,8 @@ impl RepairView<'_> {
             ),
             Stage::Edit if self.focus.compiler_signature().is_some() =>
                 "Use the observed version_id to repair the localized compiler failure. Compare the previous and current impl declarations, preserve the method bodies and use verify after the edit.".into(),
-            Stage::Edit if self.missing_function_criterion().is_some() =>
+            Stage::Edit if let Cause::CompilerSite(kind) = &self.focus.cause => kind.edit_guidance().into(),
+            Stage::Edit if self.compiler_recheck_criterion().is_some() =>
                 "Fix the missing function while preserving the task's required behavior. You can define the small helper next to the call or replace the call with a complete local implementation. Use one edit_file call and the exact observed source. The runtime reruns the failed registered check after the edit.".into(),
             Stage::Edit => "Apply the formatter hunk with edit_file using the observed version_id. Old text must exclude line labels. Then run verify on the edited workspace.".into(),
             Stage::Verify => "Run verify for every missing criterion on this workspace.".into(),
@@ -798,7 +834,7 @@ impl RepairView<'_> {
             })
         });
         let mut task = context.task_requirements();
-        if self.missing_function_criterion().is_some() {
+        if self.compiler_recheck_criterion().is_some() {
             task["goal"] = json!(context.task.goal_without_registered_commands());
         }
         let data = json!({
@@ -838,6 +874,24 @@ mod tests {
     const PATH: &str = "src/lib.rs";
 
     #[test]
+    fn registered_panic_at_an_expect_uses_versioned_source() {
+        let mut read = exchange(
+            ToolCall::ReadFile {
+                path: PATH.into(),
+                start_line: Some(42),
+                end_line: Some(42),
+            },
+            Effect::ReadOnly,
+        );
+        read.result.output =
+            "src/lib.rs sha256=current\n42 | result.expect(\"the required result\");\n".into();
+        read.result.file_read_sha256 = Some(Box::new(FileReadDigest("current".into())));
+        assert!(assertion::source_at(&read, PATH, "current", 42, true, true).is_some());
+        assert!(assertion::source_at(&read, PATH, "current", 42, true, false).is_none());
+        assert!(assertion::source_at(&read, PATH, "older", 42, true, true).is_none());
+    }
+
+    #[test]
     fn missing_function_requires_one_diagnostic_in_a_confirmed_relative_rust_file() {
         let valid =
             "error[E0425]: cannot find function `helper` in this scope\n  --> src/lib.rs:7:13\n";
@@ -855,7 +909,7 @@ mod tests {
         let repair = detect(valid.into(), &writes).unwrap();
         assert_eq!(repair.path, PATH);
         assert_eq!(repair.hunk_line, 7);
-        assert_eq!(repair.missing_function_criterion(), Some("compile"));
+        assert_eq!(repair.compiler_recheck_criterion(), Some("compile"));
         assert!(detect(valid.into(), &[]).is_none());
         assert!(detect(valid.replace(PATH, "../src/lib.rs"), &writes).is_none());
         assert!(detect(format!("{valid}error[E0308]: mismatched types\n"), &writes).is_none());
@@ -1018,9 +1072,9 @@ mod tests {
             "x".repeat(1500)
         );
         read.result.file_read_sha256 = Some(Box::new(FileReadDigest("new".into())));
-        assert!(assertion::source_at(&read, PATH, "new", 42, true).is_some());
-        assert!(assertion::source_at(&read, PATH, "new", 42, false).is_none());
-        assert!(assertion::source_at(&read, PATH, "old", 42, true).is_none());
+        assert!(assertion::source_at(&read, PATH, "new", 42, true, false).is_some());
+        assert!(assertion::source_at(&read, PATH, "new", 42, false, false).is_none());
+        assert!(assertion::source_at(&read, PATH, "old", 42, true, false).is_none());
 
         let command_failure = concat!(
             "thread 'case' (42) panicked at src/lib.rs:42:7:\ncommand failed\nstdout:\n\nstderr:\nerror: missing required arguments\n  --verify <JSON_ARGV>\n",
@@ -1031,10 +1085,10 @@ mod tests {
         assert!(diagnostic.diagnostic.contains("--verify <JSON_ARGV>"));
         assert!(diagnostic.diagnostic.contains("Missing acceptance argv"));
         read.result.output = "src/lib.rs sha256=new\n42 | assert!(command_ok);\n".into();
-        assert!(assertion::source_at(&read, PATH, "new", 42, true).is_some());
-        assert!(assertion::source_at(&read, PATH, "new", 42, false).is_none());
+        assert!(assertion::source_at(&read, PATH, "new", 42, true, false).is_some());
+        assert!(assertion::source_at(&read, PATH, "new", 42, false, false).is_none());
         read.result.output = "src/lib.rs sha256=new\n42 | panic!(\"unexpected\");\n".into();
-        assert!(assertion::source_at(&read, PATH, "new", 42, true).is_none());
+        assert!(assertion::source_at(&read, PATH, "new", 42, true, false).is_none());
     }
 
     #[test]
@@ -1047,6 +1101,7 @@ mod tests {
             cause: Cause::Assertion {
                 digest: "current".into(),
                 registered: true,
+                full_observation: false,
                 call_sites: vec![54, 125],
                 diagnostic_site: None,
             },
@@ -1126,10 +1181,10 @@ mod tests {
         );
         read.result.output = "src/lib.rs sha256=new\n42 |         assert_eq!(count, 9);\n".into();
         read.result.file_read_sha256 = Some(Box::new(FileReadDigest("new".into())));
-        assert!(assertion::source_at(&read, PATH, "new", 42, false).is_some());
-        assert!(assertion::source_at(&read, PATH, "new", 43, false).is_none());
-        assert!(assertion::source_at(&read, PATH, "old", 42, false).is_none());
-        assert!(assertion::source_at(&read, "src/other.rs", "new", 42, false).is_none());
+        assert!(assertion::source_at(&read, PATH, "new", 42, false, false).is_some());
+        assert!(assertion::source_at(&read, PATH, "new", 43, false, false).is_none());
+        assert!(assertion::source_at(&read, PATH, "old", 42, false, false).is_none());
+        assert!(assertion::source_at(&read, "src/other.rs", "new", 42, false, false).is_none());
         let mut proposed = crate::model::ToolRequest {
             call: ToolCall::EditFile {
                 path: PATH.into(),
@@ -1149,6 +1204,7 @@ mod tests {
             cause: Cause::Assertion {
                 digest: diagnostic.digest,
                 registered: false,
+                full_observation: false,
                 call_sites: vec![],
                 diagnostic_site: None,
             },
@@ -1157,7 +1213,8 @@ mod tests {
             focus: &focus,
             stage: Stage::Edit,
             tools: vec![],
-            source: assertion::source_at(&read, PATH, "new", 42, false).map(|source| (2, source)),
+            source: assertion::source_at(&read, PATH, "new", 42, false, false)
+                .map(|source| (2, source)),
             caller_source: None,
             line_edit: None,
             inspection_directory: None,
@@ -1196,7 +1253,7 @@ mod tests {
         );
         read.result.output =
             "src/lib.rs sha256=new\n42 |        panic!(\"different failure\");\n".into();
-        assert!(assertion::source_at(&read, PATH, "new", 42, false).is_none());
+        assert!(assertion::source_at(&read, PATH, "new", 42, false, false).is_none());
     }
 
     #[test]

@@ -1,0 +1,11 @@
+{
+  "scheduled_tools": [],
+  "model_tools": [
+    "read_file",
+    "search",
+    "edit_file"
+  ],
+  "wire_bytes": 14464,
+  "localized_regression": true,
+  "nested_failure_in_prompt": true
+}

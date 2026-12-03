@@ -6,7 +6,9 @@ use crate::{
     profile::ProfileId,
 };
 
-use super::{DiagnosticRepair, RepairView, Run, Stage, current_failure, missing_function};
+use super::{
+    DiagnosticRepair, RepairView, Run, Stage, compiler_site, current_failure, missing_function,
+};
 
 const MAX_FOCUSED_EDITS: usize = 2;
 
@@ -25,7 +27,7 @@ pub(in crate::run) struct Recovery {
     history_start: usize,
     enabled: bool,
     focus: Option<Focus>,
-    attempted_sites: Vec<(String, usize)>,
+    attempted_sites: Vec<(String, usize, String)>,
 }
 
 impl Recovery {
@@ -75,19 +77,45 @@ impl Recovery {
         run: &Run,
         workspace: &Snapshot,
     ) -> Option<ToolCall> {
-        if !matches!(
-            run.profile,
-            ProfileId::OpenAiResponsesV4
-                | ProfileId::OpenAiResponsesV5
-                | ProfileId::OpenAiResponsesV6
-                | ProfileId::OpenAiResponsesV7
-                | ProfileId::OpenAiResponsesV8
-        ) || !self.can_enter(ledger)
+        if !self.can_enter(ledger)
             || run.budget.tools.saturating_sub(ledger.run_tools)
                 <= ledger.task.acceptance_criteria.len() as u64 + 2
         {
             return None;
         }
+        let repair = match run.profile {
+            ProfileId::DeepSeekFlashMessagesV19 => {
+                let (index, failure) = current_failure(ledger, run, workspace, "compile")?;
+                let start = ledger.history.len() - ledger.revision_history().len();
+                compiler_site::from_failure(
+                    &ledger.task,
+                    index,
+                    failure,
+                    ledger.history.get(start..index)?,
+                )?
+            }
+            ProfileId::OpenAiResponsesV4
+            | ProfileId::OpenAiResponsesV5
+            | ProfileId::OpenAiResponsesV6
+            | ProfileId::OpenAiResponsesV7
+            | ProfileId::OpenAiResponsesV8
+            | ProfileId::OpenAiResponsesV9 => {
+                self.current_missing_function(ledger, run, workspace)?
+            }
+            _ => return None,
+        };
+        match self.activate(ledger, run, workspace, repair)? {
+            RecoveryEntry::WithSource => None,
+            RecoveryEntry::Read(calls) => calls.into_iter().next(),
+        }
+    }
+
+    fn current_missing_function(
+        &self,
+        ledger: &Ledger,
+        run: &Run,
+        workspace: &Snapshot,
+    ) -> Option<DiagnosticRepair> {
         let (criterion, proof_index, failure) = ledger
             .task
             .acceptance_criteria
@@ -103,6 +131,7 @@ impl Recovery {
                 | ProfileId::OpenAiResponsesV6
                 | ProfileId::OpenAiResponsesV7
                 | ProfileId::OpenAiResponsesV8
+                | ProfileId::OpenAiResponsesV9
         ) && run.resumed_from.is_some()
             && workspace == &run.baseline
         {
@@ -112,11 +141,7 @@ impl Recovery {
             self.history_start
         };
         let writes = ledger.history.get(first_write..proof_index)?;
-        let repair = missing_function::from_failure(criterion, proof_index, failure, writes)?;
-        match self.activate(ledger, run, workspace, repair)? {
-            RecoveryEntry::WithSource => None,
-            RecoveryEntry::Read(calls) => calls.into_iter().next(),
-        }
+        missing_function::from_failure(criterion, proof_index, failure, writes)
     }
 
     pub(in crate::run) fn prepare_registered_regression(
@@ -129,7 +154,9 @@ impl Recovery {
             ProfileId::OpenAiResponsesV6 => {
                 run.resumed_from.is_some() && workspace == &run.baseline
             }
-            ProfileId::OpenAiResponsesV7 | ProfileId::OpenAiResponsesV8 => true,
+            ProfileId::OpenAiResponsesV7
+            | ProfileId::OpenAiResponsesV8
+            | ProfileId::OpenAiResponsesV9 => true,
             _ => false,
         };
         if !eligible
@@ -176,15 +203,16 @@ impl Recovery {
         workspace: &Snapshot,
         repair: DiagnosticRepair,
     ) -> Option<RecoveryEntry> {
-        let site = (repair.path.clone(), repair.hunk_line);
-        if self.attempted_sites.contains(&site)
-            || self.focus.as_ref().is_some_and(|focus| {
-                focus.repair.proof_index > repair.proof_index
-                    || (focus.repair.proof_index == repair.proof_index
-                        && (!repair.registered_assertion_scope()
-                            || focus.repair.registered_assertion_scope()))
-            })
-        {
+        if self.attempted_sites.iter().any(|(path, line, diagnostic)| {
+            *path == repair.path
+                && *line == repair.hunk_line
+                && (run.profile != ProfileId::OpenAiResponsesV9 || *diagnostic == repair.diagnostic)
+        }) || self.focus.as_ref().is_some_and(|focus| {
+            focus.repair.proof_index > repair.proof_index
+                || (focus.repair.proof_index == repair.proof_index
+                    && (!repair.registered_assertion_scope()
+                        || focus.repair.registered_assertion_scope()))
+        }) {
             return None;
         }
         let history = &ledger.history[repair.proof_index + 1..];
@@ -246,7 +274,13 @@ impl Recovery {
             let path = check.after_write.as_deref()?;
             let (index, failure) = current_failure(ledger, run, workspace, &check.id)?;
             let history = ledger.history.get(since_revision..index)?;
-            DiagnosticRepair::registered_assertion(index, failure, history, path)
+            DiagnosticRepair::registered_assertion(
+                index,
+                failure,
+                history,
+                path,
+                run.profile == ProfileId::OpenAiResponsesV9,
+            )
         });
         let repair = repairs.next()?;
         repairs.next().is_none().then_some(repair)
@@ -255,12 +289,16 @@ impl Recovery {
     pub(in crate::run) fn record_edit_attempt(&mut self) {
         if let Some(focus) = &mut self.focus {
             focus.edit_attempted = true;
-            let site = (focus.repair.path.clone(), focus.repair.hunk_line);
+            let site = (
+                focus.repair.path.clone(),
+                focus.repair.hunk_line,
+                focus.repair.diagnostic.clone(),
+            );
             if !self.attempted_sites.contains(&site) {
                 self.attempted_sites.push(site);
             }
         }
         self.focus
-            .take_if(|focus| focus.repair.missing_function_criterion().is_some());
+            .take_if(|focus| focus.repair.compiler_recheck_criterion().is_some());
     }
 }

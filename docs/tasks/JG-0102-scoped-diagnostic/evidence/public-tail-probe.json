@@ -1,0 +1,8 @@
+{
+  "probe": "short UTF-8 query at the end of a long line",
+  "line_bytes": 751,
+  "query_bytes": 11,
+  "result_bytes": 511,
+  "full_query_present": false,
+  "trailing_ellipsis": true
+}

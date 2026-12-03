@@ -91,7 +91,7 @@ fn prioritize_regression(ledger: &Ledger, run: &Run, checks: &mut [ToolCall]) ->
     };
     if !matches!(
         run.profile,
-        ProfileId::OpenAiResponsesV7 | ProfileId::OpenAiResponsesV8
+        ProfileId::OpenAiResponsesV7 | ProfileId::OpenAiResponsesV8 | ProfileId::OpenAiResponsesV9
     ) {
         return false;
     }
@@ -143,6 +143,7 @@ pub(super) fn formatter_only_for_model(ledger: &Ledger, run: &Run) -> bool {
             | ProfileId::DeepSeekFlashMessagesV16
             | ProfileId::DeepSeekFlashMessagesV17
             | ProfileId::DeepSeekFlashMessagesV18
+            | ProfileId::DeepSeekFlashMessagesV19
     ) || run.format_on_closeout.is_none()
     {
         return false;
