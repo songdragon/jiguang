@@ -28,6 +28,7 @@ struct Focus {
 pub(in crate::run) struct Recovery {
     history_start: usize,
     enabled: bool,
+    signature_lint: bool,
     focus: Option<Focus>,
     attempted_sites: Vec<(String, usize, String)>,
 }
@@ -46,6 +47,7 @@ impl Recovery {
         Self {
             history_start: ledger.history.len(),
             enabled,
+            signature_lint: !preserves_prefix && run.profile.stages_cli_dependency(),
             focus,
             attempted_sites: Vec::new(),
         }
@@ -137,8 +139,8 @@ impl Recovery {
         run: &Run,
         workspace: &Snapshot,
     ) -> Option<RecoveryEntry> {
-        if run.profile != ProfileId::DeepSeekFlashMessagesV19
-            || !self.can_enter(ledger)
+        if !self.signature_lint
+            || !self.has_repair_capacity(ledger)
             || run.budget.tools.saturating_sub(ledger.run_tools)
                 < ledger.task.acceptance_criteria.len() as u64 + 4
         {
@@ -417,9 +419,11 @@ impl Recovery {
     }
 
     fn can_enter(&self, ledger: &Ledger) -> bool {
-        self.enabled
-            && ledger.recovery_start.is_none()
-            && self.attempted_sites.len() < MAX_FOCUSED_EDITS
+        self.enabled && self.has_repair_capacity(ledger)
+    }
+
+    fn has_repair_capacity(&self, ledger: &Ledger) -> bool {
+        ledger.recovery_start.is_none() && self.attempted_sites.len() < MAX_FOCUSED_EDITS
     }
 
     fn activate(

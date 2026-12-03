@@ -141,6 +141,15 @@ fn caller_site(ledger: &Ledger, definition: &Path, invocation: &str) -> Option<(
     sites.next().is_none().then(|| (path.to_owned(), line))
 }
 
+pub(super) fn observes_unique_invocation(source: &str, invocation: &str) -> bool {
+    // The former call line locates the read window. An intervening edit can shift the call.
+    let mut calls = source
+        .lines()
+        .filter_map(numbered_row)
+        .filter(|(_, text)| !text.trim_start().starts_with("//") && text.contains(invocation));
+    calls.next().is_some() && calls.next().is_none()
+}
+
 fn identifier(name: &str) -> bool {
     !name.is_empty()
         && name
@@ -151,6 +160,18 @@ fn identifier(name: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_fresh_caller_excerpt_can_relocate_one_invocation() {
+        let source = "207 |         } => {\n209 |             inspection::status(\n";
+        assert!(observes_unique_invocation(source, "inspection::status("));
+        assert!(!observes_unique_invocation(source, "inspection::tasks("));
+        let duplicated = format!("{source}210 |             inspection::status(\n");
+        assert!(!observes_unique_invocation(
+            &duplicated,
+            "inspection::status("
+        ));
+    }
 
     #[test]
     fn groups_nearby_msrv_diagnostics_and_rejects_mixed_or_unbounded_errors() {

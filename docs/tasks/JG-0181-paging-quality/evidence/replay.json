@@ -1,0 +1,72 @@
+{
+  "before": {
+    "first_candidate": {
+      "input_bytes": 13330,
+      "repeated_read_receipts": 0
+    },
+    "fixture_request_bytes": null,
+    "message": "Token budget has 6400 remaining. Required context is estimated at 4679 input tokens and needs 1800 output tokens.",
+    "model_error_messages": [],
+    "outcome": "budget_exhausted",
+    "remaining": 6400,
+    "reservation": null,
+    "wire_facts": null
+  },
+  "after": {
+    "first_candidate": {
+      "input_bytes": 9162,
+      "repeated_read_receipts": 0
+    },
+    "fixture_request_bytes": 9162,
+    "message": "Captured the next request locally.",
+    "model_error_messages": [],
+    "outcome": "needs_input",
+    "remaining": 6400,
+    "reservation": {
+      "input": {
+        "method": "receipt_calibrated",
+        "tokens": 5087
+      },
+      "output_tokens": 1313
+    },
+    "wire_facts": {
+      "allows_unwired_public_method": false,
+      "cli_ready": false,
+      "complete_diff_bytes": null,
+      "has_baseline_assertion_tail": false,
+      "has_changed_arity_caller": false,
+      "has_cli_tool_result_fields": false,
+      "has_current_edit_version_guidance": false,
+      "has_current_failure": false,
+      "has_edit_parameter_feedback": false,
+      "has_fixture_helpers": false,
+      "has_project_instructions": true,
+      "has_read_only_dependency_caller": false,
+      "has_scoped_result_assertion": false,
+      "has_separate_helper_guidance": false,
+      "has_shared_arity_repair": false,
+      "has_tool_description_anchor": false,
+      "has_two_run_fixture_contract": false,
+      "has_unchanged_tool_docs": false,
+      "has_verify_fixture": false,
+      "has_wiring_anchors": false,
+      "implementation_path": null,
+      "includes_local_compatibility_guidance": false,
+      "includes_new_method_body_guidance": false,
+      "repeated_read_receipts": 0,
+      "requires_new_method_calls": false,
+      "source": [],
+      "thinking": "disabled",
+      "tools": [
+        {
+          "name": "edit_file",
+          "paths": [
+            "crates/jiguang-cli/src/inspection.rs",
+            "crates/jiguang-cli/src/commands.rs"
+          ]
+        }
+      ],
+      "verified_check_count": null
+    }
+  }
+}

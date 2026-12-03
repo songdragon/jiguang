@@ -1243,12 +1243,11 @@ fn validate_reply(
             usage: reply.usage,
             retry_after_ms: None,
         })?;
+        let versioned_scope = matches!(mode, DeliveryMode::CliContract(..))
+            || repair.is_some_and(diagnostic_repair::RepairView::repairs_paired_signature);
         let bind_versions = match mode {
             DeliveryMode::VerificationEdit(actions) => actions.bind_file_versions,
-            DeliveryMode::CliContract(..) => ledger
-                .run
-                .as_ref()
-                .is_some_and(|run| !run.profile.uses_version_id()),
+            _ if versioned_scope => !scope.profile.uses_version_id(),
             _ => false,
         };
         if bind_versions {

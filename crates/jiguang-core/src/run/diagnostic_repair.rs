@@ -243,6 +243,9 @@ impl DiagnosticRepair {
         let paired_source = match &self.cause {
             Cause::SignatureLint(caller) if matches!(stage, Stage::Edit) => {
                 let source = self.paired_source(history, caller)?;
+                if !context.profile.uses_version_id() {
+                    tools.push(crate::tool_specs::versioned_edit_tool());
+                }
                 let edit = tools.iter_mut().find(|tool| tool.name == "edit_file")?;
                 edit.parameters["properties"]["path"]["enum"] = json!([self.path, caller.path]);
                 Some((caller.path.as_str(), source))
@@ -899,10 +902,7 @@ impl DiagnosticRepair {
     ) -> Option<(usize, &'a str)> {
         history.iter().enumerate().rev().find_map(|(index, entry)| {
             let source = compiler_site::source_at(entry, &caller.path, caller.line, None)?;
-            source
-                .lines()
-                .filter_map(assertion::numbered_row)
-                .any(|(line, text)| line == caller.line && text.contains(&caller.invocation))
+            signature_lint::observes_unique_invocation(source, &caller.invocation)
                 .then_some((self.proof_index + index + 2, source))
         })
     }

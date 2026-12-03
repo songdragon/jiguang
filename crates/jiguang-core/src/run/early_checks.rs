@@ -1272,7 +1272,8 @@ pub(super) fn quality_after_verified_behavior(
     delivery: Option<&DeliveryBudget<'_>>,
 ) -> Option<ToolCall> {
     let flash = run.profile == ProfileId::DeepSeekFlashMessagesV19;
-    if (!flash && run.profile != ProfileId::OpenAiResponsesV9)
+    let staged_cli = run.profile.stages_cli_dependency();
+    if (!staged_cli && run.profile != ProfileId::OpenAiResponsesV9)
         || (flash && missing.iter().any(|id| id == "compile"))
         || ledger.recovery_start.is_some()
         || missing.iter().any(|id| id == "behavior")
@@ -1290,7 +1291,16 @@ pub(super) fn quality_after_verified_behavior(
     let last_edit = history
         .iter()
         .rposition(|entry| !entry.confirmed_file_edits().is_empty())?;
-    let since = if flash { last_edit + 1 } else { 0 };
+    if run.profile == ProfileId::BaselineV1 {
+        let behavior = ledger.task.criterion("behavior")?;
+        history[..last_edit].iter().rev().find(|entry| {
+            entry
+                .failed_verification(behavior, run.task_revision)
+                .is_some()
+                && cli_contract_search(&ledger.task, &entry.result.output).is_some()
+        })?;
+    }
+    let since = if staged_cli { last_edit + 1 } else { 0 };
     let attempted = history[since..].iter().any(|entry| {
         entry.result.status != ToolStatus::Skipped
             && matches!(&entry.intent.call, ToolCall::Verify { criterion_id } if *criterion_id == quality.id)

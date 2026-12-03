@@ -1,0 +1,1 @@
+Resume the current task after the accepted paired edit. Fix the current compiler diagnostic E0726 in inspection.rs only. The compiler gives the exact correction: use EventQuery<'_> in the async status argument. Keep the grouped parameters and the storage and dispatch behavior intact. Use the current file version and one exact replacement; then verify compile and behavior.
