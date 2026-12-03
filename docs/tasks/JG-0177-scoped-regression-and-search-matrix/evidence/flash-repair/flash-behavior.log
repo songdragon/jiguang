@@ -1,0 +1,31 @@
+   Compiling jiguang-platform v0.1.0 (/private/tmp/jg172/live-flash-search/workspace/crates/jiguang-platform)
+warning: variable does not need to be mutable
+   --> crates/jiguang-platform/src/tools.rs:697:9
+    |
+697 |     let mut after = budget - before;
+    |         ----^^^^^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+   --> crates/jiguang-platform/src/tools.rs:717:31
+    |
+717 | fn floor_boundary(text: &str, mut index: usize) -> usize {
+    |                               ----^^^^^
+    |                               |
+    |                               help: remove this `mut`
+
+warning: variable does not need to be mutable
+   --> crates/jiguang-platform/src/tools.rs:725:30
+    |
+725 | fn ceil_boundary(text: &str, mut index: usize) -> usize {
+    |                              ----^^^^^
+    |                              |
+    |                              help: remove this `mut`
+
+warning: `jiguang-platform` (lib) generated 3 warnings (run `cargo fix --lib -p jiguang-platform` to apply 3 suggestions)
+   Compiling jiguang-cli v0.1.0 (/private/tmp/jg172/live-flash-search/workspace/crates/jiguang-cli)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.10s
+Public search behavior passed.

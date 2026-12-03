@@ -22,3 +22,5 @@ Flash 从同一个编译器指认的函数定位先前改过的调用，允许�
 本轮两次真实请求共 **6,354 token**。GPT 沿用长行搜索的 6/6 独立评分和机器终审。Antigravity 与 ZCode 沿用原题面、原答复和独立评分。 [GPT 终审](../JG-0175-finish-recorded-candidates/README.md#真实续作结果) · [冻结桌面基准](../JG-0073-blind-self-development/evidence/desktop-baseline/README.md)
 
 当前构建通过格式检查、严格 Clippy、269 项 Rust 测试、20 项 Fake 任务和 8 个 Messages 签名前缀场景。4 项 Fake 中断均恢复，Fake 任务误报完成为 0。ZCode 进程存在且窗口为 0，临时项目尚待界面核对与清理。
+
+[JG-0177](../JG-0177-scoped-regression-and-search-matrix/README.md) 记录搜索的三模型冷启动，以及 Flash 编译修复、GLM 受限编辑和 GPT 完整终审的结果。

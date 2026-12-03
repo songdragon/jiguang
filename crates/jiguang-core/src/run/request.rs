@@ -348,6 +348,9 @@ impl<'a> RequestMode<'a, '_> {
             // This projection retains two fresh reference ranges beside the patch.
             return InputProjection::ScopedReview;
         }
+        if self.is_baseline_review_repair(context) {
+            return InputProjection::BaselineDelivery;
+        }
         if self.is_scoped_edit(context) || self.is_metered_full_review(context) {
             return InputProjection::ScopedEdit;
         }
@@ -659,6 +662,9 @@ impl<'a> RequestMode<'a, '_> {
         if self.is_tool_description_review(context) {
             return calibration.measure(bytes);
         }
+        if self.is_baseline_review_repair(context) {
+            return calibration.measure(bytes);
+        }
         // A complete patch shares the local source and project policy with metered edits.
         // Use those receipts for this decision without recording it as another edit sample.
         if self.is_metered_full_review(context) || matches!(self, Self::ReviewRepair(_)) {
@@ -718,11 +724,22 @@ impl<'a> RequestMode<'a, '_> {
         }
     }
 
-    fn discovery_receipt_projection(self, profile: ProfileId) -> Option<InputProjection> {
+    fn discovery_receipt_projection(self, context: &Context<'_>) -> Option<InputProjection> {
+        if self.is_metered_full_review(context)
+            && matches!(
+                self,
+                Self::ReviewDecision {
+                    full_diff: true,
+                    ..
+                }
+            )
+        {
+            return Some(InputProjection::ResponsesSource);
+        }
         let (Self::Repair(view) | Self::CompactRepair(view)) = self else {
             return None;
         };
-        match profile {
+        match context.profile {
             ProfileId::DeepSeekFlashMessagesV19 if view.awaiting_rechecked_edit() => {
                 Some(InputProjection::FocusedSourceRepair)
             }
@@ -735,7 +752,7 @@ impl<'a> RequestMode<'a, '_> {
 
     fn retains_calibration_sample(self, context: &Context<'_>) -> bool {
         matches!(self, Self::Full { .. })
-            || self.is_scoped_edit(context)
+            || (self.is_scoped_edit(context) && !self.is_baseline_review_repair(context))
             // Verification discovery can retain ordinary receipts. A restricted edit
             // uses that cohort without training it with a different tool set.
             || (matches!(context.profile, ProfileId::BaselineV1 | ProfileId::OpenAiResponsesV9)
@@ -759,6 +776,10 @@ impl<'a> RequestMode<'a, '_> {
                     example_limit: Some(_)
                 }
             )
+    }
+
+    fn is_baseline_review_repair(self, context: &Context<'_>) -> bool {
+        context.profile == ProfileId::BaselineV1 && matches!(self, Self::ReviewRepair(_))
     }
 }
 
@@ -964,21 +985,20 @@ pub(super) fn prepare_request(
     let review_path = review_repair
         .map(|repair| repair.path)
         .or_else(|| review_assertion.as_ref().map(|finding| finding.path));
-    let review_tools: Vec<_> = if let Some(path) = review_path {
-        context
-            .tools
-            .iter()
-            .filter(|tool| {
-                tool.name == "edit_file" || review_repair.is_some() && tool.name == "request_input"
-            })
-            .cloned()
-            .map(|mut tool| {
-                if tool.name == "edit_file" {
-                    tool.parameters["properties"]["path"]["enum"] = serde_json::json!([path]);
-                }
-                tool
-            })
-            .collect()
+    let review_tools = if let Some(path) = review_path {
+        let mut edit = crate::tool_specs::versioned_edit_tool();
+        edit.parameters["properties"]["path"]["enum"] = serde_json::json!([path]);
+        let mut tools = vec![edit];
+        if review_repair.is_some() {
+            tools.extend(
+                context
+                    .tools
+                    .iter()
+                    .filter(|tool| tool.name == "request_input")
+                    .cloned(),
+            );
+        }
+        tools
     } else if review.is_some() {
         context
             .tools
@@ -1269,8 +1289,10 @@ pub(super) fn prepare_request(
         });
         let verification_edit = if verification_edit_ready {
             Some(VerificationActions {
-                bind_file_versions: versioned_verification.is_some()
-                    && context.profile == ProfileId::BaselineV1,
+                bind_file_versions: (versioned_verification.is_some()
+                    && context.profile == ProfileId::BaselineV1)
+                    || (matches!(mode, RequestMode::ReviewRepair(_))
+                        && !context.profile.uses_version_id()),
                 edits: source_view
                     .or(review_source.as_ref())
                     .ok_or_else(|| {
@@ -1380,7 +1402,7 @@ pub(super) fn prepare_request(
             let calibrated =
                 calibration.choose(shape, input, remaining_tokens, desired_output, projection);
             let input = if calibrated.tokens == input.tokens
-                && let Some(projection) = mode.discovery_receipt_projection(context.profile)
+                && let Some(projection) = mode.discovery_receipt_projection(context)
             {
                 // Keep this estimate bounded by the same task's metered source-bearing requests.
                 calibration.choose(

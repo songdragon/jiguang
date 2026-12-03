@@ -80,6 +80,71 @@ fn verify(id: &str) -> Value {
 }
 
 #[test]
+fn baseline_review_repair_binds_current_test_version_and_rejects_other_paths() {
+    let fixture = Fixture::new("implementation\n");
+    let path = fixture.workspace.join("regression.txt");
+    fs::write(&path, "weak test\n").unwrap();
+    let check = json!({
+        "id": "regression", "requirement": "Regression fixture remains readable",
+        "after_write": "regression.txt", "argv": ["test", "-s", "regression.txt"],
+    })
+    .to_string();
+    fixture.run(
+        &[
+            "run",
+            "Maintain the regression in `regression.txt`.",
+            "--accept",
+            &check,
+        ],
+        &[verify("regression")],
+        0,
+    );
+
+    let edit = |path: &str, version_id| {
+        json!({"action":"tool","call":{
+            "tool":"edit_file","path":path,"version_id":version_id,
+            "edits":[{"old":"weak test","new":"strong test"}]
+        }})
+    };
+    let status = fixture.run(
+        &[
+            "resume", "--repair-regression", "regression", "--input",
+            "Exercise the original failure in the regression fixture.",
+        ],
+        &[
+            edit("app.py", 2),
+            edit("regression.txt", 1),
+            edit("regression.txt", 2),
+            json!({"action":"finish","message":r#"{"outcome":"finish","message":"Verified the corrected regression."}"#}),
+        ],
+        0,
+    );
+    assert_eq!(status["outcome"], "completed");
+    assert_eq!(fs::read_to_string(path).unwrap(), "strong test\n");
+    assert_eq!(
+        fs::read_to_string(fixture.workspace.join("app.py")).unwrap(),
+        "implementation\n"
+    );
+    let events = fixture.cli().args(["status", "--events"]).output().unwrap();
+    let events: Vec<Value> = String::from_utf8(events.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    for message in [
+        "Edit only a file with source shown",
+        "Use the file version in this request",
+    ] {
+        assert!(events.iter().any(|event| {
+            event["kind"] == "model_finished"
+                && event["error"]["message"]
+                    .as_str()
+                    .is_some_and(|error| error.contains(message))
+        }));
+    }
+}
+
+#[test]
 fn an_empty_registered_cargo_regression_cannot_complete_the_task() {
     let fixture = Fixture::new("");
     fs::write(

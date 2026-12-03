@@ -151,14 +151,8 @@ fn validate_requested_regression(
         .and_then(|check| check.after_write.as_deref())
         .filter(|path| ledger.task.names_path(std::path::Path::new(path)))
         .ok_or("A regression repair requires a registered check with a named trigger file.")?;
-    if !run.review_before_completion
-        || !run.profile.uses_version_id()
-        || request.reason.trim().is_empty()
-    {
-        return Err(
-            "A regression repair requires review, a versioned edit profile and an explicit reason."
-                .into(),
-        );
+    if !run.review_before_completion || request.reason.trim().is_empty() {
+        return Err("A regression repair requires review and an explicit reason.".into());
     }
     if ledger.pending.is_some() || ledger.pending_batch.is_some() {
         return Err(
@@ -423,9 +417,11 @@ async fn drive(
                 "The workspace changed before the scoped regression repair.".into(),
             ));
         }
-        let review_repair = (run.review_before_completion && run.profile.uses_version_id())
+        let review_repair = run
+            .review_before_completion
             .then(|| ReviewRepair::for_workspace(ledger, &workspace))
-            .flatten();
+            .flatten()
+            .filter(|repair| run.profile.uses_version_id() || repair.finding.externally_reported);
         let review_turn =
             if run.review_before_completion && missing.is_empty() && review_repair.is_none() {
                 if review

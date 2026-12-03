@@ -1,0 +1,31 @@
+    Checking jiguang-platform v0.1.0 (/private/tmp/jg172/live-flash-search/workspace/crates/jiguang-platform)
+error: variable does not need to be mutable
+   --> crates/jiguang-platform/src/tools.rs:697:9
+    |
+697 |     let mut after = budget - before;
+    |         ----^^^^^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `-D unused-mut` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(unused_mut)]`
+
+error: variable does not need to be mutable
+   --> crates/jiguang-platform/src/tools.rs:717:31
+    |
+717 | fn floor_boundary(text: &str, mut index: usize) -> usize {
+    |                               ----^^^^^
+    |                               |
+    |                               help: remove this `mut`
+
+error: variable does not need to be mutable
+   --> crates/jiguang-platform/src/tools.rs:725:30
+    |
+725 | fn ceil_boundary(text: &str, mut index: usize) -> usize {
+    |                              ----^^^^^
+    |                              |
+    |                              help: remove this `mut`
+
+error: could not compile `jiguang-platform` (lib) due to 3 previous errors
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `jiguang-platform` (lib test) due to 3 previous errors

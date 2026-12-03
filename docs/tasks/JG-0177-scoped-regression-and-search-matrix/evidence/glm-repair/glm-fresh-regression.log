@@ -1,0 +1,22 @@
+   Compiling jiguang-cli v0.1.0 (/tmp/jg174/glm-search/workspace/crates/jiguang-cli)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.18s
+     Running tests/search_preview.rs (/tmp/jg174/glm-search/target/debug/deps/search_preview-d9bafaec8ee032c8)
+
+running 1 test
+test search_preview_keeps_literal_visible_on_long_lines ... FAILED
+
+failures:
+
+---- search_preview_keeps_literal_visible_on_long_lines stdout ----
+
+thread 'search_preview_keeps_literal_visible_on_long_lines' (83846480) panicked at crates/jiguang-cli/tests/search_preview.rs:129:10:
+durable search tool_started event
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    search_preview_keeps_literal_visible_on_long_lines
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.94s
+
+error: test failed, to rerun pass `-p jiguang-cli --test search_preview`
