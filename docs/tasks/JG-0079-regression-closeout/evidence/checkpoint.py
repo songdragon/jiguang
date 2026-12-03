@@ -26,7 +26,8 @@ PATCHES = TASKS / "JG-0077-delivery-tool-budget" / "evidence"
 BUDGET = {"deepseek": 5964, "openai": 15000, "glm": 32000}
 
 
-def run_case(provider, case, binary, seed_only, focused_closeout, fixture_reference, backtrace):
+def run_case(provider, case, binary, seed_only, focused_closeout, fixture_reference, backtrace,
+             flash_streams, format_closeout):
     prepare("events", case)
     workspace = case / "workspace"
     patch = PATCHES / f"{provider}-events.diff"
@@ -35,6 +36,9 @@ def run_case(provider, case, binary, seed_only, focused_closeout, fixture_refere
     check = regression("events", case)
     if backtrace:
         check["argv"] = ["env", "RUST_BACKTRACE=1", *check["argv"]]
+    if flash_streams:
+        verifier = TASKS / "JG-0086-format-in-run/evidence/verify_flash_fixture.py"
+        check["argv"] = [sys.executable, "-I", str(verifier), "--case", str(case)]
     checks.append(check)
     trigger = workspace / check["after_write"]
     goals = [field for check in checks for field in ("--accept", json.dumps(check))]
@@ -93,10 +97,14 @@ def run_case(provider, case, binary, seed_only, focused_closeout, fixture_refere
     budget = 15000 if focused_closeout and provider == "glm" else BUDGET[provider]
     limits = ["--max-tokens", str(budget), "--max-runs", "1", "--max-steps", "12",
               "--max-tools", "16", "--max-output-tokens", "6000", "--timeout", "240"]
+    if format_closeout:
+        rustfmt = ["rustfmt", "--edition", "2024", "--config", "skip_children=true", check["after_write"]]
+        authorization = ["--format-on-closeout", "format", "--allow-command", json.dumps(rustfmt)]
+    else:
+        authorization = ["--allow-command", '["cargo","fmt","--all"]']
     with (case / "resume.log").open("x") as f:
         resumed = subprocess.run(
-            [*prefix, "resume", "--input", steering, *MODELS[provider], *limits,
-             "--allow-command", '["cargo","fmt","--all"]'],
+            [*prefix, "resume", "--input", steering, *MODELS[provider], *limits, *authorization],
             cwd=workspace, env=limited_env, stdout=f, stderr=subprocess.STDOUT, timeout=255,
         )
     full = subprocess.check_output([*prefix, "status", "--events"], text=True)
@@ -117,6 +125,8 @@ def run_case(provider, case, binary, seed_only, focused_closeout, fixture_refere
         "first_request_bytes": requests[0]["input_bytes"] if requests else None,
         "fixture_reference": fixture_reference,
         "fixture_backtrace": backtrace,
+        "flash_streams": flash_streams,
+        "format_closeout": format_closeout,
         "grading": json.loads((case / "grade.json").read_text()),
     }
     (case / "receipt.json").write_text(json.dumps(result, indent=2) + "\n")
@@ -136,10 +146,16 @@ if __name__ == "__main__":
                         help="Use existing CLI invocation and event-schema excerpts.")
     parser.add_argument("--fixture-backtrace", action="store_true",
                         help="Capture Rust backtraces in the registered regression check.")
+    parser.add_argument("--flash-streams", action="store_true",
+                        help="Record stream and persisted run evidence for the Flash case.")
+    parser.add_argument("--format-closeout", action="store_true",
+                        help="Authorize same-run single-file Rustfmt after a focused edit.")
     args = parser.parse_args()
     if args.fixture_reference and not args.focused_closeout:
         parser.error("--fixture-reference requires --focused-closeout.")
     providers = args.provider or list(MODELS)
+    if args.flash_streams and providers != ["deepseek"]:
+        parser.error("--flash-streams requires --provider deepseek.")
     if not args.seed_only:
         if "glm" in providers and not args.glm_binary:
             parser.error("Provide the isolated GLM build.")
@@ -151,6 +167,6 @@ if __name__ == "__main__":
         futures = [pool.submit(run_case, name, args.out.resolve() / name,
                                (args.glm_binary or args.binary if name == "glm" else args.binary).resolve(),
                                args.seed_only, args.focused_closeout, args.fixture_reference,
-                               args.fixture_backtrace)
+                               args.fixture_backtrace, args.flash_streams, args.format_closeout)
                    for name in providers]
         print(json.dumps([f.result() for f in futures], indent=2))

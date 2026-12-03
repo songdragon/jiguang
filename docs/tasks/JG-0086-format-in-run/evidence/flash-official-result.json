@@ -1,0 +1,113 @@
+{
+  "binary_sha256": "5930f0f1aa233bf965444fd7cacadd5ce21e9a36ad1f412012acd88be17849cd",
+  "budget": 5964,
+  "run_id": "cb51aa53-5042-4efa-9760-346ac200f39e",
+  "binding": {
+    "provider": "messages",
+    "vendor": "deepseek",
+    "model": "deepseek-flash",
+    "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+    "thinking": "enabled"
+  },
+  "profile": "deepseek-flash-messages-v8",
+  "resume_exit": 1,
+  "request": {
+    "seq": 33,
+    "input_bytes": 9345,
+    "token_reservation": {
+      "input": {
+        "tokens": 4801,
+        "method": "deep_seek_flash_messages"
+      },
+      "output_tokens": 1163
+    },
+    "usage": {
+      "input_tokens": 2591,
+      "output_tokens": 138
+    },
+    "error": null
+  },
+  "edit": {
+    "started_seq": 36,
+    "finished_seq": 37,
+    "call": {
+      "tool": "edit_file",
+      "path": "crates/jiguang-cli/tests/event_pages.rs",
+      "version_id": 6,
+      "edits": [
+        {
+          "old": "//! Inspect durable event pages against a temporary SQLite ledger.",
+          "new": "//! Inspect durable event pages against a temporary SQLite ledger."
+        }
+      ]
+    },
+    "file_hashes": {
+      "path": "crates/jiguang-cli/tests/event_pages.rs",
+      "before": "07975a38008385b970d42395e645bfd7a647c9254d47e60bafbb6e005ecab195",
+      "after": "07975a38008385b970d42395e645bfd7a647c9254d47e60bafbb6e005ecab195",
+      "preserve_displaced": true
+    },
+    "result": {
+      "status": "ok",
+      "output": "Updated [\"crates/jiguang-cli/tests/event_pages.rs\"].\ncrates/jiguang-cli/tests/event_pages.rs sha256=07975a38008385b970d42395e645bfd7a647c9254d47e60bafbb6e005ecab195",
+      "artifacts": [],
+      "verification": null
+    }
+  },
+  "registered_verification_tools": 0,
+  "ledger_report": {
+    "outcome": "budget_exhausted",
+    "known_tokens": 2729,
+    "estimated_tokens": 0,
+    "unmeasured_requests": 0,
+    "token_budget_overrun": 0,
+    "missing_checks": [
+      {
+        "criterion_id": "behavior",
+        "reason": "workspace_changed"
+      },
+      {
+        "criterion_id": "compile",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "format",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "regression",
+        "reason": "workspace_changed"
+      }
+    ],
+    "workspace_snapshot": {
+      "fingerprint": "944d45f640a9547911a888288da2ce47cb1116c8f8dfe461eb772dbf52012b67",
+      "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+    },
+    "steps": 1,
+    "tools": 2,
+    "message": "Token budget has 3235 remaining. Required context is estimated at 4801 input tokens and needs 768 output tokens."
+  },
+  "starting_patch_sha256": "fc69f3447b0deae7aa7e936bc0cb192eac15c7546cb2e25cda7bfac8cda7d13a",
+  "grading": {
+    "task": "events",
+    "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+    "scope": true,
+    "lint_intact": true,
+    "lint_exemptions_added": [],
+    "unchanged": true,
+    "checks": {
+      "behavior": true,
+      "independent_behavior": true,
+      "compile": true,
+      "format": false,
+      "quality": false,
+      "regression": false
+    },
+    "patch_sha256": "fc69f3447b0deae7aa7e936bc0cb192eac15c7546cb2e25cda7bfac8cda7d13a",
+    "pass": false
+  }
+}
