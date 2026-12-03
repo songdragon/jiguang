@@ -166,7 +166,8 @@
 | [JG-0158](JG-0158-behavior-before-regression/README.md) | 让缺实现的行为验收进入定向编辑 | P0 | 进行中 | JG-0153 |
 | [JG-0159](JG-0159-baseline-regression-delivery/README.md) | 让基线配置交付已登记的回归 | P0 | 进行中 | JG-0158 |
 | [JG-0160](JG-0160-rebuild-generated-fixtures/README.md) | 让生成失败的回归使用真实测试夹具 | P0 | 已完成 | JG-0157 |
-| [JG-0161](JG-0161-regression-adequacy/README.md) | 搜索回归要能发现原始缺陷 | P0 | 待办 | JG-0159、JG-0160 |
+| [JG-0161](JG-0161-regression-adequacy/README.md) | 搜索回归要能发现原始缺陷 | P0 | 进行中 | JG-0159、JG-0160 |
+| [JG-0162](JG-0162-scoped-regression-repair/README.md) | 将外部回归发现交给 Agent Loop | P0 | 已完成 | JG-0161 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

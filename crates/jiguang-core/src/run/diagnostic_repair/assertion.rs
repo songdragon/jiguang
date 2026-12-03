@@ -375,6 +375,10 @@ fn panic_location(line: &str) -> Option<&str> {
         .map(|(_, path)| path)
 }
 
+pub(crate) fn panic_site(line: &str) -> Option<(&Path, usize)> {
+    source_location(panic_location(line)?.strip_suffix(':')?)
+}
+
 pub(super) fn contains_edit_source(source: &str, old: &str) -> bool {
     if old.trim().is_empty() {
         return false;

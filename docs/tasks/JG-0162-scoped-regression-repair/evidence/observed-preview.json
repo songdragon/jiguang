@@ -1,0 +1,12 @@
+{
+  "patch_sha256": "13f4310b855cd6f085dd8d989853e4010d7083428cdea4180f4b15e8e6357bc4",
+  "source_sha256": "74fdeb1e655bc9dff6cb393ebd092467d19aab44d9ccaddb8bbb198d985182f2",
+  "output": "Matches: 1. Unreadable, non-text or oversized files skipped: 0. Limited: false.\nsample.txt:1:…xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxneedle…\n",
+  "observed": {
+    "location": true,
+    "bytes": 512,
+    "has_literal": true,
+    "left_marker": true,
+    "right_marker": true
+  }
+}

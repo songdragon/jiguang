@@ -93,6 +93,9 @@ enum Action {
         /// Review the working-tree diff before completion, including an already checked task.
         #[arg(long)]
         review_before_completion: bool,
+        /// Repair the regression for this registered check. Supply the finding in --input.
+        #[arg(long, requires = "input", value_name = "CHECK_ID")]
+        repair_regression: Option<String>,
         /// Confirm that you inspected an ambiguous interrupted operation.
         #[arg(long)]
         acknowledge_uncertain: bool,

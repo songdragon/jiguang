@@ -157,6 +157,7 @@ pub(crate) struct ReviewFinding {
     pub(crate) message: String,
     pub(crate) history_start: usize,
     pub(crate) edited: bool,
+    pub(crate) externally_reported: bool,
 }
 
 impl ReviewFinding {

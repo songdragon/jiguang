@@ -1514,6 +1514,7 @@ mod tests {
             granted_commands: vec![],
             format_on_closeout: None,
             review_before_completion: false,
+            repair_regression: None,
             acknowledge_uncertain: false,
         };
         let gpt = serde_json::to_value(&observed_checks(&ledger, &run, &snapshot)[0]).unwrap();
@@ -1622,6 +1623,7 @@ mod tests {
             granted_commands: vec![],
             format_on_closeout: None,
             review_before_completion: false,
+            repair_regression: None,
             acknowledge_uncertain: false,
         };
         let checks = observed_checks(&ledger, &run, &current);
@@ -1708,6 +1710,7 @@ mod tests {
             granted_commands: vec![],
             format_on_closeout: None,
             review_before_completion: false,
+            repair_regression: None,
             acknowledge_uncertain: false,
         };
         (ledger, run, check)

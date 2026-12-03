@@ -421,6 +421,7 @@ fn fixture_run(baseline: Snapshot, budget: Budget) -> Run {
         granted_commands: vec![],
         format_on_closeout: None,
         review_before_completion: false,
+        repair_regression: None,
         acknowledge_uncertain: false,
     }
 }

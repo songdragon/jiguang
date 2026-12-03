@@ -23,7 +23,7 @@ mod closeout_format;
 pub(crate) mod contract_review;
 pub(crate) mod delivery;
 mod diagnostic_repair;
-pub(crate) use diagnostic_repair::compiler_location;
+pub(crate) use diagnostic_repair::{compiler_location, panic_site};
 mod early_checks;
 pub(crate) use early_checks::cli_contract_sources;
 mod failure;
@@ -71,6 +71,12 @@ pub struct RunSettings {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RequestedRegressionRepair {
+    pub criterion_id: String,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Run {
     pub id: String,
     pub resumed_from: Option<String>,
@@ -89,6 +95,8 @@ pub struct Run {
     pub format_on_closeout: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub review_before_completion: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repair_regression: Option<RequestedRegressionRepair>,
     pub acknowledge_uncertain: bool,
 }
 
@@ -132,6 +140,39 @@ pub struct RunControl<'a, EventObserver, TextObserver> {
     pub on_text: TextObserver,
 }
 
+fn validate_requested_regression(
+    ledger: &Ledger,
+    run: &Run,
+    request: &RequestedRegressionRepair,
+) -> Result<(), String> {
+    let target = ledger
+        .task
+        .criterion(&request.criterion_id)
+        .and_then(|check| check.after_write.as_deref())
+        .filter(|path| ledger.task.names_path(std::path::Path::new(path)))
+        .ok_or("A regression repair requires a registered check with a named trigger file.")?;
+    if !run.review_before_completion
+        || !run.profile.uses_version_id()
+        || request.reason.trim().is_empty()
+    {
+        return Err(
+            "A regression repair requires review, a versioned edit profile and an explicit reason."
+                .into(),
+        );
+    }
+    if ledger.pending.is_some() || ledger.pending_batch.is_some() {
+        return Err(
+            "Reconcile any pending tool before requesting a scoped regression repair.".into(),
+        );
+    }
+    if !completion::missing(&ledger.task, &ledger.history, &run.baseline).is_empty() {
+        return Err(format!(
+            "Reverify the current workspace before requesting a repair of {target}."
+        ));
+    }
+    Ok(())
+}
+
 pub async fn run_task(
     ledger: &mut Ledger,
     store: &mut impl EventStore,
@@ -156,6 +197,9 @@ pub async fn run_task(
     }
     if run.review_before_completion && model.preserves_request_prefix() {
         return Err("Contract review requires a model adapter that permits a new context.".into());
+    }
+    if let Some(request) = &run.repair_regression {
+        validate_requested_regression(ledger, &run, request)?;
     }
     run.client = Some(model.client_id().into());
     let mut work = control.work.clone();
@@ -371,6 +415,14 @@ async fn drive(
             Err(error) => return Ok((RunOutcome::Blocked, error)),
         };
         let missing = completion::missing(&ledger.task, &ledger.history, &workspace);
+        if ledger.review_finding.as_ref().is_some_and(|finding| {
+            finding.externally_reported && !finding.edited && workspace != finding.snapshot
+        }) {
+            return Ok((
+                RunOutcome::Blocked,
+                "The workspace changed before the scoped regression repair.".into(),
+            ));
+        }
         let review_repair = (run.review_before_completion && run.profile.uses_version_id())
             .then(|| ReviewRepair::for_workspace(ledger, &workspace))
             .flatten();

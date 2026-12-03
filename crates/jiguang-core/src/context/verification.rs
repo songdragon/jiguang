@@ -9,7 +9,7 @@ use crate::{
     model::ToolRequest,
     ports::{Effect, ToolCall, ToolExchange, ToolStatus},
     profile::ProfileId,
-    run::compiler_location,
+    run::{compiler_location, panic_site},
     task::Task,
     tool_specs::ToolSpec,
 };
@@ -19,6 +19,9 @@ use super::{Context, ModelRequest, PromptItem, SourceView, VerificationEdits, so
 mod progress;
 
 const DIAGNOSTIC_BYTES: usize = 2048;
+const FIXTURE_PANIC_CONTEXT_BEFORE: usize = 28;
+const FIXTURE_PANIC_CONTEXT_AFTER: usize = 10;
+const FIXTURE_PANIC_EXCERPT_BYTES: usize = 240;
 const MAX_WINDOWS: usize = 3;
 const MAX_SUPPORT_READS: usize = 2;
 const VERIFICATION_SUPPORT_LINES: usize = 48;
@@ -79,6 +82,34 @@ pub(crate) struct SourceWindow {
     end: usize,
 }
 
+struct FixtureFailure<'a> {
+    path: &'a str,
+    failures: Vec<(usize, &'a str)>,
+}
+
+impl FixtureFailure<'_> {
+    fn windows(&self, lints: &[(usize, &str)]) -> Vec<SourceWindow> {
+        let mut windows = Vec::new();
+        for &(line, _) in &self.failures {
+            add_window(
+                &mut windows,
+                self.path,
+                line.saturating_sub(FIXTURE_PANIC_CONTEXT_BEFORE).max(1),
+                line.saturating_add(FIXTURE_PANIC_CONTEXT_AFTER),
+            );
+        }
+        for &(line, _) in lints {
+            add_window(
+                &mut windows,
+                self.path,
+                line.saturating_sub(2).max(1),
+                line.saturating_add(3),
+            );
+        }
+        windows
+    }
+}
+
 impl SourceWindow {
     pub(super) fn contains(&self, path: &str, line: usize) -> bool {
         self.path == path && (self.start..=self.end).contains(&line)
@@ -119,6 +150,10 @@ impl Context<'_> {
             ProfileId::DeepSeekFlashMessagesV19 | ProfileId::BaselineV1
         ) {
             return repair_window.into_iter().collect();
+        }
+        if let Some(fixture) = self.failing_fixture() {
+            let lints = fixture_lint_sites(failures, fixture.path);
+            return fixture.windows(&lints);
         }
         let compiler_failure = local_compiler_failure(failures, self.task);
         if self.profile == ProfileId::BaselineV1
@@ -459,6 +494,35 @@ impl Context<'_> {
         )
     }
 
+    fn failing_fixture(&self) -> Option<FixtureFailure<'_>> {
+        if self.profile != ProfileId::BaselineV1
+            || self
+                .missing_criteria
+                .iter()
+                .any(|id| matches!(id.as_str(), "behavior" | "compile"))
+        {
+            return None;
+        }
+        let mut checks = self.task.acceptance_criteria.iter().filter(|check| {
+            check.after_write.is_some() && self.missing_criteria.contains(&check.id)
+        });
+        let check = checks.next()?;
+        if checks.next().is_some() {
+            return None;
+        }
+        let path = check.after_write.as_deref()?;
+        let entry = self.history.iter().rev().find(|entry| {
+            entry.result.status != ToolStatus::Skipped
+                && matches!(&entry.intent.call, ToolCall::Verify { criterion_id } if *criterion_id == check.id)
+        })?;
+        let proof = entry.failed_verification(check, self.task.revision)?;
+        (proof.before == *self.workspace).then_some(())?;
+        Some(FixtureFailure {
+            path,
+            failures: fixture_panics(&entry.result.output, path)?,
+        })
+    }
+
     pub(crate) fn versioned_verification_path<'a>(
         &self,
         failures: &[Value],
@@ -472,7 +536,10 @@ impl Context<'_> {
             return None;
         }
         (self.unwritten_implementation(failures).is_some()
-            || self.regression_compiler_failure(failures, path).is_some())
+            || self.regression_compiler_failure(failures, path).is_some()
+            || self
+                .failing_fixture()
+                .is_some_and(|fixture| fixture.path == path))
         .then_some(path)
     }
 
@@ -506,6 +573,23 @@ impl Context<'_> {
             && let Some(source) = self.verification_view(windows)
         {
             return self.implementation_repair_request(implementation, source, output, tools);
+        }
+        if edit_ready
+            && let Some(fixture) = self.failing_fixture()
+            && let Some(source) = self.verification_view(windows)
+        {
+            return self.versioned_repair_request(
+                source,
+                output,
+                tools,
+                "Repair the registered integration test using the current failure output and the visible source. Use one edit_file call for the test. Check each fixture input and assertion against the original task. Preserve the assertions that detect the behavior, the verified implementation, and the lint policy. The runtime reruns the registered checks.",
+                json!({
+                    "regression_path": fixture.path,
+                    "runtime_failure_excerpts_untrusted": fixture.failures,
+                    "quality_diagnostics": fixture_lint_sites(failures, fixture.path),
+                    "remaining_checks": self.missing_criteria,
+                }),
+            );
         }
         if edit_ready
             && let Some(path) = self.versioned_verification_path(failures, windows)
@@ -722,6 +806,50 @@ fn repair_guidance<'a>(same_assertion: bool) -> PromptItem<'a> {
     PromptItem::LocalizedRepair(format!(
         "The last replacement left the same assertion failing. Trace the concrete failing input through the current code and calculate the observed and intended outcomes. Change the decision or calculation that produces the discrepancy. {edit}"
     ))
+}
+
+fn fixture_panics<'a>(log: &'a str, registered: &str) -> Option<Vec<(usize, &'a str)>> {
+    let mut results = Vec::new();
+    let mut lines = log.lines();
+    while let Some((path, line)) = lines.find_map(panic_site) {
+        if path != Path::new(registered)
+            || results.len() == 2
+            || results.iter().any(|(seen, _)| *seen == line)
+        {
+            return None;
+        }
+        let message = lines.clone().next()?.trim();
+        if message.is_empty() || panic_site(message).is_some() {
+            return None;
+        }
+        let mut end = message.len().min(FIXTURE_PANIC_EXCERPT_BYTES);
+        while !message.is_char_boundary(end) {
+            end -= 1;
+        }
+        results.push((line, &message[..end]));
+    }
+    (!results.is_empty()).then_some(results)
+}
+
+fn fixture_lint_sites<'a>(failures: &'a [Value], path: &str) -> Vec<(usize, &'a str)> {
+    let Some(log) = failures
+        .iter()
+        .find(|failure| failure["criterion_id"] == "quality")
+        .and_then(|failure| failure["untrusted_diagnostic"].as_str())
+    else {
+        return Vec::new();
+    };
+    log.lines()
+        .zip(log.lines().skip(1))
+        .filter_map(|(error, site)| {
+            let (file, line) = compiler_location(site)?;
+            let note = error
+                .strip_prefix("error: ")
+                .filter(|note| note.len() <= 240)?;
+            (file == Path::new(path)).then_some((line, note))
+        })
+        .take(2)
+        .collect()
 }
 
 fn narrow_regression_type_mismatch(task: &Task, failure: &Value) -> Option<SourceWindow> {
@@ -1027,6 +1155,42 @@ fn diagnostic(output: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn verified_fixture_windows_include_both_panics_and_same_file_lints() {
+        let log = "thread 'large' (12) panicked at tests/search.rs:184:5:\noutput lost the match\n\nthread 'small' (13) panicked at tests/search.rs:123:5:\nMatches: 4.\n";
+        let failures = fixture_panics(log, "tests/search.rs").unwrap();
+        assert_eq!(
+            failures,
+            [(184, "output lost the match"), (123, "Matches: 4.")]
+        );
+        let foreign = log.replace(
+            "small' (13) panicked at tests/search.rs",
+            "small' (13) panicked at tests/foreign.rs",
+        );
+        assert!(fixture_panics(&foreign, "tests/search.rs").is_none());
+        let failure = json!({"criterion_id": "quality", "untrusted_diagnostic":
+            "error: needless lifetime\n --> tests/search.rs:92:4\nerror: unrelated\n --> src/lib.rs:10:5\n"});
+        let evidence = [failure];
+        let lints = fixture_lint_sites(&evidence, "tests/search.rs");
+        assert_eq!(lints, [(92, "needless lifetime")]);
+        let fixture = FixtureFailure {
+            path: "tests/search.rs",
+            failures,
+        };
+        let windows = fixture.windows(&lints);
+        assert!(
+            windows
+                .iter()
+                .any(|window| window.start == 90 && window.end == 133)
+        );
+        assert!(
+            windows
+                .iter()
+                .any(|window| window.start == 156 && window.end == 194)
+        );
+        assert_eq!(windows.len(), 2);
+    }
 
     #[test]
     fn type_repair_keeps_the_primary_window_for_a_registered_fixture() {

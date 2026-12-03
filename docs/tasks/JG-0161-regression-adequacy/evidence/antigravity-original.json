@@ -1,0 +1,11 @@
+{
+  "test_executes": true,
+  "exit_code": 101,
+  "detected_original_bug": true,
+  "summary": [
+    "     Running tests/search_preview.rs (/private/tmp/jg162/antigravity-original/target/debug/deps/search_preview-d9bafaec8ee032c8)",
+    "thread 'search_through_fake_model_keeps_long_line_matches_visible_in_durable_output' (80252895) panicked at crates/jiguang-cli/tests/search_preview.rs:196:5:",
+    "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.29s",
+    "error: test failed, to rerun pass `-p jiguang-cli --test search_preview`"
+  ]
+}

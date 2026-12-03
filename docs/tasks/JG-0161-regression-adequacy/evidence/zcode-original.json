@@ -1,0 +1,11 @@
+{
+  "test_executes": true,
+  "exit_code": 101,
+  "detected_original_bug": true,
+  "summary": [
+    "     Running tests/search_preview.rs (/private/tmp/jg162/zcode-original/target/debug/deps/search_preview-d9bafaec8ee032c8)",
+    "thread 'search_tool_persists_bounded_single_line_previews_through_fake_model' (80254639) panicked at crates/jiguang-cli/tests/search_preview.rs:167:5:",
+    "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.12s",
+    "error: test failed, to rerun pass `-p jiguang-cli --test search_preview`"
+  ]
+}

@@ -337,6 +337,16 @@ impl Ledger {
                     self.invalid_reply_feedback.clear();
                     self.last_turn_hit_output_limit = false;
                 }
+                if let Some(request) = &run.repair_regression {
+                    self.review_finding = Some(ReviewFinding {
+                        snapshot: run.baseline.clone(),
+                        criterion_id: request.criterion_id.clone(),
+                        message: request.reason.clone(),
+                        history_start: self.history.len(),
+                        edited: false,
+                        externally_reported: true,
+                    });
+                }
                 self.run = Some(run);
                 self.report = None;
                 self.run_attempts = 0;
@@ -483,6 +493,7 @@ impl Ledger {
                     message,
                     history_start: self.history.len(),
                     edited: false,
+                    externally_reported: false,
                 });
             }
         }

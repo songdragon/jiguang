@@ -1355,6 +1355,7 @@ mod tests {
             granted_commands: vec![],
             format_on_closeout: None,
             review_before_completion: false,
+            repair_regression: None,
             acknowledge_uncertain: false,
         };
         let mut failure = ToolResult::new(ToolStatus::Error, "recorded failure");

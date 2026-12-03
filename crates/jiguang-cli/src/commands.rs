@@ -113,6 +113,7 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
                 grants: Vec::new(),
                 format_on_closeout,
                 review_before_completion,
+                repair_regression: None,
                 acknowledge_uncertain: false,
             };
             execute_runs(&workspace, &mut store, &mut ledger, run, max_runs, work)
@@ -125,6 +126,7 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
             allow_command,
             format_on_closeout,
             review_before_completion,
+            repair_regression,
             acknowledge_uncertain,
             max_runs,
             model,
@@ -143,12 +145,20 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
                 .as_ref()
                 .map(|run| run.user_input.clone())
                 .unwrap_or_default();
-            if let Some(input) = input {
-                if !user_input.is_empty() {
-                    user_input.push('\n');
+            let repair_regression = if let Some(criterion_id) = repair_regression {
+                Some(jiguang_core::run::RequestedRegressionRepair {
+                    criterion_id,
+                    reason: input.ok_or("Provide the regression finding in --input.")?,
+                })
+            } else {
+                if let Some(input) = input {
+                    if !user_input.is_empty() {
+                        user_input.push('\n');
+                    }
+                    user_input.push_str(&input);
                 }
-                user_input.push_str(&input);
-            }
+                None
+            };
             let run = NewRun {
                 settings: RunSettings {
                     model,
@@ -160,10 +170,12 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
                 grants: allow_command.into_iter().map(|args| args.0).collect(),
                 format_on_closeout,
                 review_before_completion: review_before_completion
+                    || repair_regression.is_some()
                     || ledger
                         .run
                         .as_ref()
                         .is_some_and(|run| run.review_before_completion),
+                repair_regression,
             };
             execute_runs(&workspace, &mut store, &mut ledger, run, max_runs, work)
                 .await
@@ -462,6 +474,7 @@ struct NewRun {
     grants: Vec<Vec<String>>,
     format_on_closeout: Option<String>,
     review_before_completion: bool,
+    repair_regression: Option<jiguang_core::run::RequestedRegressionRepair>,
     acknowledge_uncertain: bool,
 }
 
@@ -482,6 +495,7 @@ async fn execute_runs(
             grants: std::mem::take(&mut options.grants),
             format_on_closeout: options.format_on_closeout.take(),
             review_before_completion: options.review_before_completion,
+            repair_regression: options.repair_regression.take(),
             acknowledge_uncertain: std::mem::take(&mut options.acknowledge_uncertain),
         };
         let outcome = execute(workspace, store, ledger, next, None, work).await?;
@@ -591,7 +605,8 @@ async fn execute(
         }
         snapshot?
     };
-    if ledger.outcome(false) == Some(RunOutcome::Completed)
+    if options.repair_regression.is_none()
+        && ledger.outcome(false) == Some(RunOutcome::Completed)
         && completion::missing(&ledger.task, &ledger.history, &baseline).is_empty()
         && (!options.review_before_completion
             || ledger
@@ -627,6 +642,7 @@ async fn execute(
         granted_commands: options.grants.clone(),
         format_on_closeout: options.format_on_closeout,
         review_before_completion: options.review_before_completion,
+        repair_regression: options.repair_regression,
         acknowledge_uncertain: options.acknowledge_uncertain,
     };
     let report = match &run.model {
@@ -831,6 +847,7 @@ async fn demo(
         grants: Vec::new(),
         format_on_closeout: None,
         review_before_completion: false,
+        repair_regression: None,
         acknowledge_uncertain: false,
     };
     let outcome = execute(&workspace, &mut store, &mut ledger, run, demo_model, work).await?;

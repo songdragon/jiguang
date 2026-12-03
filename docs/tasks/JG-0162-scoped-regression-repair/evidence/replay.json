@@ -1,0 +1,48 @@
+{
+  "capture": {
+    "requests": 1,
+    "tool_calls": [
+      {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/search_preview.rs",
+        "start_line": null,
+        "end_line": null
+      }
+    ],
+    "error": null,
+    "thinking": "disabled",
+    "encoded_bytes": 13149,
+    "edit_scope": [
+      "crates/jiguang-cli/tests/search_preview.rs"
+    ]
+  },
+  "outside": {
+    "requests": 1,
+    "tool_calls": [
+      {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/search_preview.rs",
+        "start_line": null,
+        "end_line": null
+      }
+    ],
+    "error": "Edit only a file with source shown in this request's source_view.",
+    "thinking": "disabled",
+    "encoded_bytes": 13149,
+    "edit_scope": [
+      "crates/jiguang-cli/tests/search_preview.rs"
+    ]
+  },
+  "stale": {
+    "requests": 0,
+    "tool_calls": [],
+    "error": null,
+    "blocked_before_request": "Reverify the current workspace"
+  },
+  "missing": {
+    "requests": 0,
+    "tool_calls": [],
+    "error": null,
+    "blocked_before_request": "named trigger file"
+  }
+}
