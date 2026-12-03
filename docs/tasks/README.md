@@ -128,7 +128,7 @@
 | [JG-0120](JG-0120-gpt-quality-preflight/README.md) | 在生成回归前修复已通过行为的实现质量 | P0 | 已完成 | JG-0119 |
 | [JG-0121](JG-0121-flash-prepared-source-retention/README.md) | 保留 Flash 首写锚点并限制补读 | P0 | 已完成 | JG-0119 |
 | [JG-0122](JG-0122-flash-unresolved-names/README.md) | 聚合同一文件的未解析名称错误并局部修复 | P0 | 已完成 | JG-0121 |
-| [JG-0123](JG-0123-regression-fixture-evidence/README.md) | 创建回归前提供仓库现有测试惯例 | P0 | 待办 | JG-0120、JG-0122 |
+| [JG-0123](JG-0123-regression-fixture-evidence/README.md) | 创建回归前提供仓库现有测试惯例 | P0 | 已完成 | JG-0120、JG-0122 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

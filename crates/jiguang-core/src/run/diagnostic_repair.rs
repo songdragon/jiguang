@@ -299,8 +299,19 @@ impl DiagnosticRepair {
         {
             return formatter_line_edit(version, primary, &self.diagnostic);
         }
+        if profile == ProfileId::DeepSeekFlashMessagesV19
+            && self.is_incomplete_single_line_test(primary)
+        {
+            return LineEdit::new(version, primary).map(LineEdit::whole_range);
+        }
         if !self.registered_assertion_scope() {
             return None;
+        }
+        if profile == ProfileId::OpenAiResponsesV9
+            && let Some(argument) = self.rejected_cli_argument()
+            && let Some(function) = assertion::rejected_argument_function(primary, argument)
+        {
+            return LineEdit::new(version, function).map(LineEdit::whole_range);
         }
         if profile == ProfileId::DeepSeekFlashMessagesV19
             && self.fixture_setup_failed()
@@ -376,6 +387,32 @@ impl DiagnosticRepair {
         self.registered_assertion_scope()
             .then(|| assertion::rejected_cli_subcommand(&self.diagnostic))
             .flatten()
+    }
+
+    fn rejected_cli_argument(&self) -> Option<&str> {
+        self.registered_assertion_scope()
+            .then(|| assertion::rejected_cli_argument(&self.diagnostic))
+            .flatten()
+    }
+
+    fn needs_fixture_example(&self) -> bool {
+        matches!(self.cause, Cause::RegressionBuild { .. })
+            || self.rejected_cli_argument().is_some()
+            || self.rejected_cli_subcommand().is_some()
+            || self.fixture_setup_failed()
+    }
+
+    fn is_incomplete_single_line_test(&self, source: &str) -> bool {
+        matches!(self.cause, Cause::RegressionBuild { .. })
+            && self.hunk_line == 1
+            && self.diagnostic.contains("found `<eof>`")
+            && source.strip_prefix("1 | ").is_some_and(|text| {
+                let mut lines = text.lines();
+                lines
+                    .next()
+                    .is_some_and(|line| !line.trim().is_empty() && line.len() <= 160)
+                    && lines.next().is_none()
+            })
     }
 
     fn missing_fixture_model(&self) -> bool {
@@ -1064,6 +1101,8 @@ impl RepairView<'_> {
             Stage::Edit if let Cause::CompilerSite(kind) = &self.focus.cause => kind.edit_guidance().into(),
             Stage::Edit if matches!(self.focus.cause, Cause::BehaviorAfterEdit) =>
                 "Repair the behavior shown by the registered check in the indicated implementation. Trace the repaired branch against the original requirements, including boundaries and operation ordering explicitly stated there. Use one edit_file call with the exact observed source. The runtime reruns the failed behavior check after the edit.".into(),
+            Stage::Edit if self.repairs_regression_build() && self.line_edit.is_some() =>
+                "Replace the complete numbered incomplete test with one edit_lines call. Use the repository example for fixture and CLI conventions. Deliver a complete compilable regression with assertions for the original requirements. The runtime reruns the registered checks after the edit.".into(),
             Stage::Edit if self.repairs_regression_build() =>
                 "Repair the registered integration test. Use the repository example for fixture and CLI conventions and the original task for assertions. Deliver a complete compilable test that exercises real behavior. Use one edit_file call with exact observed source. The runtime reruns the registered checks after the edit.".into(),
             Stage::Edit if self.paired_source.is_some() =>
@@ -1097,9 +1136,12 @@ impl RepairView<'_> {
         if self.recheck_criterion().is_some() {
             task["goal"] = json!(context.task.goal_without_registered_commands());
         }
-        let sibling_example = self
-            .repairs_regression_build()
-            .then(|| context.sibling_test_source(Path::new(&self.focus.path), 3072));
+        let sibling_example = self.repairs_regression_build().then(|| {
+            context.sibling_test_source(
+                Path::new(&self.focus.path),
+                crate::context::REGRESSION_EXAMPLE_BYTES,
+            )
+        });
         let paired = self.paired_source.map(|(path, (version_id, source))| {
             json!({"path": path, "version_id": version_id, "untrusted_source": source})
         });

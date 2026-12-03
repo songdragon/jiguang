@@ -406,6 +406,9 @@ pub(super) fn edit_request<'a>(
     if let Some(command) = rejected {
         evidence.push_str(&format!("The registered check rejected the literal subcommand {command:?}. Replace the failed invocation itself.\n"));
     }
+    if let Some(argument) = focus.rejected_cli_argument() {
+        evidence.push_str(&format!("The CLI rejected the literal argument {argument:?}. Repair the invocation using the observed sibling test's command, arguments and fixture setup. Keep the requested behavior assertions.\n"));
+    }
     if last_edit_was_unchanged(context.history, path, version) {
         evidence.push_str("The previous edit changed no bytes. The read version still applies. Edit the diagnostic target using a different replacement.\n");
     }
@@ -422,6 +425,9 @@ pub(super) fn edit_request<'a>(
         ));
     } else if sibling_context {
         let bytes = match (full_sibling_example, compact) {
+            (true, false) if focus.rejected_cli_argument().is_some() => {
+                crate::context::REGRESSION_EXAMPLE_BYTES
+            }
             (true, false) => 4096,
             (false, true) => 2048,
             _ => 3072,
@@ -648,6 +654,35 @@ pub(super) fn rejected_cli_subcommand(diagnostic: &str) -> Option<&str> {
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_'))
     .then_some(command)
+}
+
+pub(super) fn rejected_cli_argument(diagnostic: &str) -> Option<&str> {
+    if !diagnostic.contains("Usage:") {
+        return None;
+    }
+    let (_, reported) = diagnostic.split_once("unexpected argument '")?;
+    let (argument, _) = reported.split_once('\'')?;
+    let flag = argument.strip_prefix("--")?;
+    (!flag.is_empty()
+        && flag.len() <= 64
+        && flag
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_')))
+    .then_some(argument)
+}
+
+pub(super) fn rejected_argument_function<'a>(source: &'a str, argument: &str) -> Option<&'a str> {
+    let literal = format!("\"{argument}\"");
+    let mut occurrences = source
+        .lines()
+        .filter_map(numbered_row)
+        .filter(|(_, line)| line.contains(&literal));
+    let (line, _) = occurrences.next()?;
+    occurrences
+        .next()
+        .is_none()
+        .then(|| fixture_function(source, line))
+        .flatten()
 }
 
 pub(super) fn uses_literal_subcommand(source: &str, command: &str) -> bool {

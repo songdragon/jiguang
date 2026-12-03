@@ -25,19 +25,23 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("binary", "case", "out"):
         parser.add_argument(f"--{name}", type=lambda value: Path(value).resolve(), required=True)
+    parser.add_argument("--checkpoint", type=lambda value: Path(value).resolve())
     parser.add_argument("--max-tokens", type=int, required=True)
     args = parser.parse_args()
     case, out = args.case, args.out
+    checkpoint = args.checkpoint or case
     workspace = case / "workspace"
-    prior = json.loads((case / "status.json").read_text())
+    prior = json.loads((checkpoint / "status.json").read_text())
     matrix = json.loads((case.parent / "manifest.json").read_text())
     settings = next(subject for subject in matrix["cases"] if subject["case"] == case.name)
     assert settings["task"] == "search"
     key_name = {"openai": "OPENAI_API_KEY", "deepseek": "DEEPSEEK_API_KEY"}[settings["provider"]]
     _, patch = migration.paths_and_patch(workspace)
-    assert patch.encode() == (case / "candidate.diff").read_bytes()
+    patch_file = checkpoint / ("judge/candidate.diff" if args.checkpoint else "candidate.diff")
+    prior_binary = json.loads((checkpoint / "manifest.json").read_text()) if args.checkpoint else matrix
+    assert patch.encode() == patch_file.read_bytes()
     out.mkdir(mode=0o700)
-    shutil.copytree(case / "state", out / "state")
+    shutil.copytree(checkpoint / "state", out / "state")
     env = {key: value for key, value in os.environ.items()
            if not key.endswith("_API_KEY") or key == key_name}
     assert env.get(key_name)
@@ -52,7 +56,7 @@ def main():
         command.append("--review-before-completion")
     write(out / "manifest.json", {
         "binary_sha256": sha256(args.binary.read_bytes()).hexdigest(),
-        "prior_binary_sha256": matrix["binary_sha256"],
+        "prior_binary_sha256": prior_binary["binary_sha256"],
         "prior_run": prior["run"]["id"],
         "prior_patch_sha256": sha256(patch.encode()).hexdigest(),
         "prior_known_tokens": prior["report"]["known_tokens"],

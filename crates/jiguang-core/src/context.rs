@@ -20,6 +20,7 @@ use crate::{
 
 mod source_view;
 pub use source_view::SourceView;
+pub(crate) const REGRESSION_EXAMPLE_BYTES: usize = 5 * 1024;
 pub(crate) use source_view::{SourceCoverage, hidden_read_range, unseen_read_range};
 
 macro_rules! base_instructions {
@@ -572,8 +573,14 @@ impl Context<'_> {
             ))
             && let Some(path) = target
         {
+            let example_bytes =
+                if focused_flash_creation || self.profile == ProfileId::OpenAiResponsesV9 {
+                    REGRESSION_EXAMPLE_BYTES
+                } else {
+                    3072
+                };
             let examples: Vec<_> = self
-                .sibling_test_source(path, 3072)
+                .sibling_test_source(path, example_bytes)
                 .into_iter()
                 .map(|(path, code)| json!({"path":path,"code":code}))
                 .collect();
@@ -603,17 +610,12 @@ impl Context<'_> {
     }
 
     pub(crate) fn regression_ready(&self) -> bool {
-        let current_pass = |id| {
+        let current_pass = |id: &str| {
             self.observed_checks.iter().any(|check| {
                 check.criterion_id == id && check.matches_workspace && check.exit_code == 0
             })
         };
-        let ready = match self.profile {
-            ProfileId::DeepSeekFlashMessagesV19 => current_pass("behavior"),
-            ProfileId::OpenAiResponsesV9 => current_pass("behavior") && current_pass("quality"),
-            _ => false,
-        };
-        ready
+        self.profile.regression_creation_ready(current_pass)
             && self.pending_file_missing()
             && self.remaining_tool_calls > self.task.acceptance_criteria.len() as u64
     }

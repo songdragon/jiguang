@@ -1,0 +1,63 @@
+diff --git a/crates/jiguang-platform/src/tools.rs b/crates/jiguang-platform/src/tools.rs
+index 8fc3f22..2d64235 100644
+--- a/crates/jiguang-platform/src/tools.rs
++++ b/crates/jiguang-platform/src/tools.rs
+@@ -396,6 +396,42 @@ impl WorkspaceTools<'_> {
+         ))
+     }
+ 
++    /// Render one matching line so that the literal stays visible inside the preview limit.
++    fn search_preview(line: &str, query: &str) -> String {
++        const SEARCH_PREVIEW_LIMIT: usize = 512;
++        const ELLIPSIS: &str = "…";
++
++        if line.len() <= SEARCH_PREVIEW_LIMIT {
++            return line.to_owned();
++        }
++        let start = line.find(query).unwrap_or(0);
++        let budget = SEARCH_PREVIEW_LIMIT - 2 * ELLIPSIS.len();
++        let context = budget.saturating_sub(query.len()) / 2;
++        let mut begin = start.saturating_sub(context);
++        while !line.is_char_boundary(begin) {
++            begin -= 1;
++        }
++        let mut end = (begin + budget).min(line.len());
++        while !line.is_char_boundary(end) {
++            end -= 1;
++        }
++        if end - begin < budget {
++            begin = end.saturating_sub(budget);
++            while !line.is_char_boundary(begin) {
++                begin -= 1;
++            }
++        }
++        let mut excerpt = String::with_capacity(SEARCH_PREVIEW_LIMIT);
++        if begin > 0 {
++            excerpt.push_str(ELLIPSIS);
++        }
++        excerpt.push_str(&line[begin..end]);
++        if end < line.len() {
++            excerpt.push_str(ELLIPSIS);
++        }
++        excerpt
++    }
++
+     fn search(
+         workspace: &Workspace,
+         query: &str,
+@@ -441,7 +477,7 @@ impl WorkspaceTools<'_> {
+                     "{}:{}:{}",
+                     path.display(),
+                     index + 1,
+-                    preview(line, 512)
++                    Self::search_preview(line, query)
+                 );
+                 hits += 1;
+                 if hits == 200 {
+diff --git a/crates/jiguang-cli/tests/search_preview.rs b/crates/jiguang-cli/tests/search_preview.rs
+new file mode 100644
+index 0000000..ff7bd09
+--- /dev/null
++++ b/crates/jiguang-cli/tests/search_preview.rs
+@@ -0,0 +1 @@
++// placeholder

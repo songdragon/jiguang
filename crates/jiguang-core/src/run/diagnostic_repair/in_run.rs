@@ -10,6 +10,7 @@ use super::{
     DiagnosticRepair, RepairView, Run, Stage, behavior, compiler_site, current_failure,
     missing_function, regression_build, signature_lint,
 };
+use crate::run::delivery::DeliveryBudget;
 
 const MAX_FOCUSED_EDITS: usize = 2;
 
@@ -265,14 +266,21 @@ impl Recovery {
             end_line: Some(96),
         });
         let diagnostic_read = repair.read_diagnostic_source();
-        let prefix = (repair.hunk_line <= 96
-            && !repair
-                .recent_source(&ledger.history[repair.proof_index + 1..])
-                .is_some_and(|(_, source)| source.starts_with("1 | ")))
+        let cli_argument =
+            run.profile == ProfileId::OpenAiResponsesV9 && repair.rejected_cli_argument().is_some();
+        let prefix = (cli_argument
+            || (repair.hunk_line <= 96
+                && !repair
+                    .recent_source(&ledger.history[repair.proof_index + 1..])
+                    .is_some_and(|(_, source)| source.starts_with("1 | "))))
         .then(|| ToolCall::ReadFile {
             path: repair.path.clone(),
             start_line: Some(1),
-            end_line: Some(repair.hunk_line.saturating_add(42)),
+            end_line: Some(if cli_argument {
+                160
+            } else {
+                repair.hunk_line.saturating_add(42)
+            }),
         });
         let entry = self.activate(ledger, run, workspace, repair)?;
         let entry = match (entry, prefix) {
@@ -286,6 +294,48 @@ impl Recovery {
             (entry, _) => entry,
         };
         Some(append_example(append_example(entry, fixture), example))
+    }
+
+    pub(in crate::run) fn prepare_regression_example(
+        &self,
+        ledger: &Ledger,
+        run: &Run,
+        workspace: &Snapshot,
+        missing: &[String],
+        delivery: Option<&DeliveryBudget<'_>>,
+    ) -> Option<ToolCall> {
+        if !matches!(
+            run.profile,
+            ProfileId::OpenAiResponsesV9 | ProfileId::DeepSeekFlashMessagesV19
+        ) || !self.can_enter(ledger)
+            || !delivery.is_some_and(|budget| budget.can_use_discovery_slots_before_edit(2))
+        {
+            return None;
+        }
+        let target = if let Some(focus) = &self.focus {
+            let repair = &focus.repair;
+            let history = ledger.history.get(repair.proof_index + 1..)?;
+            if !repair.needs_fixture_example()
+                || !matches!(
+                    repair.stage(history, &focus.anchor, workspace),
+                    Some(Stage::Edit)
+                )
+            {
+                return None;
+            }
+            std::path::Path::new(&repair.path)
+        } else {
+            let passing = |id: &str| {
+                ledger.task.criterion(id).is_some() && !missing.iter().any(|value| value == id)
+            };
+            if !run.profile.regression_creation_ready(passing) {
+                return None;
+            }
+            delivery
+                .filter(|plan| plan.pending_file_missing())?
+                .pending_path()?
+        };
+        regression_build::example_action(ledger.revision_history(), target)
     }
 
     fn can_enter(&self, ledger: &Ledger) -> bool {

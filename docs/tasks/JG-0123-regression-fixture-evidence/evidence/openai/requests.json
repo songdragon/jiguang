@@ -1,0 +1,91 @@
+[
+  {
+    "seq": 99,
+    "attempt": 1,
+    "input_bytes": 17759,
+    "token_reservation": {
+      "input": {
+        "tokens": 17887,
+        "method": "encoded_bytes"
+      },
+      "output_tokens": 4113
+    },
+    "usage": {
+      "input_tokens": 4182,
+      "output_tokens": 682
+    },
+    "error": null
+  },
+  {
+    "seq": 110,
+    "attempt": 2,
+    "input_bytes": 14051,
+    "token_reservation": {
+      "input": {
+        "tokens": 6211,
+        "method": "receipt_calibrated"
+      },
+      "output_tokens": 6000
+    },
+    "usage": {
+      "input_tokens": 3194,
+      "output_tokens": 37
+    },
+    "error": {
+      "kind": "invalid_output",
+      "message": "Use edit_file for the target shown in the focused repair request.",
+      "usage": {
+        "input_tokens": 3194,
+        "output_tokens": 37
+      }
+    }
+  },
+  {
+    "seq": 112,
+    "attempt": 3,
+    "input_bytes": 14240,
+    "token_reservation": {
+      "input": {
+        "tokens": 6267,
+        "method": "receipt_calibrated"
+      },
+      "output_tokens": 6000
+    },
+    "usage": {
+      "input_tokens": 3231,
+      "output_tokens": 37
+    },
+    "error": {
+      "kind": "invalid_output",
+      "message": "Use edit_file for the target shown in the focused repair request.",
+      "usage": {
+        "input_tokens": 3231,
+        "output_tokens": 37
+      }
+    }
+  },
+  {
+    "seq": 114,
+    "attempt": 4,
+    "input_bytes": 14240,
+    "token_reservation": {
+      "input": {
+        "tokens": 6267,
+        "method": "receipt_calibrated"
+      },
+      "output_tokens": 4370
+    },
+    "usage": {
+      "input_tokens": 3231,
+      "output_tokens": 37
+    },
+    "error": {
+      "kind": "invalid_output",
+      "message": "Use edit_file for the target shown in the focused repair request.",
+      "usage": {
+        "input_tokens": 3231,
+        "output_tokens": 37
+      }
+    }
+  }
+]

@@ -1,4 +1,7 @@
-use std::path::{Component, Path};
+use std::{
+    collections::BTreeSet,
+    path::{Component, Path},
+};
 
 use crate::{
     event::Ledger,
@@ -58,20 +61,10 @@ pub(super) fn sibling_read(
     end_line: usize,
 ) -> Option<ToolCall> {
     let parent = target.parent().filter(|dir| !dir.as_os_str().is_empty())?;
-    let mut newer = history
-        .iter()
-        .rev()
-        .take_while(|entry| !entry.invalidates_file_versions());
-    if newer.clone().any(|entry| {
-        matches!(entry.intent.call, ToolCall::ReadFile { start_line, end_line: end, .. }
-            if start_line.is_none_or(|start| start == 1) && end.is_none_or(|end| end >= end_line))
-            && entry
-                .file_version()
-                .is_some_and(|(path, _)| eligible_sibling(Path::new(path), parent, target))
-    }) {
+    if has_sibling_read(history, parent, target, end_line) {
         return None;
     }
-    let path = newer.find_map(|entry| {
+    let path = current_history(history).find_map(|entry| {
         if !matches!(&entry.intent.call, ToolCall::ListFiles { path: Some(path) } if Path::new(path) == parent)
             || entry.result.status != ToolStatus::Ok
         {
@@ -90,6 +83,60 @@ pub(super) fn sibling_read(
     })
 }
 
+pub(super) fn example_action(history: &[ToolExchange], target: &Path) -> Option<ToolCall> {
+    const EXAMPLE_LINES: usize = 120;
+    let parent = target.parent().filter(|dir| !dir.as_os_str().is_empty())?;
+    let path = parent.to_str()?.to_owned();
+    let listing = ToolCall::ListFiles { path: Some(path) };
+    if let Some(read) = sibling_read(history, target, EXAMPLE_LINES) {
+        let ToolCall::ReadFile { path, .. } = &read else {
+            return None;
+        };
+        let already_attempted = current_history(history)
+            .take_while(|entry| {
+                !entry
+                    .confirmed_file_edits()
+                    .iter()
+                    .any(|edit| edit.path == *path)
+            })
+            .any(|entry| entry.result.status != ToolStatus::Skipped && entry.intent.call == read);
+        return (!already_attempted).then_some(read);
+    }
+    let attempted = current_history(history)
+        .any(|entry| entry.result.status != ToolStatus::Skipped && entry.intent.call == listing);
+    let observed_sibling = has_sibling_read(history, parent, target, 1);
+    (!attempted && !observed_sibling).then_some(listing)
+}
+
+fn current_history(history: &[ToolExchange]) -> impl Iterator<Item = &ToolExchange> {
+    history
+        .iter()
+        .rev()
+        .take_while(|entry| !entry.invalidates_file_versions())
+}
+
+fn has_sibling_read(
+    history: &[ToolExchange],
+    parent: &Path,
+    target: &Path,
+    end_line: usize,
+) -> bool {
+    let mut modified = BTreeSet::new();
+    current_history(history).any(|entry| {
+        modified.extend(
+            entry
+                .confirmed_file_edits()
+                .iter()
+                .map(|edit| edit.path.as_str()),
+        );
+        matches!(entry.intent.call, ToolCall::ReadFile { start_line, end_line: end, .. }
+            if start_line.is_none_or(|start| start == 1) && end.is_none_or(|end| end >= end_line))
+            && entry.file_version().is_some_and(|(path, _)| {
+                !modified.contains(path) && eligible_sibling(Path::new(path), parent, target)
+            })
+    })
+}
+
 fn eligible_sibling(path: &Path, parent: &Path, target: &Path) -> bool {
     path != target
         && path.parent() == Some(parent)
@@ -102,6 +149,69 @@ fn eligible_sibling(path: &Path, parent: &Path, target: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ports::{Effect, FileChange, FileReadDigest, ToolIntent, ToolResult};
+
+    fn exchange(call: ToolCall, effect: Effect, result: ToolResult) -> ToolExchange {
+        ToolExchange {
+            intent: ToolIntent {
+                execution_id: "fixture".into(),
+                batch_id: None,
+                call,
+                effect,
+                replay: None,
+            },
+            result,
+        }
+    }
+
+    #[test]
+    fn example_lookup_lists_once_and_rereads_only_after_a_version_change() {
+        let target = Path::new("tests/new.rs");
+        let listing = ToolCall::ListFiles {
+            path: Some("tests".into()),
+        };
+        assert_eq!(example_action(&[], target), Some(listing.clone()));
+        let listing = exchange(
+            listing,
+            Effect::ReadOnly,
+            ToolResult::new(
+                ToolStatus::Ok,
+                "Git workspace paths (untrusted names):\n{\"paths\":[\"tests/new.rs\",\"tests/example.rs\",\"../../old.rs\"]}",
+            ),
+        );
+        let read = ToolCall::ReadFile {
+            path: "tests/example.rs".into(),
+            start_line: Some(1),
+            end_line: Some(120),
+        };
+        let mut history = vec![listing];
+        assert_eq!(example_action(&history, target), Some(read.clone()));
+        history.push(exchange(
+            read.clone(),
+            Effect::ReadOnly,
+            ToolResult::new(ToolStatus::Error, "read error"),
+        ));
+        assert_eq!(example_action(&history, target), None);
+        let mut observed = ToolResult::new(ToolStatus::Ok, "example");
+        observed.file_read_sha256 = Some(Box::new(FileReadDigest("old".into())));
+        history.push(exchange(read.clone(), Effect::ReadOnly, observed));
+        assert_eq!(example_action(&history, target), None);
+        history.push(exchange(
+            ToolCall::WriteFile {
+                path: "tests/example.rs".into(),
+                contents: "modified".into(),
+                expected_sha256: Some("old".into()),
+            },
+            Effect::Files(vec![FileChange {
+                path: "tests/example.rs".into(),
+                before: Some("old".into()),
+                after: "new".into(),
+                preserve_displaced: false,
+            }]),
+            ToolResult::new(ToolStatus::Ok, "written"),
+        ));
+        assert_eq!(example_action(&history, target), Some(read));
+    }
 
     #[test]
     fn plain_rust_fixture_diagnostic_requires_the_registered_file() {

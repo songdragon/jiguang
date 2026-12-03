@@ -154,6 +154,14 @@ impl ProfileId {
         }
     }
 
+    pub(crate) fn regression_creation_ready(self, passing: impl Fn(&str) -> bool) -> bool {
+        match self {
+            Self::OpenAiResponsesV9 => passing("behavior") && passing("quality"),
+            Self::DeepSeekFlashMessagesV19 => passing("behavior"),
+            _ => false,
+        }
+    }
+
     pub(crate) fn instructions(self) -> Option<&'static str> {
         match self {
             Self::BaselineV1 => None,
