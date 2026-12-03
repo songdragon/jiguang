@@ -355,10 +355,13 @@ impl Recovery {
         missing: &[String],
         delivery: Option<&DeliveryBudget<'_>>,
     ) -> Option<ToolCall> {
-        if !matches!(
+        let baseline_creation = run.profile == ProfileId::BaselineV1;
+        let focused_profile = matches!(
             run.profile,
             ProfileId::OpenAiResponsesV9 | ProfileId::DeepSeekFlashMessagesV19
-        ) || !self.can_enter(ledger)
+        ) && self.can_enter(ledger);
+        if !(baseline_creation || focused_profile)
+            || ledger.recovery_start.is_some()
             || !delivery.is_some_and(|budget| budget.can_use_discovery_slots_before_edit(2))
         {
             return None;

@@ -121,6 +121,12 @@ impl Context<'_> {
             return repair_window.into_iter().collect();
         }
         let compiler_failure = local_compiler_failure(failures, self.task);
+        if self.profile == ProfileId::BaselineV1
+            && let Some(window) = compiler_failure
+                .and_then(|failure| narrow_regression_type_mismatch(self.task, failure))
+        {
+            return vec![window];
+        }
         let mut windows = diagnostic_windows(
             self.task,
             compiler_failure.map_or(failures, std::slice::from_ref),
@@ -453,6 +459,36 @@ impl Context<'_> {
         )
     }
 
+    pub(crate) fn versioned_verification_path<'a>(
+        &self,
+        failures: &[Value],
+        windows: &'a [SourceWindow],
+    ) -> Option<&'a str> {
+        if self.profile != ProfileId::BaselineV1 {
+            return None;
+        }
+        let path = windows.first()?.path.as_str();
+        if windows.iter().any(|window| window.path != path) {
+            return None;
+        }
+        (self.unwritten_implementation(failures).is_some()
+            || self.regression_compiler_failure(failures, path).is_some())
+        .then_some(path)
+    }
+
+    fn regression_compiler_failure<'a>(
+        &self,
+        failures: &'a [Value],
+        path: &str,
+    ) -> Option<&'a Value> {
+        self.task
+            .acceptance_criteria
+            .iter()
+            .any(|check| check.after_write.as_deref() == Some(path))
+            .then(|| local_compiler_failure(failures, self.task))
+            .flatten()
+    }
+
     pub(crate) fn verification_request<'a>(
         &'a self,
         failures: &[Value],
@@ -470,6 +506,23 @@ impl Context<'_> {
             && let Some(source) = self.verification_view(windows)
         {
             return self.implementation_repair_request(implementation, source, output, tools);
+        }
+        if edit_ready
+            && let Some(path) = self.versioned_verification_path(failures, windows)
+            && let Some(failure) = self.regression_compiler_failure(failures, path)
+            && let Some(source) = self.verification_view(windows)
+        {
+            return self.versioned_repair_request(
+                source,
+                output,
+                tools,
+                "Repair the current compiler error in the registered test using edit_file. Copy the path and version_id at the top level and put exact old and new strings in the edits array. Keep the intended regression and its assertions. Focus on the current diagnostic and preserve the verified implementation. The runtime reruns the registered checks.",
+                json!({
+                    "regression_path": path,
+                    "failed_compiler_check": failure,
+                    "remaining_checks": self.missing_criteria,
+                }),
+            );
         }
         let mut facts = self.task_projection();
         let compiler_failure = edit_ready
@@ -592,13 +645,10 @@ impl Context<'_> {
     fn implementation_repair_request<'a>(
         &'a self,
         implementation: SourceWindow,
-        mut source: SourceView<'a>,
+        source: SourceView<'a>,
         output: u64,
         tools: &'a [ToolSpec],
     ) -> ModelRequest<'a> {
-        source.clear_digests();
-        let mut task = self.task_requirements();
-        task["goal"] = json!(self.task.goal_without_registered_commands());
         let behavior = self.task.criterion("behavior").and_then(|check| {
             self.history.iter().rev().find_map(|entry| {
                 let proof = entry.failed_verification(check, self.task.revision)?;
@@ -606,19 +656,36 @@ impl Context<'_> {
                     .then(|| source_view::complete_suffix(&entry.result.output, 768))
             })
         });
-        let facts = json!({
-            "task": task,
-            "project_instructions": self.project_instructions,
-            "user_input": self.user_input,
-            "implementation_path": implementation.path,
-            "failed_behavior_output_untrusted": behavior,
-            "remaining_checks": self.missing_criteria,
-            "registered_test_to_create_after_implementation": self.pending_creation,
-        });
+        self.versioned_repair_request(
+            source,
+            output,
+            tools,
+            "Implement the failing behavior in the indicated source file. Use the fresh observed source and version_id for one precise edit_file call. The tool arguments have path and version_id at the top level, and old and new strings in each edits entry. Preserve the task boundaries, existing tests and lint policy. The registered test file still needs to be created after the implementation. The runtime checks the edited workspace.",
+            json!({
+                "implementation_path": implementation.path,
+                "failed_behavior_output_untrusted": behavior,
+                "remaining_checks": self.missing_criteria,
+                "registered_test_to_create_after_implementation": self.pending_creation,
+            }),
+        )
+    }
+
+    fn versioned_repair_request<'a>(
+        &'a self,
+        mut source: SourceView<'a>,
+        output: u64,
+        tools: &'a [ToolSpec],
+        instructions: &'static str,
+        mut facts: Value,
+    ) -> ModelRequest<'a> {
+        source.clear_digests();
+        let mut task = self.task_requirements();
+        task["goal"] = json!(self.task.goal_without_registered_commands());
+        facts["task"] = task;
+        facts["project_instructions"] = json!(self.project_instructions);
+        facts["user_input"] = json!(self.user_input);
         let mut items = vec![
-            PromptItem::Instructions(
-                "Implement the failing behavior in the indicated source file. Use the fresh observed source and version_id for one precise edit_file call. The tool arguments have path and version_id at the top level, and old and new strings in each edits entry. Preserve the task boundaries, existing tests and lint policy. The registered test file still needs to be created after the implementation. The runtime checks the edited workspace.",
-            ),
+            PromptItem::Instructions(instructions),
             PromptItem::TaskProjection(facts),
             PromptItem::SourceView(source),
         ];
@@ -655,6 +722,29 @@ fn repair_guidance<'a>(same_assertion: bool) -> PromptItem<'a> {
     PromptItem::LocalizedRepair(format!(
         "The last replacement left the same assertion failing. Trace the concrete failing input through the current code and calculate the observed and intended outcomes. Change the decision or calculation that produces the discrepancy. {edit}"
     ))
+}
+
+fn narrow_regression_type_mismatch(task: &Task, failure: &Value) -> Option<SourceWindow> {
+    let diagnostic = failure["untrusted_diagnostic"].as_str()?;
+    let mut errors = diagnostic
+        .lines()
+        .filter(|line| line.starts_with("error[E"));
+    if !errors.next()?.starts_with("error[E0308]:")
+        || errors.next().is_some()
+        || !diagnostic.contains("help: if you meant to write a string literal")
+    {
+        return None;
+    }
+    let (path, line) = diagnostic.lines().find_map(compiler_location)?;
+    let path = path.to_str()?;
+    task.acceptance_criteria
+        .iter()
+        .any(|check| check.after_write.as_deref() == Some(path))
+        .then(|| SourceWindow {
+            path: path.into(),
+            start: line.saturating_sub(4).max(1),
+            end: line.saturating_add(6),
+        })
 }
 
 fn missing_function_site(diagnostic: &str) -> Option<(&Path, usize, &str)> {
@@ -937,6 +1027,39 @@ fn diagnostic(output: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn type_repair_keeps_the_primary_window_for_a_registered_fixture() {
+        let mut task = Task {
+            id: "fixture".into(),
+            revision: 1,
+            goal: "Add a search test.".into(),
+            constraints: vec![],
+            acceptance_criteria: vec![crate::task::AcceptanceCriterion {
+                id: "regression".into(),
+                requirement: "Run the test.".into(),
+                argv: vec!["test".into()],
+                after_write: Some("tests/search.rs".into()),
+            }],
+            allowed_commands: vec![],
+        };
+        let log = concat!(
+            "error[E0308]: mismatched types\n --> tests/search.rs:183:35\n",
+            "note: function defined here\n --> tests/search.rs:11:4\n",
+            "help: if you meant to write a string literal, use double quotes\n",
+        );
+        let failure = json!({"untrusted_diagnostic":log});
+        let window = narrow_regression_type_mismatch(&task, &failure).unwrap();
+        assert_eq!(
+            (&window.path[..], window.start, window.end),
+            ("tests/search.rs", 179, 189)
+        );
+        let multiple =
+            json!({"untrusted_diagnostic": format!("{log}error[E0425]: missing helper")});
+        assert!(narrow_regression_type_mismatch(&task, &multiple).is_none());
+        task.acceptance_criteria[0].after_write = None;
+        assert!(narrow_regression_type_mismatch(&task, &failure).is_none());
+    }
 
     #[test]
     fn a_search_hint_survives_an_unrelated_confirmed_write_only() {

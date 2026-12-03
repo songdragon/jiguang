@@ -1,4 +1,5 @@
 {
+  "workspace_setup_argv": ["git", "init", "-q", "--template="],
   "fixture_file": "sample.txt",
   "fixture_contents": "the needle is here\n",
   "script_file": "fake-search.json",
@@ -11,5 +12,9 @@
     {"action":"tool","call":{"tool":"verify","criterion_id":"behavior"}},
     {"action":"finish","message":"Checked the fixture."}
   ],
-  "output_args": ["status", "--events"]
+  "output_args": ["status", "--events"],
+  "status_event_examples": [
+    {"kind":"tool_started","intent":{"execution_id":"example","call":{"tool":"search","query":"needle","path":"sample.txt"}}},
+    {"kind":"tool_finished","execution_id":"example","result":{"status":"ok","output":"Matches: 1. Unreadable, non-text or oversized files skipped: 0. Limited: false.\nsample.txt:1:the needle is here\n"}}
+  ]
 }

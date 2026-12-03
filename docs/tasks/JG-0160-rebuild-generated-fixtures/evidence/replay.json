@@ -1,0 +1,113 @@
+{
+  "before": {
+    "bytes": 10932,
+    "settings": {
+      "type": "disabled"
+    },
+    "tools": {
+      "edit_file": {
+        "additionalProperties": false,
+        "properties": {
+          "edits": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "new": {
+                  "type": "string"
+                },
+                "old": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "old",
+                "new"
+              ],
+              "type": "object"
+            },
+            "maxItems": 32,
+            "minItems": 1,
+            "type": "array"
+          },
+          "path": {
+            "enum": [
+              "crates/jiguang-cli/tests/search_preview.rs"
+            ],
+            "type": "string"
+          },
+          "version_id": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "version_id",
+          "edits"
+        ],
+        "type": "object"
+      }
+    },
+    "reads": [
+      {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/search_preview.rs",
+        "start_line": 150,
+        "end_line": 206
+      }
+    ],
+    "fixture_contract": false,
+    "old_compiler_failure": true
+  },
+  "after": {
+    "bytes": 7517,
+    "settings": {
+      "type": "disabled"
+    },
+    "tools": {
+      "edit_lines": {
+        "additionalProperties": false,
+        "properties": {
+          "end_line": {
+            "enum": [
+              275
+            ],
+            "type": "integer"
+          },
+          "new": {
+            "type": "string"
+          },
+          "start_line": {
+            "enum": [
+              1
+            ],
+            "type": "integer"
+          },
+          "version_id": {
+            "enum": [
+              21
+            ],
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version_id",
+          "start_line",
+          "end_line",
+          "new"
+        ],
+        "type": "object"
+      }
+    },
+    "reads": [
+      {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/search_preview.rs",
+        "start_line": 1,
+        "end_line": 400
+      }
+    ],
+    "fixture_contract": true,
+    "old_compiler_failure": true
+  }
+}

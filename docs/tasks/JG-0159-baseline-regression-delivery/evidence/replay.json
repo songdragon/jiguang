@@ -1,0 +1,218 @@
+{
+  "before": {
+    "bytes": 11113,
+    "tools": {
+      "read_file": {
+        "additionalProperties": false,
+        "properties": {
+          "end_line": {
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "start_line": {
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "end_line",
+          "path",
+          "start_line"
+        ],
+        "type": "object"
+      },
+      "read_artifact": {
+        "additionalProperties": false,
+        "properties": {
+          "end_line": {
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "start_line": {
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "end_line",
+          "id",
+          "start_line"
+        ],
+        "type": "object"
+      },
+      "search": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "query"
+        ],
+        "type": "object"
+      },
+      "apply_patch": {
+        "additionalProperties": false,
+        "properties": {
+          "edits": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "expected_sha256": {
+                  "type": "string"
+                },
+                "new": {
+                  "type": "string"
+                },
+                "old": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "expected_sha256",
+                "old",
+                "new"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "edits"
+        ],
+        "type": "object"
+      },
+      "write_file": {
+        "additionalProperties": false,
+        "properties": {
+          "contents": {
+            "type": "string"
+          },
+          "expected_sha256": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contents",
+          "expected_sha256",
+          "path"
+        ],
+        "type": "object"
+      },
+      "verify": {
+        "additionalProperties": false,
+        "properties": {
+          "criterion_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "criterion_id"
+        ],
+        "type": "object"
+      },
+      "request_input": {
+        "additionalProperties": false,
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "type": "object"
+      }
+    },
+    "preparation": [],
+    "example": null,
+    "checks": null,
+    "verified": null
+  },
+  "after": {
+    "bytes": 9670,
+    "tools": {
+      "create_file": {
+        "additionalProperties": false,
+        "properties": {
+          "contents": {
+            "type": "string"
+          },
+          "path": {
+            "enum": [
+              "crates/jiguang-cli/tests/search_preview.rs"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "contents"
+        ],
+        "type": "object"
+      }
+    },
+    "preparation": [
+      {
+        "tool": "list_files",
+        "path": "crates/jiguang-cli/tests"
+      },
+      {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/completion_contract.rs",
+        "start_line": 1,
+        "end_line": 120
+      }
+    ],
+    "example": {
+      "contract": "Launch with std::process::Command::new(env!(\"CARGO_BIN_EXE_jiguang\")). Initialize the temporary workspace with workspace_setup_argv and check that it succeeds. Keep --data-dir outside it. Write fixture_contents and serialize only the script array. Pass each run_args entry as one argument, including inline JSON after --accept. Its argv runs an external program. Parse status JSON lines. Select tool_started by intent.call.tool and match its intent.execution_id to tool_finished.execution_id. Use the status_event_examples for the event field names and success status. Assert the recorded search output. The integration test can use std, tempfile and serde_json directly.\n{\n  \"workspace_setup_argv\": [\"git\", \"init\", \"-q\", \"--template=\"],\n  \"fixture_file\": \"sample.txt\",\n  \"fixture_contents\": \"the needle is here\\n\",\n  \"script_file\": \"fake-search.json\",\n  \"run_args\": [\n    \"run\", \"Inspect the fixture\", \"--fake-script\", \"fake-search.json\", \"--accept\",\n    \"{\\\"id\\\":\\\"behavior\\\",\\\"requirement\\\":\\\"Run the fixture check\\\",\\\"argv\\\":[\\\"true\\\"]}\"\n  ],\n  \"script\": [\n    {\"action\":\"tool\",\"call\":{\"tool\":\"search\",\"query\":\"needle\",\"path\":\"sample.txt\"}},\n    {\"action\":\"tool\",\"call\":{\"tool\":\"verify\",\"criterion_id\":\"behavior\"}},\n    {\"action\":\"finish\",\"message\":\"Checked the fixture.\"}\n  ],\n  \"output_args\": [\"status\", \"--events\"],\n  \"status_event_examples\": [\n    {\"kind\":\"tool_started\",\"intent\":{\"execution_id\":\"example\",\"call\":{\"tool\":\"search\",\"query\":\"needle\",\"path\":\"sample.txt\"}}},\n    {\"kind\":\"tool_finished\",\"execution_id\":\"example\",\"result\":{\"status\":\"ok\",\"output\":\"Matches: 1. Unreadable, non-text or oversized files skipped: 0. Limited: false.\\nsample.txt:1:the needle is here\\n\"}}\n  ]\n}\n",
+      "path": "crates/jiguang-cli/tests/completion_contract.rs"
+    },
+    "checks": [
+      "regression"
+    ],
+    "verified": [
+      "behavior",
+      "compile",
+      "format",
+      "quality"
+    ]
+  }
+}

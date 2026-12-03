@@ -45,9 +45,14 @@ pub(super) fn observed_checks<'a>(
     run: &Run,
     workspace: &Snapshot,
 ) -> Vec<ObservedCheck<'a>> {
-    let generated_baseline_footer =
-        run.profile == ProfileId::BaselineV1 && ledger.task.has_registered_command_footer();
-    if !run.profile.shows_check_history() && !generated_baseline_footer {
+    let tracked_baseline = run.profile == ProfileId::BaselineV1
+        && (ledger.task.has_registered_command_footer()
+            || ledger
+                .task
+                .acceptance_criteria
+                .iter()
+                .any(|check| check.after_write.is_some()));
+    if !run.profile.shows_check_history() && !tracked_baseline {
         return Vec::new();
     }
     let show_repeated_failures = run.profile.preserves_responses_task_history();
@@ -345,6 +350,7 @@ impl RequestMode<'_, '_> {
             {
                 2048
             }
+            Self::Repair(view) | Self::CompactRepair(view) if view.rebuilds_fixture() => 2048,
             Self::Repair(view) | Self::CompactRepair(view)
                 if view.awaiting_registered_edit()
                     || view.repairs_observed_regression_helper()
@@ -954,8 +960,8 @@ pub(super) fn prepare_request(
         .delivery
         .and_then(|plan| plan.compact_tools(context.tools))
         .unwrap_or_default();
-    let implementation = verification_edit
-        .then(|| context.unwritten_implementation(&current_failures))
+    let versioned_verification = verification_edit
+        .then(|| context.versioned_verification_path(&current_failures, &verification_windows))
         .flatten();
     let mut verification_tools: Vec<_> = context
         .tools
@@ -967,9 +973,9 @@ pub(super) fn prepare_request(
         .filter(|tool| tool.name != "run_command" || !context.granted_commands.is_empty())
         .cloned()
         .collect();
-    if let Some(implementation) = &implementation {
+    if let Some(path) = versioned_verification {
         let mut edit = crate::tool_specs::versioned_edit_tool();
-        edit.parameters["properties"]["path"]["enum"] = serde_json::json!([implementation.path]);
+        edit.parameters["properties"]["path"]["enum"] = serde_json::json!([path]);
         verification_tools.retain(|tool| tool.name == "request_input");
         verification_tools.push(edit);
     }
@@ -1135,7 +1141,7 @@ pub(super) fn prepare_request(
         });
         let verification_edit = if verification_edit_ready {
             Some(VerificationActions {
-                bind_file_versions: implementation.is_some(),
+                bind_file_versions: versioned_verification.is_some(),
                 edits: source_view
                     .or(review_source.as_ref())
                     .ok_or_else(|| {

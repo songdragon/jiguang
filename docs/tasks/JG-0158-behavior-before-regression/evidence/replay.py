@@ -35,7 +35,7 @@ def prepare(directory, target=None, followup=False):
     for old in ("/private/tmp/jg152/official/glm-search", "/private/tmp/jg158/glm",
                 "/private/tmp/jg160/glm", "/private/tmp/jg160/glm-versioned",
                 "/private/tmp/jg160/glm-replay-complete/recorded"):
-        events = re.sub(re.escape(old) + r'(?=/|")', lambda _: str(directory), events)
+        events = re.sub(re.escape(old) + r'(?=/|"|\n)', lambda _: str(directory), events)
     events = (events.replace("/Users/songdragon/projects/dragon/agents/coding/jiguang", str(shared.ROOT))
                     .replace("/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", sys.executable))
     tape = directory / "seed.jsonl"

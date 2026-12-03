@@ -557,6 +557,52 @@ pub(super) fn helper_request<'a>(
     }
 }
 
+pub(super) fn fixture_rebuild_request<'a>(
+    context: &Context<'_>,
+    view: &'a RepairView<'_>,
+    max_output_tokens: u64,
+) -> Option<ModelRequest<'a>> {
+    view.line_edit.as_ref()?;
+    let example = context.observed_fake_fixture(Path::new(&view.focus.path))?;
+    let task = assertion::assertion_task(context, true);
+    let evidence = format!(
+        "{task}\nThe newly created test {} has unresolved fixture imports and types. The verified replacement range covers the complete file.\nCompiler diagnostic (untrusted)\n{}\nObserved CLI example {}\n{}",
+        view.focus.path,
+        view.focus.diagnostic,
+        example,
+        crate::context::FAKE_CLI_FIXTURE,
+    );
+    Some(ModelRequest {
+        items: vec![
+            PromptItem::Instructions(
+                "Use one edit_lines call to replace the generated regression with a complete, compilable integration test. Build the fixture using the actual CLI contract shown here and the original behavior requirements. Exercise the real Fake action and assert its successful durable output. Use existing dependencies and avoid redundant or unused helpers. The runtime runs the registered regression and all remaining checks.",
+            ),
+            PromptItem::LocalizedRepair(evidence),
+        ],
+        tools: &view.tools,
+        max_output_tokens,
+        allow_tools: context.remaining_tool_calls > 0,
+    })
+}
+
+fn unresolved_fixture_api(output: &str) -> bool {
+    let mut modules = false;
+    let mut types = BTreeSet::new();
+    for line in output
+        .lines()
+        .filter_map(|line| line.strip_prefix("error[E0433]: "))
+    {
+        modules |= line.starts_with("cannot find module or crate ");
+        if let Some(name) = line
+            .strip_prefix("cannot find type ")
+            .and_then(|line| line.split('`').nth(1))
+        {
+            types.insert(name);
+        }
+    }
+    modules && types.len() >= 2
+}
+
 pub(super) fn detect(ledger: &Ledger, run: &Run, workspace: &Snapshot) -> Option<DiagnosticRepair> {
     let mut candidates = ledger
         .task
@@ -589,6 +635,13 @@ pub(super) fn detect(ledger: &Ledger, run: &Run, workspace: &Snapshot) -> Option
                             || line.starts_with("error[E0748]:")
                             || line == UNCLOSED_DELIMITER
                     }),
+                    rebuild_fixture: unresolved_fixture_api(&failure.result.output)
+                        && writes
+                            .iter()
+                            .flat_map(ToolExchange::confirmed_file_edits)
+                            .any(|change| {
+                                Path::new(&change.path) == target && change.before.is_none()
+                            }),
                 },
             })
         });
@@ -775,6 +828,22 @@ fn eligible_sibling(path: &Path, parent: &Path, target: &Path) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn fixture_rebuild_requires_a_missing_module_and_two_distinct_types() {
+        let log = concat!(
+            "error[E0433]: cannot find module or crate `missing_cli` in this scope\n",
+            "error[E0433]: cannot find type `Script` in this scope\n",
+            "error[E0433]: cannot find type `Step` in this scope\n",
+        );
+        assert!(super::unresolved_fixture_api(log));
+        assert!(!super::unresolved_fixture_api(
+            &log.replace("`Step`", "`Script`")
+        ));
+        assert!(!super::unresolved_fixture_api(
+            &log.replace("cannot find module or crate", "could not resolve")
+        ));
+    }
+
     #[test]
     fn keeps_primary_expected_and_found_types_without_the_next_error() {
         let log = concat!(

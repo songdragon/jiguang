@@ -491,7 +491,7 @@ async fn drive(
                 .or_else(|| recovery.prepare_check_repair(ledger, run, &workspace))
             {
                 Some(RecoveryEntry::Read(calls)) => calls,
-                _ => recovery
+                _ if !model.preserves_request_prefix() => recovery
                     .prepare_regression_example(
                         ledger,
                         run,
@@ -501,6 +501,7 @@ async fn drive(
                     )
                     .into_iter()
                     .collect(),
+                _ => Vec::new(),
             }
         };
         if !runtime_actions.is_empty() {

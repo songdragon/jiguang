@@ -24,3 +24,5 @@ GLM 修改了工具说明后，行为检查仍报搜索预览遗漏匹配文字�
 在相同补丁上独立执行了公开行为和额外行为用例，两者均通过。编译、格式和质量通过，集成测试失败。完整评分按原规则在交付范围门槛未通过。已用候选补丁和事件重建写后检查点，CLI 显示唯一缺项是注册回归。 [独立复评](evidence/independent.json) · [候选补丁](evidence/candidate.diff)
 
 最终吉光构建通过格式、严格 Clippy、250 项 Rust 测试、20 道离线题、4 道写后恢复及 8 个签名 Messages 场景。
+
+生成登记回归和后续修复走 [JG-0159](../JG-0159-baseline-regression-delivery/README.md)。

@@ -1,0 +1,223 @@
+diff --git a/crates/jiguang-platform/src/tools.rs b/crates/jiguang-platform/src/tools.rs
+index 8fc3f22..8b228f8 100644
+--- a/crates/jiguang-platform/src/tools.rs
++++ b/crates/jiguang-platform/src/tools.rs
+@@ -441,7 +441,7 @@ impl WorkspaceTools<'_> {
+                     "{}:{}:{}",
+                     path.display(),
+                     index + 1,
+-                    preview(line, 512)
++                    line_preview(line, query)
+                 );
+                 hits += 1;
+                 if hits == 200 {
+@@ -654,6 +654,50 @@ pub fn validate_argv(argv: &[String]) -> Result<(), ToolResult> {
+     Ok(())
+ }
+ 
++fn line_preview(line: &str, literal: &str) -> String {
++    const LIMIT: usize = 512;
++    const MARKER: &str = "…";
++
++    if line.len() <= LIMIT {
++        return line.to_owned();
++    }
++
++    let match_start = line.find(literal).unwrap_or(0);
++    let mut core_end = match_start + literal.len().min(256);
++    while core_end > match_start && !line.is_char_boundary(core_end) {
++        core_end -= 1;
++    }
++
++    let max_before = LIMIT.saturating_sub((core_end - match_start) + 2 * MARKER.len());
++    let mut start = match_start.saturating_sub(max_before);
++    while start < match_start && !line.is_char_boundary(start) {
++        start += 1;
++    }
++
++    let prefix = start > 0;
++    let mut remaining = LIMIT
++        .saturating_sub(core_end - start)
++        .saturating_sub(if prefix { MARKER.len() } else { 0 });
++    if core_end < line.len() {
++        remaining = remaining.saturating_sub(MARKER.len());
++    }
++
++    let mut end = core_end + remaining.min(line.len() - core_end);
++    while end > core_end && !line.is_char_boundary(end) {
++        end -= 1;
++    }
++
++    let mut output = String::with_capacity(LIMIT + 2 * MARKER.len());
++    if prefix {
++        output.push_str(MARKER);
++    }
++    output.push_str(&line[start..end]);
++    if end < line.len() {
++        output.push_str(MARKER);
++    }
++    output
++}
++
+ fn preview(text: &str, limit: usize) -> String {
+     if text.len() <= limit {
+         return text.to_owned();
+diff --git a/crates/jiguang-cli/tests/search_preview.rs b/crates/jiguang-cli/tests/search_preview.rs
+new file mode 100644
+index 0000000..b0c0b92
+--- /dev/null
++++ b/crates/jiguang-cli/tests/search_preview.rs
+@@ -0,0 +1,153 @@
++use std::fs;
++use std::path::Path;
++use std::process::Command;
++
++use serde_json::Value;
++
++const EXAMPLE: &str = r#"{
++  "workspace_setup_argv": ["git", "init", "-q", "--template="],
++  "fixture_file": "sample.txt",
++  "fixture_contents": "the needle is here\n",
++  "script_file": "fake-search.json",
++  "run_args": [
++    "run", "Inspect the fixture", "--fake-script", "fake-search.json", "--accept",
++    "{\"id\":\"behavior\",\"requirement\":\"Run the fixture check\",\"argv\":[\"true\"]}"
++  ],
++  "script": [
++    {"action":"tool","call":{"tool":"search","query":"needle","path":"sample.txt"}},
++    {"action":"tool","call":{"tool":"verify","criterion_id":"behavior"}},
++    {"action":"finish","message":"Checked the fixture."}
++  ],
++  "output_args": ["status", "--events"],
++  "status_event_examples": [
++    {"kind":"tool_started","intent":{"execution_id":"example","call":{"tool":"search","query":"needle","path":"sample.txt"}}},
++    {"kind":"tool_finished","execution_id":"example","result":{"status":"ok","output":"Matches: 1. Unreadable, non-text or oversized files skipped: 0. Limited: false.\nsample.txt:1:the needle is here\n"}}
++  ]
++}"#;
++
++#[test]
++fn search_preview_reports_match_in_fake_model_run() {
++    let example: Value = serde_json::from_str(EXAMPLE).expect("embedded contract example");
++
++    let setup_argv: Vec<String> = example["workspace_setup_argv"]
++        .as_array()
++        .expect("workspace_setup_argv")
++        .iter()
++        .map(|value| value.as_str().expect("argv entry").to_string())
++        .collect();
++    let workspace = tempfile::tempdir().expect("temporary workspace");
++    let data_dir = tempfile::tempdir().expect("temporary data dir");
++
++    let status = Command::new(&setup_argv[0])
++        .args(&setup_argv[1..])
++        .current_dir(workspace.path())
++        .status()
++        .expect("run workspace setup");
++    assert!(status.success(), "workspace setup failed");
++
++    let fixture_file = example["fixture_file"].as_str().expect("fixture_file");
++    let fixture_contents = example["fixture_contents"]
++        .as_str()
++        .expect("fixture_contents");
++    fs::write(workspace.path().join(fixture_file), fixture_contents).expect("write fixture");
++
++    let script = example["script"].as_array().expect("script");
++    let script_file = example["script_file"].as_str().expect("script_file");
++    fs::write(
++        workspace.path().join(script_file),
++        serde_json::to_string(script).expect("serialize script"),
++    )
++    .expect("write fake script");
++
++    let run_args: Vec<String> = example["run_args"]
++        .as_array()
++        .expect("run_args")
++        .iter()
++        .map(|value| value.as_str().expect("run arg").to_string())
++        .collect();
++
++    let output = Command::new(env!("CARGO_BIN_EXE_jiguang"))
++        .args(&run_args)
++        .current_dir(workspace.path())
++        .env("JIGUANG_DATA_DIR", data_dir.path())
++        .output()
++        .expect("run jiguang");
++    assert!(
++        output.status.success(),
++        "run failed: {}",
++        String::from_utf8_lossy(&output.stderr)
++    );
++
++    let output_args: Vec<String> = example["output_args"]
++        .as_array()
++        .expect("output_args")
++        .iter()
++        .map(|value| value.as_str().expect("output arg").to_string())
++        .collect();
++
++    let events_output = Command::new(env!("CARGO_BIN_EXE_jiguang"))
++        .args(&output_args)
++        .current_dir(workspace.path())
++        .env("JIGUANG_DATA_DIR", data_dir.path())
++        .output()
++        .expect("read status events");
++    assert!(
++        events_output.status.success(),
++        "status failed: {}",
++        String::from_utf8_lossy(&events_output.stderr)
++    );
++
++    let events: Vec<Value> = String::from_utf8_lossy(&events_output.stdout)
++        .lines()
++        .filter(|line| !line.trim().is_empty())
++        .map(|line| serde_json::from_str(line).expect("status event json line"))
++        .collect();
++
++    let example_started = &example["status_event_examples"][0];
++    let started_fields = &example_started["intent"];
++    let tool_name = example_started["intent"]["call"]["tool"]
++        .as_str()
++        .expect("tool name");
++
++    let started = events
++        .iter()
++        .find(|event| {
++            event["kind"] == example_started["kind"]
++                && event["intent"]["call"]["tool"] == started_fields["call"]["tool"]
++        })
++        .expect("search tool_started event");
++
++    let execution_id = started["intent"]["execution_id"]
++        .as_str()
++        .expect("execution id");
++    assert_eq!(
++        started["intent"]["call"]["query"],
++        started_fields["call"]["query"]
++    );
++
++    let finished = events
++        .iter()
++        .find(|event| {
++            event["kind"] == example["status_event_examples"][1]["kind"]
++                && event["execution_id"] == execution_id
++        })
++        .expect("matching tool_finished event");
++    assert_eq!(
++        finished["result"]["status"],
++        example["status_event_examples"][1]["result"]["status"]
++    );
++
++    let expected = example["status_event_examples"][1]["result"]["output"]
++        .as_str()
++        .expect("expected output");
++    let recorded = finished["result"]["output"]
++        .as_str()
++        .expect("recorded output");
++    assert_eq!(recorded, expected, "search output mismatch");
++    assert!(
++        recorded.contains(&format!("{fixture_file}:1:")),
++        "search output should locate the match: {tool_name}"
++    );
++
++    assert!(Path::new(&workspace.path().join(fixture_file)).exists());
++}

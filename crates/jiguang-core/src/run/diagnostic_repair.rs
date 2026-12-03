@@ -40,6 +40,7 @@ enum Cause {
         criterion: String,
         missing_helper: Option<String>,
         lexical_failure: bool,
+        rebuild_fixture: bool,
     },
     SignatureLint(signature_lint::Caller),
     MinimumRustVersion,
@@ -367,6 +368,14 @@ impl DiagnosticRepair {
         {
             return formatter_line_edit(version, primary, &self.diagnostic);
         }
+        if self.rebuild_fixture()
+            && regression_build::fully_observed(context, version, primary)
+            && context
+                .observed_fake_fixture(Path::new(&self.path))
+                .is_some()
+        {
+            return LineEdit::new(version, primary).map(LineEdit::whole_range);
+        }
         if profile == ProfileId::DeepSeekFlashMessagesV19
             && (self.is_incomplete_single_line_test(primary)
                 || (self.lexical_regression()
@@ -558,7 +567,24 @@ impl DiagnosticRepair {
                 .contains("[\"run_id\"].as_str().unwrap()")
     }
 
+    fn rebuild_fixture(&self) -> bool {
+        matches!(
+            self.cause,
+            Cause::RegressionBuild {
+                rebuild_fixture: true,
+                ..
+            }
+        )
+    }
+
     fn read_diagnostic_source(&self) -> ToolCall {
+        if self.rebuild_fixture() {
+            return ToolCall::ReadFile {
+                path: self.path.clone(),
+                start_line: Some(1),
+                end_line: Some(400),
+            };
+        }
         if self.local_delimiter() {
             return ToolCall::ReadFile {
                 path: self.path.clone(),
@@ -623,7 +649,8 @@ impl DiagnosticRepair {
     }
 
     fn read_regression_prefix(&self) -> bool {
-        (!self.local_delimiter() && self.lexical_regression() && self.hunk_line <= 96)
+        self.rebuild_fixture()
+            || (!self.local_delimiter() && self.lexical_regression() && self.hunk_line <= 96)
             || (matches!(self.cause, Cause::RegressionBuild { .. })
                 && self.hunk_line <= 144
                 && regression_build::unit_result_error(&self.diagnostic))
@@ -1153,6 +1180,10 @@ impl RepairView<'_> {
         matches!(self.focus.cause, Cause::RegressionBuild { .. })
     }
 
+    pub(super) fn rebuilds_fixture(&self) -> bool {
+        self.focus.rebuild_fixture() && self.line_edit.is_some()
+    }
+
     pub(super) fn can_compact_regression_build(&self) -> bool {
         self.repairs_regression_build() && matches!(self.stage, Stage::Edit)
     }
@@ -1392,6 +1423,12 @@ impl RepairView<'_> {
                 edit.source(),
                 max_output_tokens,
             );
+        }
+        if self.rebuilds_fixture()
+            && let Some(request) =
+                regression_build::fixture_rebuild_request(context, self, max_output_tokens)
+        {
+            return request;
         }
         let span = self.focus.diagnostic.lines().count().max(3);
         let mut action = match self.stage {

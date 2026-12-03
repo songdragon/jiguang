@@ -25,7 +25,7 @@ mod verification;
 pub use source_view::SourceView;
 pub(crate) const REGRESSION_EXAMPLE_BYTES: usize = 5 * 1024;
 pub(crate) const FAKE_CLI_FIXTURE: &str = concat!(
-    "Launch with std::process::Command::new(env!(\"CARGO_BIN_EXE_jiguang\")). Keep --data-dir outside the temporary Git workspace. Write fixture_contents and serialize only the script array. Pass each run_args entry as one argument, including inline JSON after --accept. Its argv runs an external program. Parse status JSON lines and match tool_started to tool_finished by execution_id. Assert the tool output. The integration test can use std, tempfile and serde_json directly.\n",
+    "Launch with std::process::Command::new(env!(\"CARGO_BIN_EXE_jiguang\")). Initialize the temporary workspace with workspace_setup_argv and check that it succeeds. Keep --data-dir outside it. Write fixture_contents and serialize only the script array. Pass each run_args entry as one argument, including inline JSON after --accept. Its argv runs an external program. Parse status JSON lines. Select tool_started by intent.call.tool and match its intent.execution_id to tool_finished.execution_id. Use the status_event_examples for the event field names and success status. Assert the recorded search output. The integration test can use std, tempfile and serde_json directly.\n",
     include_str!("context/fake_cli_fixture.json"),
 );
 pub(crate) use source_view::{
@@ -866,7 +866,8 @@ impl Context<'_> {
         let mut task = self.task_requirements();
         if matches!(
             self.profile,
-            ProfileId::OpenAiResponsesV5
+            ProfileId::BaselineV1
+                | ProfileId::OpenAiResponsesV5
                 | ProfileId::OpenAiResponsesV6
                 | ProfileId::OpenAiResponsesV7
                 | ProfileId::OpenAiResponsesV8
@@ -906,9 +907,12 @@ impl Context<'_> {
                 fields.remove("feedback");
             }
         }
+        let baseline_creation =
+            self.pending_file_missing() && self.profile == ProfileId::BaselineV1;
         let focused_flash_creation =
             self.profile == ProfileId::DeepSeekFlashMessagesV19 && self.pending_file_missing();
-        if (focused_flash_creation
+        let use_fixture_contract = focused_flash_creation || baseline_creation;
+        if (use_fixture_contract
             || matches!(
                 self.profile,
                 ProfileId::OpenAiResponsesV6
@@ -918,11 +922,11 @@ impl Context<'_> {
             ))
             && let Some(path) = target
         {
-            let fake_fixture = focused_flash_creation
+            let fake_fixture = use_fixture_contract
                 .then(|| self.observed_fake_fixture(path))
                 .flatten();
             let example_bytes =
-                if focused_flash_creation || self.profile == ProfileId::OpenAiResponsesV9 {
+                if use_fixture_contract || self.profile == ProfileId::OpenAiResponsesV9 {
                     REGRESSION_EXAMPLE_BYTES
                 } else {
                     3072
@@ -1035,7 +1039,8 @@ impl Context<'_> {
                 ProfileId::OpenAiResponsesV8
                     | ProfileId::OpenAiResponsesV9
                     | ProfileId::DeepSeekFlashMessagesV19
-            ) {
+            ) || (self.profile == ProfileId::BaselineV1 && self.pending_file_missing())
+            {
                 if source.len() <= bytes {
                     return vec![(name, source)];
                 }
