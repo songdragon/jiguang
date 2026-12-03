@@ -1,0 +1,49 @@
+{
+  "binary_sha256": "5ad960b971e021fa860083833636f2c59b65f67046e491eb2ee929dcf96cda0d",
+  "subject": "events",
+  "start_run": "6efa77c4-99bb-41db-89c5-17c4618c9002",
+  "start_paths": [
+    " M crates/jiguang-cli/src/commands.rs",
+    " M crates/jiguang-cli/src/inspection.rs",
+    " M crates/jiguang-cli/src/main.rs",
+    " M crates/jiguang-platform/src/storage/sqlite.rs",
+    "?? crates/jiguang-cli/tests/event_pages.rs"
+  ],
+  "start_patch_sha256": "05e82d463977065c704c39b5b848dfaefca4d4eeba192c9b7d26ece1fb99a7f1",
+  "prior_outcome": "budget_exhausted",
+  "prior_run_tokens": 7391,
+  "prior_cumulative_tokens": 266251,
+  "provider": {
+    "api_key_env": "DEEPSEEK_API_KEY",
+    "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+    "model": "deepseek-flash",
+    "provider": "messages",
+    "thinking": "enabled",
+    "vendor": "deepseek"
+  },
+  "settings": [
+    "--profile",
+    "deepseek-flash-messages-v19",
+    "--max-tokens",
+    "12000",
+    "--max-input-bytes",
+    "32000",
+    "--max-output-tokens",
+    "6000",
+    "--max-tools",
+    "18",
+    "--max-steps",
+    "1",
+    "--max-runs",
+    "1",
+    "--timeout",
+    "300",
+    "--request-timeout",
+    "70",
+    "--format-on-closeout",
+    "format",
+    "--allow-command",
+    "[\"rustfmt\", \"--edition\", \"2024\", \"--config\", \"skip_children=true\", \"crates/jiguang-cli/tests/event_pages.rs\"]",
+    "--review-before-completion"
+  ]
+}

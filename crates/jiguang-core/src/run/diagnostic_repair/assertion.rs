@@ -30,7 +30,7 @@ impl Assertion {
         let mut lines = log.lines();
         let location = lines.find_map(panic_location)?;
         let assertion = lines.next()?.trim();
-        if assertion.is_empty() || lines.clone().any(|line| panic_location(line).is_some()) {
+        if assertion.is_empty() || has_distinct_panic(lines.clone(), location, assertion) {
             return None;
         }
         let is_equality = assertion.starts_with("assertion `left == right` failed");
@@ -106,6 +106,19 @@ impl Assertion {
             diagnostic_site: None,
         })
     }
+}
+
+fn has_distinct_panic<'a>(
+    mut lines: impl Iterator<Item = &'a str>,
+    location: &str,
+    assertion: &str,
+) -> bool {
+    while let Some(other) = lines.find_map(panic_location) {
+        if other != location || lines.next().map(str::trim) != Some(assertion) {
+            return true;
+        }
+    }
+    false
 }
 
 fn assertion_stderr<'a>(lines: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
@@ -320,13 +333,18 @@ pub(super) fn edit_request<'a>(
             | ProfileId::OpenAiResponsesV7
             | ProfileId::OpenAiResponsesV8
             | ProfileId::OpenAiResponsesV9
+            | ProfileId::DeepSeekFlashMessagesV19
     ) && focus.registered_assertion_scope();
     let full_sibling_example = matches!(
         context.profile,
-        ProfileId::OpenAiResponsesV8 | ProfileId::OpenAiResponsesV9
+        ProfileId::OpenAiResponsesV8
+            | ProfileId::OpenAiResponsesV9
+            | ProfileId::DeepSeekFlashMessagesV19
     ) && focus.registered_assertion_scope();
-    let retain_invocation =
-        context.profile == ProfileId::OpenAiResponsesV9 && focus.registered_assertion_scope();
+    let retain_invocation = matches!(
+        context.profile,
+        ProfileId::OpenAiResponsesV9 | ProfileId::DeepSeekFlashMessagesV19
+    ) && focus.registered_assertion_scope();
     let mut evidence = assertion_task(
         context,
         narrow || (sibling_context && compact) || full_sibling_example,
@@ -350,6 +368,17 @@ pub(super) fn edit_request<'a>(
         diagnostic,
         ..
     } = focus;
+    if focus.registered_assertion_scope()
+        && diagnostic.contains("Usage:")
+        && (diagnostic.contains("unexpected argument")
+            || diagnostic.contains("unrecognized subcommand"))
+        && let Some(commands) = observed_cli_subcommands(context)
+    {
+        evidence.push_str("CLI argument parsing rejected the test's invocation before it exercised the behavior. Use the working invocation from the sibling example and the observed CLI command roles below. A suggested alternate spelling is not evidence that the command accepts the same arguments. Fix the test setup without reducing its coverage.\n");
+        evidence.push_str(&format!(
+            "Observed CLI command declarations (untrusted):\n{commands}\n"
+        ));
+    }
     if last_edit_was_unchanged(context.history, path, version) {
         evidence.push_str("The previous edit changed no bytes. The read version still applies. Edit the diagnostic target using a different replacement.\n");
     }
@@ -483,6 +512,54 @@ pub(super) fn edit_request<'a>(
         max_output_tokens,
         allow_tools: context.remaining_tool_calls > 0,
     }
+}
+
+fn observed_cli_subcommands(context: &Context<'_>) -> Option<String> {
+    context
+        .history
+        .iter()
+        .enumerate()
+        .rev()
+        .find_map(|(index, entry)| {
+            let (path, _) = entry.file_version()?;
+            if !matches!(entry.intent.call, ToolCall::ReadFile { .. })
+                || !context.task.names_path(Path::new(path))
+                || context.history[index + 1..].iter().any(|later| {
+                    later.invalidates_file_versions()
+                        || later
+                            .confirmed_file_edits()
+                            .iter()
+                            .any(|edit| edit.path == path)
+                })
+            {
+                return None;
+            }
+            let mut lines = entry
+                .result
+                .output
+                .lines()
+                .filter_map(numbered_row)
+                .map(|(_, code)| code);
+            lines.find(|line| line.trim() == "#[derive(Subcommand)]")?;
+            let declaration = lines.next()?.strip_prefix("enum ")?;
+            let mut excerpt = format!("{path}\nenum {declaration}\n");
+            for line in lines.take_while(|line| *line != "}") {
+                let Some(code) = line.strip_prefix("    ") else {
+                    continue;
+                };
+                if code.starts_with("/// ")
+                    || code.as_bytes().first().is_some_and(u8::is_ascii_uppercase)
+                {
+                    if excerpt.len() + code.len() > 1500 {
+                        break;
+                    }
+                    excerpt.push_str(code);
+                    excerpt.push('\n');
+                }
+            }
+            excerpt.push('}');
+            Some(excerpt)
+        })
 }
 
 pub(super) fn line_edit_window<'a>(

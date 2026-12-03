@@ -19,6 +19,8 @@ mod compiler_site;
 mod in_run;
 mod line_edit;
 mod missing_function;
+mod regression_build;
+mod signature_lint;
 
 pub(super) use in_run::{Recovery, RecoveryEntry};
 use line_edit::LineEdit;
@@ -32,6 +34,10 @@ enum Cause {
     },
     CompilerSite(compiler_site::Kind),
     BehaviorAfterEdit,
+    RegressionBuild {
+        criterion: String,
+    },
+    SignatureLint(signature_lint::Caller),
     Assertion {
         digest: String,
         registered: bool,
@@ -209,6 +215,15 @@ impl DiagnosticRepair {
             Stage::Edit => self.recent_source(history),
             _ => None,
         };
+        let paired_source = match &self.cause {
+            Cause::SignatureLint(caller) if matches!(stage, Stage::Edit) => {
+                let source = self.paired_source(history, caller)?;
+                let edit = tools.iter_mut().find(|tool| tool.name == "edit_file")?;
+                edit.parameters["properties"]["path"]["enum"] = json!([self.path, caller.path]);
+                Some((caller.path.as_str(), source))
+            }
+            _ => None,
+        };
         let caller_source = self.caller_source(history);
         let line_edit = self.line_edit(source, caller_source);
         if let Some(edit) = &line_edit {
@@ -228,6 +243,7 @@ impl DiagnosticRepair {
             caller_source,
             line_edit,
             inspection_directory,
+            paired_source,
         })
     }
 
@@ -283,6 +299,8 @@ impl DiagnosticRepair {
                     | Cause::MissingFunction { .. }
                     | Cause::CompilerSite(_)
                     | Cause::BehaviorAfterEdit
+                    | Cause::RegressionBuild { .. }
+                    | Cause::SignatureLint(_)
             ) && matches!((stage, name), (Stage::Edit, "verify")))
     }
 
@@ -302,6 +320,8 @@ impl DiagnosticRepair {
             Cause::MissingFunction { criterion, .. } => Some(criterion),
             Cause::CompilerSite(_) => Some("compile"),
             Cause::BehaviorAfterEdit => Some("behavior"),
+            Cause::RegressionBuild { criterion } => Some(criterion),
+            Cause::SignatureLint(_) => Some("quality"),
             _ => None,
         }
     }
@@ -375,6 +395,16 @@ impl DiagnosticRepair {
     }
 
     fn read_supplemental_site(&self, history: &[ToolExchange]) -> Option<ToolCall> {
+        if let Cause::SignatureLint(caller) = &self.cause {
+            return self
+                .paired_source(history, caller)
+                .is_none()
+                .then(|| ToolCall::ReadFile {
+                    path: caller.path.clone(),
+                    start_line: Some(caller.line.saturating_sub(12).max(1)),
+                    end_line: Some(caller.line.saturating_add(12)),
+                });
+        }
         let site = self.supplemental_site()?;
         let (before, after) = if Some(site) == self.diagnostic_site() {
             (6, 10)
@@ -446,7 +476,10 @@ impl DiagnosticRepair {
                 return compiler_site::source_at(entry, &self.path, self.hunk_line, Some(kind))
                     .map(|source| (version, source));
             }
-            if matches!(self.cause, Cause::BehaviorAfterEdit) {
+            if matches!(
+                self.cause,
+                Cause::BehaviorAfterEdit | Cause::RegressionBuild { .. } | Cause::SignatureLint(_)
+            ) {
                 return compiler_site::source_at(entry, &self.path, self.hunk_line, None)
                     .map(|source| (version, source));
             }
@@ -466,6 +499,21 @@ impl DiagnosticRepair {
                     },
                 ))
             .then_some((version, source.as_str()))
+        })
+    }
+
+    fn paired_source<'a>(
+        &self,
+        history: &'a [ToolExchange],
+        caller: &signature_lint::Caller,
+    ) -> Option<(usize, &'a str)> {
+        history.iter().enumerate().rev().find_map(|(index, entry)| {
+            let source = compiler_site::source_at(entry, &caller.path, caller.line, None)?;
+            source
+                .lines()
+                .filter_map(assertion::numbered_row)
+                .any(|(line, text)| line == caller.line && text.contains(&caller.invocation))
+                .then_some((self.proof_index + index + 2, source))
         })
     }
 }
@@ -677,6 +725,7 @@ pub(super) struct RepairView<'a> {
     caller_source: Option<&'a str>,
     line_edit: Option<LineEdit<'a>>,
     inspection_directory: Option<&'a Path>,
+    paired_source: Option<(&'a str, (usize, &'a str))>,
 }
 
 fn sibling_inspection(call: &ToolCall, directory: &Path, target: &str) -> bool {
@@ -719,6 +768,16 @@ impl RepairView<'_> {
         self.focus.recheck_criterion()
     }
 
+    pub(super) fn repairs_regression_build(&self) -> bool {
+        matches!(self.focus.cause, Cause::RegressionBuild { .. })
+    }
+
+    pub(super) fn needs_full_verification(&self) -> bool {
+        self.awaiting_assertion_edit()
+            || self.repairs_regression_build()
+            || self.paired_source.is_some()
+    }
+
     pub(super) fn uses_compact_flash_evidence(&self, context: &Context<'_>) -> bool {
         self.source.is_some_and(|(_, source)| {
             assertion::compact_flash_evidence(
@@ -734,6 +793,23 @@ impl RepairView<'_> {
         &self,
         calls: &[crate::model::ToolRequest],
     ) -> Result<(), &'static str> {
+        if let Some((caller_path, caller)) = self.paired_source {
+            let definition = self
+                .source
+                .ok_or("The current function source is required.")?;
+            let [first, second] = calls else {
+                return Err(
+                    "Submit two edit_file calls in one batch, one for each indicated file.",
+                );
+            };
+            let correct_order = matches_source(&first.call, &self.focus.path, definition)
+                && matches_source(&second.call, caller_path, caller);
+            let reverse_order = matches_source(&second.call, &self.focus.path, definition)
+                && matches_source(&first.call, caller_path, caller);
+            return (correct_order || reverse_order)
+                .then_some(())
+                .ok_or("Edit each indicated file once using its own version_id and exact source.");
+        }
         if self.awaiting_assertion_edit() || self.recheck_criterion().is_some() {
             let [edit] = calls else {
                 return Err(
@@ -777,7 +853,7 @@ impl RepairView<'_> {
         let permits_multiple = self.focus.registered_assertion_scope()
             || matches!(
                 self.focus.cause,
-                Cause::CompilerSite(_) | Cause::BehaviorAfterEdit
+                Cause::CompilerSite(_) | Cause::BehaviorAfterEdit | Cause::RegressionBuild { .. }
             );
         if edits.is_empty() || (!permits_multiple && edits.len() != 1) {
             return Err(
@@ -836,6 +912,10 @@ impl RepairView<'_> {
             Stage::Edit if let Cause::CompilerSite(kind) = &self.focus.cause => kind.edit_guidance().into(),
             Stage::Edit if matches!(self.focus.cause, Cause::BehaviorAfterEdit) =>
                 "Repair the behavior shown by the registered check in the indicated implementation. Trace the repaired branch against the original requirements, including boundaries and operation ordering explicitly stated there. Use one edit_file call with the exact observed source. The runtime reruns the failed behavior check after the edit.".into(),
+            Stage::Edit if self.repairs_regression_build() =>
+                "Repair the registered integration test. Use the repository example for fixture and CLI conventions and the original task for assertions. Deliver a complete compilable test that exercises real behavior. Use one edit_file call with exact observed source. The runtime reruns the registered checks after the edit.".into(),
+            Stage::Edit if self.paired_source.is_some() =>
+                "Resolve the signature lint by grouping related inputs. Preserve command behavior and the lint policy. Submit two edit_file calls in one batch for the function and observed caller, using each file's version_id and exact source. The runtime reruns the registered checks.".into(),
             Stage::Edit if self.recheck_criterion().is_some() =>
                 "Fix the missing function while preserving the task's required behavior. You can define the small helper next to the call or replace the call with a complete local implementation. Use one edit_file call and the exact observed source. The runtime reruns the failed registered check after the edit.".into(),
             Stage::Edit => "Apply the formatter hunk with edit_file using the observed version_id. Old text must exclude line labels. Then run verify on the edited workspace.".into(),
@@ -862,6 +942,12 @@ impl RepairView<'_> {
         if self.recheck_criterion().is_some() {
             task["goal"] = json!(context.task.goal_without_registered_commands());
         }
+        let sibling_example = self
+            .repairs_regression_build()
+            .then(|| context.sibling_test_source(Path::new(&self.focus.path), 3072));
+        let paired = self.paired_source.map(|(path, (version_id, source))| {
+            json!({"path": path, "version_id": version_id, "untrusted_source": source})
+        });
         let data = json!({
             "task": task,
             "workspace": context.workspace,
@@ -875,6 +961,8 @@ impl RepairView<'_> {
             "previous_impl_declaration": self.focus.compiler_signature().filter(|_| matches!(self.stage, Stage::Edit)).map(|signature| &signature.before),
             "source_observation": source,
             "related_source_observation": related_source,
+            "integration_example": sibling_example,
+            "caller_observation": paired,
             "action": action,
             "feedback": context.feedback,
         });
@@ -889,6 +977,8 @@ impl RepairView<'_> {
                         compiler_site::Kind::MissingMethod { .. }
                             | compiler_site::Kind::ArgumentTypeMismatch
                     ) | Cause::BehaviorAfterEdit
+                        | Cause::RegressionBuild { .. }
+                        | Cause::SignatureLint(_)
                 ) && matches!(self.stage, Stage::Edit)
                 {
                     PromptItem::LocalizedRepair(data.to_string())
@@ -901,6 +991,12 @@ impl RepairView<'_> {
             allow_tools: context.remaining_tool_calls > 0,
         }
     }
+}
+
+fn matches_source(call: &ToolCall, path: &str, (version, source): (usize, &str)) -> bool {
+    matches!(call, ToolCall::EditFile { path: target, version_id, edits }
+        if target == path && *version_id == version && !edits.is_empty()
+            && edits.iter().all(|edit| assertion::contains_edit_source(source, &edit.old)))
 }
 
 #[cfg(test)]
@@ -1090,9 +1186,20 @@ mod tests {
         assert!(
             assertion::Assertion::from_registered_log(log, &history, "tests/other.rs").is_none()
         );
-        assert!(
+        assert_eq!(
             assertion::Assertion::from_registered_log(&format!("{log}{log}"), &history, PATH)
-                .is_none()
+                .unwrap()
+                .line,
+            42
+        );
+        let other_line = log.replace(":42:", ":43:");
+        assert!(
+            assertion::Assertion::from_registered_log(
+                &format!("{log}{other_line}"),
+                &history,
+                PATH
+            )
+            .is_none()
         );
         assert!(assertion::Assertion::from_registered_log(log, &[], PATH).is_none());
 
@@ -1255,6 +1362,7 @@ mod tests {
             caller_source: None,
             line_edit: None,
             inspection_directory: None,
+            paired_source: None,
         };
         assert!(view.validate_batch(std::slice::from_ref(&proposed)).is_ok());
         assert!(
@@ -1349,6 +1457,7 @@ mod tests {
             caller_source: None,
             line_edit: None,
             inspection_directory: None,
+            paired_source: None,
         };
         assert!(view.permits(&read_call));
         assert!(!view.permits(&ToolCall::ReadFile {

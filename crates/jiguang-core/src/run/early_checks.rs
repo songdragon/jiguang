@@ -204,3 +204,41 @@ pub(super) fn compile_after_failed_behavior(
         criterion_id: compile.id.clone(),
     })
 }
+
+pub(super) fn quality_after_test_failure(
+    ledger: &Ledger,
+    run: &Run,
+    workspace: &Snapshot,
+    missing: &[String],
+) -> Option<ToolCall> {
+    if run.profile != ProfileId::DeepSeekFlashMessagesV19
+        || ledger.recovery_start.is_some()
+        || !missing.iter().any(|id| id == "quality")
+        || run.budget.tools.saturating_sub(ledger.run_tools) <= missing.len() as u64 + 2
+    {
+        return None;
+    }
+    let quality = ledger
+        .task
+        .criterion("quality")
+        .filter(|check| check.after_write.is_none())?;
+    let has_executed_failure = ledger
+        .task
+        .acceptance_criteria
+        .iter()
+        .filter(|check| check.after_write.is_some())
+        .filter_map(|check| current_failure(ledger, run, workspace, &check.id))
+        .any(|(_, entry)| entry.result.output.contains("test result: FAILED."));
+    if !has_executed_failure {
+        return None;
+    }
+    let already_checked = ledger.revision_history().iter().rev()
+        .take_while(|entry| !entry.may_change_workspace())
+        .any(|entry| {
+            matches!(&entry.intent.call, ToolCall::Verify { criterion_id } if *criterion_id == quality.id)
+                && entry.result.status != ToolStatus::Skipped
+        });
+    (!already_checked).then(|| ToolCall::Verify {
+        criterion_id: quality.id.clone(),
+    })
+}

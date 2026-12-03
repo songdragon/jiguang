@@ -78,6 +78,14 @@ POLICIES = {
                              "https://api.openai.com/v1/responses", "OPENAI_API_KEY", 8200, "search"),
     "flash-regression-create": ("deepseek-flash-messages-v19", "deepseek-flash-messages-v19", "deepseek-flash",
                                  "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 12000, "events"),
+    "flash-regression-build": ("deepseek-flash-messages-v19", "deepseek-flash-messages-v19", "deepseek-flash",
+                                "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 12000, "events"),
+    "flash-regression-fixture": ("deepseek-flash-messages-v19", "deepseek-flash-messages-v19", "deepseek-flash",
+                                  "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 10500, "events"),
+    "flash-cli-fixture": ("deepseek-flash-messages-v19", "deepseek-flash-messages-v19", "deepseek-flash",
+                           "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 10000, "events"),
+    "flash-quality-pair": ("deepseek-flash-messages-v19", "deepseek-flash-messages-v19", "deepseek-flash",
+                            "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 11000, "events"),
 }
 
 

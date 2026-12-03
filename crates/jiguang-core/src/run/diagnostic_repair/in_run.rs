@@ -8,7 +8,7 @@ use crate::{
 
 use super::{
     DiagnosticRepair, RepairView, Run, Stage, behavior, compiler_site, current_failure,
-    missing_function,
+    missing_function, regression_build, signature_lint,
 };
 
 const MAX_FOCUSED_EDITS: usize = 2;
@@ -77,7 +77,7 @@ impl Recovery {
         ledger: &Ledger,
         run: &Run,
         workspace: &Snapshot,
-    ) -> Option<ToolCall> {
+    ) -> Option<RecoveryEntry> {
         if !self.can_enter(ledger)
             || run.budget.tools.saturating_sub(ledger.run_tools)
                 <= ledger.task.acceptance_criteria.len() as u64 + 2
@@ -99,10 +99,24 @@ impl Recovery {
             }
             _ => return None,
         };
-        match self.activate(ledger, run, workspace, repair)? {
-            RecoveryEntry::WithSource => None,
-            RecoveryEntry::Read(calls) => calls.into_iter().next(),
+        self.activate(ledger, run, workspace, repair)
+    }
+
+    pub(in crate::run) fn prepare_signature_lint(
+        &mut self,
+        ledger: &Ledger,
+        run: &Run,
+        workspace: &Snapshot,
+    ) -> Option<RecoveryEntry> {
+        if run.profile != ProfileId::DeepSeekFlashMessagesV19
+            || !self.can_enter(ledger)
+            || run.budget.tools.saturating_sub(ledger.run_tools)
+                < ledger.task.acceptance_criteria.len() as u64 + 4
+        {
+            return None;
         }
+        let repair = signature_lint::detect(ledger, run, workspace)?;
+        self.activate(ledger, run, workspace, repair)
     }
 
     fn named_flash_compiler(
@@ -166,7 +180,8 @@ impl Recovery {
             }
             ProfileId::OpenAiResponsesV7
             | ProfileId::OpenAiResponsesV8
-            | ProfileId::OpenAiResponsesV9 => true,
+            | ProfileId::OpenAiResponsesV9
+            | ProfileId::DeepSeekFlashMessagesV19 => true,
             _ => false,
         };
         if !eligible
@@ -176,7 +191,33 @@ impl Recovery {
         {
             return None;
         }
+        let flash = run.profile == ProfileId::DeepSeekFlashMessagesV19;
+        let can_read_example = flash
+            && run.budget.tools.saturating_sub(ledger.run_tools)
+                > ledger.task.acceptance_criteria.len() as u64 + 3;
+        if flash && let Some(repair) = regression_build::detect(ledger, run, workspace) {
+            let example = can_read_example
+                .then(|| {
+                    regression_build::sibling_read(
+                        &ledger.history,
+                        std::path::Path::new(&repair.path),
+                        85,
+                    )
+                })
+                .flatten();
+            let entry = self.activate(ledger, run, workspace, repair)?;
+            return Some(append_example(entry, example));
+        }
         let repair = self.current_registered_assertion(ledger, run, workspace)?;
+        let example = can_read_example
+            .then(|| {
+                regression_build::sibling_read(
+                    &ledger.history,
+                    std::path::Path::new(&repair.path),
+                    125,
+                )
+            })
+            .flatten();
         let diagnostic_read = repair.read_diagnostic_source();
         let prefix = (repair.hunk_line <= 96
             && !repair
@@ -188,16 +229,17 @@ impl Recovery {
             end_line: Some(repair.hunk_line.saturating_add(42)),
         });
         let entry = self.activate(ledger, run, workspace, repair)?;
-        match (entry, prefix) {
+        let entry = match (entry, prefix) {
             (RecoveryEntry::Read(mut calls), Some(prefix))
                 if calls.first() == Some(&diagnostic_read) =>
             {
                 calls[0] = prefix;
-                Some(RecoveryEntry::Read(calls))
+                RecoveryEntry::Read(calls)
             }
-            (RecoveryEntry::WithSource, Some(prefix)) => Some(RecoveryEntry::Read(vec![prefix])),
-            (entry, _) => Some(entry),
-        }
+            (RecoveryEntry::WithSource, Some(prefix)) => RecoveryEntry::Read(vec![prefix]),
+            (entry, _) => entry,
+        };
+        Some(append_example(entry, example))
     }
 
     fn can_enter(&self, ledger: &Ledger) -> bool {
@@ -291,7 +333,10 @@ impl Recovery {
                 failure,
                 history,
                 path,
-                run.profile == ProfileId::OpenAiResponsesV9,
+                matches!(
+                    run.profile,
+                    ProfileId::OpenAiResponsesV9 | ProfileId::DeepSeekFlashMessagesV19
+                ),
             )
         });
         let repair = repairs.next()?;
@@ -312,5 +357,16 @@ impl Recovery {
         }
         self.focus
             .take_if(|focus| focus.repair.recheck_criterion().is_some());
+    }
+}
+
+fn append_example(entry: RecoveryEntry, example: Option<ToolCall>) -> RecoveryEntry {
+    match (entry, example) {
+        (RecoveryEntry::Read(mut calls), Some(example)) => {
+            calls.push(example);
+            RecoveryEntry::Read(calls)
+        }
+        (RecoveryEntry::WithSource, Some(example)) => RecoveryEntry::Read(vec![example]),
+        (entry, _) => entry,
     }
 }

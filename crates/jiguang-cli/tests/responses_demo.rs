@@ -2277,6 +2277,141 @@ edition = "2024"
 }
 
 #[test]
+fn flash_can_repair_a_quality_lint_at_a_definition_and_its_caller() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().join("repo");
+    fs::create_dir_all(root.join("src")).unwrap();
+    let definition = "pub fn sum(a:u64,b:u64,c:u64,d:u64,e:u64,f:u64,g:u64,h:u64,i:u64) -> u64 { a+b+c+d+e+f+g+h+i }";
+    let caller = "pub fn run() -> u64 { arithmetic::sum(1,2,3,4,5,6,7,8,9) }";
+    fs::write(
+        root.join("src/lib.rs"),
+        format!("pub mod arithmetic;\n{caller}\n"),
+    )
+    .unwrap();
+    fs::write(
+        root.join("Cargo.toml"),
+        "[package]\nname='quality-pair'\nversion='0.1.0'\nedition='2024'\n",
+    )
+    .unwrap();
+    fs::write(root.join(".gitignore"), "target/\nCargo.lock\n").unwrap();
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(&root)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let cli = || {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_jiguang"));
+        command
+            .arg("--workspace")
+            .arg(&root)
+            .arg("--data-dir")
+            .arg(directory.path().join("state"));
+        command
+    };
+    let script = directory.path().join("seed.json");
+    fs::write(&script, json!([
+        {"action":"tool","call":{"tool":"write_file","path":"src/arithmetic.rs","contents":format!("{definition}\n"),"expected_sha256":null}},
+        {"action":"tool","call":{"tool":"read_file","path":"src/lib.rs","start_line":1,"end_line":4}},
+        {"action":"tool","call":{"tool":"verify","criterion_id":"quality"}},
+        {"action":"needs_input","message":"Pause after quality reports the signature."}
+    ]).to_string()).unwrap();
+    let seed = cli().args([
+        "run","Keep the same sum in `src/arithmetic.rs` and `src/lib.rs` while passing strict Clippy.",
+        "--accept", r#"{"id":"quality","requirement":"Pass strict Clippy","argv":["cargo","clippy","--offline","--quiet","--","-D","warnings"]}"#,
+        "--fake-script",
+    ]).arg(script).output().unwrap();
+    assert_eq!(seed.status.code(), Some(1));
+
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let endpoint = format!("http://{}/messages", listener.local_addr().unwrap());
+    let server = thread::spawn(move || {
+        let mut connection = accept_until(&listener, Instant::now() + Duration::from_secs(20));
+        let (request, _) = read_protocol_request(&connection, true);
+        let tools = request["tools"].as_array().unwrap();
+        assert_eq!(tools.len(), 1);
+        assert_eq!(
+            tools[0]["input_schema"]["properties"]["path"]["enum"],
+            json!(["src/arithmetic.rs", "src/lib.rs"])
+        );
+        let evidence = request["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|message| message["content"].as_array().unwrap())
+            .filter_map(|block| {
+                block["text"]
+                    .as_str()
+                    .and_then(|text| serde_json::from_str::<Value>(text).ok())
+            })
+            .find(|payload| payload.get("caller_observation").is_some())
+            .unwrap();
+        assert!(
+            evidence["untrusted_diagnostic"]
+                .as_str()
+                .unwrap()
+                .contains("too many arguments")
+        );
+        let edits = [
+            messages_tool(
+                "edit_file",
+                json!({"path":"src/arithmetic.rs","version_id":evidence["source_observation"]["version_id"],
+                "edits":[{"old":definition,"new":"pub fn sum(values: [u64; 9]) -> u64 { values.into_iter().sum() }"}]}),
+            ),
+            messages_tool(
+                "edit_file",
+                json!({"path":"src/lib.rs","version_id":evidence["caller_observation"]["version_id"],
+                "edits":[{"old":caller,"new":"pub fn run() -> u64 { arithmetic::sum([1, 2, 3, 4, 5, 6, 7, 8, 9]) }"}]}),
+            ),
+        ];
+        let mut edits = edits;
+        edits[1]["id"] = json!("caller-edit");
+        send_body(
+            &mut connection,
+            &messages_body(&edits, "tool_use", true, true),
+        );
+        let mut connection = accept_until(&listener, Instant::now() + Duration::from_secs(20));
+        read_protocol_request(&connection, true);
+        let completion =
+            json!({"outcome":"finish","message":"The registered quality check passed."});
+        let wire = messages_body(&[], "end_turn", true, true).replace(
+            &json!("Done.").to_string(),
+            &json!(completion.to_string()).to_string(),
+        );
+        send_body(&mut connection, &wire);
+    });
+    let output = cli()
+        .args([
+            "resume",
+            "--provider",
+            "deepseek",
+            "--protocol",
+            "messages",
+            "--model",
+            "deepseek-flash",
+            "--profile",
+            "deepseek-flash-messages-v19",
+            "--endpoint",
+            &endpoint,
+            "--api-key-env",
+            "JIGUANG_TEST_PAIRED_QUALITY_KEY",
+            "--request-timeout",
+            "5",
+        ])
+        .env("JIGUANG_TEST_PAIRED_QUALITY_KEY", "test-only-token")
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    server.join().unwrap();
+    assert_eq!(stderr.matches("Tool: edit_file").count(), 2);
+    assert_eq!(stderr.matches("Tool: verify").count(), 1);
+}
+
+#[test]
 fn flash_resume_only_focuses_prior_discovery_on_the_same_snapshot() {
     for (profile, changed) in [
         ("deepseek-flash-messages-v14", false),

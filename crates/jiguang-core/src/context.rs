@@ -571,7 +571,9 @@ impl Context<'_> {
             }
             if matches!(
                 self.profile,
-                ProfileId::OpenAiResponsesV8 | ProfileId::OpenAiResponsesV9
+                ProfileId::OpenAiResponsesV8
+                    | ProfileId::OpenAiResponsesV9
+                    | ProfileId::DeepSeekFlashMessagesV19
             ) {
                 if source.len() <= bytes {
                     return vec![(name, source)];

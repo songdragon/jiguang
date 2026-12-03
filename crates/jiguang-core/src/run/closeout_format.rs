@@ -92,7 +92,10 @@ fn prioritize_regression(ledger: &Ledger, run: &Run, checks: &mut [ToolCall]) ->
     };
     if !matches!(
         run.profile,
-        ProfileId::OpenAiResponsesV7 | ProfileId::OpenAiResponsesV8 | ProfileId::OpenAiResponsesV9
+        ProfileId::OpenAiResponsesV7
+            | ProfileId::OpenAiResponsesV8
+            | ProfileId::OpenAiResponsesV9
+            | ProfileId::DeepSeekFlashMessagesV19
     ) {
         return false;
     }

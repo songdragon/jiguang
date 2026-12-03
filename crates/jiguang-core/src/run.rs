@@ -392,6 +392,9 @@ async fn drive(
             early_checks::compile_after_failed_behavior(ledger, run, &workspace, &missing)
                 .or_else(|| early_checks::behavior_after_compile(ledger, run, &workspace, &missing))
                 .or_else(|| {
+                    early_checks::quality_after_test_failure(ledger, run, &workspace, &missing)
+                })
+                .or_else(|| {
                     near_delivery
                         .then(|| {
                             early_checks::delivery_recheck(
@@ -407,13 +410,13 @@ async fn drive(
         let runtime_actions = if let Some(check) = delivery_check {
             vec![check]
         } else {
-            match recovery.prepare_registered_regression(ledger, run, &workspace) {
+            match recovery
+                .prepare_signature_lint(ledger, run, &workspace)
+                .or_else(|| recovery.prepare_registered_regression(ledger, run, &workspace))
+                .or_else(|| recovery.prepare_check_repair(ledger, run, &workspace))
+            {
                 Some(RecoveryEntry::Read(calls)) => calls,
-                Some(RecoveryEntry::WithSource) => Vec::new(),
-                None => recovery
-                    .prepare_check_repair(ledger, run, &workspace)
-                    .into_iter()
-                    .collect(),
+                _ => Vec::new(),
             }
         };
         if !runtime_actions.is_empty() {
@@ -520,13 +523,13 @@ async fn drive(
                 }
             }
         };
-        let dispatch_assertion_checks = repair_only
+        let dispatch_focused_checks = repair_only
             && repair_view
                 .as_ref()
-                .is_some_and(|view| view.awaiting_assertion_edit());
+                .is_some_and(|view| view.needs_full_verification());
         let repair_recheck = repair_view
             .as_ref()
-            .filter(|_| repair_only)
+            .filter(|_| repair_only && !dispatch_focused_checks)
             .and_then(|view| view.recheck_criterion())
             .map(|id| ToolCall::Verify {
                 criterion_id: id.to_owned(),
@@ -718,7 +721,7 @@ async fn drive(
                     ));
                 }
                 let focused =
-                    dispatch_assertion_checks || compact_delivery || repair_recheck.is_some();
+                    dispatch_focused_checks || compact_delivery || repair_recheck.is_some();
                 let replay_native = !focused && review_turn.is_none();
                 if focused {
                     match tools.snapshot(work).await {
@@ -769,7 +772,7 @@ async fn drive(
                 {
                     return Ok(outcome);
                 }
-                if (dispatch_assertion_checks || repair_recheck.is_some())
+                if (dispatch_focused_checks || repair_recheck.is_some())
                     && ledger
                         .history
                         .last()

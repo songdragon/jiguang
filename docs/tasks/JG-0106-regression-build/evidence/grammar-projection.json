@@ -1,0 +1,21 @@
+{
+  "wire_bytes": 15195,
+  "tools": [
+    "edit_file"
+  ],
+  "runtime_actions": [
+    {
+      "tool": "read_file",
+      "path": "crates/jiguang-cli/tests/event_pages.rs",
+      "start_line": 1,
+      "end_line": 100
+    },
+    {
+      "tool": "read_file",
+      "path": "crates/jiguang-cli/tests/event_pages.rs",
+      "start_line": 147,
+      "end_line": 166
+    }
+  ],
+  "fixture_example_visible": true
+}
