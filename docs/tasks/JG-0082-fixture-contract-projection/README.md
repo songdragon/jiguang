@@ -30,3 +30,5 @@ GPT 在登记回归中漏传 CLI 必需参数，Flash 用终端文本猜测持�
 GPT 真实第二次请求为 7,625 字节，实际 1,780 输入、283 输出。模型的公开回复明确要求能看到失败命令、任务创建和 Run 生成逻辑。独立通过需要保留断言本身和能解释断言失败的调用点。后续先在现有失败样本离线比较两种请求，同样的字节或 token 额度下，分别测试截断断言窗口和保留不连续调用点。只有确认当前快照的诊断、两个精确源码区间和验证动作能同时进入请求，才值得继续付费比较。 [GPT 补丁](evidence/openai-events-resume.diff) · [GLM 补丁](evidence/glm-events-resume.diff)
 
 Rustfmt、严格 Clippy 和 133 个 Rust 测试通过。20 个离线任务均通过，误完成 0，中断恢复 4/4，签名 Messages 回放及恢复夹具 8/8。
+
+失败断言与调用点的同预算对照见 [JG-0083](../JG-0083-backtrace-call-sites/README.md)。

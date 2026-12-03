@@ -188,6 +188,7 @@ impl DiagnosticRepair {
                 Stage::Edit => self.recent_source(history),
                 _ => None,
             },
+            caller_source: self.caller_source(history),
         })
     }
 
@@ -236,6 +237,37 @@ impl DiagnosticRepair {
             start_line: Some(self.hunk_line.saturating_sub(before).max(1)),
             end_line: Some(self.hunk_line.saturating_add(after)),
         }
+    }
+
+    fn supplemental_site(&self) -> Option<usize> {
+        let assertion_window =
+            self.hunk_line.saturating_sub(31)..=self.hunk_line.saturating_add(42);
+        self.call_sites()
+            .iter()
+            .copied()
+            .rfind(|site| !assertion_window.contains(site))
+    }
+
+    fn caller_source<'a>(&self, history: &'a [ToolExchange]) -> Option<&'a str> {
+        let Cause::Assertion { digest, .. } = &self.cause else {
+            return None;
+        };
+        let site = self.supplemental_site()?;
+        history
+            .iter()
+            .rev()
+            .find_map(|entry| assertion::caller_source_at(entry, &self.path, digest, site))
+    }
+
+    fn read_supplemental_site(&self, history: &[ToolExchange]) -> Option<ToolCall> {
+        let site = self.supplemental_site()?;
+        self.caller_source(history)
+            .is_none()
+            .then(|| ToolCall::ReadFile {
+                path: self.path.clone(),
+                start_line: Some(site.saturating_sub(16).max(1)),
+                end_line: Some(site.saturating_add(3)),
+            })
     }
 
     fn stage(
@@ -494,6 +526,7 @@ pub(super) struct RepairView<'a> {
     stage: Stage,
     tools: Vec<ToolSpec>,
     source: Option<(usize, &'a str)>,
+    caller_source: Option<&'a str>,
 }
 
 impl RepairView<'_> {
@@ -526,9 +559,12 @@ impl RepairView<'_> {
         self.permits(call)
             && !edits.is_empty()
             && (edits.len() == 1 || self.focus.registered_assertion_scope())
-            && edits
-                .iter()
-                .all(|edit| assertion::contains_edit_source(source, &edit.old))
+            && edits.iter().all(|edit| {
+                assertion::contains_edit_source(source, &edit.old)
+                    || self
+                        .caller_source
+                        .is_some_and(|source| assertion::contains_edit_source(source, &edit.old))
+            })
     }
 
     fn permits(&self, call: &ToolCall) -> bool {
@@ -566,6 +602,7 @@ impl RepairView<'_> {
                 source,
                 max_output_tokens,
                 compact,
+                self.caller_source,
             );
         }
         let span = self.focus.diagnostic.lines().count().max(3);
@@ -770,7 +807,7 @@ mod tests {
         assert!(assertion::source_at(&read, PATH, "new", 42, false).is_none());
         assert!(assertion::source_at(&read, PATH, "old", 42, true).is_none());
 
-        let command_failure = "thread 'case' (42) panicked at src/lib.rs:42:7:\ncommand failed\nerror: missing required arguments\n  --verify <JSON_ARGV>\n";
+        let command_failure = "thread 'case' (42) panicked at src/lib.rs:42:7:\ncommand failed\nstdout:\n\nstderr:\nerror: missing required arguments\n  --verify <JSON_ARGV>\n";
         let diagnostic =
             assertion::Assertion::from_registered_log(command_failure, &history, PATH).unwrap();
         assert!(diagnostic.diagnostic.contains("--verify <JSON_ARGV>"));
@@ -779,6 +816,40 @@ mod tests {
         assert!(assertion::source_at(&read, PATH, "new", 42, false).is_none());
         read.result.output = "src/lib.rs sha256=new\n42 | panic!(\"unexpected\");\n".into();
         assert!(assertion::source_at(&read, PATH, "new", 42, true).is_none());
+    }
+
+    #[test]
+    fn distant_call_site_is_read_once_at_the_assertion_file_version() {
+        let focus = DiagnosticRepair {
+            path: PATH.into(),
+            hunk_line: 39,
+            diagnostic: "test failed".into(),
+            proof_index: 0,
+            cause: Cause::Assertion {
+                digest: "current".into(),
+                registered: true,
+                call_sites: vec![54, 125],
+            },
+        };
+        let call = ToolCall::ReadFile {
+            path: PATH.into(),
+            start_line: Some(109),
+            end_line: Some(128),
+        };
+        assert_eq!(focus.read_supplemental_site(&[]), Some(call.clone()));
+        let mut read = exchange(call.clone(), Effect::ReadOnly);
+        read.result.output = "src/lib.rs sha256=current\n125 |     call_test_fixture();\n".into();
+        read.result.file_read_sha256 = Some(Box::new(FileReadDigest("stale".into())));
+        assert_eq!(
+            focus.read_supplemental_site(std::slice::from_ref(&read)),
+            Some(call)
+        );
+        read.result.file_read_sha256 = Some(Box::new(FileReadDigest("current".into())));
+        assert_eq!(
+            focus.caller_source(std::slice::from_ref(&read)),
+            Some("125 |     call_test_fixture();\n")
+        );
+        assert!(focus.read_supplemental_site(&[read]).is_none());
     }
 
     #[test]
@@ -852,6 +923,7 @@ mod tests {
             stage: Stage::Edit,
             tools: vec![],
             source: assertion::source_at(&read, PATH, "new", 42, false).map(|source| (2, source)),
+            caller_source: None,
         };
         assert!(view.permits_batch(std::slice::from_ref(&proposed)));
         assert!(!view.permits_batch(&[proposed.clone(), proposed.clone()]));
@@ -926,6 +998,7 @@ mod tests {
             stage: Stage::Read,
             tools: vec![],
             source: None,
+            caller_source: None,
         };
         assert!(view.permits(&read_call));
         assert!(!view.permits(&ToolCall::ReadFile {

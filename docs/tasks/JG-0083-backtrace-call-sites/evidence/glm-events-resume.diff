@@ -1,0 +1,362 @@
+diff --git a/crates/jiguang-cli/src/commands.rs b/crates/jiguang-cli/src/commands.rs
+index a506d27..c3afedb 100644
+--- a/crates/jiguang-cli/src/commands.rs
++++ b/crates/jiguang-cli/src/commands.rs
+@@ -201,10 +201,17 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
+             task,
+             events,
+             after,
++            run_id,
++            limit,
+             json,
+         } => {
+             let id = task_id(&store, task)?;
+-            inspection::status(&store, &workspace, id, events, after, json, work).await?;
++            let page = inspection::EventPage {
++                after,
++                run_id,
++                limit,
++            };
++            inspection::status(&store, &workspace, id, events, page, json, work).await?;
+             Ok(None)
+         }
+         Action::Tasks { limit, json, query } => {
+diff --git a/crates/jiguang-cli/src/inspection.rs b/crates/jiguang-cli/src/inspection.rs
+index e7bd37b..6173cf6 100644
+--- a/crates/jiguang-cli/src/inspection.rs
++++ b/crates/jiguang-cli/src/inspection.rs
+@@ -7,17 +7,24 @@ use jiguang_platform::{storage::sqlite::SqliteStore, workspace::Workspace};
+ 
+ use crate::render;
+ 
++/// Bounds the event page returned by `status --events`.
++pub(crate) struct EventPage {
++    pub after: u64,
++    pub run_id: Option<String>,
++    pub limit: Option<u32>,
++}
++
+ pub(crate) async fn status(
+     store: &SqliteStore,
+     workspace: &Workspace,
+     id: String,
+     events: bool,
+-    after: u64,
++    page: EventPage,
+     json: bool,
+     work: &WorkControl,
+ ) -> Result<(), String> {
+     if events {
+-        for event in store.read(&id, after)? {
++        for event in store.read_page(&id, page.after, page.run_id.as_deref(), page.limit)? {
+             println!(
+                 "{}",
+                 serde_json::to_string(&event).map_err(|error| error.to_string())?
+diff --git a/crates/jiguang-cli/src/main.rs b/crates/jiguang-cli/src/main.rs
+index 5af67dc..f431849 100644
+--- a/crates/jiguang-cli/src/main.rs
++++ b/crates/jiguang-cli/src/main.rs
+@@ -70,6 +70,12 @@ enum Action {
+         /// Return events following this sequence number.
+         #[arg(long, requires = "events", default_value_t = 0)]
+         after: u64,
++        /// Include only envelopes with this exact run ID.
++        #[arg(long, value_name = "RUN", requires = "events")]
++        run_id: Option<String>,
++        /// Return at most this many eligible events in sequence order.
++        #[arg(long, value_parser = clap::value_parser!(u32).range(1..=500), requires = "events")]
++        limit: Option<u32>,
+         #[arg(long, conflicts_with = "events")]
+         json: bool,
+     },
+diff --git a/crates/jiguang-platform/src/storage/sqlite.rs b/crates/jiguang-platform/src/storage/sqlite.rs
+index 77d6d8c..1c10b99 100644
+--- a/crates/jiguang-platform/src/storage/sqlite.rs
++++ b/crates/jiguang-platform/src/storage/sqlite.rs
+@@ -41,6 +41,34 @@ impl SqliteStore {
+             .ok_or_else(|| "This workspace has no tasks.".into())
+     }
+ 
++    /// Read one page of a task's ledger, optionally restricted to a run and
++       /// bounded in size, without materializing the remaining events.
++    pub fn read_page(
++        &self,
++        task_id: &str,
++        after: u64,
++        run_id: Option<&str>,
++        limit: Option<u32>,
++    ) -> Result<Vec<Envelope>, String> {
++        let after = i64::try_from(after).unwrap_or(i64::MAX);
++        let mut query = self
++            .0
++            .prepare(
++                "SELECT envelope FROM events
++                 WHERE task_id = ?1 AND seq > ?2
++                   AND (?3 IS NULL OR json_extract(envelope, '$.run_id') = ?3)
++                 ORDER BY seq LIMIT COALESCE(?4, -1)",
++            )
++            .map_err(db_error)?;
++        let rows = query
++            .query_map(params![task_id, after, run_id, limit], |row| {
++                row.get::<_, String>(0)
++            })
++            .map_err(db_error)?;
++        rows.map(|row| serde_json::from_str(&row.map_err(db_error)?).map_err(db_error))
++            .collect()
++    }
++
+     pub fn recent_tasks(
+         &self,
+         limit: u32,
+diff --git a/crates/jiguang-cli/tests/event_pages.rs b/crates/jiguang-cli/tests/event_pages.rs
+new file mode 100644
+index 0000000..7f50e0b
+--- /dev/null
++++ b/crates/jiguang-cli/tests/event_pages.rs
+@@ -0,0 +1,246 @@
++use std::fs;
++use std::path::{Path, PathBuf};
++use std::process::{Command, Output};
++use std::sync::atomic::{AtomicU64, Ordering};
++use std::time::{SystemTime, UNIX_EPOCH};
++
++use serde_json::Value;
++
++static NEXT_DIRECTORY: AtomicU64 = AtomicU64::new(0);
++
++struct Workspace(PathBuf);
++
++impl Workspace {
++    fn new() -> Self {
++        let unique = SystemTime::now()
++            .duration_since(UNIX_EPOCH)
++            .expect("system clock should be after the Unix epoch")
++            .as_nanos();
++        let path = std::env::temp_dir().join(format!(
++            "jiguang-event-pages-{}-{unique}-{}",
++            std::process::id(),
++            NEXT_DIRECTORY.fetch_add(1, Ordering::Relaxed)
++        ));
++        fs::create_dir(&path).expect("temporary workspace should be unique and creatable");
++        Self(path)
++    }
++
++    fn command(&self) -> Command {
++        let mut command = Command::new(env!("CARGO_BIN_EXE_jiguang"));
++        command.current_dir(&self.0);
++        command
++    }
++}
++
++impl Drop for Workspace {
++    fn drop(&mut self) {
++        let _ = fs::remove_dir_all(&self.0);
++    }
++}
++
++fn assert_success(output: &Output) {
++    assert!(
++        output.status.success(),
++        "command failed with {:?}: {}{}",
++        output.status,
++        String::from_utf8_lossy(&output.stdout),
++        String::from_utf8_lossy(&output.stderr)
++    );
++}
++
++fn run(workspace: &Workspace, arguments: &[&str]) -> Output {
++    let output = workspace
++        .command()
++        .args(arguments)
++        .output()
++        .expect("jiguang should be executable");
++    assert_success(&output);
++    output
++}
++
++fn events(arguments: &[&str], output: &Output) -> Vec<Value> {
++    let stdout = String::from_utf8(output.stdout.clone()).expect("event output should be UTF-8");
++    stdout
++        .lines()
++        .filter(|line| !line.trim().is_empty())
++        .map(|line| serde_json::from_str(line).expect("each event should be one JSON value"))
++        .collect()
++}
++
++fn sequence(event: &Value) -> u64 {
++    event
++        .get("seq")
++        .and_then(Value::as_u64)
++        .expect("event should have an unsigned sequence")
++}
++
++fn run_id(event: &Value) -> &str {
++    event
++        .get("run_id")
++        .and_then(Value::as_str)
++        .expect("event should have a run ID")
++}
++
++fn sequences(events: &[Value]) -> Vec<u64> {
++    events.iter().map(sequence).collect()
++}
++
++#[test]
++fn status_events_pages_generated_runs_in_sequence_order() {
++    let workspace = Workspace::new();
++    let script = workspace.0.join("fake.json");
++    fs::write(&script, b"[]").expect("fake provider script should be writable");
++
++    let git = Command::new("git")
++        .args(["init", "--quiet"])
++        .current_dir(&workspace.0)
++        .output()
++        .expect("git should be available");
++    assert_success(&git);
++    for (key, value) in [("user.name", "Event Pages Test"), ("user.email", "events@example.invalid")] {
++        let output = Command::new("git")
++            .args(["config", key, value])
++            .current_dir(&workspace.0)
++            .output()
++            .expect("git config should be executable");
++        assert_success(&output);
++    }
++
++    let script = script.to_str().expect("temporary path should be Unicode");
++    for prompt in ["Inspect the first workspace", "Inspect the second workspace"] {
++        run(
++            &workspace,
++            &[
++                "run",
++                prompt,
++                "--max-steps",
++                "1",
++                "--max-runs",
++                "1",
++                "--fake-script",
++                script,
++            ],
++        );
++    }
++
++    let all_output = run(&workspace, &["status", "--events"]);
++    let all = events(&["status", "--events"], &all_output);
++    assert!(!all.is_empty(), "generated runs should persist events");
++    assert!(
++        sequences(&all).windows(2).all(|pair| pair[0] < pair[1]),
++        "unfiltered events should be in ascending sequence order"
++    );
++
++    let mut run_ids = Vec::new();
++    for event in &all {
++        let id = run_id(event);
++        if !run_ids.iter().any(|known: &String| known == id) {
++            run_ids.push(id.to_owned());
++        }
++    }
++    assert!(
++        run_ids.len() >= 2,
++        "the two invocations should generate distinct run IDs"
++    );
++
++    for id in &run_ids {
++        let expected: Vec<Value> = all
++            .iter()
++            .filter(|event| run_id(event) == id)
++            .cloned()
++            .collect();
++        let filtered_output = run(
++            &workspace,
++            &["status", "--events", "--run-id", id, "--limit", "500"],
++        );
++        let filtered = events(
++            &["status", "--events", "--run-id", id, "--limit", "500"],
++            &filtered_output,
++        );
++        assert_eq!(sequences(&filtered), sequences(&expected));
++
++        let first_output = run(
++            &workspace,
++            &["status", "--events", "--run-id", id, "--limit", "1"],
++        );
++        let first = events(
++            &["status", "--events", "--run-id", id, "--limit", "1"],
++            &first_output,
++        );
++        assert_eq!(sequences(&first), sequences(&expected[..1]));
++    }
++
++    let second_run = &run_ids[1];
++    let second_events: Vec<Value> = all
++        .iter()
++        .filter(|event| run_id(event) == second_run)
++        .cloned()
++        .collect();
++    assert!(
++        second_events.len() >= 2,
++        "a generated run should have enough events to exercise a cursor"
++    );
++    let after = sequence(&second_events[0]).to_string();
++    let after_output = run(
++        &workspace,
++        &[
++            "status",
++            "--events",
++            "--run-id",
++            second_run,
++            "--after",
++            &after,
++        ],
++    );
++    let after_events = events(
++        &[
++            "status",
++            "--events",
++            "--run-id",
++            second_run,
++            "--after",
++            &after,
++        ],
++        &after_output,
++    );
++    assert_eq!(
++        sequences(&after_events),
++        sequences(&second_events[1..])
++    );
++
++    let beyond_end = sequence(all.last().expect("events should not be empty")) + 1;
++    for cursor in [beyond_end.to_string(), u64::MAX.to_string()] {
++        let output = run(
++            &workspace,
++            &["status", "--events", "--after", &cursor, "--run-id", second_run],
++        );
++        assert!(
++            output.stdout.is_empty(),
++            "an exhausted cursor should produce no output: {cursor}"
++        );
++    }
++    let unknown = run(
++        &workspace,
++        &["status", "--events", "--run-id", "not-a-generated-run"],
++    );
++    assert!(unknown.stdout.is_empty(), "an unknown run should produce no output");
++
++    for arguments in [
++        vec!["status", "--limit", "0", "--events"],
++        vec!["status", "--limit", "501", "--events"],
++        vec!["status", "--limit", "1"],
++        vec!["status", "--run-id", second_run],
++    ] {
++        let output = workspace
++            .command()
++            .args(arguments)
++            .output()
++            .expect("invalid status invocation should be executable");
++        assert!(
++            !output.status.success(),
++            "invalid status arguments should be rejected: {arguments:?}"
++        );
++    }
++
++    let _ = Path::new(&workspace.0);
++}

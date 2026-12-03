@@ -1,0 +1,34 @@
+{
+  "control": {
+    "budget": 9344,
+    "request_bytes": 7268,
+    "tools": [
+      "edit_file"
+    ],
+    "facts": {
+      "diagnostic": true,
+      "assertion": true,
+      "cli_call": false,
+      "fixture_call": false,
+      "separated_ranges": false
+    },
+    "output_tokens": 1948,
+    "binary_sha256": "c87df314ae3f8c7220c8466441566a6e42727990f67005f1a06eeb8cd47a555f"
+  },
+  "candidate": {
+    "budget": 9344,
+    "request_bytes": 7716,
+    "tools": [
+      "edit_file"
+    ],
+    "facts": {
+      "diagnostic": true,
+      "assertion": true,
+      "cli_call": true,
+      "fixture_call": true,
+      "separated_ranges": true
+    },
+    "output_tokens": 1500,
+    "binary_sha256": "c69e81e72edb75f13885b71fd6a99fddc6b7e54af3bfad3aa2d3305b3abcc7af"
+  }
+}

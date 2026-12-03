@@ -11,7 +11,7 @@ const MAX_FOCUSED_EDITS: usize = 2;
 
 pub(in crate::run) enum RecoveryEntry {
     WithSource,
-    Read(ToolCall),
+    Read(Vec<ToolCall>),
 }
 
 struct Focus {
@@ -78,16 +78,23 @@ impl Recovery {
             return None;
         }
         let history = &ledger.history[repair.proof_index + 1..];
-        let entry = match repair.stage(history, workspace, workspace)? {
-            Stage::Edit => RecoveryEntry::WithSource,
-            Stage::Read => {
-                let tools = run.budget.tools.saturating_sub(ledger.run_tools);
-                if tools <= ledger.task.acceptance_criteria.len() as u64 + 1 {
-                    return None;
-                }
-                RecoveryEntry::Read(repair.read_assertion_source())
-            }
+        let reads_left = run
+            .budget
+            .tools
+            .saturating_sub(ledger.run_tools + ledger.task.acceptance_criteria.len() as u64 + 1);
+        let mut reads = match repair.stage(history, workspace, workspace)? {
+            Stage::Edit => Vec::new(),
+            Stage::Read if reads_left > 0 => vec![repair.read_assertion_source()],
+            Stage::Read => return None,
             Stage::Verify => return None,
+        };
+        if reads_left > reads.len() as u64 {
+            reads.extend(repair.read_supplemental_site(history));
+        }
+        let entry = if reads.is_empty() {
+            RecoveryEntry::WithSource
+        } else {
+            RecoveryEntry::Read(reads)
         };
         self.focus = Some(Focus {
             repair,

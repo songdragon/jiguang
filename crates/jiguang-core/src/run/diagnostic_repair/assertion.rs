@@ -38,9 +38,16 @@ impl Assertion {
             Self::from_location(location, String::new(), history, Some(Path::new(path)))?;
         evidence.call_sites =
             same_file_call_sites(backtrace.skip(1), Path::new(path), evidence.line);
-        let details = lines.map(str::trim).filter(|line| {
-            !is_equality || line.starts_with("left: ") || line.starts_with("right: ")
-        });
+        let details = lines
+            .map(str::trim)
+            .take_while(|line| *line != "stack backtrace:")
+            .filter(|line| {
+                if is_equality {
+                    line.starts_with("left: ") || line.starts_with("right: ")
+                } else {
+                    !matches!(*line, "" | "stdout:" | "stderr:")
+                }
+            });
         let mut message = String::new();
         let detail_limit = if is_equality { 2 } else { 3 };
         for line in std::iter::once(assertion).chain(details.take(detail_limit)) {
@@ -124,14 +131,7 @@ pub(super) fn source_at<'a>(
     target_line: usize,
     registered: bool,
 ) -> Option<&'a str> {
-    if !matches!(&entry.intent.call, ToolCall::ReadFile { .. }) {
-        return None;
-    }
-    let (path, digest) = entry.file_version()?;
-    if path != expected_path || digest != expected_digest {
-        return None;
-    }
-    let (_, source) = entry.result.output.split_once('\n')?;
+    let source = observed_source(entry, expected_path, expected_digest)?;
     let max_bytes = if registered { 4096 } else { 1200 };
     (source.len() <= max_bytes
         && source.lines().any(|line| {
@@ -143,6 +143,35 @@ pub(super) fn source_at<'a>(
             })
         }))
     .then_some(source)
+}
+
+pub(super) fn caller_source_at<'a>(
+    entry: &'a ToolExchange,
+    expected_path: &str,
+    expected_digest: &str,
+    site: usize,
+) -> Option<&'a str> {
+    let source = observed_source(entry, expected_path, expected_digest)?;
+    (source.len() <= 1024
+        && source
+            .lines()
+            .filter_map(numbered_row)
+            .any(|(line, _)| line == site))
+    .then_some(source)
+}
+
+fn observed_source<'a>(
+    entry: &'a ToolExchange,
+    expected_path: &str,
+    expected_digest: &str,
+) -> Option<&'a str> {
+    if !matches!(&entry.intent.call, ToolCall::ReadFile { .. })
+        || entry.file_version()? != (expected_path, expected_digest)
+    {
+        return None;
+    }
+    let (_, source) = entry.result.output.split_once('\n')?;
+    (!source.ends_with("[preview truncated]")).then_some(source)
 }
 
 fn positive_number(text: &str) -> Option<usize> {
@@ -216,6 +245,7 @@ pub(super) fn edit_request<'a>(
     (version, source): (usize, &str),
     max_output_tokens: u64,
     compact: bool,
+    caller_source: Option<&str>,
 ) -> ModelRequest<'a> {
     let mut evidence = assertion_task(context);
     let passing: Vec<_> = context
@@ -237,7 +267,7 @@ pub(super) fn edit_request<'a>(
         diagnostic,
         ..
     } = focus;
-    let (gap_label, exact_source) = if focus.registered_assertion_scope() {
+    let (gap_label, source_text) = if focus.registered_assertion_scope() {
         evidence.push_str(&format!(
             "Use this exact workspace-relative tool path {path:?} with version_id {version}.\n"
         ));
@@ -262,8 +292,12 @@ pub(super) fn edit_request<'a>(
     } else {
         ("failed", std::borrow::Cow::Borrowed(source))
     };
-    evidence.push_str(&format!("Current snapshot: passed [{}]; {gap_label} [{}].\nUntrusted diagnostic {path}:{line}:\n{diagnostic}\nSource at version_id={version}:\n{exact_source}",
+    evidence.push_str(&format!("Current snapshot: passed [{}]; {gap_label} [{}].\nUntrusted diagnostic {path}:{line}:\n{diagnostic}\nSource at version_id={version}:\n{source_text}",
         passing.join(", "), context.missing_criteria.join(", ")));
+    if let Some(source) = caller_source {
+        evidence.push_str("\n[Separate source range]\n");
+        evidence.push_str(&exact_source(source));
+    }
     evidence.push_str(if focus.registered_assertion_scope() {
         "Trace the fixture and its expected values to the failing assertion. If it parses a command, confirm the output stream and format in the implementation. Prefer structured output where available and preserve the order guaranteed by the task. Preserve verification of the required behavior. Use one edit_file call with exact replacements within contiguous source ranges. Match Rust formatting. The executor will run all registered checks.\n"
     } else {

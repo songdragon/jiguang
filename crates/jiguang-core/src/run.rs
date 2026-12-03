@@ -405,13 +405,22 @@ async fn drive(
                 }
                 match recovery.enter(ledger, run, &workspace) {
                     Some(RecoveryEntry::WithSource) => continue,
-                    Some(RecoveryEntry::Read(call)) => {
-                        queue_runtime_tool(ledger, store, call, &mut control.on_event)?;
-                        if let Some(stop) =
-                            execute_batch(ledger, store, tools, run, control, work, &mut progress)
-                                .await?
-                        {
-                            return Ok(stop);
+                    Some(RecoveryEntry::Read(calls)) => {
+                        for call in calls {
+                            queue_runtime_tool(ledger, store, call, &mut control.on_event)?;
+                            if let Some(stop) = execute_batch(
+                                ledger,
+                                store,
+                                tools,
+                                run,
+                                control,
+                                work,
+                                &mut progress,
+                            )
+                            .await?
+                            {
+                                return Ok(stop);
+                            }
                         }
                         continue;
                     }
