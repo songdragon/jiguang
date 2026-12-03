@@ -1081,7 +1081,7 @@ fn validate_reply(
         DeliveryMode::CliContract(guide_paths, visible, pending_creation, edit_ready) => {
             prepare_cli_contract_reply(
                 &mut reply,
-                &ledger.task,
+                ledger,
                 guide_paths,
                 visible,
                 pending_creation,
@@ -1158,7 +1158,7 @@ fn validate_reply(
 
 fn prepare_cli_contract_reply(
     reply: &mut ModelReply,
-    task: &crate::task::Task,
+    ledger: &Ledger,
     guide_paths: &[&str],
     visible: &SourceCoverage,
     pending_creation: Option<&std::path::Path>,
@@ -1167,25 +1167,58 @@ fn prepare_cli_contract_reply(
     let Some(original) = reply.turn.tool_requests_mut() else {
         return Ok(());
     };
+    let task = &ledger.task;
     let mut kept = Vec::with_capacity(original.len());
     let mut omitted_read = false;
     let mut repeated_read = false;
     let mut deferred_file = false;
     let mut read_in_edit_phase = false;
+    let mut searched = false;
     for request in original.iter() {
         if let ToolCall::Verify { criterion_id } = &request.call
             && criterion_id == "behavior"
         {
             continue;
         }
-        if edit_ready && matches!(request.call, ToolCall::ReadFile { .. }) {
+        if edit_ready
+            && matches!(
+                request.call,
+                ToolCall::ReadFile { .. } | ToolCall::Search { .. }
+            )
+        {
             read_in_edit_phase = true;
             continue;
         }
-        if let ToolCall::ReadFile { path, .. } | ToolCall::EditFile { path, .. } = &request.call
+        if let ToolCall::ReadFile { path, .. }
+        | ToolCall::EditFile { path, .. }
+        | ToolCall::Search {
+            path: Some(path), ..
+        } = &request.call
             && pending_creation == Some(std::path::Path::new(path))
         {
             deferred_file = true;
+            continue;
+        }
+        if matches!(&request.call, ToolCall::Search { .. }) {
+            if !early_checks::named_definition_search(task, &request.call) {
+                return Err("Search one named Rust file for the exact prefix `fn NAME(`.");
+            }
+            if searched
+                || ledger
+                    .revision_history()
+                    .iter()
+                    .rev()
+                    .take_while(|entry| !entry.may_change_workspace())
+                    .any(|entry| {
+                        entry.intent.call == request.call
+                            && entry.result.status != ToolStatus::Skipped
+                    })
+            {
+                repeated_read = true;
+                continue;
+            }
+            searched = true;
+            kept.push(request.clone());
             continue;
         }
         let mut request = request.clone();

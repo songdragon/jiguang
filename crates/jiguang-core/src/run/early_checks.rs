@@ -108,9 +108,60 @@ pub(super) fn cli_contract_observation(
         return observation
             .declaration_read(history)
             .or_else(|| observation.dispatch_read(history))
-            .or_else(|| observation.dispatch_callee_read(history, &ledger.task));
+            .or_else(|| observation.dispatch_callee_read(history, &ledger.task))
+            .or_else(|| cli_definition_read(&ledger.task, history));
     }
     Some(search)
+}
+
+pub(super) fn named_definition_search(task: &Task, call: &ToolCall) -> bool {
+    let ToolCall::Search {
+        query,
+        path: Some(path),
+    } = call
+    else {
+        return false;
+    };
+    path.ends_with(".rs")
+        && Path::new(path)
+            .components()
+            .all(|part| matches!(part, std::path::Component::Normal(_)))
+        && task.names_path(Path::new(path))
+        && query
+            .strip_prefix("fn ")
+            .and_then(|name| name.strip_suffix('('))
+            .is_some_and(is_rust_identifier)
+}
+
+fn cli_definition<'a>(task: &Task, history: &'a [ToolExchange]) -> Option<SourceLocation<'a>> {
+    let search = history
+        .iter()
+        .rev()
+        .take_while(|entry| !entry.may_change_workspace())
+        .find(|entry| named_definition_search(task, &entry.intent.call))?;
+    let mut locations = source_search(search, task)?.locations.into_iter();
+    let location = locations.next()?;
+    locations.next().is_none().then_some(location)
+}
+
+fn cli_definition_read(task: &Task, history: &[ToolExchange]) -> Option<ToolCall> {
+    let location = cli_definition(task, history)?;
+    let start = location.line.saturating_sub(3).max(1);
+    let (_, end) = crate::context::unseen_read_range(
+        history,
+        location.path,
+        start,
+        location.line.saturating_add(40),
+        44,
+    )?;
+    // Preserve a complete range around the declaration. Prior partial reads can no longer
+    // help if only a later fragment is carried into the scoped request.
+    let read = ToolCall::ReadFile {
+        path: location.path.to_owned(),
+        start_line: Some(start),
+        end_line: Some(end),
+    };
+    (!history.iter().any(|entry| entry.intent.call == read)).then_some(read)
 }
 
 fn diagnostic_callee(
@@ -220,6 +271,22 @@ pub(crate) fn cli_contract_sources(
         return None;
     }
     let observation = source_search(&history[index], task)?;
+    let definition = cli_definition(task, relevant);
+    let is_definition = |entry: &ToolExchange| {
+        definition.as_ref().is_some_and(|location| {
+            entry
+                .file_version()
+                .is_some_and(|(path, _)| path == location.path)
+                && entry
+                    .result
+                    .output
+                    .lines()
+                    .filter_map(assertion::numbered_row)
+                    .any(|(line, code)| {
+                        line == location.line && code.trim() == location.source.trim()
+                    })
+        })
+    };
     let locations = [
         observation.declaration_read(&[]),
         observation.dispatch_read(&[]),
@@ -233,12 +300,17 @@ pub(crate) fn cli_contract_sources(
     let evidence = |(index, entry): (usize, &ToolExchange)| {
         let (path, _) = entry.file_version()?;
         let (_, source) = entry.result.output.split_once('\n')?;
-        let source = if is_entry(entry)
+        let source = if is_definition(entry)
+            && let Some(location) = &definition
+        {
+            cli_source_excerpt(source, location.line, location.source)
+        } else if is_entry(entry)
             && let Some(site) = observation.locations.iter().find(|site| {
                 site.path == path
                     && (site.source.trim() == observation.query
                         || dispatch_variant(site.source.trim(), observation.query))
-            }) {
+            })
+        {
             cli_source_excerpt(source, site.line, site.source)
         } else {
             source.lines().take(40).collect::<Vec<_>>().join("\n")
@@ -268,10 +340,20 @@ pub(crate) fn cli_contract_sources(
         history
             .iter()
             .enumerate()
+            .skip(index + 1)
+            .rev()
+            .find(|(_, entry)| is_definition(entry))
+            .and_then(evidence),
+    );
+    sources.extend(
+        history
+            .iter()
+            .enumerate()
             .skip(stable_start)
             .rev()
             .filter(|(_, entry)| {
                 !is_entry(entry)
+                    && !is_definition(entry)
                     && entry.file_version().is_some_and(|(path, _)| {
                         task.names_path(Path::new(path))
                             && !observation.locations.iter().any(|site| site.path == path)
@@ -1068,6 +1150,53 @@ mod tests {
             },
             result,
         }
+    }
+
+    #[test]
+    fn scoped_cli_search_reads_only_a_unique_named_definition() {
+        let task = Task {
+            id: "task".into(),
+            revision: 1,
+            goal: "Wire the CLI into `src/storage.rs`.".into(),
+            constraints: Vec::new(),
+            acceptance_criteria: Vec::new(),
+            allowed_commands: Vec::new(),
+        };
+        let search = |path: &str, query: &str| ToolCall::Search {
+            path: Some(path.into()),
+            query: query.into(),
+        };
+        let named = search("src/storage.rs", "fn read(");
+        assert!(named_definition_search(&task, &named));
+        assert!(!named_definition_search(
+            &task,
+            &search("src/foreign.rs", "fn read(")
+        ));
+        assert!(!named_definition_search(
+            &task,
+            &search("src/storage.rs", "read")
+        ));
+        let mut result = exchange(
+            named,
+            Effect::ReadOnly,
+            ToolResult::new(
+                ToolStatus::Ok,
+                format!("{HEADER}src/storage.rs:134:    fn read(&self) {{\n"),
+            ),
+        );
+        assert_eq!(
+            cli_definition_read(&task, std::slice::from_ref(&result)),
+            Some(ToolCall::ReadFile {
+                path: "src/storage.rs".into(),
+                start_line: Some(131),
+                end_line: Some(174)
+            })
+        );
+        result.result.output = format!(
+            "{}src/storage.rs:198:    fn read(&self) {{\n",
+            result.result.output.replacen("Matches: 1", "Matches: 2", 1)
+        );
+        assert!(cli_definition_read(&task, &[result]).is_none());
     }
 
     #[test]

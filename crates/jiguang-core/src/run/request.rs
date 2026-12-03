@@ -578,6 +578,15 @@ impl RequestMode<'_, '_> {
         }
     }
 
+    fn retains_calibration_sample(self, context: &Context<'_>) -> bool {
+        matches!(self, Self::Full { .. })
+            || self.is_scoped_edit(context)
+            // Baseline verification discovery belongs to ordinary discovery. A restricted
+            // edit with different tools uses that cohort without training it.
+            || (context.profile == ProfileId::BaselineV1
+                && matches!(self, Self::VerificationRepair { edit_ready: false, .. }))
+    }
+
     fn is_scoped_recheck(self) -> bool {
         matches!(self, Self::Repair(view) if view.recheck_criterion().is_some())
     }
@@ -850,13 +859,17 @@ pub(super) fn prepare_request(
             .filter_map(|tool| {
                 let mut scoped = tool.clone();
                 match scoped.name {
-                    "read_file" if cli_edit_ready => return None,
+                    "read_file" | "search" if cli_edit_ready => return None,
                     "read_file" if !readable.is_empty() => {
                         scoped.parameters["properties"]["path"]["enum"] =
                             serde_json::json!(readable);
                     }
                     "edit_file" if !files.is_empty() => {
                         scoped.parameters["properties"]["path"]["enum"] = serde_json::json!(files);
+                    }
+                    "search" if !files.is_empty() => {
+                        scoped.description = "Locate a missing Rust declaration in one named file. Search for the exact prefix `fn NAME(`.";
+                        scoped.parameters["properties"]["path"] = serde_json::json!({"type": "string", "enum": files});
                     }
                     "read_file" | "edit_file" | "request_input" => {}
                     _ => return None,
@@ -1149,14 +1162,7 @@ pub(super) fn prepare_request(
                         input,
                         output_tokens: output_budget_for_mode,
                     }),
-                    // A scoped verification repair may use normal receipts. It does not train their estimate.
-                    calibration_sample: if matches!(mode, RequestMode::Full { .. })
-                        || mode.is_scoped_edit(context)
-                    {
-                        shape
-                    } else {
-                        None
-                    },
+                    calibration_sample: shape.filter(|_| mode.retains_calibration_sample(context)),
                 });
             }
             RequestLimit::Tokens {
@@ -1615,6 +1621,61 @@ mod tests {
             "untrusted_diagnostic":"error: expected `;`, found expression\n --> src/lib.rs:14:4"})];
         assert_eq!(context.verification_edit_output_floor(&syntax), 768);
         assert_eq!(context.verification_edit_output_floor(&failures), 2048);
+        let inspect = RequestMode::VerificationRepair {
+            failures: &failures,
+            edit_ready: false,
+        };
+        let edit = RequestMode::VerificationRepair {
+            failures: &failures,
+            edit_ready: true,
+        };
+        assert!(inspect.retains_calibration_sample(&context));
+        assert!(!edit.retains_calibration_sample(&context));
+
+        let mut calibration = InputCalibration::new(true);
+        let shape = |bytes: usize, non_ascii: usize| {
+            let mut wire = vec![b'a'; bytes];
+            wire[..non_ascii].fill(0xc3);
+            InputCalibration::new(true).measure(&wire)
+        };
+        let usage = |input_tokens| crate::model::Usage {
+            input_tokens,
+            output_tokens: 0,
+        };
+        for (bytes, non_ascii, tokens) in [(10328, 1794, 2586), (17249, 3132, 4489)] {
+            calibration.record(shape(bytes, non_ascii), Some(usage(tokens)), None, true);
+        }
+        // The third request's wire size and usage are from the GLM receipt. Its text mix
+        // is represented with a conservative non-ASCII allowance here.
+        let next = shape(14653, 2800);
+        let conservative = InputTokenEstimate {
+            tokens: 14781,
+            method: InputEstimateMethod::EncodedBytes,
+        };
+        let estimate = |bank: &InputCalibration| {
+            bank.choose(
+                next,
+                conservative,
+                14748,
+                768,
+                InputProjection::ScopedRequest,
+            )
+        };
+        let before = estimate(&calibration);
+        assert_eq!(before.tokens, conservative.tokens);
+        assert!(matches!(before.method, InputEstimateMethod::EncodedBytes));
+        calibration.record(
+            next.filter(|_| inspect.retains_calibration_sample(&context)),
+            Some(usage(3969)),
+            None,
+            true,
+        );
+        let calibrated = estimate(&calibration);
+        assert!(matches!(
+            calibrated.method,
+            InputEstimateMethod::ReceiptCalibrated
+        ));
+        assert!(calibrated.tokens > 3969 && calibrated.tokens + 768 < 14748);
 
         let other = Snapshot {
             fingerprint: "changed".into(),

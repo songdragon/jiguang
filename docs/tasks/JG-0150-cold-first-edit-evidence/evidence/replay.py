@@ -102,7 +102,7 @@ def source_rows(request):
     return indexed
 
 
-def trial(binary, case, archived, directory, cached):
+def trial(binary, case, archived, directory, cached, recorded=None, changed_paths=()):
     provider, model, protocol, profile, count = CASES[case]
     subject = case.rsplit("-", 1)[1]
     directory.parent.mkdir(parents=True, exist_ok=True)
@@ -110,7 +110,8 @@ def trial(binary, case, archived, directory, cached):
     if cached:
         (directory / "target").symlink_to(cached / case / "target", target_is_directory=True)
     work = directory / "workspace"
-    replies = recorded_replies(archived / case / "events.jsonl", count)
+    replies = recorded_replies(archived / case / "events.jsonl", count) if recorded is None else list(recorded)
+    count = len(replies)
     replies.append(([call("request_input", "replay-stop", message="Captured the request.")],
                     {"input_tokens": 1700, "output_tokens": 30}))
     flags = [item for check in json.loads((directory / "registered-criteria.json").read_text())
@@ -130,7 +131,8 @@ def trial(binary, case, archived, directory, cached):
             subprocess.run(command, cwd=work, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=360)
     output = subprocess.check_output([*cli, "status", "--events"], cwd=work, env=env)
     events = [json.loads(row) for row in output.splitlines()]
-    assert not subprocess.check_output(["git", "status", "--porcelain"], cwd=work)
+    status = subprocess.check_output(["git", "status", "--porcelain"], cwd=work, text=True)
+    assert {row[3:] for row in status.splitlines()} == set(changed_paths), status
     assert len(server.requests) == count + 1, (directory / "replay.log").read_text()
     starts = [event["seq"] for event in events if event["kind"] == "model_started"]
     report = {"binary_sha256": sha256(binary.read_bytes()).hexdigest(), "requests": []}
@@ -138,9 +140,10 @@ def trial(binary, case, archived, directory, cached):
         (directory / f"request-{index + 1}.json").write_text(json.dumps(request, ensure_ascii=False))
         metrics = visible_metrics(request, size)
         after = starts[index - 1] if index else 0
-        metrics["preceding_runtime_calls"] = [event["intent"]["call"] for event in events
-            if event["kind"] == "tool_started" and after < event["seq"] < starts[index]
-            and not event["intent"].get("replay")]
+        calls = [event["intent"] for event in events
+                 if event["kind"] == "tool_started" and after < event["seq"] < starts[index]]
+        metrics["preceding_calls"] = [intent["call"] for intent in calls]
+        metrics["preceding_runtime_calls"] = [intent["call"] for intent in calls if not intent.get("replay")]
         report["requests"].append(metrics)
     report["outcome"] = events[-1]["report"]["outcome"]
     return report
