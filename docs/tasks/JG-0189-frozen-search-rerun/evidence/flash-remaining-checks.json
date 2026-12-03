@@ -1,0 +1,14 @@
+{
+  "paths": [
+    " M crates/jiguang-platform/src/tools.rs"
+  ],
+  "patch_sha256": "b96856cd732205e0a491fab53640049059195853213d8d492ee4ffb79224cf1f",
+  "checks": {
+    "behavior": true,
+    "independent_behavior": true,
+    "compile": true,
+    "format": true,
+    "quality": true,
+    "regression": false
+  }
+}

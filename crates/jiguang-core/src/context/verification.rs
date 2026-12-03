@@ -28,6 +28,7 @@ const MAX_SUPPORT_READS: usize = 2;
 const VERIFICATION_SUPPORT_LINES: usize = 48;
 const MAX_VERIFICATION_READ_LINES: usize = 96;
 const IMPLEMENTATION_READ_LINES: usize = 80;
+const OBSERVED_CALLER_PRELUDE_LINES: usize = 48;
 const SUPPORT_SOURCE_BYTES: usize = 2304;
 const SEARCH_SCOPE_BEFORE_DECLARATION: usize = 40;
 const SEARCH_SCOPE_AFTER_DECLARATION: usize = 55;
@@ -957,7 +958,7 @@ impl Context<'_> {
             source,
             output,
             tools,
-            "Implement the failing behavior in the indicated source file. The version_id in source_view is current for every shown range of that file. When the needed caller and definition are shown, use one edit_file now. At the top level give path and integer version_id. In edits give one object with exact old and new strings per range. Keep shared helper signatures when the excerpt does not show every caller. If necessary add a separate helper and its call in the same edit. Preserve task boundaries, tests and lint policy. Create the registered test after this implementation. If you need more evidence, name the missing path and range or symbol. The runtime checks the edited workspace.",
+            "Implement the failing behavior in the indicated source file. The version_id in source_view is current for every shown range of that file. When the needed caller and definition are shown, use one edit_file now. At the top level give path and integer version_id. In edits give one object with exact old and new strings per range. Keep shared helper signatures when the excerpt does not show every caller. If necessary add a separate helper and its call in the same edit. Preserve task boundaries, tests and lint policy. Address the remaining named files and registered test in subsequent steps. Request more evidence only for a missing dependency of this edit, and name its path and range or symbol. The runtime checks the edited workspace.",
             json!({
                 "implementation_path": path,
                 "failed_behavior_output_untrusted": behavior,
@@ -1412,12 +1413,19 @@ fn behavior_callee(
     if callers.is_empty() || callers.len() > 3 {
         return None;
     }
+    let observed: BTreeSet<_> = source().map(|(line, _)| line).collect();
     let mut windows = Vec::new();
     for call in callers {
+        // Keep already-read bindings and control flow leading into the caller.
+        let observed_start = (call.saturating_sub(OBSERVED_CALLER_PRELUDE_LINES).max(1)..call)
+            .rev()
+            .take_while(|line| observed.contains(line))
+            .last()
+            .unwrap_or(call);
         add_window(
             &mut windows,
             path,
-            call.saturating_sub(9).max(1),
+            observed_start.min(call.saturating_sub(9).max(1)),
             call.saturating_add(5),
         );
     }
@@ -1571,6 +1579,14 @@ mod tests {
         ];
         let locations = behavior_callee(&task, &history, "the preview omitted the match").unwrap();
         assert!(locations[0].contains(path, 61) && locations[1].contains(path, 108));
+        let caller = (20..61)
+            .map(|line| format!("{line} |     let prior = text;\n"))
+            .collect::<String>();
+        history[0] = read("current", &(caller + "61 |     preview(text, 512)\n"));
+        let locations = behavior_callee(&task, &history, "the preview omitted the match").unwrap();
+        assert_eq!(locations[0].start, 20);
+        assert_eq!(locations[0].end, 66);
+        assert!(locations[1].contains(path, 108));
         assert!(behavior_callee(&task, &history, "unrelated behavior failed").is_none());
         history[0] = read("stale", "61 |     preview(text, 512)\n");
         assert!(behavior_callee(&task, &history, "the preview omitted the match").is_none());
