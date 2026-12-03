@@ -1,5 +1,5 @@
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     path::{Component, Path},
 };
 
@@ -88,6 +88,18 @@ pub(super) fn script_contract_request<'a>(
     let (contract_path, contract) = observed_contract(context, path)?;
     let (names, tools) = observed_script_tools(source, contract)?;
     let task = assertion::assertion_task(context, true);
+    let anchors = repeated_action_anchors(source)
+        .into_iter()
+        .map(|(line, anchor)| format!("Action at line {line}\n{anchor}"))
+        .collect::<Vec<_>>();
+    let anchors = if anchors.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "\nDistinct old fragments for repeated actions (untrusted)\n{}",
+            anchors.join("\n")
+        )
+    };
     let source = excerpt(source, |row| {
         script_tool(row).is_some()
             || [
@@ -116,14 +128,14 @@ pub(super) fn script_contract_request<'a>(
         .join("\n");
     let diagnostic = &view.focus.diagnostic;
     let evidence = format!(
-        "{task}\nCurrent regression {} at version_id={version}\n{diagnostic}\n\nObserved tool declarations in {contract_path} for {} (untrusted)\n{tools}\nCurrent test excerpts (untrusted)\n{source}\nObserved event handling example (untrusted)\n{event_examples}",
+        "{task}\nCurrent regression {} at version_id={version}\n{diagnostic}\n\nObserved tool declarations in {contract_path} for {} (untrusted)\n{tools}\nCurrent test excerpts (untrusted)\n{source}{anchors}\nObserved event handling example (untrusted)\n{event_examples}",
         view.focus.path,
         names.join(", "),
     );
     Some(ModelRequest {
         items: vec![
             PromptItem::Instructions(
-                "Repair the malformed fake actions to match the observed tool declarations. Keep the required regression assertions. Check that the acceptance command refers to files created in the test and that assertions read the durable tool output using the observed event structure. Use one edit_file call on the test file with exact old fragments, excluding line labels. The runtime reruns the registered check.",
+                "Repair the malformed fake actions using the observed declarations. Preserve the required assertions, verify files the fixture creates and read durable output using the observed event structure. Use one edit_file call with changed replacements. For repeated actions, copy each distinct old fragment in full and include all affected sites in the same edits list. The runtime reruns the check.",
             ),
             PromptItem::LocalizedRepair(evidence),
         ],
@@ -131,6 +143,33 @@ pub(super) fn script_contract_request<'a>(
         max_output_tokens,
         allow_tools: context.remaining_tool_calls > 0,
     })
+}
+
+fn repeated_action_anchors(source: &str) -> Vec<(usize, String)> {
+    let mut actions: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    for (line, code) in source.lines().filter_map(assertion::numbered_row) {
+        if script_tool(code).is_some() {
+            actions.entry(code).or_default().push(line);
+        }
+    }
+    let unnumbered = assertion::exact_source(source);
+    actions
+        .into_values()
+        .filter(|lines| (2..=6).contains(&lines.len()))
+        .flat_map(|lines| lines.into_iter())
+        .take(6)
+        .filter_map(|line| {
+            (1..=7).find_map(|before| {
+                let start = line.saturating_sub(before).max(1);
+                let numbered = assertion::numbered_window(source, start..=line);
+                let anchor = assertion::exact_source(numbered);
+                (!anchor.is_empty()
+                    && anchor.len() <= 768
+                    && unnumbered.match_indices(anchor.as_ref()).count() == 1)
+                    .then(|| (line, anchor.into_owned()))
+            })
+        })
+        .collect()
 }
 
 fn observed_script_tools(source: &str, contract: &str) -> Option<(Vec<String>, String)> {
@@ -485,6 +524,24 @@ mod tests {
         assert!(specifications.contains("\"query\"") && !specifications.contains("verify"));
         assert!(script_tool(r#"{"tool": null, "action": "tool"}"#).is_none());
         assert!(observed_script_tools(source, "1 | let other = \"search\";").is_none());
+    }
+
+    #[test]
+    fn identical_fake_actions_keep_exact_distinct_preceding_source() {
+        let source = "40 |     fs::write(first, body)?;\n41 |     let status = fixture.run(\n42 |         json!({\"tool\":\"search\",\"pattern\":needle}),\n43 |     );\n44 |     fs::write(second, body)?;\n45 |     let status = fixture.run(\n46 |         json!({\"tool\":\"search\",\"pattern\":needle}),\n47 |     );\n";
+        let anchors = repeated_action_anchors(source);
+        assert_eq!(anchors.len(), 2);
+        for (line, name) in [(42, "first"), (46, "second")] {
+            let anchor = &anchors.iter().find(|(site, _)| *site == line).unwrap().1;
+            assert!(anchor.contains(&format!("write({name}, body)")));
+            assert!(anchor.ends_with(",\n"));
+            assert_eq!(
+                assertion::exact_source(source)
+                    .match_indices(anchor)
+                    .count(),
+                1
+            );
+        }
     }
 
     #[test]

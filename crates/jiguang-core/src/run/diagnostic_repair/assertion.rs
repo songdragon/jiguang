@@ -1013,7 +1013,7 @@ fn last_edit_was_unchanged(history: &[ToolExchange], target: &str, version: usiz
         && entry.intent.effect == Effect::ReadOnly
 }
 
-fn exact_source(source: &str) -> std::borrow::Cow<'_, str> {
+pub(super) fn exact_source(source: &str) -> std::borrow::Cow<'_, str> {
     let exact: Option<String> = source
         .split_inclusive('\n')
         .map(|line| line.split_once(" | ").map(|(_, code)| code))

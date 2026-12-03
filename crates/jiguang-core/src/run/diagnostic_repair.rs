@@ -1089,6 +1089,9 @@ impl RepairView<'_> {
                 "Supply a nonempty edits list. This focused repair takes one replacement unless it covers a registered assertion or named compiler site.",
             );
         }
+        if self.focus.fake_script_format_failed() && edits.iter().all(|edit| edit.old == edit.new) {
+            return Err("Supply at least one replacement that changes the malformed action.");
+        }
         if let Some(command) = self.focus.rejected_cli_subcommand()
             && edits.iter().any(|edit| {
                 assertion::uses_literal_subcommand(&edit.old, command)
