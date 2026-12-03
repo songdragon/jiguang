@@ -1243,9 +1243,15 @@ fn validate_reply(
             usage: reply.usage,
             retry_after_ms: None,
         })?;
-        if let DeliveryMode::VerificationEdit(actions) = mode
-            && actions.bind_file_versions
-        {
+        let bind_versions = match mode {
+            DeliveryMode::VerificationEdit(actions) => actions.bind_file_versions,
+            DeliveryMode::CliContract(..) => ledger
+                .run
+                .as_ref()
+                .is_some_and(|run| !run.profile.uses_version_id()),
+            _ => false,
+        };
+        if bind_versions {
             for request in calls.iter_mut() {
                 if let Some(bound) = bind_file_version(&request.call, &ledger.history, true)
                     .map_err(|error| ModelError {

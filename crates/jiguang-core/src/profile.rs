@@ -462,10 +462,11 @@ impl ProfileId {
     }
 
     pub(crate) fn uses_cli_contract(self) -> bool {
-        matches!(
-            self,
-            Self::OpenAiResponsesV9 | Self::DeepSeekFlashMessagesV19
-        )
+        self == Self::OpenAiResponsesV9 || self.stages_cli_dependency()
+    }
+
+    pub(crate) fn stages_cli_dependency(self) -> bool {
+        matches!(self, Self::BaselineV1 | Self::DeepSeekFlashMessagesV19)
     }
 
     pub(crate) fn uses_diagnostic_prewrite(self) -> bool {

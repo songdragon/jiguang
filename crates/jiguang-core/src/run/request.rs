@@ -408,6 +408,10 @@ impl<'a> RequestMode<'a, '_> {
                 2048
             }
             Self::Repair(view) | Self::CompactRepair(view) if view.rebuilds_fixture() => 2048,
+            // A paired lint repair has both current sources and accepts only two scoped edits.
+            Self::Repair(view) | Self::CompactRepair(view) if view.repairs_paired_signature() => {
+                1024
+            }
             Self::Repair(view) | Self::CompactRepair(view)
                 if view.awaiting_registered_edit()
                     || view.repairs_observed_regression_helper()
@@ -1068,9 +1072,12 @@ pub(super) fn prepare_request(
         );
         readable.sort_unstable();
         readable.dedup();
+        let baseline_edit =
+            (!context.profile.uses_version_id()).then(crate::tool_specs::versioned_edit_tool);
         context
             .tools
             .iter()
+            .chain(baseline_edit.as_ref())
             .filter_map(|tool| {
                 let mut scoped = tool.clone();
                 match scoped.name {

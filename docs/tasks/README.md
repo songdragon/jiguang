@@ -185,6 +185,7 @@
 | [JG-0177](JG-0177-scoped-regression-and-search-matrix/README.md) | 搜索冷启动对照与受限回归修复 | P0 | 进行中 | JG-0176 |
 | [JG-0178](JG-0178-repair-verified-search/README.md) | 落实搜索终审的回归修复 | P0 | 进行中 | JG-0177 |
 | [JG-0179](JG-0179-complete-cold-matrix/README.md) | 完成统一冷启动矩阵和分页回归复核 | P0 | 进行中 | JG-0178 |
+| [JG-0180](JG-0180-cli-contract-cost/README.md) | 收敛 CLI 首写和配对修复请求 | P0 | 进行中 | JG-0179 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

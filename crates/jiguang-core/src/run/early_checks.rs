@@ -86,15 +86,19 @@ pub(super) fn cli_contract_observation(
     let prior_history = ledger.history.get(revision_start..proof_index)?;
     let unchanged_baseline =
         workspace == &run.baseline && !prior_history.iter().any(ToolExchange::may_change_workspace);
-    let history_start = match prior_history
+    let last_edit = prior_history
         .iter()
-        .rposition(|entry| entry.confirmed_single_file_edit().is_some())
-    {
+        .rposition(|entry| entry.confirmed_single_file_edit().is_some());
+    let history_start = match last_edit {
         Some(edit) => revision_start + edit + 1,
         None if unchanged_baseline => proof_index + 1,
         None => return None,
     };
     let history = &ledger.history[history_start..];
+    let edited_dependency = last_edit
+        .filter(|_| run.profile == ProfileId::BaselineV1)
+        .and_then(|index| prior_history[index].confirmed_single_file_edit())
+        .map(|change| change.path.as_str());
     let search = cli_contract_search(&ledger.task, &failure.result.output)?;
     if let Some(observation) = history
         .iter()
@@ -107,13 +111,15 @@ pub(super) fn cli_contract_observation(
             .or_else(|| observation.dispatch_read(history))
             .or_else(|| observation.dispatch_callee_read(history, &ledger.task))
             .or_else(|| {
-                (run.profile == ProfileId::DeepSeekFlashMessagesV19 && unchanged_baseline)
-                    .then(|| cli_dependency_file_read(&ledger.task, history))
-                    .flatten()
+                (run.profile.stages_cli_dependency()
+                    && (unchanged_baseline || edited_dependency.is_some()))
+                .then(|| cli_dependency_file_read(&ledger.task, history, edited_dependency))
+                .flatten()
             })
             .or_else(|| cli_definition_read(&ledger.task, history))
             .or_else(|| {
-                (run.profile == ProfileId::DeepSeekFlashMessagesV19)
+                run.profile
+                    .stages_cli_dependency()
                     .then(|| {
                         cli_dependency_search(
                             &ledger.task,
@@ -130,8 +136,15 @@ pub(super) fn cli_contract_observation(
 
 pub(crate) const CLI_DEPENDENCY_LINES: usize = 180;
 
-fn cli_dependency_file_read(task: &Task, history: &[ToolExchange]) -> Option<ToolCall> {
+fn cli_dependency_file_read(
+    task: &Task,
+    history: &[ToolExchange],
+    edited_dependency: Option<&str>,
+) -> Option<ToolCall> {
     let location = cli_definition(task, history)?;
+    if edited_dependency.is_some_and(|path| path != location.path) {
+        return None;
+    }
     let read = ToolCall::ReadFile {
         path: location.path.to_owned(),
         start_line: Some(1),
@@ -495,12 +508,16 @@ fn added_public_method(
     if change.path != path {
         return None;
     }
-    let ToolCall::EditFile { edits, .. } = &edit.intent.call else {
-        return None;
+    let replacements: Vec<_> = match &edit.intent.call {
+        ToolCall::EditFile { edits, .. } => {
+            edits.iter().map(|edit| (&edit.old, &edit.new)).collect()
+        }
+        ToolCall::ApplyPatch { edits } => edits.iter().map(|edit| (&edit.old, &edit.new)).collect(),
+        _ => return None,
     };
-    let mut declarations = edits.iter().flat_map(|edit| {
-        edit.new.lines().map(str::trim).filter(|line| {
-            line.starts_with("pub fn ") && !edit.old.lines().any(|old| old.trim() == *line)
+    let mut declarations = replacements.into_iter().flat_map(|(old, new)| {
+        new.lines().map(str::trim).filter(|line| {
+            line.starts_with("pub fn ") && !old.lines().any(|old| old.trim() == *line)
         })
     });
     let declaration = declarations.next()?;
@@ -887,9 +904,7 @@ impl SearchObservation<'_> {
                 || (entry
                     .file_version()
                     .is_some_and(|(path, _)| path == target.path)
-                    && entry.result.output.lines().any(|row| {
-                        assertion::numbered_row(row).is_some_and(|(line, _)| line == target.line)
-                    }))
+                    && covers_cli_site(&entry.result.output, target))
         });
         (!covered).then_some(observation)
     }
@@ -908,6 +923,19 @@ impl SearchObservation<'_> {
             path: Some(path.to_owned()),
         })
     }
+}
+
+fn covers_cli_site(source: &str, target: &SourceLocation<'_>) -> bool {
+    let mut rows = source.lines().filter_map(assertion::numbered_row);
+    if !rows.any(|(line, code)| line == target.line && code == target.source) {
+        return false;
+    }
+    let indentation = target.source.len() - target.source.trim_start().len();
+    rows.any(|(line, code)| {
+        line >= target.line.saturating_add(20)
+            || (matches!(code.trim(), "}" | "},")
+                && code.len() - code.trim_start().len() == indentation)
+    })
 }
 
 fn dispatch_variant(source: &str, query: &str) -> bool {
@@ -1164,7 +1192,7 @@ pub(super) fn compile_after_failed_behavior(
     workspace: &Snapshot,
     missing: &[String],
 ) -> Option<ToolCall> {
-    if run.profile != ProfileId::DeepSeekFlashMessagesV19
+    if !run.profile.stages_cli_dependency()
         || ledger.recovery_start.is_some()
         || !missing.iter().any(|id| id == "compile")
         || run.budget.tools.saturating_sub(ledger.run_tools) <= missing.len() as u64
@@ -1175,7 +1203,10 @@ pub(super) fn compile_after_failed_behavior(
         .task
         .criterion("compile")
         .filter(|check| check.after_write.is_none())?;
-    let (index, _) = current_failure(ledger, run, workspace, "behavior")?;
+    let (index, failure) = current_failure(ledger, run, workspace, "behavior")?;
+    if run.profile == ProfileId::BaselineV1 {
+        cli_contract_search(&ledger.task, &failure.result.output)?;
+    }
     let history = ledger.history.get(..index)?;
     let last_effect = history
         .iter()
@@ -1325,6 +1356,24 @@ mod tests {
         assert!(cli_callee_source(&task, &observed[..2], dispatch, "Status {").is_none());
         assert!(cli_callee_source(&task, &observed[1..], dispatch, "Status {").is_none());
         assert!(cli_callee_source(&task, &observed, dispatch, "Status {").is_some());
+    }
+
+    #[test]
+    fn a_truncated_cli_arm_requires_a_focused_read() {
+        let site = SourceLocation {
+            path: "src/commands.rs",
+            line: 200,
+            source: "        Action::Status {",
+        };
+        let prefix = "199 |         }\n200 |         Action::Status {\n";
+        let arm = concat!(
+            "201 |             task,\n",
+            "202 |         } => {\n",
+            "203 |             inspection::status(task);\n",
+            "204 |         }\n",
+        );
+        assert!(!covers_cli_site(prefix, &site));
+        assert!(covers_cli_site(&format!("{prefix}{arm}"), &site));
     }
 
     #[test]

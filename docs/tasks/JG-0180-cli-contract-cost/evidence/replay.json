@@ -1,0 +1,577 @@
+{
+  "before": {
+    "first_batch": {
+      "first_candidate": {
+        "input_bytes": 17066,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": 17066,
+      "message": "Captured the next request locally.",
+      "model_error_messages": [],
+      "outcome": "needs_input",
+      "remaining": 23382,
+      "reservation": {
+        "input": {
+          "method": "encoded_bytes",
+          "tokens": 17194
+        },
+        "output_tokens": 6000
+      },
+      "wire_facts": {
+        "allows_unwired_public_method": false,
+        "cli_ready": false,
+        "complete_diff_bytes": null,
+        "has_baseline_assertion_tail": false,
+        "has_changed_arity_caller": false,
+        "has_cli_tool_result_fields": false,
+        "has_current_edit_version_guidance": false,
+        "has_current_failure": false,
+        "has_edit_parameter_feedback": false,
+        "has_fixture_helpers": false,
+        "has_project_instructions": true,
+        "has_read_only_dependency_caller": false,
+        "has_scoped_result_assertion": false,
+        "has_separate_helper_guidance": false,
+        "has_shared_arity_repair": false,
+        "has_tool_description_anchor": false,
+        "has_two_run_fixture_contract": false,
+        "has_unchanged_tool_docs": false,
+        "has_verify_fixture": false,
+        "has_wiring_anchors": false,
+        "implementation_path": null,
+        "includes_local_compatibility_guidance": false,
+        "includes_new_method_body_guidance": false,
+        "repeated_read_receipts": 0,
+        "requires_new_method_calls": false,
+        "source": [],
+        "thinking": "disabled",
+        "tools": [
+          {
+            "name": "read_file",
+            "paths": null
+          },
+          {
+            "name": "read_artifact",
+            "paths": null
+          },
+          {
+            "name": "search",
+            "paths": null
+          },
+          {
+            "name": "apply_patch",
+            "paths": null
+          },
+          {
+            "name": "write_file",
+            "paths": null
+          },
+          {
+            "name": "run_command",
+            "paths": null
+          },
+          {
+            "name": "verify",
+            "paths": null
+          },
+          {
+            "name": "request_input",
+            "paths": null
+          }
+        ],
+        "verified_check_count": null
+      }
+    },
+    "terminal": {
+      "first_candidate": {
+        "input_bytes": 18198,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": null,
+      "message": "Token budget has 1297 remaining. Required context is estimated at 3686 input tokens and needs 16 output tokens.",
+      "model_error_messages": [],
+      "outcome": "budget_exhausted",
+      "remaining": 1297,
+      "reservation": null,
+      "wire_facts": null
+    },
+    "terminal_with_allowance": {
+      "first_candidate": {
+        "input_bytes": 18213,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": 18212,
+      "message": "Captured the next request locally.",
+      "model_error_messages": [],
+      "outcome": "needs_input",
+      "remaining": 7200,
+      "reservation": {
+        "input": {
+          "method": "receipt_calibrated",
+          "tokens": 6299
+        },
+        "output_tokens": 901
+      },
+      "wire_facts": {
+        "allows_unwired_public_method": false,
+        "cli_ready": false,
+        "complete_diff_bytes": null,
+        "has_baseline_assertion_tail": true,
+        "has_changed_arity_caller": false,
+        "has_cli_tool_result_fields": false,
+        "has_current_edit_version_guidance": false,
+        "has_current_failure": false,
+        "has_edit_parameter_feedback": false,
+        "has_fixture_helpers": false,
+        "has_project_instructions": true,
+        "has_read_only_dependency_caller": false,
+        "has_scoped_result_assertion": false,
+        "has_separate_helper_guidance": false,
+        "has_shared_arity_repair": false,
+        "has_tool_description_anchor": false,
+        "has_two_run_fixture_contract": false,
+        "has_unchanged_tool_docs": false,
+        "has_verify_fixture": false,
+        "has_wiring_anchors": false,
+        "implementation_path": null,
+        "includes_local_compatibility_guidance": false,
+        "includes_new_method_body_guidance": false,
+        "repeated_read_receipts": 0,
+        "requires_new_method_calls": false,
+        "source": [
+          {
+            "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+            "shows_caller": false,
+            "shows_cli_argument": false,
+            "shows_definition": false,
+            "shows_storage_boundary": true,
+            "shows_storage_declaration": false,
+            "shows_store_read": true,
+            "version_id": 15
+          },
+          {
+            "path": "crates/jiguang-cli/src/inspection.rs",
+            "shows_caller": false,
+            "shows_cli_argument": false,
+            "shows_definition": false,
+            "shows_storage_boundary": false,
+            "shows_storage_declaration": false,
+            "shows_store_read": false,
+            "version_id": 14
+          },
+          {
+            "path": "crates/jiguang-cli/src/commands.rs",
+            "shows_caller": false,
+            "shows_cli_argument": false,
+            "shows_definition": false,
+            "shows_storage_boundary": false,
+            "shows_storage_declaration": false,
+            "shows_store_read": false,
+            "version_id": 13
+          }
+        ],
+        "thinking": "disabled",
+        "tools": [
+          {
+            "name": "read_file",
+            "paths": null
+          },
+          {
+            "name": "read_artifact",
+            "paths": null
+          },
+          {
+            "name": "search",
+            "paths": null
+          },
+          {
+            "name": "apply_patch",
+            "paths": null
+          },
+          {
+            "name": "write_file",
+            "paths": null
+          },
+          {
+            "name": "verify",
+            "paths": null
+          },
+          {
+            "name": "request_input",
+            "paths": null
+          }
+        ],
+        "verified_check_count": null
+      }
+    },
+    "after_probes": {
+      "first_candidate": {
+        "input_bytes": 16056,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": null,
+      "message": "Token budget has 7200 remaining. Required context is estimated at 5584 input tokens and needs 2048 output tokens.",
+      "model_error_messages": [],
+      "outcome": "budget_exhausted",
+      "remaining": 7200,
+      "reservation": null,
+      "wire_facts": null
+    },
+    "flash_paired_lint": {
+      "first_candidate": {
+        "input_bytes": 9909,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": null,
+      "message": "Token budget has 4454 remaining. Required context is estimated at 3558 input tokens and needs 1024 output tokens.",
+      "model_error_messages": [],
+      "outcome": "budget_exhausted",
+      "remaining": 4454,
+      "reservation": null,
+      "wire_facts": null
+    }
+  },
+  "after": {
+    "first_batch": {
+      "first_candidate": {
+        "input_bytes": 15487,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": 15487,
+      "message": "Captured the next request locally.",
+      "model_error_messages": [],
+      "outcome": "needs_input",
+      "remaining": 23382,
+      "reservation": {
+        "input": {
+          "method": "encoded_bytes",
+          "tokens": 15615
+        },
+        "output_tokens": 6000
+      },
+      "wire_facts": {
+        "allows_unwired_public_method": true,
+        "cli_ready": true,
+        "complete_diff_bytes": null,
+        "has_baseline_assertion_tail": false,
+        "has_changed_arity_caller": false,
+        "has_cli_tool_result_fields": false,
+        "has_current_edit_version_guidance": false,
+        "has_current_failure": true,
+        "has_edit_parameter_feedback": false,
+        "has_fixture_helpers": false,
+        "has_project_instructions": true,
+        "has_read_only_dependency_caller": true,
+        "has_scoped_result_assertion": false,
+        "has_separate_helper_guidance": false,
+        "has_shared_arity_repair": false,
+        "has_tool_description_anchor": false,
+        "has_two_run_fixture_contract": false,
+        "has_unchanged_tool_docs": false,
+        "has_verify_fixture": false,
+        "has_wiring_anchors": false,
+        "implementation_path": null,
+        "includes_local_compatibility_guidance": false,
+        "includes_new_method_body_guidance": true,
+        "repeated_read_receipts": 0,
+        "requires_new_method_calls": false,
+        "source": [
+          {
+            "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+            "shows_caller": false,
+            "shows_cli_argument": false,
+            "shows_definition": false,
+            "shows_storage_boundary": true,
+            "shows_storage_declaration": true,
+            "shows_store_read": true,
+            "version_id": 7
+          }
+        ],
+        "thinking": "disabled",
+        "tools": [
+          {
+            "name": "request_input",
+            "paths": null
+          },
+          {
+            "name": "edit_file",
+            "paths": [
+              "crates/jiguang-platform/src/storage/sqlite.rs"
+            ]
+          }
+        ],
+        "verified_check_count": null
+      }
+    },
+    "terminal": {
+      "first_candidate": {
+        "input_bytes": 15485,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": null,
+      "message": "Token budget has 1297 remaining. Required context is estimated at 5394 input tokens and needs 1297 output tokens.",
+      "model_error_messages": [],
+      "outcome": "budget_exhausted",
+      "remaining": 1297,
+      "reservation": null,
+      "wire_facts": null
+    },
+    "terminal_with_allowance": {
+      "first_candidate": {
+        "input_bytes": 15500,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": 15500,
+      "message": "Captured the next request locally.",
+      "model_error_messages": [],
+      "outcome": "needs_input",
+      "remaining": 7200,
+      "reservation": {
+        "input": {
+          "method": "receipt_calibrated",
+          "tokens": 5399
+        },
+        "output_tokens": 1801
+      },
+      "wire_facts": {
+        "allows_unwired_public_method": true,
+        "cli_ready": true,
+        "complete_diff_bytes": null,
+        "has_baseline_assertion_tail": false,
+        "has_changed_arity_caller": false,
+        "has_cli_tool_result_fields": false,
+        "has_current_edit_version_guidance": false,
+        "has_current_failure": true,
+        "has_edit_parameter_feedback": false,
+        "has_fixture_helpers": false,
+        "has_project_instructions": true,
+        "has_read_only_dependency_caller": true,
+        "has_scoped_result_assertion": false,
+        "has_separate_helper_guidance": false,
+        "has_shared_arity_repair": false,
+        "has_tool_description_anchor": false,
+        "has_two_run_fixture_contract": false,
+        "has_unchanged_tool_docs": false,
+        "has_verify_fixture": false,
+        "has_wiring_anchors": false,
+        "implementation_path": null,
+        "includes_local_compatibility_guidance": false,
+        "includes_new_method_body_guidance": true,
+        "repeated_read_receipts": 0,
+        "requires_new_method_calls": false,
+        "source": [
+          {
+            "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+            "shows_caller": false,
+            "shows_cli_argument": false,
+            "shows_definition": false,
+            "shows_storage_boundary": true,
+            "shows_storage_declaration": true,
+            "shows_store_read": true,
+            "version_id": 19
+          }
+        ],
+        "thinking": "disabled",
+        "tools": [
+          {
+            "name": "request_input",
+            "paths": null
+          },
+          {
+            "name": "edit_file",
+            "paths": [
+              "crates/jiguang-platform/src/storage/sqlite.rs"
+            ]
+          }
+        ],
+        "verified_check_count": null
+      }
+    },
+    "after_probes": {
+      "first_candidate": {
+        "input_bytes": 15489,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": 15489,
+      "message": "Captured the next request locally.",
+      "model_error_messages": [],
+      "outcome": "needs_input",
+      "remaining": 7200,
+      "reservation": {
+        "input": {
+          "method": "receipt_calibrated",
+          "tokens": 5113
+        },
+        "output_tokens": 2087
+      },
+      "wire_facts": {
+        "allows_unwired_public_method": true,
+        "cli_ready": true,
+        "complete_diff_bytes": null,
+        "has_baseline_assertion_tail": false,
+        "has_changed_arity_caller": false,
+        "has_cli_tool_result_fields": false,
+        "has_current_edit_version_guidance": false,
+        "has_current_failure": true,
+        "has_edit_parameter_feedback": false,
+        "has_fixture_helpers": false,
+        "has_project_instructions": true,
+        "has_read_only_dependency_caller": true,
+        "has_scoped_result_assertion": false,
+        "has_separate_helper_guidance": false,
+        "has_shared_arity_repair": false,
+        "has_tool_description_anchor": false,
+        "has_two_run_fixture_contract": false,
+        "has_unchanged_tool_docs": false,
+        "has_verify_fixture": false,
+        "has_wiring_anchors": false,
+        "implementation_path": null,
+        "includes_local_compatibility_guidance": false,
+        "includes_new_method_body_guidance": true,
+        "repeated_read_receipts": 0,
+        "requires_new_method_calls": false,
+        "source": [
+          {
+            "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+            "shows_caller": false,
+            "shows_cli_argument": false,
+            "shows_definition": false,
+            "shows_storage_boundary": true,
+            "shows_storage_declaration": true,
+            "shows_store_read": true,
+            "version_id": 26
+          }
+        ],
+        "thinking": "disabled",
+        "tools": [
+          {
+            "name": "request_input",
+            "paths": null
+          },
+          {
+            "name": "edit_file",
+            "paths": [
+              "crates/jiguang-platform/src/storage/sqlite.rs"
+            ]
+          }
+        ],
+        "verified_check_count": null
+      }
+    },
+    "flash_paired_lint": {
+      "first_candidate": {
+        "input_bytes": 9157,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": 9157,
+      "message": "Captured the next request locally.",
+      "model_error_messages": [],
+      "outcome": "needs_input",
+      "remaining": 4454,
+      "reservation": {
+        "input": {
+          "method": "receipt_calibrated",
+          "tokens": 3307
+        },
+        "output_tokens": 1147
+      },
+      "wire_facts": {
+        "allows_unwired_public_method": false,
+        "cli_ready": false,
+        "complete_diff_bytes": null,
+        "has_baseline_assertion_tail": false,
+        "has_changed_arity_caller": false,
+        "has_cli_tool_result_fields": false,
+        "has_current_edit_version_guidance": false,
+        "has_current_failure": false,
+        "has_edit_parameter_feedback": false,
+        "has_fixture_helpers": false,
+        "has_project_instructions": true,
+        "has_read_only_dependency_caller": false,
+        "has_scoped_result_assertion": false,
+        "has_separate_helper_guidance": false,
+        "has_shared_arity_repair": false,
+        "has_tool_description_anchor": false,
+        "has_two_run_fixture_contract": false,
+        "has_unchanged_tool_docs": false,
+        "has_verify_fixture": false,
+        "has_wiring_anchors": false,
+        "implementation_path": null,
+        "includes_local_compatibility_guidance": false,
+        "includes_new_method_body_guidance": false,
+        "repeated_read_receipts": 0,
+        "requires_new_method_calls": false,
+        "source": [],
+        "thinking": "disabled",
+        "tools": [
+          {
+            "name": "edit_file",
+            "paths": [
+              "crates/jiguang-cli/src/inspection.rs",
+              "crates/jiguang-cli/src/commands.rs"
+            ]
+          }
+        ],
+        "verified_check_count": null
+      }
+    },
+    "dependency_edit": {
+      "first_candidate": {
+        "input_bytes": 6859,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": 6859,
+      "message": "Captured the next request locally.",
+      "model_error_messages": [],
+      "outcome": "needs_input",
+      "remaining": 6200,
+      "reservation": {
+        "input": {
+          "method": "receipt_calibrated",
+          "tokens": 4323
+        },
+        "output_tokens": 1877
+      },
+      "wire_facts": {
+        "allows_unwired_public_method": false,
+        "cli_ready": false,
+        "complete_diff_bytes": null,
+        "has_baseline_assertion_tail": false,
+        "has_changed_arity_caller": false,
+        "has_cli_tool_result_fields": false,
+        "has_current_edit_version_guidance": false,
+        "has_current_failure": false,
+        "has_edit_parameter_feedback": false,
+        "has_fixture_helpers": false,
+        "has_project_instructions": false,
+        "has_read_only_dependency_caller": false,
+        "has_scoped_result_assertion": false,
+        "has_separate_helper_guidance": false,
+        "has_shared_arity_repair": false,
+        "has_tool_description_anchor": false,
+        "has_two_run_fixture_contract": false,
+        "has_unchanged_tool_docs": false,
+        "has_verify_fixture": false,
+        "has_wiring_anchors": false,
+        "implementation_path": null,
+        "includes_local_compatibility_guidance": false,
+        "includes_new_method_body_guidance": false,
+        "repeated_read_receipts": 0,
+        "requires_new_method_calls": false,
+        "source": [],
+        "thinking": "disabled",
+        "tools": [
+          {
+            "name": "edit_file",
+            "paths": [
+              "crates/jiguang-cli/src/commands.rs",
+              "crates/jiguang-cli/src/inspection.rs",
+              "crates/jiguang-cli/src/main.rs"
+            ]
+          }
+        ],
+        "verified_check_count": null
+      }
+    }
+  }
+}

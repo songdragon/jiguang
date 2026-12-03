@@ -973,8 +973,8 @@ impl Context<'_> {
             .iter()
             .find_map(|check| check.current_untrusted_log_tail)?;
         let mut evidence = crate::run::cli_contract_sources(self.task, self.history, failure)?;
-        if self.profile == ProfileId::DeepSeekFlashMessagesV19
-            && self.can_project_prewrite()
+        if self.profile.stages_cli_dependency()
+            && self.prewrite_delivery_ready()
             && let Some(path) = evidence["observed_dependency"].as_str()
         {
             if let Some(source) = self.complete_cli_dependency(path) {
@@ -988,7 +988,7 @@ impl Context<'_> {
                 evidence["ready_to_edit"] = json!(false);
             }
         }
-        if self.profile == ProfileId::DeepSeekFlashMessagesV19
+        if self.profile.stages_cli_dependency()
             && self.observed_checks.iter().any(|check| {
                 check.criterion_id == "compile" && check.matches_workspace && check.exit_code == 0
             })

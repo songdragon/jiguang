@@ -1,0 +1,12 @@
+{
+  "patch_sha256": "c977662ff584c529f0ff6fb5dd17a71406eb1490a846a71cc6fc724795e749a7",
+  "method": "Direct invocation of grade.py verify for an incomplete candidate.",
+  "checks": {
+    "behavior": true,
+    "independent_behavior": true,
+    "compile": true,
+    "format": false,
+    "quality": false,
+    "regression": false
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "patch_sha256": "3beb4ffedc5c5f08a8a9ea1639728eaaa375ed4eb5417ffe14bbfd6e752691b5",
+  "method": "Direct invocation of grade.py verify for an incomplete candidate. Overall judge scope requires the named regression file.",
+  "checks": {
+    "behavior": true,
+    "independent_behavior": true,
+    "compile": true,
+    "format": false,
+    "quality": false,
+    "regression": false
+  }
+}
