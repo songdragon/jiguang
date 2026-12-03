@@ -1,0 +1,10 @@
+{
+  "registered_shared_executable": {
+    "sha256": "4bfed7e5b6e6d2d3c022d76c66d4a35371f16e6c7366281f0d13c5a36388cd56",
+    "contains_confirmed_preview_helper": false
+  },
+  "independent_fresh_executable": {
+    "sha256": "b8ac633a7e7f548ff24a22c6c7fb3b574497af775b0ae44ee05f89b61a3a62c4",
+    "contains_confirmed_preview_helper": true
+  }
+}

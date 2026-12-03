@@ -590,7 +590,10 @@ impl DiagnosticRepair {
     }
 
     fn read_regression_prefix(&self) -> bool {
-        self.lexical_regression() && self.hunk_line <= 96
+        (self.lexical_regression() && self.hunk_line <= 96)
+            || (matches!(self.cause, Cause::RegressionBuild { .. })
+                && self.hunk_line <= 144
+                && regression_build::unit_result_error(&self.diagnostic))
     }
 
     fn supplemental_site(&self) -> Option<usize> {
@@ -1373,6 +1376,8 @@ impl RepairView<'_> {
                 "Repair the behavior shown by the registered check in the indicated implementation. Trace the repaired branch against the original requirements, including boundaries and operation ordering explicitly stated there. Use one edit_file call with the exact observed source. The runtime reruns the failed behavior check after the edit.".into(),
             Stage::Edit if self.repairs_regression_build() && self.line_edit.is_some() =>
                 "Replace the complete numbered incomplete test with one edit_lines call. Use the repository example for fixture and CLI conventions. Deliver a complete compilable regression with assertions for the original requirements. The runtime reruns the registered checks after the edit.".into(),
+            Stage::Edit if self.repairs_regression_build() && regression_build::unit_result_error(&self.focus.diagnostic) =>
+                "Use the observed helper and its caller to repair the type mismatch. A unit return has no status or exit code. If the helper already checks launch success, call it directly and remove the obsolete result assertion in the same edit. Preserve the separate behavior assertions. Use one edit_file call with exact observed source; the runtime reruns registered checks.".into(),
             Stage::Edit if self.repairs_regression_build() =>
                 "Repair the registered integration test. Use the repository example for fixture and CLI conventions and the original task for assertions. Deliver a complete compilable test that exercises real behavior. Use one edit_file call with exact observed source. The runtime reruns the registered checks after the edit.".into(),
             Stage::Edit if self.paired_source.is_some() =>

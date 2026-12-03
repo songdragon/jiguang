@@ -1,0 +1,44 @@
+{
+  "old": {
+    "input_bytes": 9949,
+    "tools": [
+      "edit_file"
+    ],
+    "pre_model_tools": [
+      {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/search_preview.rs",
+        "start_line": 96,
+        "end_line": 152
+      }
+    ],
+    "source": {},
+    "thinking": "disabled",
+    "edit_guidance": false,
+    "observed_helper": false,
+    "observed_caller": true,
+    "unit_type_visible": false,
+    "guidance": false
+  },
+  "new": {
+    "input_bytes": 13585,
+    "tools": [
+      "edit_file"
+    ],
+    "pre_model_tools": [
+      {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/search_preview.rs",
+        "start_line": 1,
+        "end_line": 165
+      }
+    ],
+    "source": {},
+    "thinking": "disabled",
+    "edit_guidance": false,
+    "observed_helper": true,
+    "observed_caller": true,
+    "unit_type_visible": true,
+    "guidance": true
+  }
+}

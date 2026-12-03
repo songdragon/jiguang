@@ -598,29 +598,55 @@ fn diagnostic(output: &str, target: &Path) -> Option<(usize, String, Option<Stri
     let rows: Vec<_> = output.lines().collect();
     let mut errors = rows
         .windows(2)
-        .filter_map(|pair| {
+        .enumerate()
+        .filter_map(|(index, pair)| {
             let description = pair[0];
             if !(description.starts_with("error: ") || description.starts_with("error[E")) {
                 return None;
             }
             let (path, line) = compiler_location(pair[1])?;
-            Some((path, line, description))
+            Some((index, path, line, description))
         })
         .peekable();
-    let (path, line, description) = errors.next()?;
+    let (index, path, line, description) = errors.next()?;
     let helper = if errors.peek().is_none() {
         missing_function::symbol(description).map(str::to_owned)
     } else {
         None
     };
-    if path != target || errors.any(|(path, _, _)| path != target) {
+    if path != target || errors.any(|(_, path, _, _)| path != target) {
         return None;
     }
-    Some((
-        line,
-        format!("{description}\n{}:{line}", path.display()),
-        helper,
-    ))
+    let mut summary = format!("{description}\n{}:{line}", path.display());
+    if let Some(annotation) = first_type_annotation(&rows[index + 2..], description) {
+        summary.push('\n');
+        summary.push_str(annotation);
+    }
+    Some((line, summary, helper))
+}
+
+fn first_type_annotation<'a>(rows: &[&'a str], description: &str) -> Option<&'a str> {
+    if !description.starts_with("error[E0308]:") {
+        return None;
+    }
+    rows.iter()
+        .copied()
+        .take(12)
+        .take_while(|row| !row.starts_with("error"))
+        .filter_map(|row| row.split_once('|').map(|(_, marker)| marker))
+        .find_map(|marker| {
+            let marker = marker.trim().trim_start_matches('^').trim_start();
+            (marker.starts_with("expected ") && marker.contains(", found ") && marker.len() <= 160)
+                .then_some(marker)
+        })
+}
+
+pub(super) fn unit_result_error(diagnostic: &str) -> bool {
+    diagnostic.starts_with("error[E0608]: cannot index into a value of type `()`")
+        || (diagnostic.starts_with("error[E0308]:")
+            && diagnostic
+                .lines()
+                .any(|line| line.starts_with("expected `()`, found ")))
 }
 
 pub(super) fn sibling_read(
@@ -716,6 +742,29 @@ fn eligible_sibling(path: &Path, parent: &Path, target: &Path) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn keeps_primary_expected_and_found_types_without_the_next_error() {
+        let log = concat!(
+            "error[E0308]: mismatched types\n",
+            "   --> tests/fixture.rs:117:21\n",
+            "    |\n",
+            "117 |     assert_eq!(result, 0);\n",
+            "    |                        ^ expected `()`, found integer\n",
+            "error[E0277]: `()` doesn't implement `std::fmt::Display`\n",
+            "   --> tests/fixture.rs:117:41\n",
+        );
+        let (_, diagnostic, _) =
+            super::diagnostic(log, std::path::Path::new("tests/fixture.rs")).unwrap();
+        assert!(super::unit_result_error(&diagnostic));
+        assert!(!diagnostic.contains("E0277"));
+        let (_, other, _) = super::diagnostic(
+            &log.replace("expected `()`", "expected `bool`"),
+            std::path::Path::new("tests/fixture.rs"),
+        )
+        .unwrap();
+        assert!(!super::unit_result_error(&other));
+    }
+
     #[test]
     fn comparison_evidence_links_a_failed_operand_to_literal_fixture_writes() {
         let source = r#"1 |     fs::write(fixture.workspace.join("sample.txt"), expected)?;

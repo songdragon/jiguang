@@ -1,0 +1,332 @@
+{
+  "uses_synthetic_budget_debit": true,
+  "baseline": {
+    "binary_sha256": "487d8d0278b04e026f0dd680a90e58da1ae95cf8f04c03bf4f99d6634ae1a167",
+    "first_usage_fixture": {
+      "input_tokens": 5832,
+      "output_tokens": 168
+    },
+    "remaining_after_first": 12000,
+    "requests": [
+      {
+        "bytes": 16790,
+        "tools": [
+          "list_files",
+          "read_file",
+          "read_artifact",
+          "search",
+          "write_file",
+          "run_command",
+          "request_input",
+          "edit_file"
+        ],
+        "reservation": {
+          "input": {
+            "tokens": 16918,
+            "method": "encoded_bytes"
+          },
+          "output_tokens": 1082
+        },
+        "compact": false,
+        "decision_only": false,
+        "regression_observation": true,
+        "task_policy_visible": true,
+        "pre_edit_reproductions": []
+      }
+    ],
+    "tool_calls": [
+      {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/event_pages.rs",
+        "start_line": 37,
+        "end_line": null
+      },
+      {
+        "tool": "search",
+        "query": "fn read",
+        "path": "crates/jiguang-platform/src/storage/sqlite.rs"
+      },
+      {
+        "tool": "search",
+        "query": "run_id:",
+        "path": "crates/jiguang-cli/src/main.rs"
+      },
+      {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/src/inspection.rs",
+        "start_line": 1,
+        "end_line": null
+      },
+      {
+        "tool": "read_file",
+        "path": "docs/code-design.md",
+        "start_line": 1,
+        "end_line": null
+      }
+    ],
+    "outcome": "budget_exhausted",
+    "message": "Token budget has 12000 remaining. Required context is estimated at 13997 input tokens and needs 1024 output tokens."
+  },
+  "candidate": {
+    "binary_sha256": "c63d1e022caaaf47032d110d0253e2920a95ba9a663ab55a9013625174eae212",
+    "first_usage_fixture": {
+      "input_tokens": 5832,
+      "output_tokens": 168
+    },
+    "remaining_after_first": 12000,
+    "requests": [
+      {
+        "bytes": 15003,
+        "tools": [
+          "read_file",
+          "request_input",
+          "edit_file"
+        ],
+        "reservation": {
+          "input": {
+            "tokens": 15131,
+            "method": "encoded_bytes"
+          },
+          "output_tokens": 1400
+        },
+        "compact": true,
+        "decision_only": false,
+        "regression_observation": true,
+        "task_policy_visible": true,
+        "pre_edit_reproductions": [
+          {
+            "criterion_id": "behavior",
+            "evidence": {
+              "exit_code": 1,
+              "workspace_fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48"
+            }
+          }
+        ]
+      },
+      {
+        "bytes": 10705,
+        "tools": [
+          "read_file",
+          "request_input",
+          "edit_file"
+        ],
+        "reservation": {
+          "input": {
+            "tokens": 10833,
+            "method": "encoded_bytes"
+          },
+          "output_tokens": 1167
+        },
+        "compact": true,
+        "decision_only": false,
+        "regression_observation": true,
+        "task_policy_visible": true,
+        "pre_edit_reproductions": [
+          {
+            "criterion_id": "behavior",
+            "evidence": {
+              "exit_code": 1,
+              "workspace_fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48"
+            }
+          }
+        ]
+      }
+    ],
+    "tool_calls": [
+      {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/event_pages.rs",
+        "start_line": 37,
+        "end_line": null
+      },
+      {
+        "tool": "search",
+        "query": "fn read",
+        "path": "crates/jiguang-platform/src/storage/sqlite.rs"
+      },
+      {
+        "tool": "search",
+        "query": "run_id:",
+        "path": "crates/jiguang-cli/src/main.rs"
+      },
+      {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/src/inspection.rs",
+        "start_line": 1,
+        "end_line": null
+      },
+      {
+        "tool": "read_file",
+        "path": "docs/code-design.md",
+        "start_line": 1,
+        "end_line": null
+      }
+    ],
+    "outcome": "completed",
+    "message": "Fixture review complete."
+  },
+  "decision": {
+    "binary_sha256": "c63d1e022caaaf47032d110d0253e2920a95ba9a663ab55a9013625174eae212",
+    "first_usage_fixture": {
+      "input_tokens": 7832,
+      "output_tokens": 168
+    },
+    "remaining_after_first": 10000,
+    "requests": [
+      {
+        "bytes": 15003,
+        "tools": [
+          "read_file",
+          "request_input",
+          "edit_file"
+        ],
+        "reservation": {
+          "input": {
+            "tokens": 15131,
+            "method": "encoded_bytes"
+          },
+          "output_tokens": 1400
+        },
+        "compact": true,
+        "decision_only": false,
+        "regression_observation": true,
+        "task_policy_visible": true,
+        "pre_edit_reproductions": [
+          {
+            "criterion_id": "behavior",
+            "evidence": {
+              "exit_code": 1,
+              "workspace_fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48"
+            }
+          }
+        ]
+      },
+      {
+        "bytes": 9271,
+        "tools": [],
+        "reservation": {
+          "input": {
+            "tokens": 9399,
+            "method": "encoded_bytes"
+          },
+          "output_tokens": 600
+        },
+        "compact": false,
+        "decision_only": true,
+        "regression_observation": true,
+        "task_policy_visible": true,
+        "pre_edit_reproductions": [
+          {
+            "criterion_id": "behavior",
+            "evidence": {
+              "exit_code": 1,
+              "workspace_fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48"
+            }
+          }
+        ]
+      }
+    ],
+    "tool_calls": [
+      {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/event_pages.rs",
+        "start_line": 37,
+        "end_line": null
+      },
+      {
+        "tool": "search",
+        "query": "fn read",
+        "path": "crates/jiguang-platform/src/storage/sqlite.rs"
+      },
+      {
+        "tool": "search",
+        "query": "run_id:",
+        "path": "crates/jiguang-cli/src/main.rs"
+      },
+      {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/src/inspection.rs",
+        "start_line": 1,
+        "end_line": null
+      },
+      {
+        "tool": "read_file",
+        "path": "docs/code-design.md",
+        "start_line": 1,
+        "end_line": null
+      }
+    ],
+    "outcome": "needs_input",
+    "message": "The fixture needs more source."
+  },
+  "insufficient": {
+    "binary_sha256": "c63d1e022caaaf47032d110d0253e2920a95ba9a663ab55a9013625174eae212",
+    "first_usage_fixture": {
+      "input_tokens": 16832,
+      "output_tokens": 168
+    },
+    "remaining_after_first": 1000,
+    "requests": [
+      {
+        "bytes": 15003,
+        "tools": [
+          "read_file",
+          "request_input",
+          "edit_file"
+        ],
+        "reservation": {
+          "input": {
+            "tokens": 15131,
+            "method": "encoded_bytes"
+          },
+          "output_tokens": 1400
+        },
+        "compact": true,
+        "decision_only": false,
+        "regression_observation": true,
+        "task_policy_visible": true,
+        "pre_edit_reproductions": [
+          {
+            "criterion_id": "behavior",
+            "evidence": {
+              "exit_code": 1,
+              "workspace_fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48"
+            }
+          }
+        ]
+      }
+    ],
+    "tool_calls": [
+      {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/event_pages.rs",
+        "start_line": 37,
+        "end_line": null
+      },
+      {
+        "tool": "search",
+        "query": "fn read",
+        "path": "crates/jiguang-platform/src/storage/sqlite.rs"
+      },
+      {
+        "tool": "search",
+        "query": "run_id:",
+        "path": "crates/jiguang-cli/src/main.rs"
+      },
+      {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/src/inspection.rs",
+        "start_line": 1,
+        "end_line": null
+      },
+      {
+        "tool": "read_file",
+        "path": "docs/code-design.md",
+        "start_line": 1,
+        "end_line": null
+      }
+    ],
+    "outcome": "budget_exhausted",
+    "message": "Token budget has 1000 remaining. Required context is estimated at 9400 input tokens and needs 128 output tokens."
+  }
+}

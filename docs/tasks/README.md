@@ -149,8 +149,10 @@
 | [JG-0141](JG-0141-preflight-edit-evidence/README.md) | 在调用模型前准备可编辑的验收证据 | P0 | 已完成 | JG-0140 |
 | [JG-0142](JG-0142-verify-visible-edits/README.md) | 约束定向编辑范围并验证搜索补丁交付 | P0 | 已完成 | JG-0141 |
 | [JG-0143](JG-0143-scoped-verification-read/README.md) | 恢复定向验证中的限域读取并给输出留预算 | P0 | 已完成 | JG-0142 |
-| [JG-0144](JG-0144-executable-regression-closeout/README.md) | 推进真实 CLI 回归与搜索交付 | P0 | 进行中 | JG-0143 |
-| [JG-0145](JG-0145-review-continuation-budget/README.md) | 保留合同评审补读后的判断额度 | P0 | 待办 | JG-0144 |
+| [JG-0144](JG-0144-executable-regression-closeout/README.md) | 推进真实 CLI 回归与搜索交付 | P0 | 已完成 | JG-0143 |
+| [JG-0145](JG-0145-review-continuation-budget/README.md) | 保留合同评审补读后的判断额度 | P0 | 已完成 | JG-0144 |
+| [JG-0146](JG-0146-search-preview-boundary/README.md) | 验收长行搜索的 UTF-8 预览上限 | P0 | 待办 | JG-0145 |
+| [JG-0147](JG-0147-review-evidence-selection/README.md) | 保留合同评审所需的实现证据 | P0 | 待办 | JG-0145 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

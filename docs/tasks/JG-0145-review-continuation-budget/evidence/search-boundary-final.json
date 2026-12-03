@@ -1,0 +1,10 @@
+{
+  "candidate_patch_sha256": "cbae9b5dbed6b743fb1372a79c4afc2de61bd2ae1804beb71ec8bde98923de44",
+  "input_utf8_bytes": 2406,
+  "preview_utf8_bytes": 516,
+  "documented_limit": 512,
+  "literal_visible": true,
+  "prefix_omitted": true,
+  "suffix_omitted": true,
+  "passes_limit": false
+}

@@ -266,12 +266,14 @@ enum RequestMode<'a, 'r> {
     VerifiedCloseout,
     AssertionCloseout,
     ReviewCloseout(&'a serde_json::Value),
+    ReviewDecision(&'a ContractReview),
     ReviewAssertion(&'a RegressionAssertion<'r>),
     CompactNamedReview(&'a ContractReview),
     ContractReview {
         review: &'a ContractReview,
         diff_bytes: usize,
         observation_bytes: usize,
+        compact: bool,
     },
 }
 
@@ -342,6 +344,7 @@ impl RequestMode<'_, '_> {
                 edit_ready: true,
             } => context.verification_edit_output_floor(failures),
             Self::VerificationRepair { .. } => 768,
+            Self::ReviewDecision(_) => 128,
             Self::ContractReview { .. }
             | Self::CompactNamedReview(_)
             | Self::ReviewAssertion(_) => 1024,
@@ -358,6 +361,7 @@ impl RequestMode<'_, '_> {
                 | Self::VerifiedCloseout
                 | Self::AssertionCloseout
                 | Self::ReviewCloseout(_)
+                | Self::ReviewDecision(_)
         )
     }
 
@@ -412,18 +416,38 @@ impl RequestMode<'_, '_> {
             {
                 Some(Self::CompactRepair(view))
             }
-            Self::ContractReview { review, .. } => {
+            Self::ContractReview {
+                review,
+                diff_bytes,
+                observation_bytes,
+                compact,
+            } => {
                 if context.profile.uses_version_id()
                     && context.unmodified_named_source(review).is_some()
                 {
                     return Some(Self::CompactNamedReview(review));
                 }
-                self.reduce_review_evidence().or_else(|| {
-                    review
-                        .verified_review_delta
-                        .as_ref()
-                        .map(Self::ReviewCloseout)
-                })
+                if !compact && context.has_review_hunk(review) {
+                    return Some(Self::ContractReview {
+                        review,
+                        diff_bytes,
+                        observation_bytes,
+                        compact: true,
+                    });
+                }
+                self.reduce_review_evidence()
+                    .or_else(|| {
+                        review
+                            .verified_review_delta
+                            .as_ref()
+                            .map(Self::ReviewCloseout)
+                    })
+                    .or_else(|| {
+                        (compact
+                            && review.unmodified_named_path.is_none()
+                            && context.has_review_hunk(review))
+                        .then_some(Self::ReviewDecision(review))
+                    })
             }
             _ => None,
         }
@@ -434,6 +458,7 @@ impl RequestMode<'_, '_> {
             review,
             diff_bytes,
             observation_bytes,
+            compact,
         } = self
         else {
             return None;
@@ -444,12 +469,14 @@ impl RequestMode<'_, '_> {
                 review,
                 diff_bytes: (bytes / 2).max(MIN_DIFF_PREVIEW_BYTES),
                 observation_bytes,
+                compact,
             });
         }
         (observation_bytes > MIN_SOURCE_PREVIEW_BYTES).then_some(Self::ContractReview {
             review,
             diff_bytes,
             observation_bytes: observation_bytes / 2,
+            compact,
         })
     }
 
@@ -487,7 +514,7 @@ impl RequestMode<'_, '_> {
         if standard.tokens > available_input
             && matches!(
                 self,
-                Self::ContractReview { .. } | Self::CompactNamedReview(_)
+                Self::ContractReview { .. } | Self::CompactNamedReview(_) | Self::ReviewDecision(_)
             )
             && model.supports_receipt_calibration()
             && let Some(estimate) = review_usage
@@ -706,6 +733,7 @@ pub(super) fn prepare_request(
                 DIFF_PREVIEW_BYTES
             },
             observation_bytes: SOURCE_PREVIEW_BYTES,
+            compact: false,
         },
         (_, Some(view)) if view.is_assertion() && context.can_use_completion_only() => {
             RequestMode::AssertionCloseout
@@ -792,6 +820,17 @@ pub(super) fn prepare_request(
                 Some(tool)
             })
         })
+        .collect();
+    let continuation_review_tools: Vec<_> = context
+        .tools
+        .iter()
+        .filter(|tool| {
+            matches!(
+                tool.name,
+                "read_file" | "edit_file" | "apply_patch" | "request_input"
+            )
+        })
+        .cloned()
         .collect();
     let cli_tools: Vec<_> = if cli_contract.is_some() {
         let pending = context.pending_creation;
@@ -892,6 +931,14 @@ pub(super) fn prepare_request(
             RequestMode::ReviewCloseout(delta) => {
                 context.review_closeout_request(delta, output_tokens)
             }
+            RequestMode::ReviewDecision(review) => context.contract_review_request(
+                review,
+                MIN_DIFF_PREVIEW_BYTES,
+                MIN_SOURCE_PREVIEW_BYTES,
+                output_tokens,
+                &[],
+                true,
+            ),
             RequestMode::AssertionCloseout => {
                 super::diagnostic_repair::assertion::closeout(context, output_tokens)
             }
@@ -914,13 +961,18 @@ pub(super) fn prepare_request(
                 review,
                 diff_bytes,
                 observation_bytes,
+                compact,
             } => context.contract_review_request(
                 review,
                 diff_bytes,
                 observation_bytes,
                 output_tokens,
-                &review_tools,
-                review_near_limit,
+                if compact {
+                    &continuation_review_tools
+                } else {
+                    &review_tools
+                },
+                compact || review_near_limit,
             ),
         };
         let output_budget_for_mode = input.max_output_tokens;

@@ -11,7 +11,7 @@ Flash 已写出搜索回归候选。测试把 `--fake-script` 传给了 `status`
 从现有 CLI 入口和已确认的同仓用法中提取紧凑、可核对的调用证据。让定向修复看见启动索引、执行搜索与读取持久事件所需的对应关系。先用冻结失败快照检查编排，再验证真正的搜索行为。
 
 - [x] 本地请求回放确认 `run` 与 `status --events` 的参数归属、Fake 工具调用和持久事件断言均可追溯到工作区证据。
-- [ ] 用能让断言失败的负例验证生成的搜索回归。覆盖从 CLI 真实调用工具以及检查实际输出的路径。
+- [x] 用能让断言失败的负例验证生成的搜索回归。覆盖从 CLI 真实调用工具以及检查实际输出的路径。
 - [x] 在同一固定独立评分下推进 Flash 搜索补丁，保存结果和实报预算。复验 GPT-6.2 Sol 分页收尾与 GLM-5.4 搜索检查点。
 
 ## 实现与回放
@@ -45,3 +45,5 @@ Flash 与 GPT 共实报 **21,653 token**。GLM 的 15,000 是无最终用量时�
 先前桌面复盘主张写后先验新增回归，ZCode 也区分了预算与工具约束的失败。本轮写后验证确实逐步暴露了真实 CLI 启动、解析和调用点问题。Flash 的下一项是验证清理旧调用点后由模型产出的回归是否通过正负例，再推进隐藏行为与工具说明。GPT 需要先解决补读后的评审额度，GLM 需要继续区分流完整性与用量回执。 [Antigravity 反馈](../JG-0073-blind-self-development/evidence/desktop-baseline/review-antigravity.txt) · [ZCode 反馈](../JG-0073-blind-self-development/evidence/discussion-zcode.md) · [JG-0145](../JG-0145-review-continuation-budget/README.md)
 
 最终代码通过格式检查、严格 Clippy、239 项工作区测试、20/20 离线用例和 4/4 中断恢复。 [离线结果](evidence/offline.json) · [签名恢复](evidence/recovery.json)
+
+JG-0145 的官方续作修好了调用点。原样复验模型补丁的回归通过，恢复起始搜索实现后，同一回归因未找到匹配行而失败。最新补丁已覆盖原任务三个要求路径并通过六项评分中的五项。UTF-8 隐藏行为仍待修复。 [实际变异结果](../JG-0145-review-continuation-budget/evidence/flash-mutation.json) · [最新独立评分](../JG-0145-review-continuation-budget/evidence/official-boundary-run/deepseek-search/grade.json)
