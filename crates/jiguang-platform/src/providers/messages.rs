@@ -984,6 +984,16 @@ mod tests {
         assert_eq!(body(&request)["tools"][0]["name"], "edit_file");
         request.items = vec![PromptItem::Feedback("Ordinary edit.".into())];
         assert_eq!(body(&request)["thinking"]["type"], "enabled");
+        let source_range = [ToolSpec {
+            name: EDIT_LINES_TOOL,
+            description: "Replace the observed function",
+            parameters: json!({"type":"object"}),
+        }];
+        request.tools = &source_range;
+        request.items = vec![PromptItem::LocalizedRepair(
+            "Complete observed function.".into(),
+        )];
+        assert_eq!(body(&request)["thinking"]["type"], "disabled");
         let create = [ToolSpec {
             name: CREATE_FILE_TOOL,
             description: "Create the registered regression file",

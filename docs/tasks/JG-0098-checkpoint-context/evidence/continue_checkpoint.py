@@ -96,6 +96,10 @@ POLICIES = {
                                "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 15000, "events"),
     "flash-resume-fixture-rejection": ("deepseek-flash-messages-v19", "deepseek-flash-messages-v19", "deepseek-flash",
                                        "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 14000, "events"),
+    "flash-fixture-function": ("deepseek-flash-messages-v19", "deepseek-flash-messages-v19", "deepseek-flash",
+                               "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 9000, "events"),
+    "flash-fixture-terminal": ("deepseek-flash-messages-v19", "deepseek-flash-messages-v19", "deepseek-flash",
+                               "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 7600, "events"),
 }
 
 
@@ -125,7 +129,7 @@ def run(args, case):
     target = f"crates/jiguang-cli/tests/{'search_preview' if subject == 'search' else 'event_pages'}.rs"
     formatter = ["rustfmt", "--edition", "2024", "--config", "skip_children=true", target]
     settings = ["--profile", profile, "--max-tokens", str(cap), "--max-input-bytes", "32000",
-                "--max-output-tokens", "6000", "--max-tools", "18", "--max-steps", str(args.steps),
+                "--max-output-tokens", str(args.output_tokens), "--max-tools", "18", "--max-steps", str(args.steps),
                 "--max-runs", "1", "--timeout", "300", "--request-timeout", "70",
                 "--format-on-closeout", prior["format_on_closeout"],
                 "--allow-command", json.dumps(formatter)]
@@ -192,6 +196,7 @@ if __name__ == "__main__":
         parser.add_argument(f"--{name}", type=lambda value: Path(value).resolve(), required=True)
     parser.add_argument("--binary", type=lambda value: Path(value).resolve())
     parser.add_argument("--steps", type=int, default=10, choices=range(1, 11))
+    parser.add_argument("--output-tokens", type=int, default=6000)
     parser.add_argument("--settled", action="store_true",
                         help="Score an existing checkpoint output without a model call.")
     args = parser.parse_args()

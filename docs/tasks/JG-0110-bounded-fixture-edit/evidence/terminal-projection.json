@@ -1,0 +1,41 @@
+{
+  "wire_bytes": 11392,
+  "editable_function": [
+    56,
+    92
+  ],
+  "version": 119,
+  "tools": [
+    "edit_lines"
+  ],
+  "runtime_actions": [
+    {
+      "tool": "verify",
+      "criterion_id": "quality"
+    },
+    {
+      "tool": "read_file",
+      "path": "crates/jiguang-cli/tests/event_pages.rs",
+      "start_line": 1,
+      "end_line": 118
+    },
+    {
+      "tool": "read_file",
+      "path": "crates/jiguang-cli/tests/event_pages.rs",
+      "start_line": 225,
+      "end_line": 244
+    }
+  ],
+  "verified_fragments": [
+    "56 |     fn task(&self",
+    "92 |     }",
+    "[Observed fixture fields]",
+    "fs::write(&self.script",
+    "arg(\"--fake-script\")",
+    "args([\"status\", \"--json\"])",
+    "[\"task\"][\"id\"]",
+    "\"criterion_id\":id",
+    "The fake model script ran out of turns"
+  ],
+  "prior_output_tokens": 414
+}

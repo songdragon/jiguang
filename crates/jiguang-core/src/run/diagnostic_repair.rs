@@ -225,7 +225,7 @@ impl DiagnosticRepair {
             _ => None,
         };
         let caller_source = self.caller_source(history);
-        let line_edit = self.line_edit(source, caller_source);
+        let line_edit = self.line_edit(source, caller_source, context.profile);
         if let Some(edit) = &line_edit {
             tools = vec![edit.tool()];
         }
@@ -283,12 +283,19 @@ impl DiagnosticRepair {
         &self,
         source: Option<(usize, &'a str)>,
         caller_source: Option<&'a str>,
+        profile: ProfileId,
     ) -> Option<LineEdit<'a>> {
         let (version, primary) = source?;
-        let site = self.diagnostic_site()?;
         if !self.registered_assertion_scope() {
             return None;
         }
+        if profile == ProfileId::DeepSeekFlashMessagesV19
+            && self.fixture_setup_failed()
+            && let Some(function) = assertion::fixture_function(primary, self.hunk_line)
+        {
+            return LineEdit::new(version, function).map(LineEdit::whole_range);
+        }
+        let site = self.diagnostic_site()?;
         assertion::line_edit_window(primary, caller_source, site)
             .and_then(|source| LineEdit::new(version, source))
     }
@@ -366,6 +373,15 @@ impl DiagnosticRepair {
             && self
                 .diagnostic
                 .contains("Select a model with --model or a local script with --fake-script.")
+    }
+
+    fn fixture_script_exhausted(&self) -> bool {
+        self.registered_assertion_scope()
+            && self.diagnostic.contains(assertion::FAKE_SCRIPT_EXHAUSTED)
+    }
+
+    fn fixture_setup_failed(&self) -> bool {
+        self.missing_fixture_model() || self.fixture_script_exhausted()
     }
 
     fn read_diagnostic_source(&self) -> ToolCall {
@@ -877,7 +893,16 @@ impl RepairView<'_> {
             let [edit] = calls else {
                 return Err("Focused repair needs one edit_lines call.");
             };
-            return scope.resolve(&mut edit.call, &self.focus.path);
+            scope.resolve(&mut edit.call, &self.focus.path)?;
+            if self.focus.fixture_setup_failed() && assertion::has_fixture_run(scope.source()) {
+                self.validate_observed_edit(&edit.call)?;
+                if let ToolCall::EditFile { edits, .. } = &edit.call
+                    && let [replacement] = edits.as_slice()
+                {
+                    assertion::validate_fake_script(&replacement.new)?;
+                }
+            }
+            return Ok(());
         }
         self.validate_batch(calls)
     }

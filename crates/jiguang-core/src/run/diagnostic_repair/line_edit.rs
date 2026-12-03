@@ -14,6 +14,7 @@ pub(super) struct LineEdit<'a> {
     first: usize,
     last: usize,
     source: &'a str,
+    whole_range: bool,
 }
 
 impl<'a> LineEdit<'a> {
@@ -30,6 +31,7 @@ impl<'a> LineEdit<'a> {
             first,
             last,
             source,
+            whole_range: false,
         })
     }
 
@@ -37,8 +39,21 @@ impl<'a> LineEdit<'a> {
         self.source
     }
 
+    pub(super) fn whole_range(mut self) -> Self {
+        self.whole_range = true;
+        self
+    }
+
     pub(super) fn tool(&self) -> ToolSpec {
         let line = json!({"type":"integer", "minimum":self.first, "maximum":self.last});
+        let (start_line, end_line) = if self.whole_range {
+            (
+                json!({"type":"integer", "enum":[self.first]}),
+                json!({"type":"integer", "enum":[self.last]}),
+            )
+        } else {
+            (line.clone(), line)
+        };
         ToolSpec {
             name: EDIT_LINES_TOOL,
             description: "Replace one inclusive numbered source range. Supply replacement bytes with indentation and line endings. An empty new string deletes the range.",
@@ -46,7 +61,7 @@ impl<'a> LineEdit<'a> {
                 "type":"object", "additionalProperties":false,
                 "properties":{
                     "version_id":{"type":"integer", "enum":[self.version]},
-                    "start_line":line, "end_line":line, "new":{"type":"string"},
+                    "start_line":start_line, "end_line":end_line, "new":{"type":"string"},
                 },
                 "required":["version_id","start_line","end_line","new"],
             }),
@@ -69,8 +84,11 @@ impl<'a> LineEdit<'a> {
         if *start_line < self.first || *end_line > self.last || *start_line > *end_line {
             return Err("Choose an inclusive range wholly within the numbered source shown.");
         }
+        if self.whole_range && (*start_line != self.first || *end_line != self.last) {
+            return Err("Replace the complete numbered range shown for this function.");
+        }
         // new() checks that every row is numbered and no line is missing.
-        let old = self
+        let old: String = self
             .source
             .split_inclusive('\n')
             .skip(*start_line - self.first)
@@ -78,12 +96,20 @@ impl<'a> LineEdit<'a> {
             .filter_map(numbered_row)
             .map(|(_, code)| code)
             .collect();
+        let mut replacement = std::mem::take(new);
+        if self.whole_range && !replacement.is_empty() && !replacement.ends_with('\n') {
+            if old.ends_with("\r\n") {
+                replacement.push_str("\r\n");
+            } else if old.ends_with('\n') {
+                replacement.push('\n');
+            }
+        }
         *call = ToolCall::EditFile {
             path: path.into(),
             version_id: self.version,
             edits: vec![TextReplacement {
                 old,
-                new: std::mem::take(new),
+                new: replacement,
             }],
         };
         Ok(())
@@ -139,6 +165,31 @@ mod tests {
         assert_eq!(
             source.tool().parameters["properties"]["end_line"]["maximum"],
             42
+        );
+    }
+
+    #[test]
+    fn complete_function_edit_advertises_and_requires_its_exact_endpoints() {
+        let scope = LineEdit::new(3, "40 | fn task() {\n41 |     old();\n42 | }\n")
+            .unwrap()
+            .whole_range();
+        assert_eq!(
+            scope.tool().parameters["properties"]["start_line"]["enum"],
+            json!([40])
+        );
+        assert_eq!(
+            scope.tool().parameters["properties"]["end_line"]["enum"],
+            json!([42])
+        );
+        assert!(
+            scope
+                .resolve(&mut edit(3, 41, 42, ""), "tests/check.rs")
+                .is_err()
+        );
+        let mut replace = edit(3, 40, 42, "fn task() { new(); }");
+        assert!(scope.resolve(&mut replace, "tests/check.rs").is_ok());
+        assert!(
+            matches!(replace, ToolCall::EditFile { edits, .. } if edits[0].new.ends_with('\n'))
         );
     }
 

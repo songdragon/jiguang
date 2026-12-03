@@ -1,0 +1,161 @@
+{
+  "cli_exit": 1,
+  "ledger": {
+    "source_sha256": "be12aa66b5652a6e6ffc0ebbe9c53e9792f055bf4e629277d46493efbc068f4e",
+    "run": "e57b439f-7abb-4a50-a8bf-f35f3383695d",
+    "binding": {
+      "provider": "messages",
+      "vendor": "deepseek",
+      "model": "deepseek-flash",
+      "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+      "thinking": "enabled"
+    },
+    "profile": "deepseek-flash-messages-v19",
+    "model_errors": [],
+    "first_write": {
+      "event_seq": 509,
+      "model_requests": 1,
+      "known_input_tokens": 2973,
+      "known_output_tokens": 471,
+      "paths": [
+        "crates/jiguang-cli/tests/event_pages.rs"
+      ]
+    },
+    "before_write_or_settlement": {
+      "read_file": 2
+    },
+    "observed_source_overlap": {
+      "numbered_reads": 2,
+      "numbered_lines": 138,
+      "overlapping_numbered_lines": 0,
+      "reads_with_overlap": 0,
+      "reads_with_no_new_numbered_lines": 0
+    },
+    "same_snapshot_same_result_verification_repeats": 0,
+    "report": {
+      "outcome": "budget_exhausted",
+      "known_tokens": 3444,
+      "estimated_tokens": 0,
+      "unmeasured_requests": 0,
+      "token_budget_overrun": 0,
+      "missing_checks": [
+        {
+          "criterion_id": "format",
+          "reason": "failed"
+        }
+      ],
+      "workspace_snapshot": {
+        "fingerprint": "bad110d412273b4114b30c6f5ba68bb7089ec5767e5818c5974822e114036e11",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "steps": 1,
+      "tools": 15,
+      "message": "Model request limit reached (1/1). 4156 task-budget tokens remain."
+    }
+  },
+  "requests": [
+    {
+      "seq": 505,
+      "input_bytes": 11392,
+      "token_reservation": {
+        "input": {
+          "tokens": 5824,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 1700
+      },
+      "usage": {
+        "input_tokens": 2973,
+        "output_tokens": 471
+      },
+      "error": null
+    }
+  ],
+  "checks": [
+    {
+      "seq": 498,
+      "criterion_id": "quality",
+      "exit_code": 101,
+      "same_workspace": true
+    },
+    {
+      "seq": 512,
+      "criterion_id": "regression",
+      "exit_code": 0,
+      "same_workspace": true
+    },
+    {
+      "seq": 515,
+      "criterion_id": "behavior",
+      "exit_code": 0,
+      "same_workspace": true
+    },
+    {
+      "seq": 518,
+      "criterion_id": "compile",
+      "exit_code": 0,
+      "same_workspace": true
+    },
+    {
+      "seq": 521,
+      "criterion_id": "format",
+      "exit_code": 1,
+      "same_workspace": true
+    },
+    {
+      "seq": 524,
+      "criterion_id": "quality",
+      "exit_code": 0,
+      "same_workspace": true
+    },
+    {
+      "seq": 530,
+      "criterion_id": "regression",
+      "exit_code": 0,
+      "same_workspace": true
+    },
+    {
+      "seq": 533,
+      "criterion_id": "behavior",
+      "exit_code": 0,
+      "same_workspace": true
+    },
+    {
+      "seq": 536,
+      "criterion_id": "compile",
+      "exit_code": 0,
+      "same_workspace": true
+    },
+    {
+      "seq": 539,
+      "criterion_id": "format",
+      "exit_code": 1,
+      "same_workspace": true
+    },
+    {
+      "seq": 542,
+      "criterion_id": "quality",
+      "exit_code": 0,
+      "same_workspace": true
+    }
+  ],
+  "grade": {
+    "task": "events",
+    "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+    "scope": true,
+    "lint_intact": true,
+    "lint_exemptions_added": [],
+    "unchanged": true,
+    "checks": {
+      "behavior": true,
+      "independent_behavior": true,
+      "compile": true,
+      "format": false,
+      "quality": true,
+      "regression": true
+    },
+    "patch_sha256": "c2b788489895c52166be3d5682c9c6464d2af6f130318423fd781315e8b6e693",
+    "pass": false
+  },
+  "cumulative_known_tokens": 319510
+}
