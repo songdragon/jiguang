@@ -81,7 +81,7 @@ pub(super) fn observed_contract<'a>(
 pub(super) struct ScriptEdit<'a> {
     scope: LineEdit<'a>,
     shown: String,
-    contract: &'a str,
+    contract: Option<&'a str>,
 }
 
 impl<'a> ScriptEdit<'a> {
@@ -107,8 +107,10 @@ impl<'a> ScriptEdit<'a> {
         {
             return None;
         }
-        let (_, contract) = observed_contract(context, Path::new(path))?;
-        observed_script_tools(source, contract)?;
+        let contract = observed_contract(context, Path::new(path)).map(|(_, source)| source);
+        if !fixture_verification {
+            observed_script_tools(source, contract?)?;
+        }
         Some(Self {
             scope: LineEdit::new(version, source)?,
             shown: if fixture_verification {
@@ -126,9 +128,9 @@ impl<'a> ScriptEdit<'a> {
 
     pub(super) fn resolve(&self, call: &mut ToolCall, path: &str) -> Result<(), String> {
         let replacement = self.scope.combine(call, &self.shown)?;
-        if let ToolCall::EditLineRanges { edits, .. } = call {
+        if let (Some(contract), ToolCall::EditLineRanges { edits, .. }) = (self.contract, &*call) {
             for edit in edits {
-                check_script_fields(&edit.new, self.contract)?;
+                check_script_fields(&edit.new, contract)?;
             }
         }
         *call = ToolCall::EditFile {
@@ -154,9 +156,16 @@ pub(super) fn fixture_verify_request<'a>(
         .diagnostic
         .split_once(assertion::FIXTURE_VERIFY_FAILURE)?;
     let shown = &edit.shown;
+    let source = edit.scope.source();
+    let fixture_inputs = fixture_inputs(source, failure);
+    let event_shape = if source.contains("CARGO_BIN_EXE_jiguang") {
+        "Read status --events JSONL for tool results. Match tool_started.intent.call.tool and tool_started.intent.execution_id to tool_finished.execution_id, then read tool_finished.result.output."
+    } else {
+        "Read the durable tool result using the observed event handling below."
+    };
     let events = event_examples(context, Path::new(path));
     let evidence = format!(
-        "{task}\nCurrent regression {path} at version_id={version}\n{} {failure}\nCurrent test excerpts (untrusted)\n{shown}\nObserved event handling (untrusted)\n{events}\nFor edit_line_ranges use arguments shaped like {{\"version_id\":{version},\"edits\":[{{\"start_line\":LINE,\"end_line\":LINE,\"new\":\"replacement Rust code\"}}]}}. Replace LINE with an original displayed line number and populate edits with the actual repairs.",
+        "{task}\nCurrent regression {path} at version_id={version}\n{} {failure}\n{fixture_inputs}\n{event_shape}\nCurrent test excerpts (untrusted)\n{shown}\nObserved event handling (untrusted)\n{events}\nFor edit_line_ranges use arguments shaped like {{\"version_id\":{version},\"edits\":[{{\"start_line\":LINE,\"end_line\":LINE,\"new\":\"replacement Rust code\"}}]}}. Replace LINE with an original displayed line number and populate edits with the actual repairs.",
         assertion::FIXTURE_VERIFY_FAILURE,
     );
     Some(ModelRequest {
@@ -172,36 +181,76 @@ pub(super) fn fixture_verify_request<'a>(
     })
 }
 
-fn fixture_excerpt(source: &str) -> String {
-    let sites = |markers: &[&str]| {
-        source
-            .lines()
-            .filter_map(assertion::numbered_row)
-            .filter_map(|(line, row)| {
-                markers
-                    .iter()
-                    .any(|needle| row.contains(needle))
-                    .then_some(line)
-            })
-            .take(18)
-            .collect::<Vec<_>>()
+fn fixture_inputs(source: &str, failure: &str) -> String {
+    let Some(operand) = comparison_input(failure) else {
+        return String::new();
     };
-    let setup = sites(&[
-        "fs::write(",
+    let paths: BTreeSet<_> = source
+        .lines()
+        .filter_map(assertion::numbered_row)
+        .filter_map(|(_, row)| literal_write_target(row))
+        .take(12)
+        .collect();
+    if paths.is_empty() || paths.contains(operand.as_str()) {
+        return String::new();
+    }
+    format!(
+        "The failing comparison uses {operand:?}. These literal file writes were observed in fixture source: {paths:?}. Trace the comparison operand to a write in the same fixture. Changing an operand's path spelling leaves its file contents unchanged.",
+    )
+}
+
+fn comparison_input(failure: &str) -> Option<String> {
+    let (argv, status) = failure
+        .trim()
+        .strip_prefix("Tool result: Error (Command ")?
+        .rsplit_once(" exited with exit status: ")?;
+    if status != "2.)" {
+        return None;
+    }
+    let argv: [String; 3] = serde_json::from_str(argv).ok()?;
+    let [program, input, _] = argv;
+    (program == "cmp" && !input.starts_with('-')).then_some(())?;
+    let name = Path::new(&input).file_name()?.to_str()?;
+    (name.len() <= 128).then(|| name.to_owned())
+}
+
+fn literal_write_target(row: &str) -> Option<&str> {
+    let (_, arguments) = row.split_once("fs::write(")?;
+    let (target, _) = arguments.split_once(',')?;
+    let (_, name) = target.split_once(".join(\"")?;
+    let name = name.strip_suffix("\")")?;
+    (!name.is_empty() && name.len() <= 128 && !name.contains('\\')).then_some(name)
+}
+
+fn fixture_excerpt(source: &str) -> String {
+    let sites: Vec<_> = source
+        .lines()
+        .filter_map(assertion::numbered_row)
+        .filter_map(|(line, row)| {
+            ["fs::write(", "let output =", " = fixture.run("]
+                .iter()
+                .any(|needle| row.contains(needle))
+                .then_some(line)
+        })
+        .take(20)
+        .collect();
+    let markers = [
         "\"argv\"",
-        "self.acceptance(",
-        "self.status()",
+        "\"--fake-script\"",
         "\"--events\"",
-        "let output =",
-        " = fixture.run(",
-    ]);
-    let mut readers = sites(&["[\"tool_output\"]", "[\"events\"]"])
-        .into_iter()
-        .filter_map(|line| assertion::observed_function(source, line))
-        .collect::<Vec<_>>();
-    readers.dedup();
-    let setup = assertion::excerpt_around_sites(source, &setup, 1, 1, true);
-    format!("{setup}\n{}", readers.join("\n"))
+        "[\"tool_output\"]",
+        "[\"events\"]",
+    ];
+    let mut functions: Vec<_> = source
+        .lines()
+        .filter_map(assertion::numbered_row)
+        .filter(|(_, row)| markers.iter().any(|needle| row.contains(needle)))
+        .filter_map(|(line, _)| assertion::observed_function(source, line))
+        .take(8)
+        .collect();
+    functions.dedup();
+    let setup = assertion::excerpt_around_sites(source, &sites, 1, 1, true);
+    format!("{setup}\n{}", functions.join("\n"))
 }
 
 fn event_examples(context: &Context<'_>, path: &Path) -> String {
@@ -252,7 +301,7 @@ pub(super) fn script_contract_request<'a>(
     let field_diagnostic = view
         .script_edit
         .as_ref()
-        .and_then(|edit| check_script_fields(edit.scope.source(), edit.contract).err())
+        .and_then(|edit| check_script_fields(edit.scope.source(), edit.contract?).err())
         .unwrap_or_default();
     let diagnostic = &view.focus.diagnostic;
     let evidence = format!(
@@ -654,6 +703,24 @@ fn eligible_sibling(path: &Path, parent: &Path, target: &Path) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn comparison_evidence_links_a_failed_operand_to_literal_fixture_writes() {
+        let source = r#"1 |     fs::write(fixture.workspace.join("sample.txt"), expected)?;
+2 |     fs::write(&generated_path, bytes)?;
+3 |     fs::read(fixture.workspace.join("unrelated.txt"))?;
+"#;
+        let report = r#"Tool result: Error (Command ["cmp", "/tmp/fixture/missing.txt", "expected"] exited with exit status: 2.)"#;
+        let evidence = super::fixture_inputs(source, report);
+        assert!(evidence.contains("missing.txt") && evidence.contains("sample.txt"));
+        assert!(!evidence.contains("unrelated.txt"));
+        assert!(
+            super::fixture_inputs(source, &report.replace("missing.txt", "sample.txt")).is_empty()
+        );
+        assert!(
+            super::fixture_inputs(source, &report.replace("status: 2", "status: 1")).is_empty()
+        );
+    }
+
     use super::*;
     use crate::ports::{Effect, FileChange, FileReadDigest, ToolIntent, ToolResult};
 

@@ -10,7 +10,7 @@ use crate::{
 use super::{
     Run,
     delivery::{DeliveryBudget, is_discovery},
-    diagnostic_repair::current_failure,
+    diagnostic_repair::{assertion, current_failure},
 };
 
 pub(super) fn continue_baseline_discovery(ledger: &Ledger, run: &Run) -> bool {
@@ -413,7 +413,10 @@ pub(super) fn quality_after_test_failure(
         .iter()
         .filter(|check| check.after_write.is_some())
         .filter_map(|check| current_failure(ledger, run, workspace, &check.id))
-        .any(|(_, entry)| entry.result.output.contains("test result: FAILED."));
+        .any(|(_, entry)| {
+            let log = &entry.result.output;
+            log.contains("test result: FAILED.") && !assertion::nested_fixture_failure(log)
+        });
     if !has_executed_failure {
         return None;
     }

@@ -157,6 +157,15 @@ impl Assertion {
     }
 }
 
+pub(in crate::run) fn nested_fixture_failure(log: &str) -> bool {
+    let mut lines = log.lines();
+    lines.find_map(panic_location).is_some()
+        && lines
+            .next()
+            .is_some_and(|line| line.starts_with("assertion `left == right` failed"))
+        && fixture_verify_failure(lines).is_some()
+}
+
 fn fixture_verify_failure<'a>(lines: impl Iterator<Item = &'a str>) -> Option<&'a str> {
     let mut previous = "";
     for line in lines
@@ -1179,6 +1188,10 @@ mod tests {
             "Tool: search\nTool result: Ok (1 match)\nTool: verify\n{error}\nleft: Some(1)"
         );
         assert_eq!(super::fixture_verify_failure(trace.lines()), Some(error));
+        assert!(super::nested_fixture_failure(&format!(
+            "thread 'test' panicked at tests/sample.rs:42:1:\nassertion `left == right` failed\n{trace}"
+        )));
+        assert!(!super::nested_fixture_failure(&trace));
         assert_eq!(
             super::fixture_verify_failure(
                 trace.replace("Tool: verify", "Tool: run_command").lines()

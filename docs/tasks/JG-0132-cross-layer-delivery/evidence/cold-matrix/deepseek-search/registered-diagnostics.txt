@@ -1,0 +1,102 @@
+Command ["/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", "-I", "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", "behavior", "--case", "/private/tmp/jg132/cold-matrix/deepseek-search"] exited with exit status: 1.
+stdout:
+
+stderr:
+[earlier output omitted]
+ompiling zerotrie v0.2.5
+   Compiling clap v4.6.7
+   Compiling tinystr v0.8.5
+   Compiling potential_utf v0.1.6
+   Compiling icu_collections v2.4.0
+   Compiling icu_locale_core v2.4.0
+   Compiling rusqlite v0.32.1
+   Compiling icu_provider v2.4.0
+   Compiling icu_properties v2.4.0
+   Compiling icu_normalizer v2.4.0
+   Compiling idna_adapter v1.2.2
+   Compiling idna v1.1.0
+   Compiling url v2.5.8
+   Compiling hyper v1.12.0
+   Compiling tokio-util v0.7.20
+   Compiling tower v0.5.3
+   Compiling jiguang-core v0.1.0 (/private/tmp/jg132/cold-matrix/deepseek-search/workspace/crates/jiguang-core)
+   Compiling tower-http v0.6.11
+   Compiling hyper-util v0.1.21
+   Compiling rustls-webpki v0.103.16
+   Compiling tokio-rustls v0.26.6
+   Compiling rustls-platform-verifier v0.7.1
+   Compiling hyper-rustls v0.27.10
+   Compiling reqwest v0.13.5
+   Compiling jiguang-platform v0.1.0 (/private/tmp/jg132/cold-matrix/deepseek-search/workspace/crates/jiguang-platform)
+   Compiling jiguang-cli v0.1.0 (/private/tmp/jg132/cold-matrix/deepseek-search/workspace/crates/jiguang-cli)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 27.25s
+Traceback (most recent call last):
+  File "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", line 145, in <module>
+    check(args.check, case, subject)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", line 123, in check
+    PUBLIC[subject](WorkspaceFixture(built, Path(base)))
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", line 109, in search_public
+    assert query in preview, "matching literal was omitted from the long-line preview"
+           ^^^^^^^^^^^^^^^^
+AssertionError: matching literal was omitted from the long-line preview
+
+Command ["/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", "-I", "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", "compile", "--case", "/private/tmp/jg132/cold-matrix/deepseek-search"] exited with exit status: 101.
+stdout:
+
+stderr:
+[earlier output omitted]
+1.6
+    Checking generic-array v0.14.7
+    Checking security-framework v3.7.0
+    Checking icu_collections v2.4.0
+    Checking tokio v1.54.1
+    Checking icu_locale_core v2.4.0
+    Checking http-body v1.1.0
+    Checking http-body-util v0.1.5
+    Checking crypto-common v0.1.7
+    Checking block-buffer v0.10.4
+    Checking digest v0.10.7
+    Checking tempfile v3.27.0
+    Checking sha2 v0.10.9
+    Checking icu_provider v2.4.0
+   Compiling cmake v0.1.58
+    Checking icu_properties v2.4.0
+    Checking icu_normalizer v2.4.0
+   Compiling libsqlite3-sys v0.30.1
+    Checking serde_json v1.0.154
+    Checking serde v1.0.229
+   Compiling aws-lc-sys v0.46.0
+    Checking clap v4.6.7
+    Checking idna_adapter v1.2.2
+    Checking idna v1.1.0
+    Checking url v2.5.8
+    Checking ahash v0.8.12
+    Checking hashbrown v0.14.5
+    Checking hashlink v0.9.1
+    Checking tokio-util v0.7.20
+    Checking hyper v1.12.0
+    Checking tower v0.5.3
+    Checking jiguang-core v0.1.0 (/private/tmp/jg132/cold-matrix/deepseek-search/workspace/crates/jiguang-core)
+    Checking tower-http v0.6.11
+    Checking hyper-util v0.1.21
+    Checking rusqlite v0.32.1
+   Compiling aws-lc-rs v1.18.2
+   Compiling rustls v0.23.46
+    Checking rustls-webpki v0.103.16
+    Checking tokio-rustls v0.26.6
+    Checking rustls-platform-verifier v0.7.1
+    Checking hyper-rustls v0.27.10
+    Checking reqwest v0.13.5
+    Checking jiguang-platform v0.1.0 (/private/tmp/jg132/cold-matrix/deepseek-search/workspace/crates/jiguang-platform)
+error[E0425]: cannot find function `preview_match` in this scope
+   --> crates/jiguang-platform/src/tools.rs:444:21
+    |
+444 |                     preview_match(line, query, 512)
+    |                     ^^^^^^^^^^^^^ not found in this scope
+
+For more information about this error, try `rustc --explain E0425`.
+error: could not compile `jiguang-platform` (lib) due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `jiguang-platform` (lib test) due to 1 previous error

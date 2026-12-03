@@ -1,0 +1,9 @@
+{
+  "before": "2 failed",
+  "after": "2 passed",
+  "model": "none",
+  "source_changed": [
+    "crates/jiguang-cli/tests/search_preview.rs"
+  ],
+  "patch_sha256": "bce051b1e275bcad58edee2bab94732c0200643f194139d29b8a1697cbe49d0b"
+}

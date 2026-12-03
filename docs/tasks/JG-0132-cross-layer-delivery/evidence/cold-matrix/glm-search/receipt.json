@@ -1,0 +1,181 @@
+{
+  "case": "glm-search",
+  "provider": "glm",
+  "binding": {
+    "provider": "messages",
+    "vendor": "anthropic",
+    "model": "glm-5.4",
+    "endpoint": "https://open.bigmodel.cn/api/anthropic/v1/messages"
+  },
+  "subject": "search",
+  "cli_exit": 1,
+  "run_seconds": 46.819,
+  "ledger": {
+    "source_sha256": "a17cf77bd79a424c2e47c2142d7836b035fe413bb4da87c55b66bde00f8fd3e7",
+    "run": "2a4f91d8-93ca-4dec-aad5-5b998aedacd8",
+    "binding": {
+      "provider": "messages",
+      "vendor": "anthropic",
+      "model": "glm-5.4",
+      "endpoint": "https://open.bigmodel.cn/api/anthropic/v1/messages"
+    },
+    "profile": "baseline-v1",
+    "model_errors": [],
+    "first_write": null,
+    "before_write_or_settlement": {
+      "read_file": 2
+    },
+    "observed_source_overlap": {
+      "numbered_reads": 2,
+      "numbered_lines": 400,
+      "overlapping_numbered_lines": 200,
+      "reads_with_overlap": 1,
+      "reads_with_no_new_numbered_lines": 1
+    },
+    "same_snapshot_same_result_verification_repeats": 1,
+    "report": {
+      "outcome": "budget_exhausted",
+      "known_tokens": 16600,
+      "estimated_tokens": 0,
+      "unmeasured_requests": 0,
+      "token_budget_overrun": 0,
+      "missing_checks": [
+        {
+          "criterion_id": "behavior",
+          "reason": "failed"
+        },
+        {
+          "criterion_id": "compile",
+          "reason": "not_run"
+        },
+        {
+          "criterion_id": "format",
+          "reason": "not_run"
+        },
+        {
+          "criterion_id": "quality",
+          "reason": "not_run"
+        },
+        {
+          "criterion_id": "regression",
+          "reason": "not_run"
+        }
+      ],
+      "workspace_snapshot": {
+        "fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "steps": 5,
+      "tools": 7,
+      "message": "Token budget has 9400 remaining. Required context is estimated at 12570 input tokens and needs 16 output tokens."
+    }
+  },
+  "requests": [
+    {
+      "seq": 3,
+      "input_bytes": 12442,
+      "token_reservation": {
+        "input": {
+          "tokens": 12570,
+          "method": "encoded_bytes"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 3194,
+        "output_tokens": 31
+      },
+      "error": null
+    },
+    {
+      "seq": 10,
+      "input_bytes": 12442,
+      "token_reservation": {
+        "input": {
+          "tokens": 12570,
+          "method": "encoded_bytes"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 3195,
+        "output_tokens": 118
+      },
+      "error": null
+    },
+    {
+      "seq": 16,
+      "input_bytes": 13687,
+      "token_reservation": {
+        "input": {
+          "tokens": 13815,
+          "method": "encoded_bytes"
+        },
+        "output_tokens": 5647
+      },
+      "usage": {
+        "input_tokens": 3414,
+        "output_tokens": 45
+      },
+      "error": null
+    },
+    {
+      "seq": 23,
+      "input_bytes": 12442,
+      "token_reservation": {
+        "input": {
+          "tokens": 12570,
+          "method": "encoded_bytes"
+        },
+        "output_tokens": 3433
+      },
+      "usage": {
+        "input_tokens": 3194,
+        "output_tokens": 109
+      },
+      "error": null
+    },
+    {
+      "seq": 29,
+      "input_bytes": 12441,
+      "token_reservation": {
+        "input": {
+          "tokens": 12569,
+          "method": "encoded_bytes"
+        },
+        "output_tokens": 130
+      },
+      "usage": {
+        "input_tokens": 3194,
+        "output_tokens": 106
+      },
+      "error": null
+    }
+  ],
+  "checks": [
+    {
+      "seq": 7,
+      "criterion_id": "behavior",
+      "exit_code": 1,
+      "same_workspace": true
+    },
+    {
+      "seq": 20,
+      "criterion_id": "behavior",
+      "exit_code": 1,
+      "same_workspace": true
+    }
+  ],
+  "grade": {
+    "task": "search",
+    "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+    "scope": false,
+    "lint_intact": true,
+    "lint_exemptions_added": [],
+    "unchanged": true,
+    "checks": {},
+    "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pass": false
+  },
+  "patch_bytes": 0
+}

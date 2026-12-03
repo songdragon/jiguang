@@ -1,0 +1,57 @@
+Command ["/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", "-I", "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", "behavior", "--case", "/private/tmp/jg132/cold-matrix/glm-events"] exited with exit status: 1.
+stdout:
+
+stderr:
+[earlier output omitted]
+est v0.13.5
+   Compiling jiguang-platform v0.1.0 (/private/tmp/jg132/cold-matrix/glm-events/workspace/crates/jiguang-platform)
+   Compiling jiguang-cli v0.1.0 (/private/tmp/jg132/cold-matrix/glm-events/workspace/crates/jiguang-cli)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 22.54s
+Traceback (most recent call last):
+  File "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", line 145, in <module>
+    check(args.check, case, subject)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", line 123, in check
+    PUBLIC[subject](WorkspaceFixture(built, Path(base)))
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", line 91, in events_public
+    assert fixture.events(task, "--run-id", first, "--limit", "2") == expected[:2]
+           ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", line 66, in events
+    return [json.loads(line) for line in succeeded(
+                                         ~~~~~~~~~^
+        self.result(*args, "--events", *options)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ).splitlines()]
+    ^
+  File "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0040-long-self-development-evaluation/evidence/public_status.py", line 20, in succeeded
+    assert result.returncode == 0, (result.returncode, result.stderr or result.stdout)
+           ^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: (2, "error: unexpected argument '--run-id' found\n\n  tip: to pass '--run-id' as a value, use '-- --run-id'\n\nUsage: jiguang status --events <TASK>\n\nFor more information, try '--help'.\n")
+
+Command ["/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", "-I", "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", "behavior", "--case", "/private/tmp/jg132/cold-matrix/glm-events"] exited with exit status: 1.
+stdout:
+
+stderr:
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.10s
+Traceback (most recent call last):
+  File "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", line 145, in <module>
+    check(args.check, case, subject)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", line 123, in check
+    PUBLIC[subject](WorkspaceFixture(built, Path(base)))
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", line 91, in events_public
+    assert fixture.events(task, "--run-id", first, "--limit", "2") == expected[:2]
+           ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", line 66, in events
+    return [json.loads(line) for line in succeeded(
+                                         ~~~~~~~~~^
+        self.result(*args, "--events", *options)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ).splitlines()]
+    ^
+  File "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0040-long-self-development-evaluation/evidence/public_status.py", line 20, in succeeded
+    assert result.returncode == 0, (result.returncode, result.stderr or result.stdout)
+           ^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: (2, "error: unexpected argument '--run-id' found\n\n  tip: to pass '--run-id' as a value, use '-- --run-id'\n\nUsage: jiguang status --events <TASK>\n\nFor more information, try '--help'.\n")

@@ -11,7 +11,7 @@
 - [x] 使用当前观测版本和有限行范围接受一个包含多处修改的调用。版本过期、无效范围、跨文件、范围重叠和越界编辑遵循现有拒绝规则。常用的旧文本编辑继续可用。
 - [x] 回放上述两处相同 Fake 动作并以新工具完成写入。校验错误字段，在写入后复验原回归、质量和独立评分。
 - [ ] Flash 完整交付通过。
-- [ ] 继续用冻结题面和同一候选构建测 GPT-6.2 Sol、DeepSeek Flash 和 GLM-5.4 的两题冷启动结果，归档计费用量、独立评分与相对于桌面基准的缺口。
+- [x] 继续用冻结题面和同一候选构建测 GPT-6.2 Sol、DeepSeek Flash 和 GLM-5.4 的两题冷启动结果，归档计费用量、独立评分与相对于桌面基准的缺口。
 
 ## 实现与离线回放
 
@@ -40,3 +40,5 @@ Flash 最后一份补丁单独复验了公开和独立保留行为及全目标�
 格式、严格 Clippy、220 项 Rust 测试、离线 20/20、写后恢复 4/4 以及签名 Messages 回放通过。[离线评估](evidence/offline.json) · [签名恢复](evidence/recovery.json)
 
 两个后续问题分别登记在 [JG-0131](../JG-0131-fake-fixture-verification/README.md) 和 [JG-0132](../JG-0132-cross-layer-delivery/README.md)。
+
+后续同构建三模型冷启动及独立评分见 [JG-0132](../JG-0132-cross-layer-delivery/README.md#三模型同构建冷启动)。

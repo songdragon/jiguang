@@ -1,0 +1,61 @@
+Command ["/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", "-I", "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", "behavior", "--case", "/private/tmp/jg132/cold-matrix/glm-search"] exited with exit status: 1.
+stdout:
+
+stderr:
+[earlier output omitted]
+ec v0.11.9
+   Compiling zerotrie v0.2.5
+   Compiling tinystr v0.8.5
+   Compiling potential_utf v0.1.6
+   Compiling icu_collections v2.4.0
+   Compiling clap v4.6.7
+   Compiling icu_locale_core v2.4.0
+   Compiling rusqlite v0.32.1
+   Compiling icu_provider v2.4.0
+   Compiling icu_properties v2.4.0
+   Compiling icu_normalizer v2.4.0
+   Compiling idna_adapter v1.2.2
+   Compiling idna v1.1.0
+   Compiling url v2.5.8
+   Compiling hyper v1.12.0
+   Compiling tower v0.5.3
+   Compiling tokio-util v0.7.20
+   Compiling jiguang-core v0.1.0 (/private/tmp/jg132/cold-matrix/glm-search/workspace/crates/jiguang-core)
+   Compiling tower-http v0.6.11
+   Compiling hyper-util v0.1.21
+   Compiling rustls-webpki v0.103.16
+   Compiling tokio-rustls v0.26.6
+   Compiling rustls-platform-verifier v0.7.1
+   Compiling hyper-rustls v0.27.10
+   Compiling reqwest v0.13.5
+   Compiling jiguang-platform v0.1.0 (/private/tmp/jg132/cold-matrix/glm-search/workspace/crates/jiguang-platform)
+   Compiling jiguang-cli v0.1.0 (/private/tmp/jg132/cold-matrix/glm-search/workspace/crates/jiguang-cli)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 25.94s
+Traceback (most recent call last):
+  File "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", line 145, in <module>
+    check(args.check, case, subject)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", line 123, in check
+    PUBLIC[subject](WorkspaceFixture(built, Path(base)))
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", line 109, in search_public
+    assert query in preview, "matching literal was omitted from the long-line preview"
+           ^^^^^^^^^^^^^^^^
+AssertionError: matching literal was omitted from the long-line preview
+
+Command ["/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", "-I", "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", "behavior", "--case", "/private/tmp/jg132/cold-matrix/glm-search"] exited with exit status: 1.
+stdout:
+
+stderr:
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.11s
+Traceback (most recent call last):
+  File "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", line 145, in <module>
+    check(args.check, case, subject)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", line 123, in check
+    PUBLIC[subject](WorkspaceFixture(built, Path(base)))
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", line 109, in search_public
+    assert query in preview, "matching literal was omitted from the long-line preview"
+           ^^^^^^^^^^^^^^^^
+AssertionError: matching literal was omitted from the long-line preview
