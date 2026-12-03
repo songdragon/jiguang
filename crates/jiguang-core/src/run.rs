@@ -35,6 +35,7 @@ use contract_review::{ContractReview, ReviewRepair};
 use diagnostic_repair::{Recovery, RecoveryEntry};
 use failure::{FailureAction, decide_model_failure, retry_delay};
 use file_version::bind_file_version;
+use input_calibration::ScopedRetryInput;
 use request::{CliDependencyEdit, PreparedRequest, RequestLimits};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -355,6 +356,7 @@ async fn drive(
     let mut feedback = String::new();
     let mut completion_retries = 0;
     let mut retry_count = 0;
+    let mut scoped_retry_input = None;
     let mut first_edit_reads = 0_u8;
     let mut restored_source = SourceCoverage::default();
     let mut input_bytes = run.budget.input_bytes;
@@ -677,6 +679,7 @@ async fn drive(
                 remaining_tokens,
                 output_budget: run.budget.output_tokens,
                 calibration: &ledger.input_calibration,
+                scoped_retry_input: scoped_retry_input.as_ref(),
                 review_usage: &ledger.review_usage,
                 first_edit_reads,
                 remaining_requests: run.budget.steps.saturating_sub(ledger.run_attempts),
@@ -727,6 +730,11 @@ async fn drive(
             return Ok((outcome, message.into()));
         }
         let attempts = ledger.run_attempts + 1;
+        let repairing_review = review_repair.is_some();
+        let scoped_wire = (repairing_review
+            && attempts < run.budget.steps
+            && model.supports_receipt_calibration())
+        .then(|| request.clone());
         let request_bytes = request.len();
         let start = store.append(
             &ledger.task.id,
@@ -750,7 +758,6 @@ async fn drive(
                 result.unwrap_or_else(|_| Err(ModelError::new(ModelErrorKind::Timeout, "Model request timed out."))),
         };
         let decoded_reply = model_reply.is_ok();
-        let repairing_review = review_repair.is_some();
         let result = model_reply.and_then(|mut reply| {
             if let Some(repair) = &review_repair {
                 normalize_review_edit(&mut reply, repair, ledger, scope)?;
@@ -820,6 +827,11 @@ async fn drive(
             Ok((reply, _)) => (reply.usage, None),
             Err(error) => (error.usage, Some(error.clone())),
         };
+        scoped_retry_input = ScopedRetryInput::from_rejection(
+            scoped_wire,
+            error.as_ref().filter(|_| decoded_reply),
+            token_reservation,
+        );
         let metered_response = error.as_ref().is_none_or(|error| {
             input_calibration::accepts_failure_receipt(run.profile, error.kind, decoded_reply)
         });

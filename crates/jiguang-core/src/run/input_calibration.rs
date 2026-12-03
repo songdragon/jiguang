@@ -1,7 +1,10 @@
 //! Input reservations learned from metered requests for the same task and model binding.
 
 use crate::{
-    model::{InputEstimateMethod, InputSample, InputTokenEstimate, ModelErrorKind, Usage},
+    model::{
+        InputEstimateMethod, InputSample, InputTokenEstimate, ModelError, ModelErrorKind,
+        TokenReservation, Usage,
+    },
     profile::ProfileId,
 };
 
@@ -10,6 +13,57 @@ const INPUT_MARGIN: u64 = 60_000;
 const NON_ASCII_MARGIN: u64 = 20_000;
 const ENVELOPE_TOKENS: u64 = 256;
 const MIN_SAMPLES: u64 = 3;
+
+/// One metered rejection of a decoded, scoped repair reply in the current run.
+pub(super) struct ScopedRetryInput {
+    wire: Vec<u8>,
+    input_tokens: u64,
+}
+
+impl ScopedRetryInput {
+    pub(super) fn from_rejection(
+        wire: Option<Vec<u8>>,
+        error: Option<&ModelError>,
+        reservation: Option<TokenReservation>,
+    ) -> Option<Self> {
+        let error = error.filter(|error| error.kind == ModelErrorKind::InvalidOutput)?;
+        let input_tokens = error.usage?.input_tokens;
+        if input_tokens == 0 || input_tokens > reservation?.input.tokens {
+            return None;
+        }
+        Some(Self {
+            wire: wire?,
+            input_tokens,
+        })
+    }
+
+    pub(super) fn estimate(&self, next: &[u8]) -> Option<InputTokenEstimate> {
+        let prefix = self
+            .wire
+            .iter()
+            .zip(next)
+            .take_while(|(a, b)| a == b)
+            .count();
+        let before = &self.wire[prefix..];
+        let after = &next[prefix..];
+        let suffix = before
+            .iter()
+            .rev()
+            .zip(after.iter().rev())
+            .take_while(|(a, b)| a == b)
+            .count();
+        let changed = (before.len() - suffix).saturating_add(after.len() - suffix);
+        // Keep credit for the original input and charge both sides of the splice. A
+        // widely rewritten prompt must go through the ordinary input estimator.
+        (changed <= 1024 && changed <= self.wire.len() / 8).then(|| InputTokenEstimate {
+            tokens: self
+                .input_tokens
+                .saturating_add(changed as u64)
+                .saturating_add(ENVELOPE_TOKENS),
+            method: InputEstimateMethod::ReceiptCalibrated,
+        })
+    }
+}
 
 impl InputSample {
     fn measure(bytes: &[u8]) -> Option<Self> {
@@ -345,6 +399,50 @@ mod tests {
             input_tokens,
             output_tokens: 100,
         }
+    }
+
+    #[test]
+    fn scoped_retry_prices_only_a_small_change_in_the_rejected_request() {
+        let wire = [b'a'; 20_914];
+        let rejection = ModelError {
+            usage: Some(usage(4640)),
+            ..ModelError::new(ModelErrorKind::InvalidOutput, "invalid reply")
+        };
+        let reservation = TokenReservation {
+            input: InputTokenEstimate {
+                tokens: 21042,
+                method: InputEstimateMethod::EncodedBytes,
+            },
+            output_tokens: 3200,
+        };
+        let retry = ScopedRetryInput::from_rejection(
+            Some(wire.to_vec()),
+            Some(&rejection),
+            Some(reservation),
+        )
+        .unwrap();
+        let mut next = wire.to_vec();
+        next.splice(5000..5000, [b'b'; 136]);
+        assert_eq!(retry.estimate(&next).unwrap().tokens, 5032);
+        next[9000] = b'c';
+        assert!(retry.estimate(&next).is_none());
+
+        let overrun = ModelError {
+            usage: Some(usage(21043)),
+            ..ModelError::new(ModelErrorKind::InvalidOutput, "invalid reply")
+        };
+        assert!(
+            ScopedRetryInput::from_rejection(
+                Some(wire.to_vec()),
+                Some(&overrun),
+                Some(reservation)
+            )
+            .is_none()
+        );
+        assert!(
+            ScopedRetryInput::from_rejection(Some(wire.to_vec()), None, Some(reservation))
+                .is_none()
+        );
     }
 
     #[test]

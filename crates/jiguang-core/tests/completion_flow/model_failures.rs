@@ -803,9 +803,13 @@ async fn a_signed_prefix_that_no_longer_fits_blocks_before_the_next_call() {
     model.history_bytes = 12_001;
     let report = fixture.run(&mut model).await;
     assert_eq!(report.outcome, RunOutcome::Blocked);
+    let rejected_bytes = model.requests[1].len();
+    let cap = 12_000.min(rejected_bytes - rejected_bytes.div_ceil(4));
     assert_eq!(
         report.message,
-        "context_limit: the signed request prefix and current context exceed the input budget. Resume with a larger input budget or select another model configuration."
+        format!(
+            "input_byte_limit ({cap} bytes): The signed request prefix and current context exceed this limit. Resume with a larger input budget or select another model configuration."
+        )
     );
     assert_eq!(report.steps, 2);
     assert!(model.requests[1].contains("fixture-signature"));

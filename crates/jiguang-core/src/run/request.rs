@@ -230,28 +230,35 @@ pub(super) struct RequestLimits<'a> {
     pub(super) remaining_tokens: u64,
     pub(super) output_budget: u64,
     pub(super) calibration: &'a InputCalibration,
+    pub(super) scoped_retry_input: Option<&'a super::input_calibration::ScopedRetryInput>,
     pub(super) review_usage: &'a ReviewUsage,
     pub(super) first_edit_reads: u8,
     pub(super) remaining_requests: u64,
 }
 
 enum RequestLimit {
-    Bytes { preserves_prefix: bool },
+    Bytes { preserves_prefix: bool, cap: usize },
     Tokens { estimated: u64, minimum_output: u64 },
 }
 
 impl RequestLimit {
     fn outcome(self, context: &Context<'_>, remaining_tokens: u64) -> (RunOutcome, String) {
         match self {
-            Self::Bytes { preserves_prefix } => {
+            Self::Bytes {
+                preserves_prefix,
+                cap,
+            } => {
                 let message = if preserves_prefix {
-                    "context_limit: the signed request prefix and current context exceed the input budget. Resume with a larger input budget or select another model configuration."
+                    "The signed request prefix and current context exceed this limit. Resume with a larger input budget or select another model configuration."
                 } else if context.recovery_start.is_some() {
-                    "context_limit: the required recovery and task context exceed the input budget. Resume with a larger input budget."
+                    "The required recovery and task context exceed this limit. Resume with a larger input budget."
                 } else {
-                    "context_limit: required context exceeds the input budget."
+                    "Required context exceeds this limit."
                 };
-                (RunOutcome::Blocked, message.into())
+                (
+                    RunOutcome::Blocked,
+                    format!("input_byte_limit ({cap} bytes): {message}"),
+                )
             }
             Self::Tokens {
                 estimated,
@@ -613,6 +620,7 @@ impl<'a> RequestMode<'a, '_> {
         model: &impl ModelAdapter,
         bytes: &[u8],
         available_input: u64,
+        preferred_input: u64,
         review_usage: &ReviewUsage,
     ) -> Option<InputTokenEstimate> {
         let standard = model.estimate_input_tokens(bytes)?;
@@ -624,7 +632,7 @@ impl<'a> RequestMode<'a, '_> {
                     ..
                 }
             )
-            && standard.tokens > available_input;
+            && standard.tokens > preferred_input;
         if (matches!(self, Self::ReviewCloseout(_)) || retrying_full_review)
             && model.supports_receipt_calibration()
             && let Some(estimate) = review_usage
@@ -828,6 +836,7 @@ pub(super) fn prepare_request(
         remaining_tokens,
         output_budget,
         calibration,
+        scoped_retry_input,
         review_usage,
         first_edit_reads,
         remaining_requests,
@@ -1386,13 +1395,22 @@ pub(super) fn prepare_request(
                 offer_support_read = false;
                 continue;
             }
-            RequestLimit::Bytes { preserves_prefix }
+            RequestLimit::Bytes {
+                preserves_prefix,
+                cap: input_bytes,
+            }
         } else {
             let minimum_output = mode.minimum_output(output_budget_for_mode, context, first_edit);
             let available_input = remaining_tokens.saturating_sub(minimum_output);
-            let Some(input) =
-                mode.estimate_input(context, model, &bytes, available_input, review_usage)
-            else {
+            let preferred_input = remaining_tokens.saturating_sub(output_budget_for_mode);
+            let Some(input) = mode.estimate_input(
+                context,
+                model,
+                &bytes,
+                available_input,
+                preferred_input,
+                review_usage,
+            ) else {
                 return Ok(PreparedRequest {
                     bytes,
                     completion_only,
@@ -1451,6 +1469,14 @@ pub(super) fn prepare_request(
             } else {
                 calibrated
             };
+            let input = scoped_retry_input
+                .filter(|_| {
+                    matches!(mode, RequestMode::ReviewRepair(_))
+                        && input.tokens.saturating_add(desired_output) > remaining_tokens
+                })
+                .and_then(|retry| retry.estimate(&bytes))
+                .filter(|estimate| estimate.tokens < input.tokens)
+                .unwrap_or(input);
             let affordable_output = remaining_tokens.saturating_sub(input.tokens);
             // A read consumes this input and needs another input reservation plus an edit.
             if checking_support_read && affordable_output < follow_up(input.tokens) {
@@ -2355,6 +2381,7 @@ mod tests {
                 remaining_tokens: available,
                 output_budget: 512,
                 calibration: &InputCalibration::new(false),
+                scoped_retry_input: None,
                 review_usage: &ReviewUsage::default(),
                 first_edit_reads: 0,
                 remaining_requests: 2,
@@ -2485,6 +2512,7 @@ mod tests {
                 remaining_tokens: 8_175,
                 output_budget: 6_000,
                 calibration: &InputCalibration::new(false),
+                scoped_retry_input: None,
                 review_usage: &ReviewUsage::default(),
                 first_edit_reads: 0,
                 remaining_requests: 2,
@@ -2511,6 +2539,7 @@ mod tests {
                 remaining_tokens: 8_175,
                 output_budget: 6_000,
                 calibration: &InputCalibration::new(false),
+                scoped_retry_input: None,
                 review_usage: &ReviewUsage::default(),
                 first_edit_reads: 2,
                 remaining_requests: 2,
@@ -2659,6 +2688,7 @@ mod tests {
                 remaining_tokens: 18_000,
                 output_budget: 6000,
                 calibration: &InputCalibration::new(false),
+                scoped_retry_input: None,
                 review_usage: &ReviewUsage::default(),
                 first_edit_reads: 0,
                 remaining_requests: 2,

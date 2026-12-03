@@ -1296,7 +1296,7 @@ fn rejects_unaffordable_input_before_connecting() {
         (
             "--max-input-bytes",
             "100",
-            "required context exceeds the input budget",
+            "input_byte_limit (100 bytes): Required context exceeds this limit.",
         ),
     ] {
         let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
