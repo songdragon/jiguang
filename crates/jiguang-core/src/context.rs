@@ -1,4 +1,7 @@
-use std::{borrow::Cow, collections::HashMap};
+use std::{
+    borrow::Cow,
+    collections::{HashMap, HashSet},
+};
 
 use serde::{Serialize, Serializer};
 use serde_json::json;
@@ -253,21 +256,23 @@ impl Context<'_> {
             })
     }
 
-    pub(crate) fn repair_reference(
-        &self,
-        proof_index: usize,
-        target: &str,
-    ) -> Option<(&str, &str)> {
-        let start = (proof_index + 1).checked_sub(self.omitted_tool_exchanges)?;
+    pub(crate) fn repair_references(&self, proof_index: usize, target: &str) -> Vec<(&str, &str)> {
+        let Some(start) = (proof_index + 1).checked_sub(self.omitted_tool_exchanges) else {
+            return Vec::new();
+        };
+        let mut paths = HashSet::new();
         self.history
-            .get(start..)?
+            .get(start..)
+            .unwrap_or_default()
             .iter()
             .rev()
             .take_while(|entry| !entry.may_change_workspace())
             .filter_map(source_view::observed_read)
-            .find(|(path, _, _)| *path != target)
+            .filter(|(path, _, _)| *path != target)
             .map(|(path, _, code)| (path, source_view::complete_prefix(code, 384)))
-            .filter(|(_, code)| !code.is_empty())
+            .filter(|(path, code)| !code.is_empty() && paths.insert(*path))
+            .take(2)
+            .collect()
     }
 
     pub(crate) fn request(

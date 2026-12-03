@@ -26,7 +26,7 @@ PATCHES = TASKS / "JG-0077-delivery-tool-budget" / "evidence"
 BUDGET = {"deepseek": 5964, "openai": 15000, "glm": 32000}
 
 
-def run_case(provider, case, binary, seed_only, focused_closeout):
+def run_case(provider, case, binary, seed_only, focused_closeout, fixture_reference):
     prepare("events", case)
     workspace = case / "workspace"
     patch = PATCHES / f"{provider}-events.diff"
@@ -46,6 +46,9 @@ def run_case(provider, case, binary, seed_only, focused_closeout):
         if focused_closeout:
             actions.append(turn("read_file", path="crates/jiguang-cli/src/render.rs",
                                 start_line=40, end_line=45))
+        if fixture_reference:
+            actions.append(turn("read_file", path="crates/jiguang-core/src/event.rs",
+                                start_line=15, end_line=28))
     else:
         path = "crates/jiguang-platform/src/storage/sqlite.rs"
         previous = subprocess.check_output(["git", "show", f"HEAD:{path}"], cwd=workspace)
@@ -54,8 +57,9 @@ def run_case(provider, case, binary, seed_only, focused_closeout):
         actions.insert(0, turn("write_file", path=path, contents=changed,
                                expected_sha256=hashlib.sha256(previous).hexdigest()))
         if provider == "openai" or focused_closeout:
+            start, end = (50, 70) if fixture_reference else (1, 42)
             actions.append(turn("read_file", path="crates/jiguang-cli/tests/smoke.rs",
-                                start_line=1, end_line=42))
+                                start_line=start, end_line=end))
     actions.append({"action": "needs_input", "message": "Checkpoint seeded."})
     fake = case / "seed.json"
     fake.write_text(json.dumps(actions))
@@ -109,6 +113,7 @@ def run_case(provider, case, binary, seed_only, focused_closeout):
         "starting_patch_sha256": hashlib.sha256(patch.read_bytes()).hexdigest(),
         "resume_exit": resumed.returncode, "ledger": runs,
         "first_request_bytes": requests[0]["input_bytes"] if requests else None,
+        "fixture_reference": fixture_reference,
         "grading": json.loads((case / "grade.json").read_text()),
     }
     (case / "receipt.json").write_text(json.dumps(result, indent=2) + "\n")
@@ -124,7 +129,11 @@ if __name__ == "__main__":
     parser.add_argument("--seed-only", action="store_true")
     parser.add_argument("--focused-closeout", action="store_true",
                         help="Seed one additional exact reference for focused delivery.")
+    parser.add_argument("--fixture-reference", action="store_true",
+                        help="Use existing CLI invocation and event-schema excerpts.")
     args = parser.parse_args()
+    if args.fixture_reference and not args.focused_closeout:
+        parser.error("--fixture-reference requires --focused-closeout.")
     providers = args.provider or list(MODELS)
     if not args.seed_only:
         if "glm" in providers and not args.glm_binary:
@@ -136,5 +145,6 @@ if __name__ == "__main__":
     with ThreadPoolExecutor(max_workers=len(providers)) as pool:
         futures = [pool.submit(run_case, name, args.out.resolve() / name,
                                (args.glm_binary or args.binary if name == "glm" else args.binary).resolve(),
-                               args.seed_only, args.focused_closeout) for name in providers]
+                               args.seed_only, args.focused_closeout, args.fixture_reference)
+                   for name in providers]
         print(json.dumps([f.result() for f in futures], indent=2))

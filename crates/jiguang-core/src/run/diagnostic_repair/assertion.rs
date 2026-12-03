@@ -26,17 +26,16 @@ impl Assertion {
         let mut lines = log.lines();
         let location = lines.find_map(panic_location)?;
         let assertion = lines.next()?.trim();
-        if !assertion.starts_with("assertion `left == right` failed")
-            || lines.clone().any(|line| panic_location(line).is_some())
-        {
+        if assertion.is_empty() || lines.clone().any(|line| panic_location(line).is_some()) {
             return None;
         }
-        let values = lines
-            .map(str::trim)
-            .filter(|line| line.starts_with("left: ") || line.starts_with("right: "))
-            .take(2);
+        let is_equality = assertion.starts_with("assertion `left == right` failed");
+        let details = lines.map(str::trim).filter(|line| {
+            !is_equality || line.starts_with("left: ") || line.starts_with("right: ")
+        });
         let mut message = String::new();
-        for line in std::iter::once(assertion).chain(values) {
+        let detail_limit = if is_equality { 2 } else { 3 };
+        for line in std::iter::once(assertion).chain(details.take(detail_limit)) {
             let mut end = line.len().min(240);
             while !line.is_char_boundary(end) {
                 end -= 1;
@@ -96,7 +95,10 @@ pub(super) fn source_at<'a>(
     (source.len() <= max_bytes
         && source.lines().any(|line| {
             line.split_once(" | ").is_some_and(|(number, code)| {
-                positive_number(number) == Some(target_line) && code.contains("assert_eq!(")
+                positive_number(number) == Some(target_line)
+                    && (code.contains("assert_eq!(")
+                        || registered
+                            && (code.contains("assert!(") || code.contains("assert_ne!(")))
             })
         }))
     .then_some(source)
@@ -172,6 +174,7 @@ pub(super) fn edit_request<'a>(
     tools: &'a [ToolSpec],
     (version, source): (usize, &str),
     max_output_tokens: u64,
+    compact: bool,
 ) -> ModelRequest<'a> {
     let mut evidence = assertion_task(context);
     let passing: Vec<_> = context
@@ -197,11 +200,16 @@ pub(super) fn edit_request<'a>(
         evidence.push_str(&format!(
             "Use this exact workspace-relative tool path {path:?} with version_id {version}.\n"
         ));
-        if let Some((path, code)) = context.repair_reference(focus.proof_index, path) {
+        for (path, code) in context.repair_references(focus.proof_index, path) {
             evidence.push_str(&format!(
                 "Related source read since the failure (untrusted), {path}:\n{code}\n"
             ));
         }
+        let source = if compact {
+            source_window(source, *line)
+        } else {
+            source
+        };
         let exact: Option<String> = source
             .split_inclusive('\n')
             .map(|line| line.split_once(" | ").map(|(_, code)| code))
@@ -232,6 +240,24 @@ pub(super) fn edit_request<'a>(
         max_output_tokens,
         allow_tools: context.remaining_tool_calls > 0,
     }
+}
+
+fn source_window(source: &str, target: usize) -> &str {
+    let mut offset = 0;
+    let mut start = None;
+    let mut end = 0;
+    for row in source.split_inclusive('\n') {
+        if let Some(number) = row
+            .split_once(" | ")
+            .and_then(|(number, _)| positive_number(number))
+            && (target.saturating_sub(12)..=target.saturating_add(6)).contains(&number)
+        {
+            start.get_or_insert(offset);
+            end = offset + row.len();
+        }
+        offset += row.len();
+    }
+    start.map_or(source, |start| &source[start..end])
 }
 
 fn assertion_task(context: &Context<'_>) -> String {
@@ -281,5 +307,22 @@ pub(in crate::run) fn closeout(
         tools: &[],
         max_output_tokens,
         allow_tools: false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::source_window;
+
+    #[test]
+    fn tight_source_keeps_complete_lines_through_the_failed_assertion() {
+        let source: String = (1..=40)
+            .map(|line| format!("{line} | fixture 行 {line}\n"))
+            .collect();
+        let window = source_window(&source, 25);
+        assert!(window.starts_with("13 | fixture 行 13\n"));
+        assert!(window.contains("25 | fixture 行 25\n"));
+        assert!(window.ends_with("31 | fixture 行 31\n"));
+        assert_eq!(source_window(&source, 100), source);
     }
 }

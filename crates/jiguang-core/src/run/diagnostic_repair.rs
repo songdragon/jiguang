@@ -538,6 +538,7 @@ impl RepairView<'_> {
         &'a self,
         context: &Context<'_>,
         max_output_tokens: u64,
+        compact: bool,
     ) -> ModelRequest<'a> {
         if self.is_assertion()
             && let Some(source) = self.source
@@ -548,6 +549,7 @@ impl RepairView<'_> {
                 &self.tools,
                 source,
                 max_output_tokens,
+                compact,
             );
         }
         let span = self.focus.diagnostic.lines().count().max(3);
@@ -751,6 +753,16 @@ mod tests {
         assert!(assertion::source_at(&read, PATH, "new", 42, true).is_some());
         assert!(assertion::source_at(&read, PATH, "new", 42, false).is_none());
         assert!(assertion::source_at(&read, PATH, "old", 42, true).is_none());
+
+        let command_failure = "thread 'case' (42) panicked at src/lib.rs:42:7:\ncommand failed\nerror: missing required arguments\n  --verify <JSON_ARGV>\n";
+        let diagnostic =
+            assertion::Assertion::from_registered_log(command_failure, &history, PATH).unwrap();
+        assert!(diagnostic.diagnostic.contains("--verify <JSON_ARGV>"));
+        read.result.output = "src/lib.rs sha256=new\n42 | assert!(command_ok);\n".into();
+        assert!(assertion::source_at(&read, PATH, "new", 42, true).is_some());
+        assert!(assertion::source_at(&read, PATH, "new", 42, false).is_none());
+        read.result.output = "src/lib.rs sha256=new\n42 | panic!(\"unexpected\");\n".into();
+        assert!(assertion::source_at(&read, PATH, "new", 42, true).is_none());
     }
 
     #[test]

@@ -1,0 +1,387 @@
+{
+  "base_commit": "3a4daaa",
+  "candidate_source_delta_sha256": "5787b180984388c84c980f38a15d913248fca845483c65fcc126eb89565b5101",
+  "total_tokens": 13524,
+  "total_cap": 35964,
+  "first_requests_loopback": [
+    {
+      "provider": "openai",
+      "serialized_bytes": 8841,
+      "tools": [
+        "create_file"
+      ],
+      "markers": [
+        "scripted command",
+        "verification flag",
+        "continuation and Fake flags"
+      ]
+    },
+    {
+      "provider": "deepseek",
+      "serialized_bytes": 9134,
+      "tools": [
+        "edit_file"
+      ],
+      "markers": [
+        "serde tagged RunStarted",
+        "stderr implementation",
+        "exact assertion"
+      ]
+    },
+    {
+      "provider": "glm",
+      "serialized_bytes": 8741,
+      "tools": [
+        "create_file"
+      ],
+      "markers": [
+        "scripted command",
+        "verification flag",
+        "continuation and Fake flags"
+      ]
+    }
+  ],
+  "repair_loopback": [
+    {
+      "budget": 9018,
+      "model_requests": 0,
+      "required_input_estimate": 9218,
+      "minimum_output": 768
+    },
+    {
+      "provider": "openai",
+      "serialized_bytes": 9404,
+      "tools": [
+        "edit_file"
+      ],
+      "markers": [
+        "required CLI argument in panic evidence",
+        "exact live assert! source"
+      ],
+      "reused_remaining_cap": 10450
+    }
+  ],
+  "runs": [
+    {
+      "provider": "openai",
+      "max_tokens": 15000,
+      "engine_sha256": "c87df314ae3f8c7220c8466441566a6e42727990f67005f1a06eeb8cd47a555f",
+      "starting_patch_sha256": "4a21d803d405c4a84f90f9d52bbccd289eb4245bb01e615e9fe6b00db1107b19",
+      "first_request_bytes": 8196,
+      "fixture_reference": true,
+      "binding": {
+        "provider": "responses",
+        "model": "gpt-6.2-sol",
+        "endpoint": "https://api.openai.com/v1/responses"
+      },
+      "profile": "openai-responses-v2",
+      "run": "71eb54e5-6e4b-4800-b417-42ce79823dff",
+      "source_sha256": "52c0c366d966ae20e5e6cdf98c7c3c3b014fa436cb3abb48ae16124746b03a3e",
+      "report": {
+        "outcome": "budget_exhausted",
+        "known_tokens": 7719,
+        "estimated_tokens": 0,
+        "unmeasured_requests": 0,
+        "token_budget_overrun": 0,
+        "missing_checks": [
+          {
+            "criterion_id": "format",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "regression",
+            "reason": "failed"
+          }
+        ],
+        "workspace_snapshot": {
+          "fingerprint": "8e9760f492f2184d5b72433cbdf6082a9dac85a31b848766c3dd32da4ec183ef",
+          "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+        },
+        "steps": 2,
+        "tools": 7,
+        "message": "Token budget has 7281 remaining. Required context is estimated at 7940 input tokens and needs 768 output tokens."
+      },
+      "first_write": {
+        "event_seq": 26,
+        "model_requests": 1,
+        "known_input_tokens": 1939,
+        "known_output_tokens": 3717,
+        "paths": [
+          "crates/jiguang-cli/tests/event_pages.rs"
+        ]
+      },
+      "model_errors": [],
+      "grade": {
+        "task": "events",
+        "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+        "scope": true,
+        "lint_intact": true,
+        "lint_exemptions_added": [],
+        "unchanged": true,
+        "checks": {
+          "behavior": true,
+          "independent_behavior": true,
+          "compile": true,
+          "format": false,
+          "quality": false,
+          "regression": false
+        },
+        "patch_sha256": "f58da6d950fcf6cbb7d78418aa0d8a6e5b3aef83ed214db593a05ef51bc11294",
+        "pass": false
+      },
+      "requests": [
+        {
+          "seq": 22,
+          "input_bytes": 8196,
+          "token_reservation": {
+            "input": {
+              "tokens": 8324,
+              "method": "encoded_bytes"
+            },
+            "output_tokens": 6000
+          },
+          "usage": {
+            "input_tokens": 1939,
+            "output_tokens": 3717
+          }
+        },
+        {
+          "seq": 45,
+          "input_bytes": 7625,
+          "token_reservation": {
+            "input": {
+              "tokens": 7753,
+              "method": "encoded_bytes"
+            },
+            "output_tokens": 1591
+          },
+          "usage": {
+            "input_tokens": 1780,
+            "output_tokens": 283
+          }
+        }
+      ],
+      "completion_proposals": [
+        {
+          "seq": 47,
+          "candidate": "I can’t trace the failure from the supplied excerpt. It shows `assert_success` reporting exit status 2, but not which command failed, how the fixture creates the task and runs, or how it derives the expected IDs and order. Changing the assertion would hide the failure rather than fix the fixture.\n\nPlease provide the full version-10 `crates/jiguang-cli/tests/event_pages.rs` and the relevant CLI output implementation, or enable read access to the workspace. I made no edits and did not run any checks; the available tool supports exact edits only, not file reads or `verify`.",
+          "missing": [
+            "format",
+            "quality",
+            "regression"
+          ]
+        }
+      ],
+      "patch": "openai-events-resume.diff"
+    },
+    {
+      "provider": "deepseek",
+      "max_tokens": 5964,
+      "engine_sha256": "c87df314ae3f8c7220c8466441566a6e42727990f67005f1a06eeb8cd47a555f",
+      "starting_patch_sha256": "fc69f3447b0deae7aa7e936bc0cb192eac15c7546cb2e25cda7bfac8cda7d13a",
+      "first_request_bytes": 8490,
+      "fixture_reference": true,
+      "binding": {
+        "provider": "messages",
+        "vendor": "deepseek",
+        "model": "deepseek-flash",
+        "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+        "thinking": "enabled"
+      },
+      "profile": "deepseek-flash-messages-v8",
+      "run": "4dda88a7-f0bf-445a-976b-d4e7f6981b30",
+      "source_sha256": "dbbc8d319315a07922db004baeee823a0044da7693bf855670ffc16215c52431",
+      "report": {
+        "outcome": "budget_exhausted",
+        "known_tokens": 2403,
+        "estimated_tokens": 0,
+        "unmeasured_requests": 0,
+        "token_budget_overrun": 0,
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "workspace_changed"
+          },
+          {
+            "criterion_id": "compile",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "regression",
+            "reason": "failed"
+          }
+        ],
+        "workspace_snapshot": {
+          "fingerprint": "944d45f640a9547911a888288da2ce47cb1116c8f8dfe461eb772dbf52012b67",
+          "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+        },
+        "steps": 1,
+        "tools": 1,
+        "message": "Token budget has 3561 remaining. Required context is estimated at 4451 input tokens and needs 768 output tokens."
+      },
+      "first_write": null,
+      "model_errors": [
+        {
+          "kind": "invalid_output",
+          "message": "Focused repair requires the indicated file and tools.",
+          "usage": {
+            "input_tokens": 2286,
+            "output_tokens": 117
+          }
+        }
+      ],
+      "grade": {
+        "task": "events",
+        "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+        "scope": true,
+        "lint_intact": true,
+        "lint_exemptions_added": [],
+        "unchanged": true,
+        "checks": {
+          "behavior": true,
+          "independent_behavior": true,
+          "compile": true,
+          "format": false,
+          "quality": false,
+          "regression": false
+        },
+        "patch_sha256": "fc69f3447b0deae7aa7e936bc0cb192eac15c7546cb2e25cda7bfac8cda7d13a",
+        "pass": false
+      },
+      "requests": [
+        {
+          "seq": 33,
+          "input_bytes": 8490,
+          "token_reservation": {
+            "input": {
+              "tokens": 4373,
+              "method": "deep_seek_flash_messages"
+            },
+            "output_tokens": 1591
+          },
+          "usage": {
+            "input_tokens": 2286,
+            "output_tokens": 117
+          }
+        }
+      ],
+      "completion_proposals": [],
+      "patch": "../../JG-0077-delivery-tool-budget/evidence/deepseek-events.diff",
+      "rejected_tool_fact": {
+        "tool": "edit_file",
+        "path": "crates/jiguang-cli/tests/event_pages.rs",
+        "version_id": 6,
+        "first_old_text": "placeholder",
+        "in_observed_source": false
+      }
+    },
+    {
+      "provider": "glm",
+      "max_tokens": 15000,
+      "engine_sha256": "1b6c319063679dc91b61510501f4710c2d3015dd9250df44c6ebf9fa7288fc0c",
+      "starting_patch_sha256": "55a8755aa27d5e0bfb3e363228250c450b87e2038dd8a0af34f7b5dbf39c430d",
+      "first_request_bytes": 8094,
+      "fixture_reference": true,
+      "binding": {
+        "provider": "messages",
+        "vendor": "anthropic",
+        "model": "glm-5.4",
+        "endpoint": "https://open.bigmodel.cn/api/anthropic/v1/messages"
+      },
+      "profile": "baseline-v1",
+      "run": "cd848b7c-ca80-4d97-b025-115f3626d0c7",
+      "source_sha256": "8308ac4b04417a52d71aacc0828319e8263566ea33eaf2d200d50706724d31e0",
+      "report": {
+        "outcome": "budget_exhausted",
+        "known_tokens": 3402,
+        "estimated_tokens": 0,
+        "unmeasured_requests": 0,
+        "token_budget_overrun": 0,
+        "missing_checks": [
+          {
+            "criterion_id": "compile",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "regression",
+            "reason": "failed"
+          }
+        ],
+        "workspace_snapshot": {
+          "fingerprint": "3a859cdb0cfdad3ebe828926bd9499f8dca39c2c4107b87cee0da8413c373ebf",
+          "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+        },
+        "steps": 1,
+        "tools": 6,
+        "message": "Token budget has 11598 remaining. Required context is estimated at 12536 input tokens and needs 16 output tokens."
+      },
+      "first_write": {
+        "event_seq": 26,
+        "model_requests": 1,
+        "known_input_tokens": 1971,
+        "known_output_tokens": 1431,
+        "paths": [
+          "crates/jiguang-cli/tests/event_pages.rs"
+        ]
+      },
+      "model_errors": [],
+      "grade": {
+        "task": "events",
+        "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+        "scope": true,
+        "lint_intact": true,
+        "lint_exemptions_added": [],
+        "unchanged": true,
+        "checks": {
+          "behavior": true,
+          "independent_behavior": true,
+          "compile": false,
+          "format": false,
+          "quality": false,
+          "regression": false
+        },
+        "patch_sha256": "ba6a2cd9f95d12b53171b49affd8bff387d024092fa88fe1d2a2c400af29f475",
+        "pass": false
+      },
+      "requests": [
+        {
+          "seq": 22,
+          "input_bytes": 8094,
+          "token_reservation": {
+            "input": {
+              "tokens": 8222,
+              "method": "encoded_bytes"
+            },
+            "output_tokens": 6000
+          },
+          "usage": {
+            "input_tokens": 1971,
+            "output_tokens": 1431
+          }
+        }
+      ],
+      "completion_proposals": [],
+      "patch": "glm-events-resume.diff"
+    }
+  ]
+}

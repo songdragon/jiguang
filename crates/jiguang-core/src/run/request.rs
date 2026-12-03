@@ -209,6 +209,7 @@ enum RequestMode<'a, 'r> {
     Full { tighten_source_view: bool },
     CompactDelivery,
     Repair(&'a RepairView<'r>),
+    CompactRepair(&'a RepairView<'r>),
     Completion,
     VerifiedCloseout,
     AssertionCloseout,
@@ -222,7 +223,9 @@ impl RequestMode<'_, '_> {
             {
                 2048
             }
-            Self::Repair(view) if view.awaiting_registered_edit() => 768,
+            Self::Repair(view) | Self::CompactRepair(view) if view.awaiting_registered_edit() => {
+                768
+            }
             mode if mode.completion_only() => 32,
             _ => 16,
         };
@@ -269,6 +272,9 @@ impl RequestMode<'_, '_> {
             Self::Full { .. } if !preserves_prefix && context.shorten() => Some(self),
             Self::Full { .. } if context.can_use_completion_only() => Some(Self::Completion),
             Self::Completion => Some(Self::VerifiedCloseout),
+            Self::Repair(view) if view.awaiting_registered_edit() => {
+                Some(Self::CompactRepair(view))
+            }
             _ => None,
         }
     }
@@ -326,7 +332,8 @@ pub(super) fn prepare_request(
             RequestMode::CompactDelivery => {
                 context.compact_delivery_request(&compact_tools, output_tokens)
             }
-            RequestMode::Repair(repair) => repair.request(context, output_tokens),
+            RequestMode::Repair(repair) => repair.request(context, output_tokens, false),
+            RequestMode::CompactRepair(repair) => repair.request(context, output_tokens, true),
             RequestMode::Completion => context.completion_request(output_tokens),
             RequestMode::VerifiedCloseout => context.minimal_completion_request(output_tokens),
             RequestMode::AssertionCloseout => {
@@ -334,7 +341,7 @@ pub(super) fn prepare_request(
             }
         };
         let completion_only = mode.completion_only();
-        let repair_only = matches!(mode, RequestMode::Repair(_));
+        let repair_only = matches!(mode, RequestMode::Repair(_) | RequestMode::CompactRepair(_));
         let compact_delivery = matches!(mode, RequestMode::CompactDelivery);
         let preserves_prefix = preserves_request_prefix
             && input
@@ -850,15 +857,34 @@ mod tests {
         };
         let history = [
             verification(&ledger.task.acceptance_criteria[0], &run.baseline, 1),
+            reference.clone(),
+            ToolExchange {
+                intent: ToolIntent {
+                    execution_id: "schema".into(),
+                    call: read("src/schema.rs").call,
+                    ..reference.intent.clone()
+                },
+                result: ToolResult {
+                    output: "src/schema.rs sha256=digest\n15 | enum Event {}\n".into(),
+                    ..reference.result.clone()
+                },
+            },
             reference,
         ];
         context.history = &history;
         assert_eq!(
-            context.repair_reference(0, "tests/regression.rs"),
-            Some(("src/runtime.rs", "40 | stderr is intentional\n"))
+            context.repair_references(0, "tests/regression.rs"),
+            vec![
+                ("src/runtime.rs", "40 | stderr is intentional\n"),
+                ("src/schema.rs", "15 | enum Event {}\n"),
+            ]
         );
-        assert!(context.repair_reference(1, "tests/regression.rs").is_none());
-        assert!(context.repair_reference(0, "src/runtime.rs").is_none());
+        assert!(
+            context
+                .repair_references(3, "tests/regression.rs")
+                .is_empty()
+        );
+        assert_eq!(context.repair_references(0, "src/runtime.rs").len(), 1);
         assert_eq!(RequestMode::Completion.minimum_output(6000, &context), 32);
         let all_missing = vec!["behavior".into(), "regression".into()];
         context.missing_criteria = &all_missing;

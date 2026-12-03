@@ -41,3 +41,5 @@ GPT 的新增测试从帮助文本猜测调用格式，执行 `run` 时漏掉必
 Rustfmt、严格 Clippy 和 132 个 Rust 测试通过。Fake 任务 20/20，误完成 0，
 中断恢复 4/4，签名 Messages 回放与恢复夹具 8/8。离线二进制 SHA-256 为
 `eeb0846d0f9db7ddd4a3218ef0e2446df030b446ac75f32de364bb1865b07655`。
+
+新版创建工具和夹具证据的官方复测见 [JG-0082](../JG-0082-fixture-contract-projection/README.md)。
