@@ -13,6 +13,26 @@ use crate::{
 const MAX_FILES: usize = 8;
 const INLINE_BYTES: usize = 8 * 1024;
 
+pub(super) struct Limits {
+    file_bytes: usize,
+    total_bytes: usize,
+}
+
+impl Limits {
+    pub(super) fn for_profile(profile: ProfileId, tight: bool) -> Self {
+        let (file_kib, total_kib) = match profile {
+            ProfileId::DeepSeekFlashMessagesV7 => (20, 40),
+            ProfileId::DeepSeekFlashMessagesV8 if tight => (6, 12),
+            ProfileId::DeepSeekFlashMessagesV8 => (12, 24),
+            _ => (7, 14),
+        };
+        Self {
+            file_bytes: file_kib * 1024,
+            total_bytes: total_kib * 1024,
+        }
+    }
+}
+
 #[derive(Serialize)]
 pub struct SourceView<'a> {
     source_view: Vec<ObservedSource<'a>>,
@@ -39,13 +59,8 @@ impl<'a> SourceView<'a> {
         omitted: usize,
         inline_start: usize,
         inline_limit: Option<usize>,
-        profile: ProfileId,
+        limits: Limits,
     ) -> Option<Self> {
-        let (file_bytes, total_bytes) = if profile == ProfileId::DeepSeekFlashMessagesV7 {
-            (20 * 1024, 40 * 1024)
-        } else {
-            (7 * 1024, 14 * 1024)
-        };
         let mut positions = HashMap::new();
         let mut files: Vec<FileLines<'_>> = Vec::new();
         let mut entry = |files: &mut Vec<FileLines<'a>>, path: &'a str, version| {
@@ -71,7 +86,7 @@ impl<'a> SourceView<'a> {
                     .is_some_and(|(version, _)| version == digest)
                 {
                     let limit = inline_limit.filter(|_| index_of_exchange >= inline_start);
-                    current.add(source, limit, file_bytes);
+                    current.add(source, limit, limits.file_bytes);
                 }
             } else if let Some(change) = exchange.confirmed_single_file_edit() {
                 entry(&mut files, &change.path, Some((&change.after, version_id)));
@@ -94,7 +109,7 @@ impl<'a> SourceView<'a> {
             }
         }
 
-        let mut remaining = total_bytes;
+        let mut remaining = limits.total_bytes;
         let source_view: Vec<_> = files
             .into_iter()
             .filter_map(|file| {
@@ -232,12 +247,18 @@ mod tests {
             read("src/b.rs", "b", "1 | current read\n"),
         ];
         let source = |profile| {
-            SourceView::from_history(&history, 0, 2, Some(100), profile)
-                .unwrap()
-                .source_view
-                .into_iter()
-                .find(|file| file.path == "src/a.rs")
-                .unwrap()
+            SourceView::from_history(
+                &history,
+                0,
+                2,
+                Some(100),
+                Limits::for_profile(profile, false),
+            )
+            .unwrap()
+            .source_view
+            .into_iter()
+            .find(|file| file.path == "src/a.rs")
+            .unwrap()
         };
         let standard = source(ProfileId::OpenAiResponsesV2);
         let expanded = source(ProfileId::DeepSeekFlashMessagesV7);
@@ -259,9 +280,14 @@ mod tests {
                 "2 | second\n3 | third\n4 | cut\n[preview truncated]",
             ),
         ];
-        let view =
-            SourceView::from_history(&history, 8, history.len(), None, ProfileId::BaselineV1)
-                .unwrap();
+        let view = SourceView::from_history(
+            &history,
+            8,
+            history.len(),
+            None,
+            Limits::for_profile(ProfileId::BaselineV1, false),
+        )
+        .unwrap();
         assert_eq!(view.source_view.len(), 2);
         assert_eq!(view.source_view[0].version_id, 12);
         assert_eq!(
@@ -270,8 +296,14 @@ mod tests {
         );
         assert_eq!(view.source_view[1].version_id, 11);
         assert_eq!(view.source_view[1].source, "1 | latest\n");
-        let inline =
-            SourceView::from_history(&history, 8, 3, Some(100), ProfileId::BaselineV1).unwrap();
+        let inline = SourceView::from_history(
+            &history,
+            8,
+            3,
+            Some(100),
+            Limits::for_profile(ProfileId::BaselineV1, false),
+        )
+        .unwrap();
         assert_eq!(inline.source_view[0].source, "1 | first\n");
     }
 
@@ -302,13 +334,24 @@ mod tests {
             ),
             read("src/b.rs", "c", "1 | latest\n"),
         ];
-        let edited =
-            SourceView::from_history(&history[..2], 0, 2, None, ProfileId::BaselineV1).unwrap();
+        let edited = SourceView::from_history(
+            &history[..2],
+            0,
+            2,
+            None,
+            Limits::for_profile(ProfileId::BaselineV1, false),
+        )
+        .unwrap();
         assert_eq!(edited.source_view[0].version_id, 2);
         assert!(edited.source_view[0].source.is_empty());
-        let current =
-            SourceView::from_history(&history, 0, history.len(), None, ProfileId::BaselineV1)
-                .unwrap();
+        let current = SourceView::from_history(
+            &history,
+            0,
+            history.len(),
+            None,
+            Limits::for_profile(ProfileId::BaselineV1, false),
+        )
+        .unwrap();
         assert_eq!(current.source_view.len(), 1);
         assert_eq!(current.source_view[0].path, "src/b.rs");
     }

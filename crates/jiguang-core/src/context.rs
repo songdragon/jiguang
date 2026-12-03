@@ -166,6 +166,7 @@ impl Context<'_> {
         scope: ReplayScope<'_>,
         max_output_tokens: u64,
         preserves_request_prefix: bool,
+        tighten_source_view: bool,
     ) -> ModelRequest<'_> {
         let mut items = vec![PromptItem::Instructions(
             if self.profile.uses_version_id() {
@@ -195,7 +196,9 @@ impl Context<'_> {
         let mut previous_calls = self.omitted_tool_exchanges;
         let mut condensed_calls = 0;
         let compact_replayed_discovery =
-            self.profile == ProfileId::DeepSeekFlashMessagesV7 && !preserves_request_prefix;
+            self.profile.uses_flash_recovery() && !preserves_request_prefix;
+        let focused =
+            self.profile == ProfileId::DeepSeekFlashMessagesV8 && !preserves_request_prefix;
         for group in self.history.chunk_by(same_batch) {
             newer_calls -= group.len();
             let assistant_replay = group[0]
@@ -206,8 +209,13 @@ impl Context<'_> {
             let recovery_group = self
                 .recovery_start
                 .is_some_and(|start| self.history.len() - newer_calls > start);
+            let old_discovery = if focused {
+                newer_calls > 0
+            } else {
+                newer_calls >= RECENT_DISCOVERY_CALLS
+            };
             if self.profile.compacts_discovery()
-                && newer_calls >= RECENT_DISCOVERY_CALLS
+                && old_discovery
                 && (assistant_replay.is_none() || compact_replayed_discovery)
                 && !recovery_group
                 && group.iter().all(successful_discovery)
@@ -260,15 +268,21 @@ impl Context<'_> {
                 self.omitted_tool_exchanges,
                 self.history.len() - latest.len(),
                 inline_limit,
-                self.profile,
+                source_view::Limits::for_profile(self.profile, tighten_source_view),
             )
         {
             items.push(PromptItem::SourceView(source));
         }
         if condensed_calls != 0 {
-            items.push(PromptItem::Feedback(format!(
-                "{condensed_calls} older discovery observations are omitted. Consult source_view for retained source and observed_checks for verifier status."
-            ).into()));
+            let guidance = if focused {
+                "Use source_view and its version_id for the next required edit. Read only a missing range. Use observed_checks to pick the next registered check."
+            } else {
+                "Consult source_view for retained source and observed_checks for verifier status."
+            };
+            items.push(PromptItem::Feedback(
+                format!("{condensed_calls} older discovery observations are omitted. {guidance}")
+                    .into(),
+            ));
         }
         if self
             .observed_checks
@@ -655,11 +669,15 @@ mod tests {
 
     #[test]
     fn discovery_window_keeps_signed_and_recovery_groups_and_source_receipts() {
-        use ProfileId::{DeepSeekFlashMessagesV5, DeepSeekFlashMessagesV7};
+        use ProfileId::{
+            DeepSeekFlashMessagesV5, DeepSeekFlashMessagesV7, DeepSeekFlashMessagesV8,
+        };
         for (profile, prefix_bound, retain_older_replay) in [
             (DeepSeekFlashMessagesV5, false, true),
             (DeepSeekFlashMessagesV7, true, true),
             (DeepSeekFlashMessagesV7, false, false),
+            (DeepSeekFlashMessagesV8, true, true),
+            (DeepSeekFlashMessagesV8, false, false),
         ] {
             assert_discovery_window(profile, prefix_bound, retain_older_replay);
         }
@@ -767,7 +785,7 @@ mod tests {
             assistant_replays: &HashMap::from([("signed".into(), ReplayRef("private-ref".into()))]),
             recovery_start: Some(4),
         };
-        let request = context.request(scope, 32, prefix_bound);
+        let request = context.request(scope, 32, prefix_bound, false);
         let pairs: Vec<_> = request
             .items
             .iter()
@@ -969,7 +987,7 @@ mod tests {
                 ..scope
             },
         ] {
-            let request = context.request(changed, 16, false);
+            let request = context.request(changed, 16, false, false);
             assert!(matches!(
                 request.items.as_slice(),
                 [
@@ -986,7 +1004,7 @@ mod tests {
             }
         }
         assert!(context.shorten());
-        let serialized = serde_json::to_value(context.request(scope, 16, false)).unwrap();
+        let serialized = serde_json::to_value(context.request(scope, 16, false, false)).unwrap();
         let items = serialized["items"].as_array().unwrap();
         assert_eq!(items.len(), 5);
         assert_eq!(items[1]["value"]["omitted_tool_exchanges"], 1);
@@ -994,7 +1012,7 @@ mod tests {
         assert_eq!(items[3]["value"]["call_id"], "provider-id");
         assert!(context.shorten());
         assert!(!context.shorten());
-        let serialized = serde_json::to_string(&context.request(scope, 16, false)).unwrap();
+        let serialized = serde_json::to_string(&context.request(scope, 16, false, false)).unwrap();
         for mandatory in [
             INSTRUCTIONS,
             "Preserve this goal",
@@ -1014,10 +1032,10 @@ mod tests {
             omitted_tool_exchanges: 0,
             ..context
         };
-        assert_eq!(grouped.request(scope, 16, false).items.len(), 7);
+        assert_eq!(grouped.request(scope, 16, false, false).items.len(), 7);
         assert!(grouped.shorten());
         assert_eq!(grouped.omitted_tool_exchanges, 2);
-        assert_eq!(grouped.request(scope, 16, false).items.len(), 3);
+        assert_eq!(grouped.request(scope, 16, false, false).items.len(), 3);
 
         grouped.profile = ProfileId::DeepSeekV4ProV1;
         grouped.history = &group;
@@ -1029,6 +1047,7 @@ mod tests {
                 ..scope
             },
             16,
+            false,
             false,
         );
         assert!(matches!(

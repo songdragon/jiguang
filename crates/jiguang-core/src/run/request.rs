@@ -36,8 +36,7 @@ pub(super) fn observed_checks<'a>(
         return Vec::new();
     }
     let show_repeated_failures = run.profile == ProfileId::OpenAiResponsesV2;
-    let prior_edits = if show_repeated_failures || run.profile == ProfileId::DeepSeekFlashMessagesV7
-    {
+    let prior_edits = if show_repeated_failures || run.profile.uses_flash_recovery() {
         pre_edit_history(&ledger.history)
     } else {
         &[]
@@ -89,10 +88,7 @@ pub(super) fn historical_baseline_failures<'a>(
     ledger: &'a Ledger,
     run: &Run,
 ) -> Vec<HistoricalBaselineFailure<'a>> {
-    if !matches!(
-        run.profile,
-        ProfileId::OpenAiResponsesV2 | ProfileId::DeepSeekFlashMessagesV7
-    ) {
+    if run.profile != ProfileId::OpenAiResponsesV2 && !run.profile.uses_flash_recovery() {
         return Vec::new();
     }
     ledger
@@ -209,7 +205,7 @@ impl RequestLimit {
 
 #[derive(Clone, Copy)]
 enum RequestMode<'a, 'r> {
-    Full,
+    Full { tighten_source_view: bool },
     Repair(&'a RepairView<'r>),
     Completion,
     VerifiedCloseout,
@@ -226,20 +222,35 @@ impl RequestMode<'_, '_> {
 
     fn for_more_output(self, context: &Context<'_>, preserves_prefix: bool) -> Option<Self> {
         match self {
-            Self::Full if !preserves_prefix && context.can_use_completion_only() => {
+            Self::Full { .. } if !preserves_prefix && context.can_use_completion_only() => {
                 Some(Self::Completion)
             }
-            Self::Completion if context.profile == ProfileId::DeepSeekFlashMessagesV7 => {
+            Self::Completion if context.profile.uses_flash_recovery() => {
                 Some(Self::VerifiedCloseout)
             }
             _ => None,
         }
     }
 
+    fn tighten_source_view(self, context: &Context<'_>, preserves_prefix: bool) -> Option<Self> {
+        (matches!(
+            self,
+            Self::Full {
+                tighten_source_view: false
+            }
+        ) && !preserves_prefix
+            && context.profile == ProfileId::DeepSeekFlashMessagesV8
+            && !context.can_use_completion_only()
+            && !context.history.is_empty())
+        .then_some(Self::Full {
+            tighten_source_view: true,
+        })
+    }
+
     fn reduce(self, context: &mut Context<'_>, preserves_prefix: bool) -> Option<Self> {
         match self {
-            Self::Full if !preserves_prefix && context.shorten() => Some(Self::Full),
-            Self::Full if context.can_use_completion_only() => Some(Self::Completion),
+            Self::Full { .. } if !preserves_prefix && context.shorten() => Some(self),
+            Self::Full { .. } if context.can_use_completion_only() => Some(Self::Completion),
             Self::Completion => Some(Self::VerifiedCloseout),
             _ => None,
         }
@@ -261,13 +272,22 @@ pub(super) fn prepare_request(
             RequestMode::AssertionCloseout
         }
         Some(view) if !view.awaiting_assertion_edit() => RequestMode::Repair(view),
-        _ => RequestMode::Full,
+        _ => RequestMode::Full {
+            tighten_source_view: false,
+        },
     };
     let mut output_tokens = preferred_output;
     let preserves_request_prefix = model.preserves_request_prefix();
     loop {
         let input = match mode {
-            RequestMode::Full => context.request(scope, output_tokens, preserves_request_prefix),
+            RequestMode::Full {
+                tighten_source_view,
+            } => context.request(
+                scope,
+                output_tokens,
+                preserves_request_prefix,
+                tighten_source_view,
+            ),
             RequestMode::Repair(repair) => repair.request(context, output_tokens),
             RequestMode::Completion => context.completion_request(output_tokens),
             RequestMode::VerifiedCloseout => context.minimal_completion_request(output_tokens),
@@ -303,7 +323,9 @@ pub(super) fn prepare_request(
             };
             let affordable_output = remaining_tokens.saturating_sub(input.tokens);
             if output_tokens > affordable_output
-                && let Some(smaller) = mode.for_more_output(context, preserves_prefix)
+                && let Some(smaller) = mode
+                    .for_more_output(context, preserves_prefix)
+                    .or_else(|| mode.tighten_source_view(context, preserves_request_prefix))
             {
                 // Preserve room to answer before clamping the provider's output allowance.
                 mode = smaller;
@@ -330,13 +352,15 @@ pub(super) fn prepare_request(
                 minimum_output,
             }
         };
-        let assertion_fallback =
-            matches!(mode, RequestMode::Full) && matches!(limit, RequestLimit::Tokens { .. });
+        let assertion_fallback = matches!(mode, RequestMode::Full { .. })
+            && matches!(limit, RequestLimit::Tokens { .. });
         let repair_fallback = repair
             .filter(|view| assertion_fallback && view.awaiting_assertion_edit())
             .map(RequestMode::Repair);
+        // Shrink the presentation first so the source view can still use the full history.
         mode = mode
-            .reduce(context, preserves_prefix)
+            .tighten_source_view(context, preserves_request_prefix)
+            .or_else(|| mode.reduce(context, preserves_prefix))
             .or(repair_fallback)
             .ok_or_else(|| limit.outcome(context, remaining_tokens))?;
         output_tokens = preferred_output;
@@ -704,6 +728,140 @@ mod tests {
                 reconciled: false,
             },
         );
+    }
+
+    #[test]
+    fn tight_flash_request_keeps_batch_receipts_and_exact_source_before_trimming_history() {
+        use crate::{
+            context::ModelRequest,
+            model::{InputEstimateMethod, InputTokenEstimate, ModelError, ModelReply},
+            ports::FileReadDigest,
+        };
+
+        struct Fixture;
+        impl ModelAdapter for Fixture {
+            fn prepare(&self, request: &ModelRequest<'_>) -> Result<Vec<u8>, ModelError> {
+                Ok(serde_json::to_vec(request).unwrap())
+            }
+
+            fn estimate_input_tokens(&self, prepared: &[u8]) -> Option<InputTokenEstimate> {
+                Some(InputTokenEstimate {
+                    tokens: prepared.len() as u64,
+                    method: InputEstimateMethod::EncodedBytes,
+                })
+            }
+
+            async fn next_turn(
+                &mut self,
+                _: Vec<u8>,
+                _: &mut impl FnMut(&str),
+            ) -> Result<ModelReply, ModelError> {
+                panic!("request preparation uses no model")
+            }
+        }
+
+        let (ledger, mut run, check) = baseline_fixture();
+        run.profile = ProfileId::DeepSeekFlashMessagesV8;
+        let mut read = ToolResult::new(
+            ToolStatus::Ok,
+            format!(
+                "src/a.rs sha256=digest\n1 | target function\n{}",
+                (2..=100)
+                    .map(|line| format!("{line} | {}\n", "x".repeat(100)))
+                    .collect::<String>()
+            ),
+        );
+        read.file_read_sha256 = Some(Box::new(FileReadDigest("digest".into())));
+        let search = |id: &str, output: &str| ToolExchange {
+            intent: ToolIntent {
+                execution_id: id.into(),
+                batch_id: Some(id.into()),
+                call: ToolCall::Search {
+                    query: id.into(),
+                    path: None,
+                },
+                effect: Effect::ReadOnly,
+                replay: None,
+            },
+            result: ToolResult::new(ToolStatus::Ok, output),
+        };
+        let history = [
+            ToolExchange {
+                intent: ToolIntent {
+                    execution_id: "read".into(),
+                    batch_id: None,
+                    call: ToolCall::ReadFile {
+                        path: "src/a.rs".into(),
+                        start_line: Some(1),
+                        end_line: Some(100),
+                    },
+                    effect: Effect::ReadOnly,
+                    replay: None,
+                },
+                result: read,
+            },
+            search("prior", "old broad discovery"),
+            verification(&check, &run.baseline, 1),
+            search("latest", "latest tool result"),
+        ];
+        let mut context = Context {
+            task: &ledger.task,
+            project_instructions: None,
+            baseline: &run.baseline,
+            workspace: &run.baseline,
+            changed_paths: &[],
+            missing_criteria: &["behavior".into()],
+            observed_checks: &[],
+            historical_baseline_failures: &[],
+            remaining_tool_calls: 12,
+            remaining_tokens: 30_000,
+            discovery_streak: 0,
+            granted_commands: &[],
+            user_input: "",
+            trailing_user_input: "",
+            profile: run.profile,
+            tools: &run.profile.tools(false),
+            feedback: "",
+            omitted_tool_exchanges: 0,
+            history: &history,
+            assistant_replays: &ledger.assistant_replays,
+            recovery_start: None,
+        };
+        let scope = ReplayScope {
+            binding: &run.model,
+            version: 1,
+            profile: run.profile,
+            client: Fixture.client_id(),
+        };
+        let full = Fixture
+            .prepare(&context.request(scope, 512, false, false))
+            .unwrap();
+        let compact = Fixture
+            .prepare(&context.request(scope, 512, false, true))
+            .unwrap();
+        assert!(full.len() > compact.len() + 512);
+        let available = compact.len() as u64 + 512;
+        let result = prepare_request(
+            &mut context,
+            None,
+            scope,
+            &Fixture,
+            usize::MAX,
+            available,
+            512,
+        )
+        .map_err(|(_, message)| message)
+        .unwrap();
+        assert_eq!(result.token_reservation.unwrap().total(), available);
+        assert_eq!(result.bytes, compact);
+        assert_eq!(context.omitted_tool_exchanges, 0);
+        let encoded = String::from_utf8(result.bytes).unwrap();
+        assert!(encoded.contains("1 | target function"));
+        assert!(encoded.contains("\"version_id\":1"));
+        assert!(encoded.contains("fixture check"));
+        assert!(encoded.contains("latest tool result"));
+        assert!(!encoded.contains("old broad discovery"));
+        assert!(!encoded.contains("100 |"));
     }
 
     #[test]

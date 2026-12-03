@@ -69,10 +69,7 @@ impl DiagnosticRepair {
     }
 
     fn supports(run: &Run) -> bool {
-        matches!(
-            run.profile,
-            ProfileId::OpenAiResponsesV2 | ProfileId::DeepSeekFlashMessagesV7
-        )
+        run.profile == ProfileId::OpenAiResponsesV2 || run.profile.uses_flash_recovery()
     }
 
     fn assertion(

@@ -32,6 +32,8 @@ pub enum ProfileId {
     DeepSeekFlashMessagesV5,
     #[serde(rename = "deepseek-flash-messages-v7")]
     DeepSeekFlashMessagesV7,
+    #[serde(rename = "deepseek-flash-messages-v8")]
+    DeepSeekFlashMessagesV8,
 }
 
 impl ProfileId {
@@ -48,6 +50,7 @@ impl ProfileId {
             Self::DeepSeekFlashMessagesV4 => "deepseek-flash-messages-v4",
             Self::DeepSeekFlashMessagesV5 => "deepseek-flash-messages-v5",
             Self::DeepSeekFlashMessagesV7 => "deepseek-flash-messages-v7",
+            Self::DeepSeekFlashMessagesV8 => "deepseek-flash-messages-v8",
         }
     }
 
@@ -71,7 +74,8 @@ impl ProfileId {
             | Self::DeepSeekFlashMessagesV3
             | Self::DeepSeekFlashMessagesV4
             | Self::DeepSeekFlashMessagesV5
-            | Self::DeepSeekFlashMessagesV7 => matches!(binding,
+            | Self::DeepSeekFlashMessagesV7
+            | Self::DeepSeekFlashMessagesV8 => matches!(binding,
                 ModelBinding::Messages { vendor: MessagesVendor::DeepSeek, model, .. }
                 if model == "deepseek-flash"),
         }
@@ -122,6 +126,14 @@ impl ProfileId {
                 "Omit line-number prefixes from old and new text. Edit each file once its target snippets are visible, then move to the next file. ",
                 "Use verify for the configured behavior checks, including an external verifier. Read artifacts only if the inline command output is incomplete."
             )),
+            Self::DeepSeekFlashMessagesV8 => Some(concat!(
+                "Reproduce first with verify if requested. Work on one requirement at a time. ",
+                "Start at named files or search for one relevant symbol, then read the needed function or about 60 lines. ",
+                "Use exact source and version_id from the latest tool result or source_view. ",
+                "Once you have enough evidence for an edit, make it and proceed to the next requirement. ",
+                "For a failed check, inspect the captured output only as needed to get a concrete diagnostic. ",
+                "Run a registered regression for edited code when its files are ready, then verify all remaining checks on the final workspace."
+            )),
             Self::DeepSeekFlashMessagesV4
             | Self::DeepSeekFlashMessagesV5
             | Self::DeepSeekFlashMessagesV7 => Some(concat!(
@@ -148,7 +160,8 @@ impl ProfileId {
             | Self::DeepSeekFlashMessagesV3
             | Self::DeepSeekFlashMessagesV4
             | Self::DeepSeekFlashMessagesV5
-            | Self::DeepSeekFlashMessagesV7 => {
+            | Self::DeepSeekFlashMessagesV7
+            | Self::DeepSeekFlashMessagesV8 => {
                 " Re-read the tool schema. For root discovery, call list_files with {}."
             }
         }
@@ -175,6 +188,7 @@ impl ProfileId {
                 | Self::DeepSeekFlashMessagesV4
                 | Self::DeepSeekFlashMessagesV5
                 | Self::DeepSeekFlashMessagesV7
+                | Self::DeepSeekFlashMessagesV8
         )
     }
 
@@ -186,6 +200,7 @@ impl ProfileId {
                 | Self::DeepSeekFlashMessagesV4
                 | Self::DeepSeekFlashMessagesV5
                 | Self::DeepSeekFlashMessagesV7
+                | Self::DeepSeekFlashMessagesV8
         )
     }
 
@@ -196,6 +211,14 @@ impl ProfileId {
                 | Self::OpenAiResponsesV2
                 | Self::DeepSeekFlashMessagesV5
                 | Self::DeepSeekFlashMessagesV7
+                | Self::DeepSeekFlashMessagesV8
+        )
+    }
+
+    pub(crate) fn uses_flash_recovery(self) -> bool {
+        matches!(
+            self,
+            Self::DeepSeekFlashMessagesV7 | Self::DeepSeekFlashMessagesV8
         )
     }
 
