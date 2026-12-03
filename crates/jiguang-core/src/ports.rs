@@ -33,6 +33,13 @@ pub enum ToolCall {
         version_id: usize,
         edits: Vec<TextReplacement>,
     },
+    /// Temporary proposal resolved against a focused read before execution.
+    EditLines {
+        version_id: usize,
+        start_line: usize,
+        end_line: usize,
+        new: String,
+    },
     WriteFile {
         path: String,
         contents: String,

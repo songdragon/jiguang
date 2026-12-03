@@ -64,6 +64,9 @@ impl ToolExecutor for WorkspaceTools<'_> {
                     .collect(),
             )),
             ToolCall::EditFile { .. } => Err(error("edit_file requires a resolved read version.")),
+            ToolCall::EditLines { .. } => {
+                Err(error("edit_lines requires an active focused source range."))
+            }
             ToolCall::RunCommand { argv } => self.prepare_command(argv),
             ToolCall::Verify { criterion_id } => {
                 self.criterion(criterion_id)?;
@@ -368,6 +371,9 @@ impl WorkspaceTools<'_> {
             }
             ToolCall::RunCommand { argv } => self.run_command(argv, None, work).await,
             ToolCall::EditFile { .. } => Err(error("edit_file requires a resolved read version.")),
+            ToolCall::EditLines { .. } => {
+                Err(error("edit_lines requires an active focused source range."))
+            }
             ToolCall::Verify { criterion_id } => {
                 self.run_command(self.criterion(criterion_id)?, Some(criterion_id), work)
                     .await

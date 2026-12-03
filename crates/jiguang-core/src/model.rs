@@ -126,9 +126,9 @@ impl ModelTurn {
         })
     }
 
-    pub(crate) fn tool_requests(&self) -> Option<&[ToolRequest]> {
+    pub(crate) fn tool_requests_mut(&mut self) -> Option<&mut [ToolRequest]> {
         match self {
-            Self::Tool(call) => Some(std::slice::from_ref(call)),
+            Self::Tool(call) => Some(std::slice::from_mut(call)),
             Self::ToolBatch { calls } => Some(calls),
             _ => None,
         }

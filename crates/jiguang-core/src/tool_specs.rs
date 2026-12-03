@@ -4,6 +4,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 pub const CREATE_FILE_TOOL: &str = "create_file";
+pub const EDIT_LINES_TOOL: &str = "edit_lines";
 
 #[derive(Clone, Serialize)]
 pub struct ToolSpec {

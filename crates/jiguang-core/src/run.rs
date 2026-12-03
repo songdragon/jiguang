@@ -710,7 +710,7 @@ fn recover_pending(
 }
 
 fn validate_reply(
-    reply: ModelReply,
+    mut reply: ModelReply,
     completion_only: bool,
     repair: Option<&diagnostic_repair::RepairView<'_>>,
     delivery: Option<&delivery::DeliveryBudget<'_>>,
@@ -721,9 +721,8 @@ fn validate_reply(
     if completion_only {
         return normalize_completion_only(reply);
     }
-    if let Some(calls) = reply.turn.tool_requests() {
-        let checked = repair
-            .map_or(Ok(()), |view| view.validate_batch(calls))
+    if let Some(calls) = reply.turn.tool_requests_mut() {
+        let checked = resolve_line_edits(repair, calls)
             .and_then(|()| validate_calls(calls, ledger, scope))
             .and_then(|()| {
                 delivery.map_or(Ok(()), |budget| {
@@ -742,6 +741,22 @@ fn validate_reply(
         })?;
     }
     Ok(reply)
+}
+
+fn resolve_line_edits(
+    repair: Option<&diagnostic_repair::RepairView<'_>>,
+    calls: &mut [ToolRequest],
+) -> Result<(), &'static str> {
+    match repair {
+        Some(view) => view.resolve_batch(calls),
+        None if calls
+            .iter()
+            .any(|call| matches!(call.call, ToolCall::EditLines { .. })) =>
+        {
+            Err("edit_lines requires an active focused source range.")
+        }
+        None => Ok(()),
+    }
 }
 
 #[derive(Deserialize)]

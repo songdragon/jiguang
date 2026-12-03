@@ -15,8 +15,10 @@ use super::Run;
 
 pub(super) mod assertion;
 mod in_run;
+mod line_edit;
 
 pub(super) use in_run::{Recovery, RecoveryEntry};
+use line_edit::LineEdit;
 
 enum Cause {
     Formatter,
@@ -183,16 +185,37 @@ impl DiagnosticRepair {
                 tool.parameters["properties"]["path"]["enum"] = json!([self.path]);
             }
         }
+        let source = match stage {
+            Stage::Edit => self.recent_source(history),
+            _ => None,
+        };
+        let caller_source = self.caller_source(history);
+        let line_edit = self.line_edit(source, caller_source);
+        if let Some(edit) = &line_edit {
+            tools = vec![edit.tool()];
+        }
         Some(RepairView {
             focus: self,
             stage,
             tools,
-            source: match stage {
-                Stage::Edit => self.recent_source(history),
-                _ => None,
-            },
-            caller_source: self.caller_source(history),
+            source,
+            caller_source,
+            line_edit,
         })
+    }
+
+    fn line_edit<'a>(
+        &self,
+        source: Option<(usize, &'a str)>,
+        caller_source: Option<&'a str>,
+    ) -> Option<LineEdit<'a>> {
+        let (version, primary) = source?;
+        let site = self.diagnostic_site()?;
+        if !self.registered_assertion_scope() {
+            return None;
+        }
+        assertion::line_edit_window(primary, caller_source, site)
+            .and_then(|source| LineEdit::new(version, source))
     }
 
     fn offers(&self, stage: Stage, name: &str) -> bool {
@@ -549,6 +572,7 @@ pub(super) struct RepairView<'a> {
     tools: Vec<ToolSpec>,
     source: Option<(usize, &'a str)>,
     caller_source: Option<&'a str>,
+    line_edit: Option<LineEdit<'a>>,
 }
 
 impl RepairView<'_> {
@@ -592,6 +616,19 @@ impl RepairView<'_> {
             .all(|call| self.permits(&call.call))
             .then_some(())
             .ok_or("Focused repair requires the indicated file and tools.")
+    }
+
+    pub(super) fn resolve_batch(
+        &self,
+        calls: &mut [crate::model::ToolRequest],
+    ) -> Result<(), &'static str> {
+        if let Some(scope) = &self.line_edit {
+            let [edit] = calls else {
+                return Err("Focused repair needs one edit_lines call.");
+            };
+            return scope.resolve(&mut edit.call, &self.focus.path);
+        }
+        self.validate_batch(calls)
     }
 
     fn validate_assertion_edit(&self, call: &ToolCall) -> Result<(), &'static str> {
@@ -644,15 +681,7 @@ impl RepairView<'_> {
         if self.is_assertion()
             && let Some(source) = self.source
         {
-            return assertion::edit_request(
-                context,
-                self.focus,
-                &self.tools,
-                source,
-                max_output_tokens,
-                compact,
-                self.caller_source,
-            );
+            return assertion::edit_request(context, self, source, max_output_tokens, compact);
         }
         let span = self.focus.diagnostic.lines().count().max(3);
         let action = match self.stage {
@@ -1005,6 +1034,7 @@ mod tests {
             tools: vec![],
             source: assertion::source_at(&read, PATH, "new", 42, false).map(|source| (2, source)),
             caller_source: None,
+            line_edit: None,
         };
         assert!(view.validate_batch(std::slice::from_ref(&proposed)).is_ok());
         assert!(
@@ -1097,6 +1127,7 @@ mod tests {
             tools: vec![],
             source: None,
             caller_source: None,
+            line_edit: None,
         };
         assert!(view.permits(&read_call));
         assert!(!view.permits(&ToolCall::ReadFile {

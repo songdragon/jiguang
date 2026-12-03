@@ -273,6 +273,7 @@ fn decode_tool(name: &str, mut arguments: Value) -> Result<ToolCall, String> {
     serde_json::from_value(arguments).map_err(|_| match name {
         "apply_patch" => "Invalid parameters for apply_patch. Supply an edits array. Each object has exactly four string fields: path, expected_sha256, old, and new.".into(),
         "edit_file" => "Invalid parameters for edit_file. Supply path, integer version_id, and an edits array of old/new string pairs.".into(),
+        "edit_lines" => "Invalid parameters for edit_lines. Supply integer version_id, start_line, end_line, and a new string.".into(),
         _ => format!("Invalid parameters for {}.", sanitize_code(name)),
     })
 }

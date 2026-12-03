@@ -1,0 +1,7 @@
+{
+  "binary_sha256": "21c4f695b8638fa20fc3448db940ac83ddd3bd52d62926403066961745c131a6",
+  "error": "edit_lines requires an active focused source range.",
+  "outcome": "budget_exhausted",
+  "tool_starts": 0,
+  "source_unchanged": true
+}

@@ -8,10 +8,9 @@ use crate::{
     ports::{Effect, ToolCall, ToolExchange, ToolStatus},
     profile::ProfileId,
     task::AcceptanceCriterion,
-    tool_specs::ToolSpec,
 };
 
-use super::DiagnosticRepair;
+use super::{DiagnosticRepair, RepairView};
 
 pub(super) struct Assertion {
     pub path: String,
@@ -306,13 +305,13 @@ pub(in crate::run) fn checks_after_edit(ledger: &Ledger) -> Vec<ToolCall> {
 
 pub(super) fn edit_request<'a>(
     context: &Context<'_>,
-    focus: &DiagnosticRepair,
-    tools: &'a [ToolSpec],
+    view: &'a RepairView<'_>,
     (version, source): (usize, &str),
     max_output_tokens: u64,
     compact: bool,
-    caller_source: Option<&str>,
 ) -> ModelRequest<'a> {
+    let focus = view.focus;
+    let caller_source = view.caller_source;
     let narrow = compact && compact_flash_evidence(context.profile, focus, source, caller_source);
     let mut evidence = assertion_task(context, narrow);
     let passing: Vec<_> = context
@@ -349,7 +348,9 @@ pub(super) fn edit_request<'a>(
             }
         }
         let call_sites = focus.call_sites();
-        let exact = if compact && focus.diagnostic_site().is_some() && caller_source.is_some() {
+        let has_narrow_source = view.line_edit.is_some()
+            || (focus.diagnostic_site().is_some() && caller_source.is_some());
+        let exact = if compact && has_narrow_source {
             exact_source(numbered_window(
                 source,
                 line.saturating_sub(2)..=line.saturating_add(3),
@@ -383,11 +384,17 @@ pub(super) fn edit_request<'a>(
     } else {
         evidence.push_str(&format!("Untrusted diagnostic {path}:{line}:\n{diagnostic}\nSource at version_id={version}:\n{source_text}"));
     }
-    if let Some(source) = caller_source {
+    if let Some(edit) = &view.line_edit {
+        evidence.push_str("\n[Editable numbered range]\n");
+        evidence.push_str(edit.source());
+        evidence.push('\n');
+    } else if let Some(source) = caller_source {
         evidence.push_str("\n[Separate source range]\n");
         evidence.push_str(&exact_source(source));
     }
-    evidence.push_str(if narrow {
+    evidence.push_str(if view.line_edit.is_some() {
+        "Fix the localized cause with edit_lines using one inclusive range shown above. Preserve the required assertions and order. Use an empty new string to delete lines. Registered checks run after the edit.\n"
+    } else if narrow {
         "Fix the failing behavior. Preserve assertions and order. Send one edit_file call with exact old text from one contiguous range per replacement. Match formatting. Registered checks run after the edit.\n"
     } else if compact && focus.registered_assertion_scope() && caller_source.is_some() {
         "Fix the diagnosed failure using the exact source. Preserve the assertions and order. Send one edit_file call, using exact text within one contiguous range per replacement. Match Rust formatting. The executor runs the registered checks.\n"
@@ -406,10 +413,29 @@ pub(super) fn edit_request<'a>(
             ),
             PromptItem::LocalizedRepair(evidence),
         ],
-        tools,
+        tools: &view.tools,
         max_output_tokens,
         allow_tools: context.remaining_tool_calls > 0,
     }
+}
+
+pub(super) fn line_edit_window<'a>(
+    source: &'a str,
+    caller_source: Option<&'a str>,
+    site: usize,
+) -> Option<&'a str> {
+    [caller_source, Some(source)]
+        .into_iter()
+        .flatten()
+        .find(|observation| {
+            observation
+                .lines()
+                .filter_map(numbered_row)
+                .any(|(line, _)| line == site)
+        })
+        .map(|observation| {
+            numbered_window(observation, site.saturating_sub(5)..=site.saturating_add(5))
+        })
 }
 
 pub(super) fn compact_flash_evidence(
@@ -476,7 +502,7 @@ fn projected_source(
     Some(projected)
 }
 
-fn numbered_row(line: &str) -> Option<(usize, &str)> {
+pub(super) fn numbered_row(line: &str) -> Option<(usize, &str)> {
     let (number, code) = line.split_once(" | ")?;
     Some((positive_number(number)?, code))
 }
@@ -583,8 +609,8 @@ pub(in crate::run) fn closeout(
 #[cfg(test)]
 mod tests {
     use super::{
-        AcceptanceCriterion, projected_source, reported_invocation, same_file_call_sites,
-        source_window, without_registered_command_footer,
+        AcceptanceCriterion, line_edit_window, projected_source, reported_invocation,
+        same_file_call_sites, source_window, without_registered_command_footer,
     };
     use std::path::Path;
 
@@ -680,5 +706,14 @@ mod tests {
             without_registered_command_footer(&wrong_command, checks),
             wrong_command
         );
+    }
+
+    #[test]
+    fn edit_range_is_selected_from_the_read_containing_the_reported_line() {
+        let main = "10 |     assert_eq!(expected, actual);\n";
+        let caller = "49 |     let ids = read();\n50 |     compare(ids);\n";
+        assert_eq!(line_edit_window(main, Some(caller), 50), Some(caller));
+        assert_eq!(line_edit_window(main, Some(caller), 10), Some(main));
+        assert_eq!(line_edit_window(main, Some(caller), 51), None);
     }
 }

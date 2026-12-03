@@ -31,6 +31,7 @@ fn tool_name(call: &ToolCall) -> &'static str {
         ToolCall::ListFiles { .. } => "list_files",
         ToolCall::ApplyPatch { .. } => "apply_patch",
         ToolCall::EditFile { .. } => "edit_file",
+        ToolCall::EditLines { .. } => "edit_lines",
         ToolCall::WriteFile { .. } => "write_file",
         ToolCall::RunCommand { .. } => "run_command",
         ToolCall::Verify { .. } => "verify",

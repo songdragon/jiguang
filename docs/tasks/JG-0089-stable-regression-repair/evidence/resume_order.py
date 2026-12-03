@@ -90,9 +90,14 @@ class Capture(BaseHTTPRequestHandler):
         text = body["messages"][0]["content"][0]["text"]
         version = re.search(r"with version_id (\d+)\.", text)
         assert version is not None and "    run_ids.sort();\n" in text
-        edit = {"type": "tool_use", "id": "local-positive-control", "name": "edit_file",
-                "input": {"path": TARGET, "version_id": int(version[1]),
-                          "edits": [{"old": "    run_ids.sort();\n", "new": ""}]}}
+        name = body["tools"][0]["name"]
+        if name == "edit_lines":
+            line = int(re.search(r"^(\d+) \|     run_ids\.sort\(\);$", text, re.M)[1])
+            inputs = {"version_id": int(version[1]), "start_line": line, "end_line": line, "new": ""}
+        else:
+            inputs = {"path": TARGET, "version_id": int(version[1]),
+                      "edits": [{"old": "    run_ids.sort();\n", "new": ""}]}
+        edit = {"type": "tool_use", "id": "local-positive-control", "name": name, "input": inputs}
         events = [
             {"type": "message_start", "message": {"role": "assistant", "content": [],
                                                   "usage": {"input_tokens": 2000}}},
@@ -113,7 +118,7 @@ class Capture(BaseHTTPRequestHandler):
         pass
 
 
-def probe(prefix, workspace, control=False):
+def probe(prefix, workspace, control=False, line_edits=False):
     with HTTPServer(("127.0.0.1", 0), Capture) as server:
         server.requests = []
         server.control = control
@@ -135,16 +140,26 @@ def probe(prefix, workspace, control=False):
     assert len(server.requests) == 1, run.stdout + run.stderr
     raw, = server.requests
     body = json.loads(raw)
-    assert [tool["name"] for tool in body["tools"]] == ["edit_file"]
+    tools = [tool["name"] for tool in body["tools"]]
+    assert tools == (["edit_lines"] if line_edits else ["edit_file"])
     text = body["messages"][0]["content"][0]["text"]
     for expected in ("run_ids.sort();", "pages_contain_same_rows", "ledger_run_ids_in_sequence",
                      "assert_eq!(selected, tagged);", "Keep strict workspace lints"):
         assert expected in text, expected
     conservative = (len(raw) + 1) // 2 + 128
     compact = (5 * len(raw) + 15) // 16 + 128
+    syntax = {}
+    if line_edits:
+        props = body["tools"][0]["input_schema"]["properties"]
+        assert sorted(props) == ["end_line", "new", "start_line", "version_id"]
+        line = int(re.search(r"^(\d+) \|     run_ids\.sort\(\);$", text, re.M)[1])
+        minimum, maximum = props["start_line"]["minimum"], props["end_line"]["maximum"]
+        assert minimum <= line <= maximum
+        syntax = {"tools": tools, "displayed_lines": [minimum, maximum], "diagnostic_source_line": line}
     return {"request_bytes": len(raw), "conservative_native_input": conservative,
             "compact_native_input": compact, "minimum_output": 768, "cap": CAP,
-            "fits": compact + 768 <= CAP, **(proved_control(prefix, workspace, run) if control else {})}
+            "fits": compact + 768 <= CAP, **syntax,
+            **(proved_control(prefix, workspace, run) if control else {})}
 
 
 def proved_control(prefix, workspace, executed):
@@ -198,6 +213,7 @@ if __name__ == "__main__":
     parser.add_argument("mode", choices=("seed", "probe", "official", "control"))
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--case", type=Path, required=True)
+    parser.add_argument("--line-edits", action="store_true", help="Expect the numbered-range tool in loopback mode.")
     args = parser.parse_args()
     case, binary = args.case.resolve(), args.binary.resolve()
     prefix, workspace, evidence = prepare(binary, case)
@@ -205,7 +221,7 @@ if __name__ == "__main__":
               "starting_patch_sha256": sha256(START.read_bytes()).hexdigest(),
               "seed_verification_seq": evidence["seq"]}
     if args.mode in ("probe", "control"):
-        result.update(probe(prefix, workspace, control=args.mode == "control"))
+        result.update(probe(prefix, workspace, control=args.mode == "control", line_edits=args.line_edits))
     if args.mode == "official":
         result.update(official(prefix, workspace, case))
     print(json.dumps(result, indent=2))

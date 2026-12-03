@@ -5,6 +5,7 @@ use jiguang_core::{
         ModelAdapter, ModelError, ModelErrorKind as Kind, ModelReply, ModelTurn, Usage,
     },
     ports::ToolStatus,
+    tool_specs::EDIT_LINES_TOOL,
 };
 use reqwest::{Client, StatusCode, Url};
 use serde::{Deserialize, Serialize};
@@ -94,7 +95,7 @@ impl Messages {
             }
             [tool]
                 if request.allow_tools
-                    && tool.name == "edit_file"
+                    && matches!(tool.name, "edit_file" | EDIT_LINES_TOOL)
                     && request
                         .items
                         .iter()
