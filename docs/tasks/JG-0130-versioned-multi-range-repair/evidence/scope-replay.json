@@ -1,0 +1,29 @@
+{
+  "baseline": {
+    "binary_sha256": "dba40c0460c0cee71a2c128d4ce0aebb8a2072de469e72f605dc30afb265ff35",
+    "bytes": 9538,
+    "tools": [
+      "edit_file"
+    ],
+    "reference_lines": [
+      168,
+      209
+    ],
+    "versioned_ranges_only": false,
+    "checkpoint_patch_unchanged": true
+  },
+  "candidate": {
+    "binary_sha256": "a3d485ccc8a8da4715709332ba4a170833f46faf3a36f392ddcf245bd51d7478",
+    "bytes": 9351,
+    "tools": [
+      "edit_line_ranges"
+    ],
+    "reference_lines": [
+      168,
+      209
+    ],
+    "versioned_ranges_only": true,
+    "checkpoint_patch_unchanged": true,
+    "unsupported_field_rejected_before_write": "Fake action search uses undeclared field \"scope\". Allowed fields are query, path."
+  }
+}

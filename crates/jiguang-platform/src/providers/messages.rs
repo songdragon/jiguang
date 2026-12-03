@@ -5,7 +5,7 @@ use jiguang_core::{
         ModelAdapter, ModelError, ModelErrorKind as Kind, ModelReply, ModelTurn, Usage,
     },
     ports::ToolStatus,
-    tool_specs::{CREATE_FILE_TOOL, EDIT_LINES_TOOL},
+    tool_specs::{CREATE_FILE_TOOL, EDIT_LINE_RANGES_TOOL, EDIT_LINES_TOOL},
 };
 use reqwest::{Client, StatusCode, Url};
 use serde::{Deserialize, Serialize};
@@ -95,7 +95,10 @@ impl Messages {
             }
             [tool]
                 if request.allow_tools
-                    && matches!(tool.name, "edit_file" | EDIT_LINES_TOOL | CREATE_FILE_TOOL)
+                    && matches!(
+                        tool.name,
+                        "edit_file" | EDIT_LINES_TOOL | EDIT_LINE_RANGES_TOOL | CREATE_FILE_TOOL
+                    )
                     && request
                         .items
                         .iter()

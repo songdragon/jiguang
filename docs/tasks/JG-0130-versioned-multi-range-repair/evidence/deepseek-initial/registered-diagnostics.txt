@@ -1,0 +1,104 @@
+Command ["cargo", "test", "-p", "jiguang-cli", "--test", "search_preview", "--locked", "--offline", "--target-dir", "/private/tmp/jg120/flash-clean/deepseek-search/target"] exited with exit status: 101.
+stdout:
+
+running 2 tests
+test literal_longer_than_preview_is_still_matched_and_reported ... FAILED
+test long_matching_line_keeps_literal_visible_in_bounded_preview ... FAILED
+
+failures:
+
+---- literal_longer_than_preview_is_still_matched_and_reported stdout ----
+
+thread 'literal_longer_than_preview_is_still_matched_and_reported' (72402681) panicked at crates/jiguang-cli/tests/search_preview.rs:64:9:
+assertion `left == right` failed:
+Task: c49a82af-f979-4303-8a18-df3424c104d2
+jiguang: Fake script: data did not match any variant of untagged enum ScriptEntry at line 1 column 981
+
+  left: Some(2)
+ right: Some(0)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- long_matching_line_keeps_literal_visible_in_bounded_preview stdout ----
+
+thread 'long_matching_line_keeps_literal_visible_in_bounded_preview' (72402682) panicked at crates/jiguang-cli/tests/search_preview.rs:64:9:
+assertion `left == right` failed:
+Task: 0e2ca84f-f39e-4f6a-908a-aa8ae95bc1cb
+jiguang: Fake script: data did not match any variant of untagged enum ScriptEntry at line 1 column 102
+
+  left: Some(2)
+ right: Some(0)
+
+
+failures:
+    literal_longer_than_preview_is_still_matched_and_reported
+    long_matching_line_keeps_literal_visible_in_bounded_preview
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.62s
+
+
+stderr:
+   Compiling jiguang-cli v0.1.0 (/private/tmp/jg120/flash-clean/deepseek-search/workspace/crates/jiguang-cli)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.29s
+     Running tests/search_preview.rs (/private/tmp/jg120/flash-clean/deepseek-search/target/debug/deps/search_preview-d9bafaec8ee032c8)
+error: test failed, to rerun pass `-p jiguang-cli --test search_preview`
+
+Command ["/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", "-I", "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", "quality", "--case", "/private/tmp/jg120/flash-clean/deepseek-search"] exited with exit status: 101.
+stdout:
+[earlier output omitted]
+test both_responses_providers_drive_the_demo_and_receive_tool_history ... ok
+test messages_with_unconfirmed_tool_blocks_never_start_a_write ... ok
+Revised task 95541a14-3b71-42a0-8993-cddde629adaf to revision 2.
+test messages_version_id_binds_an_edit_to_the_exact_observed_file_version ... ok
+test token_preflight_does_not_retry_the_same_failing_assertion ... ok
+test http_retry_after_delays_the_next_model_request ... ok
+test revised_task_projects_original_failure_on_both_wire_protocols ... ok
+test token_preflight_recovers_two_distinct_assertions_in_one_run ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.69s
+
+
+running 2 tests
+test literal_longer_than_preview_is_still_matched_and_reported ... FAILED
+test long_matching_line_keeps_literal_visible_in_bounded_preview ... FAILED
+
+failures:
+
+---- literal_longer_than_preview_is_still_matched_and_reported stdout ----
+
+thread 'literal_longer_than_preview_is_still_matched_and_reported' (72418422) panicked at crates/jiguang-cli/tests/search_preview.rs:64:9:
+assertion `left == right` failed:
+Task: 5cad1c2a-711d-4905-af2d-a7ee45adfb6d
+jiguang: Fake script: data did not match any variant of untagged enum ScriptEntry at line 1 column 981
+
+  left: Some(2)
+ right: Some(0)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- long_matching_line_keeps_literal_visible_in_bounded_preview stdout ----
+
+thread 'long_matching_line_keeps_literal_visible_in_bounded_preview' (72418423) panicked at crates/jiguang-cli/tests/search_preview.rs:64:9:
+assertion `left == right` failed:
+Task: b1a5d918-c400-4010-afba-2f7af78039d7
+jiguang: Fake script: data did not match any variant of untagged enum ScriptEntry at line 1 column 102
+
+  left: Some(2)
+ right: Some(0)
+
+
+failures:
+    literal_longer_than_preview_is_still_matched_and_reported
+    long_matching_line_keeps_literal_visible_in_bounded_preview
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+
+
+stderr:
+    Checking jiguang-cli v0.1.0 (/private/tmp/jg120/flash-clean/deepseek-search/workspace/crates/jiguang-cli)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.19s
+   Compiling jiguang-cli v0.1.0 (/private/tmp/jg120/flash-clean/deepseek-search/workspace/crates/jiguang-cli)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.26s
+     Running unittests src/main.rs (/private/tmp/jg120/flash-clean/deepseek-search/target/debug/deps/jiguang-46f01a13e1f1d56d)
+     Running tests/completion_contract.rs (/private/tmp/jg120/flash-clean/deepseek-search/target/debug/deps/completion_contract-96de36dbf2d158dd)
+     Running tests/responses_demo.rs (/private/tmp/jg120/flash-clean/deepseek-search/target/debug/deps/responses_demo-03d761876584acaa)
+     Running tests/search_preview.rs (/private/tmp/jg120/flash-clean/deepseek-search/target/debug/deps/search_preview-25ad56e8787252b1)
+error: test failed, to rerun pass `-p jiguang-cli --test search_preview`

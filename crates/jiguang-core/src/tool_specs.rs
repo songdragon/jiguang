@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 
 pub const CREATE_FILE_TOOL: &str = "create_file";
 pub const EDIT_LINES_TOOL: &str = "edit_lines";
+pub const EDIT_LINE_RANGES_TOOL: &str = "edit_line_ranges";
 
 #[derive(Clone, Serialize)]
 pub struct ToolSpec {

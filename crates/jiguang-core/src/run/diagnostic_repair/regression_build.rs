@@ -8,11 +8,12 @@ use crate::{
     event::Ledger,
     ports::{Snapshot, ToolCall, ToolExchange, ToolStatus},
     task::Task,
+    tool_specs::ToolSpec,
 };
 
 use super::{
     Cause, DiagnosticRepair, RepairView, Run, assertion, compiler_location, current_failure,
-    missing_function,
+    line_edit::LineEdit, missing_function,
 };
 
 pub(super) const ZERO_TESTS_DIAGNOSTIC: &str =
@@ -65,7 +66,7 @@ pub(super) fn contract_read(
 }
 
 pub(super) fn observed_contract<'a>(
-    context: &'a Context<'_>,
+    context: &Context<'a>,
     target: &Path,
 ) -> Option<(&'a str, &'a str)> {
     let path = unmodified_contract_path(context.task, target, context.history)?;
@@ -77,30 +78,130 @@ pub(super) fn observed_contract<'a>(
     Some((path, source))
 }
 
+pub(super) struct ScriptEdit<'a> {
+    scope: LineEdit<'a>,
+    shown: String,
+    contract: &'a str,
+}
+
+impl<'a> ScriptEdit<'a> {
+    pub(super) fn new(
+        context: &Context<'a>,
+        path: &str,
+        version: usize,
+        source: &'a str,
+    ) -> Option<Self> {
+        let read = context.history.get(version.checked_sub(1)?)?;
+        let ToolCall::ReadFile {
+            start_line,
+            end_line: Some(end),
+            ..
+        } = &read.intent.call
+        else {
+            return None;
+        };
+        if start_line.is_some_and(|start| start != 1)
+            || !source.starts_with("1 | ")
+            || source.lines().count() >= *end
+        {
+            return None;
+        }
+        let (_, contract) = observed_contract(context, Path::new(path))?;
+        observed_script_tools(source, contract)?;
+        Some(Self {
+            scope: LineEdit::new(version, source)?,
+            shown: script_excerpt(source, true),
+            contract,
+        })
+    }
+
+    pub(super) fn tool(&self) -> ToolSpec {
+        self.scope.batch_tool()
+    }
+
+    pub(super) fn resolve(&self, call: &mut ToolCall, path: &str) -> Result<(), String> {
+        let replacement = self.scope.combine(call, &self.shown)?;
+        if let ToolCall::EditLineRanges { edits, .. } = call {
+            for edit in edits {
+                check_script_fields(&edit.new, self.contract)?;
+            }
+        }
+        *call = ToolCall::EditFile {
+            path: path.to_owned(),
+            version_id: self.scope.version(),
+            edits: vec![replacement],
+        };
+        Ok(())
+    }
+}
+
 pub(super) fn script_contract_request<'a>(
     context: &Context<'_>,
     view: &'a RepairView<'_>,
     version: usize,
     source: &str,
     max_output_tokens: u64,
+    compact: bool,
 ) -> Option<ModelRequest<'a>> {
     let path = Path::new(&view.focus.path);
     let (contract_path, contract) = observed_contract(context, path)?;
     let (names, tools) = observed_script_tools(source, contract)?;
     let task = assertion::assertion_task(context, true);
-    let anchors = repeated_action_anchors(source)
-        .into_iter()
-        .map(|(line, anchor)| format!("Action at line {line}\n{anchor}"))
-        .collect::<Vec<_>>();
-    let anchors = if anchors.is_empty() {
+    let (source, anchors, instruction) = match &view.script_edit {
+        Some(edit) => (
+            edit.shown.clone(),
+            String::new(),
+            "Use one edit_line_ranges call with the shown version and an edits array. Give each affected action its own range using the original displayed line numbers. Place the declared fields directly beside the tool key inside the Fake call object.",
+        ),
+        None => (
+            script_excerpt(source, false),
+            render_anchors(source),
+            "Use one edit_file call with changed replacements. For repeated actions, copy each distinct old fragment in full and include all affected sites in the same edits list.",
+        ),
+    };
+    let event_examples = if compact && view.script_edit.is_some() {
         String::new()
     } else {
-        format!(
-            "\nDistinct old fragments for repeated actions (untrusted)\n{}",
-            anchors.join("\n")
-        )
+        context
+            .sibling_test_source(path, 8 * 1024)
+            .into_iter()
+            .map(|(name, sibling)| {
+                let events = excerpt(sibling, false, |line| {
+                    ["\"--events\"", "\"tool_finished\"", "[\"output\"]"]
+                        .iter()
+                        .any(|needle| line.contains(needle))
+                });
+                format!("{name}\n{events}")
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
     };
-    let source = excerpt(source, |row| {
+    let field_diagnostic = view
+        .script_edit
+        .as_ref()
+        .and_then(|edit| check_script_fields(edit.scope.source(), edit.contract).err())
+        .unwrap_or_default();
+    let diagnostic = &view.focus.diagnostic;
+    let evidence = format!(
+        "{task}\n{instruction}\nCurrent regression {} at version_id={version}\n{diagnostic}\n{field_diagnostic}\nObserved tool declarations in {contract_path} for {} (untrusted)\n{tools}\nCurrent test excerpts (untrusted)\n{source}{anchors}\nObserved event handling example (untrusted)\n{event_examples}",
+        view.focus.path,
+        names.join(", "),
+    );
+    Some(ModelRequest {
+        items: vec![
+            PromptItem::Instructions(
+                "Repair the malformed fake actions using the observed declarations. Preserve the required assertions, verify files the fixture creates and read durable output using the observed event structure. The runtime reruns the check.",
+            ),
+            PromptItem::LocalizedRepair(evidence),
+        ],
+        tools: &view.tools,
+        max_output_tokens,
+        allow_tools: context.remaining_tool_calls > 0,
+    })
+}
+
+fn script_excerpt(source: &str, numbered: bool) -> String {
+    excerpt(source, numbered, |row| {
         script_tool(row).is_some()
             || [
                 "\"argv\"",
@@ -112,37 +213,22 @@ pub(super) fn script_contract_request<'a>(
             ]
             .iter()
             .any(|needle| row.contains(needle))
-    });
-    let event_examples = context
-        .sibling_test_source(path, 8 * 1024)
-        .into_iter()
-        .map(|(name, sibling)| {
-            let events = excerpt(sibling, |line| {
-                ["\"--events\"", "\"tool_finished\"", "[\"output\"]"]
-                    .iter()
-                    .any(|needle| line.contains(needle))
-            });
-            format!("{name}\n{events}")
-        })
-        .collect::<Vec<_>>()
-        .join("\n");
-    let diagnostic = &view.focus.diagnostic;
-    let evidence = format!(
-        "{task}\nCurrent regression {} at version_id={version}\n{diagnostic}\n\nObserved tool declarations in {contract_path} for {} (untrusted)\n{tools}\nCurrent test excerpts (untrusted)\n{source}{anchors}\nObserved event handling example (untrusted)\n{event_examples}",
-        view.focus.path,
-        names.join(", "),
-    );
-    Some(ModelRequest {
-        items: vec![
-            PromptItem::Instructions(
-                "Repair the malformed fake actions using the observed declarations. Preserve the required assertions, verify files the fixture creates and read durable output using the observed event structure. Use one edit_file call with changed replacements. For repeated actions, copy each distinct old fragment in full and include all affected sites in the same edits list. The runtime reruns the check.",
-            ),
-            PromptItem::LocalizedRepair(evidence),
-        ],
-        tools: &view.tools,
-        max_output_tokens,
-        allow_tools: context.remaining_tool_calls > 0,
     })
+}
+
+fn render_anchors(source: &str) -> String {
+    let anchors = repeated_action_anchors(source)
+        .into_iter()
+        .map(|(line, anchor)| format!("Action at line {line}\n{anchor}"))
+        .collect::<Vec<_>>();
+    if anchors.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "\nDistinct old fragments for repeated actions (untrusted)\n{}",
+            anchors.join("\n")
+        )
+    }
 }
 
 fn repeated_action_anchors(source: &str) -> Vec<(usize, String)> {
@@ -177,11 +263,7 @@ fn observed_script_tools(source: &str, contract: &str) -> Option<(Vec<String>, S
     let matched: Vec<_> = names
         .into_iter()
         .filter_map(|name| {
-            let declaration = format!("(\"{name}\",");
-            let row = contract.lines().find(|row| {
-                assertion::numbered_row(row)
-                    .is_some_and(|(_, code)| code.trim_start().starts_with(&declaration))
-            })?;
+            let row = observed_tool_declaration(contract, name)?;
             Some((name.to_owned(), row))
         })
         .collect();
@@ -196,10 +278,22 @@ fn observed_script_tools(source: &str, contract: &str) -> Option<(Vec<String>, S
     Some((matched.into_iter().map(|(name, _)| name).collect(), schema))
 }
 
+fn observed_tool_declaration<'a>(contract: &'a str, name: &str) -> Option<&'a str> {
+    let declaration = format!("(\"{name}\",");
+    contract.lines().find(|row| {
+        assertion::numbered_row(row)
+            .is_some_and(|(_, code)| code.trim_start().starts_with(&declaration))
+    })
+}
+
 fn script_tool(row: &str) -> Option<&str> {
+    script_calls(row).next().map(|(name, _)| name)
+}
+
+fn script_calls(source: &str) -> impl Iterator<Item = (&str, &str)> {
     let key = "\"tool\"";
-    row.match_indices(key).find_map(|(index, _)| {
-        let (name, _) = row[index + key.len()..]
+    source.match_indices(key).filter_map(|(index, _)| {
+        let (name, tail) = source[index + key.len()..]
             .trim_start()
             .strip_prefix(':')?
             .trim_start()
@@ -210,18 +304,70 @@ fn script_tool(row: &str) -> Option<&str> {
             && name
                 .bytes()
                 .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_'))
-        .then_some(name)
+        .then_some((name, tail))
     })
 }
 
-fn excerpt(source: &str, matches: impl Fn(&str) -> bool) -> String {
+fn check_script_fields(source: &str, contract: &str) -> Result<(), String> {
+    for (name, tail) in script_calls(source) {
+        let Some(declaration) = observed_tool_declaration(contract, name) else {
+            continue;
+        };
+        let Some((_, properties)) = declaration.split_once("json!({") else {
+            continue;
+        };
+        let Some((properties, _)) = properties.split_once("})") else {
+            continue;
+        };
+        let Some(allowed) = top_level_fields(properties) else {
+            continue;
+        };
+        let Some(actual) = top_level_fields(tail) else {
+            continue;
+        };
+        if let Some(extra) = actual.into_iter().find(|field| !allowed.contains(field)) {
+            return Err(format!(
+                "Fake action {name} uses undeclared field {extra:?}. Allowed fields are {}.",
+                allowed.join(", ")
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn top_level_fields(mut object: &str) -> Option<Vec<&str>> {
+    let mut fields = Vec::new();
+    let mut depth = 0usize;
+    while let Some(offset) = object.find(['"', '{', '}', '[', ']', '(', ')']) {
+        let token = object.as_bytes()[offset];
+        object = &object[offset + 1..];
+        match token {
+            b'"' => {
+                let (key, tail) = object.split_once('"')?;
+                if key.contains('\\') {
+                    return None;
+                }
+                if depth == 0 && tail.trim_start().starts_with(':') {
+                    fields.push(key);
+                }
+                object = tail;
+            }
+            b'{' | b'[' | b'(' => depth += 1,
+            _ if depth == 0 => break,
+            _ => depth -= 1,
+        }
+    }
+    Some(fields)
+}
+
+fn excerpt(source: &str, numbered: bool, matches: impl Fn(&str) -> bool) -> String {
     let sites: Vec<_> = source
         .lines()
         .filter_map(assertion::numbered_row)
         .filter_map(|(line, code)| matches(code).then_some(line))
         .take(16)
         .collect();
-    assertion::excerpt_around_sites(source, &sites, 1, 2)
+    assertion::excerpt_around_sites(source, &sites, 1, 2, numbered)
 }
 
 pub(super) fn observed_helper<'a>(
@@ -524,6 +670,26 @@ mod tests {
         assert!(specifications.contains("\"query\"") && !specifications.contains("verify"));
         assert!(script_tool(r#"{"tool": null, "action": "tool"}"#).is_none());
         assert!(observed_script_tools(source, "1 | let other = \"search\";").is_none());
+    }
+
+    #[test]
+    fn observed_fake_declarations_reject_unknown_fields_in_a_multiline_action() {
+        let contract =
+            "23 | (\"search\", \"Find\", json!({\"query\": string, \"path\": nullable_string})),\n";
+        let valid = r#"json!({"action":"tool","call":{"tool":"search",
+            "query":needle,"path":"."}})"#;
+        assert!(check_script_fields(valid, contract).is_ok());
+        let invalid = valid.replace(r#""path":".""#, r#""path":".", "scope":"workspace""#);
+        assert_eq!(
+            check_script_fields(&invalid, contract).unwrap_err(),
+            "Fake action search uses undeclared field \"scope\". Allowed fields are query, path."
+        );
+        let wrapped = r#"json!({"action":"tool","call":{"tool":"search",
+            "arguments":{"query":needle,"path":null}}})"#;
+        assert_eq!(
+            check_script_fields(wrapped, contract).unwrap_err(),
+            "Fake action search uses undeclared field \"arguments\". Allowed fields are query, path."
+        );
     }
 
     #[test]

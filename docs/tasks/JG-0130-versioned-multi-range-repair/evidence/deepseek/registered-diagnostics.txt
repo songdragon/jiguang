@@ -1,0 +1,135 @@
+Command ["cargo", "test", "-p", "jiguang-cli", "--test", "search_preview", "--locked", "--offline", "--target-dir", "/private/tmp/jg120/flash-clean/deepseek-search/target"] exited with exit status: 101.
+stdout:
+
+running 2 tests
+test literal_longer_than_preview_is_still_matched_and_reported ... FAILED
+test long_matching_line_keeps_literal_visible_in_bounded_preview ... FAILED
+
+failures:
+
+---- literal_longer_than_preview_is_still_matched_and_reported stdout ----
+
+thread 'literal_longer_than_preview_is_still_matched_and_reported' (72436418) panicked at crates/jiguang-cli/tests/search_preview.rs:64:9:
+assertion `left == right` failed: Run outcome: Blocked
+Completion requires passing checks: behavior (the last attempt did not pass). Model reported: The task is done.
+Model requests: 5 | Tools: 2 | Known tokens: 0
+Missing acceptance criteria: behavior
+  behavior: the last attempt did not pass
+Workspace diff: /private/var/folders/hw/1b6z_yy91_d5gcr77lb2s_3h0000gn/T/.tmpdQydCX/state/b5e1144af689fdd26a07adcacea05f74b0295b0fbde96a73b4332ab1712774dd/ef63086c-189d-4b33-90e1-bfa9131552dc/artifacts/d6e609fb6ff94dc3f40061a6f638d6e084d4d4aee191ccca49fb4f6b5be81325
+
+Task: ef63086c-189d-4b33-90e1-bfa9131552dc
+Run: c1eb0502-96be-4262-a070-559de15d97fb
+Model profile: baseline-v1
+Model request 1 (4425 bytes)
+Tool: search
+Tool result: Ok (Matches: 1. Unreadable, non-text or oversized files skipped: 0. Limited: false.)
+Model request 2 (6102 bytes)
+Tool: verify
+Tool result: Error (Command ["cmp", "app.py", "/var/folders/hw/1b6z_yy91_d5gcr77lb2s_3h0000gn/T/.tmpdQydCX/expected"] exited with exit status: 2.)
+Model request 3 (7063 bytes)
+Model request 4 (7196 bytes)
+Model request 5 (7196 bytes)
+
+  left: Some(1)
+ right: Some(0)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- long_matching_line_keeps_literal_visible_in_bounded_preview stdout ----
+
+thread 'long_matching_line_keeps_literal_visible_in_bounded_preview' (72436419) panicked at crates/jiguang-cli/tests/search_preview.rs:64:9:
+assertion `left == right` failed: Run outcome: Blocked
+Completion requires passing checks: behavior (the last attempt did not pass). Model reported: The task is done.
+Model requests: 5 | Tools: 2 | Known tokens: 0
+Missing acceptance criteria: behavior
+  behavior: the last attempt did not pass
+Workspace diff: /private/var/folders/hw/1b6z_yy91_d5gcr77lb2s_3h0000gn/T/.tmp4dq8cG/state/87bd68ee75ed21413519c608f0d16950699e8540cf2c83968f87965af459488f/35f05125-d5c5-4f35-990d-81b16d4cf817/artifacts/2c97800ec655d5b4bd7e59eaf6f35dce39f5aafee23ca638bd8c938eef15bbe7
+
+Task: 35f05125-d5c5-4f35-990d-81b16d4cf817
+Run: fbac7f94-bf98-4679-8103-6afcdcaa5024
+Model profile: baseline-v1
+Model request 1 (4425 bytes)
+Tool: search
+Tool result: Ok (Matches: 2. Unreadable, non-text or oversized files skipped: 0. Limited: false.)
+Model request 2 (5277 bytes)
+Tool: verify
+Tool result: Error (Command ["cmp", "app.py", "/var/folders/hw/1b6z_yy91_d5gcr77lb2s_3h0000gn/T/.tmp4dq8cG/expected"] exited with exit status: 2.)
+Model request 3 (6238 bytes)
+Model request 4 (6371 bytes)
+Model request 5 (6371 bytes)
+
+  left: Some(1)
+ right: Some(0)
+
+
+failures:
+    literal_longer_than_preview_is_still_matched_and_reported
+    long_matching_line_keeps_literal_visible_in_bounded_preview
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.00s
+
+
+stderr:
+   Compiling jiguang-cli v0.1.0 (/private/tmp/jg120/flash-clean/deepseek-search/workspace/crates/jiguang-cli)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.23s
+     Running tests/search_preview.rs (/private/tmp/jg120/flash-clean/deepseek-search/target/debug/deps/search_preview-d9bafaec8ee032c8)
+error: test failed, to rerun pass `-p jiguang-cli --test search_preview`
+
+Command ["/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", "-I", "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", "quality", "--case", "/private/tmp/jg120/flash-clean/deepseek-search"] exited with exit status: 101.
+stdout:
+[earlier output omitted]
+n-text or oversized files skipped: 0. Limited: false.)
+Model request 2 (6102 bytes)
+Tool: verify
+Tool result: Error (Command ["cmp", "app.py", "/var/folders/hw/1b6z_yy91_d5gcr77lb2s_3h0000gn/T/.tmppoWU3y/expected"] exited with exit status: 2.)
+Model request 3 (7063 bytes)
+Model request 4 (7196 bytes)
+Model request 5 (7196 bytes)
+
+  left: Some(1)
+ right: Some(0)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- long_matching_line_keeps_literal_visible_in_bounded_preview stdout ----
+
+thread 'long_matching_line_keeps_literal_visible_in_bounded_preview' (72477686) panicked at crates/jiguang-cli/tests/search_preview.rs:64:9:
+assertion `left == right` failed: Run outcome: Blocked
+Completion requires passing checks: behavior (the last attempt did not pass). Model reported: The task is done.
+Model requests: 5 | Tools: 2 | Known tokens: 0
+Missing acceptance criteria: behavior
+  behavior: the last attempt did not pass
+Workspace diff: /private/var/folders/hw/1b6z_yy91_d5gcr77lb2s_3h0000gn/T/.tmphpJxvb/state/bf35164a8f7a8ec1b64ac9051c485e477b512d3237acf2345c534612744c6636/49d38af7-5deb-412c-a23f-f6f9315f18c3/artifacts/2c97800ec655d5b4bd7e59eaf6f35dce39f5aafee23ca638bd8c938eef15bbe7
+
+Task: 49d38af7-5deb-412c-a23f-f6f9315f18c3
+Run: 242efd13-0b98-4c6a-9c33-40fcc194e38d
+Model profile: baseline-v1
+Model request 1 (4425 bytes)
+Tool: search
+Tool result: Ok (Matches: 2. Unreadable, non-text or oversized files skipped: 0. Limited: false.)
+Model request 2 (5277 bytes)
+Tool: verify
+Tool result: Error (Command ["cmp", "app.py", "/var/folders/hw/1b6z_yy91_d5gcr77lb2s_3h0000gn/T/.tmphpJxvb/expected"] exited with exit status: 2.)
+Model request 3 (6238 bytes)
+Model request 4 (6371 bytes)
+Model request 5 (6371 bytes)
+
+  left: Some(1)
+ right: Some(0)
+
+
+failures:
+    literal_longer_than_preview_is_still_matched_and_reported
+    long_matching_line_keeps_literal_visible_in_bounded_preview
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.10s
+
+
+stderr:
+    Checking jiguang-cli v0.1.0 (/private/tmp/jg120/flash-clean/deepseek-search/workspace/crates/jiguang-cli)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.20s
+   Compiling jiguang-cli v0.1.0 (/private/tmp/jg120/flash-clean/deepseek-search/workspace/crates/jiguang-cli)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.33s
+     Running unittests src/main.rs (/private/tmp/jg120/flash-clean/deepseek-search/target/debug/deps/jiguang-46f01a13e1f1d56d)
+     Running tests/completion_contract.rs (/private/tmp/jg120/flash-clean/deepseek-search/target/debug/deps/completion_contract-96de36dbf2d158dd)
+     Running tests/responses_demo.rs (/private/tmp/jg120/flash-clean/deepseek-search/target/debug/deps/responses_demo-03d761876584acaa)
+     Running tests/search_preview.rs (/private/tmp/jg120/flash-clean/deepseek-search/target/debug/deps/search_preview-25ad56e8787252b1)
+error: test failed, to rerun pass `-p jiguang-cli --test search_preview`

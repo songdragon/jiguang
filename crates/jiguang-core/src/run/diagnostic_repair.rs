@@ -238,10 +238,21 @@ impl DiagnosticRepair {
         let line_edit = self
             .line_edit(source, caller_source, context.profile)
             .or_else(|| self.regression_helper_edit(context, source));
-        if let Some(edit) = &line_edit {
+        let script_edit = self
+            .fake_script_format_failed()
+            .then(|| {
+                let (version, source) = source?;
+                regression_build::ScriptEdit::new(context, &self.path, version, source)
+            })
+            .flatten();
+        if let Some(edit) = &script_edit {
+            tools = vec![edit.tool()];
+        } else if let Some(edit) = &line_edit {
             tools = vec![edit.tool()];
         }
-        let inspection_directory = line_edit.is_none().then_some(directory).flatten();
+        let inspection_directory = (line_edit.is_none() && script_edit.is_none())
+            .then_some(directory)
+            .flatten();
         if let Some(directory) = inspection_directory
             && let Some(search) = tools.iter_mut().find(|tool| tool.name == "search")
         {
@@ -257,6 +268,7 @@ impl DiagnosticRepair {
                 .then(|| self.fixture_source(history))
                 .flatten(),
             line_edit,
+            script_edit,
             inspection_directory,
             paired_source,
         })
@@ -928,6 +940,7 @@ pub(super) struct RepairView<'a> {
     caller_source: Option<&'a str>,
     fixture_source: Option<&'a str>,
     line_edit: Option<LineEdit<'a>>,
+    script_edit: Option<regression_build::ScriptEdit<'a>>,
     inspection_directory: Option<&'a Path>,
     paired_source: Option<(&'a str, (usize, &'a str))>,
 }
@@ -996,14 +1009,15 @@ impl RepairView<'_> {
     }
 
     pub(super) fn uses_compact_flash_evidence(&self, context: &Context<'_>) -> bool {
-        self.source.is_some_and(|(_, source)| {
-            assertion::compact_flash_evidence(
-                context.profile,
-                self.focus,
-                source,
-                self.caller_source,
-            )
-        })
+        self.script_edit.is_some()
+            || self.source.is_some_and(|(_, source)| {
+                assertion::compact_flash_evidence(
+                    context.profile,
+                    self.focus,
+                    source,
+                    self.caller_source,
+                )
+            })
     }
 
     pub(super) fn validate_batch(
@@ -1053,10 +1067,16 @@ impl RepairView<'_> {
     pub(super) fn resolve_batch(
         &self,
         calls: &mut [crate::model::ToolRequest],
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), String> {
+        if let Some(scope) = &self.script_edit {
+            let [edit] = calls else {
+                return Err("Submit the requested ranges in one edit_line_ranges call.".into());
+            };
+            return scope.resolve(&mut edit.call, &self.focus.path);
+        }
         if let Some(scope) = &self.line_edit {
             let [edit] = calls else {
-                return Err("Focused repair needs one edit_lines call.");
+                return Err("Focused repair needs one edit_lines call.".into());
             };
             scope.resolve(&mut edit.call, &self.focus.path)?;
             if self.focus.fixture_setup_failed() && assertion::has_fixture_run(scope.source()) {
@@ -1069,7 +1089,7 @@ impl RepairView<'_> {
             }
             return Ok(());
         }
-        self.validate_batch(calls)
+        self.validate_batch(calls).map_err(str::to_owned)
     }
 
     fn validate_observed_edit(&self, call: &ToolCall) -> Result<(), &'static str> {
@@ -1656,6 +1676,7 @@ mod tests {
             caller_source: None,
             fixture_source: None,
             line_edit: None,
+            script_edit: None,
             inspection_directory: None,
             paired_source: None,
         };
@@ -1719,6 +1740,7 @@ mod tests {
             caller_source: None,
             fixture_source: None,
             line_edit: None,
+            script_edit: None,
             inspection_directory: None,
             paired_source: None,
         };
@@ -1769,6 +1791,7 @@ mod tests {
             caller_source: None,
             fixture_source: None,
             line_edit: None,
+            script_edit: None,
             inspection_directory: None,
             paired_source: None,
         };
@@ -1869,6 +1892,7 @@ mod tests {
             caller_source: None,
             fixture_source: None,
             line_edit: None,
+            script_edit: None,
             inspection_directory: None,
             paired_source: None,
         };

@@ -1,0 +1,105 @@
+{
+  "known_tokens": 7933,
+  "requests": [
+    {
+      "seq": 170,
+      "attempt": 1,
+      "input_bytes": 9494,
+      "token_reservation": {
+        "input": {
+          "tokens": 4875,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 2475,
+        "output_tokens": 377
+      },
+      "error": {
+        "kind": "invalid_output",
+        "message": "Each edited line must be present in the displayed source.",
+        "usage": {
+          "input_tokens": 2475,
+          "output_tokens": 377
+        }
+      }
+    },
+    {
+      "seq": 172,
+      "attempt": 2,
+      "input_bytes": 9511,
+      "token_reservation": {
+        "input": {
+          "tokens": 4884,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 3264
+      },
+      "usage": {
+        "input_tokens": 2479,
+        "output_tokens": 67
+      },
+      "error": {
+        "kind": "invalid_output",
+        "message": "Supply between one and eight ranges.",
+        "usage": {
+          "input_tokens": 2479,
+          "output_tokens": 67
+        }
+      }
+    },
+    {
+      "seq": 174,
+      "attempt": 3,
+      "input_bytes": 8949,
+      "token_reservation": {
+        "input": {
+          "tokens": 4603,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 999
+      },
+      "usage": {
+        "input_tokens": 2339,
+        "output_tokens": 196
+      },
+      "error": null
+    }
+  ],
+  "tool_calls": [
+    {
+      "tool": "edit_file",
+      "path": "crates/jiguang-cli/tests/search_preview.rs",
+      "version_id": 34
+    },
+    {
+      "tool": "verify",
+      "criterion_id": "regression"
+    },
+    {
+      "tool": "verify",
+      "criterion_id": "quality"
+    }
+  ],
+  "checks": [
+    {
+      "criterion": "regression",
+      "status": "error",
+      "exit_code": 101,
+      "test_summary": [
+        "running 2 tests",
+        "test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.62s"
+      ]
+    },
+    {
+      "criterion": "quality",
+      "status": "error",
+      "exit_code": 101,
+      "test_summary": [
+        "running 2 tests",
+        "test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s"
+      ]
+    }
+  ]
+}

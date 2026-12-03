@@ -40,6 +40,11 @@ pub enum ToolCall {
         end_line: usize,
         new: String,
     },
+    /// Temporary proposal resolved as one replacement against a focused read.
+    EditLineRanges {
+        version_id: usize,
+        edits: Vec<LineReplacement>,
+    },
     WriteFile {
         path: String,
         contents: String,
@@ -57,6 +62,14 @@ pub enum ToolCall {
 #[serde(deny_unknown_fields)]
 pub struct TextReplacement {
     pub old: String,
+    pub new: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LineReplacement {
+    pub start_line: usize,
+    pub end_line: usize,
     pub new: String,
 }
 

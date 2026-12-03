@@ -1,13 +1,17 @@
-//! Turn a single numbered source range into a normal version-checked edit.
+//! Resolve numbered source ranges into normal version-checked edits.
+
+use std::collections::BTreeSet;
 
 use serde_json::json;
 
 use crate::{
     ports::{TextReplacement, ToolCall},
-    tool_specs::{EDIT_LINES_TOOL, ToolSpec},
+    tool_specs::{EDIT_LINE_RANGES_TOOL, EDIT_LINES_TOOL, ToolSpec},
 };
 
 use super::assertion::numbered_row;
+
+const MAX_LINE_EDITS: usize = 8;
 
 pub(super) struct LineEdit<'a> {
     version: usize,
@@ -39,6 +43,87 @@ impl<'a> LineEdit<'a> {
 
     pub(super) fn source(&self) -> &'a str {
         self.source
+    }
+
+    pub(super) fn version(&self) -> usize {
+        self.version
+    }
+
+    pub(super) fn batch_tool(&self) -> ToolSpec {
+        let line = json!({"type":"integer","minimum":self.first,"maximum":self.last});
+        ToolSpec {
+            name: EDIT_LINE_RANGES_TOOL,
+            description: "In one edit, replace up to eight disjoint inclusive ranges shown in the observed file. Use original line numbers and supply only the new text for each range.",
+            parameters: json!({
+                "type":"object", "additionalProperties":false,
+                "properties":{
+                    "version_id":{"type":"integer","enum":[self.version]},
+                    "edits":{"type":"array","minItems":1,"maxItems":MAX_LINE_EDITS,"items":{
+                        "type":"object","additionalProperties":false,
+                        "properties":{"start_line":line,"end_line":line,"new":{"type":"string"}},
+                        "required":["start_line","end_line","new"]
+                    }}
+                },
+                "required":["version_id","edits"]
+            }),
+        }
+    }
+
+    pub(super) fn combine(
+        &self,
+        call: &ToolCall,
+        visible: &str,
+    ) -> Result<TextReplacement, &'static str> {
+        let ToolCall::EditLineRanges { version_id, edits } = call else {
+            return Err("Use edit_line_ranges with the shown version and its edits array.");
+        };
+        if *version_id != self.version {
+            return Err("Use the version_id shown for the numbered source.");
+        }
+        if edits.is_empty() || edits.len() > MAX_LINE_EDITS {
+            return Err("Supply between one and eight ranges.");
+        }
+        let seen: BTreeSet<_> = visible
+            .lines()
+            .filter_map(numbered_row)
+            .map(|(line, _)| line)
+            .collect();
+        let lines: Vec<_> = self
+            .source
+            .split_inclusive('\n')
+            .filter_map(numbered_row)
+            .map(|(_, code)| code)
+            .collect();
+        let mut edits: Vec<_> = edits.iter().collect();
+        edits.sort_unstable_by_key(|edit| edit.start_line);
+        let mut cursor = 0;
+        let mut changed = String::new();
+        for edit in edits {
+            if edit.start_line < self.first
+                || edit.end_line > self.last
+                || edit.start_line > edit.end_line
+            {
+                return Err("Each range must be inside the observed source.");
+            }
+            let start = edit.start_line - self.first;
+            let end = edit.end_line - self.first + 1;
+            if start < cursor {
+                return Err("The requested line ranges overlap.");
+            }
+            if !(edit.start_line..=edit.end_line).all(|line| seen.contains(&line)) {
+                return Err("Each edited line must be present in the displayed source.");
+            }
+            changed.extend(lines[cursor..start].iter().copied());
+            changed.push_str(&edit.new);
+            preserve_line_ending(&mut changed, &edit.new, lines[end - 1]);
+            cursor = end;
+        }
+        changed.extend(lines[cursor..].iter().copied());
+        let old: String = lines.into_iter().collect();
+        if changed == old {
+            return Err("Supply at least one line range that changes the file.");
+        }
+        Ok(TextReplacement { old, new: changed })
     }
 
     pub(super) fn whole_range(mut self) -> Self {
@@ -116,11 +201,10 @@ impl<'a> LineEdit<'a> {
             .map(|(_, code)| code)
             .collect();
         let mut replacement = std::mem::take(new);
-        if self.whole_range && !replacement.is_empty() && !replacement.ends_with('\n') {
-            if old.ends_with("\r\n") {
-                replacement.push_str("\r\n");
-            } else if old.ends_with('\n') {
-                replacement.push('\n');
+        if self.whole_range {
+            let needs_ending = !replacement.is_empty() && !replacement.ends_with('\n');
+            if needs_ending {
+                replacement.push_str(line_ending(&old));
             }
         }
         *call = ToolCall::EditFile {
@@ -135,9 +219,113 @@ impl<'a> LineEdit<'a> {
     }
 }
 
+fn preserve_line_ending(output: &mut String, replacement: &str, old: &str) {
+    if !replacement.is_empty() && !replacement.ends_with('\n') {
+        output.push_str(line_ending(old));
+    }
+}
+
+fn line_ending(source: &str) -> &str {
+    if source.ends_with("\r\n") {
+        "\r\n"
+    } else if source.ends_with('\n') {
+        "\n"
+    } else {
+        ""
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ports::LineReplacement;
+
+    #[test]
+    fn batch_combines_duplicate_lines_against_one_observation() {
+        let text = "1 | duplicate\r\n2 | keep\r\n3 | duplicate";
+        let scope = LineEdit::new(2, text).unwrap();
+        let first = LineReplacement {
+            start_line: 1,
+            end_line: 1,
+            new: "first".into(),
+        };
+        let last = LineReplacement {
+            start_line: 3,
+            end_line: 3,
+            new: "last".into(),
+        };
+        let edits = vec![last.clone(), first.clone()];
+        let result = scope
+            .combine(
+                &ToolCall::EditLineRanges {
+                    version_id: 2,
+                    edits: edits.clone(),
+                },
+                text,
+            )
+            .unwrap();
+        assert_eq!(result.old, "duplicate\r\nkeep\r\nduplicate");
+        assert_eq!(result.new, "first\r\nkeep\r\nlast");
+        assert!(
+            scope
+                .combine(
+                    &ToolCall::EditLineRanges {
+                        version_id: 1,
+                        edits: edits.clone()
+                    },
+                    text
+                )
+                .is_err()
+        );
+        assert!(
+            scope
+                .combine(
+                    &ToolCall::EditLineRanges {
+                        version_id: 2,
+                        edits
+                    },
+                    "3 | duplicate"
+                )
+                .is_err()
+        );
+
+        let overlapping = LineReplacement {
+            end_line: 2,
+            ..first.clone()
+        };
+        let outside = LineReplacement {
+            end_line: 4,
+            ..last
+        };
+        assert!(
+            scope
+                .combine(
+                    &ToolCall::EditLineRanges {
+                        version_id: 2,
+                        edits: vec![first, overlapping]
+                    },
+                    text
+                )
+                .is_err()
+        );
+        assert!(
+            scope
+                .combine(
+                    &ToolCall::EditLineRanges {
+                        version_id: 2,
+                        edits: vec![outside]
+                    },
+                    text
+                )
+                .is_err()
+        );
+        assert!(
+            serde_json::from_str::<ToolCall>(
+                r#"{"tool":"edit_line_ranges","version_id":2,"path":"other.rs","edits":[]}"#
+            )
+            .is_err()
+        );
+    }
 
     fn edit(version_id: usize, start_line: usize, end_line: usize, new: &str) -> ToolCall {
         ToolCall::EditLines {

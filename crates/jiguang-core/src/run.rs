@@ -985,21 +985,24 @@ fn validate_reply(
     let mut restores_source = false;
     if let Some(calls) = reply.turn.tool_requests_mut() {
         let checked = resolve_line_edits(repair, calls)
-            .and_then(|()| validate_calls(calls, ledger, scope))
-            .and_then(|()| match mode {
-                DeliveryMode::Normal => delivery
-                    .map_or(Ok(()), |budget| budget.validate_batch(calls))
-                    .map(|()| None),
-                DeliveryMode::Regression => delivery
-                    .map_or(Ok(()), |budget| budget.validate_compact_batch(calls))
-                    .map(|()| None),
-                DeliveryMode::FirstAction(action, visible, restored) => action
-                    .select(calls, delivery, ledger, visible, restored)
-                    .map(Some),
+            .and_then(|()| validate_calls(calls, ledger, scope).map_err(str::to_owned))
+            .and_then(|()| {
+                match mode {
+                    DeliveryMode::Normal => delivery
+                        .map_or(Ok(()), |budget| budget.validate_batch(calls))
+                        .map(|()| None),
+                    DeliveryMode::Regression => delivery
+                        .map_or(Ok(()), |budget| budget.validate_compact_batch(calls))
+                        .map(|()| None),
+                    DeliveryMode::FirstAction(action, visible, restored) => action
+                        .select(calls, delivery, ledger, visible, restored)
+                        .map(Some),
+                }
+                .map_err(str::to_owned)
             });
         let keep = checked.map_err(|message| ModelError {
             kind: ModelErrorKind::InvalidOutput,
-            message: message.into(),
+            message,
             usage: reply.usage,
             retry_after_ms: None,
         })?;
@@ -1023,14 +1026,17 @@ fn validate_reply(
 fn resolve_line_edits(
     repair: Option<&diagnostic_repair::RepairView<'_>>,
     calls: &mut [ToolRequest],
-) -> Result<(), &'static str> {
+) -> Result<(), String> {
     match repair {
         Some(view) => view.resolve_batch(calls),
-        None if calls
-            .iter()
-            .any(|call| matches!(call.call, ToolCall::EditLines { .. })) =>
+        None if calls.iter().any(|call| {
+            matches!(
+                call.call,
+                ToolCall::EditLines { .. } | ToolCall::EditLineRanges { .. }
+            )
+        }) =>
         {
-            Err("edit_lines requires an active focused source range.")
+            Err("Line editing requires an active focused source observation.".into())
         }
         None => Ok(()),
     }

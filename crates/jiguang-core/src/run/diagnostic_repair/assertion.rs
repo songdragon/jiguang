@@ -388,6 +388,7 @@ pub(super) fn edit_request<'a>(
             version,
             source,
             max_output_tokens,
+            compact,
         )
     {
         return request;
@@ -853,7 +854,7 @@ fn fixture_lifecycle<'a>(context: &'a Context<'_>, target: &str) -> Option<(&'a 
     {
         sites.push(line);
     }
-    Some((name, excerpt_around_sites(source, &sites, 6, 5)))
+    Some((name, excerpt_around_sites(source, &sites, 6, 5, false)))
 }
 
 pub(super) fn compact_regression_example<'a>(
@@ -890,7 +891,7 @@ fn observed_regression_anchors(source: &str) -> Option<String> {
                 .find_map(|(line, code)| code.contains(marker).then_some(line))
         })
         .collect::<Option<Vec<_>>>()?;
-    Some(excerpt_around_sites(source, &sites, 4, 4))
+    Some(excerpt_around_sites(source, &sites, 4, 4, false))
 }
 
 pub(super) fn excerpt_around_sites(
@@ -898,10 +899,14 @@ pub(super) fn excerpt_around_sites(
     sites: &[usize],
     before: usize,
     after: usize,
+    numbered: bool,
 ) -> String {
     let mut excerpt = String::new();
     let mut previous = 0;
-    for (line, code) in source.lines().filter_map(numbered_row) {
+    for (row, line, code) in source.lines().filter_map(|row| {
+        let (line, code) = numbered_row(row)?;
+        Some((row, line, code))
+    }) {
         if sites
             .iter()
             .any(|&site| (site.saturating_sub(before)..=site.saturating_add(after)).contains(&line))
@@ -909,7 +914,7 @@ pub(super) fn excerpt_around_sites(
             if previous != 0 && line != previous + 1 {
                 excerpt.push_str("[Separate source range]\n");
             }
-            excerpt.push_str(code);
+            excerpt.push_str(if numbered { row } else { code });
             excerpt.push('\n');
             previous = line;
         }

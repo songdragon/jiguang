@@ -135,7 +135,9 @@
 | [JG-0127](JG-0127-regression-fixture-dependencies/README.md) | 在回归修复时消除跨测试文件的未定义依赖 | P0 | 进行中 | JG-0126 |
 | [JG-0128](JG-0128-fake-regression-contract/README.md) | 用仓库的真实工具定义修复 Fake 回归 | P0 | 进行中 | JG-0127 |
 | [JG-0129](JG-0129-repeated-fixture-action-anchors/README.md) | 为重复的回归动作提供唯一源码锚点 | P0 | 进行中 | JG-0128 |
-| [JG-0130](JG-0130-versioned-multi-range-repair/README.md) | 按版本编辑同一文件的多个源码范围 | P0 | 待办 | JG-0129 |
+| [JG-0130](JG-0130-versioned-multi-range-repair/README.md) | 按版本编辑同一文件的多个源码范围 | P0 | 进行中 | JG-0129 |
+| [JG-0131](JG-0131-fake-fixture-verification/README.md) | 修复 Fake 回归中失败的内层验收与结果读取 | P0 | 待办 | JG-0130 |
+| [JG-0132](JG-0132-cross-layer-delivery/README.md) | 在跨层冷启动任务中及早覆盖剩余交付项 | P0 | 待办 | JG-0130 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 
