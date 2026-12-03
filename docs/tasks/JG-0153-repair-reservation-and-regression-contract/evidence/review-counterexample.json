@@ -1,0 +1,6 @@
+{
+  "source_patch_sha256": "5af1d41e1617eea30f9aec56210d2674d11ffea93c70590e8264ff6c6f1f0fd7",
+  "delivered_regression_passes_mutation": true,
+  "same_task_second_run_expected_seq": 12,
+  "same_task_second_run_actual_page": []
+}

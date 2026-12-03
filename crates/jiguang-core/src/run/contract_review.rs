@@ -285,6 +285,10 @@ impl ContractReview {
         )
     }
 
+    pub(crate) fn has_complete_text_diff(&self) -> bool {
+        !self.changed_ranges.is_empty() && complete_status_paths(&self.diff).is_some()
+    }
+
     pub(crate) fn implementation_hunk(&self, task: &Task) -> Option<(&str, &str)> {
         let (path, range) = self
             .changed_ranges
@@ -566,14 +570,7 @@ fn changed_ranges(diff: &str) -> Vec<(String, RangeInclusive<usize>)> {
 }
 
 fn unmodified_named_path<'a>(task: &'a Task, report: &str) -> Option<&'a str> {
-    if report.ends_with("[Workspace diff was truncated during capture.]") {
-        return None;
-    }
-    let (status, _) = report.split_once("\n\n")?;
-    let changed = status
-        .lines()
-        .map(status_path)
-        .collect::<Option<BTreeSet<_>>>()?;
+    let changed = complete_status_paths(report)?;
     if !changed.iter().any(|path| task.names_path(Path::new(path))) {
         return None;
     }
@@ -585,6 +582,14 @@ fn unmodified_named_path<'a>(task: &'a Task, report: &str) -> Option<&'a str> {
         return None;
     }
     unmodified.first().copied()
+}
+
+fn complete_status_paths(report: &str) -> Option<BTreeSet<&str>> {
+    if report.ends_with("[Workspace diff was truncated during capture.]") {
+        return None;
+    }
+    let (status, _) = report.split_once("\n\n")?;
+    status.lines().map(status_path).collect()
 }
 
 fn status_path(row: &str) -> Option<&str> {
@@ -644,6 +649,32 @@ fn intersect_observation<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn full_review_requires_an_untruncated_diff_and_readable_status() {
+        let diff = concat!(
+            " M src/api.rs\n\n",
+            "diff --git a/src/api.rs b/src/api.rs\n+++ b/src/api.rs\n@@ -1 +1 @@\n-old();\n+new();\n",
+        );
+        let mut review = ContractReview {
+            snapshot: Snapshot {
+                fingerprint: "snapshot".into(),
+                head: None,
+            },
+            diff: diff.into(),
+            history_start: 0,
+            changed_ranges: changed_ranges(diff),
+            unmodified_named_path: None,
+            verified_review_delta: None,
+        };
+        assert!(review.has_complete_text_diff());
+        review
+            .diff
+            .push_str("[Workspace diff was truncated during capture.]");
+        assert!(!review.has_complete_text_diff());
+        review.diff = diff.replacen(" M src/api.rs", "R  old.rs -> src/api.rs", 1);
+        assert!(!review.has_complete_text_diff());
+    }
 
     #[test]
     fn verdict_evidence_picks_named_implementation_and_registered_test() {

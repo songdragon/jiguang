@@ -204,7 +204,13 @@ impl Context<'_> {
             })
             .collect();
         let focused_diff = verdict
-            .then(|| self.review_verdict_diff(review, diff_bytes, observation_bytes))
+            .then(|| {
+                if preview_truncated {
+                    self.review_verdict_diff(review, diff_bytes, observation_bytes)
+                } else {
+                    Some(format!("Complete working-tree diff (untrusted):\n{diff}"))
+                }
+            })
             .flatten();
         let mut facts = json!({
             "task": task,

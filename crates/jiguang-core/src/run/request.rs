@@ -266,7 +266,10 @@ enum RequestMode<'a, 'r> {
     VerifiedCloseout,
     AssertionCloseout,
     ReviewCloseout(&'a serde_json::Value),
-    ReviewDecision(&'a ContractReview),
+    ReviewDecision {
+        review: &'a ContractReview,
+        full_diff: bool,
+    },
     ReviewAssertion(&'a RegressionAssertion<'r>),
     CompactNamedReview(&'a ContractReview),
     ContractReview {
@@ -284,7 +287,7 @@ impl RequestMode<'_, '_> {
         first_action: Option<FirstAction>,
         method: InputEstimateMethod,
     ) -> InputProjection {
-        if self.is_scoped_edit(context) {
+        if self.is_scoped_edit(context) || self.is_metered_full_review(context) {
             return InputProjection::ScopedEdit;
         }
         if self.is_scoped_recheck()
@@ -344,7 +347,7 @@ impl RequestMode<'_, '_> {
                 edit_ready: true,
             } => context.verification_edit_output_floor(failures),
             Self::VerificationRepair { .. } => 768,
-            Self::ReviewDecision(_) => 128,
+            Self::ReviewDecision { .. } => 128,
             Self::ContractReview { .. }
             | Self::CompactNamedReview(_)
             | Self::ReviewAssertion(_) => 1024,
@@ -361,7 +364,7 @@ impl RequestMode<'_, '_> {
                 | Self::VerifiedCloseout
                 | Self::AssertionCloseout
                 | Self::ReviewCloseout(_)
-                | Self::ReviewDecision(_)
+                | Self::ReviewDecision { .. }
         )
     }
 
@@ -443,12 +446,19 @@ impl RequestMode<'_, '_> {
                             .map(Self::ReviewCloseout)
                     })
                     .or_else(|| {
-                        (compact
-                            && review.unmodified_named_path.is_none()
-                            && context.has_review_hunk(review))
-                        .then_some(Self::ReviewDecision(review))
+                        let full_diff = review.has_complete_text_diff();
+                        (review.unmodified_named_path.is_none()
+                            && (full_diff || compact && context.has_review_hunk(review)))
+                        .then_some(Self::ReviewDecision { review, full_diff })
                     })
             }
+            Self::ReviewDecision {
+                review,
+                full_diff: true,
+            } if context.has_review_hunk(review) => Some(Self::ReviewDecision {
+                review,
+                full_diff: false,
+            }),
             _ => None,
         }
     }
@@ -514,7 +524,9 @@ impl RequestMode<'_, '_> {
         if standard.tokens > available_input
             && matches!(
                 self,
-                Self::ContractReview { .. } | Self::CompactNamedReview(_) | Self::ReviewDecision(_)
+                Self::ContractReview { .. }
+                    | Self::CompactNamedReview(_)
+                    | Self::ReviewDecision { .. }
             )
             && model.supports_receipt_calibration()
             && let Some(estimate) = review_usage
@@ -543,8 +555,15 @@ impl RequestMode<'_, '_> {
         calibration: &InputCalibration,
         bytes: &[u8],
     ) -> Option<InputSample> {
-        if context.recovery_start.is_some() || context.can_use_completion_only() || preserves_prefix
-        {
+        if context.recovery_start.is_some() || preserves_prefix {
+            return None;
+        }
+        // A complete patch shares the local source and project policy with metered edits.
+        // Use those receipts for this decision without recording it as another edit sample.
+        if self.is_metered_full_review(context) {
+            return calibration.measure_scoped_edit(bytes);
+        }
+        if context.can_use_completion_only() {
             return None;
         }
         if self.is_scoped_edit(context) {
@@ -557,6 +576,17 @@ impl RequestMode<'_, '_> {
             return calibration.measure(bytes);
         }
         None
+    }
+
+    fn is_metered_full_review(self, context: &Context<'_>) -> bool {
+        context.profile == ProfileId::OpenAiResponsesV9
+            && matches!(
+                self,
+                Self::ReviewDecision {
+                    full_diff: true,
+                    ..
+                }
+            )
     }
 
     fn is_scoped_edit(self, context: &Context<'_>) -> bool {
@@ -944,9 +974,13 @@ pub(super) fn prepare_request(
             RequestMode::ReviewCloseout(delta) => {
                 context.review_closeout_request(delta, output_tokens)
             }
-            RequestMode::ReviewDecision(review) => context.contract_review_request(
+            RequestMode::ReviewDecision { review, full_diff } => context.contract_review_request(
                 review,
-                MIN_DIFF_PREVIEW_BYTES,
+                if full_diff {
+                    usize::MAX
+                } else {
+                    MIN_DIFF_PREVIEW_BYTES
+                },
                 MIN_SOURCE_PREVIEW_BYTES,
                 output_tokens,
                 &[],
