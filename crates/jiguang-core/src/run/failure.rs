@@ -25,6 +25,7 @@ pub(super) fn decide_model_failure(
     error: ModelError,
     input_bytes: usize,
     initial_input_bytes: usize,
+    request_bytes: usize,
     retry_count: u64,
     invalid_output_hint: &str,
 ) -> FailureAction {
@@ -49,7 +50,8 @@ pub(super) fn decide_model_failure(
             message,
         },
         ContextLimit if input_bytes == initial_input_bytes => FailureAction::ShrinkInput {
-            next_input_bytes: input_bytes / 2,
+            // The configured cap may be much larger than the rejected request.
+            next_input_bytes: (input_bytes / 2).min(request_bytes - request_bytes.div_ceil(4)),
         },
         ContextLimit => FailureAction::Stop {
             outcome: RunOutcome::Blocked,
@@ -112,7 +114,7 @@ mod tests {
             let stored = serde_json::to_string(&error).unwrap();
             assert_eq!(serde_json::from_str::<ModelError>(&stored).unwrap(), error);
             assert_eq!(
-                decide_model_failure(error, 100, 100, 0, ""),
+                decide_model_failure(error, 100, 100, 100, 0, ""),
                 FailureAction::Retry {
                     next_retry_count: 1,
                     backoff: Duration::from_millis(expected),
@@ -138,6 +140,7 @@ mod tests {
                         ModelError::new(kind, "detail"),
                         100,
                         100,
+                        100,
                         retry_count,
                         " Use valid arguments."
                     ),
@@ -151,6 +154,7 @@ mod tests {
             assert_eq!(
                 decide_model_failure(
                     ModelError::new(kind, "detail"),
+                    100,
                     100,
                     100,
                     2,
@@ -167,13 +171,13 @@ mod tests {
     #[test]
     fn context_limit_shrinks_the_initial_cap_even_after_retry_exhaustion() {
         assert_eq!(
-            decide_model_failure(ModelError::new(ContextLimit, "detail"), 101, 101, 2, ""),
+            decide_model_failure(ModelError::new(ContextLimit, "detail"), 101, 101, 81, 2, ""),
             FailureAction::ShrinkInput {
                 next_input_bytes: 50
             },
         );
         assert_eq!(
-            decide_model_failure(ModelError::new(ContextLimit, "detail"), 50, 101, 0, ""),
+            decide_model_failure(ModelError::new(ContextLimit, "detail"), 50, 101, 47, 0, ""),
             FailureAction::Stop {
                 outcome: RunOutcome::Blocked,
                 message: "context_limit: detail".into()
@@ -189,7 +193,7 @@ mod tests {
             (Permanent, RunOutcome::Failed),
         ] {
             assert_eq!(
-                decide_model_failure(ModelError::new(kind, "detail"), 100, 100, 0, ""),
+                decide_model_failure(ModelError::new(kind, "detail"), 100, 100, 100, 0, ""),
                 FailureAction::Stop {
                     outcome,
                     message: "detail".into()

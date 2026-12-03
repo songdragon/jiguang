@@ -1,0 +1,19 @@
+diff --git a/crates/jiguang-cli/src/inspection.rs b/crates/jiguang-cli/src/inspection.rs
+index e7bd37b..6c25091 100644
+--- a/crates/jiguang-cli/src/inspection.rs
++++ b/crates/jiguang-cli/src/inspection.rs
+@@ -13,11 +13,13 @@ pub(crate) async fn status(
+     id: String,
+     events: bool,
+     after: u64,
++    run_id: Option<String>,
++    limit: Option<u32>,
+     json: bool,
+     work: &WorkControl,
+ ) -> Result<(), String> {
+     if events {
+-        for event in store.read(&id, after)? {
++        for event in store.read_event_page(&id, after, run_id.as_deref(), limit)? {
+             println!(
+                 "{}",
+                 serde_json::to_string(&event).map_err(|error| error.to_string())?

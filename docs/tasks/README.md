@@ -154,6 +154,8 @@
 | [JG-0146](JG-0146-search-preview-boundary/README.md) | 验收长行搜索的 UTF-8 预览上限 | P0 | 已完成 | JG-0145 |
 | [JG-0147](JG-0147-review-evidence-selection/README.md) | 保留合同评审所需的实现证据 | P0 | 进行中 | JG-0145 |
 | [JG-0148](JG-0148-repair-progress-budget/README.md) | 为同一行为失败保留诊断和复验机会 | P0 | 进行中 | JG-0145 |
+| [JG-0149](JG-0149-cold-matrix-context-retry/README.md) | 核对供应商上下文重试与三模型冷启动结果 | P0 | 已完成 | JG-0148 |
+| [JG-0150](JG-0150-cold-first-edit-evidence/README.md) | 为冷启动首写保留可执行的源码范围 | P0 | 待办 | JG-0149 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

@@ -654,13 +654,14 @@ async fn drive(
             return Ok((outcome, message.into()));
         }
         let attempts = ledger.run_attempts + 1;
+        let request_bytes = request.len();
         let start = store.append(
             &ledger.task.id,
             ledger.version,
             Some(&run.id),
             &Event::ModelStarted {
                 attempt: attempts,
-                input_bytes: request.len(),
+                input_bytes: request_bytes,
                 completion_only,
                 contract_review: review_turn.is_some(),
                 token_reservation,
@@ -770,6 +771,7 @@ async fn drive(
                     error,
                     input_bytes,
                     run.budget.input_bytes,
+                    request_bytes,
                     retry_count,
                     run.profile.invalid_output_hint(),
                 ) {

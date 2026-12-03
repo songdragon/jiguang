@@ -13,7 +13,7 @@
 - [x] 用固定日志回放一次写入、复验仍然失败的场景。对同一登记检查保存写前与写后失败证据、当前文件版本和紧凑差异，区分诊断变化和结果未变。
 - [x] 针对结果未变，提示模型先用具体失败输入推演当前实现，再改动导致失败的计算或条件。把这份证据排在重复历史之前。精确编辑、工作区快照一致性和写后验收条件保持有效。
 - [x] 模拟足额、请求次数不足和累计额度不足，验证写后复验、续作请求及停止原因。记录载荷、估算预留、实际用量和限制。
-- [ ] 把供应商上下文拒绝纳入同一对照，验证重试时的上下文删减和诊断展示。
+- [x] 把供应商上下文拒绝纳入同一对照，验证重试时的上下文删减和诊断展示。 [JG-0149](../JG-0149-cold-matrix-context-retry/README.md#供应商重试)
 - [ ] 离线通过后，用同一候选对 GPT-6.2 Sol、DeepSeek Flash 和 GLM-5.4 的已保存检查点回归。记录修改是否产生有效进展及总用量。两道冻结题的冷启动结果和带公开复现的续作分别汇总，沿用桌面原始输入、输出、补丁和评分。
 
 ## 实现和回放
@@ -35,3 +35,5 @@
 两次官方续作共三次请求，实报 19,903 token，未发生供应商上下文拒绝。正式调用的 Rustfmt 授权缺少 `--config skip_children=true`，因此格式化由随后离线续作完成。格式化后的补丁通过相同保留用例和独立评分。 [有思考的试验](evidence/official-thinking/deepseek-search/receipt.json) · [紧凑编辑回执](evidence/official-compact/deepseek-search/receipt.json) · [离线格式化](evidence/format-only/deepseek-search/receipt.json) · [公开边界结果](evidence/boundary.json) · [最终评分](evidence/format-only/deepseek-search/grade.json) · [用量清单](evidence/plan.json)
 
 同一最终 CLI 通过 241 项 Rust 测试、严格 Clippy、格式检查、20/20 离线任务及 4/4 中断恢复。GPT-6.2 Sol 的 SQLite 审查请求和 GLM-5.4 的匹配检查点都完成了无配额回放。本轮真实请求只用于 Flash 搜索续作。 [离线任务](evidence/offline.json) · [Messages 恢复](evidence/recovery.json) · [GPT 回放](evidence/gpt-replay.json) · [GLM 回放](evidence/glm-replay.json)
+
+后续用同一候选完成了三模型、两题的冷启动，六例都未达到完整交付要求。检查点续作成绩单独保留。 [后续冷启动对照](../JG-0149-cold-matrix-context-retry/README.md#三模型冷启动)

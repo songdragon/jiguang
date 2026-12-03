@@ -372,11 +372,12 @@ async fn verified_closeout_is_selected_before_clamping_the_output() {
 #[tokio::test]
 async fn context_shrink_survives_a_successful_reply() {
     let mut fixture = Harness::new(Budget {
-        input_bytes: 24_000,
+        input_bytes: 96_000,
         ..Budget::default()
     });
-    fixture.tools.results.push_back(ToolStatus::Error);
+    fixture.tools.results.extend([ToolStatus::Error; 2]);
     let mut model = Script::new([
+        reply(verify(), None),
         error(ContextLimit, "first", None),
         reply(verify(), None),
         error(ContextLimit, "second", None),
@@ -385,30 +386,34 @@ async fn context_shrink_survives_a_successful_reply() {
     let report = fixture.run(&mut model).await;
     assert_eq!(report.outcome, RunOutcome::Blocked);
     assert_eq!(report.message, "context_limit: second");
-    assert_eq!(report.tools, 1);
-    let request = &model.requests[2];
-    assert!(request.len() <= 12_000);
-    assert!(
-        request.contains(r#""omitted_tool_exchanges":1"#),
-        "{request}"
-    );
+    assert_eq!(report.tools, 2);
+    let rejected = model.requests[1].len();
+    assert!(rejected > model.history_bytes && rejected < 48_000);
+    let retry_cap = rejected - rejected.div_ceil(4);
+    assert!(model.requests[2].len() <= retry_cap);
+    let after_success = &model.requests[3];
+    assert!(after_success.len() <= retry_cap);
+    assert!(after_success.contains(r#""omitted_tool_exchanges":2"#));
 }
 
 #[tokio::test(start_paused = true)]
 async fn context_shrink_preserves_the_retry_count_and_feedback() {
     let mut fixture = Harness::new(Budget::default());
+    fixture.tools.results.push_back(ToolStatus::Error);
     let mut model = Script::new([
+        reply(verify(), None),
         error(Retryable, "first", None),
         error(ContextLimit, "shrink", None),
         error(Retryable, "second", None),
         error(Retryable, "third", None),
     ]);
+    model.history_bytes = 12_001;
     let start = Instant::now();
     let report = fixture.run(&mut model).await;
     assert_eq!(report.outcome, RunOutcome::Failed);
     assert_eq!(report.message, "third");
-    assert!(model.requests[2].contains("Previous model attempt failed: first"));
-    assert!(model.requests[3].contains("Previous model attempt failed: second"));
+    assert!(model.requests[3].contains("Previous model attempt failed: first"));
+    assert!(model.requests[4].contains("Previous model attempt failed: second"));
     assert_eq!(start.elapsed(), Duration::from_millis(750));
 }
 

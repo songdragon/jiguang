@@ -1,0 +1,141 @@
+{
+  "binary_sha256": "0cfe26abd08eebbd2e0d4cb032aa0cc6b128f482c391f9c585854ad214582924",
+  "source_base_commit": "0c0ee04",
+  "desktop_rerun": false,
+  "configured_token_cap_per_case": 26000,
+  "desktop_task_passes": {
+    "Antigravity": 2,
+    "ZCode": 1
+  },
+  "known_tokens": {
+    "openai": 35360,
+    "deepseek": 45196,
+    "glm": 17783
+  },
+  "known_tokens_total": 98339,
+  "prior_known_tokens_total": 118278,
+  "cases": [
+    {
+      "case": "deepseek-events",
+      "independent_pass": false,
+      "scope_complete": false,
+      "independent_checks_ran": 0,
+      "first_write": {
+        "event_seq": 21,
+        "model_requests": 3,
+        "known_input_tokens": 12216,
+        "known_output_tokens": 1060,
+        "paths": [
+          "crates/jiguang-cli/src/inspection.rs"
+        ]
+      },
+      "prior_first_write": null,
+      "known_tokens": 24069,
+      "known_input_tokens": 22340,
+      "known_output_tokens": 1729,
+      "prior_known_tokens": 21109,
+      "unmeasured_requests": 0,
+      "outcome": "budget_exhausted",
+      "provider_errors": [],
+      "final_message": "Token budget has 1931 remaining. Required context is estimated at 4075 input tokens and needs 16 output tokens."
+    },
+    {
+      "case": "deepseek-search",
+      "independent_pass": false,
+      "scope_complete": false,
+      "independent_checks_ran": 0,
+      "first_write": null,
+      "prior_first_write": {
+        "event_seq": 30,
+        "model_requests": 4,
+        "known_input_tokens": 16169,
+        "known_output_tokens": 843,
+        "paths": [
+          "crates/jiguang-platform/src/tools.rs"
+        ]
+      },
+      "known_tokens": 21127,
+      "known_input_tokens": 20390,
+      "known_output_tokens": 737,
+      "prior_known_tokens": 24092,
+      "unmeasured_requests": 0,
+      "outcome": "needs_input",
+      "provider_errors": [
+        "invalid_output"
+      ],
+      "final_message": "I need to see the current `preview` function in crates/jiguang-platform/src/tools.rs (only lines 359-454 were provided; `preview` is defined elsewhere, likely earlier and/or in a `mod` or private helper), plus the exact `search` tool description in crates/jiguang-core/src/tool_specs.rs, and the current contents of crates/jiguang-cli/tests/search_preview.rs. Please provide those source ranges so I can make exact replacements."
+    },
+    {
+      "case": "glm-events",
+      "independent_pass": false,
+      "scope_complete": false,
+      "independent_checks_ran": 0,
+      "first_write": null,
+      "prior_first_write": null,
+      "known_tokens": 5366,
+      "known_input_tokens": 5151,
+      "known_output_tokens": 215,
+      "prior_known_tokens": 10435,
+      "unmeasured_requests": 0,
+      "outcome": "progress_stalled",
+      "provider_errors": [],
+      "final_message": "Repeated tool calls yielded the same observations."
+    },
+    {
+      "case": "glm-search",
+      "independent_pass": false,
+      "scope_complete": false,
+      "independent_checks_ran": 0,
+      "first_write": null,
+      "prior_first_write": null,
+      "known_tokens": 12417,
+      "known_input_tokens": 11125,
+      "known_output_tokens": 1292,
+      "prior_known_tokens": 16600,
+      "unmeasured_requests": 0,
+      "outcome": "needs_input",
+      "provider_errors": [],
+      "final_message": "I only received crates/jiguang-platform/src/tools.rs lines 380–427 (the search function up to the UTF-8 decode `continue`), and I have no file-read tool in this session. To make an exact patch I need the rest of `search` (the per-line match loop and the return/summary, through the end of the function, roughly lines 427–475), plus the current contents of `crates/jiguang-cli/tests/search_preview.rs` if it already exists (and its expected_sha256 values). Could you paste those ranges?"
+    },
+    {
+      "case": "openai-events",
+      "independent_pass": false,
+      "scope_complete": false,
+      "independent_checks_ran": 0,
+      "first_write": null,
+      "prior_first_write": {
+        "event_seq": 33,
+        "model_requests": 4,
+        "known_input_tokens": 12926,
+        "known_output_tokens": 699,
+        "paths": [
+          "crates/jiguang-platform/src/storage/sqlite.rs"
+        ]
+      },
+      "known_tokens": 22045,
+      "known_input_tokens": 21311,
+      "known_output_tokens": 734,
+      "prior_known_tokens": 24328,
+      "unmeasured_requests": 0,
+      "outcome": "budget_exhausted",
+      "provider_errors": [],
+      "final_message": "Token budget has 3955 remaining. Required context is estimated at 4219 input tokens and needs 2048 output tokens."
+    },
+    {
+      "case": "openai-search",
+      "independent_pass": false,
+      "scope_complete": false,
+      "independent_checks_ran": 0,
+      "first_write": null,
+      "prior_first_write": null,
+      "known_tokens": 13315,
+      "known_input_tokens": 12854,
+      "known_output_tokens": 461,
+      "prior_known_tokens": 21714,
+      "unmeasured_requests": 0,
+      "outcome": "progress_stalled",
+      "provider_errors": [],
+      "final_message": "Repeated tool calls yielded the same observations."
+    }
+  ]
+}
