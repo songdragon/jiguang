@@ -1,0 +1,139 @@
+{
+  "openai": {
+    "baseline": {
+      "read_before_second_request": [
+        {
+          "tool": "read_file",
+          "path": "src/tool_specs.rs",
+          "start_line": 1,
+          "end_line": 49
+        }
+      ],
+      "branch_visible": false,
+      "second_request_bytes": 8683,
+      "second_request_tools": [
+        "list_files",
+        "read_file",
+        "read_artifact",
+        "search",
+        "write_file",
+        "verify",
+        "request_input",
+        "edit_file"
+      ],
+      "search_before_second_request": [
+        {
+          "tool": "search",
+          "query": "fn search",
+          "path": null
+        },
+        {
+          "tool": "search",
+          "query": "search",
+          "path": "src/tool_specs.rs"
+        }
+      ]
+    },
+    "candidate": {
+      "read_before_second_request": [
+        {
+          "tool": "read_file",
+          "path": "src/search.rs",
+          "start_line": 395,
+          "end_line": 471
+        }
+      ],
+      "branch_visible": true,
+      "second_request_bytes": 11001,
+      "second_request_tools": [
+        "list_files",
+        "read_file",
+        "read_artifact",
+        "search",
+        "write_file",
+        "verify",
+        "request_input",
+        "edit_file"
+      ],
+      "search_before_second_request": [
+        {
+          "tool": "search",
+          "query": "fn search",
+          "path": null
+        },
+        {
+          "tool": "search",
+          "query": "search",
+          "path": "src/tool_specs.rs"
+        }
+      ]
+    }
+  },
+  "deepseek": {
+    "baseline": {
+      "read_before_second_request": [
+        {
+          "tool": "read_file",
+          "path": "src/tool_specs.rs",
+          "start_line": 1,
+          "end_line": 49
+        }
+      ],
+      "branch_visible": false,
+      "second_request_bytes": 5915,
+      "second_request_tools": [
+        "read_file",
+        "write_file",
+        "request_input",
+        "edit_file"
+      ],
+      "search_before_second_request": [
+        {
+          "tool": "search",
+          "query": "Search",
+          "path": "src/search.rs"
+        },
+        {
+          "tool": "search",
+          "query": "search",
+          "path": "src/tool_specs.rs"
+        }
+      ]
+    },
+    "candidate": {
+      "read_before_second_request": [
+        {
+          "tool": "read_file",
+          "path": "src/search.rs",
+          "start_line": 395,
+          "end_line": 471
+        }
+      ],
+      "branch_visible": true,
+      "second_request_bytes": 8172,
+      "second_request_tools": [
+        "read_file",
+        "write_file",
+        "request_input",
+        "edit_file"
+      ],
+      "search_before_second_request": [
+        {
+          "tool": "search",
+          "query": "Search",
+          "path": "src/search.rs"
+        },
+        {
+          "tool": "search",
+          "query": "search",
+          "path": "src/tool_specs.rs"
+        },
+        {
+          "tool": "search",
+          "query": "fn search",
+          "path": "src/search.rs"
+        }
+      ]
+    }
+  }
+}

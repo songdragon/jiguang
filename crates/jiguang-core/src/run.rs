@@ -408,7 +408,7 @@ async fn drive(
                 .or_else(|| {
                     (!model.preserves_request_prefix())
                         .then(|| {
-                            early_checks::prewrite_search_read(
+                            early_checks::prewrite_search_action(
                                 ledger,
                                 run,
                                 &workspace,

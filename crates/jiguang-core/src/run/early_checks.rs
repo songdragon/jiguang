@@ -34,7 +34,7 @@ pub(super) fn continue_baseline_discovery(ledger: &Ledger, run: &Run) -> bool {
         })
 }
 
-pub(super) fn prewrite_search_read(
+pub(super) fn prewrite_search_action(
     ledger: &Ledger,
     run: &Run,
     workspace: &Snapshot,
@@ -46,10 +46,10 @@ pub(super) fn prewrite_search_read(
     ) || run.resumed_from.is_some()
         || ledger.recovery_start.is_some()
         || workspace != &run.baseline
-        || !delivery.is_some_and(DeliveryBudget::can_inspect_before_edit)
     {
         return None;
     }
+    let delivery = delivery.filter(|plan| plan.can_inspect_before_edit())?;
     let (failure_index, _) = current_failure(ledger, run, workspace, "behavior")?;
     let discovery = &ledger.history[failure_index + 1..];
     if discovery.iter().any(|entry| {
@@ -59,47 +59,135 @@ pub(super) fn prewrite_search_read(
     }) {
         return None;
     }
-    discovery
+    let observations: Vec<_> = discovery
         .iter()
-        .find_map(|entry| search_read(entry, &ledger.task))
+        .filter_map(|entry| source_search(entry, &ledger.task))
+        .collect();
+    observations
+        .iter()
+        .find_map(SearchObservation::focused_read)
+        .or_else(|| refine_source_search(discovery, &observations, delivery))
 }
 
-fn search_read(entry: &ToolExchange, task: &Task) -> Option<ToolCall> {
-    let ToolCall::Search {
-        query,
-        path: Some(path),
-    } = &entry.intent.call
-    else {
+struct SearchObservation<'a> {
+    query: &'a str,
+    scope: Option<&'a str>,
+    locations: Vec<SourceLocation<'a>>,
+}
+
+struct SourceLocation<'a> {
+    path: &'a str,
+    line: usize,
+}
+
+impl SearchObservation<'_> {
+    fn focused_read(&self) -> Option<ToolCall> {
+        let [target] = self.locations.as_slice() else {
+            return None;
+        };
+        let (before, after) = if self.query.starts_with("fn ") {
+            (4, 72)
+        } else {
+            (28, 48)
+        };
+        Some(ToolCall::ReadFile {
+            path: target.path.to_owned(),
+            start_line: Some(target.line.saturating_sub(before).max(1)),
+            end_line: Some(target.line.saturating_add(after)),
+        })
+    }
+
+    fn definition_probe(&self) -> Option<ToolCall> {
+        let path = self.scope?;
+        if !path.ends_with(".rs")
+            || self.locations.len() < 2
+            || !self.locations.iter().all(|hit| hit.path == path)
+            || !is_rust_identifier(self.query)
+        {
+            return None;
+        }
+        Some(ToolCall::Search {
+            query: format!("fn {}", self.query.to_ascii_lowercase()),
+            path: Some(path.to_owned()),
+        })
+    }
+}
+
+fn source_search<'a>(entry: &'a ToolExchange, task: &Task) -> Option<SearchObservation<'a>> {
+    let ToolCall::Search { query, path } = &entry.intent.call else {
         return None;
     };
-    if entry.result.status != ToolStatus::Ok
-        || entry.intent.effect != Effect::ReadOnly
-        || !task.names_path(Path::new(path))
-    {
+    if entry.result.status != ToolStatus::Ok || entry.intent.effect != Effect::ReadOnly {
         return None;
     }
-    let line = unique_search_line(&entry.result.output, path, query)?;
-    let (before, after) = if query.starts_with("fn ") {
-        (4, 72)
-    } else {
-        (28, 48)
-    };
-    Some(ToolCall::ReadFile {
-        path: path.clone(),
-        start_line: Some(line.saturating_sub(before).max(1)),
-        end_line: Some(line.saturating_add(after)),
+    let scope = path.as_deref();
+    let locations = source_search_locations(&entry.result.output, query, scope, task)?;
+    Some(SearchObservation {
+        query,
+        scope,
+        locations,
     })
 }
 
-fn unique_search_line(output: &str, path: &str, query: &str) -> Option<usize> {
-    let (heading, hit) = output.trim_end_matches('\n').split_once('\n')?;
-    if !heading.starts_with("Matches: 1.") || !heading.ends_with(" Limited: false.") {
+fn source_search_locations<'a>(
+    output: &'a str,
+    query: &str,
+    scope: Option<&str>,
+    task: &Task,
+) -> Option<Vec<SourceLocation<'a>>> {
+    let mut rows = output.lines();
+    let heading = rows.next()?;
+    let (count, _) = heading.strip_prefix("Matches: ")?.split_once('.')?;
+    if !heading.ends_with(" Limited: false.")
+        || rows.clone().count() != count.parse::<usize>().ok()?
+    {
         return None;
     }
-    let (line, source) = hit.strip_prefix(path)?.strip_prefix(':')?.split_once(':')?;
-    let line = line.parse::<usize>().ok()?;
-    (line > 0 && !source.contains('\n') && !query.is_empty() && source.contains(query))
-        .then_some(line)
+    let mut locations = Vec::new();
+    for row in rows {
+        let (path, location) = row.split_once(':')?;
+        let (line, source) = location.split_once(':')?;
+        let line = line.parse::<usize>().ok()?;
+        let path_in_scope = scope.is_none_or(|scope| Path::new(path).starts_with(scope));
+        if path_in_scope && task.names_path(Path::new(path)) && is_source_hit(source, query, line) {
+            locations.push(SourceLocation { path, line });
+        }
+    }
+    Some(locations)
+}
+
+fn is_source_hit(source: &str, query: &str, line: usize) -> bool {
+    let source = source.trim_start();
+    line > 0
+        && !query.is_empty()
+        && source.contains(query)
+        && !["//", "(\"", "\""]
+            .iter()
+            .any(|prefix| source.starts_with(prefix))
+}
+
+fn is_rust_identifier(query: &str) -> bool {
+    let mut bytes = query.bytes();
+    query.len() <= 64
+        && bytes.next().is_some_and(|byte| byte.is_ascii_alphabetic())
+        && bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+}
+
+fn refine_source_search(
+    history: &[ToolExchange],
+    observations: &[SearchObservation<'_>],
+    delivery: &DeliveryBudget<'_>,
+) -> Option<ToolCall> {
+    if !delivery.can_use_discovery_slots_before_edit(2)
+        || history.iter().any(|entry| {
+            matches!(&entry.intent.call, ToolCall::Search { query, .. } if query.starts_with("fn "))
+        })
+    {
+        return None;
+    }
+    observations
+        .iter()
+        .find_map(SearchObservation::definition_probe)
 }
 
 pub(super) fn near_delivery_budget(run: &Run, remaining_tokens: u64) -> bool {
@@ -362,23 +450,49 @@ mod tests {
     }
 
     #[test]
-    fn search_read_requires_a_single_exact_path_and_literal_match() {
-        let parse =
-            |hit| unique_search_line(&format!("{HEADER}{hit}"), "src/search.rs", "fn search");
-        assert_eq!(parse("src/search.rs:399:    fn search("), Some(399));
-        assert_eq!(parse("src/search.rs:0:fn search("), None);
-        assert_eq!(parse("src/search.rs:399:fn similar("), None);
-        assert_eq!(parse("src/search.rs.alt:399:fn search("), None);
+    fn search_locations_require_complete_results_and_named_source() {
+        let task = Task {
+            id: "task".into(),
+            revision: 1,
+            goal: "Change `src/search.rs`".into(),
+            constraints: vec![],
+            acceptance_criteria: vec![],
+            allowed_commands: vec![],
+        };
+        let parse = |output| {
+            source_search_locations(output, "fn search", None, &task).map(|locations| {
+                locations
+                    .iter()
+                    .map(|location| location.line)
+                    .collect::<Vec<_>>()
+            })
+        };
         assert_eq!(
-            parse("src/search.rs:399:fn search(\nsrc/search.rs:456:fn search("),
+            parse(
+                "Matches: 2. Limited: false.\nsrc/search.rs:399:    fn search(\ndocs/old.diff:420:+ fn search("
+            ),
+            Some(vec![399])
+        );
+        assert_eq!(
+            parse("Matches: 1. Limited: false.\nsrc/search.rs:0:fn search("),
+            Some(vec![])
+        );
+        assert_eq!(
+            parse(
+                "Matches: 1. Limited: false.\nsrc/search.rs:399:    (\"fn search\", \"description\"),"
+            ),
+            Some(vec![])
+        );
+        assert_eq!(
+            parse("Matches: 1. Limited: false.\nsrc/other.rs:399:fn search("),
+            Some(vec![])
+        );
+        assert_eq!(
+            parse("Matches: 2. Limited: false.\nsrc/search.rs:399:fn search("),
             None
         );
         assert_eq!(
-            unique_search_line(
-                "Matches: 2. Limited: false.\nsrc/search.rs:399:fn search(",
-                "src/search.rs",
-                "fn search"
-            ),
+            parse("Matches: 1. Limited: true.\nsrc/search.rs:399:fn search("),
             None
         );
     }
@@ -471,9 +585,42 @@ mod tests {
         let missing = ["behavior".into(), "regression".into()];
         let planned_read = |ledger: &Ledger, run: &Run, snapshot: &Snapshot, slots| {
             let budget = DeliveryBudget::plan(ledger, &missing, slots);
-            prewrite_search_read(ledger, run, snapshot, budget.as_ref())
+            prewrite_search_action(ledger, run, snapshot, budget.as_ref())
         };
         assert_eq!(planned_read(&ledger, &run, &baseline, 12), None);
+        ledger.history.pop();
+        ledger.history.push(exchange(
+            ToolCall::Search { query: "Search".into(), path: Some("src/search.rs".into()) },
+            Effect::ReadOnly,
+            ToolResult::new(ToolStatus::Ok, "Matches: 2. Limited: false.\nsrc/search.rs:295:ToolCall::Search { .. } => {\nsrc/search.rs:406:return Err(error(\"Search failed\"));"),
+        ));
+        ledger.history.push(exchange(
+            ToolCall::Search {
+                query: "search".into(),
+                path: Some("src/read.rs".into()),
+            },
+            Effect::ReadOnly,
+            ToolResult::new(
+                ToolStatus::Ok,
+                format!("{HEADER}src/read.rs:26:    (\"search\", \"description\"),"),
+            ),
+        ));
+        let refine = ToolCall::Search {
+            query: "fn search".into(),
+            path: Some("src/search.rs".into()),
+        };
+        assert_eq!(
+            planned_read(&ledger, &run, &baseline, 12),
+            Some(refine.clone())
+        );
+        assert_eq!(planned_read(&ledger, &run, &baseline, 5), None);
+        ledger.history.push(exchange(
+            refine,
+            Effect::ReadOnly,
+            ToolResult::new(ToolStatus::Ok, "Matches: 0. Limited: false.\n"),
+        ));
+        assert_eq!(planned_read(&ledger, &run, &baseline, 12), None);
+        ledger.history.pop();
         ledger.history.push(search("src/search.rs"));
         let expected = ToolCall::ReadFile {
             path: "src/search.rs".into(),

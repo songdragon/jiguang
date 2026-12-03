@@ -944,6 +944,13 @@ impl Context<'_> {
             items.push(PromptItem::Feedback(
                 "The baseline failure is recorded. Use it to make a focused change that can affect the failing behavior, then run the required checks on the changed workspace.".into(),
             ));
+            if action.is_none()
+                && let Some(path) = self.latest_prepared_source()
+            {
+                items.push(PromptItem::Feedback(
+                    format!("Source prepared from a search hit in {path}. Use the exact source and version_id to address the failing behavior before updating related descriptions or tests. Read a specific missing range if the implementation evidence is incomplete.").into(),
+                ));
+            }
         }
         if !self.feedback.is_empty() {
             items.push(PromptItem::Feedback(self.feedback.into()));
@@ -1044,6 +1051,15 @@ impl Context<'_> {
                             failure.workspace_fingerprint == self.workspace.fingerprint
                         })
             })
+    }
+
+    fn latest_prepared_source(&self) -> Option<&str> {
+        let entry = self
+            .history
+            .last()
+            .filter(|entry| entry.intent.replay.is_none())?;
+        let (path, _, source) = source_view::observed_read(entry)?;
+        (!source.is_empty() && self.task.names_path(std::path::Path::new(path))).then_some(path)
     }
 
     fn source_view<'a>(

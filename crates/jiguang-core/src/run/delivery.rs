@@ -277,7 +277,11 @@ impl<'a> DeliveryBudget<'a> {
     }
 
     pub(super) fn can_inspect_before_edit(&self) -> bool {
-        self.remaining_tools > self.reserved.saturating_add(1)
+        self.can_use_discovery_slots_before_edit(1)
+    }
+
+    pub(super) fn can_use_discovery_slots_before_edit(&self, slots: u64) -> bool {
+        self.remaining_tools > self.reserved.saturating_add(slots)
     }
 
     pub(crate) fn has_pending_write(&self) -> bool {
