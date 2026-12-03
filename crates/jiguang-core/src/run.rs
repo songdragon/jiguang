@@ -382,8 +382,12 @@ async fn drive(
                 WorkStop::Deadline.message().into(),
             ));
         }
-        if let Some(reason) = model_budget_stop(&run.budget, ledger.run_attempts, remaining_tokens)
+        if let Some(mut reason) =
+            model_budget_stop(&run.budget, ledger.run_attempts, remaining_tokens)
         {
+            if ledger.run_attempts > 0 && ledger.last_turn_hit_output_limit {
+                reason.push_str(" The last model response reached its per-request output limit.");
+            }
             return Ok((RunOutcome::BudgetExhausted, reason));
         }
         if let Some(check) = early_checks::next_check(ledger, run.budget.tools)
@@ -565,7 +569,12 @@ async fn drive(
         }
         let observed_checks = request::observed_checks(ledger, run, &workspace);
         let historical_baseline_failures = request::historical_baseline_failures(ledger, run);
-        let (user_input, trailing_user_input) = run.profile.place_user_input(&run.user_input);
+        let guidance = if model.preserves_request_prefix() {
+            &run.user_input
+        } else {
+            ledger.prompt_user_input()
+        };
+        let (user_input, trailing_user_input) = run.profile.place_user_input(guidance);
         let pending_creation = delivery
             .as_ref()
             .and_then(delivery::DeliveryBudget::pending_path)

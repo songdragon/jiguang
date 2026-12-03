@@ -152,6 +152,35 @@ pub(crate) struct BaselineFailure {
     pub event_seq: u64,
 }
 
+#[derive(Default)]
+struct ResumeGuidance {
+    text: String,
+    latest_start: usize,
+}
+
+impl ResumeGuidance {
+    // Older CLI histories store a copy of all accumulated input on every run.
+    fn observe(&mut self, previous: &str, current: &str) {
+        if previous == current {
+            return;
+        }
+        let Some(added) = current
+            .strip_prefix(previous)
+            .and_then(|suffix| suffix.strip_prefix('\n'))
+            .filter(|_| !previous.is_empty())
+        else {
+            self.text = current.to_owned();
+            self.latest_start = 0;
+            return;
+        };
+        if self.text[self.latest_start..] != *added {
+            self.text.push('\n');
+            self.latest_start = self.text.len();
+            self.text.push_str(added);
+        }
+    }
+}
+
 pub struct Ledger {
     pub task: Task,
     pub version: u64,
@@ -176,6 +205,7 @@ pub struct Ledger {
     pub(crate) input_calibration: InputCalibration,
     pub(crate) invalid_reply_feedback: String,
     pub(crate) last_turn_hit_output_limit: bool,
+    resume_guidance: ResumeGuidance,
     in_contract_review: bool,
     pub(crate) last_review_edit: Option<usize>,
     pub(crate) review_finding: Option<ReviewFinding>,
@@ -244,6 +274,7 @@ impl Ledger {
             input_calibration: InputCalibration::new(true),
             invalid_reply_feedback: String::new(),
             last_turn_hit_output_limit: false,
+            resume_guidance: ResumeGuidance::default(),
             in_contract_review: false,
             last_review_edit: None,
             review_finding: None,
@@ -256,6 +287,10 @@ impl Ledger {
             ledger.apply(event)?;
         }
         Ok(ledger)
+    }
+
+    pub(crate) fn prompt_user_input(&self) -> &str {
+        &self.resume_guidance.text
     }
 
     /// Prefer the last actual run. A task interrupted during setup can use its original settings.
@@ -337,6 +372,9 @@ impl Ledger {
                     self.invalid_reply_feedback.clear();
                     self.last_turn_hit_output_limit = false;
                 }
+                let previous_input = self.run.as_ref().map(|run| run.user_input.as_str());
+                self.resume_guidance
+                    .observe(previous_input.unwrap_or_default(), &run.user_input);
                 if let Some(request) = &run.repair_regression {
                     self.review_finding = Some(ReviewFinding {
                         snapshot: run.baseline.clone(),
@@ -616,5 +654,29 @@ impl Ledger {
 
     pub(crate) fn revision_history(&self) -> &[ToolExchange] {
         &self.history[self.revision_history_start..]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ResumeGuidance;
+
+    #[test]
+    fn resume_guidance_compacts_only_consecutive_repeated_inputs() {
+        let mut guidance = ResumeGuidance::default();
+        let first = "Line one\nLine two";
+        let repeated = format!("{first}\n{first}");
+        let newer = format!("{repeated}\nA correction");
+        let restored = format!("{newer}\n{first}");
+
+        guidance.observe("", first);
+        guidance.observe(first, &repeated);
+        guidance.observe(&repeated, &repeated);
+        assert_eq!(guidance.text, first);
+        guidance.observe(&repeated, &newer);
+        guidance.observe(&newer, &restored);
+        assert_eq!(guidance.text, format!("{first}\nA correction\n{first}"));
+        guidance.observe(&restored, "Replacement text");
+        assert_eq!(guidance.text, "Replacement text");
     }
 }

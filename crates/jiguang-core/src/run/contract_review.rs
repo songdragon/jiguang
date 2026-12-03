@@ -19,6 +19,7 @@ pub(crate) const DIFF_PREVIEW_BYTES: usize = 12 * 1024;
 pub(super) const MIN_DIFF_PREVIEW_BYTES: usize = 1024;
 pub(crate) const SOURCE_PREVIEW_BYTES: usize = 2048;
 pub(super) const MIN_SOURCE_PREVIEW_BYTES: usize = 512;
+const SCOPED_TEST_READ_LINES: usize = 400;
 
 #[derive(Default)]
 pub(crate) struct ReviewUsage {
@@ -185,7 +186,10 @@ impl ReviewRepair<'_> {
         ToolCall::ReadFile {
             path: self.path.into(),
             start_line: None,
-            end_line: None,
+            end_line: self
+                .finding
+                .externally_reported
+                .then_some(SCOPED_TEST_READ_LINES),
         }
     }
 

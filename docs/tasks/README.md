@@ -189,6 +189,7 @@
 | [JG-0181](JG-0181-paging-quality/README.md) | 复用配对修复并推进分页回归 | P0 | 已完成 | JG-0180 |
 | [JG-0182](JG-0182-paging-closeout/README.md) | 完成真实分页续作与故障注入 | P0 | 已完成 | JG-0181 |
 | [JG-0183](JG-0183-search-recovery/README.md) | 长行搜索续作与预算复核 | P0 | 进行中 | JG-0182 |
+| [JG-0184](JG-0184-metered-output-retry/README.md) | 用量回执与续作输入压缩 | P0 | 进行中 | JG-0183 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

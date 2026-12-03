@@ -175,7 +175,8 @@ fn resumed_formatter_requires_every_diagnosed_file_to_be_granted() {
 fn baseline_review_repair_binds_current_test_version_and_rejects_other_paths() {
     let fixture = Fixture::new("implementation\n");
     let path = fixture.workspace.join("regression.txt");
-    fs::write(&path, "weak test\n").unwrap();
+    let leading_lines = "fixture setup\n".repeat(204);
+    fs::write(&path, format!("{leading_lines}weak test\n")).unwrap();
     let check = json!({
         "id": "regression", "requirement": "Regression fixture remains readable",
         "after_write": "regression.txt", "argv": ["test", "-s", "regression.txt"],
@@ -212,7 +213,10 @@ fn baseline_review_repair_binds_current_test_version_and_rejects_other_paths() {
         0,
     );
     assert_eq!(status["outcome"], "completed");
-    assert_eq!(fs::read_to_string(path).unwrap(), "strong test\n");
+    assert_eq!(
+        fs::read_to_string(path).unwrap(),
+        format!("{leading_lines}strong test\n")
+    );
     assert_eq!(
         fs::read_to_string(fixture.workspace.join("app.py")).unwrap(),
         "implementation\n"

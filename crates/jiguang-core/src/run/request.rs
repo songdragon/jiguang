@@ -616,7 +616,16 @@ impl<'a> RequestMode<'a, '_> {
         review_usage: &ReviewUsage,
     ) -> Option<InputTokenEstimate> {
         let standard = model.estimate_input_tokens(bytes)?;
-        if matches!(self, Self::ReviewCloseout(_))
+        let retrying_full_review = context.last_turn_hit_output_limit
+            && matches!(
+                self,
+                Self::ReviewDecision {
+                    full_diff: true,
+                    ..
+                }
+            )
+            && standard.tokens > available_input;
+        if (matches!(self, Self::ReviewCloseout(_)) || retrying_full_review)
             && model.supports_receipt_calibration()
             && let Some(estimate) = review_usage
                 .estimate_closeout(bytes)

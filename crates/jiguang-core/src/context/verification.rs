@@ -731,11 +731,16 @@ impl Context<'_> {
             && let Some((failure, path, _)) = self.located_implementation_failure(failures)
             && let Some(source) = self.verification_view(windows)
         {
+            let instructions = if self.last_turn_hit_output_limit {
+                "The previous response reached the output limit. Submit one edit_file call directly with the shown version_id. Use short exact old/new fragments for the lines that need to change. Preserve the other task requirements. The runtime reruns the registered checks."
+            } else {
+                "Fix the recorded implementation failure. Copy the version_id shown in source_view and the exact old text without line labels into one edit_file call. Preserve the other task requirements. The runtime reruns the registered checks."
+            };
             return self.versioned_repair_request(
                 source,
                 output,
                 tools,
-                "Fix the recorded implementation failure. Copy the version_id shown in source_view and the exact old text without line labels into one edit_file call. Preserve the other task requirements. The runtime reruns the registered checks.",
+                instructions,
                 json!({
                     "implementation_path": path,
                     "failed_registered_check": {
