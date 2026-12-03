@@ -1,0 +1,7 @@
+{
+  "patch_sha256": "f7a8d53e35c9a954a7126bc07378808b897dea08b98d9758aa30227445ae9c9e",
+  "reply": {
+    "outcome": "finish",
+    "message": "The diff matches all requests: the free search_preview in tools.rs bounds the rendered text to 512 bytes including ellipses, keeps the first match (whole literal up to 256 bytes, at least 128 bytes for longer ones) on contiguous UTF-8 source text, the tool description explains the preview, and search_preview.rs parses status --events JSONL via serde_json, joins execution IDs, and asserts the byte cap, first-match position, UTF-8 validity and omission markers. All registered checks (behavior, compile, format, quality, regression, edge) passed on the final working tree."
+  }
+}

@@ -113,6 +113,9 @@ fn wire_facts(wire: &Value) -> Value {
     let decoded: Vec<Value> = items.clone()
         .filter_map(|text| serde_json::from_str(text).ok())
         .collect();
+    let numbered_edit_scope = wire["tools"].as_array().into_iter().flatten()
+        .find(|tool| tool["name"] == "edit_line_ranges")
+        .map(|tool| tool.get("input_schema").unwrap_or(&tool["parameters"]).clone());
     let sources = decoded
         .iter()
         .filter_map(|item| item["source_view"].as_array())
@@ -140,6 +143,7 @@ fn wire_facts(wire: &Value) -> Value {
         .collect();
     json!({
         "tools": tools, "source": source_rows,
+        "numbered_edit_scope": numbered_edit_scope,
         "implementation_path": decoded.iter().find_map(|item| item.get("implementation_path")),
         "cli_ready": cli.is_some_and(|item| item["ready_to_edit"] == true),
         "thinking": wire["thinking"]["type"],

@@ -1487,7 +1487,7 @@ fn normalize_completion_only(
     let ModelTurn::Finish { message } = &reply.turn else {
         return Err(invalid("A completion-only request cannot execute tools."));
     };
-    let proposed = serde_json::from_str::<CompletionProposal>(message)
+    let proposed = serde_json::from_str::<CompletionProposal>(completion_payload(message))
         .map_err(|_| invalid("A completion-only reply requires a JSON outcome and message."))?;
     reply.turn = match proposed {
         CompletionProposal::Finish { message } => ModelTurn::Finish { message },
@@ -1506,6 +1506,17 @@ fn normalize_completion_only(
         }
     };
     Ok(reply)
+}
+
+fn completion_payload(message: &str) -> &str {
+    let message = message.trim();
+    let Some((opening, body)) = message.split_once('\n') else {
+        return message;
+    };
+    if matches!(opening.trim_end(), "```json" | "```") {
+        return body.strip_suffix("\n```").unwrap_or(message);
+    }
+    message
 }
 
 fn validate_calls(
@@ -1749,5 +1760,35 @@ async fn execute_until(
             execution.await
         }
         result = &mut execution => result,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn completion_accepts_a_single_fenced_verdict_and_preserves_its_scope() {
+        let reply = |message: &str| ModelReply {
+            turn: ModelTurn::Finish {
+                message: message.into(),
+            },
+            usage: None,
+            assistant_replay: None,
+        };
+        let json = r#"{"outcome":"needs_input","message":"Missing regression coverage."}"#;
+        let fenced = format!("```json\r\n{json}\r\n```");
+        let result = normalize_completion_only(reply(&fenced), true).unwrap();
+        assert!(
+            matches!(result.turn, ModelTurn::NeedsInput { message } if message == "Missing regression coverage.")
+        );
+
+        let with_prose = format!("Draft verdict\n{fenced}");
+        assert!(normalize_completion_only(reply(&with_prose), true).is_err());
+        let extra_fields =
+            "```json\n{\"outcome\":\"finish\",\"message\":\"Done\",\"extra\":true}\n```";
+        assert!(normalize_completion_only(reply(extra_fields), true).is_err());
+        let repair = "```json\n{\"outcome\":\"repair_regression\",\"criterion_id\":\"regression\",\"message\":\"Missing coverage\"}\n```";
+        assert!(normalize_completion_only(reply(repair), false).is_err());
     }
 }

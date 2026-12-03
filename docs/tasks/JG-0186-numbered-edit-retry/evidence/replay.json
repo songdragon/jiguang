@@ -1,0 +1,260 @@
+{
+  "before": {
+    "first_candidate": {
+      "input_bytes": 20836,
+      "repeated_read_receipts": 0
+    },
+    "fixture_request_bytes": 20836,
+    "message": "Captured the next request locally.",
+    "model_error_messages": [],
+    "outcome": "needs_input",
+    "remaining": 15500,
+    "reservation": {
+      "input": {
+        "method": "deep_seek_flash_messages",
+        "tokens": 10546
+      },
+      "output_tokens": 1900
+    },
+    "wire_facts": {
+      "allows_unwired_public_method": false,
+      "cli_ready": false,
+      "complete_diff_bytes": null,
+      "has_baseline_assertion_tail": false,
+      "has_changed_arity_caller": false,
+      "has_cli_tool_result_fields": false,
+      "has_current_edit_version_guidance": false,
+      "has_current_failure": false,
+      "has_edit_parameter_feedback": false,
+      "has_fixture_helpers": false,
+      "has_project_instructions": false,
+      "has_read_only_dependency_caller": false,
+      "has_scoped_result_assertion": false,
+      "has_separate_helper_guidance": false,
+      "has_shared_arity_repair": false,
+      "has_tool_description_anchor": false,
+      "has_two_run_fixture_contract": false,
+      "has_unchanged_tool_docs": false,
+      "has_verify_fixture": false,
+      "has_wiring_anchors": false,
+      "implementation_path": null,
+      "includes_local_compatibility_guidance": false,
+      "includes_new_method_body_guidance": false,
+      "numbered_edit_scope": null,
+      "repeated_read_receipts": 0,
+      "requires_new_method_calls": false,
+      "source": [],
+      "thinking": "disabled",
+      "tools": [
+        {
+          "name": "edit_file",
+          "paths": [
+            "crates/jiguang-cli/tests/search_preview.rs"
+          ]
+        }
+      ],
+      "verified_check_count": null
+    }
+  },
+  "after": {
+    "first_candidate": {
+      "input_bytes": 14100,
+      "repeated_read_receipts": 0
+    },
+    "fixture_request_bytes": 14100,
+    "message": "Captured the next request locally.",
+    "model_error_messages": [],
+    "outcome": "needs_input",
+    "remaining": 15500,
+    "reservation": {
+      "input": {
+        "method": "deep_seek_flash_messages",
+        "tokens": 7178
+      },
+      "output_tokens": 1900
+    },
+    "wire_facts": {
+      "allows_unwired_public_method": false,
+      "cli_ready": false,
+      "complete_diff_bytes": null,
+      "has_baseline_assertion_tail": false,
+      "has_changed_arity_caller": false,
+      "has_cli_tool_result_fields": false,
+      "has_current_edit_version_guidance": false,
+      "has_current_failure": false,
+      "has_edit_parameter_feedback": false,
+      "has_fixture_helpers": false,
+      "has_project_instructions": false,
+      "has_read_only_dependency_caller": false,
+      "has_scoped_result_assertion": false,
+      "has_separate_helper_guidance": false,
+      "has_shared_arity_repair": false,
+      "has_tool_description_anchor": false,
+      "has_two_run_fixture_contract": false,
+      "has_unchanged_tool_docs": false,
+      "has_verify_fixture": false,
+      "has_wiring_anchors": false,
+      "implementation_path": null,
+      "includes_local_compatibility_guidance": false,
+      "includes_new_method_body_guidance": false,
+      "numbered_edit_scope": {
+        "additionalProperties": false,
+        "properties": {
+          "edits": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "end_line": {
+                  "maximum": 367,
+                  "minimum": 322,
+                  "type": "integer"
+                },
+                "new": {
+                  "type": "string"
+                },
+                "start_line": {
+                  "maximum": 367,
+                  "minimum": 322,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "start_line",
+                "end_line",
+                "new"
+              ],
+              "type": "object"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "type": "array"
+          },
+          "version_id": {
+            "enum": [
+              88
+            ],
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version_id",
+          "edits"
+        ],
+        "type": "object"
+      },
+      "repeated_read_receipts": 0,
+      "requires_new_method_calls": false,
+      "source": [],
+      "thinking": "disabled",
+      "tools": [
+        {
+          "name": "edit_line_ranges",
+          "paths": null
+        }
+      ],
+      "verified_check_count": null
+    }
+  },
+  "scripted": {
+    "request": {
+      "first_candidate": {
+        "input_bytes": 14103,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": 14103,
+      "message": "Model request limit reached (1/1). 15498 task-budget tokens remain.",
+      "model_error_messages": [],
+      "outcome": "budget_exhausted",
+      "remaining": 15500,
+      "reservation": {
+        "input": {
+          "method": "deep_seek_flash_messages",
+          "tokens": 7180
+        },
+        "output_tokens": 1900
+      },
+      "wire_facts": {
+        "allows_unwired_public_method": false,
+        "cli_ready": false,
+        "complete_diff_bytes": null,
+        "has_baseline_assertion_tail": false,
+        "has_changed_arity_caller": false,
+        "has_cli_tool_result_fields": false,
+        "has_current_edit_version_guidance": false,
+        "has_current_failure": false,
+        "has_edit_parameter_feedback": false,
+        "has_fixture_helpers": false,
+        "has_project_instructions": false,
+        "has_read_only_dependency_caller": false,
+        "has_scoped_result_assertion": false,
+        "has_separate_helper_guidance": false,
+        "has_shared_arity_repair": false,
+        "has_tool_description_anchor": false,
+        "has_two_run_fixture_contract": false,
+        "has_unchanged_tool_docs": false,
+        "has_verify_fixture": false,
+        "has_wiring_anchors": false,
+        "implementation_path": null,
+        "includes_local_compatibility_guidance": false,
+        "includes_new_method_body_guidance": false,
+        "numbered_edit_scope": {
+          "additionalProperties": false,
+          "properties": {
+            "edits": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "end_line": {
+                    "maximum": 367,
+                    "minimum": 322,
+                    "type": "integer"
+                  },
+                  "new": {
+                    "type": "string"
+                  },
+                  "start_line": {
+                    "maximum": 367,
+                    "minimum": 322,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "start_line",
+                  "end_line",
+                  "new"
+                ],
+                "type": "object"
+              },
+              "maxItems": 8,
+              "minItems": 1,
+              "type": "array"
+            },
+            "version_id": {
+              "enum": [
+                88
+              ],
+              "type": "integer"
+            }
+          },
+          "required": [
+            "version_id",
+            "edits"
+          ],
+          "type": "object"
+        },
+        "repeated_read_receipts": 0,
+        "requires_new_method_calls": false,
+        "source": [],
+        "thinking": "disabled",
+        "tools": [
+          {
+            "name": "edit_line_ranges",
+            "paths": null
+          }
+        ],
+        "verified_check_count": null
+      }
+    },
+    "only_selected_occurrence_changed": true
+  }
+}

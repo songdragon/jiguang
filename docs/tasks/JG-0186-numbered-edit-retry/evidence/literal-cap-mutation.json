@@ -1,0 +1,19 @@
+{
+  "old": "let trimmed = window_end.saturating_sub(MARKER.len()).max(window_start);",
+  "new": "let trimmed = if query.len() > 256 { window_end } else { window_end.saturating_sub(MARKER.len()).max(window_start) };",
+  "cases": {
+    "archived": {
+      "patch_sha256": "9fcdf82e977261713ac9849b8e99c61b23b7ae70b373774c33bea59e09fb1458",
+      "exit_code": 0,
+      "assertions": []
+    },
+    "current": {
+      "patch_sha256": "4f6ba5b30ce8e0cc332176cc42175c8ecc602b6496e0af149718da5a40c156d2",
+      "exit_code": 101,
+      "assertions": [
+        "thread 'search_preview_keeps_long_literal_within_limit' (86252827) panicked at crates/jiguang-cli/tests/search_preview.rs:155:5:",
+        "preview is 515 bytes, exceeds 512: \"\u2026xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u2026\""
+      ]
+    }
+  }
+}
