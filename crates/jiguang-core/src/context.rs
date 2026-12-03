@@ -103,6 +103,8 @@ pub struct Context<'a> {
     pub tools: &'a [ToolSpec],
     #[serde(skip)]
     pub feedback: &'a str,
+    #[serde(skip)]
+    pub(crate) last_turn_hit_output_limit: bool,
     pub omitted_tool_exchanges: usize,
     #[serde(skip)]
     pub history: &'a [ToolExchange],
@@ -1590,6 +1592,7 @@ mod tests {
             profile,
             tools: &[],
             feedback: "",
+            last_turn_hit_output_limit: false,
             omitted_tool_exchanges: 0,
             history: &[],
             assistant_replays: &HashMap::new(),
@@ -1658,6 +1661,7 @@ mod tests {
             profile,
             tools: &[],
             feedback: "",
+            last_turn_hit_output_limit: false,
             omitted_tool_exchanges: 0,
             history: &[],
             assistant_replays: &HashMap::new(),
@@ -1789,6 +1793,7 @@ mod tests {
             profile,
             tools: &profile.tools(true),
             feedback: "",
+            last_turn_hit_output_limit: false,
             omitted_tool_exchanges: 0,
             history: &history,
             assistant_replays: &HashMap::new(),
@@ -1965,6 +1970,7 @@ mod tests {
             profile,
             tools: &profile.tools(false),
             feedback: "",
+            last_turn_hit_output_limit: false,
             omitted_tool_exchanges: 0,
             history: &history,
             assistant_replays: &HashMap::from([("signed".into(), ReplayRef("private-ref".into()))]),
@@ -2156,6 +2162,7 @@ mod tests {
             profile: ProfileId::BaselineV1,
             tools: &tools,
             feedback: "Keep this correction",
+            last_turn_hit_output_limit: false,
             omitted_tool_exchanges: 0,
             history: &history,
             assistant_replays: &HashMap::new(),

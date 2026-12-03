@@ -169,6 +169,7 @@ pub struct Ledger {
     pub(crate) review_usage: ReviewUsage,
     pub(crate) input_calibration: InputCalibration,
     pub(crate) invalid_reply_feedback: String,
+    pub(crate) last_turn_hit_output_limit: bool,
     in_contract_review: bool,
     pub(crate) last_review_edit: Option<usize>,
     pub run_tools: u64,
@@ -235,6 +236,7 @@ impl Ledger {
             review_usage: ReviewUsage::default(),
             input_calibration: InputCalibration::new(true),
             invalid_reply_feedback: String::new(),
+            last_turn_hit_output_limit: false,
             in_contract_review: false,
             last_review_edit: None,
             run_tools: 0,
@@ -324,6 +326,7 @@ impl Ledger {
                     .begin_run(same_model_context && self.pending_reservation.is_none());
                 if !same_model_context || !self.resumes_same_snapshot(&run) {
                     self.invalid_reply_feedback.clear();
+                    self.last_turn_hit_output_limit = false;
                 }
                 self.run = Some(run);
                 self.report = None;
@@ -363,21 +366,24 @@ impl Ledger {
                     input_sample.is_some(),
                 );
                 self.in_contract_review &= error.is_none();
+                self.last_turn_hit_output_limit =
+                    error.as_ref().is_some_and(ModelError::hit_output_limit);
                 self.invalid_reply_feedback.clear();
                 if let Some(error) = &error
-                    && error.kind == crate::model::ModelErrorKind::InvalidOutput
+                    && (error.kind == crate::model::ModelErrorKind::InvalidOutput
+                        || self.last_turn_hit_output_limit)
                 {
                     self.invalid_reply_feedback
                         .push_str("Previous model attempt failed: ");
                     self.invalid_reply_feedback
                         .extend(error.message.chars().take(512));
                 }
-                let output_limited = error.as_ref().is_some_and(|error| {
-                    error.kind == crate::model::ModelErrorKind::InvalidOutput
-                        && error.message.contains("max_output_tokens")
-                });
-                self.review_usage
-                    .settle(usage, reservation, error.is_none(), output_limited);
+                self.review_usage.settle(
+                    usage,
+                    reservation,
+                    error.is_none(),
+                    self.last_turn_hit_output_limit,
+                );
                 if let Some(usage) = usage {
                     self.run_tokens = self.run_tokens.saturating_add(usage.total());
                 } else {

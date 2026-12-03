@@ -1,0 +1,42 @@
+{
+  "model": "glm-5.4",
+  "endpoint": "https://open.bigmodel.cn/api/anthropic/v1/messages",
+  "results": {
+    "disabled": {
+      "blocks": [
+        {
+          "type": "tool_use",
+          "signature_present": false
+        }
+      ],
+      "deltas": [
+        "input_json_delta"
+      ],
+      "usage": {
+        "input_tokens": 164,
+        "output_tokens": 6,
+        "cache_read_input_tokens": 0
+      },
+      "http_status": 200,
+      "stop_reason": "tool_use"
+    },
+    "enabled": {
+      "blocks": [
+        {
+          "type": "tool_use",
+          "signature_present": false
+        }
+      ],
+      "deltas": [
+        "input_json_delta"
+      ],
+      "usage": {
+        "input_tokens": 164,
+        "output_tokens": 6,
+        "cache_read_input_tokens": 0
+      },
+      "http_status": 200,
+      "stop_reason": "tool_use"
+    }
+  }
+}

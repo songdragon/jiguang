@@ -533,6 +533,24 @@ impl RequestMode<'_, '_> {
     }
 }
 
+fn cli_source_coverage(facts: &serde_json::Value) -> SourceCoverage {
+    let mut coverage = SourceCoverage::default();
+    let sources = facts["current_behavior_and_cli_source"]["source"]
+        .as_array()
+        .into_iter()
+        .flatten();
+    for observation in sources.chain(std::iter::once(&facts["observed_project_guide"])) {
+        if let Some(path) = observation["path"].as_str()
+            && let Some(source) = observation["untrusted_source"]
+                .as_str()
+                .or_else(|| observation["observed_source"].as_str())
+        {
+            coverage.record(path, source);
+        }
+    }
+    coverage
+}
+
 pub(super) fn prepare_request(
     context: &mut Context<'_>,
     repair: Option<&RepairView<'_>>,
@@ -820,6 +838,14 @@ pub(super) fn prepare_request(
                 })
             {
                 return view.coverage();
+            }
+            if cli_contract
+                && let Some(facts) = input.items.iter().find_map(|item| match item {
+                    PromptItem::TaskProjection(facts) => Some(facts),
+                    _ => None,
+                })
+            {
+                return cli_source_coverage(facts);
             }
             SourceCoverage::default()
         };
@@ -1336,6 +1362,7 @@ mod tests {
             tools: &[],
             granted_commands: &[],
             feedback: "",
+            last_turn_hit_output_limit: false,
             omitted_tool_exchanges: 0,
             history: &[],
             assistant_replays: &ledger.assistant_replays,
@@ -1558,6 +1585,7 @@ mod tests {
             profile: run.profile,
             tools: &run.profile.tools(false),
             feedback: "",
+            last_turn_hit_output_limit: false,
             omitted_tool_exchanges: 0,
             history: &history,
             assistant_replays: &ledger.assistant_replays,
@@ -1687,6 +1715,7 @@ mod tests {
             profile: run.profile,
             tools: &run.profile.tools(false),
             feedback: "",
+            last_turn_hit_output_limit: false,
             omitted_tool_exchanges: 0,
             history: &ledger.history,
             assistant_replays: &ledger.assistant_replays,
@@ -1856,6 +1885,7 @@ mod tests {
             profile,
             tools: &profile.tools(false),
             feedback: "",
+            last_turn_hit_output_limit: false,
             omitted_tool_exchanges: 0,
             history: &history,
             assistant_replays: &ledger.assistant_replays,

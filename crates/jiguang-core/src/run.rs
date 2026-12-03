@@ -534,6 +534,7 @@ async fn drive(
             } else {
                 &feedback
             },
+            last_turn_hit_output_limit: ledger.last_turn_hit_output_limit,
             omitted_tool_exchanges: 0,
             history: &ledger.history,
             assistant_replays: &ledger.assistant_replays,
@@ -668,7 +669,7 @@ async fn drive(
                     DeliveryMode::FirstAction(action, &visible_source, &restored_source)
                 }
                 None if compact_delivery => DeliveryMode::Regression,
-                None if cli_contract => DeliveryMode::CliContract(&guide_paths),
+                None if cli_contract => DeliveryMode::CliContract(&guide_paths, &visible_source),
                 None => DeliveryMode::Normal,
             };
             validate_reply(
@@ -995,7 +996,7 @@ fn recover_pending(
 enum DeliveryMode<'a> {
     Normal,
     Regression,
-    CliContract(&'a [&'a str]),
+    CliContract(&'a [&'a str], &'a SourceCoverage),
     FirstAction(
         delivery::FirstAction,
         &'a SourceCoverage,
@@ -1015,15 +1016,15 @@ fn validate_reply(
     if completion_only {
         return normalize_completion_only(reply).map(|reply| (reply, false));
     }
-    if let DeliveryMode::CliContract(guide_paths) = mode {
-        prepare_cli_contract_reply(&mut reply, &ledger.task, guide_paths).map_err(|message| {
-            ModelError {
+    if let DeliveryMode::CliContract(guide_paths, visible) = mode {
+        prepare_cli_contract_reply(&mut reply, &ledger.task, guide_paths, visible).map_err(
+            |message| ModelError {
                 kind: ModelErrorKind::InvalidOutput,
                 message: message.into(),
                 usage: reply.usage,
                 retry_after_ms: None,
-            }
-        })?;
+            },
+        )?;
     }
     let mut restores_source = false;
     if let Some(calls) = reply.turn.tool_requests_mut() {
@@ -1037,7 +1038,7 @@ fn validate_reply(
                     DeliveryMode::Regression => delivery
                         .map_or(Ok(()), |budget| budget.validate_compact_batch(calls))
                         .map(|()| None),
-                    DeliveryMode::CliContract(_) => Ok(None),
+                    DeliveryMode::CliContract(..) => Ok(None),
                     DeliveryMode::FirstAction(action, visible, restored) => action
                         .select(calls, delivery, ledger, visible, restored)
                         .map(Some),
@@ -1071,12 +1072,14 @@ fn prepare_cli_contract_reply(
     reply: &mut ModelReply,
     task: &crate::task::Task,
     guide_paths: &[&str],
+    visible: &SourceCoverage,
 ) -> Result<(), &'static str> {
     let Some(original) = reply.turn.tool_requests_mut() else {
         return Ok(());
     };
     let mut kept = Vec::with_capacity(original.len());
     let mut omitted_read = false;
+    let mut repeated_read = false;
     for request in original.iter() {
         if let ToolCall::Verify { criterion_id } = &request.call
             && criterion_id == "behavior"
@@ -1101,6 +1104,10 @@ fn prepare_cli_contract_reply(
                         "ReadFile requires a positive starting line and an ending line at or after it.",
                     );
                 }
+                if visible.contains_range(path, start, end) {
+                    repeated_read = true;
+                    continue;
+                }
                 *start_line = Some(start);
                 *end_line = Some(end);
             }
@@ -1122,7 +1129,9 @@ fn prepare_cli_contract_reply(
         kept.push(request);
     }
     if kept.is_empty() {
-        return Err(if omitted_read {
+        return Err(if repeated_read {
+            "Those exact lines are already visible. Use the recorded versions to edit, or read a range with missing lines."
+        } else if omitted_read {
             "Select a path from the read_file tool or use the observed source to edit a named file."
         } else {
             "The current behavior failure has already been recorded. Edit the named files or read the source you need. Verification runs after a confirmed edit."

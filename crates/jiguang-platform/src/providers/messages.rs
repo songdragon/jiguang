@@ -24,6 +24,7 @@ pub struct Messages {
     model: String,
     key: Option<String>,
     thinking: MessagesThinking,
+    deepseek_flash: bool,
     prefix_bound: bool,
     replay: Option<PrivateReplayStore>,
     input_estimate_method: InputEstimateMethod,
@@ -71,6 +72,7 @@ impl Messages {
             model: model.into(),
             key,
             thinking,
+            deepseek_flash: vendor == MessagesVendor::DeepSeek && model == "deepseek-flash",
             prefix_bound,
             replay,
             input_estimate_method,
@@ -78,10 +80,7 @@ impl Messages {
     }
 
     fn request_thinking(&self, request: &ModelRequest<'_>) -> MessagesThinking {
-        if !matches!(
-            self.input_estimate_method,
-            InputEstimateMethod::DeepSeekFlashMessages
-        ) {
+        if !self.deepseek_flash {
             return self.thinking;
         }
         match request.tools {
@@ -697,7 +696,10 @@ impl MessageStream {
     fn finish(&self) -> Result<ParsedTurn, ModelError> {
         let reason = match self.stop_reason.as_deref() {
             Some("max_tokens") => {
-                return Err(self.invalid("Messages turn exceeded the output limit."));
+                return Err(self.error(
+                    Kind::OutputLimit,
+                    "Messages turn exceeded the output limit.",
+                ));
             }
             Some("model_context_window_exceeded") => {
                 return Err(self.error(

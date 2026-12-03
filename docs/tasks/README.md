@@ -141,6 +141,7 @@
 | [JG-0133](JG-0133-focused-write-retries/README.md) | 保留跨层 CLI 与编译修复的写入阶段 | P0 | 进行中 | JG-0132 |
 | [JG-0134](JG-0134-compiler-contract-continuation/README.md) | 从编译诊断继续 CLI 接线与缺失定义修复 | P0 | 进行中 | JG-0133 |
 | [JG-0135](JG-0135-scoped-paths-and-bindings/README.md) | 保留修复证据并校准局部编辑预算 | P0 | 进行中 | JG-0134 |
+| [JG-0136](JG-0136-output-limit-retry/README.md) | 修复输出截断重试与可见源码重复读取 | P0 | 进行中 | JG-0135 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

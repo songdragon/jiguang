@@ -261,7 +261,7 @@ fn handle_event(
                 .and_then(Value::as_str)
                 .unwrap_or("unknown");
             let kind = if reason == "max_output_tokens" {
-                Kind::InvalidOutput
+                Kind::OutputLimit
             } else {
                 Kind::Permanent
             };
@@ -501,7 +501,7 @@ mod tests {
             Err(error) => error,
             Ok(_) => panic!("incomplete turn was accepted"),
         };
-        assert_eq!(error.kind, Kind::InvalidOutput);
+        assert_eq!(error.kind, Kind::OutputLimit);
         event["type"] = Value::String("response.completed".into());
         assert!(handle_event(&event, &mut |_| {}).is_err());
     }

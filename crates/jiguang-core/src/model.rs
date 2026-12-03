@@ -160,6 +160,7 @@ impl Usage {
 pub enum ModelErrorKind {
     Retryable,
     InvalidOutput,
+    OutputLimit,
     ContextLimit,
     Permanent,
     ReplayUnavailable,
@@ -190,6 +191,16 @@ impl ModelError {
     pub fn with_retry_after_ms(mut self, retry_after_ms: Option<u64>) -> Self {
         self.retry_after_ms = retry_after_ms;
         self
+    }
+
+    pub(crate) fn hit_output_limit(&self) -> bool {
+        self.kind == ModelErrorKind::OutputLimit
+            || (self.kind == ModelErrorKind::InvalidOutput
+                && matches!(
+                    self.message.as_str(),
+                    "Messages turn exceeded the output limit."
+                        | "Responses turn incomplete (max_output_tokens)."
+                ))
     }
 }
 

@@ -1,0 +1,145 @@
+{
+  "binary_sha256": "85ecae2427bf9c48e9f93fa96c451b77d77fbbc45c1694ba5f250f04eccbb7a3",
+  "model": {
+    "provider": "responses",
+    "model": "gpt-6.2-sol",
+    "endpoint": "https://api.openai.com/v1/responses",
+    "api_key_env": "OPENAI_API_KEY"
+  },
+  "profile": "openai-responses-v9",
+  "run_id": "51174254-ab96-4eb1-9bd2-cc4572d549f0",
+  "resumed_from": "12a92d7f-9279-4ce7-acdb-4bc16381c4d3",
+  "budget": {
+    "steps": 16,
+    "tools": 30,
+    "tokens": 15000,
+    "seconds": 150,
+    "request_seconds": 55,
+    "input_bytes": 32000,
+    "output_tokens": 5000
+  },
+  "requests": [
+    {
+      "seq": 162,
+      "attempt": 1,
+      "input_bytes": 14756,
+      "token_reservation": {
+        "input": {
+          "tokens": 7710,
+          "method": "receipt_calibrated"
+        },
+        "output_tokens": 5000
+      },
+      "usage": {
+        "input_tokens": 3682,
+        "output_tokens": 119
+      },
+      "error": null,
+      "input_sample": null
+    },
+    {
+      "seq": 170,
+      "attempt": 2,
+      "input_bytes": 14756,
+      "token_reservation": {
+        "input": {
+          "tokens": 7710,
+          "method": "receipt_calibrated"
+        },
+        "output_tokens": 3489
+      },
+      "usage": {
+        "input_tokens": 3682,
+        "output_tokens": 114
+      },
+      "error": null,
+      "input_sample": null
+    }
+  ],
+  "tools": [
+    {
+      "seq": 165,
+      "call": {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/src/inspection.rs",
+        "start_line": 1,
+        "end_line": 85
+      },
+      "status": "ok",
+      "result_seq": 166
+    },
+    {
+      "seq": 167,
+      "call": {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/event_pages.rs",
+        "start_line": 1,
+        "end_line": 96
+      },
+      "status": "error",
+      "result_seq": 168
+    },
+    {
+      "seq": 173,
+      "call": {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/event_pages.rs",
+        "start_line": 1,
+        "end_line": 96
+      },
+      "status": "error",
+      "result_seq": 174
+    }
+  ],
+  "checks": [],
+  "report": {
+    "outcome": "budget_exhausted",
+    "steps": 2,
+    "tools": 3,
+    "known_tokens": 7597,
+    "estimated_tokens": 0,
+    "unmeasured_requests": 0,
+    "token_budget_overrun": 0,
+    "workspace_diff": {
+      "id": "f7b540e49f77492f20c9628dfdf60ad9be8979c18108537956d4f2e12d6895e2",
+      "bytes": 2466,
+      "truncated": false
+    },
+    "workspace_snapshot": {
+      "fingerprint": "ab1c833a768dafa9ecbfafb0755db86e0c706ce2eb092993696dd6b4b1ec871d",
+      "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+    },
+    "verified_checks": [],
+    "missing_criteria": [
+      "behavior",
+      "compile",
+      "format",
+      "quality",
+      "regression"
+    ],
+    "missing_checks": [
+      {
+        "criterion_id": "behavior",
+        "reason": "failed"
+      },
+      {
+        "criterion_id": "compile",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "format",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "regression",
+        "reason": "not_run"
+      }
+    ],
+    "message": "Token budget has 7403 remaining. Required context is estimated at 7710 input tokens and needs 1536 output tokens."
+  },
+  "candidate_sha256": "4195194d67647c9cd75cd942bffef8082d99ef87698b274c61dc7d0a39e4719e"
+}

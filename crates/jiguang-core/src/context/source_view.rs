@@ -142,7 +142,7 @@ pub(crate) struct SourceCoverage {
 }
 
 impl SourceCoverage {
-    fn record(&mut self, path: &str, source: &str) {
+    pub(crate) fn record(&mut self, path: &str, source: &str) {
         self.files
             .entry(path.to_owned())
             .or_default()
@@ -153,6 +153,12 @@ impl SourceCoverage {
         self.files
             .get(path)
             .is_some_and(|lines| lines.contains(&line))
+    }
+
+    pub(crate) fn contains_range(&self, path: &str, start: usize, end: usize) -> bool {
+        self.files.get(path).is_some_and(|lines| {
+            lines.range(start..=end).count() == end.saturating_sub(start).saturating_add(1)
+        })
     }
 
     pub(crate) fn record_observation(&mut self, entry: &ToolExchange) {

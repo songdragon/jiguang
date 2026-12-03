@@ -249,6 +249,14 @@ pub(super) fn accepts_failure_receipt(
     kind: ModelErrorKind,
     decoded_reply: bool,
 ) -> bool {
+    if kind == ModelErrorKind::OutputLimit {
+        return matches!(
+            profile,
+            ProfileId::OpenAiResponsesV8
+                | ProfileId::OpenAiResponsesV9
+                | ProfileId::DeepSeekFlashMessagesV19
+        );
+    }
     if kind != ModelErrorKind::InvalidOutput {
         return false;
     }
@@ -541,6 +549,11 @@ mod tests {
         assert!(!accepts_failure_receipt(
             ProfileId::DeepSeekFlashMessagesV17,
             ModelErrorKind::InvalidOutput,
+            false
+        ));
+        assert!(accepts_failure_receipt(
+            ProfileId::DeepSeekFlashMessagesV19,
+            ModelErrorKind::OutputLimit,
             false
         ));
     }

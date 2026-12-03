@@ -55,3 +55,5 @@ DeepSeek Flash 的模型窗口是 1M token。这次 Flash 续作的本地限制�
 在实际隔离检查点用本地协议夹具提交预制补丁。GPT 读取不存在的回归文件后仍保持聚焦，前两次请求均为 **13,137 字节**，随后两处编辑通过登记行为和质量检查。Flash 使用实际工具写入缺失函数和常量，登记编译和行为检查通过。另一场回放拒绝了仍缺定义的调用移动和空函数提案，工具范围保持稳定。两例均恢复原检查点。预制补丁验证了运行时能执行修复路径。[修复回放](evidence/repair-replay.json) · [无效提案回放](evidence/guard-replay.json) · [复现脚本](evidence/repair_replay.py)
 
 格式、严格 Clippy、227 项 Rust 测试、离线评估 20/20、写后恢复 4/4 和签名 Messages 恢复回放通过。[离线评估](evidence/offline.json) · [签名恢复](evidence/recovery.json)
+
+供应商输出截断恢复与可见源码去重见 [JG-0136](../JG-0136-output-limit-retry/README.md)。

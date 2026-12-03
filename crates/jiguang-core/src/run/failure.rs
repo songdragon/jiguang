@@ -29,7 +29,8 @@ pub(super) fn decide_model_failure(
     invalid_output_hint: &str,
 ) -> FailureAction {
     use ModelErrorKind::{
-        Cancelled, ContextLimit, InvalidOutput, Permanent, ReplayUnavailable, Retryable, Timeout,
+        Cancelled, ContextLimit, InvalidOutput, OutputLimit, Permanent, ReplayUnavailable,
+        Retryable, Timeout,
     };
 
     let ModelError {
@@ -54,7 +55,7 @@ pub(super) fn decide_model_failure(
             outcome: RunOutcome::Blocked,
             message: format!("context_limit: {message}"),
         },
-        Retryable | InvalidOutput | Timeout if retry_count < 2 => {
+        Retryable | InvalidOutput | OutputLimit | Timeout if retry_count < 2 => {
             let next_retry_count = retry_count + 1;
             let hint = if kind == InvalidOutput {
                 invalid_output_hint
@@ -69,7 +70,7 @@ pub(super) fn decide_model_failure(
                 feedback: format!("Previous model attempt failed: {message}{hint}"),
             }
         }
-        Permanent | Retryable | InvalidOutput | Timeout => FailureAction::Stop {
+        Permanent | Retryable | InvalidOutput | OutputLimit | Timeout => FailureAction::Stop {
             outcome: RunOutcome::Failed,
             message,
         },

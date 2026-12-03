@@ -1,0 +1,158 @@
+{
+  "binary_sha256": "85ecae2427bf9c48e9f93fa96c451b77d77fbbc45c1694ba5f250f04eccbb7a3",
+  "model": {
+    "provider": "messages",
+    "vendor": "anthropic",
+    "model": "glm-5.4",
+    "endpoint": "https://open.bigmodel.cn/api/anthropic/v1/messages",
+    "api_key_env": "GLM_API_KEY"
+  },
+  "profile": "baseline-v1",
+  "run_id": "02f9f12f-a688-4a71-8197-7fbeb73315fe",
+  "resumed_from": "2a4f91d8-93ca-4dec-aad5-5b998aedacd8",
+  "budget": {
+    "steps": 16,
+    "tools": 30,
+    "tokens": 15000,
+    "seconds": 150,
+    "request_seconds": 55,
+    "input_bytes": 32000,
+    "output_tokens": 3500
+  },
+  "requests": [
+    {
+      "seq": 37,
+      "attempt": 1,
+      "input_bytes": 13271,
+      "token_reservation": {
+        "input": {
+          "tokens": 13399,
+          "method": "encoded_bytes"
+        },
+        "output_tokens": 1601
+      },
+      "usage": {
+        "input_tokens": 3073,
+        "output_tokens": 45
+      },
+      "error": null,
+      "input_sample": null
+    },
+    {
+      "seq": 44,
+      "attempt": 2,
+      "input_bytes": 10509,
+      "token_reservation": {
+        "input": {
+          "tokens": 10637,
+          "method": "encoded_bytes"
+        },
+        "output_tokens": 1245
+      },
+      "usage": null,
+      "error": {
+        "kind": "permanent",
+        "message": "This Messages configuration cannot replay the returned thinking block.",
+        "usage": null
+      },
+      "input_sample": null
+    }
+  ],
+  "tools": [
+    {
+      "seq": 40,
+      "call": {
+        "tool": "verify",
+        "criterion_id": "behavior"
+      },
+      "status": "error",
+      "result_seq": 41
+    },
+    {
+      "seq": 42,
+      "call": {
+        "tool": "read_file",
+        "path": "crates/jiguang-platform/src/tools.rs",
+        "start_line": 1,
+        "end_line": 200
+      },
+      "status": "ok",
+      "result_seq": 43
+    }
+  ],
+  "checks": [
+    {
+      "task_revision": 1,
+      "criterion_id": "behavior",
+      "argv": [
+        "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+        "-I",
+        "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+        "behavior",
+        "--case",
+        "/private/tmp/jg132/cold-matrix/glm-search"
+      ],
+      "exit_code": 1,
+      "before": {
+        "fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "after": {
+        "fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "seq": 41,
+      "diagnostic": []
+    }
+  ],
+  "report": {
+    "outcome": "failed",
+    "steps": 2,
+    "tools": 2,
+    "known_tokens": 3118,
+    "estimated_tokens": 11882,
+    "unmeasured_requests": 1,
+    "token_budget_overrun": 0,
+    "workspace_diff": {
+      "id": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "bytes": 1,
+      "truncated": false
+    },
+    "workspace_snapshot": {
+      "fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48",
+      "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+    },
+    "verified_checks": [],
+    "missing_criteria": [
+      "behavior",
+      "compile",
+      "format",
+      "quality",
+      "regression"
+    ],
+    "missing_checks": [
+      {
+        "criterion_id": "behavior",
+        "reason": "failed"
+      },
+      {
+        "criterion_id": "compile",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "format",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "regression",
+        "reason": "not_run"
+      }
+    ],
+    "message": "This Messages configuration cannot replay the returned thinking block."
+  },
+  "candidate_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+}
