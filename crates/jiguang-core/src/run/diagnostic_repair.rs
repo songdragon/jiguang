@@ -15,6 +15,7 @@ use super::Run;
 pub(super) mod assertion;
 mod in_run;
 mod line_edit;
+mod missing_function;
 
 pub(super) use in_run::{Recovery, RecoveryEntry};
 use line_edit::LineEdit;
@@ -22,6 +23,10 @@ use line_edit::LineEdit;
 enum Cause {
     Formatter,
     Compiler(Signature),
+    MissingFunction {
+        symbol: String,
+        criterion: String,
+    },
     Assertion {
         digest: String,
         registered: bool,
@@ -153,6 +158,9 @@ impl DiagnosticRepair {
         }
         let history = context.history.get(self.proof_index + 1..)?;
         let stage = self.stage(history, anchor, context.workspace)?;
+        if self.missing_function_criterion().is_some() && !matches!(stage, Stage::Edit) {
+            return None;
+        }
         if self.is_assertion()
             && !matches!(stage, Stage::Edit)
             && !(matches!(stage, Stage::Verify) && assertion_used && verified)
@@ -173,14 +181,14 @@ impl DiagnosticRepair {
             .filter(|tool| self.offers(stage, tool.name))
             .cloned()
             .collect();
-        if self.is_assertion()
+        if (self.is_assertion() || self.missing_function_criterion().is_some())
             && matches!(stage, Stage::Edit)
             && let Some(tool) = tools.iter_mut().find(|tool| tool.name == "edit_file")
         {
             tool.description =
                 "Replace exact old text in the recorded file version. Supply at least one edit.";
             tool.parameters["properties"]["edits"]["minItems"] = json!(1);
-            if self.registered_assertion_scope() {
+            if self.registered_assertion_scope() || self.missing_function_criterion().is_some() {
                 tool.parameters["properties"]["path"]["enum"] = json!([self.path]);
             }
         }
@@ -219,8 +227,10 @@ impl DiagnosticRepair {
 
     fn offers(&self, stage: Stage, name: &str) -> bool {
         stage.offers(name)
-            && !(matches!(self.cause, Cause::Compiler(_) | Cause::Assertion { .. })
-                && matches!((stage, name), (Stage::Edit, "verify")))
+            && !(matches!(
+                self.cause,
+                Cause::Compiler(_) | Cause::Assertion { .. } | Cause::MissingFunction { .. }
+            ) && matches!((stage, name), (Stage::Edit, "verify")))
     }
 
     fn compiler_signature(&self) -> Option<&Signature> {
@@ -232,6 +242,14 @@ impl DiagnosticRepair {
 
     fn is_assertion(&self) -> bool {
         matches!(self.cause, Cause::Assertion { .. })
+    }
+
+    fn missing_function_criterion(&self) -> Option<&str> {
+        if let Cause::MissingFunction { criterion, .. } = &self.cause {
+            Some(criterion)
+        } else {
+            None
+        }
     }
 
     fn call_sites(&self) -> &[usize] {
@@ -260,8 +278,10 @@ impl DiagnosticRepair {
         )
     }
 
-    fn read_assertion_source(&self) -> ToolCall {
-        let (before, after) = if self.registered_assertion_scope() {
+    fn read_diagnostic_source(&self) -> ToolCall {
+        let (before, after) = if self.missing_function_criterion().is_some() {
+            (21, 35)
+        } else if self.registered_assertion_scope() {
             (31, 42)
         } else {
             (7, 2)
@@ -357,6 +377,10 @@ impl DiagnosticRepair {
                     *registered,
                 )
                 .map(|source| (version, source));
+            }
+            if let Cause::MissingFunction { symbol, .. } = &self.cause {
+                return missing_function::source_at(entry, &self.path, self.hunk_line, symbol)
+                    .map(|source| (version, source));
             }
             let (read_path, _) = entry.file_version()?;
             let source = &entry.result.output;
@@ -587,6 +611,10 @@ impl RepairView<'_> {
         self.awaiting_assertion_edit() && self.focus.registered_assertion_scope()
     }
 
+    pub(super) fn missing_function_criterion(&self) -> Option<&str> {
+        self.focus.missing_function_criterion()
+    }
+
     pub(super) fn uses_compact_flash_evidence(&self, context: &Context<'_>) -> bool {
         self.source.is_some_and(|(_, source)| {
             assertion::compact_flash_evidence(
@@ -602,13 +630,13 @@ impl RepairView<'_> {
         &self,
         calls: &[crate::model::ToolRequest],
     ) -> Result<(), &'static str> {
-        if self.awaiting_assertion_edit() {
+        if self.awaiting_assertion_edit() || self.missing_function_criterion().is_some() {
             let [edit] = calls else {
                 return Err(
                     "Focused repair needs one edit_file call. Put the replacements in its edits list.",
                 );
             };
-            return self.validate_assertion_edit(&edit.call);
+            return self.validate_observed_edit(&edit.call);
         }
         calls
             .iter()
@@ -630,7 +658,7 @@ impl RepairView<'_> {
         self.validate_batch(calls)
     }
 
-    fn validate_assertion_edit(&self, call: &ToolCall) -> Result<(), &'static str> {
+    fn validate_observed_edit(&self, call: &ToolCall) -> Result<(), &'static str> {
         let ToolCall::EditFile { edits, .. } = call else {
             return Err("Use edit_file for the target shown in the focused repair request.");
         };
@@ -639,7 +667,7 @@ impl RepairView<'_> {
         };
         if edits.is_empty() || (!self.focus.registered_assertion_scope() && edits.len() != 1) {
             return Err(
-                "Supply a nonempty edits list. An unregistered assertion takes one replacement.",
+                "Supply a nonempty edits list. This focused repair takes one replacement unless it covers a registered assertion.",
             );
         }
         edits.iter().all(|edit| {
@@ -691,6 +719,8 @@ impl RepairView<'_> {
             ),
             Stage::Edit if self.focus.compiler_signature().is_some() =>
                 "Use the observed version_id to repair the localized compiler failure. Compare the previous and current impl declarations, preserve the method bodies and use verify after the edit.".into(),
+            Stage::Edit if self.missing_function_criterion().is_some() =>
+                "Fix the missing function while preserving the task's required behavior. You can define the small helper next to the call or replace the call with a complete local implementation. Use one edit_file call and the exact observed source. The runtime reruns the failed registered check after the edit.".into(),
             Stage::Edit => "Apply the formatter hunk with edit_file using the observed version_id. Old text must exclude line labels. Then run verify on the edited workspace.".into(),
             Stage::Verify => "Run verify for every missing criterion on this workspace.".into(),
         };
@@ -699,8 +729,12 @@ impl RepairView<'_> {
                 "version_id": version_id, "untrusted_source": source
             })
         });
+        let mut task = context.task_requirements();
+        if self.missing_function_criterion().is_some() {
+            task["goal"] = json!(context.task.goal_without_registered_commands());
+        }
         let data = json!({
-            "task": context.task_requirements(),
+            "task": task,
             "workspace": context.workspace,
             "project_instructions": context.project_instructions,
             "user_input": context.user_input,
@@ -734,6 +768,30 @@ mod tests {
     use crate::ports::{Effect, FileChange, FileReadDigest, ToolIntent, ToolResult};
 
     const PATH: &str = "src/lib.rs";
+
+    #[test]
+    fn missing_function_requires_one_diagnostic_in_a_confirmed_relative_rust_file() {
+        let valid =
+            "error[E0425]: cannot find function `helper` in this scope\n  --> src/lib.rs:7:13\n";
+        let detect = |log: String, writes: &[ToolExchange]| {
+            let mut failure = exchange(
+                ToolCall::Verify {
+                    criterion_id: "compile".into(),
+                },
+                Effect::Command,
+            );
+            failure.result.output = log;
+            missing_function::from_failure("compile", 9, &failure, writes)
+        };
+        let writes = [changed_file(PATH)];
+        let repair = detect(valid.into(), &writes).unwrap();
+        assert_eq!(repair.path, PATH);
+        assert_eq!(repair.hunk_line, 7);
+        assert_eq!(repair.missing_function_criterion(), Some("compile"));
+        assert!(detect(valid.into(), &[]).is_none());
+        assert!(detect(valid.replace(PATH, "../src/lib.rs"), &writes).is_none());
+        assert!(detect(format!("{valid}error[E0308]: mismatched types\n"), &writes).is_none());
+    }
 
     fn exchange(call: ToolCall, effect: Effect) -> ToolExchange {
         ToolExchange {

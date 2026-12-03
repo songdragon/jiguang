@@ -498,7 +498,9 @@ impl Context<'_> {
     pub(crate) fn can_focus_first_edit(&self) -> bool {
         matches!(
             self.profile,
-            ProfileId::DeepSeekFlashMessagesV10 | ProfileId::DeepSeekFlashMessagesV11
+            ProfileId::DeepSeekFlashMessagesV10
+                | ProfileId::DeepSeekFlashMessagesV11
+                | ProfileId::DeepSeekFlashMessagesV12
         ) && self.recovery_start.is_none()
             && self.changed_paths.is_empty()
             && self.discovery_streak >= RECENT_DISCOVERY_CALLS

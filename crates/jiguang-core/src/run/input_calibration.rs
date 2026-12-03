@@ -11,7 +11,7 @@ const MIN_SAMPLES: u64 = 3;
 #[derive(Clone, Copy)]
 pub(super) struct InputShape {
     bytes: u64,
-    non_ascii_rate: u64,
+    non_ascii_bytes: u64,
 }
 
 impl InputShape {
@@ -23,9 +23,19 @@ impl InputShape {
         let non_ascii = bytes.iter().filter(|byte| !byte.is_ascii()).count() as u64;
         Some(Self {
             bytes: count,
-            non_ascii_rate: per_byte_rate(non_ascii, count),
+            non_ascii_bytes: non_ascii,
         })
     }
+
+    fn non_ascii_rate(self) -> u64 {
+        per_byte_rate(self.non_ascii_bytes, self.bytes)
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum InputProjection {
+    Regular,
+    ScopedCompiler,
 }
 
 #[derive(Default)]
@@ -48,14 +58,13 @@ impl Observations {
             .max(per_byte_rate(input, shape.bytes));
         self.smallest_bytes = self.smallest_bytes.min(shape.bytes);
         self.largest_bytes = self.largest_bytes.max(shape.bytes);
-        self.highest_non_ascii_rate = self.highest_non_ascii_rate.max(shape.non_ascii_rate);
+        self.highest_non_ascii_rate = self.highest_non_ascii_rate.max(shape.non_ascii_rate());
     }
 
-    fn comparable(&self, shape: InputShape) -> bool {
+    fn comparable_size(&self, shape: InputShape) -> bool {
         self.count >= MIN_SAMPLES
             && shape.bytes >= self.smallest_bytes.div_ceil(2)
             && shape.bytes <= self.largest_bytes.saturating_add(self.largest_bytes / 4)
-            && shape.non_ascii_rate <= self.highest_non_ascii_rate.saturating_add(NON_ASCII_MARGIN)
     }
 }
 
@@ -71,16 +80,35 @@ impl InputCalibration {
         InputShape::measure(bytes)
     }
 
-    pub(super) fn estimate(&self, shape: InputShape) -> Option<InputTokenEstimate> {
+    fn estimate(
+        &self,
+        shape: InputShape,
+        projection: InputProjection,
+    ) -> Option<InputTokenEstimate> {
         let samples = self
             .0
             .as_ref()
-            .filter(|samples| samples.comparable(shape))?;
+            .filter(|samples| samples.comparable_size(shape))?;
+        let extra = match projection {
+            InputProjection::Regular => {
+                if shape.non_ascii_rate()
+                    > samples
+                        .highest_non_ascii_rate
+                        .saturating_add(NON_ASCII_MARGIN)
+                {
+                    return None;
+                }
+                0
+            }
+            // Project instructions can occupy a greater share of a compact request.
+            InputProjection::ScopedCompiler => shape.non_ascii_bytes,
+        };
         let tokens = shape
             .bytes
             .saturating_mul(samples.highest_input_rate.saturating_add(INPUT_MARGIN))
             .div_ceil(RATE_SCALE)
-            .saturating_add(ENVELOPE_TOKENS);
+            .saturating_add(ENVELOPE_TOKENS)
+            .saturating_add(extra);
         Some(InputTokenEstimate {
             tokens,
             method: InputEstimateMethod::ReceiptCalibrated,
@@ -93,12 +121,13 @@ impl InputCalibration {
         standard: InputTokenEstimate,
         remaining: u64,
         desired_output: u64,
+        projection: InputProjection,
     ) -> InputTokenEstimate {
         if standard.tokens.saturating_add(desired_output) <= remaining {
             return standard;
         }
         sample
-            .and_then(|shape| self.estimate(shape))
+            .and_then(|shape| self.estimate(shape, projection))
             .filter(|estimate| estimate.tokens < standard.tokens)
             .unwrap_or(standard)
     }
@@ -152,11 +181,21 @@ mod tests {
         for input in [3250, 3300] {
             calibration.record(Some(shape), Some(usage(input)), None, true);
         }
-        assert!(calibration.estimate(shape).is_none());
+        assert!(
+            calibration
+                .estimate(shape, InputProjection::Regular)
+                .is_none()
+        );
         calibration.record(Some(shape), Some(usage(9000)), None, false);
-        assert!(calibration.estimate(shape).is_none());
+        assert!(
+            calibration
+                .estimate(shape, InputProjection::Regular)
+                .is_none()
+        );
         calibration.record(Some(shape), Some(usage(3200)), None, true);
-        let observed = calibration.estimate(shape).unwrap();
+        let observed = calibration
+            .estimate(shape, InputProjection::Regular)
+            .unwrap();
         assert_eq!(observed.tokens, 4397);
         assert!(matches!(
             observed.method,
@@ -164,11 +203,49 @@ mod tests {
         ));
 
         let longer = calibration.measure(&[b'a'; 17_501]).unwrap();
-        assert!(calibration.estimate(longer).is_none());
+        assert!(
+            calibration
+                .estimate(longer, InputProjection::Regular)
+                .is_none()
+        );
         let shorter = calibration.measure(&[b'a'; 6999]).unwrap();
-        assert!(calibration.estimate(shorter).is_none());
+        assert!(
+            calibration
+                .estimate(shorter, InputProjection::Regular)
+                .is_none()
+        );
         let unicode = calibration.measure(&[0xe4; 14_000]).unwrap();
-        assert!(calibration.estimate(unicode).is_none());
+        assert!(
+            calibration
+                .estimate(unicode, InputProjection::Regular)
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn scoped_compiler_reserves_extra_for_non_ascii_bytes_within_the_observed_size_range() {
+        let mut calibration = InputCalibration::new(true);
+        let normal = calibration.measure(&[b'a'; 14_000]).unwrap();
+        for _ in 0..MIN_SAMPLES {
+            calibration.record(Some(normal), Some(usage(3200)), None, true);
+        }
+        let body = format!("{}{}", "a".repeat(7200), "界".repeat(600));
+        let scoped = calibration.measure(body.as_bytes()).unwrap();
+        assert!(
+            calibration
+                .estimate(scoped, InputProjection::Regular)
+                .is_none()
+        );
+        let reservation = calibration
+            .estimate(scoped, InputProjection::ScopedCompiler)
+            .unwrap();
+        assert_eq!(reservation.tokens, 4654);
+        let too_short = calibration.measure(&[b'a'; 6999]).unwrap();
+        assert!(
+            calibration
+                .estimate(too_short, InputProjection::ScopedCompiler)
+                .is_none()
+        );
     }
 
     #[test]
@@ -188,10 +265,16 @@ mod tests {
                     true,
                 );
             }
-            let estimate = calibration.estimate(shape).unwrap();
+            let estimate = calibration
+                .estimate(shape, InputProjection::Regular)
+                .unwrap();
             calibration.record(Some(shape), usage, Some(estimate), true);
             assert!(calibration.measure(b"later").is_none());
-            assert!(calibration.estimate(shape).is_none());
+            assert!(
+                calibration
+                    .estimate(shape, InputProjection::Regular)
+                    .is_none()
+            );
         }
     }
 }

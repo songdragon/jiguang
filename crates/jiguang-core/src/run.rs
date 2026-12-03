@@ -318,9 +318,10 @@ async fn drive(
     };
     let mut recovery = Recovery::new(ledger, run, model.preserves_request_prefix());
     let mut calibration = InputCalibration::new(model.supports_receipt_calibration());
-    let model_tools = run
-        .profile
-        .tools(!ledger.task.allowed_commands.is_empty() || !run.granted_commands.is_empty());
+    let model_has_commands = (!ledger.task.allowed_commands.is_empty()
+        || !run.granted_commands.is_empty())
+        && !closeout_format::formatter_only_for_model(ledger, run);
+    let model_tools = run.profile.tools(model_has_commands);
     loop {
         if cancel.is_cancelled() {
             return Ok((RunOutcome::Cancelled, "Run cancelled.".into()));
@@ -358,11 +359,15 @@ async fn drive(
         {
             plan.observe_pending_file(|path| tools.file_is_missing(path, work));
         }
-        if near_delivery
-            && let Some(check) =
+        let delivery_check = near_delivery
+            .then(|| {
                 early_checks::delivery_recheck(ledger, run, &workspace, &missing, delivery.as_ref())
+            })
+            .flatten();
+        if let Some(action) =
+            delivery_check.or_else(|| recovery.prepare_compiler_repair(ledger, run, &workspace))
         {
-            queue_runtime_tool(ledger, store, check, &mut control.on_event)?;
+            queue_runtime_tool(ledger, store, action, &mut control.on_event)?;
             if let Some(outcome) =
                 execute_batch(ledger, store, tools, run, control, work, &mut progress).await?
             {
@@ -460,6 +465,13 @@ async fn drive(
             && repair_view
                 .as_ref()
                 .is_some_and(|view| view.awaiting_assertion_edit());
+        let compiler_check = repair_view
+            .as_ref()
+            .filter(|_| repair_only)
+            .and_then(|view| view.missing_function_criterion())
+            .map(|id| ToolCall::Verify {
+                criterion_id: id.to_owned(),
+            });
         if let Some((_, outcome, message)) = stopped(work) {
             return Ok((outcome, message.into()));
         }
@@ -615,7 +627,8 @@ async fn drive(
                             .into(),
                     ));
                 }
-                let focused = dispatch_assertion_checks || compact_delivery;
+                let focused =
+                    dispatch_assertion_checks || compact_delivery || compiler_check.is_some();
                 if focused {
                     match tools.snapshot(work).await {
                         Ok(current) if current == workspace => {}
@@ -666,10 +679,25 @@ async fn drive(
                 {
                     return Ok(outcome);
                 }
-                if dispatch_assertion_checks {
+                if dispatch_assertion_checks || compiler_check.is_some() {
                     recovery.record_edit_attempt();
                 }
-                if focused
+                if let Some(check) = compiler_check {
+                    if ledger
+                        .history
+                        .last()
+                        .and_then(|entry| entry.confirmed_single_file_edit())
+                        .is_some()
+                    {
+                        queue_runtime_tool(ledger, store, check, &mut control.on_event)?;
+                        if let Some(outcome) =
+                            execute_batch(ledger, store, tools, run, control, work, &mut progress)
+                                .await?
+                        {
+                            return Ok(outcome);
+                        }
+                    }
+                } else if focused
                     && let Some(outcome) = closeout_format::verify_edit(
                         ledger,
                         store,
@@ -818,6 +846,18 @@ fn validate_calls(
 ) -> Result<(), &'static str> {
     if calls.is_empty() || calls.len() > MAX_TOOL_BATCH {
         return Err("Model returned an empty or oversized tool batch.");
+    }
+    if calls
+        .iter()
+        .any(|request| matches!(&request.call, ToolCall::RunCommand { .. }))
+        && ledger
+            .run
+            .as_ref()
+            .is_some_and(|run| closeout_format::formatter_only_for_model(ledger, run))
+    {
+        return Err(
+            "Only the runtime has a formatter command for closeout. Use built-in search, list_files, or read_file for discovery and verify for registered checks.",
+        );
     }
     let mut ids = HashSet::new();
     for call in calls

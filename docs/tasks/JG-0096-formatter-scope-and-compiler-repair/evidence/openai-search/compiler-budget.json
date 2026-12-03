@@ -1,0 +1,19 @@
+{
+  "calibrated": {
+    "repair_only": true,
+    "request_bytes": 9113,
+    "token_reservation": {
+      "input": {
+        "method": "receipt_calibrated",
+        "tokens": 4794
+      },
+      "output_tokens": 4554
+    }
+  },
+  "control": {
+    "diagnostic": "Token budget has 9348 remaining. Required context is estimated at 9241 input tokens and needs 1024 output tokens.",
+    "outcome": "budget_exhausted"
+  },
+  "prior_exact_receipts": 6,
+  "remaining_tokens": 9348
+}

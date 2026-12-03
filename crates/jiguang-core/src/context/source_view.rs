@@ -26,7 +26,10 @@ impl Limits {
         Self {
             file_bytes: 3 * 1024,
             total_bytes: if low_budget { 3 } else { 8 } * 1024,
-            prioritize_short_source: profile == ProfileId::DeepSeekFlashMessagesV11,
+            prioritize_short_source: matches!(
+                profile,
+                ProfileId::DeepSeekFlashMessagesV11 | ProfileId::DeepSeekFlashMessagesV12
+            ),
         }
     }
 
@@ -37,6 +40,7 @@ impl Limits {
             | ProfileId::DeepSeekFlashMessagesV9
             | ProfileId::DeepSeekFlashMessagesV10
             | ProfileId::DeepSeekFlashMessagesV11
+            | ProfileId::DeepSeekFlashMessagesV12
                 if tight =>
             {
                 (6, 12)
@@ -44,8 +48,15 @@ impl Limits {
             ProfileId::DeepSeekFlashMessagesV8
             | ProfileId::DeepSeekFlashMessagesV9
             | ProfileId::DeepSeekFlashMessagesV10
-            | ProfileId::DeepSeekFlashMessagesV11 => (12, 24),
-            ProfileId::OpenAiResponsesV2 | ProfileId::OpenAiResponsesV3 if tight => (3, 6),
+            | ProfileId::DeepSeekFlashMessagesV11
+            | ProfileId::DeepSeekFlashMessagesV12 => (12, 24),
+            ProfileId::OpenAiResponsesV2
+            | ProfileId::OpenAiResponsesV3
+            | ProfileId::OpenAiResponsesV4
+                if tight =>
+            {
+                (3, 6)
+            }
             _ => (7, 14),
         };
         Self {

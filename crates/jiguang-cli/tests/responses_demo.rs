@@ -20,6 +20,17 @@ fn compact_delivery_verifies_missing_file_creation_after_the_last_model_token() 
 
 #[test]
 fn late_budget_rechecks_baseline_failure_and_delivers_the_missing_regression() {
+    assert_late_regression(false);
+}
+
+#[test]
+fn compiler_diagnostic_is_repaired_and_rechecked_before_creating_the_regression() {
+    assert_late_regression(true);
+}
+
+fn assert_late_regression(compiler: bool) {
+    const BROKEN: &str = "pub fn production() -> u8 { helper() }";
+    const REPAIRED: &str = "pub fn production() -> u8 { helper() }\nfn helper() -> u8 { 1 }";
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().join("repo");
     fs::create_dir_all(root.join("tests")).unwrap();
@@ -31,6 +42,23 @@ fn late_budget_rechecks_baseline_failure_and_delivers_the_missing_regression() {
             .unwrap()
             .success()
     );
+    let (profile, behavior, write) = if compiler {
+        let initial = "compile_error!(\"Original behavior fails\");\n";
+        fs::write(root.join("production.rs"), initial).unwrap();
+        (
+            "openai-responses-v4",
+            json!({"id":"behavior","requirement":"Production compiles","argv":[
+                "rustc", "--crate-type=lib", "--emit=metadata", "-o", directory.path().join("proof.rmeta"), "production.rs"
+            ]}),
+            json!({"path":"production.rs","contents":BROKEN,"expected_sha256":sha256(initial.as_bytes())}),
+        )
+    } else {
+        (
+            "openai-responses-v3",
+            json!({"id":"behavior","requirement":"Production exists","argv":["test","-f","production.txt"]}),
+            json!({"path":"production.txt","contents":"ready","expected_sha256":null}),
+        )
+    };
     let data = directory.path().join("state");
     let mut command = Command::new(env!("CARGO_BIN_EXE_jiguang"));
     command
@@ -43,25 +71,36 @@ fn late_budget_rechecks_baseline_failure_and_delivers_the_missing_regression() {
     let endpoint = format!("http://{}/responses", listener.local_addr().unwrap());
     let server = thread::spawn(move || {
         let deadline = Instant::now() + Duration::from_secs(15);
-        let turns = [
+        let mut turns = vec![
             function_call("verify", json!({"criterion_id":"behavior"})),
-            function_call(
-                "write_file",
-                json!({
-                    "path":"production.txt", "contents":"ready", "expected_sha256":null
-                }),
-            ),
-            function_call(
-                "create_file",
-                json!({
-                    "path":"tests/regression.rs", "contents":"fn regression() {}\n"
-                }),
-            ),
+            function_call("write_file", write),
         ];
+        if compiler {
+            turns.push(function_call(
+                "edit_file",
+                json!({
+                    "path":"production.rs", "version_id":4, "edits":[{"old":BROKEN,"new":REPAIRED}]
+                }),
+            ));
+        }
+        turns.push(function_call(
+            "create_file",
+            json!({
+                "path":"tests/regression.rs", "contents":"fn regression() {}\n"
+            }),
+        ));
+        let final_index = turns.len() - 1;
         for (index, output) in turns.into_iter().enumerate() {
             let mut stream = accept_until(&listener, deadline);
             let (request, _) = read_request(&stream);
-            if index == 2 {
+            if compiler && index == 2 {
+                assert_eq!(request["tools"].as_array().unwrap().len(), 1);
+                assert_eq!(request["tools"][0]["name"], "edit_file");
+                let prompt = request.to_string();
+                assert!(prompt.contains("error[E0425]"));
+                assert!(prompt.contains("helper()"));
+            }
+            if index == final_index {
                 assert_eq!(request["tools"].as_array().unwrap().len(), 1);
                 assert_eq!(request["tools"][0]["name"], "create_file");
                 assert!(
@@ -78,22 +117,23 @@ fn late_budget_rechecks_baseline_failure_and_delivers_the_missing_regression() {
     });
     let result = command.args([
         "run", "Reproduce the missing production file, create it, then add the required regression.",
-        "--accept", r#"{"id":"behavior","requirement":"Production exists","argv":["test","-f","production.txt"]}"#,
+        "--accept", &behavior.to_string(),
         "--accept", r#"{"id":"regression","requirement":"Regression exists","argv":["test","-f","tests/regression.rs"],"after_write":"tests/regression.rs"}"#,
         "--accept", r#"{"id":"format","requirement":"Check format","argv":["rustfmt","--check","--edition","2024","--config","skip_children=true","tests/regression.rs"]}"#,
         "--format-on-closeout", "format", "--allow-command",
         r#"["rustfmt","--edition","2024","--config","skip_children=true","tests/regression.rs"]"#,
-        "--model", "fixture", "--profile", "openai-responses-v3",
+        "--model", "fixture", "--profile", profile,
         "--endpoint", &endpoint, "--api-key-env", "JIGUANG_TEST_LATE_RECHECK_KEY",
-        "--max-tokens", "9000", "--max-output-tokens", "3500", "--request-timeout", "3",
+        "--max-tokens", if compiler { "9600" } else { "9000" },
+        "--max-output-tokens", "3500", "--request-timeout", "3",
     ]).env("JIGUANG_TEST_LATE_RECHECK_KEY", "test-only-token").output().unwrap();
-    server.join().unwrap();
     assert!(
         result.status.success(),
         "{}\n{}",
         String::from_utf8_lossy(&result.stdout),
         String::from_utf8_lossy(&result.stderr)
     );
+    server.join().unwrap();
     assert_eq!(
         fs::read_to_string(root.join("tests/regression.rs")).unwrap(),
         "fn regression() {}\n"
@@ -117,7 +157,15 @@ fn late_budget_rechecks_baseline_failure_and_delivers_the_missing_regression() {
                 .unwrap()
         })
         .collect();
-    assert_eq!(evidence, [1, 0, 0]);
+    if compiler {
+        assert_eq!(evidence, [1, 1, 0, 0]);
+        assert_eq!(
+            fs::read_to_string(root.join("production.rs")).unwrap(),
+            REPAIRED
+        );
+    } else {
+        assert_eq!(evidence, [1, 0, 0]);
+    }
 }
 
 #[test]
@@ -1210,6 +1258,76 @@ fn assert_completion_only_under_budget(max_tokens: &str, finish: bool) {
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert!(stderr.contains("A completion-only request cannot execute tools."));
     assert!(!stderr.contains("Tool: write_file"));
+}
+
+#[test]
+fn flash_uses_built_in_discovery_when_only_the_closeout_formatter_is_granted() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().join("repo");
+    fs::create_dir_all(root.join("tests")).unwrap();
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(&root)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let endpoint = format!("http://{}/messages", listener.local_addr().unwrap());
+    let server = thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(15);
+        let turns = [
+            vec![messages_tool(
+                "run_command",
+                json!({"argv":["rg","-n","format","tests"]}),
+            )],
+            vec![messages_tool("list_files", json!({"path":"tests"}))],
+            vec![messages_tool(
+                "write_file",
+                json!({
+                    "path":"tests/regression.rs", "contents":"fn regression() {}\n", "expected_sha256":null
+                }),
+            )],
+            Vec::new(),
+        ];
+        for (index, calls) in turns.into_iter().enumerate() {
+            let mut connection = accept_until(&listener, deadline);
+            let (request, _) = read_protocol_request(&connection, true);
+            let tools = request["tools"].as_array().unwrap();
+            assert!(!tools.iter().any(|tool| tool["name"] == "run_command"));
+            assert!(tools.iter().any(|tool| tool["name"] == "list_files"));
+            if index == 1 {
+                assert!(
+                    request
+                        .to_string()
+                        .contains("Use built-in search, list_files, or read_file")
+                );
+            }
+            send_body(
+                &mut connection,
+                &messages_body(&calls, "tool_use", true, true),
+            );
+        }
+    });
+    let output = Command::new(env!("CARGO_BIN_EXE_jiguang"))
+        .arg("--workspace").arg(&root).arg("--data-dir").arg(directory.path().join("state"))
+        .args([
+            "run", "Add the registered regression.",
+            "--provider", "deepseek", "--model", "deepseek-flash", "--protocol", "messages",
+            "--profile", "deepseek-flash-messages-v12", "--endpoint", &endpoint,
+            "--api-key-env", "JIGUANG_TEST_FORMATTER_ONLY_KEY", "--request-timeout", "3",
+            "--accept", r#"{"id":"format","requirement":"Create formatted regression","argv":["rustfmt","--check","--edition","2024","--config","skip_children=true","tests/regression.rs"],"after_write":"tests/regression.rs"}"#,
+            "--format-on-closeout", "format", "--allow-command",
+            r#"["rustfmt","--edition","2024","--config","skip_children=true","tests/regression.rs"]"#,
+        ]).env("JIGUANG_TEST_FORMATTER_ONLY_KEY", "test-only-token").output().unwrap();
+    server.join().unwrap();
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(output.status.success(), "{stderr}");
+    assert!(!stderr.contains("Tool: run_command"));
+    assert!(stderr.contains("Tool: list_files"));
+    assert!(root.join("tests/regression.rs").exists());
 }
 
 #[test]

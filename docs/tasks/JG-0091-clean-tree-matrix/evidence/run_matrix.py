@@ -30,8 +30,8 @@ CASE_KEYS = {f"{provider}-{task}": (provider, task)
              for provider in MODELS_TO_TRY for task in SUBJECTS}
 PROFILES = {
     "deepseek": ("deepseek-flash-messages-v9", "deepseek-flash-messages-v10",
-                 "deepseek-flash-messages-v11"),
-    "openai": ("openai-responses-v3",),
+                 "deepseek-flash-messages-v11", "deepseek-flash-messages-v12"),
+    "openai": ("openai-responses-v3", "openai-responses-v4"),
 }
 ORDER_CHECK = TASKS / "JG-0089-stable-regression-repair/evidence/check_order_regression.py"
 BUDGET = {

@@ -101,6 +101,7 @@
 | [JG-0093](JG-0093-flash-prompt-projection/README.md) | 缩减 Flash 普通请求的重复信息并复验原题 | P0 | 已完成 | JG-0092 |
 | [JG-0094](JG-0094-first-edit-budget/README.md) | 让 Flash 首次编辑在工具消息裁剪后仍有源码和输出额度 | P0 | 已完成 | JG-0093 |
 | [JG-0095](JG-0095-regression-recheck-and-source/README.md) | 保住 Flash 可编辑源码并在 GPT 回归收尾前自动复检 | P0 | 已完成 | JG-0094、JG-0092 |
+| [JG-0096](JG-0096-formatter-scope-and-compiler-repair/README.md) | 限制 Flash 的收尾命令入口并定向续作缺失函数 | P0 | 已完成 | JG-0095 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

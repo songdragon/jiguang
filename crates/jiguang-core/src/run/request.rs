@@ -12,7 +12,7 @@ use crate::{
 use super::{
     Run, RunOutcome,
     diagnostic_repair::RepairView,
-    input_calibration::{InputCalibration, InputShape},
+    input_calibration::{InputCalibration, InputProjection, InputShape},
 };
 
 pub(super) fn changed_paths(ledger: &Ledger) -> Vec<String> {
@@ -237,6 +237,7 @@ impl RequestMode<'_, '_> {
             Self::Repair(view) | Self::CompactRepair(view) if view.awaiting_registered_edit() => {
                 768
             }
+            Self::Repair(view) if view.missing_function_criterion().is_some() => 1024,
             mode if mode.completion_only() => 32,
             _ => 16,
         };
@@ -323,14 +324,15 @@ impl RequestMode<'_, '_> {
         Some(standard)
     }
 
-    fn calibration_sample(
+    fn calibration_shape(
         self,
         context: &Context<'_>,
         preserves_prefix: bool,
         calibration: &InputCalibration,
         bytes: &[u8],
     ) -> Option<InputShape> {
-        if matches!(self, Self::Full { .. })
+        let measurable = matches!(self, Self::Full { .. }) || self.is_scoped_compiler();
+        if measurable
             && context.recovery_start.is_none()
             && !context.can_use_completion_only()
             && !preserves_prefix
@@ -338,6 +340,10 @@ impl RequestMode<'_, '_> {
             return calibration.measure(bytes);
         }
         None
+    }
+
+    fn is_scoped_compiler(self) -> bool {
+        matches!(self, Self::Repair(view) if view.missing_function_criterion().is_some())
     }
 }
 
@@ -450,10 +456,19 @@ pub(super) fn prepare_request(
                 mode = smaller;
                 continue;
             }
-            let calibration_sample =
-                mode.calibration_sample(context, preserves_request_prefix, calibration, &bytes);
-            let input =
-                calibration.choose(calibration_sample, input, remaining_tokens, output_tokens);
+            let shape =
+                mode.calibration_shape(context, preserves_request_prefix, calibration, &bytes);
+            let input = calibration.choose(
+                shape,
+                input,
+                remaining_tokens,
+                output_tokens,
+                if mode.is_scoped_compiler() {
+                    InputProjection::ScopedCompiler
+                } else {
+                    InputProjection::Regular
+                },
+            );
             let affordable_output = remaining_tokens.saturating_sub(input.tokens);
             if affordable_output >= minimum_output {
                 if output_tokens > affordable_output {
@@ -469,7 +484,11 @@ pub(super) fn prepare_request(
                         input,
                         output_tokens,
                     }),
-                    calibration_sample,
+                    // A scoped compiler repair may use normal receipts. It does not train their estimate.
+                    calibration_sample: match mode {
+                        RequestMode::Full { .. } => shape,
+                        _ => None,
+                    },
                 });
             }
             RequestLimit::Tokens {

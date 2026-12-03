@@ -1,0 +1,163 @@
+{
+  "audit_source_sha256": "cd9b78c4758359a4ab5b75aa26e0873181e659ffdd27921fe7295d995cd61455",
+  "visibility": {
+    "label": "flash-wire",
+    "wire_requests": 9,
+    "wire_bytes": 210566,
+    "byte_length_matches": 9,
+    "reads": 12,
+    "lines_returned": 967,
+    "lines_already_observed": 390,
+    "lines_already_visible_in_request": 25,
+    "fully_previously_observed_reads": 5,
+    "fully_visible_reads": 0,
+    "fully_repeated_reads_restoring_missing_lines": 5,
+    "historical_repeat_examples": [
+      {
+        "request_seq": 31,
+        "tool_result_seq": 35,
+        "path": "crates/jiguang-cli/src/main.rs",
+        "returned_lines": 37,
+        "previously_visible_lines": 7
+      },
+      {
+        "request_seq": 47,
+        "tool_result_seq": 51,
+        "path": "crates/jiguang-cli/src/main.rs",
+        "returned_lines": 160,
+        "previously_visible_lines": 1
+      },
+      {
+        "request_seq": 47,
+        "tool_result_seq": 53,
+        "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+        "returned_lines": 20,
+        "previously_visible_lines": 10
+      },
+      {
+        "request_seq": 54,
+        "tool_result_seq": 58,
+        "path": "crates/jiguang-cli/src/main.rs",
+        "returned_lines": 77,
+        "previously_visible_lines": 7
+      },
+      {
+        "request_seq": 54,
+        "tool_result_seq": 60,
+        "path": "crates/jiguang-cli/src/commands.rs",
+        "returned_lines": 80,
+        "previously_visible_lines": 0
+      }
+    ]
+  },
+  "requests": [
+    {
+      "event_seq": 3,
+      "request_bytes": 10885,
+      "components_bytes": {
+        "task_and_checks": 5638,
+        "project_instructions_within_task": 2449,
+        "versioned_source": 0,
+        "tool_results": 0,
+        "system": 1638,
+        "tool_schemas": 2993
+      }
+    },
+    {
+      "event_seq": 10,
+      "request_bytes": 15668,
+      "components_bytes": {
+        "task_and_checks": 5894,
+        "project_instructions_within_task": 2449,
+        "versioned_source": 0,
+        "tool_results": 4031,
+        "system": 1638,
+        "tool_schemas": 2993
+      }
+    },
+    {
+      "event_seq": 17,
+      "request_bytes": 24889,
+      "components_bytes": {
+        "task_and_checks": 5894,
+        "project_instructions_within_task": 2449,
+        "versioned_source": 123,
+        "tool_results": 12436,
+        "system": 1638,
+        "tool_schemas": 2993
+      }
+    },
+    {
+      "event_seq": 24,
+      "request_bytes": 31354,
+      "components_bytes": {
+        "task_and_checks": 5894,
+        "project_instructions_within_task": 2449,
+        "versioned_source": 9641,
+        "tool_results": 9061,
+        "system": 1638,
+        "tool_schemas": 2993
+      }
+    },
+    {
+      "event_seq": 31,
+      "request_bytes": 27468,
+      "components_bytes": {
+        "task_and_checks": 5894,
+        "project_instructions_within_task": 2449,
+        "versioned_source": 8982,
+        "tool_results": 5699,
+        "system": 1638,
+        "tool_schemas": 2993
+      }
+    },
+    {
+      "event_seq": 40,
+      "request_bytes": 24261,
+      "components_bytes": {
+        "task_and_checks": 5894,
+        "project_instructions_within_task": 2449,
+        "versioned_source": 9098,
+        "tool_results": 2119,
+        "system": 1638,
+        "tool_schemas": 2993
+      }
+    },
+    {
+      "event_seq": 47,
+      "request_bytes": 23658,
+      "components_bytes": {
+        "task_and_checks": 5894,
+        "project_instructions_within_task": 2449,
+        "versioned_source": 9077,
+        "tool_results": 1797,
+        "system": 1638,
+        "tool_schemas": 2993
+      }
+    },
+    {
+      "event_seq": 54,
+      "request_bytes": 23624,
+      "components_bytes": {
+        "task_and_checks": 5894,
+        "project_instructions_within_task": 2449,
+        "versioned_source": 9103,
+        "tool_results": 1797,
+        "system": 1638,
+        "tool_schemas": 2993
+      }
+    },
+    {
+      "event_seq": 63,
+      "request_bytes": 28759,
+      "components_bytes": {
+        "task_and_checks": 5894,
+        "project_instructions_within_task": 2449,
+        "versioned_source": 9079,
+        "tool_results": 6579,
+        "system": 1638,
+        "tool_schemas": 2993
+      }
+    }
+  ]
+}

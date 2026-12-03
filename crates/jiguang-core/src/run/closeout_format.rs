@@ -2,6 +2,7 @@ use crate::{
     completion::{self, MissingReason},
     event::{Envelope, Event, EventStore, Ledger},
     ports::{Snapshot, ToolCall, ToolExchange, ToolExecutor, ToolStatus, WorkControl},
+    profile::ProfileId,
 };
 
 use super::{
@@ -90,6 +91,26 @@ fn authorized_formatter(ledger: &Ledger, run: &Run) -> Option<(String, Vec<Strin
         .chain(&ledger.task.allowed_commands)
         .find(|argv| is_single_file_rustfmt(argv, &edit.path))?;
     Some((criterion.clone(), argv.clone()))
+}
+
+pub(super) fn formatter_only_for_model(ledger: &Ledger, run: &Run) -> bool {
+    if run.profile != ProfileId::DeepSeekFlashMessagesV12 || run.format_on_closeout.is_none() {
+        return false;
+    }
+    let mut commands = run
+        .granted_commands
+        .iter()
+        .chain(&ledger.task.allowed_commands)
+        .peekable();
+    commands.peek().is_some()
+        && commands.all(|argv| {
+            ledger
+                .task
+                .acceptance_criteria
+                .iter()
+                .filter_map(|check| check.after_write.as_deref())
+                .any(|path| is_single_file_rustfmt(argv, path))
+        })
 }
 
 fn is_single_file_rustfmt(argv: &[String], path: &str) -> bool {

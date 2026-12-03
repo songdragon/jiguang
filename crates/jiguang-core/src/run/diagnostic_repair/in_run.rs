@@ -3,9 +3,10 @@ use crate::{
     context::Context,
     event::Ledger,
     ports::{Snapshot, ToolCall},
+    profile::ProfileId,
 };
 
-use super::{DiagnosticRepair, RepairView, Run, Stage, current_failure};
+use super::{DiagnosticRepair, RepairView, Run, Stage, current_failure, missing_function};
 
 const MAX_FOCUSED_EDITS: usize = 2;
 
@@ -59,15 +60,58 @@ impl Recovery {
         run: &Run,
         workspace: &Snapshot,
     ) -> Option<RecoveryEntry> {
-        if !self.enabled
-            || ledger.recovery_start.is_some()
-            || self.attempted_sites.len() >= MAX_FOCUSED_EDITS
-        {
+        if !self.can_enter(ledger) {
             return None;
         }
         let repair = self
             .current_registered_assertion(ledger, run, workspace)
             .or_else(|| self.current_assertion(ledger, run, workspace))?;
+        self.activate(ledger, run, workspace, repair)
+    }
+
+    pub(in crate::run) fn prepare_compiler_repair(
+        &mut self,
+        ledger: &Ledger,
+        run: &Run,
+        workspace: &Snapshot,
+    ) -> Option<ToolCall> {
+        if run.profile != ProfileId::OpenAiResponsesV4
+            || !self.can_enter(ledger)
+            || run.budget.tools.saturating_sub(ledger.run_tools)
+                <= ledger.task.acceptance_criteria.len() as u64 + 2
+        {
+            return None;
+        }
+        let (criterion, proof_index, failure) = ledger
+            .task
+            .acceptance_criteria
+            .iter()
+            .filter_map(|check| {
+                let (index, failure) = current_failure(ledger, run, workspace, &check.id)?;
+                Some((check.id.as_str(), index, failure))
+            })
+            .max_by_key(|(_, index, _)| *index)?;
+        let writes = ledger.history.get(self.history_start..proof_index)?;
+        let repair = missing_function::from_failure(criterion, proof_index, failure, writes)?;
+        match self.activate(ledger, run, workspace, repair)? {
+            RecoveryEntry::WithSource => None,
+            RecoveryEntry::Read(calls) => calls.into_iter().next(),
+        }
+    }
+
+    fn can_enter(&self, ledger: &Ledger) -> bool {
+        self.enabled
+            && ledger.recovery_start.is_none()
+            && self.attempted_sites.len() < MAX_FOCUSED_EDITS
+    }
+
+    fn activate(
+        &mut self,
+        ledger: &Ledger,
+        run: &Run,
+        workspace: &Snapshot,
+        repair: DiagnosticRepair,
+    ) -> Option<RecoveryEntry> {
         let site = (repair.path.clone(), repair.hunk_line);
         if self.attempted_sites.contains(&site)
             || self
@@ -84,7 +128,7 @@ impl Recovery {
             .saturating_sub(ledger.run_tools + ledger.task.acceptance_criteria.len() as u64 + 1);
         let mut reads = match repair.stage(history, workspace, workspace)? {
             Stage::Edit => Vec::new(),
-            Stage::Read if reads_left > 0 => vec![repair.read_assertion_source()],
+            Stage::Read if reads_left > 0 => vec![repair.read_diagnostic_source()],
             Stage::Read => return None,
             Stage::Verify => return None,
         };
@@ -150,5 +194,7 @@ impl Recovery {
                 self.attempted_sites.push(site);
             }
         }
+        self.focus
+            .take_if(|focus| focus.repair.missing_function_criterion().is_some());
     }
 }

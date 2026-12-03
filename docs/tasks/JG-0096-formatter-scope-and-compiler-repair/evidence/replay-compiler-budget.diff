@@ -1,0 +1,148 @@
+--- a/crates/jiguang-core/src/run/trace_request_visibility.rs
++++ b/crates/jiguang-core/src/run/trace_request_visibility.rs
+@@ -1,3 +1,4 @@
++use std::path::Path;
+ use super::*;
+ 
+ /// Reconstructs a single-run, unchanged-workspace trace before its first attempted write.
+@@ -105,9 +106,10 @@
+ ) -> Result<PreparedRequest, String> {
+     let workspace = run.baseline.clone();
+     let remaining_tokens = run.budget.tokens.saturating_sub(ledger.accounted_tokens());
+-    let model_tools = run
+-        .profile
+-        .tools(!ledger.task.allowed_commands.is_empty() || !run.granted_commands.is_empty());
++    let model_has_commands = (!ledger.task.allowed_commands.is_empty()
++        || !run.granted_commands.is_empty())
++        && !closeout_format::formatter_only_for_model(ledger, run);
++    let model_tools = run.profile.tools(model_has_commands);
+     let scope = ReplayScope {
+         binding: &run.model,
+         version: model.replay_version(),
+@@ -172,3 +174,87 @@
+     )
+     .map_err(|(_, message)| message)
+ }
++
++/// Inspect the terminal first-edit compiler request with and without earlier exact receipt shapes.
++pub fn audit_terminal_compiler_budget(
++    events: Vec<Envelope>,
++    model: &impl ModelAdapter,
++    instructions: &str,
++    exact_wire: &Path,
++) -> Result<serde_json::Value, String> {
++    let mut events = events.into_iter();
++    let first = events.next().ok_or("missing creation event")?;
++    let run_event = events.next().ok_or("missing run event")?;
++    let mut ledger = Ledger::replay(vec![first, run_event])?;
++    let run = ledger.run.clone().ok_or("missing run")?;
++    let mut recovery = Recovery::new(&ledger, &run, model.preserves_request_prefix());
++    let mut calibration = InputCalibration::new(model.supports_receipt_calibration());
++    let mut pending = None;
++    let mut samples = 0;
++    for event in events {
++        match &event.event {
++            Event::ModelStarted { input_bytes, token_reservation, .. } => {
++                let location = exact_wire.join(format!("{}.json", event.seq));
++                pending = if location.exists() {
++                    let bytes = std::fs::read(location).map_err(|error| error.to_string())?;
++                    if bytes.len() != *input_bytes {
++                        return Err("recorded request length differs from exact request".into());
++                    }
++                    calibration.measure(&bytes).map(|shape| (shape, *token_reservation))
++                } else {
++                    None
++                };
++            }
++            Event::ModelFinished { usage, error } if let Some((shape, reservation)) = pending.take() => {
++                calibration.record(Some(shape), *usage, reservation.map(|value| value.input), error.is_none());
++                samples += 1;
++            }
++            _ => {}
++        }
++        ledger.apply(event)?;
++    }
++    let workspace = ledger.history.iter().rev()
++        .find_map(|entry| entry.result.verification_evidence.as_deref())
++        .filter(|proof| proof.after.as_ref() == Some(&proof.before))
++        .ok_or("missing stable terminal compile proof")?.before.clone();
++    if recovery.prepare_compiler_repair(&ledger, &run, &workspace).is_some() {
++        return Err("the historical compiler site already has a settled read".into());
++    }
++    let remaining_tokens = run.budget.tokens.saturating_sub(ledger.accounted_tokens());
++    let missing = completion::missing(&ledger.task, &ledger.history, &workspace);
++    let remaining_tools = run.budget.tools.saturating_sub(ledger.run_tools);
++    let changed = request::changed_paths(&ledger);
++    let tools = run.profile.tools(!ledger.task.allowed_commands.is_empty() || !run.granted_commands.is_empty());
++    let delivery = delivery::DeliveryBudget::plan(&ledger, &missing, remaining_tools);
++    let (user_input, trailing_user_input) = run.profile.place_user_input(&run.user_input);
++    let make_context = || Context {
++        task: &ledger.task, project_instructions: Some(instructions), baseline: &run.baseline,
++        workspace: &workspace, changed_paths: &changed, missing_criteria: &missing,
++        observed_checks: &[], historical_baseline_failures: &[], remaining_tool_calls: remaining_tools,
++        remaining_tokens, delivery: delivery.as_ref(), discovery_streak: 0, granted_commands: &run.granted_commands,
++        user_input, trailing_user_input, profile: run.profile, tools: &tools, feedback: "",
++        omitted_tool_exchanges: 0, history: &ledger.history, assistant_replays: &ledger.assistant_replays,
++        recovery_start: ledger.recovery_start,
++    };
++    let mut context = make_context();
++    let view_context = make_context();
++    let repair = recovery.view(&view_context).filter(|view| view.missing_function_criterion().is_some())
++        .ok_or("stable compiler edit view unavailable")?;
++    let scope = ReplayScope { binding: &run.model, version: model.replay_version(),
++        profile: run.profile, client: model.client_id() };
++    let report = |prepared: Result<PreparedRequest, (RunOutcome, String)>| match prepared {
++        Ok(prepared) => serde_json::json!({
++            "request_bytes": prepared.bytes.len(),
++            "token_reservation": prepared.token_reservation,
++            "repair_only": prepared.repair_only,
++        }),
++        Err((outcome, diagnostic)) => serde_json::json!({ "outcome": outcome, "diagnostic": diagnostic })
++    };
++    let limits = |calibration| RequestLimits {
++        input_bytes: run.budget.input_bytes, remaining_tokens, output_budget: run.budget.output_tokens, calibration,
++    };
++    let control = InputCalibration::new(false);
++    let before = report(request::prepare_request(&mut context, Some(&repair), scope, model, limits(&control)));
++    let after = report(request::prepare_request(&mut context, Some(&repair), scope, model, limits(&calibration)));
++    Ok(serde_json::json!({"remaining_tokens": remaining_tokens, "prior_exact_receipts": samples, "control": before, "calibrated": after}))
++}
+--- a/crates/jiguang-core/src/run.rs
++++ b/crates/jiguang-core/src/run.rs
+@@ -24,7 +24,7 @@
+ mod diagnostic_repair;
+ mod early_checks;
+ mod trace_request_visibility;
+-pub use trace_request_visibility::reconstruct_prewrite_requests;
++pub use trace_request_visibility::{audit_terminal_compiler_budget, reconstruct_prewrite_requests};
+ mod failure;
+ mod file_version;
+ mod input_calibration;
+--- /dev/null
++++ b/crates/jiguang-platform/examples/trace_compiler_budget.rs
+@@ -0,0 +1,25 @@
++use std::{env, fs, path::Path};
++use jiguang_core::{event::{Envelope, Event}, model::ModelBinding, run::audit_terminal_compiler_budget};
++use jiguang_platform::providers::responses::Responses;
++
++fn main() -> Result<(), String> {
++    let args: Vec<_> = env::args_os().collect();
++    let [_, events, instructions, wire] = args.as_slice() else {
++        return Err("usage: trace_compiler_budget EVENTS INSTRUCTIONS EXACT_PREWRITE_WIRE".into());
++    };
++    let events = fs::read_to_string(events).map_err(|error| error.to_string())?;
++    let events: Vec<Envelope> = events.lines().map(serde_json::from_str).collect::<Result<_,_>>()
++        .map_err(|error| error.to_string())?;
++    let binding = events.iter().find_map(|event| match &event.event {
++        Event::RunStarted { run } => Some(&run.model),
++        _ => None,
++    });
++    let Some(ModelBinding::Responses { endpoint, model, .. }) = binding else {
++        return Err("expected a Responses run".into());
++    };
++    let adapter = Responses::new(endpoint, model, None)?;
++    let instructions = fs::read_to_string(instructions).map_err(|error| error.to_string())?;
++    let report = audit_terminal_compiler_budget(events, &adapter, &instructions, Path::new(wire))?;
++    println!("{}", serde_json::to_string_pretty(&report).map_err(|error| error.to_string())?);
++    Ok(())
++}
