@@ -505,6 +505,7 @@ impl WorkspaceTools<'_> {
                     message,
                     stdout,
                     stderr,
+                    false,
                 ));
             }
         };
@@ -517,6 +518,7 @@ impl WorkspaceTools<'_> {
             format!("Command {:?} exited with {}.", argv, result.status),
             result.stdout,
             result.stderr,
+            criterion_id.is_some() && !result.status.success(),
         );
         if let Some((criterion_id, before)) = criterion_id.zip(before) {
             let after = match self.workspace.snapshot(work).await {
@@ -554,13 +556,14 @@ impl WorkspaceTools<'_> {
         message: String,
         stdout: command::Captured,
         stderr: command::Captured,
+        failed_verification: bool,
     ) -> ToolResult {
         let mut result = ToolResult::new(
             status,
             format!(
                 "{message}\nstdout:\n{}\nstderr:\n{}",
-                preview(&String::from_utf8_lossy(&stdout.bytes), 4096),
-                preview(&String::from_utf8_lossy(&stderr.bytes), 4096),
+                command_preview(&stdout, failed_verification),
+                command_preview(&stderr, failed_verification),
             ),
         );
         for stream in [stdout, stderr] {
@@ -654,6 +657,21 @@ pub fn validate_argv(argv: &[String]) -> Result<(), ToolResult> {
     Ok(())
 }
 
+fn command_preview(captured: &command::Captured, failed_verification: bool) -> String {
+    let text = String::from_utf8_lossy(&captured.bytes);
+    const STREAM_PREVIEW: usize = 4096;
+    const OMITTED_HEAD: &str = "[earlier output omitted]\n";
+    const FAILURE_PREVIEW: usize = 2048;
+    if !failed_verification || captured.truncated || captured.bytes.len() <= STREAM_PREVIEW {
+        return preview(&text, STREAM_PREVIEW);
+    }
+    let mut start = text.len() - (FAILURE_PREVIEW - OMITTED_HEAD.len());
+    while !text.is_char_boundary(start) {
+        start += 1;
+    }
+    format!("{OMITTED_HEAD}{}", &text[start..])
+}
+
 fn preview(text: &str, limit: usize) -> String {
     if text.len() <= limit {
         return text.to_owned();
@@ -676,6 +694,29 @@ fn error(output: impl Into<String>) -> ToolResult {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn failed_verify_preview_surfaces_the_final_diagnostic_without_exceeding_its_limit() {
+        let log = format!(
+            "Compiling dependency\n{}\nerror: unexpected argument '--run-id' found\n",
+            "编译中".repeat(1600)
+        );
+        let mut captured = command::Captured {
+            bytes: log.as_bytes().to_vec(),
+            truncated: false,
+        };
+        let diagnostic = command_preview(&captured, true);
+        assert!(diagnostic.len() <= 2048);
+        assert!(diagnostic.starts_with("[earlier output omitted]\n"));
+        assert!(diagnostic.ends_with("error: unexpected argument '--run-id' found\n"));
+        assert_eq!(captured.bytes, log.as_bytes());
+        assert!(command_preview(&captured, false).starts_with("Compiling dependency\n"));
+        captured.truncated = true;
+        assert!(command_preview(&captured, true).starts_with("Compiling dependency\n"));
+        captured.bytes = b"short diagnostic".to_vec();
+        captured.truncated = false;
+        assert_eq!(command_preview(&captured, true), "short diagnostic");
+    }
 
     #[test]
     fn list_files_accepts_root_aliases_but_rejects_invalid_scopes() {
