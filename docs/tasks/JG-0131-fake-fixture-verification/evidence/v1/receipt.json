@@ -1,0 +1,71 @@
+{
+  "binary_sha256": "541451fe4e9a0196a12bef18ca9f1bdbd7522366ac64002161f19aaf386f71cd",
+  "kind": "official DeepSeek Messages continuation",
+  "model": "deepseek-flash",
+  "profile": "deepseek-flash-messages-v19",
+  "run_id": "464ac137-1a18-47e0-bda5-ae90ecd290e1",
+  "resumed_from": "9bac5955-4986-4ccc-8a8c-3489cf79e691",
+  "token_cap": 8366,
+  "known_tokens": 5039,
+  "outcome": "budget_exhausted",
+  "message": "Token budget has 3327 remaining. Required context is estimated at 3031 input tokens and needs 768 output tokens.",
+  "requests": [
+    {
+      "attempt": 1,
+      "input_bytes": 9150,
+      "token_reservation": {
+        "input": {
+          "tokens": 4703,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 3663
+      },
+      "usage": {
+        "input_tokens": 2434,
+        "output_tokens": 75
+      },
+      "error": {
+        "kind": "invalid_output",
+        "message": "Supply between one and eight ranges.",
+        "usage": {
+          "input_tokens": 2434,
+          "output_tokens": 75
+        }
+      }
+    },
+    {
+      "attempt": 2,
+      "input_bytes": 9289,
+      "token_reservation": {
+        "input": {
+          "tokens": 4773,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 1084
+      },
+      "usage": {
+        "input_tokens": 2462,
+        "output_tokens": 68
+      },
+      "error": {
+        "kind": "invalid_output",
+        "message": "Supply between one and eight ranges.",
+        "usage": {
+          "input_tokens": 2462,
+          "output_tokens": 68
+        }
+      }
+    }
+  ],
+  "tools": [
+    {
+      "call": {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/search_preview.rs",
+        "start_line": 1,
+        "end_line": 240
+      },
+      "status": "ok"
+    }
+  ]
+}

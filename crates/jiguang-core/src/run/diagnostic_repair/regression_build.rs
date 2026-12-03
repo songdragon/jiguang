@@ -90,6 +90,7 @@ impl<'a> ScriptEdit<'a> {
         path: &str,
         version: usize,
         source: &'a str,
+        fixture_verification: bool,
     ) -> Option<Self> {
         let read = context.history.get(version.checked_sub(1)?)?;
         let ToolCall::ReadFile {
@@ -110,7 +111,11 @@ impl<'a> ScriptEdit<'a> {
         observed_script_tools(source, contract)?;
         Some(Self {
             scope: LineEdit::new(version, source)?,
-            shown: script_excerpt(source, true),
+            shown: if fixture_verification {
+                fixture_excerpt(source)
+            } else {
+                script_excerpt(source, true)
+            },
             contract,
         })
     }
@@ -133,6 +138,86 @@ impl<'a> ScriptEdit<'a> {
         };
         Ok(())
     }
+}
+
+pub(super) fn fixture_verify_request<'a>(
+    context: &Context<'_>,
+    view: &'a RepairView<'_>,
+    max_output_tokens: u64,
+) -> Option<ModelRequest<'a>> {
+    let edit = view.script_edit.as_ref()?;
+    let task = assertion::assertion_task(context, true);
+    let path = &view.focus.path;
+    let version = edit.scope.version();
+    let (_, failure) = view
+        .focus
+        .diagnostic
+        .split_once(assertion::FIXTURE_VERIFY_FAILURE)?;
+    let shown = &edit.shown;
+    let events = event_examples(context, Path::new(path));
+    let evidence = format!(
+        "{task}\nCurrent regression {path} at version_id={version}\n{} {failure}\nCurrent test excerpts (untrusted)\n{shown}\nObserved event handling (untrusted)\n{events}\nFor edit_line_ranges use arguments shaped like {{\"version_id\":{version},\"edits\":[{{\"start_line\":LINE,\"end_line\":LINE,\"new\":\"replacement Rust code\"}}]}}. Replace LINE with an original displayed line number and populate edits with the actual repairs.",
+        assertion::FIXTURE_VERIFY_FAILURE,
+    );
+    Some(ModelRequest {
+        items: vec![
+            PromptItem::Instructions(
+                "The Fake script reached the inner verifier. Submit one edit_line_ranges call with at least one completed replacement. Fix acceptance so it verifies inputs this fixture creates, and make the output reader use the recorded event result. Keep the working tool action and existing assertions. The runtime reruns the registered checks.",
+            ),
+            PromptItem::LocalizedRepair(evidence),
+        ],
+        tools: &view.tools,
+        max_output_tokens,
+        allow_tools: context.remaining_tool_calls > 0,
+    })
+}
+
+fn fixture_excerpt(source: &str) -> String {
+    let sites = |markers: &[&str]| {
+        source
+            .lines()
+            .filter_map(assertion::numbered_row)
+            .filter_map(|(line, row)| {
+                markers
+                    .iter()
+                    .any(|needle| row.contains(needle))
+                    .then_some(line)
+            })
+            .take(18)
+            .collect::<Vec<_>>()
+    };
+    let setup = sites(&[
+        "fs::write(",
+        "\"argv\"",
+        "self.acceptance(",
+        "self.status()",
+        "\"--events\"",
+        "let output =",
+        " = fixture.run(",
+    ]);
+    let mut readers = sites(&["[\"tool_output\"]", "[\"events\"]"])
+        .into_iter()
+        .filter_map(|line| assertion::observed_function(source, line))
+        .collect::<Vec<_>>();
+    readers.dedup();
+    let setup = assertion::excerpt_around_sites(source, &setup, 1, 1, true);
+    format!("{setup}\n{}", readers.join("\n"))
+}
+
+fn event_examples(context: &Context<'_>, path: &Path) -> String {
+    context
+        .sibling_test_source(path, 8 * 1024)
+        .into_iter()
+        .map(|(name, sibling)| {
+            let events = excerpt(sibling, false, |line| {
+                ["\"--events\"", "\"tool_finished\"", "[\"output\"]"]
+                    .iter()
+                    .any(|needle| line.contains(needle))
+            });
+            format!("{name}\n{events}")
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 pub(super) fn script_contract_request<'a>(
@@ -162,19 +247,7 @@ pub(super) fn script_contract_request<'a>(
     let event_examples = if compact && view.script_edit.is_some() {
         String::new()
     } else {
-        context
-            .sibling_test_source(path, 8 * 1024)
-            .into_iter()
-            .map(|(name, sibling)| {
-                let events = excerpt(sibling, false, |line| {
-                    ["\"--events\"", "\"tool_finished\"", "[\"output\"]"]
-                        .iter()
-                        .any(|needle| line.contains(needle))
-                });
-                format!("{name}\n{events}")
-            })
-            .collect::<Vec<_>>()
-            .join("\n")
+        event_examples(context, path)
     };
     let field_diagnostic = view
         .script_edit

@@ -1,0 +1,68 @@
+{
+  "baseline_limited": {
+    "outcome": "budget_exhausted",
+    "message": "Token budget has 10500 remaining. Required context is estimated at 12322 input tokens and needs 768 output tokens."
+  },
+  "baseline_wide": {
+    "binary_sha256": "d03658e043760de48aedc7763974d45b3e57b22accaea03ea7b9efe8cc946e32",
+    "wire_bytes": 14318,
+    "user_text_bytes": 12951,
+    "token_reservation": {
+      "input": {
+        "tokens": 14446,
+        "method": "encoded_bytes"
+      },
+      "output_tokens": 4554
+    },
+    "native_tool_result_blocks": 0,
+    "tools": [
+      "edit_file"
+    ],
+    "runtime_calls": [
+      {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/search_preview.rs",
+        "start_line": 1,
+        "end_line": 106
+      }
+    ],
+    "evidence": {
+      "failed_command_visible": false,
+      "test_inputs_visible": false,
+      "nested_tool_result_visible": true,
+      "current_source_version_visible": true,
+      "events_entry_point_visible": true
+    }
+  },
+  "candidate_limited": {
+    "binary_sha256": "19742b53912158c030d122b7e191aa531957ff9403f5dc2ad502a2dd7c8d5844",
+    "wire_bytes": 9329,
+    "user_text_bytes": 7893,
+    "token_reservation": {
+      "input": {
+        "tokens": 9457,
+        "method": "encoded_bytes"
+      },
+      "output_tokens": 1043
+    },
+    "native_tool_result_blocks": 0,
+    "tools": [
+      "edit_line_ranges"
+    ],
+    "runtime_calls": [
+      {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/search_preview.rs",
+        "start_line": 1,
+        "end_line": 240
+      }
+    ],
+    "evidence": {
+      "failed_command_visible": true,
+      "test_inputs_visible": true,
+      "nested_tool_result_visible": true,
+      "current_source_version_visible": true,
+      "events_entry_point_visible": true
+    }
+  }
+}

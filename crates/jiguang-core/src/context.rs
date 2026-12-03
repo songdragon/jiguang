@@ -894,7 +894,19 @@ impl Context<'_> {
             _ => None,
         };
         let request_tools = action.map_or(self.tools, |(_, tools)| tools);
-        self.append_task(&mut items, projected);
+        let focus_current_failure = !preserves_request_prefix
+            && self.recovery_start.is_none()
+            && !self.changed_paths.is_empty()
+            && self
+                .observed_checks
+                .iter()
+                .any(|check| check.current_untrusted_log_tail.is_some());
+        if focus_current_failure {
+            items.push(PromptItem::Instructions(
+                "Use the current behavior failure in observed_checks to choose the next edit. Trace it to the failing user-facing entry point, using retained source and current file versions. Make the missing change and rerun the registered behavior check.",
+            ));
+        }
+        self.append_task(&mut items, projected || focus_current_failure);
         let latest = self
             .history
             .chunk_by(same_batch)
@@ -1248,6 +1260,8 @@ pub(crate) struct ObservedCheck<'a> {
     pub exit_code: i32,
     pub matches_run_baseline: bool,
     pub matches_workspace: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub current_untrusted_log_tail: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub failure_before_first_recorded_edit: Option<PreEditFailure<'a>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1674,6 +1688,7 @@ mod tests {
                 exit_code: 1,
                 matches_run_baseline: true,
                 matches_workspace: true,
+                current_untrusted_log_tail: None,
                 failure_before_first_recorded_edit: None,
                 repeated_failure: None,
             }],

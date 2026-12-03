@@ -80,8 +80,13 @@ impl<'a> LineEdit<'a> {
         if *version_id != self.version {
             return Err("Use the version_id shown for the numbered source.");
         }
-        if edits.is_empty() || edits.len() > MAX_LINE_EDITS {
-            return Err("Supply between one and eight ranges.");
+        if edits.is_empty() {
+            return Err(
+                "The edits array is empty. Include each repair as an object with start_line, end_line and new text.",
+            );
+        }
+        if edits.len() > MAX_LINE_EDITS {
+            return Err("Supply at most eight ranges in one call.");
         }
         let seen: BTreeSet<_> = visible
             .lines()
@@ -325,6 +330,23 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn empty_range_batch_explains_how_to_submit_a_fix() {
+        let source = "1 | existing";
+        let scope = LineEdit::new(1, source).unwrap();
+        let error = scope
+            .combine(
+                &ToolCall::EditLineRanges {
+                    version_id: 1,
+                    edits: Vec::new(),
+                },
+                source,
+            )
+            .unwrap_err();
+        assert!(error.contains("edits array is empty"));
+        assert!(error.contains("start_line, end_line and new"));
     }
 
     fn edit(version_id: usize, start_line: usize, end_line: usize, new: &str) -> ToolCall {

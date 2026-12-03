@@ -7,7 +7,7 @@ use crate::{
 };
 
 use super::{
-    DiagnosticRepair, RepairView, Run, Stage, behavior, compiler_site, current_failure,
+    DiagnosticRepair, RepairView, Run, Stage, assertion, behavior, compiler_site, current_failure,
     missing_function, regression_build, signature_lint,
 };
 use crate::run::delivery::DeliveryBudget;
@@ -235,7 +235,7 @@ impl Recovery {
             return Some(append_example(entry, example));
         }
         let repair = self.current_registered_assertion(ledger, run, workspace)?;
-        if flash && repair.fake_script_format_failed() {
+        if flash && (repair.fake_script_format_failed() || repair.nested_fixture_check_failed()) {
             return self.prepare_fake_script(ledger, run, workspace, repair, can_read_example);
         }
         let distant_fixture = flash && repair.hunk_line > 96;
@@ -403,9 +403,14 @@ impl Recovery {
         let allow_changed_diagnostic = run.profile == ProfileId::OpenAiResponsesV9
             || matches!(repair.cause, super::Cause::BehaviorAfterEdit)
             || repair.diagnostic == regression_build::ZERO_TESTS_DIAGNOSTIC;
+        let reached_fixture_verification = run.profile == ProfileId::DeepSeekFlashMessagesV19
+            && repair.nested_fixture_check_failed();
         if self.attempted_sites.iter().any(|(path, line, diagnostic)| {
+            let advanced = reached_fixture_verification
+                && diagnostic.contains(assertion::FAKE_SCRIPT_FORMAT_ERROR);
             *path == repair.path
                 && *line == repair.hunk_line
+                && !advanced
                 && (!allow_changed_diagnostic || *diagnostic == repair.diagnostic)
         }) || self.focus.as_ref().is_some_and(|focus| {
             focus.repair.proof_index > repair.proof_index

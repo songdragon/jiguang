@@ -238,11 +238,18 @@ impl DiagnosticRepair {
         let line_edit = self
             .line_edit(source, caller_source, context.profile)
             .or_else(|| self.regression_helper_edit(context, source));
-        let script_edit = self
-            .fake_script_format_failed()
+        let fixture_verification = context.profile == ProfileId::DeepSeekFlashMessagesV19
+            && self.nested_fixture_check_failed();
+        let script_edit = (self.fake_script_format_failed() || fixture_verification)
             .then(|| {
                 let (version, source) = source?;
-                regression_build::ScriptEdit::new(context, &self.path, version, source)
+                regression_build::ScriptEdit::new(
+                    context,
+                    &self.path,
+                    version,
+                    source,
+                    fixture_verification,
+                )
             })
             .flatten();
         if let Some(edit) = &script_edit {
@@ -476,6 +483,11 @@ impl DiagnosticRepair {
             && self
                 .diagnostic
                 .contains(assertion::FAKE_SCRIPT_FORMAT_ERROR)
+    }
+
+    fn nested_fixture_check_failed(&self) -> bool {
+        self.registered_assertion_scope()
+            && self.diagnostic.contains(assertion::FIXTURE_VERIFY_FAILURE)
     }
 
     fn missing_fixture_model(&self) -> bool {
@@ -975,6 +987,10 @@ impl RepairView<'_> {
 
     pub(super) fn awaiting_assertion_edit(&self) -> bool {
         self.is_assertion() && matches!(self.stage, Stage::Edit)
+    }
+
+    pub(super) fn repairs_fixture_verification(&self) -> bool {
+        self.script_edit.is_some() && self.focus.nested_fixture_check_failed()
     }
 
     pub(super) fn awaiting_registered_edit(&self) -> bool {

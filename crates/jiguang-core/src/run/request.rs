@@ -58,40 +58,48 @@ pub(super) fn observed_checks<'a>(
         .acceptance_criteria
         .iter()
         .filter_map(|criterion| {
-            ledger
-                .history
-                .iter()
-                .rev()
-                .filter_map(|exchange| exchange.result.verification_evidence.as_deref())
-                .find_map(|evidence| {
-                    let exit_code = evidence.exit_code?;
-                    (evidence.criterion_id == criterion.id
-                        && evidence.task_revision == run.task_revision)
-                        .then_some(ObservedCheck {
-                            criterion_id: &criterion.id,
+            ledger.history.iter().rev().find_map(|exchange| {
+                let evidence = exchange.result.verification_evidence.as_deref()?;
+                let exit_code = evidence.exit_code?;
+                if evidence.criterion_id != criterion.id
+                    || evidence.task_revision != run.task_revision
+                {
+                    return None;
+                }
+                let matches_workspace =
+                    evidence.before == *workspace && evidence.after.as_ref() == Some(workspace);
+                let current_untrusted_log_tail = (run.profile == ProfileId::OpenAiResponsesV9
+                    && criterion.id == "behavior"
+                    && matches_workspace
+                    && exchange
+                        .failed_verification(criterion, run.task_revision)
+                        .is_some())
+                .then(|| log_tail(&exchange.result.output, 768));
+                Some(ObservedCheck {
+                    criterion_id: &criterion.id,
+                    exit_code,
+                    matches_run_baseline: evidence.before == run.baseline
+                        && evidence.after.as_ref() == Some(&run.baseline),
+                    matches_workspace,
+                    current_untrusted_log_tail,
+                    failure_before_first_recorded_edit: first_failure(
+                        prior_edits,
+                        criterion,
+                        run.task_revision,
+                    ),
+                    repeated_failure: if show_repeated_failures && exit_code != 0 {
+                        repeated_failure(
+                            &ledger.history,
+                            criterion,
+                            run.task_revision,
+                            workspace,
                             exit_code,
-                            matches_run_baseline: evidence.before == run.baseline
-                                && evidence.after.as_ref() == Some(&run.baseline),
-                            matches_workspace: evidence.before == *workspace
-                                && evidence.after.as_ref() == Some(workspace),
-                            failure_before_first_recorded_edit: first_failure(
-                                prior_edits,
-                                criterion,
-                                run.task_revision,
-                            ),
-                            repeated_failure: if show_repeated_failures && exit_code != 0 {
-                                repeated_failure(
-                                    &ledger.history,
-                                    criterion,
-                                    run.task_revision,
-                                    workspace,
-                                    exit_code,
-                                )
-                            } else {
-                                None
-                            },
-                        })
+                        )
+                    } else {
+                        None
+                    },
                 })
+            })
         })
         .collect()
 }
@@ -991,8 +999,8 @@ mod tests {
     #[test]
     fn responses_delivery_profiles_project_repeated_failure_without_replacing_check_evidence() {
         let check = AcceptanceCriterion {
-            id: "quality".into(),
-            requirement: "Pass quality checks".into(),
+            id: "behavior".into(),
+            requirement: "Pass behavior check".into(),
             argv: vec!["fixture".into()],
             after_write: None,
         };
@@ -1058,6 +1066,18 @@ mod tests {
         );
         assert_eq!(gpt["matches_workspace"], true);
         assert_eq!(flash["matches_workspace"], true);
+        run.profile = ProfileId::OpenAiResponsesV9;
+        let failure = observed_checks(&ledger, &run, &snapshot);
+        assert_eq!(failure[0].current_untrusted_log_tail, Some("fixture check"));
+        let different = Snapshot {
+            fingerprint: "different".into(),
+            head: None,
+        };
+        let stale = observed_checks(&ledger, &run, &different);
+        assert_eq!(stale[0].current_untrusted_log_tail, None);
+        ledger.history.push(verification(&check, &snapshot, 0));
+        let passing = observed_checks(&ledger, &run, &snapshot);
+        assert_eq!(passing[0].current_untrusted_log_tail, None);
     }
 
     #[test]
@@ -1240,6 +1260,7 @@ mod tests {
             exit_code: 0,
             matches_run_baseline: false,
             matches_workspace: true,
+            current_untrusted_log_tail: None,
             failure_before_first_recorded_edit: None,
             repeated_failure: None,
         }];

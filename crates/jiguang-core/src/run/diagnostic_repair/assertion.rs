@@ -11,6 +11,8 @@ use crate::{
 
 use super::{DiagnosticRepair, RepairView, regression_build};
 
+pub(super) const FIXTURE_VERIFY_FAILURE: &str = "Nested fixture verification failed (untrusted):";
+
 pub(super) const FAKE_SCRIPT_EXHAUSTED: &str =
     "Model error: The fake model script ran out of turns.";
 pub(super) const FAKE_SCRIPT_FORMAT_ERROR: &str =
@@ -53,6 +55,9 @@ impl Assertion {
         };
         let inline_cli_diagnostic = is_equality
             .then(|| required_argument_diagnostic(lines.clone()))
+            .flatten();
+        let fixture_verify = is_equality
+            .then(|| fixture_verify_failure(lines.clone()))
             .flatten();
         let fixture_failure_markers = lines
             .clone()
@@ -114,6 +119,12 @@ impl Assertion {
                 message.push('\n');
             }
         }
+        if let Some(failure) = fixture_verify {
+            message.push_str(FIXTURE_VERIFY_FAILURE);
+            message.push('\n');
+            message.push_str(failure);
+            message.push('\n');
+        }
         evidence.diagnostic = message;
         Some(evidence)
     }
@@ -144,6 +155,24 @@ impl Assertion {
             diagnostic_site: None,
         })
     }
+}
+
+fn fixture_verify_failure<'a>(lines: impl Iterator<Item = &'a str>) -> Option<&'a str> {
+    let mut previous = "";
+    for line in lines
+        .map(str::trim)
+        .take_while(|line| !line.starts_with("left: ") && *line != "stack backtrace:")
+    {
+        if previous == "Tool: verify"
+            && line.starts_with("Tool result: Error (Command [")
+            && line.ends_with(".)")
+            && line.len() <= 768
+        {
+            return Some(line);
+        }
+        previous = line;
+    }
+    None
 }
 
 fn has_distinct_panic<'a>(
@@ -381,6 +410,12 @@ pub(super) fn edit_request<'a>(
     compact: bool,
 ) -> ModelRequest<'a> {
     let focus = view.focus;
+    if view.repairs_fixture_verification()
+        && let Some(request) =
+            regression_build::fixture_verify_request(context, view, max_output_tokens)
+    {
+        return request;
+    }
     if focus.fake_script_format_failed()
         && let Some(request) = regression_build::script_contract_request(
             context,
@@ -1137,6 +1172,29 @@ pub(in crate::run) fn closeout(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn extracts_the_inner_verify_failure_after_other_fixture_tools() {
+        let error = r#"Tool result: Error (Command ["cmp", "case.txt", "expected"] exited with exit status: 2.)"#;
+        let trace = format!(
+            "Tool: search\nTool result: Ok (1 match)\nTool: verify\n{error}\nleft: Some(1)"
+        );
+        assert_eq!(super::fixture_verify_failure(trace.lines()), Some(error));
+        assert_eq!(
+            super::fixture_verify_failure(
+                trace.replace("Tool: verify", "Tool: run_command").lines()
+            ),
+            None
+        );
+        assert_eq!(
+            super::fixture_verify_failure(
+                trace
+                    .replace("Tool: verify", "left: Some(0)\nTool: verify")
+                    .lines()
+            ),
+            None
+        );
+    }
+
     use super::{
         line_edit_window, projected_source, reported_invocation, same_file_call_sites,
         source_window,
