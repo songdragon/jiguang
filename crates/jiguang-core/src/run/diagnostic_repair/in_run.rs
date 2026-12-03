@@ -119,7 +119,8 @@ impl Recovery {
             | ProfileId::OpenAiResponsesV7
             | ProfileId::OpenAiResponsesV8
             | ProfileId::OpenAiResponsesV9 => {
-                self.current_missing_function(ledger, run, workspace)?
+                signature_lint::minimum_rust_version(ledger, run, workspace)
+                    .or_else(|| self.current_missing_function(ledger, run, workspace))?
             }
             _ => return None,
         };

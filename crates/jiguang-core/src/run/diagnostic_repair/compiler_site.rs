@@ -12,6 +12,7 @@ pub(super) enum Kind {
     ArityMismatch,
     ArgumentTypeMismatch,
     MissingMethod { receiver: String },
+    UnresolvedNames { last_line: usize },
 }
 
 impl Kind {
@@ -29,6 +30,16 @@ impl Kind {
             Self::MissingMethod { .. } => {
                 "Implement the missing method on the shown type. Use the original task and call site to determine its behavior. Reuse the storage or data access conventions in the observed source. Use one edit_file call with exact observed source. The runtime reruns the registered compile check after the edit."
             }
+            Self::UnresolvedNames { .. } => {
+                "Resolve the listed names in the shown implementation. Ensure local constants and helpers are defined and that any associated function is called with the correct qualifier. Preserve the task's required behavior. Use one edit_file call with exact observed source. The runtime reruns the registered compile check after the edit."
+            }
+        }
+    }
+
+    pub(super) fn unresolved_end(&self) -> Option<usize> {
+        match self {
+            Self::UnresolvedNames { last_line } => Some(*last_line),
+            _ => None,
         }
     }
 }
@@ -41,6 +52,14 @@ pub(super) fn from_failure(
 ) -> Option<DiagnosticRepair> {
     let mut lines = failure.result.output.lines();
     let description = lines.find(|line| line.starts_with("error[E"))?;
+    if description.starts_with("error[E0425]: cannot find ") {
+        return unresolved_names(
+            task,
+            proof_index,
+            &failure.result.output,
+            history_before_check,
+        );
+    }
     let (caller, call_line) = compiler_location(lines.next()?)?;
     if !task.names_path(caller) || lines.clone().any(|line| line.starts_with("error[E")) {
         return None;
@@ -77,6 +96,55 @@ pub(super) fn from_failure(
         proof_index,
         cause: Cause::CompilerSite(kind),
     })
+}
+
+fn unresolved_names(
+    task: &Task,
+    proof_index: usize,
+    output: &str,
+    history: &[ToolExchange],
+) -> Option<DiagnosticRepair> {
+    let (path, first_line, last_line, diagnostic) = unresolved_sites(output)?;
+    if !task.names_path(path) || !super::super::early_checks::wrote_path(history, path) {
+        return None;
+    }
+    Some(DiagnosticRepair {
+        path: path.to_str()?.to_owned(),
+        hunk_line: first_line,
+        diagnostic,
+        proof_index,
+        cause: Cause::CompilerSite(Kind::UnresolvedNames { last_line }),
+    })
+}
+
+fn unresolved_sites(output: &str) -> Option<(&Path, usize, usize, String)> {
+    let mut rows = output.lines();
+    let mut sites = Vec::new();
+    while let Some(description) = rows.next() {
+        if !description.starts_with("error:") && !description.starts_with("error[E") {
+            continue;
+        }
+        if description.starts_with("error: could not compile ") {
+            continue;
+        }
+        if !description.starts_with("error[E0425]: cannot find ") {
+            return None;
+        }
+        let (path, line) = compiler_location(rows.next()?)?;
+        sites.push((path, line, description));
+    }
+    sites.sort_unstable_by_key(|(_, line, _)| *line);
+    let (path, first_line, _) = *sites.first()?;
+    let (_, last_line, _) = *sites.last()?;
+    if last_line - first_line > 80 || sites.iter().any(|(file, _, _)| *file != path) {
+        return None;
+    }
+    let diagnostic = sites
+        .into_iter()
+        .map(|(path, line, description)| format!("{}:{line}: {description}", path.display()))
+        .collect::<Vec<_>>()
+        .join("\n");
+    Some((path, first_line, last_line, diagnostic))
 }
 
 fn related_definition<'a>(
@@ -207,9 +275,16 @@ pub(super) fn source_at<'a>(
 ) -> Option<&'a str> {
     let (observed_path, _) = entry.file_version()?;
     let (_, source) = entry.result.output.split_once('\n')?;
+    let last_site_visible = kind.and_then(Kind::unresolved_end).is_none_or(|end| {
+        source
+            .lines()
+            .filter_map(numbered_row)
+            .any(|(number, _)| number == end)
+    });
     (observed_path == path
         && matches!(entry.intent.call, ToolCall::ReadFile { .. })
         && !source.ends_with("[preview truncated]")
+        && last_site_visible
         && source
             .lines()
             .filter_map(numbered_row)
@@ -250,4 +325,33 @@ pub(super) fn related_source<'a>(
             .rposition(|byte| *byte == b'\n')?;
         Some(&source[..boundary])
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn groups_unresolved_names_in_the_same_bounded_file_region() {
+        let output = concat!(
+            "[earlier output omitted]\n",
+            "error[E0425]: cannot find value `LIMIT` in this scope\n",
+            "  --> src/tool.rs:405:22\n",
+            "error[E0425]: cannot find function `render` in this scope\n",
+            "  --> src/tool.rs:477:21\n",
+            "error: could not compile `tool` due to 3 previous errors"
+        );
+        let (path, first, last, diagnostic) = unresolved_sites(output).unwrap();
+        assert_eq!((path, first, last), (Path::new("src/tool.rs"), 405, 477));
+        assert!(diagnostic.contains("`render`"));
+        assert!(unresolved_sites(&output.replace("477:21", "490:21")).is_none());
+        assert!(unresolved_sites(&output.replace("src/tool.rs:477", "src/other.rs:477")).is_none());
+        assert!(
+            unresolved_sites(&output.replace(
+                "error[E0425]: cannot find function",
+                "error[E0308]: mismatched type"
+            ))
+            .is_none()
+        );
+    }
 }

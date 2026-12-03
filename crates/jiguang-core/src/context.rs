@@ -602,13 +602,20 @@ impl Context<'_> {
         }
     }
 
-    pub(crate) fn flash_regression_ready(&self) -> bool {
-        self.profile == ProfileId::DeepSeekFlashMessagesV19
+    pub(crate) fn regression_ready(&self) -> bool {
+        let current_pass = |id| {
+            self.observed_checks.iter().any(|check| {
+                check.criterion_id == id && check.matches_workspace && check.exit_code == 0
+            })
+        };
+        let ready = match self.profile {
+            ProfileId::DeepSeekFlashMessagesV19 => current_pass("behavior"),
+            ProfileId::OpenAiResponsesV9 => current_pass("behavior") && current_pass("quality"),
+            _ => false,
+        };
+        ready
             && self.pending_file_missing()
             && self.remaining_tool_calls > self.task.acceptance_criteria.len() as u64
-            && self.observed_checks.iter().any(|check| {
-                check.criterion_id == "behavior" && check.matches_workspace && check.exit_code == 0
-            })
     }
 
     fn keeps_delivery_example(&self, entry: &ToolExchange, directory: &std::path::Path) -> bool {
@@ -1062,6 +1069,11 @@ impl Context<'_> {
         (!source.is_empty() && self.task.names_path(std::path::Path::new(path))).then_some(path)
     }
 
+    pub(crate) fn has_prepared_first_edit_source(&self) -> bool {
+        self.can_project_prewrite()
+            && source_view::prepared_source(self.history, self.task).is_some()
+    }
+
     fn source_view<'a>(
         &'a self,
         presentation: RequestPresentation<'a>,
@@ -1081,6 +1093,13 @@ impl Context<'_> {
                 action,
             } => {
                 let limits = source_view::Limits::focused(self.profile, low_budget);
+                let limits = if self.profile == ProfileId::DeepSeekFlashMessagesV19
+                    && self.can_project_prewrite()
+                {
+                    limits.preserving_prepared_source()
+                } else {
+                    limits
+                };
                 let limits = if expanded_source {
                     limits.with_expanded_file_budget()
                 } else {

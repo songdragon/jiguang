@@ -38,6 +38,7 @@ enum Cause {
         criterion: String,
     },
     SignatureLint(signature_lint::Caller),
+    MinimumRustVersion,
     Assertion {
         digest: String,
         registered: bool,
@@ -314,16 +315,9 @@ impl DiagnosticRepair {
 
     fn offers(&self, stage: Stage, name: &str) -> bool {
         stage.offers(name)
-            && !(matches!(
-                self.cause,
-                Cause::Compiler(_)
-                    | Cause::Assertion { .. }
-                    | Cause::MissingFunction { .. }
-                    | Cause::CompilerSite(_)
-                    | Cause::BehaviorAfterEdit
-                    | Cause::RegressionBuild { .. }
-                    | Cause::SignatureLint(_)
-            ) && matches!((stage, name), (Stage::Edit, "verify")))
+            && !((matches!(self.cause, Cause::Compiler(_) | Cause::Assertion { .. })
+                || self.recheck_criterion().is_some())
+                && matches!((stage, name), (Stage::Edit, "verify")))
     }
 
     fn compiler_signature(&self) -> Option<&Signature> {
@@ -347,7 +341,7 @@ impl DiagnosticRepair {
             Cause::CompilerSite(_) => Some("compile"),
             Cause::BehaviorAfterEdit => Some("behavior"),
             Cause::RegressionBuild { criterion } => Some(criterion),
-            Cause::SignatureLint(_) => Some("quality"),
+            Cause::SignatureLint(_) | Cause::MinimumRustVersion => Some("quality"),
             _ => None,
         }
     }
@@ -401,17 +395,25 @@ impl DiagnosticRepair {
     }
 
     fn read_diagnostic_source(&self) -> ToolCall {
-        let (before, after) = if matches!(self.cause, Cause::CompilerSite(_)) {
-            (12, 36)
-        } else if matches!(self.cause, Cause::Formatter) {
-            (4, self.diagnostic.lines().count().clamp(6, 32))
-        } else if self.recheck_criterion().is_some() {
-            (21, 35)
-        } else if self.registered_assertion_scope() {
-            (31, 42)
-        } else {
-            (7, 2)
-        };
+        let (before, after) =
+            if let Cause::CompilerSite(compiler_site::Kind::UnresolvedNames { last_line }) =
+                self.cause
+            {
+                (
+                    10,
+                    last_line.saturating_sub(self.hunk_line).saturating_add(8),
+                )
+            } else if matches!(self.cause, Cause::CompilerSite(_)) {
+                (12, 36)
+            } else if matches!(self.cause, Cause::Formatter) {
+                (4, self.diagnostic.lines().count().clamp(6, 32))
+            } else if self.recheck_criterion().is_some() {
+                (21, 35)
+            } else if self.registered_assertion_scope() {
+                (31, 42)
+            } else {
+                (7, 2)
+            };
         ToolCall::ReadFile {
             path: self.path.clone(),
             start_line: Some(self.hunk_line.saturating_sub(before).max(1)),
@@ -546,7 +548,10 @@ impl DiagnosticRepair {
             }
             if matches!(
                 self.cause,
-                Cause::BehaviorAfterEdit | Cause::RegressionBuild { .. } | Cause::SignatureLint(_)
+                Cause::BehaviorAfterEdit
+                    | Cause::RegressionBuild { .. }
+                    | Cause::SignatureLint(_)
+                    | Cause::MinimumRustVersion
             ) {
                 return compiler_site::source_at(entry, &self.path, self.hunk_line, None)
                     .map(|source| (version, source));
@@ -1063,6 +1068,8 @@ impl RepairView<'_> {
                 "Repair the registered integration test. Use the repository example for fixture and CLI conventions and the original task for assertions. Deliver a complete compilable test that exercises real behavior. Use one edit_file call with exact observed source. The runtime reruns the registered checks after the edit.".into(),
             Stage::Edit if self.paired_source.is_some() =>
                 "Resolve the signature lint by grouping related inputs. Preserve command behavior and the lint policy. Submit two edit_file calls in one batch for the function and observed caller, using each file's version_id and exact source. The runtime reruns the registered checks.".into(),
+            Stage::Edit if matches!(self.focus.cause, Cause::MinimumRustVersion) =>
+                "Replace the incompatible APIs with equivalents available on the minimum Rust version stated in the diagnostic. Preserve the verified behavior and the lint policy. Use one edit_file call with exact observed source. The runtime reruns the registered quality check.".into(),
             Stage::Edit if self.recheck_criterion().is_some() =>
                 "Fix the missing function while preserving the task's required behavior. You can define the small helper next to the call or replace the call with a complete local implementation. Use one edit_file call and the exact observed source. The runtime reruns the failed registered check after the edit.".into(),
             Stage::Edit if self.line_edit.is_some() => "Apply the displayed formatter replacement using the single edit_lines call with the supplied version, endpoints and replacement. The runtime reruns registered checks.".into(),

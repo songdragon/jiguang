@@ -1,0 +1,39 @@
+{
+  "baseline": {
+    "bytes": 24456,
+    "tools": [
+      "list_files",
+      "read_file",
+      "read_artifact",
+      "search",
+      "write_file",
+      "run_command",
+      "verify",
+      "request_input",
+      "edit_file"
+    ],
+    "runtime_calls": [],
+    "version_diagnostic_visible": false,
+    "incompatible_api_source_visible": false
+  },
+  "candidate": {
+    "bytes": 9333,
+    "tools": [
+      "edit_file"
+    ],
+    "runtime_calls": [
+      {
+        "tool": "verify",
+        "criterion_id": "quality"
+      },
+      {
+        "tool": "read_file",
+        "path": "crates/jiguang-platform/src/tools.rs",
+        "start_line": 648,
+        "end_line": 704
+      }
+    ],
+    "version_diagnostic_visible": true,
+    "incompatible_api_source_visible": true
+  }
+}

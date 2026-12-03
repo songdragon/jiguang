@@ -258,8 +258,8 @@ impl RequestMode<'_, '_> {
         if self.is_scoped_edit(context) {
             return InputProjection::ScopedEdit;
         }
-        if self.is_scoped_recheck() {
-            return InputProjection::ScopedCompiler;
+        if self.is_scoped_recheck() || self.is_responses_delivery(context) {
+            return InputProjection::ScopedRequest;
         }
         match context.profile {
             ProfileId::DeepSeekFlashMessagesV15
@@ -451,7 +451,10 @@ impl RequestMode<'_, '_> {
         if self.is_scoped_edit(context) {
             return calibration.measure_scoped_edit(bytes);
         }
-        if matches!(self, Self::Full { .. }) || self.is_scoped_recheck() {
+        if matches!(self, Self::Full { .. })
+            || self.is_scoped_recheck()
+            || self.is_responses_delivery(context)
+        {
             return calibration.measure(bytes);
         }
         None
@@ -479,6 +482,10 @@ impl RequestMode<'_, '_> {
     fn is_scoped_recheck(self) -> bool {
         matches!(self, Self::Repair(view) if view.recheck_criterion().is_some())
     }
+
+    fn is_responses_delivery(self, context: &Context<'_>) -> bool {
+        context.profile == ProfileId::OpenAiResponsesV9 && matches!(self, Self::CompactDelivery)
+    }
 }
 
 pub(super) fn prepare_request(
@@ -500,6 +507,8 @@ pub(super) fn prepare_request(
     let preferred_output = output_budget.min(remaining_tokens);
     let preserves_request_prefix = model.preserves_request_prefix();
     let first_edit = !preserves_request_prefix && context.can_focus_first_edit();
+    let bounded_prepared_edit = context.profile == ProfileId::DeepSeekFlashMessagesV19
+        && context.has_prepared_first_edit_source();
     let first_action = (first_edit
         && matches!(
             context.profile,
@@ -512,6 +521,7 @@ pub(super) fn prepare_request(
                 | crate::profile::ProfileId::DeepSeekFlashMessagesV19
         ))
     .then_some(match (context.profile, first_edit_reads) {
+        (ProfileId::DeepSeekFlashMessagesV19, 2..) if bounded_prepared_edit => FirstAction::Edit,
         (
             profile @ (crate::profile::ProfileId::DeepSeekFlashMessagesV17
             | crate::profile::ProfileId::DeepSeekFlashMessagesV18
@@ -556,7 +566,8 @@ pub(super) fn prepare_request(
     .flatten();
     let action_tools = first_action.map(|action| action.tools(context.tools, scoped_delivery));
     let expand_first_edit = context.profile == ProfileId::DeepSeekFlashMessagesV19
-        && matches!(first_action, Some(FirstAction::InspectVisible));
+        && (matches!(first_action, Some(FirstAction::InspectVisible))
+            || (bounded_prepared_edit && matches!(first_action, Some(FirstAction::Edit))));
     // Evidence comes from the full history, independently of the replay messages we can afford.
     let source_history = context.history;
     let omitted = context.omitted_tool_exchanges;
@@ -586,7 +597,7 @@ pub(super) fn prepare_request(
         (_, Some(view)) if !view.awaiting_assertion_edit() || view.awaiting_registered_edit() => {
             RequestMode::Repair(view)
         }
-        _ if !preserves_request_prefix && context.flash_regression_ready() => {
+        _ if !preserves_request_prefix && context.regression_ready() => {
             RequestMode::CompactDelivery
         }
         _ => RequestMode::Full {
@@ -1581,6 +1592,36 @@ mod tests {
         let tools = request["tools"].as_array().unwrap();
         assert!(tools.iter().any(|tool| tool["name"] == "edit_file"));
         assert!(!tools.iter().any(|tool| tool["name"] == "verify"));
+        let edit = prepare_request(
+            &mut context,
+            None,
+            None,
+            scope,
+            &WireFixture,
+            RequestLimits {
+                input_bytes: 32_000,
+                remaining_tokens: 8_175,
+                output_budget: 6_000,
+                calibration: &InputCalibration::new(false),
+                review_usage: &ReviewUsage::default(),
+                first_edit_reads: 2,
+            },
+        )
+        .unwrap();
+        assert!(matches!(edit.first_action, Some(FirstAction::Edit)));
+        let request: serde_json::Value = serde_json::from_slice(&edit.bytes).unwrap();
+        assert!(
+            !request["tools"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|tool| tool["name"] == "read_file")
+        );
+        assert!(
+            String::from_utf8(edit.bytes)
+                .unwrap()
+                .contains("3 | fn target() {}")
+        );
         let prompt = String::from_utf8(result.bytes).unwrap();
         assert!(prompt.contains("\"version_id\":4"));
         assert!(prompt.contains("3 | fn target() {}"));

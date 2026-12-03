@@ -1,0 +1,94 @@
+{
+  "jg119/deepseek-search": [
+    {
+      "seq": 3,
+      "bytes": 10995,
+      "recorded_bytes": 10995,
+      "output_limit": 6000,
+      "sections": {
+        "project_and_task": 5525,
+        "feedback": 442
+      },
+      "repeated": []
+    },
+    {
+      "seq": 8,
+      "bytes": 13082,
+      "recorded_bytes": 13082,
+      "output_limit": 6000,
+      "sections": {
+        "project_and_task": 5763,
+        "verify": 1131,
+        "feedback": 600
+      },
+      "repeated": []
+    },
+    {
+      "seq": 18,
+      "bytes": 15442,
+      "recorded_bytes": 15442,
+      "output_limit": 6000,
+      "sections": {
+        "project_and_task": 5763,
+        "verify": 1253,
+        "read_file": 290,
+        "feedback": 828,
+        "source_view": 3149
+      },
+      "repeated": []
+    },
+    {
+      "seq": 23,
+      "bytes": 17732,
+      "recorded_bytes": 17731,
+      "output_limit": 6000,
+      "sections": {
+        "project_and_task": 5763,
+        "verify": 1253,
+        "read_file": 290,
+        "feedback": 828,
+        "source_view": 5357
+      },
+      "repeated": []
+    },
+    {
+      "seq": 28,
+      "bytes": 15985,
+      "recorded_bytes": 16379,
+      "output_limit": 6000,
+      "sections": {
+        "project_and_task": 5763,
+        "verify": 1253,
+        "read_file": 290,
+        "feedback": 846,
+        "source_view": 5360
+      },
+      "repeated": [
+        {
+          "tool_seq": 32,
+          "call": {
+            "tool": "read_file",
+            "path": "crates/jiguang-platform/src/tools.rs",
+            "start_line": 390,
+            "end_line": 485
+          },
+          "state": "fully_visible"
+        }
+      ]
+    },
+    {
+      "seq": 33,
+      "bytes": 15985,
+      "recorded_bytes": 16730,
+      "output_limit": 4717,
+      "sections": {
+        "project_and_task": 5763,
+        "verify": 1253,
+        "read_file": 290,
+        "feedback": 846,
+        "source_view": 5360
+      },
+      "repeated": []
+    }
+  ]
+}

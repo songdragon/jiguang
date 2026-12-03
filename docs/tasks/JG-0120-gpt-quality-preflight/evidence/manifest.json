@@ -1,0 +1,26 @@
+{
+  "binary_sha256": "cc3b3ba29b935ffc5fda094b599b24f560d652d9c69ab08e909ecf2ddc520e45",
+  "prior_binary_sha256": "270c4f10d88c85002b0c50ec180dca2bd789c31586e1b12e3965fc43ef403ea4",
+  "prior_run": "0631c5d1-afe9-4d3b-a76b-4efd2a7aa667",
+  "prior_patch_sha256": "4c4cc3752d63a3cd69735f9dca2ce7ef8aac59c3b451f213ec403397c56a77c0",
+  "prior_known_tokens": 21838,
+  "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+  "budget": {
+    "max-runs": 1,
+    "max-steps": 32,
+    "max-tools": 46,
+    "max-tokens": 22000,
+    "max-input-bytes": 32000,
+    "max-output-tokens": 6000,
+    "timeout": 450,
+    "request-timeout": 80
+  },
+  "formatter": [
+    "rustfmt",
+    "--edition",
+    "2024",
+    "--config",
+    "skip_children=true",
+    "crates/jiguang-cli/tests/search_preview.rs"
+  ]
+}

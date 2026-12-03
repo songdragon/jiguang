@@ -311,22 +311,26 @@ pub(super) fn wrote_path(history: &[ToolExchange], path: &Path) -> bool {
         })
 }
 
-pub(super) fn behavior_after_compile(
+pub(super) fn behavior_after_preflight(
     ledger: &Ledger,
     run: &Run,
     workspace: &Snapshot,
     missing: &[String],
 ) -> Option<ToolCall> {
-    if run.profile != ProfileId::DeepSeekFlashMessagesV19
-        || ledger.recovery_start.is_some()
+    let preflight = match run.profile {
+        ProfileId::DeepSeekFlashMessagesV19 => "compile",
+        ProfileId::OpenAiResponsesV9 => "quality",
+        _ => return None,
+    };
+    if ledger.recovery_start.is_some()
         || !missing.iter().any(|id| id == "behavior")
-        || missing.iter().any(|id| id == "compile")
+        || missing.iter().any(|id| id == preflight)
         || run.budget.tools.saturating_sub(ledger.run_tools) <= missing.len() as u64
     {
         return None;
     }
     let behavior = ledger.task.criterion("behavior")?;
-    ledger.task.criterion("compile")?;
+    ledger.task.criterion(preflight)?;
     if behavior.after_write.is_some() {
         return None;
     }
@@ -420,6 +424,38 @@ pub(super) fn quality_after_test_failure(
                 && entry.result.status != ToolStatus::Skipped
         });
     (!already_checked).then(|| ToolCall::Verify {
+        criterion_id: quality.id.clone(),
+    })
+}
+
+pub(super) fn quality_after_verified_behavior(
+    ledger: &Ledger,
+    run: &Run,
+    missing: &[String],
+    delivery: Option<&DeliveryBudget<'_>>,
+) -> Option<ToolCall> {
+    if run.profile != ProfileId::OpenAiResponsesV9
+        || ledger.recovery_start.is_some()
+        || missing.iter().any(|id| id == "behavior")
+        || !missing.iter().any(|id| id == "quality")
+        || !delivery.is_some_and(|plan| plan.has_pending_write() && plan.can_inspect_before_edit())
+    {
+        return None;
+    }
+    ledger.task.criterion("behavior")?;
+    let quality = ledger
+        .task
+        .criterion("quality")
+        .filter(|check| check.after_write.is_none())?;
+    let history = ledger.revision_history();
+    let edited = history
+        .iter()
+        .any(|entry| !entry.confirmed_file_edits().is_empty());
+    let attempted = history.iter().any(|entry| {
+        entry.result.status != ToolStatus::Skipped
+            && matches!(&entry.intent.call, ToolCall::Verify { criterion_id } if *criterion_id == quality.id)
+    });
+    (edited && !attempted).then(|| ToolCall::Verify {
         criterion_id: quality.id.clone(),
     })
 }

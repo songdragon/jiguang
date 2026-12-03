@@ -1,0 +1,13 @@
+{
+  "checks": {
+    "behavior": true,
+    "independent_behavior": true,
+    "compile": false,
+    "format": false,
+    "quality": false,
+    "regression": false
+  },
+  "patch_sha256": "709ec66926a946f2ad6b6dcc1ed092f954a068bee8549df9701f961932000942",
+  "unchanged": true,
+  "scope_passes": false
+}

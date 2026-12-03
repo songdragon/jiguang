@@ -388,9 +388,19 @@ async fn drive(
         }
         let delivery_action =
             early_checks::compile_after_failed_behavior(ledger, run, &workspace, &missing)
-                .or_else(|| early_checks::behavior_after_compile(ledger, run, &workspace, &missing))
+                .or_else(|| {
+                    early_checks::behavior_after_preflight(ledger, run, &workspace, &missing)
+                })
                 .or_else(|| {
                     early_checks::quality_after_test_failure(ledger, run, &workspace, &missing)
+                })
+                .or_else(|| {
+                    early_checks::quality_after_verified_behavior(
+                        ledger,
+                        run,
+                        &missing,
+                        delivery.as_ref(),
+                    )
                 })
                 .or_else(|| {
                     near_delivery

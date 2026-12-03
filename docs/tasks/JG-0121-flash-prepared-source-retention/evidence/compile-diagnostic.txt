@@ -1,0 +1,52 @@
+Command ["/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", "-I", "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", "compile", "--case", "/private/tmp/jg120/flash-clean/deepseek-search"] exited with exit status: 101.
+stdout:
+
+stderr:
+[earlier output omitted]
+^^^^^^^^^^ not found in this scope
+
+error[E0425]: cannot find value `SEARCH_PREVIEW_LIMIT` in this scope
+   --> crates/jiguang-platform/src/tools.rs:405:22
+    |
+405 |         let budget = SEARCH_PREVIEW_LIMIT - 2 * ELLIPSIS.len();
+    |                      ^^^^^^^^^^^^^^^^^^^^ not found in this scope
+
+error[E0425]: cannot find value `ELLIPSIS` in this scope
+   --> crates/jiguang-platform/src/tools.rs:405:49
+    |
+405 |         let budget = SEARCH_PREVIEW_LIMIT - 2 * ELLIPSIS.len();
+    |                                                 ^^^^^^^^ not found in this scope
+
+error[E0425]: cannot find value `SEARCH_PREVIEW_LIMIT` in this scope
+   --> crates/jiguang-platform/src/tools.rs:421:49
+    |
+421 |         let mut excerpt = String::with_capacity(SEARCH_PREVIEW_LIMIT);
+    |                                                 ^^^^^^^^^^^^^^^^^^^^ not found in this scope
+
+error[E0425]: cannot find value `ELLIPSIS` in this scope
+   --> crates/jiguang-platform/src/tools.rs:423:30
+    |
+423 |             excerpt.push_str(ELLIPSIS);
+    |                              ^^^^^^^^ not found in this scope
+
+error[E0425]: cannot find value `ELLIPSIS` in this scope
+   --> crates/jiguang-platform/src/tools.rs:427:30
+    |
+427 |             excerpt.push_str(ELLIPSIS);
+    |                              ^^^^^^^^ not found in this scope
+
+error[E0425]: cannot find function `search_preview` in this scope
+   --> crates/jiguang-platform/src/tools.rs:477:21
+    |
+477 |                     search_preview(line, query)
+    |                     ^^^^^^^^^^^^^^ not found in this scope
+    |
+help: consider using the associated function on `Self`
+    |
+477 |                     Self::search_preview(line, query)
+    |                     ++++++
+
+For more information about this error, try `rustc --explain E0425`.
+error: could not compile `jiguang-platform` (lib) due to 7 previous errors
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `jiguang-platform` (lib test) due to 7 previous errors

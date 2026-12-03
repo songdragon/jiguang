@@ -35,7 +35,7 @@ pub(super) enum InputProjection {
     Regular,
     Responses,
     ResponsesPrewrite,
-    ScopedCompiler,
+    ScopedRequest,
     ScopedEdit,
     CompactFlashFirstEdit,
 }
@@ -177,7 +177,7 @@ impl InputCalibration {
                     .div_ceil(RATE_SCALE)
             }
             InputProjection::CompactFlashFirstEdit => return None,
-            InputProjection::ScopedCompiler | InputProjection::ScopedEdit => shape.non_ascii_bytes,
+            InputProjection::ScopedRequest | InputProjection::ScopedEdit => shape.non_ascii_bytes,
         };
         let tokens = shape
             .bytes
@@ -445,13 +445,13 @@ mod tests {
                 .is_none()
         );
         let reservation = calibration
-            .estimate(scoped, InputProjection::ScopedCompiler)
+            .estimate(scoped, InputProjection::ScopedRequest)
             .unwrap();
         assert_eq!(reservation.tokens, 4654);
         let too_short = calibration.measure(&[b'a'; 6999]).unwrap();
         assert!(
             calibration
-                .estimate(too_short, InputProjection::ScopedCompiler)
+                .estimate(too_short, InputProjection::ScopedRequest)
                 .is_none()
         );
     }

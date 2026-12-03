@@ -54,6 +54,63 @@ pub(super) fn detect(ledger: &Ledger, run: &Run, workspace: &Snapshot) -> Option
     })
 }
 
+pub(super) fn minimum_rust_version(
+    ledger: &Ledger,
+    run: &Run,
+    workspace: &Snapshot,
+) -> Option<DiagnosticRepair> {
+    if run.profile != crate::profile::ProfileId::OpenAiResponsesV9 {
+        return None;
+    }
+    let (proof_index, failure) = current_failure(ledger, run, workspace, "quality")?;
+    let (path, hunk_line, diagnostic) = minimum_rust_sites(&failure.result.output)?;
+    if !ledger.task.names_path(path)
+        || !super::super::early_checks::wrote_path(ledger.revision_history(), path)
+    {
+        return None;
+    }
+    Some(DiagnosticRepair {
+        path: path.to_str()?.to_owned(),
+        hunk_line,
+        diagnostic,
+        proof_index,
+        cause: Cause::MinimumRustVersion,
+    })
+}
+
+fn minimum_rust_sites(output: &str) -> Option<(&Path, usize, String)> {
+    let mut sites = Vec::new();
+    let mut rows = output.lines();
+    while let Some(description) = rows.next() {
+        if !description.starts_with("error:")
+            || description.starts_with("error: could not compile ")
+        {
+            continue;
+        }
+        if !description.starts_with("error: current MSRV (Minimum Supported Rust Version) is ")
+            || !description.contains("this item is stable since")
+        {
+            return None;
+        }
+        let (path, line) = compiler_location(rows.next()?)?;
+        sites.push((path, line, description));
+    }
+    sites.sort_unstable_by_key(|(_, line, _)| *line);
+    let (path, first_line, _) = *sites.first()?;
+    if sites
+        .iter()
+        .any(|(file, line, _)| *file != path || line - first_line > 35)
+    {
+        return None;
+    }
+    let diagnostic = sites
+        .into_iter()
+        .map(|(path, line, description)| format!("{}:{line}: {description}", path.display()))
+        .collect::<Vec<_>>()
+        .join("\n");
+    Some((path, first_line, diagnostic))
+}
+
 fn caller_site(ledger: &Ledger, definition: &Path, invocation: &str) -> Option<(String, usize)> {
     let mut sites = BTreeSet::new();
     let mut latest_versions = BTreeMap::new();
@@ -89,4 +146,25 @@ fn identifier(name: &str) -> bool {
         && name
             .bytes()
             .all(|ch| ch.is_ascii_alphanumeric() || ch == b'_')
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn groups_nearby_msrv_diagnostics_and_rejects_mixed_or_unbounded_errors() {
+        let lint = "error: current MSRV (Minimum Supported Rust Version) is `1.89.0` but this item is stable since `1.91.0`";
+        let output = format!(
+            "{lint}\n --> src/preview.rs:677:22\n{lint}\n --> src/preview.rs:669:15\n{lint}\n --> src/preview.rs:676:20\nerror: could not compile `fixture` due to 3 previous errors"
+        );
+        let (path, line, diagnostic) = minimum_rust_sites(&output).unwrap();
+        assert_eq!((path, line), (Path::new("src/preview.rs"), 669));
+        assert!(diagnostic.contains("src/preview.rs:677:"));
+        assert!(minimum_rust_sites(&output.replace("677:22", "721:22")).is_none());
+        assert!(
+            minimum_rust_sites(&output.replace("src/preview.rs:676", "src/other.rs:676")).is_none()
+        );
+        assert!(minimum_rust_sites(&format!("{output}\nerror: unexpected type")).is_none());
+    }
 }

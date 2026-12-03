@@ -20,6 +20,7 @@ pub(super) struct Limits {
     total_bytes: usize,
     prioritize_short_source: bool,
     prioritize_latest_read: bool,
+    preserve_prepared_source: bool,
 }
 
 impl Limits {
@@ -40,6 +41,7 @@ impl Limits {
                     | ProfileId::DeepSeekFlashMessagesV19
             ),
             prioritize_latest_read: false,
+            preserve_prepared_source: false,
         }
     }
 
@@ -93,6 +95,7 @@ impl Limits {
             total_bytes: total_kib * 1024,
             prioritize_short_source: false,
             prioritize_latest_read: false,
+            preserve_prepared_source: false,
         }
     }
 
@@ -104,6 +107,11 @@ impl Limits {
     pub(super) fn with_expanded_file_budget(mut self) -> Self {
         self.file_bytes = 5 * 1024;
         self.total_bytes = self.total_bytes.max(self.file_bytes);
+        self
+    }
+
+    pub(super) fn preserving_prepared_source(mut self) -> Self {
+        self.preserve_prepared_source = true;
         self
     }
 }
@@ -178,6 +186,9 @@ impl<'a> SourceView<'a> {
         limits: Limits,
         prioritized_task: Option<&Task>,
     ) -> Option<Self> {
+        let prepared = prioritized_task
+            .filter(|_| limits.preserve_prepared_source)
+            .and_then(|task| prepared_source(history, task));
         let mut positions = HashMap::new();
         let mut files: Vec<FileLines<'_>> = Vec::new();
         let mut entry = |files: &mut Vec<FileLines<'a>>, path: &'a str, version| {
@@ -203,7 +214,14 @@ impl<'a> SourceView<'a> {
                     .is_some_and(|(version, _)| version == digest)
                 {
                     let limit = inline_limit.filter(|_| index_of_exchange >= inline_start);
-                    current.add(source, limit, limits.file_bytes);
+                    let gathering_anchor = prepared
+                        .is_some_and(|(target, version, _)| path == target && digest == version);
+                    let file_bytes = if gathering_anchor {
+                        usize::MAX
+                    } else {
+                        limits.file_bytes
+                    };
+                    current.add(source, limit, file_bytes);
                 }
             } else if let Some(change) = exchange.confirmed_single_file_edit() {
                 entry(&mut files, &change.path, Some((&change.after, version_id)));
@@ -226,17 +244,26 @@ impl<'a> SourceView<'a> {
             }
         }
 
+        let pinned = prepared.and_then(|(path, digest, source)| {
+            let file = files.iter_mut().find(|file| {
+                file.path == path && file.version.is_some_and(|(version, _)| version == digest)
+            })?;
+            file.retain_prepared_neighborhood(source, limits.file_bytes);
+            Some(path)
+        });
         if let Some(task) = prioritized_task {
-            let targeted = limits
-                .prioritize_latest_read
-                .then(|| {
-                    history
-                        .iter()
-                        .rev()
-                        .find_map(observed_read)
-                        .map(|(path, _, _)| path)
-                })
-                .flatten();
+            let targeted = pinned.or_else(|| {
+                limits
+                    .prioritize_latest_read
+                    .then(|| {
+                        history
+                            .iter()
+                            .rev()
+                            .find_map(observed_read)
+                            .map(|(path, _, _)| path)
+                    })
+                    .flatten()
+            });
             // Within each group keep recency and favor an intact short excerpt during the first edit.
             files.sort_by_key(|file| {
                 (
@@ -274,6 +301,26 @@ impl<'a> SourceView<'a> {
 }
 
 impl<'a> FileLines<'a> {
+    fn retain_prepared_neighborhood(&mut self, source: &str, limit: usize) {
+        let mut numbers = source.lines().filter_map(line_number);
+        let Some(start) = numbers.next() else { return };
+        let end = numbers.next_back().unwrap_or(start);
+        let mut lines: Vec<_> = std::mem::take(&mut self.lines).into_iter().collect();
+        lines.sort_unstable_by_key(|(line, _)| {
+            (
+                line.saturating_sub(end).max(start.saturating_sub(*line)),
+                *line,
+            )
+        });
+        self.bytes = 0;
+        for (number, line) in lines {
+            if line.len() <= limit.saturating_sub(self.bytes) {
+                self.bytes += line.len();
+                self.lines.insert(number, line);
+            }
+        }
+    }
+
     fn add(&mut self, source: &'a str, inline_limit: Option<usize>, file_bytes: usize) {
         let inline = inline_limit.map_or("", |limit| complete_prefix(source, limit));
         for line in inline.split_inclusive('\n') {
@@ -457,6 +504,20 @@ pub(super) fn observed_read(exchange: &ToolExchange) -> Option<(&str, &str, &str
     Some((path, digest, source))
 }
 
+pub(super) fn prepared_source<'a>(
+    history: &'a [ToolExchange],
+    task: &Task,
+) -> Option<(&'a str, &'a str, &'a str)> {
+    history
+        .iter()
+        .rev()
+        .take_while(|entry| !entry.may_change_workspace())
+        .filter(|entry| entry.intent.replay.is_none())
+        .filter_map(observed_read)
+        .filter(|(path, _, source)| !source.is_empty() && task.names_path(Path::new(path)))
+        .last()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -584,6 +645,7 @@ mod tests {
                 total_bytes: 22,
                 prioritize_short_source: false,
                 prioritize_latest_read: false,
+                preserve_prepared_source: false,
             },
             Some(&task),
         )
@@ -622,6 +684,52 @@ mod tests {
         assert!((400..=480).all(|line| coverage.contains(path, line)));
         assert!((640..=675).all(|line| coverage.contains(path, line)));
         assert!(!coverage.contains(path, 1));
+    }
+
+    #[test]
+    fn focused_view_keeps_the_prepared_range_and_nearest_same_version_lines() {
+        let path = "src/target.rs";
+        let source = |range: std::ops::RangeInclusive<usize>| {
+            range
+                .map(|line| format!("{line} | {}\n", "a".repeat(36)))
+                .collect::<String>()
+        };
+        let mut history = vec![
+            read(path, "current", &source(416..=492)),
+            read(path, "current", &source(330..=416)),
+            read(path, "current", &source(485..=540)),
+            read(path, "current", &source(300..=360)),
+        ];
+        let task = Task {
+            id: "fixture".into(),
+            revision: 1,
+            goal: "Fix `src/target.rs`".into(),
+            constraints: vec![],
+            acceptance_criteria: vec![],
+            allowed_commands: vec![],
+        };
+        let view = |history: &[ToolExchange]| {
+            SourceView::from_history(
+                history,
+                0,
+                history.len(),
+                None,
+                Limits::focused(ProfileId::DeepSeekFlashMessagesV19, true)
+                    .with_expanded_file_budget()
+                    .preserving_prepared_source(),
+                Some(&task),
+            )
+            .unwrap()
+            .coverage()
+        };
+        let pinned = view(&history);
+        assert!((416..=492).all(|line| pinned.contains(path, line)));
+        assert!(pinned.contains(path, 399));
+        assert!(!pinned.contains(path, 330));
+        history.push(read(path, "new", "1 | current contents\n"));
+        let changed = view(&history);
+        assert!(changed.contains(path, 1));
+        assert!(!changed.contains(path, 444));
     }
 
     #[test]
