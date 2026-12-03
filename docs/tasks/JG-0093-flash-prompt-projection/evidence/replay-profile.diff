@@ -1,0 +1,17 @@
+--- a/crates/jiguang-core/src/run/trace_request_visibility.rs
++++ b/crates/jiguang-core/src/run/trace_request_visibility.rs
+@@ -149,7 +149,13 @@
+         },
+         user_input,
+         trailing_user_input,
+-        profile: run.profile,
++        profile: if std::env::var_os("JIGUANG_DIAGNOSTIC_PROJECT_FLASH").is_some()
++            && run.profile == ProfileId::DeepSeekFlashMessagesV8
++        {
++            ProfileId::DeepSeekFlashMessagesV9
++        } else {
++            run.profile
++        },
+         tools: &model_tools,
+         granted_commands: &run.granted_commands,
+         feedback,

@@ -69,13 +69,16 @@ def prepare_one(task, provider, directory):
             "formatter": ["rustfmt", "--edition", "2024", "--config", "skip_children=true", path]}
 
 
-def make_plan(out, binary, names):
+def make_plan(out, binary, names, flash_profile=None):
     baseline = check_desktop()
     out.mkdir(mode=0o700)
     cases = []
     for name in names:
         provider, task = CASE_KEYS[name]
-        cases.append(prepare_one(task, provider, out / name))
+        case = prepare_one(task, provider, out / name)
+        if provider == "deepseek" and flash_profile:
+            case["profile"] = flash_profile
+        cases.append(case)
     assert all(case["commit"] == baseline["base_commit"] and case["tree"] == baseline["base_tree"]
                for case in cases)
     same_prompt = {item["case"]: item["independent_grade"]["prompt_sha256"] for item in baseline["cases"]}
@@ -124,7 +127,11 @@ def run_one(settings, case, binary, budget):
                for item in ("--accept", json.dumps(check))]
     caps = [item for key, value in budget.items() for item in (f"--{key}", str(value))]
     prefix = [binary, "--workspace", workspace, "--data-dir", case / "state"]
-    args = [*prefix, "run", task.decode(), *MODELS[provider], *options, *caps,
+    model_options = MODELS[provider].copy()
+    if profile := settings.get("profile"):
+        assert provider == "deepseek" and profile == "deepseek-flash-messages-v9"
+        model_options[model_options.index("--profile") + 1] = profile
+    args = [*prefix, "run", task.decode(), *model_options, *options, *caps,
             "--format-on-closeout", "format", "--allow-command", json.dumps(settings["formatter"])]
     env = {key: value for key, value in os.environ.items()
            if not key.endswith("_API_KEY") or key == KEYS[provider]}
@@ -184,13 +191,17 @@ if __name__ == "__main__":
     parser.add_argument("--binary", required=True, type=Path)
     parser.add_argument("--case", dest="cases", action="append", choices=tuple(CASE_KEYS),
                         help="Prepare only the named cases. The default prepares all four.")
+    parser.add_argument("--flash-profile", choices=("deepseek-flash-messages-v9",),
+                        help="Seal a Flash profile override during preparation.")
     args = parser.parse_args()
     if args.mode == "prepare":
         names = args.cases or list(CASE_KEYS)
         if len(set(names)) != len(names):
             parser.error("case names must be unique")
-        make_plan(args.out.resolve(), args.binary.resolve(), names)
+        if args.flash_profile and not any(CASE_KEYS[name][0] == "deepseek" for name in names):
+            parser.error("--flash-profile requires at least one DeepSeek case")
+        make_plan(args.out.resolve(), args.binary.resolve(), names, args.flash_profile)
     else:
-        if args.cases:
-            parser.error("official mode uses all cases sealed by prepare")
+        if args.cases or args.flash_profile:
+            parser.error("official mode uses the cases and profiles sealed by prepare")
         run(args.out.resolve(), args.binary.resolve())

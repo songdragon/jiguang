@@ -8,6 +8,7 @@ use serde::Serialize;
 use crate::{
     ports::{Effect, ToolCall, ToolExchange, ToolStatus},
     profile::ProfileId,
+    task::Task,
 };
 
 const MAX_FILES: usize = 8;
@@ -22,8 +23,10 @@ impl Limits {
     pub(super) fn for_profile(profile: ProfileId, tight: bool) -> Self {
         let (file_kib, total_kib) = match profile {
             ProfileId::DeepSeekFlashMessagesV7 => (20, 40),
-            ProfileId::DeepSeekFlashMessagesV8 if tight => (6, 12),
-            ProfileId::DeepSeekFlashMessagesV8 => (12, 24),
+            ProfileId::DeepSeekFlashMessagesV8 | ProfileId::DeepSeekFlashMessagesV9 if tight => {
+                (6, 12)
+            }
+            ProfileId::DeepSeekFlashMessagesV8 | ProfileId::DeepSeekFlashMessagesV9 => (12, 24),
             ProfileId::OpenAiResponsesV2 if tight => (3, 6),
             _ => (7, 14),
         };
@@ -61,6 +64,7 @@ impl<'a> SourceView<'a> {
         inline_start: usize,
         inline_limit: Option<usize>,
         limits: Limits,
+        prioritized_task: Option<&Task>,
     ) -> Option<Self> {
         let mut positions = HashMap::new();
         let mut files: Vec<FileLines<'_>> = Vec::new();
@@ -110,6 +114,10 @@ impl<'a> SourceView<'a> {
             }
         }
 
+        if let Some(task) = prioritized_task {
+            // Preserve recency within each group. The task's paths only affect presentation.
+            files.sort_by_key(|file| !task.names_path(Path::new(file.path)));
+        }
         let mut remaining = limits.total_bytes;
         let source_view: Vec<_> = files
             .into_iter()
@@ -238,6 +246,42 @@ mod tests {
     }
 
     #[test]
+    fn named_files_take_precedence_without_resurrecting_an_older_version() {
+        let history = [
+            read("src/edit.rs", "before", "1 | hidden\n"),
+            read("src/stays.rs", "a", "1 | stable\n"),
+            read("src/edit.rs", "after", "1 | edited\n"),
+            read("src/other.rs", "b", "1 | other\n"),
+        ];
+        let task = Task {
+            id: "fixture".into(),
+            revision: 1,
+            goal: "Edit `src/{edit,stays}.rs`".into(),
+            constraints: vec![],
+            acceptance_criteria: vec![],
+            allowed_commands: vec![],
+        };
+        let view = SourceView::from_history(
+            &history,
+            8,
+            history.len(),
+            None,
+            Limits {
+                file_bytes: 40,
+                total_bytes: 22,
+            },
+            Some(&task),
+        )
+        .unwrap();
+        assert_eq!(view.source_view[0].path, "src/edit.rs");
+        assert_eq!(view.source_view[0].version_id, 11);
+        assert_eq!(view.source_view[0].source, "1 | edited\n");
+        assert_eq!(view.source_view[1].path, "src/stays.rs");
+        assert_eq!(view.source_view[1].source, "1 | stable\n");
+        assert!(view.source_view[2].source.is_empty());
+    }
+
+    #[test]
     fn flash_keeps_an_older_fragment_beyond_the_standard_per_file_window() {
         let recent: String = (2..130)
             .map(|line| format!("{line} | {}\n", "a".repeat(64)))
@@ -254,6 +298,7 @@ mod tests {
                 2,
                 Some(100),
                 Limits::for_profile(profile, false),
+                None,
             )
             .unwrap()
             .source_view
@@ -287,6 +332,7 @@ mod tests {
             history.len(),
             None,
             Limits::for_profile(ProfileId::BaselineV1, false),
+            None,
         )
         .unwrap();
         assert_eq!(view.source_view.len(), 2);
@@ -303,6 +349,7 @@ mod tests {
             3,
             Some(100),
             Limits::for_profile(ProfileId::BaselineV1, false),
+            None,
         )
         .unwrap();
         assert_eq!(inline.source_view[0].source, "1 | first\n");
@@ -341,6 +388,7 @@ mod tests {
             2,
             None,
             Limits::for_profile(ProfileId::BaselineV1, false),
+            None,
         )
         .unwrap();
         assert_eq!(edited.source_view[0].version_id, 2);
@@ -351,6 +399,7 @@ mod tests {
             history.len(),
             None,
             Limits::for_profile(ProfileId::BaselineV1, false),
+            None,
         )
         .unwrap();
         assert_eq!(current.source_view.len(), 1);

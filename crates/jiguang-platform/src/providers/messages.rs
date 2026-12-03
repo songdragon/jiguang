@@ -228,6 +228,7 @@ impl ModelAdapter for Messages {
                     continue;
                 }
                 PromptItem::Task(task) => encode(task)?,
+                PromptItem::TaskProjection(task) => encode(task)?,
                 PromptItem::SourceView(source) => encode(source)?,
                 PromptItem::Observation(observation) => {
                     format!(

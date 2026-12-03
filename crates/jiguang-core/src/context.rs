@@ -83,7 +83,7 @@ pub struct Context<'a> {
 impl Context<'_> {
     pub(crate) fn completion_request(&self, max_output_tokens: u64) -> ModelRequest<'_> {
         let mut items = vec![PromptItem::Instructions(COMPACT_COMPLETION_INSTRUCTIONS)];
-        self.append_task(&mut items);
+        self.append_task(&mut items, false);
         self.append_user_input(&mut items);
         ModelRequest {
             items,
@@ -154,11 +154,47 @@ impl Context<'_> {
         })
     }
 
-    fn append_task<'a>(&'a self, items: &mut Vec<PromptItem<'a>>) {
+    fn append_task<'a>(&'a self, items: &mut Vec<PromptItem<'a>>, projected: bool) {
         if !self.historical_baseline_failures.is_empty() {
             items.push(PromptItem::Instructions(HISTORICAL_BASELINE_INSTRUCTIONS));
         }
-        items.push(PromptItem::Task(self));
+        items.push(if projected {
+            PromptItem::TaskProjection(self.task_projection())
+        } else {
+            PromptItem::Task(self)
+        });
+    }
+
+    fn task_projection(&self) -> serde_json::Value {
+        let mut facts = json!(self);
+        let task = &mut facts["task"];
+        task["goal"] = json!(self.task.goal_without_registered_commands());
+        // Verify uses the registered ID. Only the executor needs the registered argv.
+        for check in task["acceptance_criteria"]
+            .as_array_mut()
+            .into_iter()
+            .flatten()
+        {
+            if let Some(object) = check.as_object_mut() {
+                object.remove("argv");
+            }
+        }
+        facts
+    }
+
+    fn shows_check_evidence(&self, exchange: &ToolExchange) -> bool {
+        let Some(proof) = &exchange.result.verification_evidence else {
+            return false;
+        };
+        matches!(exchange.intent.call, ToolCall::Verify { .. })
+            && proof.task_revision == self.task.revision
+            && proof.after.as_ref() == Some(&proof.before)
+            && self.observed_checks.iter().any(|check| {
+                check.criterion_id == proof.criterion_id
+                    && Some(check.exit_code) == proof.exit_code
+                    && ((check.matches_run_baseline && &proof.before == self.baseline)
+                        || (check.matches_workspace && &proof.before == self.workspace))
+            })
     }
 
     pub(crate) fn can_use_completion_only(&self) -> bool {
@@ -303,7 +339,11 @@ impl Context<'_> {
         {
             items.push(PromptItem::Instructions(EARLY_CHECK_INSTRUCTIONS));
         }
-        self.append_task(&mut items);
+        let focused = self.profile.focuses_flash_discovery() && !preserves_request_prefix;
+        let projected = focused
+            && self.profile == ProfileId::DeepSeekFlashMessagesV9
+            && self.recovery_start.is_none();
+        self.append_task(&mut items, projected);
         let latest = self
             .history
             .chunk_by(same_batch)
@@ -319,8 +359,6 @@ impl Context<'_> {
         let mut condensed_calls = 0;
         let compact_replayed_discovery =
             self.profile.uses_flash_recovery() && !preserves_request_prefix;
-        let focused =
-            self.profile == ProfileId::DeepSeekFlashMessagesV8 && !preserves_request_prefix;
         for group in self.history.chunk_by(same_batch) {
             newer_calls -= group.len();
             let assistant_replay = group[0]
@@ -354,6 +392,7 @@ impl Context<'_> {
                     self.profile,
                     previous_calls + offset + 1,
                     if newer_calls == 0 { inline_limit } else { None },
+                    projected && newer_calls > 0 && self.shows_check_evidence(exchange),
                 )
             };
             if group.iter().all(|e| {
@@ -391,6 +430,7 @@ impl Context<'_> {
                 self.history.len() - latest.len(),
                 inline_limit,
                 source_view::Limits::for_profile(self.profile, tighten_source_view),
+                projected.then_some(self.task),
             )
         {
             items.push(PromptItem::SourceView(source));
@@ -525,6 +565,7 @@ fn present_exchange_result(
     profile: ProfileId,
     version_id: usize,
     inline_limit: Option<usize>,
+    compact_check_evidence: bool,
 ) -> Cow<'_, ToolResult> {
     if profile.uses_source_view()
         && let Some((_, _, source)) = source_view::observed_read(exchange)
@@ -561,6 +602,10 @@ fn present_exchange_result(
         (limit, ARTIFACT_PREVIEW_NOTE)
     };
     let mut result = present_result(&exchange.result, limit, note);
+    if compact_check_evidence {
+        // Observed checks records the exit and workspace relation. Keep the diagnostic and artifacts.
+        result.to_mut().verification_evidence = None;
+    }
     if exchange.result.file_read_sha256.is_some() {
         let output = result.to_mut();
         output.file_read_sha256 = None;
@@ -619,6 +664,7 @@ pub struct ModelRequest<'a> {
 pub enum PromptItem<'a> {
     Instructions(&'a str),
     Task(&'a Context<'a>),
+    TaskProjection(serde_json::Value),
     AssistantReplay(&'a ReplayRef),
     ToolCall(&'a ProviderCall),
     ToolResult {
@@ -794,8 +840,159 @@ mod tests {
 
     use crate::{
         model::{CallReplay, MessagesThinking, MessagesVendor, ModelBinding},
-        ports::{Artifact, FileReadDigest, ToolIntent},
+        ports::{Artifact, FileReadDigest, ToolIntent, VerificationEvidence},
+        task::AcceptanceCriterion,
     };
+
+    #[test]
+    fn unsigned_flash_projects_duplicate_commands_and_check_proof_only_in_ordinary_requests() {
+        let profile = ProfileId::DeepSeekFlashMessagesV9;
+        let binding = ModelBinding::Messages {
+            vendor: MessagesVendor::DeepSeek,
+            model: "deepseek-flash".into(),
+            endpoint: "https://example.invalid/messages".into(),
+            api_key_env: None,
+            thinking: MessagesThinking::Disabled,
+        };
+        let scope = ReplayScope {
+            binding: &binding,
+            version: 1,
+            profile,
+            client: "fixture",
+        };
+        let task = Task {
+            id: "task".into(),
+            revision: 1,
+            goal: "Fix src/a.rs.\n\nRegistered checks:\n- regression: cargo test".into(),
+            constraints: vec!["Preserve stable output".into()],
+            acceptance_criteria: vec![AcceptanceCriterion {
+                id: "regression".into(),
+                requirement: "Cover the failure".into(),
+                argv: vec!["cargo".into(), "test".into()],
+                after_write: Some("src/a.rs".into()),
+            }],
+            allowed_commands: vec![vec!["rustfmt".into(), "src/a.rs".into()]],
+        };
+        let snapshot = Snapshot {
+            fingerprint: "baseline".into(),
+            head: None,
+        };
+        let mut result = ToolResult::new(ToolStatus::Error, "Behavior failed");
+        result.verification_evidence = Some(Box::new(VerificationEvidence {
+            task_revision: 1,
+            criterion_id: "regression".into(),
+            argv: task.acceptance_criteria[0].argv.clone(),
+            exit_code: Some(1),
+            before: snapshot.clone(),
+            after: Some(snapshot.clone()),
+            legacy: false,
+        }));
+        let history = [
+            ToolExchange {
+                intent: ToolIntent {
+                    execution_id: "verify".into(),
+                    batch_id: None,
+                    call: ToolCall::Verify {
+                        criterion_id: "regression".into(),
+                    },
+                    effect: Effect::Command,
+                    replay: None,
+                },
+                result,
+            },
+            ToolExchange {
+                intent: ToolIntent {
+                    execution_id: "list".into(),
+                    batch_id: None,
+                    call: ToolCall::ListFiles { path: None },
+                    effect: Effect::ReadOnly,
+                    replay: None,
+                },
+                result: ToolResult::new(ToolStatus::Ok, "src/a.rs"),
+            },
+        ];
+        let mut context = Context {
+            task: &task,
+            project_instructions: Some("Follow workspace rules"),
+            baseline: &snapshot,
+            workspace: &snapshot,
+            changed_paths: &[],
+            missing_criteria: &["regression".into()],
+            observed_checks: &[ObservedCheck {
+                criterion_id: "regression",
+                exit_code: 1,
+                matches_run_baseline: true,
+                matches_workspace: true,
+                failure_before_first_recorded_edit: None,
+                repeated_failure: None,
+            }],
+            historical_baseline_failures: &[],
+            remaining_tool_calls: 8,
+            remaining_tokens: 14000,
+            delivery: None,
+            discovery_streak: 1,
+            granted_commands: &[],
+            user_input: "Preserve whitespace",
+            trailing_user_input: "",
+            profile,
+            tools: &profile.tools(true),
+            feedback: "",
+            omitted_tool_exchanges: 0,
+            history: &history,
+            assistant_replays: &HashMap::new(),
+            recovery_start: None,
+        };
+        let request = context.request(scope, 1024, false, false);
+        let facts = request
+            .items
+            .iter()
+            .find_map(|item| match item {
+                PromptItem::TaskProjection(facts) => Some(facts),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(facts["task"]["goal"], "Fix src/a.rs.");
+        assert_eq!(
+            facts["task"]["constraints"],
+            json!(["Preserve stable output"])
+        );
+        assert_eq!(
+            facts["task"]["allowed_commands"],
+            json!([["rustfmt", "src/a.rs"]])
+        );
+        assert_eq!(
+            facts["task"]["acceptance_criteria"],
+            json!([{
+                "id": "regression", "requirement": "Cover the failure", "after_write": "src/a.rs"
+            }])
+        );
+        assert_eq!(facts["user_input"], "Preserve whitespace");
+        assert_eq!(facts["project_instructions"], "Follow workspace rules");
+        let encoded = serde_json::to_string(&request).unwrap();
+        assert!(encoded.contains("Behavior failed"));
+        assert!(!encoded.contains("verification_evidence"));
+        assert!(history[0].result.verification_evidence.is_some());
+        for (profile, signed, recovery) in [
+            (profile, true, None),
+            (profile, false, Some(0)),
+            (ProfileId::DeepSeekFlashMessagesV8, false, None),
+        ] {
+            context.profile = profile;
+            context.recovery_start = recovery;
+            let request = context.request(ReplayScope { profile, ..scope }, 1024, signed, false);
+            assert!(
+                request
+                    .items
+                    .iter()
+                    .any(|item| matches!(item, PromptItem::Task(_)))
+            );
+            assert!(
+                serde_json::to_string(&request)
+                    .unwrap()
+                    .contains("verification_evidence")
+            );
+        }
+    }
 
     #[test]
     fn discovery_window_keeps_signed_and_recovery_groups_and_source_receipts() {
@@ -977,6 +1174,7 @@ mod tests {
             ProfileId::DeepSeekFlashMessagesV3,
             42,
             None,
+            false,
         );
         assert!(v3.output.starts_with("version_id=42\n1 | source"));
         assert!(v3.output.ends_with(FILE_PREVIEW_NOTE));
@@ -988,6 +1186,7 @@ mod tests {
             ProfileId::DeepSeekFlashMessagesV2,
             42,
             None,
+            false,
         );
         assert_eq!(v2.output, exchange.result.output);
         assert_eq!(v2.artifacts, exchange.result.artifacts);

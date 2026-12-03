@@ -270,7 +270,7 @@ impl RequestMode<'_, '_> {
                 tighten_source_view: false
             }
         ) && !preserves_prefix
-            && (context.profile == ProfileId::DeepSeekFlashMessagesV8
+            && (context.profile.focuses_flash_discovery()
                 || context.needs_output_for_pending_write())
             && !context.can_use_completion_only()
             && !context.history.is_empty())

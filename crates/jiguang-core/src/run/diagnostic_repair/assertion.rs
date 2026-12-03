@@ -7,7 +7,6 @@ use crate::{
     event::Ledger,
     ports::{Effect, ToolCall, ToolExchange, ToolStatus},
     profile::ProfileId,
-    task::AcceptanceCriterion,
 };
 
 use super::{DiagnosticRepair, RepairView};
@@ -444,7 +443,7 @@ pub(super) fn compact_flash_evidence(
     source: &str,
     caller_source: Option<&str>,
 ) -> bool {
-    profile == ProfileId::DeepSeekFlashMessagesV8
+    profile.focuses_flash_discovery()
         && focus.registered_assertion_scope()
         && focus.diagnostic_site().is_some_and(|site| {
             [Some(source), caller_source]
@@ -530,11 +529,10 @@ fn numbered_window(source: &str, range: std::ops::RangeInclusive<usize>) -> &str
 }
 
 fn assertion_task(context: &Context<'_>, omit_duplicate_commands: bool) -> String {
-    let goal = &context.task.goal;
     let task_goal = if omit_duplicate_commands {
-        without_registered_command_footer(goal, &context.task.acceptance_criteria)
+        context.task.goal_without_registered_commands()
     } else {
-        goal
+        &context.task.goal
     };
     let mut text = format!("{task_goal}\n");
     for instruction in context
@@ -554,27 +552,6 @@ fn assertion_task(context: &Context<'_>, omit_duplicate_commands: bool) -> Strin
         text.push('\n');
     }
     text
-}
-
-fn without_registered_command_footer<'a>(goal: &'a str, checks: &[AcceptanceCriterion]) -> &'a str {
-    let Some((goal_text, footer)) = goal.rsplit_once("\nRegistered checks:\n") else {
-        return goal;
-    };
-    if !footer.trim().is_empty()
-        && footer.trim_end().lines().all(|line| {
-            line.strip_prefix("- ")
-                .and_then(|line| line.split_once(": "))
-                .is_some_and(|(id, command)| {
-                    checks
-                        .iter()
-                        .any(|check| check.id == id && check.argv.join(" ") == command)
-                })
-        })
-    {
-        goal_text.trim_end()
-    } else {
-        goal
-    }
 }
 
 pub(in crate::run) fn closeout(
@@ -609,8 +586,8 @@ pub(in crate::run) fn closeout(
 #[cfg(test)]
 mod tests {
     use super::{
-        AcceptanceCriterion, line_edit_window, projected_source, reported_invocation,
-        same_file_call_sites, source_window, without_registered_command_footer,
+        line_edit_window, projected_source, reported_invocation, same_file_call_sites,
+        source_window,
     };
     use std::path::Path;
 
@@ -675,37 +652,6 @@ mod tests {
         assert!(!projected.contains("source_111"));
         assert_eq!(projected.matches("[Separate source range]").count(), 3);
         assert!(projected_source(&source, 99, &[400], None).is_none());
-    }
-
-    #[test]
-    fn compact_goal_removes_only_a_footer_exactly_represented_by_registered_checks() {
-        let check = AcceptanceCriterion {
-            id: "regression".into(),
-            requirement: "Cover the original failure".into(),
-            argv: vec!["cargo".into(), "test".into()],
-            after_write: None,
-        };
-        let goal = "Fix two behaviors.\nKeep original assertions.\n\nRegistered checks:\n- regression: cargo test\n";
-        let checks = &[check];
-        assert_eq!(
-            without_registered_command_footer(goal, checks),
-            "Fix two behaviors.\nKeep original assertions."
-        );
-        for addition in [
-            "- custom: echo yes\n",
-            "Only run this check after editing.\n",
-        ] {
-            let extended = format!("{goal}{addition}");
-            assert_eq!(
-                without_registered_command_footer(&extended, checks),
-                extended
-            );
-        }
-        let wrong_command = goal.replace("cargo test", "cargo test --locked");
-        assert_eq!(
-            without_registered_command_footer(&wrong_command, checks),
-            wrong_command
-        );
     }
 
     #[test]

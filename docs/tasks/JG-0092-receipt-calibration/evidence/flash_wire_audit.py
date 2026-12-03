@@ -36,7 +36,7 @@ def components(request):
                 text = block["text"]
                 if text.startswith('{"source_view":'):
                     parts["versioned_source"] += size(block)
-                elif text.startswith('{"task":'):
+                elif text.startswith(('{"task":', '{"baseline":')):
                     parts["task_and_checks"] += size(block)
                     parts["project_instructions_within_task"] += size(json.loads(text)["project_instructions"])
     return {"event_seq": int(request.stem), "request_bytes": request.stat().st_size,

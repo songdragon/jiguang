@@ -406,6 +406,7 @@ fn resolve_profile(
         Some(ProfileChoice::DeepSeekFlashMessagesV5) => ProfileId::DeepSeekFlashMessagesV5,
         Some(ProfileChoice::DeepSeekFlashMessagesV7) => ProfileId::DeepSeekFlashMessagesV7,
         Some(ProfileChoice::DeepSeekFlashMessagesV8) => ProfileId::DeepSeekFlashMessagesV8,
+        Some(ProfileChoice::DeepSeekFlashMessagesV9) => ProfileId::DeepSeekFlashMessagesV9,
         None => previous
             .filter(|run| run.model == *binding)
             .map_or_else(automatic, |run| run.profile),
@@ -849,6 +850,13 @@ mod tests {
         assert_eq!(
             resolve_profile(None, &flash, None).unwrap(),
             ProfileId::DeepSeekFlashMessagesV1
+        );
+        assert_eq!(
+            resolve_profile(Some(ProfileChoice::DeepSeekFlashMessagesV9), &flash, None).unwrap(),
+            ProfileId::DeepSeekFlashMessagesV9
+        );
+        assert!(
+            resolve_profile(Some(ProfileChoice::DeepSeekFlashMessagesV9), &binding, None).is_err()
         );
         assert!(
             resolve_profile(Some(ProfileChoice::DeepSeekFlashMessages), &binding, None).is_err()

@@ -26,6 +26,37 @@ impl Task {
         self.acceptance_criteria.iter().find(|check| check.id == id)
     }
 
+    /// Strip a generated footer only when every line repeats a registered command.
+    pub(crate) fn goal_without_registered_commands(&self) -> &str {
+        let Some((goal, footer)) = self.goal.rsplit_once("\nRegistered checks:\n") else {
+            return &self.goal;
+        };
+        if !footer.trim().is_empty()
+            && footer.trim_end().lines().all(|line| {
+                line.strip_prefix("- ")
+                    .and_then(|line| line.split_once(": "))
+                    .is_some_and(|(id, command)| {
+                        self.criterion(id)
+                            .is_some_and(|check| check.argv.join(" ") == command)
+                    })
+            })
+        {
+            goal.trim_end()
+        } else {
+            &self.goal
+        }
+    }
+
+    pub(crate) fn names_path(&self, path: &Path) -> bool {
+        let Some(name) = path.to_str() else {
+            return false;
+        };
+        std::iter::once(self.goal.as_str())
+            .chain(self.constraints.iter().map(String::as_str))
+            .flat_map(|text| text.split('`').skip(1).step_by(2))
+            .any(|reference| named_path(reference, name))
+    }
+
     pub(crate) fn validate(&self) -> Result<(), String> {
         use std::collections::HashSet;
 
@@ -63,6 +94,21 @@ impl Task {
     }
 }
 
+fn named_path(reference: &str, path: &str) -> bool {
+    if reference == path {
+        return true;
+    }
+    let Some((prefix, alternatives)) = reference.split_once('{') else {
+        return false;
+    };
+    let Some((names, suffix)) = alternatives.split_once('}') else {
+        return false;
+    };
+    path.strip_prefix(prefix)
+        .and_then(|path| path.strip_suffix(suffix))
+        .is_some_and(|name| names.split(',').any(|part| part == name))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -88,6 +134,32 @@ mod tests {
         for path in ["", ".", "../check", "/check", "src/../check", "src/\0check"] {
             task.acceptance_criteria[0].after_write = Some(path.into());
             assert!(task.validate().unwrap_err().contains("after_write"));
+        }
+    }
+
+    #[test]
+    fn task_projection_only_removes_exact_registered_commands() {
+        let mut task: Task = serde_json::from_value(json!({
+            "id": "fixture", "revision": 1, "constraints": [], "allowed_commands": [],
+            "goal": "Fix behavior.\nKeep original assertions.\n\nRegistered checks:\n- regression: cargo test\n",
+            "acceptance_criteria": [
+                {"id": "compile", "requirement": "Compile", "argv": ["cargo", "check"]},
+                {"id": "regression", "requirement": "Cover the failure", "argv": ["cargo", "test"]}
+            ]
+        }))
+        .unwrap();
+        let original = task.goal.clone();
+        assert_eq!(
+            task.goal_without_registered_commands(),
+            "Fix behavior.\nKeep original assertions."
+        );
+        for goal in [
+            format!("{original}- custom: echo yes\n"),
+            format!("{original}Only run the check after editing.\n"),
+            original.replace("cargo test", "cargo test --locked"),
+        ] {
+            task.goal = goal;
+            assert_eq!(task.goal_without_registered_commands(), task.goal);
         }
     }
 }
