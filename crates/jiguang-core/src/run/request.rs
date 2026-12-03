@@ -249,7 +249,9 @@ enum RequestMode<'a, 'r> {
     Full {
         tighten_source_view: bool,
     },
-    CompactDelivery,
+    CompactDelivery {
+        example_limit: Option<usize>,
+    },
     CliContract(&'a serde_json::Value),
     Repair(&'a RepairView<'r>),
     CompactRepair(&'a RepairView<'r>),
@@ -276,10 +278,7 @@ impl RequestMode<'_, '_> {
         if self.is_scoped_edit(context) {
             return InputProjection::ScopedEdit;
         }
-        if self.is_scoped_recheck()
-            || self.is_responses_delivery(context)
-            || matches!(self, Self::CliContract(_))
-        {
+        if self.is_scoped_recheck() || self.is_responses_delivery(context) {
             return InputProjection::ScopedRequest;
         }
         match context.profile {
@@ -308,7 +307,7 @@ impl RequestMode<'_, '_> {
 
     fn minimum_output(self, preferred_output: u64, context: &Context<'_>, first_edit: bool) -> u64 {
         let floor = match self {
-            Self::Full { .. } | Self::CompactDelivery
+            Self::Full { .. } | Self::CompactDelivery { .. }
                 if first_edit
                     || context.can_project_prewrite()
                     || context.needs_output_for_pending_write() =>
@@ -381,6 +380,18 @@ impl RequestMode<'_, '_> {
             Self::Full { .. } if !preserves_prefix && context.shorten() => Some(self),
             Self::Full { .. } if context.can_use_completion_only() => Some(Self::Completion),
             Self::Completion => Some(Self::VerifiedCloseout),
+            Self::CompactDelivery { example_limit } if context.pending_file_missing() => {
+                let limit = match example_limit {
+                    None => 896,
+                    Some(896) => 384,
+                    Some(384) => 256,
+                    Some(256) => 0,
+                    Some(_) => return None,
+                };
+                Some(Self::CompactDelivery {
+                    example_limit: Some(limit),
+                })
+            }
             Self::Repair(view)
                 if view.awaiting_registered_edit() || view.can_compact_regression_build() =>
             {
@@ -436,7 +447,9 @@ impl RequestMode<'_, '_> {
                 .delivery
                 .is_some_and(|plan| plan.pending_path().is_some())
             && context.needs_output_for_pending_write())
-        .then_some(Self::CompactDelivery)
+        .then_some(Self::CompactDelivery {
+            example_limit: None,
+        })
     }
 
     fn estimate_input(
@@ -498,7 +511,6 @@ impl RequestMode<'_, '_> {
         if matches!(self, Self::Full { .. })
             || self.is_scoped_recheck()
             || self.is_responses_delivery(context)
-            || matches!(self, Self::CliContract(_))
         {
             return calibration.measure(bytes);
         }
@@ -507,7 +519,7 @@ impl RequestMode<'_, '_> {
 
     fn is_scoped_edit(self, context: &Context<'_>) -> bool {
         use crate::profile::ProfileId;
-        if matches!(self, Self::ReviewAssertion(_)) {
+        if matches!(self, Self::ReviewAssertion(_) | Self::CliContract(_)) {
             return true;
         }
         let (Self::Repair(view) | Self::CompactRepair(view)) = self else {
@@ -529,7 +541,8 @@ impl RequestMode<'_, '_> {
     }
 
     fn is_responses_delivery(self, context: &Context<'_>) -> bool {
-        context.profile == ProfileId::OpenAiResponsesV9 && matches!(self, Self::CompactDelivery)
+        context.profile == ProfileId::OpenAiResponsesV9
+            && matches!(self, Self::CompactDelivery { .. })
     }
 }
 
@@ -670,7 +683,9 @@ pub(super) fn prepare_request(
         }
         _ if let Some(evidence) = &cli_contract => RequestMode::CliContract(evidence),
         _ if !preserves_request_prefix && context.regression_ready() => {
-            RequestMode::CompactDelivery
+            RequestMode::CompactDelivery {
+                example_limit: None,
+            }
         }
         _ => RequestMode::Full {
             tighten_source_view: first_edit && !expand_first_edit,
@@ -782,8 +797,8 @@ pub(super) fn prepare_request(
                 };
                 context.request(scope, output_tokens, preserves_request_prefix, presentation)
             }
-            RequestMode::CompactDelivery => {
-                context.compact_delivery_request(&compact_tools, output_tokens)
+            RequestMode::CompactDelivery { example_limit } => {
+                context.compact_delivery_request(&compact_tools, output_tokens, example_limit)
             }
             RequestMode::CliContract(facts) => {
                 context.cli_contract_request(facts, &cli_tools, output_tokens)
@@ -829,7 +844,7 @@ pub(super) fn prepare_request(
         let output_budget_for_mode = input.max_output_tokens;
         let completion_only = mode.completion_only();
         let repair_only = matches!(mode, RequestMode::Repair(_) | RequestMode::CompactRepair(_));
-        let compact_delivery = matches!(mode, RequestMode::CompactDelivery);
+        let compact_delivery = matches!(mode, RequestMode::CompactDelivery { .. });
         let cli_contract = matches!(mode, RequestMode::CliContract(_));
         let compact_named_review = matches!(mode, RequestMode::CompactNamedReview(_));
         let first_action = match mode {
@@ -895,13 +910,25 @@ pub(super) fn prepare_request(
                     mode.calibration_shape(context, preserves_request_prefix, calibration, &bytes)
                 })
                 .flatten();
-            let input = calibration.choose(
+            let projection = mode.input_projection(context, first_action, input.method);
+            let calibrated = calibration.choose(
                 shape,
                 input,
                 remaining_tokens,
                 output_budget_for_mode,
-                mode.input_projection(context, first_action, input.method),
+                projection,
             );
+            let input = if cli_contract && calibrated.tokens == input.tokens {
+                calibration.choose(
+                    shape,
+                    input,
+                    remaining_tokens,
+                    output_budget_for_mode,
+                    InputProjection::ScopedRequest,
+                )
+            } else {
+                calibrated
+            };
             let affordable_output = remaining_tokens.saturating_sub(input.tokens);
             if output_budget_for_mode > affordable_output
                 && let Some(smaller) = mode
@@ -1413,7 +1440,7 @@ mod tests {
                 .is_err()
         );
         let projected =
-            serde_json::to_string(&context.compact_delivery_request(&offered, 2048)).unwrap();
+            serde_json::to_string(&context.compact_delivery_request(&offered, 2048, None)).unwrap();
         assert!(projected.contains("tests/regression.rs"));
         assert!(projected.contains("src/lib.rs"));
         assert!(projected.contains("Fix the code"));

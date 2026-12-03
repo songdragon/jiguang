@@ -143,6 +143,7 @@
 | [JG-0135](JG-0135-scoped-paths-and-bindings/README.md) | 保留修复证据并校准局部编辑预算 | P0 | 进行中 | JG-0134 |
 | [JG-0136](JG-0136-output-limit-retry/README.md) | 修复输出截断重试与可见源码重复读取 | P0 | 进行中 | JG-0135 |
 | [JG-0137](JG-0137-current-edit-anchors/README.md) | 识别待创建回归文件并补全编译修复锚点 | P0 | 进行中 | JG-0136 |
+| [JG-0138](JG-0138-retained-delivery-evidence/README.md) | 保留接线补读与低预算回归交付证据 | P0 | 进行中 | JG-0137 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

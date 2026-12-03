@@ -653,6 +653,7 @@ impl Context<'_> {
         &'a self,
         tools: &'a [ToolSpec],
         max_output_tokens: u64,
+        example_limit: Option<usize>,
     ) -> ModelRequest<'a> {
         let target = self
             .delivery
@@ -668,11 +669,10 @@ impl Context<'_> {
                     .filter_map(source_view::observed_read)
                     .find(|(path, _, _)| std::path::Path::new(path).parent() == Some(directory))
             })
-            .map(|(path, _, code)| {
-                json!({
-                    "path": path,
-                    "code": source_view::complete_prefix(code, 1536),
-                })
+            .and_then(|(path, _, code)| {
+                let code =
+                    source_view::complete_prefix(code, example_limit.unwrap_or(1536).min(1536));
+                (!code.is_empty()).then(|| json!({"path": path, "code": code}))
             });
         let mut task = self.task_requirements();
         if matches!(
@@ -682,6 +682,7 @@ impl Context<'_> {
                 | ProfileId::OpenAiResponsesV7
                 | ProfileId::OpenAiResponsesV8
                 | ProfileId::OpenAiResponsesV9
+                | ProfileId::DeepSeekFlashMessagesV19
         ) {
             task["goal"] = json!(self.task.goal_without_registered_commands());
         }
@@ -704,6 +705,18 @@ impl Context<'_> {
             "user_input": self.user_input,
             "feedback": self.feedback,
         });
+        if example_limit.is_some()
+            && let Some(fields) = facts.as_object_mut()
+        {
+            fields.remove("changed_paths");
+            fields.remove("remaining_tool_calls");
+            if self.user_input.is_empty() {
+                fields.remove("user_input");
+            }
+            if self.feedback.is_empty() {
+                fields.remove("feedback");
+            }
+        }
         let focused_flash_creation =
             self.profile == ProfileId::DeepSeekFlashMessagesV19 && self.pending_file_missing();
         if (focused_flash_creation
@@ -723,7 +736,7 @@ impl Context<'_> {
                     3072
                 };
             let examples: Vec<_> = self
-                .sibling_test_source(path, example_bytes)
+                .sibling_test_source(path, example_limit.unwrap_or(example_bytes))
                 .into_iter()
                 .map(|(path, code)| json!({"path":path,"code":code}))
                 .collect();

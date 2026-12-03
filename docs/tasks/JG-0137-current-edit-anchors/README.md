@@ -46,3 +46,5 @@ GLM 的正式请求由本地观察程序原样转发给智谱端点。通用防�
 完整独立评分在交付范围门槛失败。另在同一真实补丁上逐项运行原评分器的检查，确认公开行为与编译通过，多字节预览的保留用例失败，格式、严格质量和新增回归也未通过。保留用例仍作为独立验收依据。 [逐项验收](evidence/flash-component-checks.json) · [完整评分](evidence/behavior-official/deepseek-search/grade.json)
 
 本任务所有实际调用共实报 **47,381 token**，GPT 11,452、Flash 21,800、GLM 14,129。下一轮要验证三处变化是否转化为可交付补丁。GPT 重点复用明确请求过的版本和范围，Flash 继续补齐 UTF-8 边界和工程验收，GLM 需要降低兼容端点的输入估算偏差。
+
+接线补读、Flash 回归预算和 GLM 实测校准见 [JG-0138](../JG-0138-retained-delivery-evidence/README.md)。

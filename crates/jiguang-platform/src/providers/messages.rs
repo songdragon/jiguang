@@ -17,6 +17,7 @@ use super::protocol::{Sse, ToolBatch, connect, input_estimate, retry_after_ms, s
 
 pub const ANTHROPIC_ENDPOINT: &str = "https://api.anthropic.com/v1/messages";
 pub const DEEPSEEK_MESSAGES_ENDPOINT: &str = "https://api.deepseek.com/anthropic/v1/messages";
+const BIGMODEL_MESSAGES_ENDPOINT: &str = "https://open.bigmodel.cn/api/anthropic/v1/messages";
 
 pub struct Messages {
     client: Client,
@@ -144,7 +145,7 @@ impl ModelAdapter for Messages {
         matches!(
             self.input_estimate_method,
             InputEstimateMethod::DeepSeekFlashMessages
-        )
+        ) || (self.url.as_str() == BIGMODEL_MESSAGES_ENDPOINT && self.model == "glm-5.4")
     }
 
     fn estimate_compact_repair_input(&self, prepared: &[u8]) -> Option<InputTokenEstimate> {

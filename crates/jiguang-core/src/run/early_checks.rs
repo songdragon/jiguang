@@ -1,6 +1,7 @@
 use std::{collections::BTreeSet, path::Path};
 
 use crate::{
+    context::SourceCoverage,
     event::Ledger,
     ports::{Effect, Snapshot, ToolCall, ToolExchange, ToolStatus},
     profile::ProfileId,
@@ -195,7 +196,68 @@ pub(crate) fn cli_contract_sources(
             .filter_map(evidence)
             .take(2),
     );
+    if let Some(recent) = latest_cli_detail(task, relevant, index + 1, &locations, &sources) {
+        sources.push(recent);
+    }
     Some(sources)
+}
+
+fn latest_cli_detail(
+    task: &Task,
+    recent: &[ToolExchange],
+    first_index: usize,
+    prepared: &[Option<ToolCall>],
+    sources: &[serde_json::Value],
+) -> Option<serde_json::Value> {
+    let mut shown = SourceCoverage::default();
+    for entry in sources {
+        if let (Some(path), Some(source)) =
+            (entry["path"].as_str(), entry["untrusted_source"].as_str())
+        {
+            shown.record(path, source);
+        }
+    }
+    recent.iter().enumerate().rev().find_map(|(index, entry)| {
+        if prepared
+            .iter()
+            .flatten()
+            .any(|call| *call == entry.intent.call)
+        {
+            return None;
+        }
+        let (path, _) = entry.file_version()?;
+        if !task.names_path(Path::new(path)) || Path::new(path).extension()? != "rs" {
+            return None;
+        }
+        let (_, source) = entry.result.output.split_once('\n')?;
+        let detail = new_cli_source(path, source, &shown)?;
+        Some(serde_json::json!({
+            "path": path, "version_id": first_index + index + 1, "untrusted_source": detail,
+        }))
+    })
+}
+
+fn new_cli_source<'a>(path: &str, source: &'a str, shown: &SourceCoverage) -> Option<&'a str> {
+    let mut offset = 0;
+    for row in source.split_inclusive('\n') {
+        if let Some((number, _)) = assertion::numbered_row(row)
+            && !shown.contains_range(path, number, number)
+        {
+            let start = source[..offset]
+                .rmatch_indices('\n')
+                .nth(4)
+                .map_or(0, |(index, _)| index + 1);
+            let window = &source[start..];
+            let limit = window.len().min(3600);
+            let end = window.as_bytes()[..limit]
+                .iter()
+                .rposition(|byte| *byte == b'\n')?
+                + 1;
+            return (start + end >= offset + row.len()).then_some(&window[..end]);
+        }
+        offset += row.len();
+    }
+    None
 }
 
 fn cli_source_excerpt(source: &str, line: usize, header: &str) -> String {
@@ -766,6 +828,17 @@ mod tests {
 
     const HEADER: &str =
         "Matches: 1. Unreadable, non-text or oversized files skipped: 0. Limited: false.\n";
+
+    #[test]
+    fn cli_detail_adds_requested_lines_without_replaying_a_visible_range() {
+        let path = "src/commands.rs";
+        let text = "8 | fn inspect() {\n9 |     browse();\n10 | }\n";
+        let mut shown = SourceCoverage::default();
+        shown.record(path, "8 | fn inspect() {\n9 |     browse();\n");
+        assert_eq!(new_cli_source(path, text, &shown), Some(text));
+        shown.record(path, "10 | }\n");
+        assert_eq!(new_cli_source(path, text, &shown), None);
+    }
 
     #[test]
     fn cli_contract_observations_require_a_named_unambiguous_entry_point() {
