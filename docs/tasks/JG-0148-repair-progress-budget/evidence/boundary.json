@@ -1,0 +1,32 @@
+{
+  "official": {
+    "candidate_patch_sha256": "cc16ec3a19b05f413eaa7316120c9dc6de1944d7e23a994bf5c46c7b6736aa14",
+    "input_utf8_bytes": 2406,
+    "preview_utf8_bytes": 516,
+    "documented_limit": 512,
+    "literal_visible": true,
+    "prefix_omitted": true,
+    "suffix_omitted": true,
+    "passes_limit": false
+  },
+  "official-compact": {
+    "candidate_patch_sha256": "5bf1c0a76441ffefb1b13c69c38a01e246d1f803bb6c695f96bcd9a727d2610d",
+    "input_utf8_bytes": 2406,
+    "preview_utf8_bytes": 504,
+    "documented_limit": 512,
+    "literal_visible": true,
+    "prefix_omitted": true,
+    "suffix_omitted": true,
+    "passes_limit": true
+  },
+  "format-only": {
+    "candidate_patch_sha256": "79287aa0338cde41c1229248fc2112943bb0aa15cfc82ccf57bdc2132dc02ff1",
+    "input_utf8_bytes": 2406,
+    "preview_utf8_bytes": 504,
+    "documented_limit": 512,
+    "literal_visible": true,
+    "prefix_omitted": true,
+    "suffix_omitted": true,
+    "passes_limit": true
+  }
+}

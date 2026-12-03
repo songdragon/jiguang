@@ -556,6 +556,9 @@ async fn drive(
         };
         let repair_view = recovery.view(&context);
         let preparation_read = || {
+            if ledger.run_attempts > 0 && context.failed_repair().is_none() {
+                return None;
+            }
             let windows = context.verification_windows(&context.current_failures());
             context.verification_read(&windows).or_else(|| {
                 // A final model request cannot ask for a read and still consume its result.
@@ -566,7 +569,6 @@ async fn drive(
         };
         if repair_view.is_none()
             && review_turn.is_none()
-            && ledger.run_attempts == 0
             && !model.preserves_request_prefix()
             && let Some(read) = preparation_read()
         {

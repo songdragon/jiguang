@@ -16,6 +16,8 @@ use crate::{
 
 use super::{Context, ModelRequest, PromptItem, SourceView, VerificationEdits, source_view};
 
+mod progress;
+
 const DIAGNOSTIC_BYTES: usize = 2048;
 const MAX_WINDOWS: usize = 3;
 const MAX_SUPPORT_READS: usize = 2;
@@ -103,14 +105,17 @@ impl Context<'_> {
     }
 
     pub(crate) fn verification_windows(&self, failures: &[Value]) -> Vec<SourceWindow> {
-        if failures.is_empty()
-            || self.recovery_start.is_some()
-            || !matches!(
-                self.profile,
-                ProfileId::DeepSeekFlashMessagesV19 | ProfileId::BaselineV1
-            )
-        {
+        if failures.is_empty() || self.recovery_start.is_some() {
             return Vec::new();
+        }
+        let repair_window = self
+            .failed_repair()
+            .and_then(|repair| repair.source_window());
+        if !matches!(
+            self.profile,
+            ProfileId::DeepSeekFlashMessagesV19 | ProfileId::BaselineV1
+        ) {
+            return repair_window.into_iter().collect();
         }
         let compiler_failure = local_compiler_failure(failures, self.task);
         let mut windows = diagnostic_windows(
@@ -129,6 +134,9 @@ impl Context<'_> {
                 }
             }
             return windows;
+        }
+        if let Some(window) = repair_window {
+            add_window(&mut windows, &window.path, window.start, window.end);
         }
         if !windows.is_empty()
             && let Some(path) = self.unchanged_companion(&windows)
@@ -409,6 +417,11 @@ impl Context<'_> {
         let diagnostics = compiler_failure.map_or(failures, std::slice::from_ref);
         facts["failed_registered_checks"] = json!(diagnostics);
         facts["omitted_tool_exchanges"] = json!(self.omitted_tool_exchanges + self.history.len());
+        let progress = self.failed_repair();
+        if let Some(repair) = &progress {
+            facts["repair_progress"] = repair.evidence();
+            repair.compact_projection(&mut facts);
+        }
         let unchanged: std::collections::BTreeSet<_> = windows
             .iter()
             .map(|window| &window.path)
@@ -463,8 +476,10 @@ impl Context<'_> {
             PromptItem::TaskProjection(facts),
         ];
         if edit_ready {
-            items.push(PromptItem::LocalizedRepair(
-                "Make the next required implementation change in this turn using the exact source provided. Address the current diagnostic and the task's behavioral boundaries together. Apply precise replacements only to the observed files. The runtime will rerun the registered checks after the edit. Use request_input only if the supplied evidence prevents a correct edit.".into(),
+            items.push(repair_guidance(
+                progress
+                    .as_ref()
+                    .is_some_and(progress::FailedRepair::unchanged),
             ));
         }
         if support_read.is_some() {
@@ -521,6 +536,16 @@ impl Context<'_> {
                     .map(|example| (target, example))
             })
     }
+}
+
+fn repair_guidance<'a>(same_assertion: bool) -> PromptItem<'a> {
+    let edit = "Make the next required implementation change in this turn using the exact source provided. Address the current diagnostic and the task's behavioral boundaries together. Apply precise replacements only to the observed files. The runtime will rerun the registered checks after the edit. Use request_input only if the supplied evidence prevents a correct edit.";
+    if !same_assertion {
+        return PromptItem::LocalizedRepair(edit.into());
+    }
+    PromptItem::LocalizedRepair(format!(
+        "The last replacement left the same assertion failing. Trace the concrete failing input through the current code and calculate the observed and intended outcomes. Change the decision or calculation that produces the discrepancy. {edit}"
+    ))
 }
 
 fn missing_function_site(diagnostic: &str) -> Option<(&Path, usize, &str)> {

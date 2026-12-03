@@ -1,0 +1,46 @@
+{
+  "baseline": {
+    "sent": true,
+    "input_bytes": 12231,
+    "tools": [
+      "read_file",
+      "read_artifact",
+      "search",
+      "apply_patch",
+      "write_file",
+      "verify",
+      "request_input"
+    ],
+    "failed_checks": [
+      "behavior",
+      "regression"
+    ],
+    "run_id_contract": false,
+    "retained_clippy": false,
+    "retained_format": false,
+    "retained_behavior": false,
+    "retained_patch_anchor": false
+  },
+  "candidate": {
+    "sent": true,
+    "input_bytes": 12231,
+    "tools": [
+      "read_file",
+      "read_artifact",
+      "search",
+      "apply_patch",
+      "write_file",
+      "verify",
+      "request_input"
+    ],
+    "failed_checks": [
+      "behavior",
+      "regression"
+    ],
+    "run_id_contract": false,
+    "retained_clippy": false,
+    "retained_format": false,
+    "retained_behavior": false,
+    "retained_patch_anchor": false
+  }
+}

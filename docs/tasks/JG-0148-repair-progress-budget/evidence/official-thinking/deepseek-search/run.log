@@ -1,0 +1,26 @@
+Task: 29fac2fe-88af-47da-8469-db81be93d9cd
+Run: dabf26d3-dd8b-4451-9856-d4035adae7c0
+Model profile: deepseek-flash-messages-v19
+Tool: read_file
+Tool result: Ok (crates/jiguang-platform/src/tools.rs sha256=cc9b418e95cd64938299b6b6e77ad4551be06679f37a6ef1d54d3af515aacb72)
+Model request 1 (20750 bytes)
+Model error: Messages turn exceeded the output limit.
+Run outcome: BudgetExhausted
+Token budget has 6938 remaining. Required context is estimated at 10552 input tokens and needs 2048 output tokens.
+Model requests: 1 | Tools: 1 | Known tokens: 9562
+Verified behavior: ["/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", "-I", "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", "behavior", "--case", "/private/tmp/jg132/cold-matrix/deepseek-search"]
+  stdout: /private/tmp/jg148/official/deepseek-search/state/53f5caea225ea0ebe5304a07def0fbde287ec6249e049c603870ae6a9433063e/29fac2fe-88af-47da-8469-db81be93d9cd/artifacts/1719133aaa8c13da822c7b5ee402bff4fd39609b26c0fadd0c179068c8e1f246
+  stderr: /private/tmp/jg148/official/deepseek-search/state/53f5caea225ea0ebe5304a07def0fbde287ec6249e049c603870ae6a9433063e/29fac2fe-88af-47da-8469-db81be93d9cd/artifacts/31d0234323769e1df67973be4ed3e06b584786b84bb4ce39e3ee57761de54d69
+Verified compile: ["/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", "-I", "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", "compile", "--case", "/private/tmp/jg132/cold-matrix/deepseek-search"]
+  stdout: /private/tmp/jg148/official/deepseek-search/state/53f5caea225ea0ebe5304a07def0fbde287ec6249e049c603870ae6a9433063e/29fac2fe-88af-47da-8469-db81be93d9cd/artifacts/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  stderr: /private/tmp/jg148/official/deepseek-search/state/53f5caea225ea0ebe5304a07def0fbde287ec6249e049c603870ae6a9433063e/29fac2fe-88af-47da-8469-db81be93d9cd/artifacts/c4222f5161f141010e9b64c1e22c7b41dfb5a58d8da34263c6b7a0263b8d8b97
+Verified quality: ["/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", "-I", "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", "quality", "--case", "/private/tmp/jg132/cold-matrix/deepseek-search"]
+  stdout: /private/tmp/jg148/official/deepseek-search/state/53f5caea225ea0ebe5304a07def0fbde287ec6249e049c603870ae6a9433063e/29fac2fe-88af-47da-8469-db81be93d9cd/artifacts/7774e5d18b70bbc8badff19fa631e9839629d65ffc3e6642ef28b85c7f34c454
+  stderr: /private/tmp/jg148/official/deepseek-search/state/53f5caea225ea0ebe5304a07def0fbde287ec6249e049c603870ae6a9433063e/29fac2fe-88af-47da-8469-db81be93d9cd/artifacts/c4257ecad8ec44c28e1cb10c82c32f88a4512d1d716fa69be0256a0c2d5f42a4
+Verified regression: ["cargo", "test", "-p", "jiguang-cli", "--test", "search_preview", "--locked", "--offline", "--target-dir", "/private/tmp/jg132/cold-matrix/deepseek-search/target"]
+  stdout: /private/tmp/jg148/official/deepseek-search/state/53f5caea225ea0ebe5304a07def0fbde287ec6249e049c603870ae6a9433063e/29fac2fe-88af-47da-8469-db81be93d9cd/artifacts/4ed749bc4eaed7e54095801d39b721de55af834c07e3a0488d7f19c4ffd7c3d5
+  stderr: /private/tmp/jg148/official/deepseek-search/state/53f5caea225ea0ebe5304a07def0fbde287ec6249e049c603870ae6a9433063e/29fac2fe-88af-47da-8469-db81be93d9cd/artifacts/8db08c983c75138951543d43d45cb466ad0eda130e98e4f98604d555b68920fa
+Missing acceptance criteria: format, preview-utf8
+  format: the last attempt did not pass
+  preview-utf8: the last attempt did not pass
+Workspace diff: /private/tmp/jg148/official/deepseek-search/state/53f5caea225ea0ebe5304a07def0fbde287ec6249e049c603870ae6a9433063e/29fac2fe-88af-47da-8469-db81be93d9cd/artifacts/17c57dc0eae4d9eead431848342039db3a01089745517767991ae43091c81f91
