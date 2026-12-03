@@ -1,0 +1,268 @@
+diff --git a/crates/jiguang-core/src/tool_specs.rs b/crates/jiguang-core/src/tool_specs.rs
+index 8476439..fdf60dd 100644
+--- a/crates/jiguang-core/src/tool_specs.rs
++++ b/crates/jiguang-core/src/tool_specs.rs
+@@ -23,7 +23,7 @@ pub(crate) static TOOLS: LazyLock<Vec<ToolSpec>> = LazyLock::new(|| {
+     [
+         ("read_file", "Read a UTF-8 file with its SHA-256. Lines are 1-based and inclusive. Use null for defaults.", json!({"path": string, "start_line": line, "end_line": line})),
+         ("read_artifact", "Read captured logs by artifact ID and 1-based inclusive line range. Use null for defaults.", json!({"id": string, "start_line": line, "end_line": line})),
+-        ("search", "Search tracked and non-ignored files for a single literal. Set path to null to search the full workspace.", json!({"query": string, "path": nullable_string})),
++        ("search", "Search tracked and non-ignored files for a single literal. Set path to null to search the full workspace. Matching lines over 512 UTF-8 bytes are shown as a 512-byte excerpt around the first occurrence, with … marking omitted text.", json!({"query": string, "path": nullable_string})),
+         ("apply_patch", "Replace unique, non-overlapping source fragments. All edits to a file must use the same current SHA-256 from read_file.", json!({"edits": {"type": "array", "items": edit}})),
+         ("write_file", "Write a complete UTF-8 file. Use expected_sha256=null for new files and the last read hash for existing files.", json!({"path": string, "contents": string, "expected_sha256": nullable_string})),
+         ("run_command", "Run an exact authorized argv in the workspace root. Use verify for configured acceptance checks.", json!({"argv": argv})),
+diff --git a/crates/jiguang-platform/src/tools.rs b/crates/jiguang-platform/src/tools.rs
+index 8fc3f22..02d12a6 100644
+--- a/crates/jiguang-platform/src/tools.rs
++++ b/crates/jiguang-platform/src/tools.rs
+@@ -409,6 +409,45 @@ impl WorkspaceTools<'_> {
+         if let Some(scope) = scope {
+             files::validate_path(scope).map_err(|error| files::tool_io(scope, error))?;
+         }
++        fn floor_boundary(text: &str, mut index: usize) -> usize {
++            while !text.is_char_boundary(index) {
++                index -= 1;
++            }
++            index
++        }
++
++        // Renders one matching line in at most 512 UTF-8 bytes, keeping the
++        // first occurrence of `query` visible. Lines that already fit are
++        // returned unchanged; longer lines keep contiguous source text around
++        // the match and mark omissions with a single ellipsis on each side.
++        fn search_preview(line: &str, query: &str) -> String {
++            const LIMIT: usize = 512;
++            const ELLIPSIS: usize = '…'.len_utf8();
++            if line.len() <= LIMIT {
++                return line.to_owned();
++            }
++            let mut keep = query.len().min(256);
++            if query.len() > 256 {
++                keep = 128;
++            }
++            keep = floor_boundary(query, keep);
++            let at = line.find(query).unwrap_or(0);
++            // Worst case both sides are omitted, so reserve two ellipses.
++            let budget = LIMIT - 2 * ELLIPSIS - keep;
++            let start = floor_boundary(line, at.saturating_sub(budget / 2));
++            let before = at - start;
++            let end = floor_boundary(line, (at + keep + budget - before).min(line.len()));
++            let mut rendered = String::with_capacity(LIMIT);
++            if start > 0 {
++                rendered.push('…');
++            }
++            rendered.push_str(&line[start..end]);
++            if end < line.len() {
++                rendered.push('…');
++            }
++            rendered
++        }
++
+         let mut output = String::new();
+         let mut hits = 0;
+         let mut skipped = 0;
+@@ -441,7 +480,7 @@ impl WorkspaceTools<'_> {
+                     "{}:{}:{}",
+                     path.display(),
+                     index + 1,
+-                    preview(line, 512)
++                    search_preview(line, query)
+                 );
+                 hits += 1;
+                 if hits == 200 {
+diff --git a/crates/jiguang-cli/tests/search_preview.rs b/crates/jiguang-cli/tests/search_preview.rs
+new file mode 100644
+index 0000000..5a97b43
+--- /dev/null
++++ b/crates/jiguang-cli/tests/search_preview.rs
+@@ -0,0 +1,190 @@
++//! Regression for the search tool's long-line preview.
++//!
++//! The durable tool output recorded for a `search` call keeps the path and line
++//! number, shows the first occurrence of the literal and bounds the rendered
++//! line text to 512 UTF-8 bytes, marking omissions with a single ellipsis.
++
++use serde_json::{json, Value};
++use std::path::Path;
++use std::process::Command;
++
++fn repeat(text: &str, count: usize) -> String {
++    text.repeat(count)
++}
++
++fn init_workspace(dir: &Path, fixture: &str, contents: &str) {
++    let status = Command::new("git")
++        .args(["init", "-q", "--template="])
++        .current_dir(dir)
++        .status()
++        .expect("spawn git init");
++    assert!(status.success(), "git init failed");
++    std::fs::write(dir.join(fixture), contents).expect("write fixture");
++}
++
++/// Runs a fake script through the CLI and returns the durable `search` output.
++fn search_output(dir: &Path, call: Value) -> String {
++    let script = [
++        json!({"action": "tool", "call": call}),
++        json!({"action": "tool", "call": {"tool": "verify", "criterion_id": "behavior"}}),
++        json!({"action": "finish", "message": "Checked the fixture."}),
++    ];
++    std::fs::write(
++        dir.join("fake-search.json"),
++        serde_json::to_string_pretty(&script).expect("serialize script"),
++    )
++    .expect("write script");
++
++    let accept = json!({
++        "id": "behavior",
++        "requirement": "Run the fixture check",
++        "argv": ["true"]
++    })
++    .to_string();
++    let run = Command::new(env!("CARGO_BIN_EXE_jiguang"))
++        .args(["run", "Inspect the fixture", "--fake-script", "fake-search.json", "--accept"])
++        .arg(&accept)
++        .current_dir(dir)
++        .output()
++        .expect("spawn jiguang run");
++    assert!(
++        run.status.success(),
++        "run failed: {}",
++        String::from_utf8_lossy(&run.stderr)
++    );
++
++    let status = Command::new(env!("CARGO_BIN_EXE_jiguang"))
++        .args(["status", "--events"])
++        .current_dir(dir)
++        .output()
++        .expect("spawn jiguang status");
++    assert!(
++        status.status.success(),
++        "status failed: {}",
++        String::from_utf8_lossy(&status.stderr)
++    );
++    let stdout = String::from_utf8(status.stdout).expect("status stdout is UTF-8");
++    let events: Vec<Value> = stdout
++        .lines()
++        .map(|line| serde_json::from_str(line).expect("status JSON line"))
++        .collect();
++
++    let started = events
++        .iter()
++        .find(|event| {
++            event["kind"] == "tool_started" && event["intent"]["call"]["tool"] == "search"
++        })
++        .expect("search tool_started");
++    let execution_id = started["intent"]["execution_id"]
++        .as_str()
++        .expect("execution_id");
++    let finished = events
++        .iter()
++        .find(|event| event["kind"] == "tool_finished" && event["execution_id"] == execution_id)
++        .expect("search tool_finished");
++    assert_eq!(finished["result"]["status"], "ok", "{finished}");
++    finished["result"]["output"]
++        .as_str()
++        .expect("search output")
++        .to_string()
++}
++
++fn excerpt(output: &str, line: usize) -> &str {
++    let prefix = format!("sample.txt:{line}:");
++    output
++        .lines()
++        .find_map(|line| line.strip_prefix(prefix.as_str()))
++        .unwrap_or_else(|| panic!("no output line for sample.txt:{line} in:\n{output}"))
++}
++
++#[test]
++fn long_matching_lines_are_rendered_as_bounded_previews() {
++    let dir = tempfile::tempdir().expect("tempdir");
++    let dir = dir.path();
++    let cjk = repeat("汉", 100);
++    let x = repeat("x", 300);
++    let y = repeat("y", 300);
++    let z = repeat("z", 600);
++    let w = repeat("w", 600);
++    // One case per input line, so each produces its own result row.
++    let fixture = format!(
++        "the needle is here\n{x}needle{y}\n{z}needle\n{cjk}needle{cjk}\nneedle{w}\n"
++    );
++    init_workspace(dir, "sample.txt", &fixture);
++
++    let output = search_output(
++        dir,
++        json!({"tool": "search", "query": "needle", "path": "sample.txt"}),
++    );
++
++    assert!(
++        output.contains("Matches: 5. Unreadable, non-text or oversized files skipped: 0. Limited: false."),
++        "{output}"
++    );
++
++    // Short lines keep their exact text.
++    assert_eq!(excerpt(&output, 1), "the needle is here");
++
++    // Omitted prefix and suffix: one ellipsis on each side, literal in full,
++    // original contiguous source text between them.
++    let both = excerpt(&output, 2);
++    assert!(both.starts_with('…') && both.ends_with('…'), "{both}");
++    assert!(!both[3..both.len() - 3].contains('…'), "{both}");
++    assert!(both.contains(&format!("{}needle{}", repeat("x", 20), repeat("y", 20))), "{both}");
++
++    // No prefix omitted: no leading marker.
++    let suffix_only = excerpt(&output, 3);
++    assert!(suffix_only.starts_with("needle"), "{suffix_only}");
++    assert!(suffix_only.ends_with('…') && !suffix_only[..suffix_only.len() - 3].contains('…'), "{suffix_only}");
++
++    // No suffix omitted: no trailing marker.
++    let prefix_only = excerpt(&output, 5);
++    assert!(prefix_only.starts_with('…') && !prefix_only[3..].contains('…'), "{prefix_only}");
++    assert!(prefix_only.ends_with("needle"), "{prefix_only}");
++
++    // Multi-byte text is never split.
++    let multibyte = excerpt(&output, 4);
++    assert!(multibyte.contains("needle"), "{multibyte}");
++    assert!(
++        multibyte
++            .chars()
++            .all(|c| c == '…' || c == '汉' || "needle".contains(c)),
++        "{multibyte}"
++    );
++
++    for line in [2, 3, 4, 5] {
++        let text = excerpt(&output, line);
++        assert!(text.len() <= 512, "line {line} excerpt is {} bytes", text.len());
++    }
++}
++
++#[test]
++fn literal_longer_than_the_preview_is_still_accepted() {
++    let dir = tempfile::tempdir().expect("tempdir");
++    let dir = dir.path();
++    let literal = repeat("q", 700);
++    init_workspace(
++        dir,
++        "sample.txt",
++        &format!("{}{literal}{}\n", repeat("a", 50), repeat("b", 50)),
++    );
++
++    let output = search_output(
++        dir,
++        json!({"tool": "search", "query": literal, "path": "sample.txt"}),
++    );
++
++    assert!(output.contains("Matches: 1."), "{output}");
++    let text = excerpt(&output, 1);
++    assert!(text.len() <= 512, "{text}");
++    assert!(text.contains(&repeat("q", 128)), "{text}");
++    // The untouched source prefix is valid adjacent context; the retained
++    // literal segment must be original, contiguous and bounded.
++    let prefix = repeat("a", 50);
++    let retained = repeat("q", 128);
++    assert!(
++        text.contains(&format!("{prefix}{retained}")),
++        "{text}"
++    );
++    assert!(!text.contains(&repeat("q", 129)), "{text}");
++}

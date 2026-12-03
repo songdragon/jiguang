@@ -20,3 +20,5 @@ Flash 从原有 6/6 检查点常规续作，两次请求消耗 10,419 token，�
 GLM 同一失败检查点的离线请求从 20,993 降至 11,709 字节。新消息保留两处断言位置 184、123，附上两处同文件 Clippy 位置 92、108，并提供带版本号的测试片段。第一次真实尝试在 15,100 token 本地上限下预留不足，消耗 0 token。缩短诊断摘录后以相同上限发出 12,795 字节请求。GLM 实报 3,845 token，改掉了多余生命周期，但把 `let` 插进 `format!` 参数，导致编译、格式、严格质量和回归未通过，生产行为与独立行为仍通过。 [离线对照](evidence/glm-replay.json) · [复现](evidence/replay_glm.py) · [真实调用事件](evidence/glm/events.jsonl) · [补丁](evidence/glm/candidate.diff) · [独立评分](evidence/glm/grade.json)
 
 后续从 GLM 最近的可编译检查点继续，保留当前失败补丁作为新的语法回归证据。GPT-6.2 Sol 沿用已记录结果，本任务未新增调用。 [GPT 实跑证据](../JG-0152-action-and-fixture-evidence/evidence/comparison.json)
+
+从可编译检查点继续后，GLM 的独立评分恢复到 3/6。新增回放定位到测试样本与相邻断言的投影缺口，实际续作的两份候选及回执归档在 JG-0164。 [后续实验](../JG-0164-fixture-assertion-context/README.md)

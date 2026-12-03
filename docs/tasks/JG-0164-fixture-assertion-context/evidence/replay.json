@@ -1,0 +1,68 @@
+{
+  "before": {
+    "encoded_bytes": 11704,
+    "tools": [
+      "request_input",
+      "edit_file"
+    ],
+    "resolved_sites": [
+      184,
+      123
+    ],
+    "quality_sites": [
+      92,
+      108
+    ],
+    "fixture_construction_visible": true,
+    "length_diagnostic_visible": true,
+    "long_literal_assertion_visible": true,
+    "fixture_row_assertions_visible": false,
+    "source_reads": [
+      {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/search_preview.rs",
+        "start_line": 156,
+        "end_line": 194
+      },
+      {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/search_preview.rs",
+        "start_line": 90,
+        "end_line": 133
+      }
+    ]
+  },
+  "after": {
+    "encoded_bytes": 13086,
+    "tools": [
+      "request_input",
+      "edit_file"
+    ],
+    "resolved_sites": [
+      184,
+      123
+    ],
+    "quality_sites": [
+      92,
+      108
+    ],
+    "fixture_construction_visible": true,
+    "length_diagnostic_visible": true,
+    "long_literal_assertion_visible": true,
+    "fixture_row_assertions_visible": true,
+    "source_reads": [
+      {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/search_preview.rs",
+        "start_line": 90,
+        "end_line": 133
+      },
+      {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/search_preview.rs",
+        "start_line": 134,
+        "end_line": 194
+      }
+    ]
+  }
+}

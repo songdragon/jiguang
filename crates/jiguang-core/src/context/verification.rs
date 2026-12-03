@@ -22,6 +22,7 @@ const DIAGNOSTIC_BYTES: usize = 2048;
 const FIXTURE_PANIC_CONTEXT_BEFORE: usize = 28;
 const FIXTURE_PANIC_CONTEXT_AFTER: usize = 10;
 const FIXTURE_PANIC_EXCERPT_BYTES: usize = 240;
+const FIXTURE_NEARBY_LINES: usize = 24;
 const MAX_WINDOWS: usize = 3;
 const MAX_SUPPORT_READS: usize = 2;
 const VERIFICATION_SUPPORT_LINES: usize = 48;
@@ -105,6 +106,16 @@ impl FixtureFailure<'_> {
                 line.saturating_sub(2).max(1),
                 line.saturating_add(3),
             );
+        }
+        windows.sort_by_key(|window| window.start);
+        // Adjacent fixture tests can share input and assertions. Retain the gap
+        // when it fits in the existing second read.
+        if let [first, second] = windows.as_mut_slice()
+            && first.end < second.start
+            && second.start - first.end <= FIXTURE_NEARBY_LINES
+            && second.end - first.end <= MAX_VERIFICATION_READ_LINES
+        {
+            second.start = first.end + 1;
         }
         windows
     }
@@ -582,7 +593,7 @@ impl Context<'_> {
                 source,
                 output,
                 tools,
-                "Repair the registered integration test using the current failure output and the visible source. Use one edit_file call for the test. Check each fixture input and assertion against the original task. Preserve the assertions that detect the behavior, the verified implementation, and the lint policy. The runtime reruns the registered checks.",
+                "Repair the registered integration test using the current failure output and the visible source. Use one edit_file call for the test. Check the fixture rows and their corresponding assertions together. Keep minimum and maximum bounds as specified in the original task. Preserve the assertions that detect the behavior, the verified implementation, and the lint policy. The runtime reruns the registered checks.",
                 json!({
                     "regression_path": fixture.path,
                     "runtime_failure_excerpts_untrusted": fixture.failures,
@@ -1187,9 +1198,17 @@ mod tests {
         assert!(
             windows
                 .iter()
-                .any(|window| window.start == 156 && window.end == 194)
+                .any(|window| window.start == 134 && window.end == 194)
         );
         assert_eq!(windows.len(), 2);
+
+        let separated = FixtureFailure {
+            path: "tests/search.rs",
+            failures: vec![(123, "first failure"), (300, "second failure")],
+        }
+        .windows(&lints);
+        assert_eq!(separated.len(), 2);
+        assert_eq!((separated[1].start, separated[1].end), (272, 310));
     }
 
     #[test]

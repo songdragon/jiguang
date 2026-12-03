@@ -6,8 +6,29 @@ use crate::{
 };
 
 use super::{
-    Run, RunControl, RunOutcome, ToolProgress, diagnostic_repair, execute_batch, queue_runtime_tool,
+    Run, RunControl, RunOutcome, ToolProgress, diagnostic_repair, execute_batch, model_budget_stop,
+    queue_runtime_tool,
 };
+
+pub(super) fn verify_after_batch(
+    ledger: &Ledger,
+    run: &Run,
+    before_batch: usize,
+    verify_focused_edit: bool,
+) -> bool {
+    let wrote_files = ledger.history[before_batch..]
+        .iter()
+        .any(|entry| !entry.confirmed_file_edits().is_empty());
+    wrote_files
+        && (verify_focused_edit
+            || (authorized_formatter(ledger, run).is_some()
+                && model_budget_stop(
+                    &run.budget,
+                    ledger.run_attempts,
+                    run.budget.tokens.saturating_sub(ledger.accounted_tokens()),
+                )
+                .is_some()))
+}
 
 pub(super) async fn verify_edit(
     ledger: &mut Ledger,

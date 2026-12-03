@@ -493,3 +493,67 @@ fn overlapping_fragments_leave_the_original_file_intact() {
         original
     );
 }
+
+#[test]
+fn last_ordinary_write_runs_authorized_closeout_within_the_tool_budget() {
+    for (flags, expected, expected_checks) in [
+        (&[][..], "completed", 2),
+        (&["--review-before-completion"], "budget_exhausted", 2),
+        (&["--max-tools", "3"], "budget_exhausted", 1),
+    ] {
+        let fixture = Fixture::new("");
+        let regression = json!({
+            "id": "regression",
+            "requirement": "The registered test file exists",
+            "argv": ["test", "-f", "regression.rs"],
+            "after_write": "regression.rs"
+        })
+        .to_string();
+        let format = json!({
+            "id": "format",
+            "requirement": "The test file is formatted",
+            "argv": ["rustfmt", "--check", "--edition", "2024", "--config", "skip_children=true", "regression.rs"]
+        })
+        .to_string();
+        let mut arguments = vec![
+            "run",
+            "Create the registered test in `regression.rs`",
+            "--accept",
+            &regression,
+            "--accept",
+            &format,
+            "--max-steps",
+            "1",
+            "--format-on-closeout",
+            "format",
+            "--allow-command",
+            r#"["rustfmt","--edition","2024","--config","skip_children=true","regression.rs"]"#,
+        ];
+        arguments.extend_from_slice(flags);
+        let status = fixture.run(
+            &arguments,
+            &[json!({"action": "tool", "call": {
+                "tool": "write_file", "path": "regression.rs",
+                "contents": "fn regression( ){}\n", "expected_sha256": null
+            }})],
+            i32::from(expected != "completed"),
+        );
+        let report = &status["report"];
+        assert_eq!(report["outcome"], expected);
+        assert_eq!(report["steps"], 1);
+        let checks = report["verified_checks"].as_array().unwrap();
+        assert_eq!(checks.len(), expected_checks);
+        for check in checks {
+            assert_eq!(check["evidence"]["after"], report["workspace_snapshot"]);
+        }
+        let source = fs::read_to_string(fixture.workspace.join("regression.rs")).unwrap();
+        assert_eq!(
+            source,
+            if expected_checks == 2 {
+                "fn regression() {}\n"
+            } else {
+                "fn regression( ){}\n"
+            }
+        );
+    }
+}

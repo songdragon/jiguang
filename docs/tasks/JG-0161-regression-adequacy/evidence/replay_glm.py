@@ -43,6 +43,7 @@ def trial(binary, directory):
         "fixture_construction_visible": "the needle is here" in text and "needle{}{}needle" in text,
         "length_diagnostic_visible": "Matches: 4." in text,
         "long_literal_assertion_visible": "text.chars().all" in text,
+        "fixture_row_assertions_visible": all(name in text for name in ("suffix_only", "prefix_only")),
         "source_reads": [row["intent"]["call"] for row in events if row["kind"] == "tool_started"],
     }
 

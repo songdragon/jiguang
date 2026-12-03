@@ -1064,20 +1064,21 @@ async fn drive(
                             return Ok(outcome);
                         }
                     }
-                } else if (focused || verification_edit.is_some() || review_turn.is_some())
-                    && ledger.history[before_batch..]
-                        .iter()
-                        .any(|entry| !entry.confirmed_file_edits().is_empty())
-                    && let Some(outcome) = closeout_format::verify_edit(
-                        ledger,
-                        store,
-                        tools,
-                        run,
-                        control,
-                        work,
-                        &mut progress,
-                    )
-                    .await?
+                } else if closeout_format::verify_after_batch(
+                    ledger,
+                    run,
+                    before_batch,
+                    focused || verification_edit.is_some() || review_turn.is_some(),
+                ) && let Some(outcome) = closeout_format::verify_edit(
+                    ledger,
+                    store,
+                    tools,
+                    run,
+                    control,
+                    work,
+                    &mut progress,
+                )
+                .await?
                 {
                     return Ok(outcome);
                 }
