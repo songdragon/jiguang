@@ -552,7 +552,11 @@ pub(super) fn edit_request<'a>(
         ProfileId::OpenAiResponsesV7 | ProfileId::OpenAiResponsesV8 | ProfileId::OpenAiResponsesV9
     ) && focus.registered_assertion_scope()
         && let Some(directory) = Path::new(path).parent()
-        && let Some((query, output)) = context.latest_test_search(focus.proof_index, directory)
+        && let Some((query, output)) = context.latest_test_search(
+            focus.proof_index,
+            directory,
+            if compact { 640 } else { 1536 },
+        )
         && !output.is_empty()
     {
         evidence.push_str(&format!(

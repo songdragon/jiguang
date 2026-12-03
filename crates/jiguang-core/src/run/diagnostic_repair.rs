@@ -1268,12 +1268,6 @@ impl RepairView<'_> {
         self.awaiting_assertion_edit() && self.focus.registered_assertion_scope()
     }
 
-    pub(super) fn repairs_fixture_acceptance(&self) -> bool {
-        self.awaiting_registered_edit()
-            && self.line_edit.is_some()
-            && self.focus.required_cli_argument() == Some("--verify")
-    }
-
     pub(super) fn recheck_criterion(&self) -> Option<&str> {
         self.focus.recheck_criterion()
     }

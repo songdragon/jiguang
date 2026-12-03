@@ -1300,6 +1300,7 @@ impl Context<'_> {
         &self,
         proof_index: usize,
         directory: &std::path::Path,
+        limit: usize,
     ) -> Option<(&str, &str)> {
         let start = (proof_index + 1).checked_sub(self.omitted_tool_exchanges)?;
         self.history
@@ -1316,7 +1317,7 @@ impl Context<'_> {
                 {
                     Some((
                         query.as_str(),
-                        source_view::complete_prefix(&entry.result.output, 1536),
+                        source_view::complete_prefix(&entry.result.output, limit),
                     ))
                 }
                 _ => None,

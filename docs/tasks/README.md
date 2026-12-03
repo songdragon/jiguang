@@ -195,6 +195,7 @@
 | [JG-0187](JG-0187-search-mutation-matrix/README.md) | 长行搜索回归故障矩阵 | P0 | 进行中 | JG-0186 |
 | [JG-0188](JG-0188-scoped-retry-budget/README.md) | 受限修复重试与终审预算 | P0 | 已完成 | JG-0187 |
 | [JG-0189](JG-0189-frozen-search-rerun/README.md) | 三模型长行搜索冷启动复验 | P0 | 已完成 | JG-0188 |
+| [JG-0190](JG-0190-regression-repair-reservations/README.md) | 回归续作的输入与输出预留 | P0 | 已完成 | JG-0189 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

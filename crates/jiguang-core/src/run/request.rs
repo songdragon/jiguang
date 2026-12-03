@@ -764,7 +764,7 @@ impl<'a> RequestMode<'a, '_> {
             ProfileId::DeepSeekFlashMessagesV19 if view.awaiting_rechecked_edit() => {
                 Some(InputProjection::FocusedSourceRepair)
             }
-            ProfileId::OpenAiResponsesV9 if view.repairs_fixture_acceptance() => {
+            ProfileId::OpenAiResponsesV9 if view.awaiting_registered_edit() => {
                 Some(InputProjection::ResponsesSource)
             }
             _ => None,

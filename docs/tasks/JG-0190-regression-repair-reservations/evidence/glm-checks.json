@@ -1,0 +1,15 @@
+{
+  "paths": [
+    " M crates/jiguang-platform/src/tools.rs",
+    "?? crates/jiguang-cli/tests/search_preview.rs"
+  ],
+  "patch_sha256": "e3b16d16e57beb78aa9fd7160e1c5b76d4bbbb586bffe6ad01e4206e38d80857",
+  "checks": {
+    "behavior": true,
+    "independent_behavior": true,
+    "compile": true,
+    "format": false,
+    "quality": false,
+    "regression": false
+  }
+}

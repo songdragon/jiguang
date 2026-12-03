@@ -591,20 +591,21 @@ impl Context<'_> {
         if self.located_implementation_failure(failures).is_some() {
             return 1536;
         }
-        let localized_syntax = local_compiler_failure(failures, self.task)
-            .and_then(|failure| failure["untrusted_diagnostic"].as_str())
-            .is_some_and(|log| {
-                log.lines().any(|line| {
-                    line.starts_with("error: expected one of ")
-                        || line.starts_with("error: expected `;")
-                        || line.starts_with("error: unexpected closing delimiter")
-                })
-            });
-        let existing_definition = local_compiler_failure(failures, self.task)
-            .and_then(|failure| failure["untrusted_diagnostic"].as_str())
-            .is_some_and(|log| {
-                matching_sibling(self.history, log, &self.verification_windows(failures))
-            });
+        let compiler_log = local_compiler_failure(failures, self.task)
+            .and_then(|failure| failure["untrusted_diagnostic"].as_str());
+        if compiler_log.is_some_and(|log| localized_regression_binding(self.task, log)) {
+            return 512;
+        }
+        let localized_syntax = compiler_log.is_some_and(|log| {
+            log.lines().any(|line| {
+                line.starts_with("error: expected one of ")
+                    || line.starts_with("error: expected `;")
+                    || line.starts_with("error: unexpected closing delimiter")
+            })
+        });
+        let existing_definition = compiler_log.is_some_and(|log| {
+            matching_sibling(self.history, log, &self.verification_windows(failures))
+        });
         if localized_syntax || existing_definition {
             768
         } else if self.unwritten_implementation(failures).is_some() {
@@ -1109,6 +1110,32 @@ fn narrow_regression_type_mismatch(task: &Task, failure: &Value) -> Option<Sourc
         })
 }
 
+fn localized_regression_binding(task: &Task, diagnostic: &str) -> bool {
+    // The short floor is for a small set of compiler-confirmed local binding changes.
+    let errors: Vec<_> = diagnostic
+        .lines()
+        .filter(|line| line.starts_with("error["))
+        .collect();
+    if !(1..=2).contains(&errors.len())
+        || errors.iter().any(|line| !line.starts_with("error[E0618]:"))
+        || diagnostic.matches("shadowed by the local binding").count() != errors.len()
+    {
+        return false;
+    }
+    let sites: Vec<_> = diagnostic.lines().filter_map(compiler_location).collect();
+    let Some(&(path, first_line)) = sites.first() else {
+        return false;
+    };
+    sites.len() == errors.len()
+        && task
+            .acceptance_criteria
+            .iter()
+            .any(|check| check.after_write.as_deref().map(Path::new) == Some(path))
+        && sites
+            .iter()
+            .all(|(site, line)| *site == path && line.abs_diff(first_line) <= 24)
+}
+
 fn missing_function_site(diagnostic: &str) -> Option<(&Path, usize, &str)> {
     let mut lines = diagnostic.lines();
     let error = lines.find(|line| line.starts_with("error[E0425]: cannot find function "))?;
@@ -1500,6 +1527,51 @@ fn baseline_assertion_diagnostic(result: &ToolResult) -> Option<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn scoped_shadow_diagnostics_require_a_single_registered_test_and_nearby_sites() {
+        let path = "tests/preview.rs";
+        let task = Task {
+            id: "fixture".into(),
+            revision: 1,
+            goal: format!("Add `{path}`."),
+            constraints: vec![],
+            acceptance_criteria: vec![crate::task::AcceptanceCriterion {
+                id: "regression".into(),
+                requirement: "Run the regression.".into(),
+                argv: vec!["true".into()],
+                after_write: Some(path.into()),
+            }],
+            allowed_commands: vec![],
+        };
+        let diagnostic = |path, line| {
+            format!(
+                "error[E0618]: expected function, found `&str`\n  --> {path}:{line}:12\n   | helper is shadowed by the local binding\n"
+            )
+        };
+        let first = diagnostic(path, 49);
+        assert!(localized_regression_binding(&task, &first));
+        assert!(localized_regression_binding(
+            &task,
+            &format!("{first}{}", diagnostic(path, 67))
+        ));
+        assert!(!localized_regression_binding(
+            &task,
+            &format!("{first}{}", diagnostic(path, 85))
+        ));
+        assert!(!localized_regression_binding(
+            &task,
+            &format!("{first}{}", diagnostic("tests/foreign.rs", 67))
+        ));
+        assert!(!localized_regression_binding(
+            &task,
+            &format!("{first}{}", first.replace("E0618", "E0308"))
+        ));
+        assert!(!localized_regression_binding(
+            &task,
+            &first.replace("shadowed by the local binding", "unavailable")
+        ));
+    }
 
     #[test]
     fn baseline_assertion_excerpt_keeps_the_cause_beyond_the_default_prefix() {
