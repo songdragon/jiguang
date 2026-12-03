@@ -100,6 +100,12 @@ POLICIES = {
                                "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 9000, "events"),
     "flash-fixture-terminal": ("deepseek-flash-messages-v19", "deepseek-flash-messages-v19", "deepseek-flash",
                                "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 7600, "events"),
+    "flash-final-format": ("deepseek-flash-messages-v19", "deepseek-flash-messages-v19", "deepseek-flash",
+                           "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 6200, "events"),
+    "flash-exact-format": ("deepseek-flash-messages-v19", "deepseek-flash-messages-v19", "deepseek-flash",
+                           "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 5900, "events"),
+    "flash-regression-contract": ("deepseek-flash-messages-v19", "deepseek-flash-messages-v19", "deepseek-flash",
+                                  "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 26000, "events"),
 }
 
 

@@ -1,0 +1,100 @@
+{
+  "cli_exit": 1,
+  "ledger": {
+    "source_sha256": "caf76c59f4bbaee6787f849f85029bb794d737303638c073bcc3d469c7fe729a",
+    "run": "873909eb-b4d3-4c55-a2d6-ba3934ce0970",
+    "binding": {
+      "provider": "messages",
+      "vendor": "deepseek",
+      "model": "deepseek-flash",
+      "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+      "thinking": "enabled"
+    },
+    "profile": "deepseek-flash-messages-v19",
+    "model_errors": [],
+    "first_write": null,
+    "before_write_or_settlement": {
+      "read_file": 3,
+      "list_files": 2
+    },
+    "observed_source_overlap": {
+      "numbered_reads": 3,
+      "numbered_lines": 262,
+      "overlapping_numbered_lines": 6,
+      "reads_with_overlap": 1,
+      "reads_with_no_new_numbered_lines": 0
+    },
+    "same_snapshot_same_result_verification_repeats": 0,
+    "report": {
+      "outcome": "budget_exhausted",
+      "known_tokens": 15102,
+      "estimated_tokens": 0,
+      "unmeasured_requests": 0,
+      "token_budget_overrun": 0,
+      "missing_checks": [],
+      "workspace_snapshot": {
+        "fingerprint": "115bfd63b969a7dc394a208a2920d182a28f170a4fcae44540954b5f4aa77643",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "steps": 2,
+      "tools": 5,
+      "message": "Model request limit reached (2/2). 10898 task-budget tokens remain."
+    }
+  },
+  "requests": [
+    {
+      "seq": 577,
+      "input_bytes": 27303,
+      "token_reservation": {
+        "input": {
+          "tokens": 13780,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 2300
+      },
+      "usage": {
+        "input_tokens": 7386,
+        "output_tokens": 160
+      },
+      "error": null,
+      "contract_review": true
+    },
+    {
+      "seq": 584,
+      "input_bytes": 27308,
+      "token_reservation": {
+        "input": {
+          "tokens": 13782,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 2300
+      },
+      "usage": {
+        "input_tokens": 7373,
+        "output_tokens": 183
+      },
+      "error": null,
+      "contract_review": true
+    }
+  ],
+  "checks": [],
+  "grade": {
+    "task": "events",
+    "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+    "scope": true,
+    "lint_intact": true,
+    "lint_exemptions_added": [],
+    "unchanged": true,
+    "checks": {
+      "behavior": true,
+      "independent_behavior": true,
+      "compile": true,
+      "format": true,
+      "quality": true,
+      "regression": true
+    },
+    "patch_sha256": "bb970dc4fed3fa1875487688b665fed3258ed429f7402cbe5d1fd8be3328bacd",
+    "pass": true
+  },
+  "cumulative_known_tokens": 339967
+}

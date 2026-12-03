@@ -115,7 +115,8 @@
 | [JG-0107](JG-0107-resumed-input-budget/README.md) | 续作的输入预留与集成测试夹具 | P0 | 进行中 | JG-0106 |
 | [JG-0108](JG-0108-cli-invocation-repair/README.md) | 从真实 CLI 诊断修复测试初始化 | P0 | 进行中 | JG-0107 |
 | [JG-0109](JG-0109-reasoned-fixture-repair/README.md) | 让 Flash 完成夹具的执行修复 | P0 | 进行中 | JG-0108 |
-| [JG-0110](JG-0110-bounded-fixture-edit/README.md) | 消除夹具修复的输出瓶颈 | P0 | 进行中 | JG-0109 |
+| [JG-0110](JG-0110-bounded-fixture-edit/README.md) | 消除夹具修复的输出瓶颈 | P0 | 已完成 | JG-0109 |
+| [JG-0111](JG-0111-format-contract-review/README.md) | 事件分页的格式收尾与合同复核 | P0 | 进行中 | JG-0110 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

@@ -15,6 +15,7 @@ pub(super) struct LineEdit<'a> {
     last: usize,
     source: &'a str,
     whole_range: bool,
+    expected_replacement: Option<String>,
 }
 
 impl<'a> LineEdit<'a> {
@@ -32,6 +33,7 @@ impl<'a> LineEdit<'a> {
             last,
             source,
             whole_range: false,
+            expected_replacement: None,
         })
     }
 
@@ -40,6 +42,12 @@ impl<'a> LineEdit<'a> {
     }
 
     pub(super) fn whole_range(mut self) -> Self {
+        self.whole_range = true;
+        self
+    }
+
+    pub(super) fn with_expected_replacement(mut self, replacement: String) -> Self {
+        self.expected_replacement = Some(replacement);
         self.whole_range = true;
         self
     }
@@ -54,6 +62,10 @@ impl<'a> LineEdit<'a> {
         } else {
             (line.clone(), line)
         };
+        let replacement = self.expected_replacement.as_ref().map_or_else(
+            || json!({"type":"string"}),
+            |expected| json!({"type":"string", "enum":[expected]}),
+        );
         ToolSpec {
             name: EDIT_LINES_TOOL,
             description: "Replace one inclusive numbered source range. Supply replacement bytes with indentation and line endings. An empty new string deletes the range.",
@@ -61,7 +73,7 @@ impl<'a> LineEdit<'a> {
                 "type":"object", "additionalProperties":false,
                 "properties":{
                     "version_id":{"type":"integer", "enum":[self.version]},
-                    "start_line":start_line, "end_line":end_line, "new":{"type":"string"},
+                    "start_line":start_line, "end_line":end_line, "new":replacement,
                 },
                 "required":["version_id","start_line","end_line","new"],
             }),
@@ -86,6 +98,13 @@ impl<'a> LineEdit<'a> {
         }
         if self.whole_range && (*start_line != self.first || *end_line != self.last) {
             return Err("Replace the complete numbered range shown for this function.");
+        }
+        if self
+            .expected_replacement
+            .as_ref()
+            .is_some_and(|expected| new != expected)
+        {
+            return Err("Use the exact replacement from the observed formatter diagnostic.");
         }
         // new() checks that every row is numbered and no line is missing.
         let old: String = self

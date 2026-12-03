@@ -881,7 +881,7 @@ fn source_window(source: &str, target: usize) -> &str {
     numbered_window(source, target.saturating_sub(12)..=target.saturating_add(6))
 }
 
-fn numbered_window(source: &str, range: std::ops::RangeInclusive<usize>) -> &str {
+pub(super) fn numbered_window(source: &str, range: std::ops::RangeInclusive<usize>) -> &str {
     let mut offset = 0;
     let mut start = None;
     let mut end = 0;

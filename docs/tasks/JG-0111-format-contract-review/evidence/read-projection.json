@@ -1,0 +1,15 @@
+{
+  "wire_bytes": 9090,
+  "tools": [
+    "edit_file"
+  ],
+  "runtime_actions": [
+    {
+      "tool": "read_file",
+      "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+      "start_line": 73,
+      "end_line": 87
+    }
+  ],
+  "has_exact_source_and_diagnostic": true
+}

@@ -1,0 +1,22 @@
+{
+  "rust_workspace_tests": 195,
+  "rustfmt": "passed",
+  "strict_clippy": "passed",
+  "offline": {
+    "cases": 20,
+    "actual_completions": 20,
+    "false_completions": 0,
+    "recoveries": 4
+  },
+  "signed_prefix_recovery_cases": [
+    "same",
+    "changed",
+    "unknown",
+    "missing",
+    "tampered",
+    "unsigned",
+    "disconnected",
+    "committed_prefix_budget"
+  ],
+  "binary_sha256": "5e512d59133f9682ad1429f3b77281be4ab8465df0991df9ae8d6d4ad92b110b"
+}

@@ -407,6 +407,12 @@ async fn drive(
                 });
         let runtime_actions = if let Some(check) = delivery_check {
             vec![check]
+        } else if let Some(read) =
+            review_turn.and_then(|review| review.read_omitted_regression(ledger, remaining_tools))
+        {
+            vec![read]
+        } else if let Some(read) = recovery.prepare_formatter_read(ledger, run, &workspace) {
+            vec![read]
         } else {
             match recovery
                 .prepare_signature_lint(ledger, run, &workspace)

@@ -200,6 +200,9 @@ impl DiagnosticRepair {
             })
             .cloned()
             .collect();
+        if context.profile == ProfileId::DeepSeekFlashMessagesV19 && self.is_formatter_edit(stage) {
+            tools.retain(|tool| tool.name == "edit_file");
+        }
         if (self.is_assertion() || self.recheck_criterion().is_some())
             && matches!(stage, Stage::Edit)
             && let Some(tool) = tools.iter_mut().find(|tool| tool.name == "edit_file")
@@ -210,6 +213,11 @@ impl DiagnosticRepair {
             if self.registered_assertion_scope() || self.recheck_criterion().is_some() {
                 tool.parameters["properties"]["path"]["enum"] = json!([self.path]);
             }
+        }
+        if let Some(edit) = tools.iter_mut().find(|tool| tool.name == "edit_file")
+            && self.is_formatter_edit(stage)
+        {
+            edit.parameters["properties"]["path"]["enum"] = json!([self.path]);
         }
         let source = match stage {
             Stage::Edit => self.recent_source(history),
@@ -286,6 +294,10 @@ impl DiagnosticRepair {
         profile: ProfileId,
     ) -> Option<LineEdit<'a>> {
         let (version, primary) = source?;
+        if profile == ProfileId::DeepSeekFlashMessagesV19 && matches!(self.cause, Cause::Formatter)
+        {
+            return formatter_line_edit(version, primary, &self.diagnostic);
+        }
         if !self.registered_assertion_scope() {
             return None;
         }
@@ -323,6 +335,10 @@ impl DiagnosticRepair {
 
     fn is_assertion(&self) -> bool {
         matches!(self.cause, Cause::Assertion { .. })
+    }
+
+    fn is_formatter_edit(&self, stage: Stage) -> bool {
+        matches!((&self.cause, stage), (Cause::Formatter, Stage::Edit))
     }
 
     fn recheck_criterion(&self) -> Option<&str> {
@@ -387,6 +403,8 @@ impl DiagnosticRepair {
     fn read_diagnostic_source(&self) -> ToolCall {
         let (before, after) = if matches!(self.cause, Cause::CompilerSite(_)) {
             (12, 36)
+        } else if matches!(self.cause, Cause::Formatter) {
+            (4, self.diagnostic.lines().count().clamp(6, 32))
         } else if self.recheck_criterion().is_some() {
             (21, 35)
         } else if self.registered_assertion_scope() {
@@ -738,6 +756,46 @@ fn formatter_hunk(output: &str, history: &[ToolExchange]) -> Option<(String, usi
     Some((relative.into(), line, diff.into()))
 }
 
+fn formatter_line_edit<'a>(
+    version: usize,
+    source: &'a str,
+    diagnostic: &str,
+) -> Option<LineEdit<'a>> {
+    let mut changes = diagnostic
+        .lines()
+        .skip_while(|line| !line.starts_with(['-', '+']))
+        .peekable();
+    let mut old = Vec::new();
+    while let Some(row) = changes.next_if(|line| line.starts_with('-')) {
+        old.push(&row[1..]);
+    }
+    let mut new = Vec::new();
+    while let Some(row) = changes.next_if(|line| line.starts_with('+')) {
+        new.push(&row[1..]);
+    }
+    if old.is_empty() || new.is_empty() || changes.any(|line| line.starts_with(['-', '+'])) {
+        return None;
+    }
+    let observed: Vec<_> = source
+        .split_inclusive('\n')
+        .filter_map(assertion::numbered_row)
+        .collect();
+    let mut matches = observed.windows(old.len()).filter(|window| {
+        window
+            .iter()
+            .map(|(_, line)| line.trim_end_matches(['\r', '\n']))
+            .eq(old.iter().copied())
+    });
+    let window = matches.next()?;
+    if matches.next().is_some() {
+        return None;
+    }
+    let (start, _) = window.first()?;
+    let (end, _) = window.last()?;
+    LineEdit::new(version, assertion::numbered_window(source, *start..=*end))
+        .map(|scope| scope.with_expected_replacement(new.join("\n")))
+}
+
 fn has_new_failure(history: &[ToolExchange], current: &Snapshot) -> bool {
     history.iter().any(|entry| {
         entry.result.status == ToolStatus::Error
@@ -830,6 +888,7 @@ impl RepairView<'_> {
     pub(super) fn needs_full_verification(&self) -> bool {
         self.awaiting_assertion_edit()
             || self.repairs_regression_build()
+            || self.focus.is_formatter_edit(self.stage)
             || self.paired_source.is_some()
     }
 
@@ -865,7 +924,10 @@ impl RepairView<'_> {
                 .then_some(())
                 .ok_or("Edit each indicated file once using its own version_id and exact source.");
         }
-        if self.awaiting_assertion_edit() || self.recheck_criterion().is_some() {
+        if self.awaiting_assertion_edit()
+            || self.recheck_criterion().is_some()
+            || self.focus.is_formatter_edit(self.stage)
+        {
             let [edit] = calls else {
                 return Err(
                     "Focused repair needs one edit_file call. Put the replacements in its edits list.",
@@ -1003,7 +1065,8 @@ impl RepairView<'_> {
                 "Resolve the signature lint by grouping related inputs. Preserve command behavior and the lint policy. Submit two edit_file calls in one batch for the function and observed caller, using each file's version_id and exact source. The runtime reruns the registered checks.".into(),
             Stage::Edit if self.recheck_criterion().is_some() =>
                 "Fix the missing function while preserving the task's required behavior. You can define the small helper next to the call or replace the call with a complete local implementation. Use one edit_file call and the exact observed source. The runtime reruns the failed registered check after the edit.".into(),
-            Stage::Edit => "Apply the formatter hunk with edit_file using the observed version_id. Old text must exclude line labels. Then run verify on the edited workspace.".into(),
+            Stage::Edit if self.line_edit.is_some() => "Apply the displayed formatter replacement using the single edit_lines call with the supplied version, endpoints and replacement. The runtime reruns registered checks.".into(),
+            Stage::Edit => "Apply only the formatter's displayed replacement in one edit_file call. Use the observed version_id and exact old text without line labels. The runtime reruns registered checks.".into(),
             Stage::Verify => "Run verify for every missing criterion on this workspace.".into(),
         };
         let source = self.source.map(|(version_id, source)| {
@@ -1064,6 +1127,7 @@ impl RepairView<'_> {
                     ) | Cause::BehaviorAfterEdit
                         | Cause::RegressionBuild { .. }
                         | Cause::SignatureLint(_)
+                        | Cause::Formatter
                 ) && matches!(self.stage, Stage::Edit)
                 {
                     PromptItem::LocalizedRepair(data.to_string())
@@ -1242,6 +1306,21 @@ mod tests {
         assert!(formatter_hunk(log, &[changed_file("lib.rs"), changed_file(PATH)]).is_none());
         assert!(formatter_hunk(&format!("{log}{log}"), &changed).is_none());
         assert!(formatter_hunk(&log.replace(":42:", ":0:"), &changed).is_none());
+        let focus = DiagnosticRepair {
+            path: PATH.into(),
+            hunk_line: 42,
+            diagnostic: " unchanged\n unchanged\n unchanged\n- before\n+ after".into(),
+            proof_index: 0,
+            cause: Cause::Formatter,
+        };
+        assert_eq!(
+            focus.read_diagnostic_source(),
+            ToolCall::ReadFile {
+                path: PATH.into(),
+                start_line: Some(38),
+                end_line: Some(48),
+            }
+        );
     }
 
     #[test]
@@ -1585,6 +1664,23 @@ mod tests {
             "cli.args([\"run\", title]).arg(\"--fake-script\").arg(script);",
         );
         assert!(view.validate_observed_edit(&launch).is_ok());
+    }
+
+    #[test]
+    fn formatter_edit_pins_unambiguous_old_lines_and_exact_replacement() {
+        let source = "76 | adjacent\n77 | old\n78 | next\n";
+        let diagnostic = " adjacent\n-old\n+formatted\n+lines\n next";
+        let scope = formatter_line_edit(2, source, diagnostic).unwrap();
+        assert_eq!(
+            scope.tool().parameters["properties"]["new"]["enum"],
+            json!(["formatted\nlines"])
+        );
+        assert_eq!(
+            scope.tool().parameters["properties"]["start_line"]["enum"],
+            json!([77])
+        );
+        assert!(formatter_line_edit(2, "77 | old\n78 | old\n", diagnostic).is_none());
+        assert!(formatter_line_edit(2, source, &format!("{diagnostic}\n-other\n+extra")).is_none());
     }
 
     #[test]

@@ -188,6 +188,50 @@ impl ContractReview {
             true,
         )
     }
+
+    pub(crate) fn omitted_file_diff(&self, path: &str, preview_bytes: usize) -> Option<&str> {
+        let marker = format!("\n+++ b/{path}\n");
+        let (_, body) = self.diff.split_once(&marker)?;
+        let body_start = self.diff.len() - body.len();
+        let file = body.split("\ndiff --git ").next()?;
+        let omitted = file.get(preview_bytes.saturating_sub(body_start)..)?;
+        let omitted = omitted.trim_start_matches('\n');
+        (!omitted.is_empty()).then_some(omitted)
+    }
+
+    pub(super) fn read_omitted_regression(
+        &self,
+        ledger: &Ledger,
+        remaining_tools: u64,
+    ) -> Option<ToolCall> {
+        let (prefix, truncated) = self.diff_preview(DIFF_PREVIEW_BYTES);
+        if !truncated || remaining_tools <= ledger.task.acceptance_criteria.len() as u64 + 1 {
+            return None;
+        }
+        let path = ledger
+            .task
+            .acceptance_criteria
+            .iter()
+            .filter_map(|check| check.after_write.as_deref())
+            .find(|path| {
+                ledger.task.names_path(std::path::Path::new(path))
+                    && self.omitted_file_diff(path, prefix.len()).is_some()
+            })?;
+        let (_, range) = self
+            .changed_ranges
+            .iter()
+            .rfind(|(candidate, _)| candidate == path)?;
+        let end = *range.end();
+        let read = ToolCall::ReadFile {
+            path: path.to_owned(),
+            start_line: Some(end.saturating_sub(55).max(*range.start())),
+            end_line: Some(end),
+        };
+        (!ledger.history[self.history_start..]
+            .iter()
+            .any(|entry| entry.intent.call == read))
+        .then_some(read)
+    }
 }
 
 fn verified_review_delta(
@@ -330,6 +374,32 @@ mod tests {
         assert_eq!(review.diff_preview(2), ("", true));
         assert_eq!(review.diff_preview(8), ("旧", true));
         assert_eq!(review.diff_preview(64), ("旧\n+ 変更\n+ later", false));
+    }
+
+    #[test]
+    fn truncated_review_can_recover_only_the_omitted_registered_test_diff() {
+        let diff = "diff --git a/src/lib.rs b/src/lib.rs\n+++ b/src/lib.rs\n@@ -1 +1 @@\n+implementation\ndiff --git a/tests/pages.rs b/tests/pages.rs\n+++ b/tests/pages.rs\n@@ -0,0 +1,2 @@\n+前半\n+assert!(ready);\ndiff --git a/other.rs b/other.rs\n+++ b/other.rs\n+unrelated";
+        let review = ContractReview {
+            snapshot: Snapshot {
+                fingerprint: "fixture".into(),
+                head: None,
+            },
+            diff: diff.into(),
+            history_start: 0,
+            changed_ranges: Vec::new(),
+            verified_review_delta: None,
+        };
+        let seen = diff.find("+assert!").unwrap();
+        assert_eq!(
+            review.omitted_file_diff("tests/pages.rs", seen),
+            Some("+assert!(ready);")
+        );
+        assert!(
+            review
+                .omitted_file_diff("tests/pages.rs", diff.len())
+                .is_none()
+        );
+        assert!(review.omitted_file_diff("tests/absent.rs", seen).is_none());
     }
 
     #[test]

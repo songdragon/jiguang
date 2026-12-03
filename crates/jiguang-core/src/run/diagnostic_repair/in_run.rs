@@ -72,6 +72,30 @@ impl Recovery {
         self.activate(ledger, run, workspace, repair)
     }
 
+    pub(in crate::run) fn prepare_formatter_read(
+        &self,
+        ledger: &Ledger,
+        run: &Run,
+        workspace: &Snapshot,
+    ) -> Option<ToolCall> {
+        let focus = self.focus.as_ref()?;
+        if run.profile != ProfileId::DeepSeekFlashMessagesV19
+            || !self.can_enter(ledger)
+            || !matches!(focus.repair.cause, super::Cause::Formatter)
+            || run.budget.tools.saturating_sub(ledger.run_tools)
+                <= ledger.task.acceptance_criteria.len() as u64 + 1
+        {
+            return None;
+        }
+        let history = ledger.history.get(focus.repair.proof_index + 1..)?;
+        let observation = focus.repair.read_diagnostic_source();
+        (matches!(
+            focus.repair.stage(history, &focus.anchor, workspace),
+            Some(Stage::Read)
+        ) && !history.iter().any(|entry| entry.intent.call == observation))
+        .then_some(observation)
+    }
+
     pub(in crate::run) fn prepare_check_repair(
         &mut self,
         ledger: &Ledger,
