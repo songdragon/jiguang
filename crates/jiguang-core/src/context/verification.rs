@@ -22,6 +22,7 @@ const DIAGNOSTIC_BYTES: usize = 2048;
 const MAX_WINDOWS: usize = 3;
 const MAX_SUPPORT_READS: usize = 2;
 const VERIFICATION_SUPPORT_LINES: usize = 48;
+const MAX_VERIFICATION_READ_LINES: usize = 96;
 const SUPPORT_SOURCE_BYTES: usize = 2304;
 const SEARCH_SCOPE_BEFORE_DECLARATION: usize = 40;
 const SEARCH_SCOPE_AFTER_DECLARATION: usize = 55;
@@ -185,6 +186,11 @@ impl Context<'_> {
         if windows.is_empty() {
             return windows;
         }
+        let companion_lines = if self.changed_paths.is_empty() {
+            MAX_VERIFICATION_READ_LINES
+        } else {
+            VERIFICATION_SUPPORT_LINES
+        };
         for (path, _, source) in recent.filter_map(source_view::observed_read) {
             if windows.iter().any(|window| window.path == path)
                 || !self.task.names_path(Path::new(path))
@@ -197,7 +203,7 @@ impl Context<'_> {
                     &mut windows,
                     path,
                     start,
-                    end.min(start.saturating_add(VERIFICATION_SUPPORT_LINES - 1)),
+                    end.min(start.saturating_add(companion_lines - 1)),
                 );
             }
         }
@@ -234,7 +240,7 @@ impl Context<'_> {
                 &window.path,
                 window.start,
                 window.end,
-                96,
+                MAX_VERIFICATION_READ_LINES,
             )?;
             let call = ToolCall::ReadFile {
                 path: window.path.clone(),
@@ -417,6 +423,9 @@ impl Context<'_> {
         let diagnostics = compiler_failure.map_or(failures, std::slice::from_ref);
         facts["failed_registered_checks"] = json!(diagnostics);
         facts["omitted_tool_exchanges"] = json!(self.omitted_tool_exchanges + self.history.len());
+        if let Some(path) = self.pending_creation {
+            facts["registered_file_to_create_after_repair"] = json!(path);
+        }
         let progress = self.failed_repair();
         if let Some(repair) = &progress {
             facts["repair_progress"] = repair.evidence();
@@ -689,7 +698,8 @@ fn add_window(windows: &mut Vec<SourceWindow>, path: &str, start: usize, end: us
         window.path == path
             && start <= window.end
             && end >= window.start
-            && end.max(window.end).saturating_sub(start.min(window.start)) < 96
+            && end.max(window.end).saturating_sub(start.min(window.start))
+                < MAX_VERIFICATION_READ_LINES
     }) {
         window.start = window.start.min(start);
         window.end = window.end.max(end);

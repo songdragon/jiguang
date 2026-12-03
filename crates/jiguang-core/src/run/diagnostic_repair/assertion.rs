@@ -332,7 +332,7 @@ pub(super) fn caller_source_at<'a>(
     .then_some(source)
 }
 
-pub(super) fn observed_source<'a>(
+pub(in crate::run) fn observed_source<'a>(
     entry: &'a ToolExchange,
     expected_path: &str,
     expected_digest: &str,

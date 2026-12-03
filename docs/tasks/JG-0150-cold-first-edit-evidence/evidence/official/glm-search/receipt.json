@@ -1,0 +1,144 @@
+{
+  "case": "glm-search",
+  "provider": "glm",
+  "binding": {
+    "provider": "messages",
+    "vendor": "anthropic",
+    "model": "glm-5.4",
+    "endpoint": "https://open.bigmodel.cn/api/anthropic/v1/messages"
+  },
+  "subject": "search",
+  "cli_exit": 1,
+  "run_seconds": 29.206,
+  "ledger": {
+    "source_sha256": "e2693c71109e08fc388a36d5153beec5380a09eefd7648befa91264d9d4afc27",
+    "run": "823a37ca-5295-47f5-82c6-d6f67f98a1b3",
+    "binding": {
+      "provider": "messages",
+      "vendor": "anthropic",
+      "model": "glm-5.4",
+      "endpoint": "https://open.bigmodel.cn/api/anthropic/v1/messages"
+    },
+    "profile": "baseline-v1",
+    "model_errors": [],
+    "first_write": null,
+    "before_write_or_settlement": {
+      "read_file": 3,
+      "search": 4
+    },
+    "observed_source_overlap": {
+      "numbered_reads": 3,
+      "numbered_lines": 201,
+      "overlapping_numbered_lines": 37,
+      "reads_with_overlap": 1,
+      "reads_with_no_new_numbered_lines": 1
+    },
+    "same_snapshot_same_result_verification_repeats": 0,
+    "report": {
+      "outcome": "budget_exhausted",
+      "known_tokens": 11252,
+      "estimated_tokens": 0,
+      "unmeasured_requests": 0,
+      "token_budget_overrun": 0,
+      "missing_checks": [
+        {
+          "criterion_id": "behavior",
+          "reason": "failed"
+        },
+        {
+          "criterion_id": "compile",
+          "reason": "not_run"
+        },
+        {
+          "criterion_id": "format",
+          "reason": "not_run"
+        },
+        {
+          "criterion_id": "quality",
+          "reason": "not_run"
+        },
+        {
+          "criterion_id": "regression",
+          "reason": "not_run"
+        }
+      ],
+      "workspace_snapshot": {
+        "fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "steps": 3,
+      "tools": 8,
+      "message": "Token budget has 14748 remaining. Required context is estimated at 14781 input tokens and needs 768 output tokens."
+    }
+  },
+  "requests": [
+    {
+      "seq": 3,
+      "input_bytes": 10328,
+      "token_reservation": {
+        "input": {
+          "tokens": 10456,
+          "method": "encoded_bytes"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 2586,
+        "output_tokens": 89
+      },
+      "error": null
+    },
+    {
+      "seq": 14,
+      "input_bytes": 17249,
+      "token_reservation": {
+        "input": {
+          "tokens": 17377,
+          "method": "encoded_bytes"
+        },
+        "output_tokens": 5948
+      },
+      "usage": {
+        "input_tokens": 4489,
+        "output_tokens": 83
+      },
+      "error": null
+    },
+    {
+      "seq": 23,
+      "input_bytes": 14653,
+      "token_reservation": {
+        "input": {
+          "tokens": 14781,
+          "method": "encoded_bytes"
+        },
+        "output_tokens": 3972
+      },
+      "usage": {
+        "input_tokens": 3969,
+        "output_tokens": 36
+      },
+      "error": null
+    }
+  ],
+  "checks": [
+    {
+      "seq": 7,
+      "criterion_id": "behavior",
+      "exit_code": 1,
+      "same_workspace": true
+    }
+  ],
+  "grade": {
+    "task": "search",
+    "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+    "scope": false,
+    "lint_intact": true,
+    "lint_exemptions_added": [],
+    "unchanged": true,
+    "checks": {},
+    "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pass": false
+  },
+  "patch_bytes": 0
+}

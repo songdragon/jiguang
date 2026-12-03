@@ -51,14 +51,18 @@ pub(super) fn prewrite_search_action(
         return None;
     }
     let delivery = delivery.filter(|plan| plan.can_inspect_before_edit())?;
-    let (failure_index, _) = current_failure(ledger, run, workspace, "behavior")?;
+    let (failure_index, failure) = current_failure(ledger, run, workspace, "behavior")?;
     let discovery = &ledger.history[failure_index + 1..];
-    if discovery.iter().any(|entry| {
-        entry.may_change_workspace()
-            || matches!(&entry.intent.call, ToolCall::ReadFile { path, .. }
-                if ledger.task.names_path(Path::new(path)))
-    }) {
+    if discovery.iter().any(ToolExchange::may_change_workspace) {
         return None;
+    }
+    if discovery.iter().any(|entry| {
+        matches!(&entry.intent.call, ToolCall::ReadFile { path, .. }
+            if ledger.task.names_path(Path::new(path)))
+    }) {
+        return (run.profile == ProfileId::DeepSeekFlashMessagesV19)
+            .then(|| diagnostic_callee(discovery, &ledger.task, failure, delivery))
+            .flatten();
     }
     let observations: Vec<_> = discovery
         .iter()
@@ -84,12 +88,16 @@ pub(super) fn cli_contract_observation(
     }
     let (proof_index, failure) = current_failure(ledger, run, workspace, "behavior")?;
     let revision_start = ledger.history.len() - ledger.revision_history().len();
-    let latest_edit = ledger
-        .history
-        .get(revision_start..proof_index)?
+    let prior_history = ledger.history.get(revision_start..proof_index)?;
+    let history_start = match prior_history
         .iter()
-        .rposition(|entry| entry.confirmed_single_file_edit().is_some())?;
-    let history = &ledger.history[revision_start + latest_edit + 1..];
+        .rposition(|entry| entry.confirmed_single_file_edit().is_some())
+    {
+        Some(edit) => revision_start + edit + 1,
+        None if run.resumed_from.is_none() && workspace == &run.baseline => proof_index + 1,
+        None => return None,
+    };
+    let history = &ledger.history[history_start..];
     let search = cli_contract_search(&ledger.task, &failure.result.output)?;
     if let Some(observation) = history
         .iter()
@@ -103,6 +111,82 @@ pub(super) fn cli_contract_observation(
             .or_else(|| observation.dispatch_callee_read(history, &ledger.task));
     }
     Some(search)
+}
+
+fn diagnostic_callee(
+    history: &[ToolExchange],
+    task: &Task,
+    failure: &ToolExchange,
+    delivery: &DeliveryBudget<'_>,
+) -> Option<ToolCall> {
+    let diagnostic = failure
+        .result
+        .output
+        .lines()
+        .last()?
+        .strip_prefix("AssertionError: ")?;
+    let (path, name) = history.iter().rev().find_map(|entry| {
+        let (path, digest) = entry.file_version()?;
+        if !path.ends_with(".rs") || !task.names_path(Path::new(path)) {
+            return None;
+        }
+        let source = assertion::observed_source(entry, path, digest)?;
+        Some((path, unique_callee(source, diagnostic)?))
+    })?;
+    let search = ToolCall::Search {
+        query: format!("fn {name}("),
+        path: Some(path.to_owned()),
+    };
+    if let Some(entry) = history.iter().find(|entry| entry.intent.call == search) {
+        let observation = source_search(entry, task)?;
+        let [found] = observation.locations.as_slice() else {
+            return None;
+        };
+        let (start, end) = crate::context::unseen_read_range(
+            history,
+            path,
+            found.line.saturating_sub(2).max(1),
+            found.line.saturating_add(20),
+            23,
+        )?;
+        let read = ToolCall::ReadFile {
+            path: path.to_owned(),
+            start_line: Some(start),
+            end_line: Some(end),
+        };
+        return (!history.iter().any(|entry| entry.intent.call == read)).then_some(read);
+    }
+    delivery
+        .can_use_discovery_slots_before_edit(2)
+        .then_some(search)
+}
+
+fn unique_callee<'a>(source: &'a str, diagnostic: &str) -> Option<&'a str> {
+    let words: BTreeSet<_> = diagnostic
+        .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+        .collect();
+    let candidates: BTreeSet<_> = source
+        .lines()
+        .filter_map(assertion::numbered_row)
+        .filter(|(_, code)| !code.trim_start().starts_with("//"))
+        .flat_map(|(_, code)| {
+            code.match_indices('(').filter_map(|(offset, _)| {
+                let prefix = code[..offset].trim_end();
+                let name = prefix
+                    .rsplit(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+                    .next()?;
+                let qualifier = prefix.strip_suffix(name)?;
+                (words.contains(name)
+                    && is_rust_identifier(name)
+                    && !qualifier.ends_with(['.', ':'])
+                    && qualifier.split_ascii_whitespace().next_back() != Some("fn"))
+                .then_some(name)
+            })
+        })
+        .collect();
+    (candidates.len() == 1)
+        .then(|| candidates.first().copied())
+        .flatten()
 }
 
 fn cli_contract_search(task: &Task, diagnostic: &str) -> Option<ToolCall> {
@@ -891,6 +975,17 @@ mod tests {
 
     const HEADER: &str =
         "Matches: 1. Unreadable, non-text or oversized files skipped: 0. Limited: false.\n";
+
+    #[test]
+    fn diagnostic_selects_only_one_bare_callee_from_observed_code() {
+        let source = "1 | fn decode(data: &[u8]) {\n2 |     let output = unpack(data);\n3 |     cache.store(output);\n4 |     // transform(data);\n5 |     report(output);\n6 | }\n";
+        assert_eq!(
+            unique_callee(source, "decode output changed after unpack and store"),
+            Some("unpack")
+        );
+        assert_eq!(unique_callee(source, "unpack and report changed"), None);
+        assert_eq!(unique_callee(source, "transform or decode changed"), None);
+    }
 
     #[test]
     fn cli_edit_focus_requires_the_observed_callee_and_declaration() {
