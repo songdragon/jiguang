@@ -1,0 +1,26 @@
+{
+  "benchmark": "JG-0073/search",
+  "initial_commit": "dd9316e",
+  "checkpoint_run_id": "b3f4fbcb-2952-4967-9f0f-cc91dfa22940",
+  "checkpoint_patch_sha256": "f3c84e59b1fcba0567e528a5dfe6416668becddb3b3925e7d85ff170e75d5d66",
+  "trials": {
+    "official": {
+      "binary_sha256": "e1ecd95fceb53a18f6f90eb92e366d59ed8fb595695b82579d6f889322a2860b",
+      "usage": 10112,
+      "requests": 2,
+      "local_budget": 22000,
+      "patch_sha256": "f3c84e59b1fcba0567e528a5dfe6416668becddb3b3925e7d85ff170e75d5d66",
+      "independent_pass": false
+    },
+    "official-preflight": {
+      "binary_sha256": "8e5360bfbf95aea15fe0b18e5f0701f39de19540ba23f90f6ed3aeaaf9642ff5",
+      "usage": 7258,
+      "requests": 1,
+      "local_budget": 13000,
+      "patch_sha256": "f6d6dcdf7e61154366de1e5f51fa757ff9b061cda5b60d91920df814bea3a535",
+      "independent_pass": false
+    }
+  },
+  "known_tokens_total": 17370,
+  "desktop_rerun": false
+}

@@ -5,7 +5,7 @@ use tokio::time::{Instant, sleep, timeout};
 
 use crate::{
     completion,
-    context::{Context, SourceCoverage, VerificationEdits, successful_discovery},
+    context::{Context, SourceCoverage, VerificationActions, successful_discovery},
     event::{BatchStop, Envelope, Event, EventStore, Ledger},
     model::ModelTurn,
     model::{
@@ -555,12 +555,20 @@ async fn drive(
             recovery_start: ledger.recovery_start,
         };
         let repair_view = recovery.view(&context);
+        let preparation_read = || {
+            let windows = context.verification_windows(&context.current_failures());
+            context.verification_read(&windows).or_else(|| {
+                // A final model request cannot ask for a read and still consume its result.
+                (run.budget.steps == 1)
+                    .then(|| context.verification_support_read(&windows))
+                    .flatten()
+            })
+        };
         if repair_view.is_none()
             && review_turn.is_none()
             && ledger.run_attempts == 0
             && !model.preserves_request_prefix()
-            && let Some(read) = context
-                .verification_read(&context.verification_windows(&context.current_failures()))
+            && let Some(read) = preparation_read()
         {
             queue_runtime_tool(ledger, store, read, &mut control.on_event)?;
             if let Some(outcome) =
@@ -596,6 +604,7 @@ async fn drive(
                 calibration: &ledger.input_calibration,
                 review_usage: &ledger.review_usage,
                 first_edit_reads,
+                remaining_requests: run.budget.steps.saturating_sub(ledger.run_attempts),
             },
         ) {
             Ok(prepared) => prepared,
@@ -959,6 +968,9 @@ async fn drive(
                         }
                     }
                 } else if (focused || verification_edit.is_some() || review_turn.is_some())
+                    && ledger.history[before_batch..]
+                        .iter()
+                        .any(|entry| !entry.confirmed_file_edits().is_empty())
                     && let Some(outcome) = closeout_format::verify_edit(
                         ledger,
                         store,
@@ -1035,7 +1047,7 @@ fn recover_pending(
 enum DeliveryMode<'a> {
     Normal(Option<&'a std::path::Path>),
     Regression,
-    VerificationEdit(&'a VerificationEdits),
+    VerificationEdit(&'a VerificationActions),
     CliContract(
         &'a [&'a str],
         &'a SourceCoverage,
@@ -1095,10 +1107,9 @@ fn validate_reply(
                         .map_or(Ok(()), |budget| budget.validate_compact_batch(calls))
                         .map(|()| None),
                     DeliveryMode::CliContract(..) => Ok(None),
-                    DeliveryMode::VerificationEdit(visible) => calls
-                        .iter()
-                        .try_for_each(|request| visible.validate(&request.call))
-                        .map(|()| None),
+                    DeliveryMode::VerificationEdit(actions) => {
+                        actions.validate(calls).map(|()| None)
+                    }
                     DeliveryMode::FirstAction(action, visible, restored) => action
                         .select(calls, delivery, ledger, visible, restored)
                         .map(Some),

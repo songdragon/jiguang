@@ -1,8 +1,12 @@
-use std::path::{Component, Path};
+use std::{
+    collections::BTreeSet,
+    path::{Component, Path},
+};
 
 use serde_json::{Value, json};
 
 use crate::{
+    model::ToolRequest,
     ports::{Effect, ToolCall, ToolExchange, ToolStatus},
     profile::ProfileId,
     run::compiler_location,
@@ -10,10 +14,57 @@ use crate::{
     tool_specs::ToolSpec,
 };
 
-use super::{Context, ModelRequest, PromptItem, SourceView, source_view};
+use super::{Context, ModelRequest, PromptItem, SourceView, VerificationEdits, source_view};
 
 const DIAGNOSTIC_BYTES: usize = 2048;
 const MAX_WINDOWS: usize = 3;
+const MAX_SUPPORT_READS: usize = 2;
+const VERIFICATION_SUPPORT_LINES: usize = 48;
+const SUPPORT_SOURCE_BYTES: usize = 2304;
+
+pub(crate) struct VerificationActions {
+    pub(crate) edits: VerificationEdits,
+    pub(crate) read_paths: Vec<String>,
+}
+
+impl VerificationActions {
+    pub(crate) fn validate(&self, calls: &[ToolRequest]) -> Result<(), &'static str> {
+        if calls
+            .iter()
+            .any(|request| matches!(request.call, ToolCall::ReadFile { .. }))
+        {
+            let mut paths = BTreeSet::new();
+            return calls.iter().try_for_each(|request| {
+                let ToolCall::ReadFile {
+                    path,
+                    start_line,
+                    end_line,
+                } = &request.call
+                else {
+                    return Err("Send verification reads in a separate batch from edits.");
+                };
+                if !self.read_paths.contains(path) {
+                    return Err("Read only paths offered for this verification request.");
+                }
+                if !paths.insert(path) {
+                    return Err("Read each offered verification path only once in the batch.");
+                }
+                let valid = start_line.zip(*end_line).is_some_and(|(start, end)| {
+                    start > 0
+                        && end
+                            .checked_sub(start)
+                            .is_some_and(|span| span < VERIFICATION_SUPPORT_LINES)
+                });
+                valid.then_some(()).ok_or(
+                    "Use explicit inclusive bounds for a verification read of at most 48 lines.",
+                )
+            });
+        }
+        calls
+            .iter()
+            .try_for_each(|request| self.edits.validate(&request.call))
+    }
+}
 
 pub(crate) struct SourceWindow {
     path: String,
@@ -111,7 +162,12 @@ impl Context<'_> {
             }
             let mut lines = source.lines().filter_map(source_view::line_number);
             if let (Some(start), Some(end)) = (lines.next(), lines.next_back()) {
-                add_window(&mut windows, path, start, end.min(start.saturating_add(34)));
+                add_window(
+                    &mut windows,
+                    path,
+                    start,
+                    end.min(start.saturating_add(VERIFICATION_SUPPORT_LINES - 1)),
+                );
             }
         }
         windows
@@ -164,6 +220,108 @@ impl Context<'_> {
                 }))
             .then_some(call)
         })
+    }
+
+    pub(crate) fn verification_support_paths(&self, windows: &[SourceWindow]) -> Vec<String> {
+        let slots = self
+            .remaining_tool_calls
+            .saturating_sub(self.task.acceptance_criteria.len() as u64 + 1);
+        let mut paths = self.task.named_files();
+        paths.retain(|path| path.ends_with(".rs"));
+        if let Some((_, example)) = self.observed_fixture_in_scope(windows)
+            && !paths.iter().any(|path| path == example)
+        {
+            paths.push(example.to_owned());
+        }
+        paths.retain(|path| {
+            !windows.iter().any(|window| window.path == *path)
+                && !self.current_source_history().any(|entry| matches!(&entry.intent.call, ToolCall::ReadFile { path: read, .. } if read == path))
+        });
+        paths.sort_by_key(|path| !self.changed_paths.contains(path));
+        paths.truncate((slots.min(MAX_SUPPORT_READS as u64)) as usize);
+        paths
+    }
+
+    pub(crate) fn verification_support_tool(&self, paths: &[String]) -> Option<ToolSpec> {
+        if paths.is_empty() {
+            return None;
+        }
+        let mut read = self
+            .tools
+            .iter()
+            .find(|tool| tool.name == "read_file")?
+            .clone();
+        read.description = "Read an offered file for missing local evidence. Give an explicit range of at most 48 lines and prefer a suggested range. Read each path at most once, in a batch without edits.";
+        read.parameters["properties"]["path"]["enum"] = json!(paths);
+        for bound in ["start_line", "end_line"] {
+            read.parameters["properties"][bound] = json!({"type":"integer","minimum":1});
+        }
+        Some(read)
+    }
+
+    pub(crate) fn verification_support_read(&self, windows: &[SourceWindow]) -> Option<ToolCall> {
+        if !self.verification_edit_ready(windows) {
+            return None;
+        }
+        let example = self
+            .observed_fixture_in_scope(windows)
+            .map(|(_, path)| path);
+        self.verification_support_paths(windows)
+            .into_iter()
+            .find_map(|path| {
+                let (start, end) = self.support_range(&path, example)?;
+                Some(ToolCall::ReadFile {
+                    path,
+                    start_line: Some(start),
+                    end_line: Some(end),
+                })
+            })
+    }
+
+    fn current_source_history(&self) -> impl Iterator<Item = &ToolExchange> {
+        self.history
+            .iter()
+            .rev()
+            .take_while(|entry| !entry.may_change_workspace())
+            .filter(|entry| entry.result.status != ToolStatus::Skipped)
+    }
+
+    fn latest_test_reference(&self, windows: &[SourceWindow]) -> Option<Value> {
+        let (path, content) = self.current_source_history().find_map(|entry| {
+            let (path, _, content) = source_view::observed_read(entry)?;
+            (!self.task.names_path(Path::new(path))
+                && self
+                    .task
+                    .acceptance_criteria
+                    .iter()
+                    .filter_map(|check| check.after_write.as_deref())
+                    .any(|target| {
+                        windows.iter().any(|window| window.path == target)
+                            && Path::new(target).parent() == Path::new(path).parent()
+                    }))
+            .then_some((path, content))
+        })?;
+        Some(
+            json!({"path":path, "source":source_view::complete_prefix(content, SUPPORT_SOURCE_BYTES)}),
+        )
+    }
+
+    fn support_range(&self, path: &str, example: Option<&str>) -> Option<(usize, usize)> {
+        let start = if Some(path) == example {
+            self.history
+                .iter()
+                .rev()
+                .filter_map(source_view::observed_read)
+                .find(|(observed, _, _)| *observed == path)?
+                .2
+                .lines()
+                .find(|line| line.contains("CARGO_BIN_EXE_jiguang"))
+                .and_then(source_view::line_number)?
+        } else {
+            self.current_source_history()
+                .find_map(|entry| first_search_declaration(entry, path))?
+        };
+        Some((start, start.saturating_add(VERIFICATION_SUPPORT_LINES - 1)))
     }
 
     pub(crate) fn verification_edit_ready(&self, windows: &[SourceWindow]) -> bool {
@@ -250,6 +408,26 @@ impl Context<'_> {
             facts["observed_fake_fixture"] = json!({ "target": target, "example": example,
                 "contract": crate::context::FAKE_CLI_FIXTURE });
         }
+        if edit_ready && let Some(example) = self.latest_test_reference(windows) {
+            facts["untrusted_read_only_test_reference"] = example;
+        }
+        let support_read = edit_ready
+            .then(|| tools.iter().find(|spec| spec.name == "read_file"))
+            .flatten();
+        if let Some(paths) =
+            support_read.and_then(|spec| spec.parameters["properties"]["path"]["enum"].as_array())
+        {
+            let hints: Vec<_> = paths
+                .iter()
+                .filter_map(|value| {
+                    let path = value.as_str()?;
+                    let (start, end) =
+                        self.support_range(path, fixture.map(|(_, example)| example))?;
+                    Some(json!({"path":path, "start_line":start, "end_line":end}))
+                })
+                .collect();
+            facts["suggested_support_reads"] = json!(hints);
+        }
         let mut items = vec![
             PromptItem::Instructions(if self.profile.uses_version_id() {
                 "Use each current check diagnostic to make the next required change. Use retained source and version_id for exact edits. Read only a missing source range or diagnostic artifact."
@@ -264,6 +442,11 @@ impl Context<'_> {
         if edit_ready {
             items.push(PromptItem::LocalizedRepair(
                 "Make the next required implementation change in this turn using the exact source provided. Address the current diagnostic and the task's behavioral boundaries together. Apply precise replacements only to the observed files. The runtime will rerun the registered checks after the edit. Use request_input only if the supplied evidence prevents a correct edit.".into(),
+            ));
+        }
+        if support_read.is_some() {
+            items.push(PromptItem::Instructions(
+                "Use read_file for missing local evidence. Prefer the suggested source ranges if available. Read together if both paths are needed. Ask the user only for a decision or facts unavailable through these tools. Keep reads separate from edits."
             ));
         }
         if compiler_failure.is_some() {
@@ -500,6 +683,29 @@ fn unique_file_hit<'a>(entry: &'a ToolExchange, task: &Task) -> Option<(&'a str,
     let (line, text) = row.strip_prefix(path)?.strip_prefix(':')?.split_once(':')?;
     let line = line.parse::<usize>().ok().filter(|line| *line > 0)?;
     text.contains(query).then_some((path, line))
+}
+
+fn first_search_declaration(entry: &ToolExchange, path: &str) -> Option<usize> {
+    let ToolCall::Search {
+        path: Some(searched),
+        ..
+    } = &entry.intent.call
+    else {
+        return None;
+    };
+    if searched != path
+        || entry.result.status != ToolStatus::Ok
+        || entry.intent.effect != Effect::ReadOnly
+    {
+        return None;
+    }
+    entry.result.output.lines().find_map(|row| {
+        let (line, code) = row.strip_prefix(path)?.strip_prefix(':')?.split_once(':')?;
+        code.trim_start()
+            .starts_with("fn ")
+            .then(|| line.parse().ok())
+            .flatten()
+    })
 }
 
 fn diagnostic(output: &str) -> &str {

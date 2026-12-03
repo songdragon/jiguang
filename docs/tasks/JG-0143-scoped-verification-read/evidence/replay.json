@@ -1,0 +1,729 @@
+{
+  "binary_sha256": "12cbff66d064fe86f2c3a209c859776c57737dd4d43479fb207c94e977b26444",
+  "results": {
+    "baseline": {
+      "requests": [
+        {
+          "bytes": 16736,
+          "tools": [
+            "request_input",
+            "edit_file"
+          ],
+          "token_reservation": {
+            "input": {
+              "tokens": 16864,
+              "method": "encoded_bytes"
+            },
+            "output_tokens": 4500
+          },
+          "read_paths": [],
+          "suggested_reads": [],
+          "editable_paths": [
+            "crates/jiguang-cli/tests/search_preview.rs",
+            "crates/jiguang-core/src/tool_specs.rs"
+          ],
+          "implementation_visible": false,
+          "fake_argv_visible": false
+        }
+      ],
+      "tool_actions": [],
+      "tool_statuses": [],
+      "verification": {},
+      "patch_sha256": "f3c84e59b1fcba0567e528a5dfe6416668becddb3b3925e7d85ff170e75d5d66",
+      "errors": []
+    },
+    "read-edit-verify": {
+      "requests": [
+        {
+          "bytes": 17733,
+          "tools": [
+            "request_input",
+            "edit_file",
+            "read_file"
+          ],
+          "token_reservation": {
+            "input": {
+              "tokens": 17861,
+              "method": "encoded_bytes"
+            },
+            "output_tokens": 4500
+          },
+          "read_paths": [
+            "crates/jiguang-platform/src/tools.rs",
+            "crates/jiguang-cli/tests/completion_contract.rs"
+          ],
+          "suggested_reads": [
+            {
+              "end_line": 97,
+              "path": "crates/jiguang-platform/src/tools.rs",
+              "start_line": 50
+            },
+            {
+              "end_line": 89,
+              "path": "crates/jiguang-cli/tests/completion_contract.rs",
+              "start_line": 42
+            }
+          ],
+          "editable_paths": [
+            "crates/jiguang-cli/tests/search_preview.rs",
+            "crates/jiguang-core/src/tool_specs.rs"
+          ],
+          "implementation_visible": false,
+          "fake_argv_visible": false
+        },
+        {
+          "bytes": 21172,
+          "tools": [
+            "request_input",
+            "edit_file"
+          ],
+          "token_reservation": {
+            "input": {
+              "tokens": 21300,
+              "method": "encoded_bytes"
+            },
+            "output_tokens": 4500
+          },
+          "read_paths": [],
+          "suggested_reads": [],
+          "editable_paths": [
+            "crates/jiguang-platform/src/tools.rs",
+            "crates/jiguang-cli/tests/search_preview.rs",
+            "crates/jiguang-core/src/tool_specs.rs"
+          ],
+          "implementation_visible": true,
+          "fake_argv_visible": true
+        },
+        {
+          "bytes": 14823,
+          "tools": [
+            "read_file",
+            "read_artifact",
+            "search",
+            "write_file",
+            "verify",
+            "request_input",
+            "edit_file"
+          ],
+          "token_reservation": {
+            "input": {
+              "tokens": 14951,
+              "method": "encoded_bytes"
+            },
+            "output_tokens": 4500
+          },
+          "read_paths": [],
+          "suggested_reads": [],
+          "editable_paths": [
+            "crates/jiguang-core/src/tool_specs.rs"
+          ],
+          "implementation_visible": false,
+          "fake_argv_visible": false
+        }
+      ],
+      "tool_actions": [
+        "read_file",
+        "read_file",
+        "edit_file",
+        "verify",
+        "verify",
+        "verify",
+        "verify",
+        "verify"
+      ],
+      "tool_statuses": [
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "error"
+      ],
+      "verification": {
+        "regression": 0,
+        "behavior": 0,
+        "compile": 0,
+        "format": 0,
+        "quality": 101
+      },
+      "patch_sha256": "97b92218ae647640e4e7ce13c59e4406dd162ebaae56e4335b7dfabaddfda384",
+      "errors": []
+    },
+    "duplicate": {
+      "requests": [
+        {
+          "bytes": 17733,
+          "tools": [
+            "request_input",
+            "edit_file",
+            "read_file"
+          ],
+          "token_reservation": {
+            "input": {
+              "tokens": 17861,
+              "method": "encoded_bytes"
+            },
+            "output_tokens": 4500
+          },
+          "read_paths": [
+            "crates/jiguang-platform/src/tools.rs",
+            "crates/jiguang-cli/tests/completion_contract.rs"
+          ],
+          "suggested_reads": [
+            {
+              "end_line": 97,
+              "path": "crates/jiguang-platform/src/tools.rs",
+              "start_line": 50
+            },
+            {
+              "end_line": 89,
+              "path": "crates/jiguang-cli/tests/completion_contract.rs",
+              "start_line": 42
+            }
+          ],
+          "editable_paths": [
+            "crates/jiguang-cli/tests/search_preview.rs",
+            "crates/jiguang-core/src/tool_specs.rs"
+          ],
+          "implementation_visible": false,
+          "fake_argv_visible": false
+        },
+        {
+          "bytes": 16922,
+          "tools": [
+            "request_input",
+            "edit_file"
+          ],
+          "token_reservation": {
+            "input": {
+              "tokens": 17050,
+              "method": "encoded_bytes"
+            },
+            "output_tokens": 4500
+          },
+          "read_paths": [],
+          "suggested_reads": [],
+          "editable_paths": [
+            "crates/jiguang-cli/tests/search_preview.rs",
+            "crates/jiguang-core/src/tool_specs.rs"
+          ],
+          "implementation_visible": false,
+          "fake_argv_visible": false
+        }
+      ],
+      "tool_actions": [],
+      "tool_statuses": [],
+      "verification": {},
+      "patch_sha256": "f3c84e59b1fcba0567e528a5dfe6416668becddb3b3925e7d85ff170e75d5d66",
+      "errors": [
+        {
+          "kind": "invalid_output",
+          "message": "Read each offered verification path only once in the batch.",
+          "usage": null
+        }
+      ]
+    },
+    "outside": {
+      "requests": [
+        {
+          "bytes": 17733,
+          "tools": [
+            "request_input",
+            "edit_file",
+            "read_file"
+          ],
+          "token_reservation": {
+            "input": {
+              "tokens": 17861,
+              "method": "encoded_bytes"
+            },
+            "output_tokens": 4500
+          },
+          "read_paths": [
+            "crates/jiguang-platform/src/tools.rs",
+            "crates/jiguang-cli/tests/completion_contract.rs"
+          ],
+          "suggested_reads": [
+            {
+              "end_line": 97,
+              "path": "crates/jiguang-platform/src/tools.rs",
+              "start_line": 50
+            },
+            {
+              "end_line": 89,
+              "path": "crates/jiguang-cli/tests/completion_contract.rs",
+              "start_line": 42
+            }
+          ],
+          "editable_paths": [
+            "crates/jiguang-cli/tests/search_preview.rs",
+            "crates/jiguang-core/src/tool_specs.rs"
+          ],
+          "implementation_visible": false,
+          "fake_argv_visible": false
+        },
+        {
+          "bytes": 16917,
+          "tools": [
+            "request_input",
+            "edit_file"
+          ],
+          "token_reservation": {
+            "input": {
+              "tokens": 17045,
+              "method": "encoded_bytes"
+            },
+            "output_tokens": 4500
+          },
+          "read_paths": [],
+          "suggested_reads": [],
+          "editable_paths": [
+            "crates/jiguang-cli/tests/search_preview.rs",
+            "crates/jiguang-core/src/tool_specs.rs"
+          ],
+          "implementation_visible": false,
+          "fake_argv_visible": false
+        }
+      ],
+      "tool_actions": [],
+      "tool_statuses": [],
+      "verification": {},
+      "patch_sha256": "f3c84e59b1fcba0567e528a5dfe6416668becddb3b3925e7d85ff170e75d5d66",
+      "errors": [
+        {
+          "kind": "invalid_output",
+          "message": "Read only paths offered for this verification request.",
+          "usage": null
+        }
+      ]
+    },
+    "oversize": {
+      "requests": [
+        {
+          "bytes": 17733,
+          "tools": [
+            "request_input",
+            "edit_file",
+            "read_file"
+          ],
+          "token_reservation": {
+            "input": {
+              "tokens": 17861,
+              "method": "encoded_bytes"
+            },
+            "output_tokens": 4500
+          },
+          "read_paths": [
+            "crates/jiguang-platform/src/tools.rs",
+            "crates/jiguang-cli/tests/completion_contract.rs"
+          ],
+          "suggested_reads": [
+            {
+              "end_line": 97,
+              "path": "crates/jiguang-platform/src/tools.rs",
+              "start_line": 50
+            },
+            {
+              "end_line": 89,
+              "path": "crates/jiguang-cli/tests/completion_contract.rs",
+              "start_line": 42
+            }
+          ],
+          "editable_paths": [
+            "crates/jiguang-cli/tests/search_preview.rs",
+            "crates/jiguang-core/src/tool_specs.rs"
+          ],
+          "implementation_visible": false,
+          "fake_argv_visible": false
+        },
+        {
+          "bytes": 16937,
+          "tools": [
+            "request_input",
+            "edit_file"
+          ],
+          "token_reservation": {
+            "input": {
+              "tokens": 17065,
+              "method": "encoded_bytes"
+            },
+            "output_tokens": 4500
+          },
+          "read_paths": [],
+          "suggested_reads": [],
+          "editable_paths": [
+            "crates/jiguang-cli/tests/search_preview.rs",
+            "crates/jiguang-core/src/tool_specs.rs"
+          ],
+          "implementation_visible": false,
+          "fake_argv_visible": false
+        }
+      ],
+      "tool_actions": [],
+      "tool_statuses": [],
+      "verification": {},
+      "patch_sha256": "f3c84e59b1fcba0567e528a5dfe6416668becddb3b3925e7d85ff170e75d5d66",
+      "errors": [
+        {
+          "kind": "invalid_output",
+          "message": "Use explicit inclusive bounds for a verification read of at most 48 lines.",
+          "usage": null
+        }
+      ]
+    },
+    "mixed": {
+      "requests": [
+        {
+          "bytes": 17733,
+          "tools": [
+            "request_input",
+            "edit_file",
+            "read_file"
+          ],
+          "token_reservation": {
+            "input": {
+              "tokens": 17861,
+              "method": "encoded_bytes"
+            },
+            "output_tokens": 4500
+          },
+          "read_paths": [
+            "crates/jiguang-platform/src/tools.rs",
+            "crates/jiguang-cli/tests/completion_contract.rs"
+          ],
+          "suggested_reads": [
+            {
+              "end_line": 97,
+              "path": "crates/jiguang-platform/src/tools.rs",
+              "start_line": 50
+            },
+            {
+              "end_line": 89,
+              "path": "crates/jiguang-cli/tests/completion_contract.rs",
+              "start_line": 42
+            }
+          ],
+          "editable_paths": [
+            "crates/jiguang-cli/tests/search_preview.rs",
+            "crates/jiguang-core/src/tool_specs.rs"
+          ],
+          "implementation_visible": false,
+          "fake_argv_visible": false
+        },
+        {
+          "bytes": 16918,
+          "tools": [
+            "request_input",
+            "edit_file"
+          ],
+          "token_reservation": {
+            "input": {
+              "tokens": 17046,
+              "method": "encoded_bytes"
+            },
+            "output_tokens": 4500
+          },
+          "read_paths": [],
+          "suggested_reads": [],
+          "editable_paths": [
+            "crates/jiguang-cli/tests/search_preview.rs",
+            "crates/jiguang-core/src/tool_specs.rs"
+          ],
+          "implementation_visible": false,
+          "fake_argv_visible": false
+        }
+      ],
+      "tool_actions": [],
+      "tool_statuses": [],
+      "verification": {},
+      "patch_sha256": "f3c84e59b1fcba0567e528a5dfe6416668becddb3b3925e7d85ff170e75d5d66",
+      "errors": [
+        {
+          "kind": "invalid_output",
+          "message": "Send verification reads in a separate batch from edits.",
+          "usage": null
+        }
+      ]
+    },
+    "example-write": {
+      "requests": [
+        {
+          "bytes": 17733,
+          "tools": [
+            "request_input",
+            "edit_file",
+            "read_file"
+          ],
+          "token_reservation": {
+            "input": {
+              "tokens": 17861,
+              "method": "encoded_bytes"
+            },
+            "output_tokens": 4500
+          },
+          "read_paths": [
+            "crates/jiguang-platform/src/tools.rs",
+            "crates/jiguang-cli/tests/completion_contract.rs"
+          ],
+          "suggested_reads": [
+            {
+              "end_line": 97,
+              "path": "crates/jiguang-platform/src/tools.rs",
+              "start_line": 50
+            },
+            {
+              "end_line": 89,
+              "path": "crates/jiguang-cli/tests/completion_contract.rs",
+              "start_line": 42
+            }
+          ],
+          "editable_paths": [
+            "crates/jiguang-cli/tests/search_preview.rs",
+            "crates/jiguang-core/src/tool_specs.rs"
+          ],
+          "implementation_visible": false,
+          "fake_argv_visible": false
+        },
+        {
+          "bytes": 19833,
+          "tools": [
+            "request_input",
+            "edit_file",
+            "read_file"
+          ],
+          "token_reservation": {
+            "input": {
+              "tokens": 19961,
+              "method": "encoded_bytes"
+            },
+            "output_tokens": 4500
+          },
+          "read_paths": [
+            "crates/jiguang-platform/src/tools.rs"
+          ],
+          "suggested_reads": [
+            {
+              "end_line": 97,
+              "path": "crates/jiguang-platform/src/tools.rs",
+              "start_line": 50
+            }
+          ],
+          "editable_paths": [
+            "crates/jiguang-cli/tests/search_preview.rs",
+            "crates/jiguang-core/src/tool_specs.rs"
+          ],
+          "implementation_visible": false,
+          "fake_argv_visible": true
+        },
+        {
+          "bytes": 19175,
+          "tools": [
+            "request_input",
+            "edit_file"
+          ],
+          "token_reservation": {
+            "input": {
+              "tokens": 19303,
+              "method": "encoded_bytes"
+            },
+            "output_tokens": 4500
+          },
+          "read_paths": [],
+          "suggested_reads": [],
+          "editable_paths": [
+            "crates/jiguang-cli/tests/search_preview.rs",
+            "crates/jiguang-core/src/tool_specs.rs"
+          ],
+          "implementation_visible": false,
+          "fake_argv_visible": true
+        }
+      ],
+      "tool_actions": [
+        "read_file"
+      ],
+      "tool_statuses": [
+        "ok"
+      ],
+      "verification": {},
+      "patch_sha256": "f3c84e59b1fcba0567e528a5dfe6416668becddb3b3925e7d85ff170e75d5d66",
+      "errors": [
+        {
+          "kind": "invalid_output",
+          "message": "Edit only a file with source shown in this request's source_view.",
+          "usage": null
+        }
+      ]
+    },
+    "final-request": {
+      "requests": [
+        {
+          "bytes": 21172,
+          "tools": [
+            "request_input",
+            "edit_file"
+          ],
+          "token_reservation": {
+            "input": {
+              "tokens": 21300,
+              "method": "encoded_bytes"
+            },
+            "output_tokens": 4500
+          },
+          "read_paths": [],
+          "suggested_reads": [],
+          "editable_paths": [
+            "crates/jiguang-platform/src/tools.rs",
+            "crates/jiguang-cli/tests/search_preview.rs",
+            "crates/jiguang-core/src/tool_specs.rs"
+          ],
+          "implementation_visible": true,
+          "fake_argv_visible": true
+        }
+      ],
+      "tool_actions": [
+        "read_file",
+        "read_file"
+      ],
+      "tool_statuses": [
+        "ok",
+        "ok"
+      ],
+      "verification": {},
+      "patch_sha256": "f3c84e59b1fcba0567e528a5dfe6416668becddb3b3925e7d85ff170e75d5d66",
+      "errors": []
+    },
+    "tight-budget": {
+      "requests": [
+        {
+          "bytes": 16736,
+          "tools": [
+            "request_input",
+            "edit_file"
+          ],
+          "token_reservation": {
+            "input": {
+              "tokens": 16864,
+              "method": "encoded_bytes"
+            },
+            "output_tokens": 4500
+          },
+          "read_paths": [],
+          "suggested_reads": [],
+          "editable_paths": [
+            "crates/jiguang-cli/tests/search_preview.rs",
+            "crates/jiguang-core/src/tool_specs.rs"
+          ],
+          "implementation_visible": false,
+          "fake_argv_visible": false
+        }
+      ],
+      "tool_actions": [],
+      "tool_statuses": [],
+      "verification": {},
+      "patch_sha256": "f3c84e59b1fcba0567e528a5dfe6416668becddb3b3925e7d85ff170e75d5d66",
+      "errors": []
+    },
+    "partial-edit-before": {
+      "requests": [
+        {
+          "bytes": 21172,
+          "tools": [
+            "request_input",
+            "edit_file"
+          ],
+          "token_reservation": {
+            "input": {
+              "tokens": 21300,
+              "method": "encoded_bytes"
+            },
+            "output_tokens": 4500
+          },
+          "read_paths": [],
+          "suggested_reads": [],
+          "editable_paths": [
+            "crates/jiguang-platform/src/tools.rs",
+            "crates/jiguang-cli/tests/search_preview.rs",
+            "crates/jiguang-core/src/tool_specs.rs"
+          ],
+          "implementation_visible": true,
+          "fake_argv_visible": true
+        }
+      ],
+      "tool_actions": [
+        "read_file",
+        "read_file",
+        "edit_file",
+        "edit_file"
+      ],
+      "tool_statuses": [
+        "ok",
+        "ok",
+        "ok",
+        "error"
+      ],
+      "verification": {},
+      "patch_sha256": "f6d6dcdf7e61154366de1e5f51fa757ff9b061cda5b60d91920df814bea3a535",
+      "errors": []
+    },
+    "partial-edit-after": {
+      "requests": [
+        {
+          "bytes": 21172,
+          "tools": [
+            "request_input",
+            "edit_file"
+          ],
+          "token_reservation": {
+            "input": {
+              "tokens": 21300,
+              "method": "encoded_bytes"
+            },
+            "output_tokens": 4500
+          },
+          "read_paths": [],
+          "suggested_reads": [],
+          "editable_paths": [
+            "crates/jiguang-platform/src/tools.rs",
+            "crates/jiguang-cli/tests/search_preview.rs",
+            "crates/jiguang-core/src/tool_specs.rs"
+          ],
+          "implementation_visible": true,
+          "fake_argv_visible": true
+        }
+      ],
+      "tool_actions": [
+        "read_file",
+        "read_file",
+        "edit_file",
+        "edit_file",
+        "verify",
+        "verify",
+        "verify",
+        "verify",
+        "verify"
+      ],
+      "tool_statuses": [
+        "ok",
+        "ok",
+        "ok",
+        "error",
+        "ok",
+        "ok",
+        "ok",
+        "error",
+        "error"
+      ],
+      "verification": {
+        "behavior": 0,
+        "compile": 0,
+        "format": 0,
+        "quality": 101,
+        "regression": 101
+      },
+      "patch_sha256": "f6d6dcdf7e61154366de1e5f51fa757ff9b061cda5b60d91920df814bea3a535",
+      "errors": []
+    }
+  }
+}

@@ -1,7 +1,7 @@
 use crate::{
     context::{
         Context, HistoricalBaselineFailure, ObservedCheck, PreEditFailure, PromptItem,
-        RepeatedFailure, RequestPresentation, SourceCoverage, VerificationEdits,
+        RepeatedFailure, RequestPresentation, SourceCoverage, VerificationActions,
     },
     event::Ledger,
     model::{
@@ -198,7 +198,7 @@ pub(super) struct PreparedRequest {
     pub(super) compact_delivery: bool,
     pub(super) cli_contract: bool,
     pub(super) cli_edit_ready: bool,
-    pub(super) verification_edit: Option<VerificationEdits>,
+    pub(super) verification_edit: Option<VerificationActions>,
     pub(super) compact_named_review: bool,
     pub(super) first_action: Option<FirstAction>,
     pub(super) visible_source: SourceCoverage,
@@ -213,6 +213,7 @@ pub(super) struct RequestLimits<'a> {
     pub(super) calibration: &'a InputCalibration,
     pub(super) review_usage: &'a ReviewUsage,
     pub(super) first_edit_reads: u8,
+    pub(super) remaining_requests: u64,
 }
 
 enum RequestLimit {
@@ -593,6 +594,7 @@ pub(super) fn prepare_request(
         calibration,
         review_usage,
         first_edit_reads,
+        remaining_requests,
     } = limits;
     let preferred_output = output_budget.min(remaining_tokens);
     let preserves_request_prefix = model.preserves_request_prefix();
@@ -840,6 +842,17 @@ pub(super) fn prepare_request(
         .filter(|tool| tool.name != "run_command" || !context.granted_commands.is_empty())
         .cloned()
         .collect();
+    let support_paths = if verification_edit && remaining_requests > 1 {
+        context.verification_support_paths(&verification_windows)
+    } else {
+        Vec::new()
+    };
+    let support_read = context.verification_support_tool(&support_paths);
+    let mut offer_support_read = support_read.is_some();
+    let mut verification_tools_with_read = verification_tools.clone();
+    if let Some(read) = support_read {
+        verification_tools_with_read.push(read);
+    }
     loop {
         let input = match mode {
             RequestMode::Full {
@@ -864,7 +877,11 @@ pub(super) fn prepare_request(
             } => context.verification_request(
                 failures,
                 output_tokens,
-                &verification_tools,
+                if offer_support_read {
+                    &verification_tools_with_read
+                } else {
+                    &verification_tools
+                },
                 &verification_windows,
                 edit_ready,
             ),
@@ -920,8 +937,8 @@ pub(super) fn prepare_request(
             _ => None,
         });
         let verification_edit = if verification_edit_ready {
-            Some(
-                source_view
+            Some(VerificationActions {
+                edits: source_view
                     .ok_or_else(|| {
                         (
                             RunOutcome::Failed,
@@ -929,7 +946,12 @@ pub(super) fn prepare_request(
                         )
                     })?
                     .verification_edits(),
-            )
+                read_paths: if offer_support_read {
+                    support_paths.clone()
+                } else {
+                    Vec::new()
+                },
+            })
         } else {
             None
         };
@@ -970,7 +992,12 @@ pub(super) fn prepare_request(
             };
             (outcome, error.message)
         })?;
+        let checking_support_read = offer_support_read && verification_edit_ready;
         let limit = if bytes.len() > input_bytes {
+            if checking_support_read {
+                offer_support_read = false;
+                continue;
+            }
             RequestLimit::Bytes { preserves_prefix }
         } else {
             let minimum_output = mode.minimum_output(output_budget_for_mode, context, first_edit);
@@ -1019,6 +1046,17 @@ pub(super) fn prepare_request(
                 calibrated
             };
             let affordable_output = remaining_tokens.saturating_sub(input.tokens);
+            // A read consumes this input and needs another input reservation plus an edit.
+            if checking_support_read
+                && affordable_output
+                    < input
+                        .tokens
+                        .saturating_add(minimum_output)
+                        .saturating_add(768)
+            {
+                offer_support_read = false;
+                continue;
+            }
             if output_budget_for_mode > affordable_output
                 && let Some(smaller) = mode
                     .for_more_output(context, preserves_prefix)
@@ -1831,6 +1869,7 @@ mod tests {
                 calibration: &InputCalibration::new(false),
                 review_usage: &ReviewUsage::default(),
                 first_edit_reads: 0,
+                remaining_requests: 2,
             },
         )
         .map_err(|(_, message)| message)
@@ -1959,6 +1998,7 @@ mod tests {
                 calibration: &InputCalibration::new(false),
                 review_usage: &ReviewUsage::default(),
                 first_edit_reads: 0,
+                remaining_requests: 2,
             },
         )
         .unwrap();
@@ -1983,6 +2023,7 @@ mod tests {
                 calibration: &InputCalibration::new(false),
                 review_usage: &ReviewUsage::default(),
                 first_edit_reads: 2,
+                remaining_requests: 2,
             },
         )
         .unwrap();
@@ -2129,6 +2170,7 @@ mod tests {
                 calibration: &InputCalibration::new(false),
                 review_usage: &ReviewUsage::default(),
                 first_edit_reads: 0,
+                remaining_requests: 2,
             },
         )
         .unwrap();

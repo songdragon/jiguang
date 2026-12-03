@@ -18,13 +18,6 @@ pub(super) async fn verify_edit(
     work: &WorkControl,
     progress: &mut ToolProgress,
 ) -> Result<Option<(RunOutcome, String)>, String> {
-    if ledger
-        .history
-        .last()
-        .is_none_or(|entry| entry.confirmed_file_edits().is_empty())
-    {
-        return Ok(None);
-    }
     let mut checks = registered_checks(ledger);
     let regression_gate = prioritize_regression(ledger, run, &mut checks);
     let command = authorized_formatter(ledger, run);
