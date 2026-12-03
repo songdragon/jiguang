@@ -344,14 +344,14 @@ impl<'a> RequestMode<'a, '_> {
         if self.is_tool_description_review(context) {
             return InputProjection::ResponsesNamed;
         }
-        if self.is_metered_full_review(context) && matches!(self, Self::RetainedReview(..)) {
-            // This projection retains two fresh reference ranges beside the patch.
+        if self.is_metered_full_review(context) {
+            // Full review carries more source than a scoped edit.
             return InputProjection::ScopedReview;
         }
         if self.is_baseline_review_repair(context) {
             return InputProjection::BaselineDelivery;
         }
-        if self.is_scoped_edit(context) || self.is_metered_full_review(context) {
+        if self.is_scoped_edit(context) {
             return InputProjection::ScopedEdit;
         }
         if let Self::VerificationRepair {

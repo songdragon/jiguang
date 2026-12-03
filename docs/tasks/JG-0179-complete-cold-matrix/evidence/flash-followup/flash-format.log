@@ -1,0 +1,14 @@
+Diff in /private/tmp/jg179/cold-events/deepseek-events/workspace/crates/jiguang-platform/src/storage/sqlite.rs:166:
+             .map_err(db_error)?;
+         let rows = stmt
+             .query_map(
+-                params![
+-                    task_id,
+-                    after,
+-                    run_id,
+-                    limit.map_or(i64::MAX, i64::from)
+-                ],
++                params![task_id, after, run_id, limit.map_or(i64::MAX, i64::from)],
+                 |row| row.get::<_, String>(0),
+             )
+             .map_err(db_error)?;

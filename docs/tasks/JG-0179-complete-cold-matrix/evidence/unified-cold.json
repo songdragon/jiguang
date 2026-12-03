@@ -1,0 +1,116 @@
+{
+  "binary_commit": "87ab54a",
+  "binary_sha256": "08c7313dcf498e584c84143394ff3bd431a59b21d678fa4beb037ed511f3df81",
+  "budget": {
+    "max-runs": 1,
+    "max-steps": 32,
+    "max-tools": 46,
+    "max-tokens": 26000,
+    "max-input-bytes": 32000,
+    "max-output-tokens": 6000,
+    "timeout": 450,
+    "request-timeout": 80
+  },
+  "review_before_completion": true,
+  "cold_cases": [
+    {
+      "provider": "deepseek",
+      "task": "events",
+      "model": "deepseek-flash",
+      "independent_pass": false,
+      "checks": {},
+      "tokens": 7639,
+      "outcome": "needs_input"
+    },
+    {
+      "provider": "glm",
+      "task": "events",
+      "model": "glm-5.4",
+      "independent_pass": false,
+      "checks": {},
+      "tokens": 24703,
+      "outcome": "budget_exhausted"
+    },
+    {
+      "provider": "openai",
+      "task": "events",
+      "model": "gpt-6.2-sol",
+      "independent_pass": true,
+      "checks": {
+        "behavior": true,
+        "independent_behavior": true,
+        "compile": true,
+        "format": true,
+        "quality": true,
+        "regression": true
+      },
+      "tokens": 24151,
+      "outcome": "budget_exhausted"
+    },
+    {
+      "provider": "deepseek",
+      "task": "search",
+      "model": "deepseek-flash",
+      "independent_pass": false,
+      "checks": {},
+      "tokens": 20797,
+      "outcome": "needs_input"
+    },
+    {
+      "provider": "glm",
+      "task": "search",
+      "model": "glm-5.4",
+      "independent_pass": false,
+      "checks": {},
+      "tokens": 23964,
+      "outcome": "budget_exhausted"
+    },
+    {
+      "provider": "openai",
+      "task": "search",
+      "model": "gpt-6.2-sol",
+      "independent_pass": true,
+      "checks": {
+        "behavior": true,
+        "independent_behavior": true,
+        "compile": true,
+        "format": true,
+        "quality": true,
+        "regression": true
+      },
+      "tokens": 19584,
+      "outcome": "budget_exhausted"
+    }
+  ],
+  "cold_tokens": 120838,
+  "desktop_independent": [
+    {
+      "app": "Antigravity",
+      "task": "events",
+      "model": "Gemini 4 Neon Extra High",
+      "independent_pass": true,
+      "patch_sha256": "c1ac3f25b9cd80cf70b3c983d08514ef4ece8f3641e0fc90896853cb60712dc1"
+    },
+    {
+      "app": "Antigravity",
+      "task": "search",
+      "model": "Gemini 4 Neon Extra High",
+      "independent_pass": true,
+      "patch_sha256": "040ae60105cdb3232d3f25d622be53f30fa40c3368646f1e2041d01a400750a3"
+    },
+    {
+      "app": "ZCode",
+      "task": "events",
+      "model": "GLM-5.4 最高",
+      "independent_pass": true,
+      "patch_sha256": "9ec6a0d95f8b902d4d3916e685e3b5bf58e5861d249b4e28d438e41a37997004"
+    },
+    {
+      "app": "ZCode",
+      "task": "search",
+      "model": "GLM-5.4 最高",
+      "independent_pass": false,
+      "patch_sha256": "fa4bc107d5170b28f677e31d0c1a822beb1c9ea93cb785be4a1f4d7366243064"
+    }
+  ]
+}

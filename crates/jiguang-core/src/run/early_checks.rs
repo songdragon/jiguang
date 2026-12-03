@@ -414,8 +414,11 @@ pub(crate) fn cli_contract_sources(
         sources.push(recent);
     }
     let missing_cli_argument = rejected_cli_declaration(diagnostic).is_some();
+    let dependency_caller = missing_cli_argument
+        .then(|| cli_dependency_caller(task, &sources, &observation, definition.as_ref()))
+        .flatten();
     let ready = if missing_cli_argument {
-        cli_dependency_ready(task, &sources, &observation, definition.as_ref())
+        dependency_caller.is_some()
     } else {
         compiler_site::missing_pattern_site(diagnostic)
             .and_then(|(path, variant)| cli_callee_source(task, &sources, path, variant))
@@ -425,15 +428,18 @@ pub(crate) fn cli_contract_sources(
     let dependency_method = dependency
         .as_ref()
         .and_then(|site| added_public_method(history, stable_start, site.path));
+    let mut facts = serde_json::json!({
+        "failure": diagnostic, "ready_to_edit": ready,
+        "missing_cli_argument": missing_cli_argument,
+        "observed_dependency": dependency.as_ref().map(|site| site.path),
+        "dependency_method": dependency_method,
+        "dependency_caller": dependency_caller.filter(|_| dependency_method.is_none()),
+    });
     if let (Some(site), Some(_)) = (&dependency, &dependency_method) {
         trim_cli_wiring_sources(&mut sources, &observation, site);
     }
-    Some(
-        serde_json::json!({"failure": diagnostic, "source": sources, "ready_to_edit": ready,
-        "missing_cli_argument": missing_cli_argument,
-        "observed_dependency": dependency.map(|site| site.path),
-        "dependency_method": dependency_method}),
-    )
+    facts["source"] = serde_json::json!(sources);
+    Some(facts)
 }
 
 fn trim_cli_wiring_sources(
@@ -530,29 +536,21 @@ fn observed_public_signature(source: &str, declaration: &str) -> Option<String> 
     (signature.ends_with('{') && signature.len() <= 640).then_some(signature)
 }
 
-fn cli_dependency_ready(
+fn cli_dependency_caller<'a>(
     task: &Task,
-    sources: &[serde_json::Value],
+    sources: &'a [serde_json::Value],
     observation: &SearchObservation<'_>,
     definition: Option<&SourceLocation<'_>>,
-) -> bool {
-    let (Some(ToolCall::ReadFile { path, .. }), Some(definition)) =
-        (observation.dispatch_read(&[]), definition)
-    else {
-        return false;
+) -> Option<&'a str> {
+    let ToolCall::ReadFile { path, .. } = observation.dispatch_read(&[])? else {
+        return None;
     };
-    let Some(callee) = cli_callee_source(task, sources, Path::new(&path), observation.query) else {
-        return false;
-    };
-    let Some((method, _)) = definition
-        .source
-        .split_once("fn ")
-        .and_then(|(_, text)| text.split_once('('))
-    else {
-        return false;
-    };
+    let definition = definition?;
+    let callee = cli_callee_source(task, sources, Path::new(&path), observation.query)?;
+    let (_, declaration) = definition.source.split_once("fn ")?;
+    let (method, _) = declaration.split_once('(')?;
     let invocation = format!(".{method}(");
-    cli_rows(callee).any(|code| code.contains(&invocation) && !code.starts_with("//"))
+    (cli_rows(callee).any(|code| code.contains(&invocation) && !code.starts_with("//"))
         && sources.iter().any(|source| {
             source["path"] == definition.path
                 && source["untrusted_source"].as_str().is_some_and(|text| {
@@ -572,7 +570,8 @@ fn cli_dependency_ready(
                                     && code.len() - code.trim_start().len() == indentation
                             }))
                 })
-        })
+        }))
+    .then_some(callee)
 }
 
 fn cli_callee_source<'a>(

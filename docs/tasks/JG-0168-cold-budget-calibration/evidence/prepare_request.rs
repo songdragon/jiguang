@@ -147,6 +147,12 @@ fn wire_facts(wire: &Value) -> Value {
         "has_current_edit_version_guidance": wire.to_string().contains("is current for every shown range"),
         "has_cli_tool_result_fields": wire.to_string().contains("select the tool_started row by intent.call.tool"),
         "includes_new_method_body_guidance": wire.to_string().contains("Include each new method's working body"),
+        "allows_unwired_public_method": wire.to_string().contains("before its CLI caller exists"),
+        "requires_new_method_calls": wire.to_string().contains("and any calls to it in this edit"),
+        "has_read_only_dependency_caller": cli.is_some_and(|facts| {
+            facts["dependency_caller"].as_str()
+                .is_some_and(|source| source.contains("store.read(&id, after)"))
+        }),
         "has_shared_arity_repair": wire.to_string().contains("Same arity error at"),
         "has_changed_arity_caller": wire.to_string().contains("preview(line, 512, Some(query))"),
         "has_separate_helper_guidance": wire.to_string().contains("give it a separate helper"),

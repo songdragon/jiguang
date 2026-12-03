@@ -272,11 +272,9 @@ impl<'a> SourceView<'a> {
             .join("\n\n")
     }
 
-    pub(super) fn tests_cli_tool_events(&self) -> bool {
+    pub(super) fn tests_cli_events(&self) -> bool {
         self.source_view.iter().any(|file| {
-            file.source.contains("CARGO_BIN_EXE_jiguang")
-                && file.source.contains("--events")
-                && file.source.contains("tool_finished")
+            file.source.contains("CARGO_BIN_EXE_jiguang") && file.source.contains("--events")
         })
     }
 

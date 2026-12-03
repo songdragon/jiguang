@@ -1,0 +1,3 @@
+   Compiling jiguang-cli v0.1.0 (/private/tmp/jg179/cold-events/deepseek-events/workspace/crates/jiguang-cli)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.68s
+Public events behavior passed.

@@ -844,7 +844,7 @@ impl Context<'_> {
         facts["project_instructions"] = json!(self.project_instructions);
         facts["user_input"] = json!(self.user_input);
         let tests_cli_tool_events =
-            facts["regression_path"].is_string() && source.tests_cli_tool_events();
+            facts["regression_path"].is_string() && source.tests_cli_events();
         let facts = if self.profile == ProfileId::DeepSeekFlashMessagesV19
             && facts["implementation_path"].is_string()
         {

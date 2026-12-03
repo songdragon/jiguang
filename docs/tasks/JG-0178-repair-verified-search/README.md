@@ -26,3 +26,5 @@
 本轮七次真实调用共 **26,420 token**，其中 GPT 12,495、Flash 6,273、GLM 7,652。继续复用 Antigravity 和 ZCode 的固定输入、可取得的原始输出、补丁和评分。 [冻结桌面基准](../JG-0073-blind-self-development/evidence/desktop-baseline/README.md)
 
 最终构建通过格式检查、严格 Clippy、270 项 Rust 测试、20 项 Fake 任务和 8 个 Messages 签名前缀场景。四项 Fake 中断均恢复。ZCode 窗口查询为 0，应用里的测试项目尚待界面核对。
+
+[JG-0179](../JG-0179-complete-cold-matrix/README.md) 补齐了固定构建下的分页冷启动，以及分页回归的故障注入对照。
