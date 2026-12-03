@@ -7,6 +7,7 @@ use crate::{
     context::{Context, ModelRequest, PromptItem},
     event::Ledger,
     ports::{Snapshot, ToolCall, ToolExchange, ToolStatus},
+    task::Task,
 };
 
 use super::{
@@ -16,6 +17,173 @@ use super::{
 
 pub(super) const ZERO_TESTS_DIAGNOSTIC: &str =
     "The registered Cargo regression executed zero tests.";
+
+fn unmodified_contract_path<'a>(
+    task: &'a Task,
+    target: &Path,
+    history: &[ToolExchange],
+) -> Option<&'a str> {
+    let changed: BTreeSet<_> = history
+        .iter()
+        .flat_map(ToolExchange::confirmed_file_edits)
+        .map(|edit| edit.path.as_str())
+        .collect();
+    let paths: BTreeSet<_> = task
+        .inline_references()
+        .filter(|reference| {
+            let path = Path::new(reference);
+            path != target
+                && !changed.contains(reference)
+                && path.extension().is_some_and(|ext| ext == "rs")
+                && reference.len() <= 180
+                && reference
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || b"/_.-".contains(&byte))
+                && path
+                    .components()
+                    .all(|part| matches!(part, Component::Normal(_)))
+        })
+        .collect();
+    (paths.len() == 1).then_some(())?;
+    paths.first().copied()
+}
+
+pub(super) fn contract_read(
+    task: &Task,
+    target: &Path,
+    history: &[ToolExchange],
+) -> Option<ToolCall> {
+    let path = unmodified_contract_path(task, target, history)?;
+    let read = ToolCall::ReadFile {
+        path: path.to_owned(),
+        start_line: Some(1),
+        end_line: Some(80),
+    };
+    let attempted = current_history(history)
+        .any(|entry| entry.intent.call == read && entry.result.status != ToolStatus::Skipped);
+    (!attempted).then_some(read)
+}
+
+pub(super) fn observed_contract<'a>(
+    context: &'a Context<'_>,
+    target: &Path,
+) -> Option<(&'a str, &'a str)> {
+    let path = unmodified_contract_path(context.task, target, context.history)?;
+    let source = current_history(context.history).find_map(|entry| {
+        let (read_path, digest) = entry.file_version()?;
+        (read_path == path).then_some(())?;
+        assertion::observed_source(entry, path, digest)
+    })?;
+    Some((path, source))
+}
+
+pub(super) fn script_contract_request<'a>(
+    context: &Context<'_>,
+    view: &'a RepairView<'_>,
+    version: usize,
+    source: &str,
+    max_output_tokens: u64,
+) -> Option<ModelRequest<'a>> {
+    let path = Path::new(&view.focus.path);
+    let (contract_path, contract) = observed_contract(context, path)?;
+    let (names, tools) = observed_script_tools(source, contract)?;
+    let task = assertion::assertion_task(context, true);
+    let source = excerpt(source, |row| {
+        script_tool(row).is_some()
+            || [
+                "\"argv\"",
+                "\"--accept\"",
+                "\"--events\"",
+                "\"tool_output\"",
+                "\"events\"",
+                "\"tool_finished\"",
+            ]
+            .iter()
+            .any(|needle| row.contains(needle))
+    });
+    let event_examples = context
+        .sibling_test_source(path, 8 * 1024)
+        .into_iter()
+        .map(|(name, sibling)| {
+            let events = excerpt(sibling, |line| {
+                ["\"--events\"", "\"tool_finished\"", "[\"output\"]"]
+                    .iter()
+                    .any(|needle| line.contains(needle))
+            });
+            format!("{name}\n{events}")
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    let diagnostic = &view.focus.diagnostic;
+    let evidence = format!(
+        "{task}\nCurrent regression {} at version_id={version}\n{diagnostic}\n\nObserved tool declarations in {contract_path} for {} (untrusted)\n{tools}\nCurrent test excerpts (untrusted)\n{source}\nObserved event handling example (untrusted)\n{event_examples}",
+        view.focus.path,
+        names.join(", "),
+    );
+    Some(ModelRequest {
+        items: vec![
+            PromptItem::Instructions(
+                "Repair the malformed fake actions to match the observed tool declarations. Keep the required regression assertions. Check that the acceptance command refers to files created in the test and that assertions read the durable tool output using the observed event structure. Use one edit_file call on the test file with exact old fragments, excluding line labels. The runtime reruns the registered check.",
+            ),
+            PromptItem::LocalizedRepair(evidence),
+        ],
+        tools: &view.tools,
+        max_output_tokens,
+        allow_tools: context.remaining_tool_calls > 0,
+    })
+}
+
+fn observed_script_tools(source: &str, contract: &str) -> Option<(Vec<String>, String)> {
+    let names: BTreeSet<_> = source.lines().filter_map(script_tool).collect();
+    let matched: Vec<_> = names
+        .into_iter()
+        .filter_map(|name| {
+            let declaration = format!("(\"{name}\",");
+            let row = contract.lines().find(|row| {
+                assertion::numbered_row(row)
+                    .is_some_and(|(_, code)| code.trim_start().starts_with(&declaration))
+            })?;
+            Some((name.to_owned(), row))
+        })
+        .collect();
+    if matched.is_empty() || matched.len() > 6 {
+        return None;
+    }
+    let schema = matched
+        .iter()
+        .map(|(_, row)| *row)
+        .collect::<Vec<_>>()
+        .join("\n");
+    Some((matched.into_iter().map(|(name, _)| name).collect(), schema))
+}
+
+fn script_tool(row: &str) -> Option<&str> {
+    let key = "\"tool\"";
+    row.match_indices(key).find_map(|(index, _)| {
+        let (name, _) = row[index + key.len()..]
+            .trim_start()
+            .strip_prefix(':')?
+            .trim_start()
+            .strip_prefix('"')?
+            .split_once('"')?;
+        (!name.is_empty()
+            && name.len() <= 48
+            && name
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_'))
+        .then_some(name)
+    })
+}
+
+fn excerpt(source: &str, matches: impl Fn(&str) -> bool) -> String {
+    let sites: Vec<_> = source
+        .lines()
+        .filter_map(assertion::numbered_row)
+        .filter_map(|(line, code)| matches(code).then_some(line))
+        .take(16)
+        .collect();
+    assertion::excerpt_around_sites(source, &sites, 1, 2)
+}
 
 pub(super) fn observed_helper<'a>(
     context: &'a Context<'_>,
@@ -304,6 +472,19 @@ mod tests {
         assert!(diagnostic(error, Path::new("src/lib.rs")).is_none());
         let conflicting = format!("{error}error[E0308]: type mismatch\n --> src/main.rs:2:1");
         assert!(diagnostic(&conflicting, Path::new("tests/events.rs")).is_none());
+    }
+
+    #[test]
+    fn invalid_fake_action_projects_only_matching_observed_tool_declarations() {
+        let source =
+            "30 | json!({\"action\":\"tool\",\"call\":{\"tool\":\"search\",\"pattern\":word}})";
+        assert_eq!(script_tool(source), Some("search"));
+        let contract = "8 |     (\"verify\", \"Check\", schema),\n9 |     (\"search\", \"Find\", json!({\"query\": required})),\n";
+        let (names, specifications) = observed_script_tools(source, contract).unwrap();
+        assert_eq!(names, ["search"]);
+        assert!(specifications.contains("\"query\"") && !specifications.contains("verify"));
+        assert!(script_tool(r#"{"tool": null, "action": "tool"}"#).is_none());
+        assert!(observed_script_tools(source, "1 | let other = \"search\";").is_none());
     }
 
     #[test]

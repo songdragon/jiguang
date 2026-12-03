@@ -9,10 +9,12 @@ use crate::{
     profile::ProfileId,
 };
 
-use super::{DiagnosticRepair, RepairView};
+use super::{DiagnosticRepair, RepairView, regression_build};
 
 pub(super) const FAKE_SCRIPT_EXHAUSTED: &str =
     "Model error: The fake model script ran out of turns.";
+pub(super) const FAKE_SCRIPT_FORMAT_ERROR: &str =
+    "Fake script: data did not match any variant of untagged enum ScriptEntry";
 
 pub(super) struct Assertion {
     pub path: String,
@@ -52,11 +54,24 @@ impl Assertion {
         let inline_cli_diagnostic = is_equality
             .then(|| required_argument_diagnostic(lines.clone()))
             .flatten();
-        let fixture_error = lines
+        let fixture_failure_markers = lines
             .clone()
             .map(str::trim)
             .take_while(|line| *line != "stack backtrace:")
-            .any(|line| line == FAKE_SCRIPT_EXHAUSTED);
+            .filter_map(|line| {
+                if line == FAKE_SCRIPT_EXHAUSTED {
+                    Some(FAKE_SCRIPT_EXHAUSTED)
+                } else if line
+                    .strip_prefix("jiguang: ")
+                    .unwrap_or(line)
+                    .starts_with(FAKE_SCRIPT_FORMAT_ERROR)
+                {
+                    Some(FAKE_SCRIPT_FORMAT_ERROR)
+                } else {
+                    None
+                }
+            })
+            .take(2);
         let details = lines
             .map(str::trim)
             .take_while(|line| *line != "stack backtrace:")
@@ -93,9 +108,11 @@ impl Assertion {
             message.push('\n');
             evidence.diagnostic_site = diagnostic_site;
         }
-        if fixture_error && !message.contains(FAKE_SCRIPT_EXHAUSTED) {
-            message.push_str(FAKE_SCRIPT_EXHAUSTED);
-            message.push('\n');
+        for marker in fixture_failure_markers {
+            if !message.contains(marker) {
+                message.push_str(marker);
+                message.push('\n');
+            }
         }
         evidence.diagnostic = message;
         Some(evidence)
@@ -364,6 +381,17 @@ pub(super) fn edit_request<'a>(
     compact: bool,
 ) -> ModelRequest<'a> {
     let focus = view.focus;
+    if focus.fake_script_format_failed()
+        && let Some(request) = regression_build::script_contract_request(
+            context,
+            view,
+            version,
+            source,
+            max_output_tokens,
+        )
+    {
+        return request;
+    }
     if (focus.fixture_setup_failed()
         || (context.profile == ProfileId::DeepSeekFlashMessagesV19
             && focus.required_cli_argument().is_some()))
@@ -865,7 +893,12 @@ fn observed_regression_anchors(source: &str) -> Option<String> {
     Some(excerpt_around_sites(source, &sites, 4, 4))
 }
 
-fn excerpt_around_sites(source: &str, sites: &[usize], before: usize, after: usize) -> String {
+pub(super) fn excerpt_around_sites(
+    source: &str,
+    sites: &[usize],
+    before: usize,
+    after: usize,
+) -> String {
     let mut excerpt = String::new();
     let mut previous = 0;
     for (line, code) in source.lines().filter_map(numbered_row) {

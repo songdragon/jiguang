@@ -235,6 +235,9 @@ impl Recovery {
             return Some(append_example(entry, example));
         }
         let repair = self.current_registered_assertion(ledger, run, workspace)?;
+        if flash && repair.fake_script_format_failed() {
+            return self.prepare_fake_script(ledger, run, workspace, repair, can_read_example);
+        }
         let distant_fixture = flash && repair.hunk_line > 96;
         let read_lifecycle = distant_fixture
             || repair.rejected_cli_subcommand().is_some()
@@ -295,6 +298,51 @@ impl Recovery {
             (entry, _) => entry,
         };
         Some(append_example(append_example(entry, fixture), example))
+    }
+
+    fn prepare_fake_script(
+        &mut self,
+        ledger: &Ledger,
+        run: &Run,
+        workspace: &Snapshot,
+        repair: DiagnosticRepair,
+        can_read_example: bool,
+    ) -> Option<RecoveryEntry> {
+        let source = ToolCall::ReadFile {
+            path: repair.path.clone(),
+            start_line: Some(1),
+            end_line: Some(240),
+        };
+        let already_read = ledger.history[repair.proof_index + 1..]
+            .iter()
+            .any(|entry| {
+                entry.intent.call == source
+                    && entry.result.status != crate::ports::ToolStatus::Skipped
+            });
+        let diagnostic = repair.read_diagnostic_source();
+        let contract = can_read_example
+            .then(|| {
+                regression_build::contract_read(
+                    &ledger.task,
+                    std::path::Path::new(&repair.path),
+                    ledger.revision_history(),
+                )
+            })
+            .flatten();
+        let entry = self.activate(ledger, run, workspace, repair)?;
+        let entry = match entry {
+            RecoveryEntry::WithSource if can_read_example && !already_read => {
+                RecoveryEntry::Read(vec![source])
+            }
+            RecoveryEntry::Read(mut calls)
+                if can_read_example && !already_read && calls.first() == Some(&diagnostic) =>
+            {
+                calls[0] = source;
+                RecoveryEntry::Read(calls)
+            }
+            entry => entry,
+        };
+        Some(append_example(entry, contract))
     }
 
     pub(in crate::run) fn prepare_regression_example(

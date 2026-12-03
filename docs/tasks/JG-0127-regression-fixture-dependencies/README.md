@@ -21,3 +21,5 @@ Flash 修复 CLI 验收参数时从兄弟测试复制了 `self.acceptance(...)` 
 Flash 官方续作的追加上限为 11,000 token，实报 **5,431 token**。首个请求内联了 `verify` 动作，两条回归都开始执行，但 Fake 脚本的 `ScriptEntry` 解析失败。第二个请求的旧文本与观察不匹配，原候选补丁未补齐工具说明，独立评分仍未通过。当前失败已经从编译推进到脚本协议。此续作链累计 **61,100 token**，计入已有旁支后的同题总量为 **77,716 token**。[官方用量及评分](evidence/deepseek/receipt.json) · [逐请求账本](evidence/deepseek/ledger-summary.json) · [原始补丁](evidence/deepseek/candidate.diff) · [回归诊断](evidence/deepseek/regression-diagnostic.txt)
 
 216 项 Rust 测试、格式、严格 Clippy、离线任务 20/20、写后恢复 4/4 和签名 Messages 回放通过。已有 GPT 长行搜索通过记录仍有效，冷启动矩阵仍待验证。[离线结果](evidence/offline.json) · [签名恢复](evidence/recovery.json)
+
+脚本协议诊断与真实工具定义回放见 [JG-0128](../JG-0128-fake-regression-contract/README.md)。

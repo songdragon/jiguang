@@ -1,0 +1,98 @@
+{
+  "requests": [
+    {
+      "seq": 147,
+      "attempt": 1,
+      "input_bytes": 9096,
+      "token_reservation": {
+        "input": {
+          "tokens": 4676,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 2351,
+        "output_tokens": 134
+      },
+      "error": null
+    },
+    {
+      "seq": 152,
+      "attempt": 2,
+      "input_bytes": 8960,
+      "token_reservation": {
+        "input": {
+          "tokens": 4608,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 4907
+      },
+      "usage": {
+        "input_tokens": 2327,
+        "output_tokens": 102
+      },
+      "error": {
+        "kind": "invalid_output",
+        "message": "Supply a nonempty edits list. This focused repair takes one replacement unless it covers a registered assertion or named compiler site.",
+        "usage": {
+          "input_tokens": 2327,
+          "output_tokens": 102
+        }
+      }
+    },
+    {
+      "seq": 154,
+      "attempt": 3,
+      "input_bytes": 9198,
+      "token_reservation": {
+        "input": {
+          "tokens": 4727,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 2359
+      },
+      "usage": {
+        "input_tokens": 2372,
+        "output_tokens": 302
+      },
+      "error": null
+    }
+  ],
+  "attempted_edits": [
+    {
+      "seq": 150,
+      "path": "crates/jiguang-cli/tests/search_preview.rs",
+      "edits": [
+        {
+          "old": "            \"argv\":[\"cmp\", \"app.py\", target]",
+          "new": "            \"argv\":[\"cmp\", \"app.py\", target]"
+        }
+      ]
+    },
+    {
+      "seq": 157,
+      "path": "crates/jiguang-cli/tests/search_preview.rs",
+      "edits": [
+        {
+          "old": "        let mut turns = actions.to_vec();\n        turns.push(json!({\"action\":\"tool\",\"call\":{\"tool\":\"verify\",\"criterion_id\":\"behavior\"}}));",
+          "new": "        let mut turns = actions.to_vec();\n        turns.push(json!({\"action\":\"tool\",\"call\":{\"tool\":\"verify\",\"criterion_id\":\"behavior\"}}));"
+        },
+        {
+          "old": "        &[json!({\"action\":\"tool\",\"call\":{\n            \"tool\":\"search\",\"pattern\":needle,\"path\":\".\",\"scope\":\"workspace\"\n        }})],\n        0,",
+          "new": "        &[json!({\"action\":\"tool\",\"call\":{\n            \"tool\":\"search\",\"query\":needle,\"path\":\".\"\n        }})],\n        0,"
+        }
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "seq": 151,
+      "output": "No changes applied. Supply a replacement that changes the file contents. You can reuse the same read version if the file has not changed."
+    },
+    {
+      "seq": 158,
+      "output": "Original text must occur exactly once in crates/jiguang-cli/tests/search_preview.rs."
+    }
+  ]
+}

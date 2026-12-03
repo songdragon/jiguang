@@ -440,6 +440,7 @@ impl DiagnosticRepair {
         matches!(self.cause, Cause::RegressionBuild { .. })
             || self.rejected_cli_argument().is_some()
             || self.required_cli_argument().is_some()
+            || self.fake_script_format_failed()
             || self.rejected_cli_subcommand().is_some()
             || self.fixture_setup_failed()
     }
@@ -456,6 +457,13 @@ impl DiagnosticRepair {
                     .is_some_and(|line| !line.trim().is_empty() && line.len() <= 160)
                     && lines.next().is_none()
             })
+    }
+
+    fn fake_script_format_failed(&self) -> bool {
+        self.registered_assertion_scope()
+            && self
+                .diagnostic
+                .contains(assertion::FAKE_SCRIPT_FORMAT_ERROR)
     }
 
     fn missing_fixture_model(&self) -> bool {
