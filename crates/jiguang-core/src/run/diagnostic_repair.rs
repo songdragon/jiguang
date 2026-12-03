@@ -1438,7 +1438,7 @@ impl RepairView<'_> {
         let paired = self.paired_source.map(|(path, (version_id, source))| {
             json!({"path": path, "version_id": version_id, "untrusted_source": source})
         });
-        let data = json!({
+        let mut data = json!({
             "task": task,
             "workspace": context.workspace,
             "project_instructions": context.project_instructions,
@@ -1462,6 +1462,9 @@ impl RepairView<'_> {
             },
             "feedback": context.feedback,
         });
+        if compact && let Some(fields) = data.as_object_mut() {
+            fields.retain(|_, value| !value.is_null() && value.as_str() != Some(""));
+        }
         ModelRequest {
             items: vec![
                 PromptItem::Instructions(
