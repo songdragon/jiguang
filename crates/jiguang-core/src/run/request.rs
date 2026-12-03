@@ -366,6 +366,13 @@ pub(super) fn prepare_request(
                 && let Some(smaller) = mode
                     .for_more_output(context, preserves_prefix)
                     .or_else(|| mode.tighten_source_view(context, preserves_request_prefix))
+                    .or_else(|| {
+                        if context.pending_file_missing() {
+                            mode.compact_delivery(context, preserves_request_prefix)
+                        } else {
+                            None
+                        }
+                    })
             {
                 // Preserve room to answer before clamping the provider's output allowance.
                 mode = smaller;

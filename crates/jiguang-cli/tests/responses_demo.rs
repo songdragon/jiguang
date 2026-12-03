@@ -14,6 +14,125 @@ use jiguang_platform::storage::artifacts::sha256;
 use serde_json::{Value, json};
 
 #[test]
+fn compact_delivery_verifies_missing_file_creation_after_the_last_model_token() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().join("repo");
+    fs::create_dir_all(root.join("tests")).unwrap();
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(&root)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let data = directory.path().join("state");
+    let cli = || {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_jiguang"));
+        command
+            .arg("--workspace")
+            .arg(&root)
+            .arg("--data-dir")
+            .arg(&data);
+        command
+    };
+    let script = directory.path().join("seed.json");
+    fs::write(&script, r#"[
+        {"action":"tool","call":{"tool":"write_file","path":"production.txt","contents":"ready","expected_sha256":null}},
+        {"action":"tool","call":{"tool":"verify","criterion_id":"behavior"}},
+        {"action":"needs_input","message":"Production is ready."}
+    ]"#).unwrap();
+    let seed = cli().args([
+        "run", "Add tests/regression.rs as the regression file.",
+        "--accept", r#"{"id":"behavior","requirement":"Keep production","argv":["test","-f","production.txt"]}"#,
+        "--accept", r#"{"id":"regression","requirement":"Create the regression","argv":["test","-f","tests/regression.rs"],"after_write":"tests/regression.rs"}"#,
+        "--fake-script",
+    ]).arg(&script).output().unwrap();
+    assert_eq!(
+        seed.status.code(),
+        Some(1),
+        "{}",
+        String::from_utf8_lossy(&seed.stderr)
+    );
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let endpoint = format!("http://{}/responses", listener.local_addr().unwrap());
+    let server = thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(15);
+        for target in ["other.txt", "tests/regression.rs"] {
+            let mut stream = accept_until(&listener, deadline);
+            let (request, request_bytes) = read_request(&stream);
+            let tools = request["tools"].as_array().unwrap();
+            assert_eq!(tools.len(), 1, "{request}");
+            assert_eq!(tools[0]["name"], "write_file");
+            let properties = &tools[0]["parameters"]["properties"];
+            assert_eq!(properties["path"]["enum"], json!(["tests/regression.rs"]));
+            assert_eq!(properties["expected_sha256"]["enum"], json!([null]));
+            assert!(request.to_string().contains("regression file is missing"));
+            let output = function_call(
+                "write_file",
+                json!({"path":target,"contents":"recorded regression","expected_sha256":null}),
+            );
+            let usage = if target == "other.txt" {
+                json!({"input_tokens":100,"output_tokens":50})
+            } else {
+                let input = request_bytes as u64 + 128;
+                let output = request["max_output_tokens"].as_u64().unwrap();
+                assert_eq!(150 + input + output, 6000);
+                json!({"input_tokens":input,"output_tokens":output})
+            };
+            let event = json!({"type":"response.completed","response":{"status":"completed",
+                "output":[output],"usage":usage}});
+            send_body(&mut stream, &format!("data: {event}\n\n"));
+        }
+    });
+    let output = cli()
+        .args([
+            "resume",
+            "--model",
+            "fixture",
+            "--profile",
+            "openai-responses-v2",
+            "--endpoint",
+            &endpoint,
+            "--api-key-env",
+            "JIGUANG_TEST_COMPACT_KEY",
+            "--max-tokens",
+            "6000",
+            "--request-timeout",
+            "3",
+        ])
+        .env("JIGUANG_TEST_COMPACT_KEY", "test-only-token")
+        .output()
+        .unwrap();
+    server.join().unwrap();
+    assert_eq!(
+        output.status.code(),
+        Some(1),
+        "{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(!root.join("other.txt").exists());
+    let status = cli().args(["status", "--json"]).output().unwrap();
+    let status: Value = serde_json::from_slice(&status.stdout).unwrap();
+    assert_eq!(status["report"]["outcome"], "budget_exhausted");
+    assert_eq!(status["report"]["known_tokens"], 6000);
+    let checks = status["report"]["verified_checks"].as_array().unwrap();
+    assert_eq!(checks.len(), 2);
+    let snapshot = &status["report"]["workspace_snapshot"];
+    assert!(snapshot["fingerprint"].is_string());
+    for check in checks {
+        assert_eq!(check["evidence"]["exit_code"], 0);
+        assert_eq!(&check["evidence"]["after"], snapshot);
+    }
+    assert_eq!(
+        fs::read_to_string(root.join("tests/regression.rs")).unwrap(),
+        "recorded regression"
+    );
+}
+
+#[test]
 fn supplying_a_missing_model_credential_allows_resume_without_model_flags() {
     const KEY_ENV: &str = "JIGUANG_TEST_STARTUP_CREDENTIAL";
     let directory = tempfile::tempdir().unwrap();

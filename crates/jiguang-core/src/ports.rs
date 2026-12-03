@@ -268,6 +268,11 @@ pub trait ToolExecutor {
         Ok(None)
     }
 
+    /// Returns true only when the executor has confirmed the path does not exist.
+    fn file_is_missing(&self, _path: &std::path::Path, _work: &WorkControl) -> bool {
+        false
+    }
+
     async fn changes(&mut self, work: &WorkControl) -> Result<Option<Artifact>, String>;
     async fn snapshot(&mut self, work: &WorkControl) -> Result<Snapshot, String>;
     fn prepare(&mut self, call: &ToolCall, work: &WorkControl) -> Result<Effect, ToolResult>;

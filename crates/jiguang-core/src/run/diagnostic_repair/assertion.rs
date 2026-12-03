@@ -216,7 +216,7 @@ pub(super) fn edit_request<'a>(
     evidence.push_str(&format!("Current snapshot: passed [{}]; {gap_label} [{}].\nUntrusted diagnostic {path}:{line}:\n{diagnostic}\nSource at version_id={version}:\n{exact_source}",
         passing.join(", "), context.missing_criteria.join(", ")));
     evidence.push_str(if focus.registered_assertion_scope() {
-        "Trace this regression's setup and expected values to the failing assertion. Preserve verification of the required behavior. Fix the test fixture within the supplied source, using one edit_file call with one or more nonempty exact replacements without line labels. Match Rust formatting. The executor will run all registered checks.\n"
+        "Trace the fixture and its expected values to the failing assertion. If it parses a command, confirm the output stream and format in the implementation. Prefer structured output where available and preserve the order guaranteed by the task. Preserve verification of the required behavior. Fix the fixture with one edit_file call using nonempty exact replacements without line labels. Match Rust formatting. The executor will run all registered checks.\n"
     } else {
         "Trace the test state up to the failure. Repair only what the task and source support. Preserve all assertions. Call edit_file with one non-empty edit, copying exact old text without line labels. The executor will verify the edit.\n"
     });

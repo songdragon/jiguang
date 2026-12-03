@@ -92,6 +92,13 @@ pub(super) fn read(root: &Path, path: &Path) -> io::Result<(Vec<u8>, u32)> {
     read_entry(&dir, name)
 }
 
+pub(super) fn is_missing(root: &Path, path: &Path) -> bool {
+    let entry = parent(root, path, false).and_then(|(dir, name)| {
+        fs::statat(&dir, name, AtFlags::SYMLINK_NOFOLLOW).map_err(io_error)
+    });
+    matches!(entry, Err(error) if error.kind() == io::ErrorKind::NotFound)
+}
+
 fn read_entry(dir: &File, name: &OsStr) -> io::Result<(Vec<u8>, u32)> {
     let file = open_file(dir, name)?;
     let mode = file_mode(&file)?;

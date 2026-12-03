@@ -38,6 +38,10 @@ impl ToolExecutor for WorkspaceTools<'_> {
         Ok(Some(text))
     }
 
+    fn file_is_missing(&self, path: &Path, work: &WorkControl) -> bool {
+        work.check().is_ok() && files::is_missing(&self.workspace.root, path)
+    }
+
     async fn changes(
         &mut self,
         work: &WorkControl,

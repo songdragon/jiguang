@@ -11,6 +11,7 @@ pub(crate) struct DeliveryBudget<'a> {
     pending_paths: BTreeSet<&'a Path>,
     remaining_tools: u64,
     reserved: u64,
+    pending_file_missing: bool,
 }
 
 impl<'a> DeliveryBudget<'a> {
@@ -38,7 +39,16 @@ impl<'a> DeliveryBudget<'a> {
             pending_paths,
             remaining_tools,
             reserved,
+            pending_file_missing: false,
         })
+    }
+
+    pub(super) fn observe_pending_file(&mut self, is_missing: impl FnOnce(&Path) -> bool) {
+        self.pending_file_missing = self.pending_path().is_some_and(is_missing);
+    }
+
+    pub(crate) fn pending_file_missing(&self) -> bool {
+        self.pending_file_missing
     }
 
     pub(crate) fn guidance(&self, remaining_tokens: u64) -> String {
@@ -81,10 +91,18 @@ impl<'a> DeliveryBudget<'a> {
         Some(
             tools
                 .iter()
-                .filter(|tool| matches!(tool.name, "read_file" | "write_file" | "edit_file"))
+                .filter(|tool| {
+                    tool.name == "write_file"
+                        || (!self.pending_file_missing
+                            && matches!(tool.name, "read_file" | "edit_file"))
+                })
                 .cloned()
                 .map(|mut tool| {
                     tool.parameters["properties"]["path"]["enum"] = serde_json::json!([path]);
+                    if self.pending_file_missing {
+                        tool.parameters["properties"]["expected_sha256"]["enum"] =
+                            serde_json::json!([null]);
+                    }
                     tool
                 })
                 .collect(),
@@ -92,6 +110,20 @@ impl<'a> DeliveryBudget<'a> {
     }
 
     pub(super) fn validate_compact_batch(&self, calls: &[ToolRequest]) -> Result<(), &'static str> {
+        if self.pending_file_missing {
+            return match calls {
+                [request]
+                    if matches!(&request.call,
+                    ToolCall::WriteFile { path, expected_sha256: None, .. }
+                    if Some(Path::new(path)) == self.pending_path()) =>
+                {
+                    Ok(())
+                }
+                _ => Err(
+                    "Create the indicated missing regression file with expected_sha256 set to JSON null.",
+                ),
+            };
+        }
         let path = match calls {
             [request] => match &request.call {
                 ToolCall::ReadFile { path, .. }

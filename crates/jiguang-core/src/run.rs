@@ -338,8 +338,14 @@ async fn drive(
         };
         let missing = completion::missing(&ledger.task, &ledger.history, &workspace);
         let remaining_tools = run.budget.tools.saturating_sub(ledger.run_tools);
-        let delivery = delivery::DeliveryBudget::plan(ledger, &missing, remaining_tools);
+        let mut delivery = delivery::DeliveryBudget::plan(ledger, &missing, remaining_tools);
         let changed_paths = request::changed_paths(ledger);
+        if !changed_paths.is_empty()
+            && missing.len() < ledger.task.acceptance_criteria.len()
+            && let Some(plan) = &mut delivery
+        {
+            plan.observe_pending_file(|path| tools.file_is_missing(path, work));
+        }
         let observed_checks = request::observed_checks(ledger, run, &workspace);
         let historical_baseline_failures = request::historical_baseline_failures(ledger, run);
         let (user_input, trailing_user_input) = run.profile.place_user_input(&run.user_input);
@@ -558,6 +564,14 @@ async fn drive(
                 );
             }
             turn => {
+                // A full reservation without a receipt cannot prove this batch is affordable.
+                if usage.is_none() && run.budget.tokens - accounted_tokens < 16 {
+                    return Ok((
+                        RunOutcome::BudgetExhausted,
+                        "The model did not report usage and its reservation exhausted the token budget."
+                            .into(),
+                    ));
+                }
                 let focused = dispatch_assertion_checks || compact_delivery;
                 if focused {
                     match tools.snapshot(work).await {
@@ -838,13 +852,12 @@ async fn execute_batch(
     let observe = &mut control.on_event;
     while let Some(batch) = &ledger.pending_batch {
         let limit = stopped(work).or_else(|| {
-            (run.budget.tokens.saturating_sub(ledger.accounted_tokens()) < 16
-                || ledger.run_tools >= run.budget.tools)
-                .then_some((
-                    BatchStop::BudgetExhausted,
-                    RunOutcome::BudgetExhausted,
-                    "Run token or tool budget exhausted.",
-                ))
+            // An admitted model turn can finish its local work even when it spent the last token.
+            (ledger.run_tools >= run.budget.tools).then_some((
+                BatchStop::BudgetExhausted,
+                RunOutcome::BudgetExhausted,
+                "Run tool budget exhausted.",
+            ))
         });
         if let Some((reason, outcome, message)) = limit {
             skip_remainder(ledger, store, observe, reason)?;

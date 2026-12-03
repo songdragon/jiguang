@@ -347,7 +347,7 @@ async fn invalid_output_preserves_reported_usage_and_recovery_context() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn hard_overrun_precedes_success_or_failure_and_exact_usage_reaches_dispatch() {
+async fn hard_overrun_stops_dispatch_and_exact_usage_allows_the_tool() {
     for (step, expected, message, overrun, accepted) in [
         (
             reply(verify(), Some(110)),
@@ -366,7 +366,7 @@ async fn hard_overrun_precedes_success_or_failure_and_exact_usage_reaches_dispat
         (
             reply(verify(), Some(100)),
             RunOutcome::BudgetExhausted,
-            "Run token or tool budget exhausted.",
+            LOOP_BUDGET,
             0,
             true,
         ),
@@ -383,6 +383,9 @@ async fn hard_overrun_precedes_success_or_failure_and_exact_usage_reaches_dispat
             output_tokens: 32,
             ..Budget::default()
         });
+        if accepted {
+            fixture.tools.results.push_back(ToolStatus::Ok);
+        }
         let report = fixture.run(&mut Script::new([step])).await;
         assert_eq!(
             (
@@ -393,7 +396,8 @@ async fn hard_overrun_precedes_success_or_failure_and_exact_usage_reaches_dispat
             (expected, message, overrun)
         );
         assert_eq!(report.known_tokens, 100 + overrun);
-        assert_eq!(report.tools, 0);
+        assert_eq!(report.tools, u64::from(accepted));
+        assert_eq!(report.verified_checks.len(), usize::from(accepted));
         let events = fixture.events();
         assert_eq!(
             events
@@ -401,16 +405,13 @@ async fn hard_overrun_precedes_success_or_failure_and_exact_usage_reaches_dispat
                 .any(|event| matches!(event, Event::ToolBatchAccepted { .. })),
             accepted
         );
-        assert_eq!(
-            events.iter().any(|event| matches!(
-                event,
-                Event::ToolBatchSkipped {
-                    reason: BatchStop::BudgetExhausted,
-                    ..
-                }
-            )),
-            accepted
-        );
+        assert!(!events.iter().any(|event| matches!(
+            event,
+            Event::ToolBatchSkipped {
+                reason: BatchStop::BudgetExhausted,
+                ..
+            }
+        )));
     }
 }
 

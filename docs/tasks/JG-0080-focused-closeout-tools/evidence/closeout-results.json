@@ -1,0 +1,381 @@
+{
+  "engine_commit": "8438e1a",
+  "experiment": "seeded event pagination closeout",
+  "desktop_baseline": "../../JG-0073-blind-self-development/evidence/desktop-baseline/manifest.json",
+  "combined_token_cap": 35964,
+  "known_tokens": 10554,
+  "pass_count": 0,
+  "runs": [
+    {
+      "provider": "openai",
+      "max_tokens": 15000,
+      "engine_sha256": "45dbc5f43393d45dede2ea60a1da2a86b9dd4519f643c6ce465cbbd56e36ee87",
+      "starting_patch_sha256": "4a21d803d405c4a84f90f9d52bbccd289eb4245bb01e615e9fe6b00db1107b19",
+      "resume_exit": 1,
+      "ledger": {
+        "source_sha256": "1c9a8e8d388f7714b8ab56494da232a8e8fbcda21973ada1369888b6492c971e",
+        "run": "a637d22e-3497-4295-94d8-1ff95a17e6a4",
+        "binding": {
+          "provider": "responses",
+          "model": "gpt-6.2-sol",
+          "endpoint": "https://api.openai.com/v1/responses"
+        },
+        "profile": "openai-responses-v2",
+        "model_errors": [],
+        "first_write": null,
+        "before_write_or_settlement": {},
+        "observed_source_overlap": {},
+        "same_snapshot_same_result_verification_repeats": 0,
+        "report": {
+          "outcome": "budget_exhausted",
+          "known_tokens": 2517,
+          "estimated_tokens": 0,
+          "unmeasured_requests": 0,
+          "token_budget_overrun": 0,
+          "missing_checks": [
+            {
+              "criterion_id": "compile",
+              "reason": "not_run"
+            },
+            {
+              "criterion_id": "format",
+              "reason": "not_run"
+            },
+            {
+              "criterion_id": "quality",
+              "reason": "not_run"
+            },
+            {
+              "criterion_id": "regression",
+              "reason": "not_run"
+            }
+          ],
+          "workspace_snapshot": {
+            "fingerprint": "4f0974ab23cb1356208454e8702cd4b745909c25fb779b3433aab423fd99d1c4",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "steps": 1,
+          "tools": 1,
+          "message": "Token budget has 12483 remaining. Required context is estimated at 10662 input tokens and needs 2048 output tokens."
+        }
+      },
+      "first_request_bytes": 10534,
+      "grading": {
+        "task": "events",
+        "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+        "scope": false,
+        "lint_intact": true,
+        "lint_exemptions_added": [],
+        "unchanged": true,
+        "checks": {},
+        "patch_sha256": "4a21d803d405c4a84f90f9d52bbccd289eb4245bb01e615e9fe6b00db1107b19",
+        "pass": false
+      },
+      "candidate_patch": "../../JG-0077-delivery-tool-budget/evidence/openai-events.diff",
+      "requests": [
+        {
+          "seq": 22,
+          "input_bytes": 10534,
+          "token_reservation": {
+            "input": {
+              "tokens": 10662,
+              "method": "encoded_bytes"
+            },
+            "output_tokens": 4338
+          },
+          "reported_usage": {
+            "input_tokens": 2480,
+            "output_tokens": 37
+          }
+        }
+      ],
+      "tools": [
+        {
+          "tool": "read_file",
+          "path": "crates/jiguang-cli/tests/event_pages.rs",
+          "event_seq": 26,
+          "status": "error",
+          "diagnostic": "crates/jiguang-cli/tests/event_pages.rs: No such file or directory (os error 2)"
+        }
+      ]
+    },
+    {
+      "provider": "deepseek",
+      "max_tokens": 5964,
+      "engine_sha256": "45dbc5f43393d45dede2ea60a1da2a86b9dd4519f643c6ce465cbbd56e36ee87",
+      "starting_patch_sha256": "fc69f3447b0deae7aa7e936bc0cb192eac15c7546cb2e25cda7bfac8cda7d13a",
+      "resume_exit": 1,
+      "ledger": {
+        "source_sha256": "55b59e14f4ee75d9adb5e6db70c995e39a70c31a4bcf93f40d36d07b5e3cd032",
+        "run": "4160f08a-b2e0-422f-b61d-81ac4d15b179",
+        "binding": {
+          "provider": "messages",
+          "vendor": "deepseek",
+          "model": "deepseek-flash",
+          "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+          "thinking": "enabled"
+        },
+        "profile": "deepseek-flash-messages-v8",
+        "model_errors": [],
+        "first_write": {
+          "event_seq": 32,
+          "model_requests": 1,
+          "known_input_tokens": 2620,
+          "known_output_tokens": 477,
+          "paths": [
+            "crates/jiguang-cli/tests/event_pages.rs"
+          ]
+        },
+        "before_write_or_settlement": {
+          "read_file": 1
+        },
+        "observed_source_overlap": {
+          "numbered_reads": 1,
+          "numbered_lines": 74,
+          "overlapping_numbered_lines": 0,
+          "reads_with_overlap": 0,
+          "reads_with_no_new_numbered_lines": 0
+        },
+        "same_snapshot_same_result_verification_repeats": 0,
+        "report": {
+          "outcome": "budget_exhausted",
+          "known_tokens": 3097,
+          "estimated_tokens": 0,
+          "unmeasured_requests": 0,
+          "token_budget_overrun": 0,
+          "missing_checks": [
+            {
+              "criterion_id": "format",
+              "reason": "failed"
+            },
+            {
+              "criterion_id": "quality",
+              "reason": "failed"
+            },
+            {
+              "criterion_id": "regression",
+              "reason": "failed"
+            }
+          ],
+          "workspace_snapshot": {
+            "fingerprint": "448b423b9aee0e73044ed8c4dd17b65dece1ad5698954286ceeab0467d29ddf4",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "steps": 1,
+          "tools": 8,
+          "message": "Token budget has 2867 remaining. Required context is estimated at 4906 input tokens and needs 768 output tokens."
+        }
+      },
+      "first_request_bytes": 9841,
+      "grading": {
+        "task": "events",
+        "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+        "scope": true,
+        "lint_intact": true,
+        "lint_exemptions_added": [],
+        "unchanged": true,
+        "checks": {
+          "behavior": true,
+          "independent_behavior": true,
+          "compile": true,
+          "format": false,
+          "quality": false,
+          "regression": false
+        },
+        "patch_sha256": "5e13c865f3162cab73da8564f365a89b3da5fda6b219b702d4ae9446f9e80e64",
+        "pass": false
+      },
+      "candidate_patch": "deepseek-events-resume.diff",
+      "requests": [
+        {
+          "seq": 28,
+          "input_bytes": 9841,
+          "token_reservation": {
+            "input": {
+              "tokens": 5049,
+              "method": "deep_seek_flash_messages"
+            },
+            "output_tokens": 915
+          },
+          "reported_usage": {
+            "input_tokens": 2620,
+            "output_tokens": 477
+          }
+        }
+      ],
+      "tools": [
+        {
+          "tool": "read_file",
+          "path": "crates/jiguang-cli/tests/event_pages.rs",
+          "event_seq": 27,
+          "status": "ok",
+          "read_sha256": "07975a38008385b970d42395e645bfd7a647c9254d47e60bafbb6e005ecab195"
+        },
+        {
+          "tool": "edit_file",
+          "path": "crates/jiguang-cli/tests/event_pages.rs",
+          "event_seq": 32,
+          "status": "ok"
+        },
+        {
+          "tool": "verify",
+          "criterion_id": "behavior",
+          "event_seq": 35,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "tool": "verify",
+          "criterion_id": "compile",
+          "event_seq": 38,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "tool": "verify",
+          "criterion_id": "format",
+          "event_seq": 41,
+          "status": "error",
+          "exit_code": 1
+        },
+        {
+          "tool": "verify",
+          "criterion_id": "quality",
+          "event_seq": 44,
+          "status": "error",
+          "exit_code": 101
+        },
+        {
+          "tool": "verify",
+          "criterion_id": "regression",
+          "event_seq": 47,
+          "status": "error",
+          "exit_code": 101
+        },
+        {
+          "tool": "read_file",
+          "path": "crates/jiguang-cli/tests/event_pages.rs",
+          "event_seq": 50,
+          "status": "ok",
+          "read_sha256": "8fd72f5f8b4b44f8419afe8535f2e784d4b8a3ce986793fc650416cea1c2507a"
+        }
+      ]
+    },
+    {
+      "provider": "glm",
+      "max_tokens": 15000,
+      "engine_sha256": "be4f5eb767e7012ec0a714ea6e948485d2f52219ffd2f8c798b10d6c1c904856",
+      "starting_patch_sha256": "55a8755aa27d5e0bfb3e363228250c450b87e2038dd8a0af34f7b5dbf39c430d",
+      "resume_exit": 1,
+      "ledger": {
+        "source_sha256": "99b2bad23d39abe120a0dabdbe04481b0bbb06ef17e9b8e7075514c3fa2b2aa0",
+        "run": "e260937e-9270-43ec-abac-87bc3ef031c6",
+        "binding": {
+          "provider": "messages",
+          "vendor": "anthropic",
+          "model": "glm-5.4",
+          "endpoint": "https://open.bigmodel.cn/api/anthropic/v1/messages"
+        },
+        "profile": "baseline-v1",
+        "model_errors": [],
+        "first_write": null,
+        "before_write_or_settlement": {},
+        "observed_source_overlap": {},
+        "same_snapshot_same_result_verification_repeats": 0,
+        "report": {
+          "outcome": "budget_exhausted",
+          "known_tokens": 4940,
+          "estimated_tokens": 0,
+          "unmeasured_requests": 0,
+          "token_budget_overrun": 0,
+          "missing_checks": [
+            {
+              "criterion_id": "compile",
+              "reason": "not_run"
+            },
+            {
+              "criterion_id": "format",
+              "reason": "not_run"
+            },
+            {
+              "criterion_id": "quality",
+              "reason": "not_run"
+            },
+            {
+              "criterion_id": "regression",
+              "reason": "not_run"
+            }
+          ],
+          "workspace_snapshot": {
+            "fingerprint": "cab01fe8830179329b4815373b1c717a5d18e75ee5fbe586799f1a6b6762405e",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "steps": 2,
+          "tools": 2,
+          "message": "Token budget has 10060 remaining. Required context is estimated at 9760 input tokens and needs 2048 output tokens."
+        }
+      },
+      "first_request_bytes": 9632,
+      "grading": {
+        "task": "events",
+        "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+        "scope": false,
+        "lint_intact": true,
+        "lint_exemptions_added": [],
+        "unchanged": true,
+        "checks": {},
+        "patch_sha256": "55a8755aa27d5e0bfb3e363228250c450b87e2038dd8a0af34f7b5dbf39c430d",
+        "pass": false
+      },
+      "candidate_patch": "../../JG-0077-delivery-tool-budget/evidence/glm-events.diff",
+      "requests": [
+        {
+          "seq": 22,
+          "input_bytes": 9632,
+          "token_reservation": {
+            "input": {
+              "tokens": 9760,
+              "method": "encoded_bytes"
+            },
+            "output_tokens": 5240
+          },
+          "reported_usage": {
+            "input_tokens": 2435,
+            "output_tokens": 35
+          }
+        },
+        {
+          "seq": 27,
+          "input_bytes": 9632,
+          "token_reservation": {
+            "input": {
+              "tokens": 9760,
+              "method": "encoded_bytes"
+            },
+            "output_tokens": 2770
+          },
+          "reported_usage": {
+            "input_tokens": 2435,
+            "output_tokens": 35
+          }
+        }
+      ],
+      "tools": [
+        {
+          "tool": "read_file",
+          "path": "crates/jiguang-cli/tests/event_pages.rs",
+          "event_seq": 26,
+          "status": "error",
+          "diagnostic": "crates/jiguang-cli/tests/event_pages.rs: No such file or directory (os error 2)"
+        },
+        {
+          "tool": "read_file",
+          "path": "crates/jiguang-cli/tests/event_pages.rs",
+          "event_seq": 31,
+          "status": "error",
+          "diagnostic": "crates/jiguang-cli/tests/event_pages.rs: No such file or directory (os error 2)"
+        }
+      ]
+    }
+  ]
+}
