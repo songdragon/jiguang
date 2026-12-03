@@ -206,6 +206,7 @@ impl RequestLimit {
 #[derive(Clone, Copy)]
 enum RequestMode<'a, 'r> {
     Full { tighten_source_view: bool },
+    CompactDelivery,
     Repair(&'a RepairView<'r>),
     Completion,
     VerifiedCloseout,
@@ -215,7 +216,12 @@ enum RequestMode<'a, 'r> {
 impl RequestMode<'_, '_> {
     fn minimum_output(self, preferred_output: u64, context: &Context<'_>) -> u64 {
         let floor = match self {
-            Self::Full { .. } if context.needs_output_for_pending_write() => 2048,
+            Self::Full { .. } | Self::CompactDelivery
+                if context.needs_output_for_pending_write() =>
+            {
+                2048
+            }
+            Self::Repair(view) if view.awaiting_registered_edit() => 768,
             mode if mode.completion_only() => 32,
             _ => 16,
         };
@@ -248,7 +254,8 @@ impl RequestMode<'_, '_> {
                 tighten_source_view: false
             }
         ) && !preserves_prefix
-            && context.profile == ProfileId::DeepSeekFlashMessagesV8
+            && (context.profile == ProfileId::DeepSeekFlashMessagesV8
+                || context.needs_output_for_pending_write())
             && !context.can_use_completion_only()
             && !context.history.is_empty())
         .then_some(Self::Full {
@@ -263,6 +270,14 @@ impl RequestMode<'_, '_> {
             Self::Completion => Some(Self::VerifiedCloseout),
             _ => None,
         }
+    }
+
+    fn compact_delivery(self, context: &Context<'_>, preserves_prefix: bool) -> Option<Self> {
+        (matches!(self, Self::Full { .. })
+            && !preserves_prefix
+            && context.recovery_start.is_none()
+            && context.needs_output_for_pending_write())
+        .then_some(Self::CompactDelivery)
     }
 }
 
@@ -299,6 +314,7 @@ pub(super) fn prepare_request(
                 preserves_request_prefix,
                 tighten_source_view,
             ),
+            RequestMode::CompactDelivery => context.compact_delivery_request(output_tokens),
             RequestMode::Repair(repair) => repair.request(context, output_tokens),
             RequestMode::Completion => context.completion_request(output_tokens),
             RequestMode::VerifiedCloseout => context.minimal_completion_request(output_tokens),
@@ -371,6 +387,7 @@ pub(super) fn prepare_request(
         // Shrink the presentation first so the source view can still use the full history.
         mode = mode
             .tighten_source_view(context, preserves_request_prefix)
+            .or_else(|| mode.compact_delivery(context, preserves_request_prefix))
             .or_else(|| mode.reduce(context, preserves_prefix))
             .or(repair_fallback)
             .ok_or_else(|| limit.outcome(context, remaining_tokens))?;
@@ -757,6 +774,13 @@ mod tests {
         };
         assert_eq!(full.minimum_output(6000, &context), 2048);
         assert_eq!(full.minimum_output(1000, &context), 1000);
+        let compact = full.compact_delivery(&context, false).unwrap();
+        assert_eq!(compact.minimum_output(6000, &context), 2048);
+        assert!(full.compact_delivery(&context, true).is_none());
+        let projected = serde_json::to_string(&context.compact_delivery_request(2048)).unwrap();
+        assert!(projected.contains("tests/regression.rs"));
+        assert!(projected.contains("src/lib.rs"));
+        assert!(projected.contains("Fix the code"));
         assert_eq!(RequestMode::Completion.minimum_output(6000, &context), 32);
         context.observed_checks = &[];
         assert_eq!(full.minimum_output(6000, &context), 16);

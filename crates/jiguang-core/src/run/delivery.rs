@@ -61,6 +61,17 @@ impl<'a> DeliveryBudget<'a> {
         !self.pending_paths.is_empty()
     }
 
+    pub(crate) fn pending_paths(&self) -> &BTreeSet<&Path> {
+        &self.pending_paths
+    }
+
+    pub(crate) fn pending_test_directory(&self) -> Option<&Path> {
+        if self.pending_paths.len() != 1 {
+            return None;
+        }
+        self.pending_paths.first()?.parent()
+    }
+
     pub(super) fn validate_batch(&self, calls: &[ToolRequest]) -> Result<(), &'static str> {
         if calls.len() as u64 > self.discovery_batch_limit()
             && calls.iter().all(|request| is_discovery(&request.call))

@@ -170,6 +170,9 @@ impl DiagnosticRepair {
             tool.description =
                 "Replace exact old text in the recorded file version. Supply at least one edit.";
             tool.parameters["properties"]["edits"]["minItems"] = json!(1);
+            if self.registered_assertion_scope() {
+                tool.parameters["properties"]["path"]["enum"] = json!([self.path]);
+            }
         }
         Some(RepairView {
             focus: self,

@@ -24,6 +24,7 @@ impl Limits {
             ProfileId::DeepSeekFlashMessagesV7 => (20, 40),
             ProfileId::DeepSeekFlashMessagesV8 if tight => (6, 12),
             ProfileId::DeepSeekFlashMessagesV8 => (12, 24),
+            ProfileId::OpenAiResponsesV2 if tight => (3, 6),
             _ => (7, 14),
         };
         Self {

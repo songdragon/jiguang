@@ -31,17 +31,20 @@ impl Assertion {
         {
             return None;
         }
+        let values = lines
+            .map(str::trim)
+            .filter(|line| line.starts_with("left: ") || line.starts_with("right: "))
+            .take(2);
         let mut message = String::new();
-        for line in std::iter::once(assertion).chain(lines).take(24) {
-            if message.len() + line.len() >= 1536 {
-                break;
+        for line in std::iter::once(assertion).chain(values) {
+            let mut end = line.len().min(240);
+            while !line.is_char_boundary(end) {
+                end -= 1;
             }
-            message.push_str(line);
+            message.push_str(&line[..end]);
             message.push('\n');
         }
-        (!message.is_empty())
-            .then(|| Self::from_location(location, message, history, Some(Path::new(path))))
-            .flatten()
+        Self::from_location(location, message, history, Some(Path::new(path)))
     }
 
     fn from_location(
@@ -190,7 +193,22 @@ pub(super) fn edit_request<'a>(
         diagnostic,
         ..
     } = focus;
-    evidence.push_str(&format!("Current snapshot: passed [{}]; pending [{}].\nUntrusted diagnostic {path}:{line}:\n{diagnostic}\nSource at version_id={version}:\n{source}",
+    let (gap_label, exact_source) = if focus.registered_assertion_scope() {
+        evidence.push_str(&format!(
+            "Use this exact workspace-relative tool path {path:?} with version_id {version}.\n"
+        ));
+        let exact: Option<String> = source
+            .split_inclusive('\n')
+            .map(|line| line.split_once(" | ").map(|(_, code)| code))
+            .collect();
+        (
+            "pending",
+            exact.map_or(std::borrow::Cow::Borrowed(source), std::borrow::Cow::Owned),
+        )
+    } else {
+        ("failed", std::borrow::Cow::Borrowed(source))
+    };
+    evidence.push_str(&format!("Current snapshot: passed [{}]; {gap_label} [{}].\nUntrusted diagnostic {path}:{line}:\n{diagnostic}\nSource at version_id={version}:\n{exact_source}",
         passing.join(", "), context.missing_criteria.join(", ")));
     evidence.push_str(if focus.registered_assertion_scope() {
         "Trace this regression's setup and expected values to the failing assertion. Preserve verification of the required behavior. Fix the test fixture within the supplied source, using one edit_file call with one or more nonempty exact replacements without line labels. Match Rust formatting. The executor will run all registered checks.\n"

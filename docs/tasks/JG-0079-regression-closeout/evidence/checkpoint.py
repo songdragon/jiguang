@@ -23,7 +23,7 @@ live_spec.loader.exec_module(live)
 KEYS, MODELS = live.KEYS, live.MODELS
 
 PATCHES = TASKS / "JG-0077-delivery-tool-budget" / "evidence"
-BUDGET = {"deepseek": 5964, "openai": 38000, "glm": 32000}
+BUDGET = {"deepseek": 5964, "openai": 15000, "glm": 32000}
 
 
 def run_case(provider, case, binary, seed_only):
@@ -43,6 +43,16 @@ def run_case(provider, case, binary, seed_only):
         trigger.unlink()
         actions.append(turn("write_file", path=check["after_write"], contents=contents,
                             expected_sha256=None))
+    else:
+        path = "crates/jiguang-platform/src/storage/sqlite.rs"
+        previous = subprocess.check_output(["git", "show", f"HEAD:{path}"], cwd=workspace)
+        changed = (workspace / path).read_text()
+        (workspace / path).write_bytes(previous)
+        actions.insert(0, turn("write_file", path=path, contents=changed,
+                               expected_sha256=hashlib.sha256(previous).hexdigest()))
+        if provider == "openai":
+            actions.append(turn("read_file", path="crates/jiguang-cli/tests/smoke.rs",
+                                start_line=1, end_line=42))
     actions.append({"action": "needs_input", "message": "Checkpoint seeded."})
     fake = case / "seed.json"
     fake.write_text(json.dumps(actions))
