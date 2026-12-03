@@ -68,7 +68,12 @@ fn edit_line(history: &[ToolExchange], index: usize, path: &str) -> Option<(usiz
     if observed_path != path {
         return None;
     }
-    let edit = edits.first()?;
+    // Keep the implementation that changed the most visible text ahead of a
+    // smaller wiring edit in the same confirmed file version.
+    let edit = edits
+        .iter()
+        .rev()
+        .max_by_key(|edit| edit.new.lines().count())?;
     let first = edit.old.lines().next()?;
     let matches = |source: &str| {
         source

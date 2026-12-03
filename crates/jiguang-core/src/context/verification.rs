@@ -172,6 +172,13 @@ impl Context<'_> {
         if let Some(windows) = self.prewrite_behavior_windows() {
             return windows;
         }
+        if let Some((_, path, line)) = self.located_implementation_failure(failures) {
+            return vec![SourceWindow {
+                path: path.into(),
+                start: line.saturating_sub(5).max(1),
+                end: line.saturating_add(78),
+            }];
+        }
         if let Some(quality) = self.closeout_quality_failure(failures) {
             let windows = diagnostic_windows(self.task, std::slice::from_ref(quality), true);
             if !windows.is_empty() {
@@ -522,6 +529,36 @@ impl Context<'_> {
         })
     }
 
+    fn located_implementation_failure<'a>(
+        &self,
+        failures: &'a [Value],
+    ) -> Option<(&'a Value, &'a str, usize)> {
+        if self.profile != ProfileId::BaselineV1 {
+            return None;
+        }
+        let [failure] = failures else {
+            return None;
+        };
+        let criterion = self.task.criterion(failure["criterion_id"].as_str()?)?;
+        if criterion.after_write.is_some()
+            || matches!(
+                criterion.id.as_str(),
+                "behavior" | "compile" | "format" | "quality"
+            )
+        {
+            return None;
+        }
+        let diagnostic = failure["untrusted_diagnostic"].as_str()?;
+        let mut sites = diagnostic.lines().filter_map(compiler_location);
+        let (path, line) = sites.next()?;
+        let name = path.to_str()?;
+        (sites.next().is_none()
+            && path.extension().is_some_and(|extension| extension == "rs")
+            && self.task.names_path(path)
+            && self.changed_paths.iter().any(|changed| changed == name))
+        .then_some((failure, name, line))
+    }
+
     fn closeout_quality_failure<'a>(&self, failures: &'a [Value]) -> Option<&'a Value> {
         if self.profile != ProfileId::DeepSeekFlashMessagesV19
             || self
@@ -539,6 +576,9 @@ impl Context<'_> {
     pub(crate) fn verification_edit_output_floor(&self, failures: &[Value]) -> u64 {
         if self.closeout_quality_failure(failures).is_some() {
             return 1024;
+        }
+        if self.located_implementation_failure(failures).is_some() {
+            return 1536;
         }
         let localized_syntax = local_compiler_failure(failures, self.task)
             .and_then(|failure| failure["untrusted_diagnostic"].as_str())
@@ -620,6 +660,9 @@ impl Context<'_> {
         }
         (self.regression_compiler_failure(failures, path).is_some()
             || self
+                .located_implementation_failure(failures)
+                .is_some_and(|(_, diagnosed, _)| diagnosed == path)
+            || self
                 .failing_fixture()
                 .is_some_and(|fixture| fixture.path == path))
         .then_some(path)
@@ -677,9 +720,28 @@ impl Context<'_> {
                 source,
                 output,
                 tools,
-                "Fix the indicated strict quality diagnostics using the current source and exact replacements. Preserve the passing behavior and regression. Edit only the shown files, keeping related declarations and callers consistent. The runtime reruns the registered checks.",
+                "Fix the indicated strict quality diagnostics. The version_id in source_view is current for every shown range. Copy exact old text without line labels and send non-overlapping replacements in edit_file. Preserve passing behavior and regression. Edit only the shown files. The runtime reruns the registered checks.",
                 json!({
                     "quality_failure": quality,
+                    "remaining_checks": self.missing_criteria,
+                }),
+            );
+        }
+        if edit_ready
+            && let Some((failure, path, _)) = self.located_implementation_failure(failures)
+            && let Some(source) = self.verification_view(windows)
+        {
+            return self.versioned_repair_request(
+                source,
+                output,
+                tools,
+                "Fix the recorded implementation failure. Copy the version_id shown in source_view and the exact old text without line labels into one edit_file call. Preserve the other task requirements. The runtime reruns the registered checks.",
+                json!({
+                    "implementation_path": path,
+                    "failed_registered_check": {
+                        "criterion_id": failure["criterion_id"],
+                        "untrusted_diagnostic": failure["untrusted_diagnostic"],
+                    },
                     "remaining_checks": self.missing_criteria,
                 }),
             );
@@ -887,8 +949,10 @@ impl Context<'_> {
         facts["user_input"] = json!(self.user_input);
         let tests_cli_tool_events =
             facts["regression_path"].is_string() && source.tests_cli_events();
-        let facts = if self.profile == ProfileId::DeepSeekFlashMessagesV19
-            && (facts["implementation_path"].is_string() || facts["quality_failure"].is_object())
+        let facts = if facts["failed_registered_check"].is_object()
+            || (self.profile == ProfileId::DeepSeekFlashMessagesV19
+                && (facts["implementation_path"].is_string()
+                    || facts["quality_failure"].is_object()))
         {
             PromptItem::LocalizedRepair(facts.to_string())
         } else {

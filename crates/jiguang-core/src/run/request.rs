@@ -935,6 +935,11 @@ pub(super) fn prepare_request(
     let mut full_after_verification = None;
     let review_near_limit = remaining_tokens < output_budget.saturating_mul(2);
     let retained_review = review.and_then(|review| review.retained_evidence(context.history));
+    let focused_description = review.filter(|review| {
+        !preserves_request_prefix
+            && context.profile == ProfileId::DeepSeekFlashMessagesV19
+            && context.has_named_tool_description(review)
+    });
     let mut mode = match (review, repair) {
         _ if let Some(finding) = review_repair => RequestMode::ReviewRepair(finding),
         (Some(_), _) if let Some(finding) = &review_assertion => {
@@ -942,6 +947,9 @@ pub(super) fn prepare_request(
         }
         (Some(review), _) if let Some(evidence) = &retained_review => {
             RequestMode::RetainedReview(review, evidence)
+        }
+        (Some(_), _) if let Some(review) = focused_description => {
+            RequestMode::CompactNamedReview(review)
         }
         (Some(review), _) => RequestMode::initial_contract_review(
             review,
@@ -1035,6 +1043,7 @@ pub(super) fn prepare_request(
             review_tools.iter().filter_map(move |tool| {
                 let mut tool = tool.clone();
                 match tool.name {
+                    "read_file" if focused_description.is_some() => return None,
                     "read_file" | "edit_file" => {
                         tool.parameters["properties"]["path"]["enum"] = serde_json::json!([path]);
                     }
@@ -1879,6 +1888,11 @@ mod tests {
     fn verification_projection_retains_current_diagnostics_and_patch_precondition() {
         let (mut ledger, run, check) = baseline_fixture();
         ledger.task.goal = "Fix `src/lib.rs`".into();
+        ledger.task.acceptance_criteria.push(AcceptanceCriterion {
+            id: "boundary".into(),
+            requirement: "Keep output within its limit.".into(),
+            ..check.clone()
+        });
         let mut older = verification(&check, &run.baseline, 1);
         older.result.output = "obsolete diagnostic".into();
         let mut latest = verification(&check, &run.baseline, 1);
@@ -2008,6 +2022,35 @@ mod tests {
             ..context
         };
         assert!(stale.current_failures().is_empty());
+
+        let repair = Context {
+            changed_paths: &["src/lib.rs".into()],
+            ..context
+        };
+        let located = [serde_json::json!({
+            "criterion_id": "boundary",
+            "untrusted_diagnostic": "limit exceeded\n --> src/lib.rs:19:1"
+        })];
+        let windows = repair.verification_windows(&located);
+        assert_eq!(
+            repair.versioned_verification_path(&located, &windows),
+            Some("src/lib.rs")
+        );
+        assert_eq!(repair.verification_edit_output_floor(&located), 1536);
+        let compact = repair.verification_request(&located, 1536, &[], &windows, true);
+        let wire = serde_json::to_value(compact).unwrap().to_string();
+        assert!(wire.contains("fix_me();") && wire.contains("limit exceeded"));
+        assert!(!wire.contains("obsolete diagnostic") && !wire.contains("expected_sha256"));
+
+        let unmodified = Context {
+            changed_paths: &[],
+            ..repair
+        };
+        let windows = unmodified.verification_windows(&located);
+        assert_eq!(
+            unmodified.versioned_verification_path(&located, &windows),
+            None
+        );
     }
 
     #[test]

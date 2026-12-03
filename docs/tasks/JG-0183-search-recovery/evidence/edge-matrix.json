@@ -1,0 +1,137 @@
+{
+  "flash": [
+    {
+      "name": "long_literal_near_cap",
+      "preview_bytes": 512,
+      "passed": true
+    },
+    {
+      "name": "long_literal_at_end",
+      "preview_bytes": 512,
+      "passed": true
+    },
+    {
+      "name": "unicode_full_match",
+      "preview_bytes": 511,
+      "passed": true
+    },
+    {
+      "name": "first_match",
+      "preview_bytes": 512,
+      "passed": true
+    },
+    {
+      "name": "exact_short_line",
+      "preview_bytes": 512,
+      "passed": true
+    }
+  ],
+  "glm": [
+    {
+      "name": "long_literal_near_cap",
+      "preview_bytes": 516,
+      "passed": false
+    },
+    {
+      "name": "long_literal_at_end",
+      "preview_bytes": 513,
+      "passed": false
+    },
+    {
+      "name": "unicode_full_match",
+      "preview_bytes": 511,
+      "passed": true
+    },
+    {
+      "name": "first_match",
+      "preview_bytes": 512,
+      "passed": true
+    },
+    {
+      "name": "exact_short_line",
+      "preview_bytes": 512,
+      "passed": true
+    }
+  ],
+  "gpt_6_2_sol": [
+    {
+      "name": "long_literal_near_cap",
+      "preview_bytes": 512,
+      "passed": true
+    },
+    {
+      "name": "long_literal_at_end",
+      "preview_bytes": 512,
+      "passed": true
+    },
+    {
+      "name": "unicode_full_match",
+      "preview_bytes": 511,
+      "passed": true
+    },
+    {
+      "name": "first_match",
+      "preview_bytes": 512,
+      "passed": true
+    },
+    {
+      "name": "exact_short_line",
+      "preview_bytes": 512,
+      "passed": true
+    }
+  ],
+  "antigravity": [
+    {
+      "name": "long_literal_near_cap",
+      "preview_bytes": 512,
+      "passed": true
+    },
+    {
+      "name": "long_literal_at_end",
+      "preview_bytes": 512,
+      "passed": true
+    },
+    {
+      "name": "unicode_full_match",
+      "preview_bytes": 511,
+      "passed": true
+    },
+    {
+      "name": "first_match",
+      "preview_bytes": 512,
+      "passed": true
+    },
+    {
+      "name": "exact_short_line",
+      "preview_bytes": 512,
+      "passed": true
+    }
+  ],
+  "zcode": [
+    {
+      "name": "long_literal_near_cap",
+      "preview_bytes": 512,
+      "passed": true
+    },
+    {
+      "name": "long_literal_at_end",
+      "preview_bytes": 512,
+      "passed": true
+    },
+    {
+      "name": "unicode_full_match",
+      "preview_bytes": 511,
+      "passed": true
+    },
+    {
+      "name": "first_match",
+      "preview_bytes": 512,
+      "passed": true
+    },
+    {
+      "name": "exact_short_line",
+      "preview_bytes": 512,
+      "passed": true
+    }
+  ]
+}

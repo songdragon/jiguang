@@ -15,6 +15,7 @@
   "task_status_args": ["status", "--json"],
   "resume_args": ["resume", "<task.id from status --json>", "--fake-script", "fake-search.json"],
   "output_args": ["status", "--events"],
+  "search_result_shape": "The plaintext search result begins with a Matches summary, then path:line:text rows. Exclude the summary when counting matched rows and preserve whitespace in the row text.",
   "status_event_examples": [
     {"kind":"run_started","run_id":"example-run"},
     {"kind":"tool_started","intent":{"execution_id":"example","call":{"tool":"search","query":"needle","path":"sample.txt"}}},
