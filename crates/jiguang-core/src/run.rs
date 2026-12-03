@@ -19,6 +19,7 @@ use crate::{
     profile::ProfileId,
 };
 
+pub(crate) mod delivery;
 mod diagnostic_repair;
 mod early_checks;
 mod failure;
@@ -336,6 +337,8 @@ async fn drive(
             Err(error) => return Ok((RunOutcome::Blocked, error)),
         };
         let missing = completion::missing(&ledger.task, &ledger.history, &workspace);
+        let remaining_tools = run.budget.tools.saturating_sub(ledger.run_tools);
+        let delivery = delivery::DeliveryBudget::plan(ledger, &missing, remaining_tools);
         let changed_paths = request::changed_paths(ledger);
         let observed_checks = request::observed_checks(ledger, run, &workspace);
         let historical_baseline_failures = request::historical_baseline_failures(ledger, run);
@@ -349,8 +352,9 @@ async fn drive(
             missing_criteria: &missing,
             observed_checks: &observed_checks,
             historical_baseline_failures: &historical_baseline_failures,
-            remaining_tool_calls: run.budget.tools.saturating_sub(ledger.run_tools),
+            remaining_tool_calls: remaining_tools,
             remaining_tokens,
+            delivery: delivery.as_ref(),
             discovery_streak: if run.profile.compacts_discovery() {
                 ledger.history[progress.history_start..]
                     .iter()
@@ -438,7 +442,7 @@ async fn drive(
         }
         .and_then(|reply| {
             let repair = repair_view.as_ref().filter(|_| repair_only);
-            validate_reply(reply, completion_only, repair, ledger, scope)
+            validate_reply(reply, completion_only, repair, delivery.as_ref(), ledger, scope)
         });
         ledger.apply(start)?;
         let (usage, error) = match &result {
@@ -673,6 +677,7 @@ fn validate_reply(
     reply: ModelReply,
     completion_only: bool,
     repair: Option<&diagnostic_repair::RepairView<'_>>,
+    delivery: Option<&delivery::DeliveryBudget<'_>>,
     ledger: &Ledger,
     scope: ReplayScope<'_>,
 ) -> Result<ModelReply, ModelError> {
@@ -684,7 +689,8 @@ fn validate_reply(
             Some(view) if !view.permits_batch(calls) => {
                 Err("Focused repair requires the indicated file and tools.")
             }
-            _ => validate_calls(calls, ledger, scope),
+            _ => validate_calls(calls, ledger, scope)
+                .and_then(|()| delivery.map_or(Ok(()), |budget| budget.validate_batch(calls))),
         };
         checked.map_err(|message| ModelError {
             kind: ModelErrorKind::InvalidOutput,

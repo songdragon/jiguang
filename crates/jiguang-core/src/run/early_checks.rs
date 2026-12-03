@@ -13,7 +13,7 @@ pub(super) fn next_check(ledger: &Ledger, tool_limit: u64) -> Option<ToolCall> {
     let history = ledger.revision_history();
     ledger.task.acceptance_criteria.iter().find_map(|check| {
         let path = Path::new(check.after_write.as_deref()?);
-        (history.iter().any(|entry| wrote(entry, path))
+        (wrote_path(history, path)
             && !history.iter().any(|entry| {
                 entry.result.status != ToolStatus::Skipped
                     && matches!(&entry.intent.call, ToolCall::Verify { criterion_id } if *criterion_id == check.id)
@@ -24,8 +24,12 @@ pub(super) fn next_check(ledger: &Ledger, tool_limit: u64) -> Option<ToolCall> {
     })
 }
 
-fn wrote(exchange: &ToolExchange, path: &Path) -> bool {
-    exchange.confirmed_file_edits().iter().any(|change| {
-        Path::new(&change.path) == path && change.before.as_deref() != Some(change.after.as_str())
-    })
+pub(super) fn wrote_path(history: &[ToolExchange], path: &Path) -> bool {
+    history
+        .iter()
+        .flat_map(ToolExchange::confirmed_file_edits)
+        .any(|change| {
+            Path::new(&change.path) == path
+                && change.before.as_deref() != Some(change.after.as_str())
+        })
 }

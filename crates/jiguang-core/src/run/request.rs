@@ -819,6 +819,7 @@ mod tests {
             historical_baseline_failures: &[],
             remaining_tool_calls: 12,
             remaining_tokens: 30_000,
+            delivery: None,
             discovery_streak: 0,
             granted_commands: &[],
             user_input: "",

@@ -31,6 +31,56 @@ fn call_batch(calls: impl IntoIterator<Item = ToolCall>) -> ModelTurn {
 }
 
 #[tokio::test]
+async fn overlarge_discovery_batch_preserves_tools_for_the_regression_and_check() {
+    let probe = |query: &str| ToolCall::Search {
+        query: query.into(),
+        path: None,
+    };
+    let (report, model, ledger) = replay_with(
+        with_trigger(),
+        [
+            call_batch([probe("one"), probe("two"), probe("three")]),
+            ModelTurn::tool(ToolCall::ReadFile {
+                path: "src/lib.rs".into(),
+                start_line: Some(10),
+                end_line: Some(14),
+            }),
+            ModelTurn::tool(regression_write()),
+            done(),
+        ],
+        [ToolStatus::Ok, ToolStatus::Ok, ToolStatus::Ok],
+        Budget {
+            tools: 4,
+            ..Budget::default()
+        },
+        &CancellationToken::new(),
+        |_| {},
+    )
+    .await;
+    let first = model.requests[0].to_string();
+    assert!(first.contains("Reserve 2 tool calls"));
+    assert!(first.contains("tests/regression.rs"));
+    let retry = model.requests[1].to_string();
+    assert!(retry.contains("This discovery-only batch consumes tool slots reserved for delivery"));
+    let remaining = model.requests[2].to_string();
+    assert!(remaining.contains("Limit each discovery-only batch to 1"));
+    assert_eq!(report.outcome, RunOutcome::Completed);
+    assert_eq!(report.tools, 3);
+    assert!(matches!(
+        ledger.history[0].intent.call,
+        ToolCall::ReadFile { .. }
+    ));
+    assert!(matches!(
+        ledger.history[1].intent.call,
+        ToolCall::WriteFile { .. }
+    ));
+    assert!(matches!(
+        ledger.history[2].intent.call,
+        ToolCall::Verify { .. }
+    ));
+}
+
+#[tokio::test]
 async fn failure_from_early_check_reaches_the_next_prompt_and_final_check_can_pass() {
     let (report, model, ledger) = replay_with(
         with_trigger(),

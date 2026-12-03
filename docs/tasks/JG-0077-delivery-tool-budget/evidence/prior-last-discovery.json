@@ -1,0 +1,21 @@
+{
+  "request_seq": 127,
+  "calls_already_used": 42,
+  "requested_tools": [
+    "search",
+    "search",
+    "read_file",
+    "search"
+  ],
+  "tool_slots_left": 4,
+  "reserved_for_pending_verification_and_write": 6,
+  "max_discovery_only_batch_with_candidate": 1,
+  "observed_first_successful_write_seq": 40,
+  "missing_criteria": [
+    "behavior",
+    "compile",
+    "format",
+    "quality",
+    "regression"
+  ]
+}

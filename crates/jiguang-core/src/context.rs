@@ -55,6 +55,8 @@ pub struct Context<'a> {
     #[serde(skip)]
     pub(crate) remaining_tokens: u64,
     #[serde(skip)]
+    pub(crate) delivery: Option<&'a crate::run::delivery::DeliveryBudget<'a>>,
+    #[serde(skip)]
     pub(crate) discovery_streak: usize,
     pub granted_commands: &'a [Vec<String>],
     pub user_input: &'a str,
@@ -304,6 +306,11 @@ impl Context<'_> {
         }
         if !self.feedback.is_empty() {
             items.push(PromptItem::Feedback(self.feedback.into()));
+        }
+        if let Some(delivery) = self.delivery {
+            items.push(PromptItem::Feedback(
+                delivery.guidance(self.remaining_tokens).into(),
+            ));
         }
         if self.profile.compacts_discovery()
             && self.discovery_streak >= RECENT_DISCOVERY_CALLS
@@ -568,6 +575,7 @@ mod tests {
             historical_baseline_failures: &[],
             remaining_tool_calls: 0,
             remaining_tokens: 500,
+            delivery: None,
             discovery_streak: 0,
             granted_commands: &[],
             user_input,
@@ -635,6 +643,7 @@ mod tests {
             historical_baseline_failures: &historical,
             remaining_tool_calls: 0,
             remaining_tokens: 500,
+            delivery: None,
             discovery_streak: 0,
             granted_commands: &[],
             user_input,
@@ -783,6 +792,7 @@ mod tests {
             historical_baseline_failures: &[],
             remaining_tool_calls: 12,
             remaining_tokens: 45000,
+            delivery: None,
             discovery_streak: 8,
             granted_commands: &[],
             user_input: "",
@@ -971,6 +981,7 @@ mod tests {
             historical_baseline_failures: &[],
             remaining_tool_calls: 24,
             remaining_tokens: 16000,
+            delivery: None,
             discovery_streak: 0,
             granted_commands: &[],
             user_input: "",
