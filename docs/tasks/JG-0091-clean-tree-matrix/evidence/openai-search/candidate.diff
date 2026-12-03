@@ -1,0 +1,37 @@
+diff --git a/crates/jiguang-core/src/tool_specs.rs b/crates/jiguang-core/src/tool_specs.rs
+index 8476439..f777caa 100644
+--- a/crates/jiguang-core/src/tool_specs.rs
++++ b/crates/jiguang-core/src/tool_specs.rs
+@@ -23,7 +23,7 @@ pub(crate) static TOOLS: LazyLock<Vec<ToolSpec>> = LazyLock::new(|| {
+     [
+         ("read_file", "Read a UTF-8 file with its SHA-256. Lines are 1-based and inclusive. Use null for defaults.", json!({"path": string, "start_line": line, "end_line": line})),
+         ("read_artifact", "Read captured logs by artifact ID and 1-based inclusive line range. Use null for defaults.", json!({"id": string, "start_line": line, "end_line": line})),
+-        ("search", "Search tracked and non-ignored files for a single literal. Set path to null to search the full workspace.", json!({"query": string, "path": nullable_string})),
++        ("search", "Search tracked and non-ignored files for a single case-sensitive literal. Set path to null to search the full workspace. Lines over 512 UTF-8 bytes show a preview of at most 512 bytes at the first match, with … marking omitted text. Literals up to 256 bytes are shown in full; longer literals may be shortened in the preview.", json!({"query": string, "path": nullable_string})),
+         ("apply_patch", "Replace unique, non-overlapping source fragments. All edits to a file must use the same current SHA-256 from read_file.", json!({"edits": {"type": "array", "items": edit}})),
+         ("write_file", "Write a complete UTF-8 file. Use expected_sha256=null for new files and the last read hash for existing files.", json!({"path": string, "contents": string, "expected_sha256": nullable_string})),
+         ("run_command", "Run an exact authorized argv in the workspace root. Use verify for configured acceptance checks.", json!({"argv": argv})),
+diff --git a/crates/jiguang-platform/src/tools.rs b/crates/jiguang-platform/src/tools.rs
+index 8fc3f22..c2c84f6 100644
+--- a/crates/jiguang-platform/src/tools.rs
++++ b/crates/jiguang-platform/src/tools.rs
+@@ -432,16 +432,16 @@ impl WorkspaceTools<'_> {
+             }
+             for (index, line) in text.lines().enumerate() {
+                 work.check().map_err(error)?;
+-                if !line.contains(query) {
++                let Some(match_start) = line.find(query) else {
+                     continue;
+-                }
++                };
+                 use std::fmt::Write;
+                 let _ = writeln!(
+                     &mut output,
+                     "{}:{}:{}",
+                     path.display(),
+                     index + 1,
+-                    preview(line, 512)
++                    search_preview(line, match_start, query.len())
+                 );
+                 hits += 1;
+                 if hits == 200 {

@@ -150,6 +150,8 @@ ZCode 首选基于当轮源码可见性的重复提示。Antigravity 首选提�
 比较时继续用固定题面、起点、验收脚本和保留用例。桌面原始输入和
 输出捕获位置、完整度及校验方法见 [基准说明](evidence/desktop-baseline/README.md)。
 
+同一 `023c56b` 候选从干净树复跑两道原题的结果、实际用量和部分补丁诊断见 [JG-0091](../JG-0091-clean-tree-matrix/README.md)。
+
 ## 用法
 
 [prepare](evidence/grade.py) 的参数为 `prepare --task events|search --case CASE`。

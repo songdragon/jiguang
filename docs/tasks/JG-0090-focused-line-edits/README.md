@@ -27,3 +27,5 @@ Flash 已从同一预算进入顺序回归的定向请求，但返回的旧文�
 五项登记验证在同一最终快照通过，登记回归 **10/10**，独立评分六项全部通过。无需 Rustfmt 或第二次模型请求，吉光记录 `completed`。这一次通过来自官方模型生成的编辑，回环对照单独记录。 [官方账本与评分](evidence/flash-official-result.json) · [模型最终补丁](evidence/flash-completed.diff)
 
 同一模型补丁随后通过额外的独立重复回归 **10/10**。两款桌面基准的输入、输出与补丁直接复用。当前结果证明事件分页固定失败检查点上的修复。两道完整原题仍需从干净树做同一候选对比。 [独立重复回归](evidence/independent-repeat.json)
+
+原题的干净树对比见 [JG-0091](../JG-0091-clean-tree-matrix/README.md)。
