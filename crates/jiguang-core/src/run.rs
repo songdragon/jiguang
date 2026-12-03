@@ -752,8 +752,8 @@ async fn drive(
         let decoded_reply = model_reply.is_ok();
         let repairing_review = review_repair.is_some();
         let result = model_reply.and_then(|mut reply| {
-            if repairing_review {
-                ReviewRepair::validate_reply(&reply)?;
+            if let Some(repair) = &review_repair {
+                normalize_review_edit(&mut reply, repair, ledger, scope)?;
             }
             if compact_named_review && let Some(review) = review_turn {
                 review
@@ -1438,6 +1438,32 @@ fn replace_tool_batch(reply: &mut ModelReply, mut calls: Vec<ToolRequest>) {
     }
     reply.turn = ModelTurn::ToolBatch { calls };
     reply.assistant_replay = None;
+}
+
+fn normalize_review_edit(
+    reply: &mut ModelReply,
+    review: &ReviewRepair<'_>,
+    ledger: &Ledger,
+    scope: ReplayScope<'_>,
+) -> Result<(), ModelError> {
+    if let ModelTurn::ToolBatch { calls } = &reply.turn
+        && validate_calls(calls, ledger, scope).is_ok()
+        && let Some((index, _)) = review.observation(&ledger.history)
+        && let Some(call) = file_version::merge_versioned_edits(calls, review.path, index + 1)
+            .filter(|call| {
+                matches!(call, ToolCall::EditFile { edits, .. }
+                if edits.len() <= crate::tool_specs::MAX_EDIT_REPLACEMENTS)
+            })
+    {
+        replace_tool_batch(
+            reply,
+            vec![ToolRequest {
+                call,
+                provider_call: None,
+            }],
+        );
+    }
+    ReviewRepair::validate_reply(reply)
 }
 
 fn resolve_line_edits(

@@ -123,6 +123,7 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
         Action::Resume {
             task,
             input,
+            clear_input,
             allow_command,
             format_on_closeout,
             review_before_completion,
@@ -143,6 +144,7 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
             let mut user_input = ledger
                 .run
                 .as_ref()
+                .filter(|_| !clear_input)
                 .map(|run| run.user_input.clone())
                 .unwrap_or_default();
             let repair_regression = if let Some(criterion_id) = repair_regression {

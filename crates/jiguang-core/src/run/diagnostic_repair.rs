@@ -1436,26 +1436,7 @@ impl RepairView<'_> {
             return None;
         }
         let (version, _) = self.source?;
-        let mut edits = Vec::new();
-        for request in calls {
-            let ToolCall::EditFile {
-                path,
-                version_id,
-                edits: replacements,
-            } = &request.call
-            else {
-                return None;
-            };
-            if path != &self.focus.path || *version_id != version || replacements.is_empty() {
-                return None;
-            }
-            edits.extend(replacements.iter().cloned());
-        }
-        let merged = ToolCall::EditFile {
-            path: self.focus.path.clone(),
-            version_id: version,
-            edits,
-        };
+        let merged = super::file_version::merge_versioned_edits(calls, &self.focus.path, version)?;
         self.validate_observed_edit(&merged)
             .is_ok()
             .then_some(merged)

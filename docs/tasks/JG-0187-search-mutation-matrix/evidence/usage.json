@@ -1,0 +1,167 @@
+{
+  "final_binary_sha256": "313d4a0b6f039023d21aad58677ea209084985e89a49220aed1373d0b770d6cf",
+  "flash": {
+    "requests": [
+      {
+        "run_id": "2e0e6383-102a-48f5-bb5a-f670c32c0ead",
+        "start_event": 396,
+        "finish_event": 397,
+        "input_bytes": 27088,
+        "reservation": {
+          "input": {
+            "tokens": 13672,
+            "method": "deep_seek_flash_messages"
+          },
+          "output_tokens": 2100
+        },
+        "usage": {
+          "input_tokens": 6380,
+          "output_tokens": 340
+        }
+      },
+      {
+        "run_id": "90ea9ca8-700e-419e-83b8-9de05f33f8c6",
+        "start_event": 403,
+        "finish_event": 404,
+        "input_bytes": 26876,
+        "reservation": {
+          "input": {
+            "tokens": 13566,
+            "method": "deep_seek_flash_messages"
+          },
+          "output_tokens": 1550
+        },
+        "usage": {
+          "input_tokens": 6340,
+          "output_tokens": 155
+        }
+      },
+      {
+        "run_id": "997b6a13-b1ce-4ef0-81a5-bf31978c9e01",
+        "start_event": 410,
+        "finish_event": 411,
+        "input_bytes": 20249,
+        "reservation": {
+          "input": {
+            "tokens": 10253,
+            "method": "deep_seek_flash_messages"
+          },
+          "output_tokens": 1600
+        },
+        "usage": {
+          "input_tokens": 4954,
+          "output_tokens": 388
+        }
+      },
+      {
+        "run_id": "d759cf01-0a17-488f-8a3b-a16b5ea82737",
+        "start_event": 435,
+        "finish_event": 436,
+        "input_bytes": 24733,
+        "reservation": {
+          "input": {
+            "tokens": 12495,
+            "method": "deep_seek_flash_messages"
+          },
+          "output_tokens": 800
+        },
+        "usage": {
+          "input_tokens": 6256,
+          "output_tokens": 800
+        }
+      },
+      {
+        "run_id": "0c026716-d073-446f-8678-bc6402f8f65c",
+        "start_event": 439,
+        "finish_event": 440,
+        "input_bytes": 24832,
+        "reservation": {
+          "input": {
+            "tokens": 12544,
+            "method": "deep_seek_flash_messages"
+          },
+          "output_tokens": 2600
+        },
+        "usage": {
+          "input_tokens": 6243,
+          "output_tokens": 123
+        }
+      }
+    ],
+    "total_tokens": 31979
+  },
+  "glm": {
+    "requests": [
+      {
+        "run_id": "4ec3705e-1a9e-40be-8849-358158852452",
+        "start_event": 376,
+        "finish_event": 377,
+        "input_bytes": 20914,
+        "reservation": {
+          "input": {
+            "tokens": 21042,
+            "method": "encoded_bytes"
+          },
+          "output_tokens": 3200
+        },
+        "usage": {
+          "input_tokens": 4640,
+          "output_tokens": 179
+        }
+      },
+      {
+        "run_id": "580e4e4d-1b9c-4838-97bd-ac3edcd9e3bc",
+        "start_event": 383,
+        "finish_event": 384,
+        "input_bytes": 20750,
+        "reservation": {
+          "input": {
+            "tokens": 20878,
+            "method": "encoded_bytes"
+          },
+          "output_tokens": 3600
+        },
+        "usage": {
+          "input_tokens": 4602,
+          "output_tokens": 1626
+        }
+      },
+      {
+        "run_id": "f95c0c56-ff08-4c51-81c2-665eb2cb6b25",
+        "start_event": 411,
+        "finish_event": 412,
+        "input_bytes": 9762,
+        "reservation": {
+          "input": {
+            "tokens": 9890,
+            "method": "encoded_bytes"
+          },
+          "output_tokens": 2200
+        },
+        "usage": {
+          "input_tokens": 2366,
+          "output_tokens": 1291
+        }
+      },
+      {
+        "run_id": "5bd9f901-2733-44eb-b1f4-ff3c97f63c13",
+        "start_event": 439,
+        "finish_event": 440,
+        "input_bytes": 10873,
+        "reservation": {
+          "input": {
+            "tokens": 11001,
+            "method": "encoded_bytes"
+          },
+          "output_tokens": 1600
+        },
+        "usage": {
+          "input_tokens": 2746,
+          "output_tokens": 210
+        }
+      }
+    ],
+    "total_tokens": 17660
+  },
+  "total_tokens": 49639
+}

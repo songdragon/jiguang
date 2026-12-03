@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 pub const CREATE_FILE_TOOL: &str = "create_file";
 pub const EDIT_LINES_TOOL: &str = "edit_lines";
 pub const EDIT_LINE_RANGES_TOOL: &str = "edit_line_ranges";
+pub(crate) const MAX_EDIT_REPLACEMENTS: usize = 32;
 
 #[derive(Clone, Serialize)]
 pub struct ToolSpec {
@@ -23,7 +24,7 @@ pub(crate) fn versioned_edit_tool() -> ToolSpec {
             "properties": {
                 "path": {"type": "string"},
                 "version_id": {"type": "integer", "minimum": 1},
-                "edits": {"type": "array", "minItems": 1, "maxItems": 32, "items": {
+                "edits": {"type": "array", "minItems": 1, "maxItems": MAX_EDIT_REPLACEMENTS, "items": {
                     "type": "object", "additionalProperties": false,
                     "properties": {"old": {"type": "string"}, "new": {"type": "string"}},
                     "required": ["old", "new"]

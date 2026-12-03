@@ -33,6 +33,7 @@ target/debug/jiguang resume --input "空配置应使用默认值"
 - `--profile` 可选择 `auto`、`baseline`、`deepseek-v4-pro` 或 `deepseek-flash-messages`。新 Run 默认自动选择。官方 DeepSeek V4 Pro 和 Messages 上的 Flash 使用各自的定向提示及只读目录发现工具。对同一连接和模型执行 `resume` 时默认沿用上次生效的版本。`status --json` 保存生效的 Profile 和实际客户端标识。可用 `--profile baseline` 复跑通用配置。
 - OpenAI Responses 可显式选择 `--profile openai-responses-v1`。使用按文件版本归并的源码视图、有前置条件的局部编辑和可重放的验收观察。已用 `gpt-6.2-sol` 完成公开 Rust 发行包的跨文件任务。[实跑与对照](docs/tasks/JG-0018-openai-source-context/README.md)
 - 实验配置 `--profile openai-responses-v2` 沿用 V1 工具，将 `resume --input` 放在历史工具观察之后。 [续跑提示验收](docs/tasks/JG-0027-resume-steering/README.md)
+- 当旧的续作指令已完成或被替换时，`resume --clear-input --input "当前指令"` 只使用这次的续作输入。任务目标、已登记约束和事件历史保留。仍有效的临时要求可随当前指令重新提供。 [续作验收](docs/tasks/JG-0187-search-mutation-matrix/README.md)
 - Messages 的实验 Profile 可显式选择 `deepseek-v4-pro-v2` 或 `deepseek-flash-messages-v2`。它们缩短有产物可回读的旧工具结果，并保留最近的验收事实。 [同题模型实跑](docs/tasks/JG-0013-context-token-budget/README.md)
 - DeepSeek Flash 和 V4 Pro 的 Messages 连接可加 `--thinking enabled`。恢复默认沿用该模式。带思考的工具回合存入任务的私有回放目录，普通事件保存引用。Flash 可配合 `--profile deepseek-flash-messages-v5`。[真实任务与恢复](docs/tasks/JG-0019-focused-source-budget/README.md)
 - 思考模式下的 Flash 可显式选择 `--profile deepseek-flash-messages-v7`，在压缩较早的只读回合时保留更多已读源码。已通过公开 Rust 任务对照和一次真实写后恢复。 [V7 验收](docs/tasks/JG-0037-source-retention/README.md)

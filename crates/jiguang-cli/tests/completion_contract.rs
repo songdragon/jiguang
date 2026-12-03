@@ -176,7 +176,7 @@ fn baseline_review_repair_binds_current_test_version_and_rejects_other_paths() {
     let fixture = Fixture::new("implementation\n");
     let path = fixture.workspace.join("regression.txt");
     let leading_lines = "fixture setup\n".repeat(204);
-    fs::write(&path, format!("{leading_lines}weak test\n")).unwrap();
+    fs::write(&path, format!("{leading_lines}weak test\nold fixture\n")).unwrap();
     let check = json!({
         "id": "regression", "requirement": "Regression fixture remains readable",
         "after_write": "regression.txt", "argv": ["test", "-s", "regression.txt"],
@@ -189,25 +189,37 @@ fn baseline_review_repair_binds_current_test_version_and_rejects_other_paths() {
             "--accept",
             &check,
         ],
+        &[json!({"action":"needs_input","message":"Waiting for the fixture."})],
+        1,
+    );
+    fixture.run(
+        &[
+            "resume",
+            "--input",
+            "Temporary input for the original check.",
+        ],
         &[verify("regression")],
         0,
     );
 
-    let edit = |path: &str, version_id| {
+    let edit = |path: &str, version_id, old: &str, new: &str| {
         json!({"action":"tool","call":{
             "tool":"edit_file","path":path,"version_id":version_id,
-            "edits":[{"old":"weak test","new":"strong test"}]
+            "edits":[{"old":old,"new":new}]
         }})
     };
     let status = fixture.run(
         &[
-            "resume", "--repair-regression", "regression", "--input",
+            "resume", "--clear-input", "--repair-regression", "regression", "--input",
             "Exercise the original failure in the regression fixture.",
         ],
         &[
-            edit("app.py", 2),
-            edit("regression.txt", 1),
-            edit("regression.txt", 2),
+            edit("app.py", 2, "weak test", "strong test"),
+            edit("regression.txt", 1, "weak test", "strong test"),
+            json!({"action":"tool_batch","calls":[
+                {"call":edit("regression.txt", 2, "weak test", "strong test")["call"]},
+                {"call":edit("regression.txt", 2, "old fixture", "new fixture")["call"]}
+            ]}),
             json!({"action":"finish","message":r#"{"outcome":"finish","message":"Verified the corrected regression."}"#}),
         ],
         0,
@@ -215,7 +227,7 @@ fn baseline_review_repair_binds_current_test_version_and_rejects_other_paths() {
     assert_eq!(status["outcome"], "completed");
     assert_eq!(
         fs::read_to_string(path).unwrap(),
-        format!("{leading_lines}strong test\n")
+        format!("{leading_lines}strong test\nnew fixture\n")
     );
     assert_eq!(
         fs::read_to_string(fixture.workspace.join("app.py")).unwrap(),
@@ -227,6 +239,23 @@ fn baseline_review_repair_binds_current_test_version_and_rejects_other_paths() {
         .lines()
         .map(|line| serde_json::from_str(line).unwrap())
         .collect();
+    let patches: Vec<_> = events
+        .iter()
+        .filter_map(|event| {
+            let call = &event["intent"]["call"];
+            (event["kind"] == "tool_started" && call["tool"] == "apply_patch")
+                .then(|| &call["edits"])
+        })
+        .collect();
+    assert!(
+        matches!(patches.as_slice(), [edits] if edits.as_array().is_some_and(|items| items.len() == 2))
+    );
+    let inputs: Vec<_> = events
+        .iter()
+        .filter(|event| event["kind"] == "run_started")
+        .map(|event| event["run"]["user_input"].as_str().unwrap())
+        .collect();
+    assert_eq!(inputs, ["", "Temporary input for the original check.", ""]);
     for message in [
         "Edit only a file with source shown",
         "Use the file version in this request",

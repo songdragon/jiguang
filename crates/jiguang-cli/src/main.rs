@@ -84,6 +84,9 @@ enum Action {
         task: Option<String>,
         #[arg(long, value_name = "TEXT")]
         input: Option<String>,
+        /// Clear accumulated resume input before applying the current --input.
+        #[arg(long)]
+        clear_input: bool,
         /// Approve an exact command for this run.
         #[arg(long, value_name = "JSON_ARGV", value_parser = parse_argv)]
         allow_command: Vec<CommandArgs>,

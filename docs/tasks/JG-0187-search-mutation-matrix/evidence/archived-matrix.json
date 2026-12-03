@@ -1,0 +1,362 @@
+{
+  "antigravity": {
+    "patch_sha256": "040ae60105cdb3232d3f25d622be53f30fa40c3368646f1e2041d01a400750a3",
+    "results": {
+      "original": {
+        "exit_code": 0,
+        "ran_tests": true,
+        "behavior": [
+          {
+            "name": "long_literal_near_cap",
+            "preview_bytes": 512,
+            "passed": true
+          },
+          {
+            "name": "long_literal_at_end",
+            "preview_bytes": 512,
+            "passed": true
+          },
+          {
+            "name": "unicode_full_match",
+            "preview_bytes": 511,
+            "passed": true
+          },
+          {
+            "name": "first_match",
+            "preview_bytes": 512,
+            "passed": true
+          },
+          {
+            "name": "exact_short_line",
+            "preview_bytes": 512,
+            "passed": true
+          }
+        ]
+      },
+      "short_spacing": {
+        "exit_code": 101,
+        "ran_tests": true,
+        "behavior": [
+          {
+            "name": "exact_short_line",
+            "preview_bytes": 513,
+            "passed": false
+          }
+        ],
+        "detected_by_regression": true
+      },
+      "last_occurrence": {
+        "exit_code": 101,
+        "ran_tests": true,
+        "behavior": [
+          {
+            "name": "first_match",
+            "preview_bytes": 512,
+            "passed": false
+          }
+        ],
+        "detected_by_regression": true
+      },
+      "long_literal_cap": {
+        "exit_code": 101,
+        "ran_tests": true,
+        "behavior": [
+          {
+            "name": "long_literal_near_cap",
+            "preview_bytes": 515,
+            "passed": false
+          }
+        ],
+        "detected_by_regression": true
+      }
+    }
+  },
+  "zcode": {
+    "patch_sha256": "fa4bc107d5170b28f677e31d0c1a822beb1c9ea93cb785be4a1f4d7366243064",
+    "results": {
+      "original": {
+        "exit_code": 101,
+        "ran_tests": true,
+        "behavior": [
+          {
+            "name": "long_literal_near_cap",
+            "preview_bytes": 512,
+            "passed": true
+          },
+          {
+            "name": "long_literal_at_end",
+            "preview_bytes": 512,
+            "passed": true
+          },
+          {
+            "name": "unicode_full_match",
+            "preview_bytes": 511,
+            "passed": true
+          },
+          {
+            "name": "first_match",
+            "preview_bytes": 512,
+            "passed": true
+          },
+          {
+            "name": "exact_short_line",
+            "preview_bytes": 512,
+            "passed": true
+          }
+        ]
+      },
+      "short_spacing": {
+        "exit_code": 101,
+        "ran_tests": true,
+        "behavior": [
+          {
+            "name": "exact_short_line",
+            "preview_bytes": 513,
+            "passed": false
+          }
+        ],
+        "detected_by_regression": null
+      },
+      "last_occurrence": {
+        "exit_code": 101,
+        "ran_tests": true,
+        "behavior": [
+          {
+            "name": "first_match",
+            "preview_bytes": 512,
+            "passed": false
+          }
+        ],
+        "detected_by_regression": null
+      },
+      "long_literal_cap": {
+        "exit_code": 101,
+        "ran_tests": true,
+        "behavior": [
+          {
+            "name": "long_literal_near_cap",
+            "preview_bytes": 515,
+            "passed": false
+          }
+        ],
+        "detected_by_regression": null
+      }
+    }
+  },
+  "gpt": {
+    "patch_sha256": "cb2d37a1c777c091d58ccbfd1d2b4e6898ece8b0bd56e19425453a991cb305b1",
+    "results": {
+      "original": {
+        "exit_code": 0,
+        "ran_tests": true,
+        "behavior": [
+          {
+            "name": "long_literal_near_cap",
+            "preview_bytes": 512,
+            "passed": true
+          },
+          {
+            "name": "long_literal_at_end",
+            "preview_bytes": 512,
+            "passed": true
+          },
+          {
+            "name": "unicode_full_match",
+            "preview_bytes": 511,
+            "passed": true
+          },
+          {
+            "name": "first_match",
+            "preview_bytes": 512,
+            "passed": true
+          },
+          {
+            "name": "exact_short_line",
+            "preview_bytes": 512,
+            "passed": true
+          }
+        ]
+      },
+      "short_spacing": {
+        "exit_code": 101,
+        "ran_tests": true,
+        "behavior": [
+          {
+            "name": "exact_short_line",
+            "preview_bytes": 513,
+            "passed": false
+          }
+        ],
+        "detected_by_regression": true
+      },
+      "last_occurrence": {
+        "exit_code": 101,
+        "ran_tests": true,
+        "behavior": [
+          {
+            "name": "first_match",
+            "preview_bytes": 512,
+            "passed": false
+          }
+        ],
+        "detected_by_regression": true
+      },
+      "long_literal_cap": {
+        "exit_code": 101,
+        "ran_tests": true,
+        "behavior": [
+          {
+            "name": "long_literal_near_cap",
+            "preview_bytes": 515,
+            "passed": false
+          }
+        ],
+        "detected_by_regression": true
+      }
+    }
+  },
+  "flash": {
+    "patch_sha256": "4f6ba5b30ce8e0cc332176cc42175c8ecc602b6496e0af149718da5a40c156d2",
+    "results": {
+      "original": {
+        "exit_code": 0,
+        "ran_tests": true,
+        "behavior": [
+          {
+            "name": "long_literal_near_cap",
+            "preview_bytes": 512,
+            "passed": true
+          },
+          {
+            "name": "long_literal_at_end",
+            "preview_bytes": 512,
+            "passed": true
+          },
+          {
+            "name": "unicode_full_match",
+            "preview_bytes": 511,
+            "passed": true
+          },
+          {
+            "name": "first_match",
+            "preview_bytes": 512,
+            "passed": true
+          },
+          {
+            "name": "exact_short_line",
+            "preview_bytes": 512,
+            "passed": true
+          }
+        ]
+      },
+      "short_spacing": {
+        "exit_code": 101,
+        "ran_tests": true,
+        "behavior": [
+          {
+            "name": "exact_short_line",
+            "preview_bytes": 513,
+            "passed": false
+          }
+        ],
+        "detected_by_regression": true
+      },
+      "last_occurrence": {
+        "exit_code": 0,
+        "ran_tests": true,
+        "behavior": [
+          {
+            "name": "first_match",
+            "preview_bytes": 512,
+            "passed": false
+          }
+        ],
+        "detected_by_regression": false
+      },
+      "long_literal_cap": {
+        "exit_code": 101,
+        "ran_tests": true,
+        "behavior": [
+          {
+            "name": "long_literal_near_cap",
+            "preview_bytes": 515,
+            "passed": false
+          }
+        ],
+        "detected_by_regression": true
+      }
+    }
+  },
+  "glm": {
+    "patch_sha256": "f7a8d53e35c9a954a7126bc07378808b897dea08b98d9758aa30227445ae9c9e",
+    "results": {
+      "original": {
+        "exit_code": 0,
+        "ran_tests": true,
+        "behavior": [
+          {
+            "name": "long_literal_near_cap",
+            "preview_bytes": 512,
+            "passed": true
+          },
+          {
+            "name": "long_literal_at_end",
+            "preview_bytes": 512,
+            "passed": true
+          },
+          {
+            "name": "unicode_full_match",
+            "preview_bytes": 511,
+            "passed": true
+          },
+          {
+            "name": "first_match",
+            "preview_bytes": 512,
+            "passed": true
+          },
+          {
+            "name": "exact_short_line",
+            "preview_bytes": 512,
+            "passed": true
+          }
+        ]
+      },
+      "short_spacing": {
+        "exit_code": 0,
+        "ran_tests": true,
+        "behavior": [
+          {
+            "name": "exact_short_line",
+            "preview_bytes": 513,
+            "passed": false
+          }
+        ],
+        "detected_by_regression": false
+      },
+      "last_occurrence": {
+        "exit_code": 0,
+        "ran_tests": true,
+        "behavior": [
+          {
+            "name": "first_match",
+            "preview_bytes": 512,
+            "passed": false
+          }
+        ],
+        "detected_by_regression": false
+      },
+      "long_literal_cap": {
+        "exit_code": 0,
+        "ran_tests": true,
+        "behavior": [
+          {
+            "name": "long_literal_near_cap",
+            "preview_bytes": 515,
+            "passed": false
+          }
+        ],
+        "detected_by_regression": false
+      }
+    }
+  }
+}

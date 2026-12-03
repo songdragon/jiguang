@@ -1,6 +1,39 @@
 use std::path::Path;
 
-use crate::ports::{Effect, FileEdit, ToolCall, ToolExchange, ToolResult, ToolStatus};
+use crate::{
+    model::ToolRequest,
+    ports::{Effect, FileEdit, ToolCall, ToolExchange, ToolResult, ToolStatus},
+};
+
+pub(super) fn merge_versioned_edits(
+    calls: &[ToolRequest],
+    target: &str,
+    version: usize,
+) -> Option<ToolCall> {
+    if calls.len() < 2 {
+        return None;
+    }
+    let mut edits = Vec::new();
+    for request in calls {
+        let ToolCall::EditFile {
+            path,
+            version_id,
+            edits: replacements,
+        } = &request.call
+        else {
+            return None;
+        };
+        if path != target || *version_id != version || replacements.is_empty() {
+            return None;
+        }
+        edits.extend(replacements.iter().cloned());
+    }
+    Some(ToolCall::EditFile {
+        path: target.into(),
+        version_id: version,
+        edits,
+    })
+}
 
 pub(super) fn bind_file_version(
     call: &ToolCall,

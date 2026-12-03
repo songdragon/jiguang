@@ -1,0 +1,13 @@
+{
+  "candidate": {
+    "sha256": "f11ec28accf39942351f9d7edfdbd2369094c18c0430c1db6398048866c5c460",
+    "index_tree": "b63f9bdc3ae3d91101ff1bb6c071f216e9b38bd5"
+  },
+  "verdict": {
+    "sha256": "9f44ee4f83ba6279999fc751370883116bf4251ca301d1261bf7876f6a5910af",
+    "index_tree": "b63f9bdc3ae3d91101ff1bb6c071f216e9b38bd5",
+    "event_sequence": 442,
+    "run_id": "0c026716-d073-446f-8678-bc6402f8f65c",
+    "outcome": "completed"
+  }
+}
