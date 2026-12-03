@@ -1,0 +1,9 @@
+{
+  "wire_bytes": [
+    13979,
+    14487
+  ],
+  "validation_error": "The proposed fixture still calls the subcommand rejected by the registered check. Use the working invocation shown in the request.",
+  "retry_includes_error": true,
+  "workspace_patch_unchanged": true
+}

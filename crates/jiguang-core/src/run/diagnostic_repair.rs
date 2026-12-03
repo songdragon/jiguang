@@ -355,6 +355,19 @@ impl DiagnosticRepair {
         )
     }
 
+    fn rejected_cli_subcommand(&self) -> Option<&str> {
+        self.registered_assertion_scope()
+            .then(|| assertion::rejected_cli_subcommand(&self.diagnostic))
+            .flatten()
+    }
+
+    fn missing_fixture_model(&self) -> bool {
+        self.registered_assertion_scope()
+            && self
+                .diagnostic
+                .contains("Select a model with --model or a local script with --fake-script.")
+    }
+
     fn read_diagnostic_source(&self) -> ToolCall {
         let (before, after) = if matches!(self.cause, Cause::CompilerSite(_)) {
             (12, 36)
@@ -884,6 +897,16 @@ impl RepairView<'_> {
         if edits.is_empty() || (!permits_multiple && edits.len() != 1) {
             return Err(
                 "Supply a nonempty edits list. This focused repair takes one replacement unless it covers a registered assertion or named compiler site.",
+            );
+        }
+        if let Some(command) = self.focus.rejected_cli_subcommand()
+            && edits.iter().any(|edit| {
+                assertion::uses_literal_subcommand(&edit.old, command)
+                    && assertion::uses_literal_subcommand(&edit.new, command)
+            })
+        {
+            return Err(
+                "The proposed fixture still calls the subcommand rejected by the registered check. Use the working invocation shown in the request.",
             );
         }
         edits.iter().all(|edit| {
@@ -1429,6 +1452,53 @@ mod tests {
         read.result.output =
             "src/lib.rs sha256=new\n42 |        panic!(\"different failure\");\n".into();
         assert!(assertion::source_at(&read, PATH, "new", 42, false, false).is_none());
+    }
+
+    #[test]
+    fn focused_cli_repair_rejects_repeating_the_failed_literal_invocation() {
+        let focus = DiagnosticRepair {
+            path: PATH.into(),
+            hunk_line: 42,
+            diagnostic: "error: unrecognized subcommand 'add'\nUsage: tool <COMMAND>".into(),
+            proof_index: 0,
+            cause: Cause::Assertion {
+                digest: "current".into(),
+                registered: true,
+                full_observation: true,
+                call_sites: vec![],
+                diagnostic_site: None,
+            },
+        };
+        let view = RepairView {
+            focus: &focus,
+            stage: Stage::Edit,
+            tools: vec![],
+            source: Some((2, "42 |     cli.args([\"add\", name]);\n")),
+            caller_source: None,
+            fixture_source: None,
+            line_edit: None,
+            inspection_directory: None,
+            paired_source: None,
+        };
+        let call = |new: &str| ToolCall::EditFile {
+            path: PATH.into(),
+            version_id: 2,
+            edits: vec![crate::ports::TextReplacement {
+                old: "    cli.args([\"add\", name]);".into(),
+                new: new.into(),
+            }],
+        };
+        let rejected = call("    cli.args(\n        [\"add\", name, \"--json\"]);");
+        assert!(
+            view.validate_observed_edit(&rejected)
+                .unwrap_err()
+                .contains("subcommand rejected")
+        );
+        assert!(
+            view.validate_observed_edit(&call("    cli.args([\"run\", \"add\"]);"))
+                .is_ok()
+        );
+        assert!(assertion::rejected_cli_subcommand("unrecognized subcommand 'add'").is_none());
     }
 
     #[test]

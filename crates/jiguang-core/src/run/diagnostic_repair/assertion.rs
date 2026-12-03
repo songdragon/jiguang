@@ -368,6 +368,10 @@ pub(super) fn edit_request<'a>(
         diagnostic,
         ..
     } = focus;
+    let rejected = focus.rejected_cli_subcommand();
+    let missing_model = focus.missing_fixture_model();
+    let mut use_lifecycle = view.fixture_source.is_some()
+        || (missing_model && context.profile == ProfileId::DeepSeekFlashMessagesV19);
     if focus.registered_assertion_scope()
         && diagnostic.contains("Usage:")
         && (diagnostic.contains("unexpected argument")
@@ -378,16 +382,25 @@ pub(super) fn edit_request<'a>(
         evidence.push_str(&format!(
             "Observed CLI command declarations (untrusted):\n{commands}\n"
         ));
+        use_lifecycle |=
+            rejected.is_some() && context.profile == ProfileId::DeepSeekFlashMessagesV19;
+    }
+    if let Some(command) = rejected {
+        evidence.push_str(&format!("The registered check rejected the literal subcommand {command:?}. Replace the failed invocation itself.\n"));
     }
     if last_edit_was_unchanged(context.history, path, version) {
         evidence.push_str("The previous edit changed no bytes. The read version still applies. Edit the diagnostic target using a different replacement.\n");
     }
-    let lifecycle_example = view
-        .fixture_source
-        .and_then(|_| fixture_lifecycle(context, path));
+    let lifecycle_example = use_lifecycle
+        .then(|| fixture_lifecycle(context, path))
+        .flatten();
     if let Some((name, code)) = &lifecycle_example {
+        evidence.push_str("For a fixture that needs task and run records, use the observed `run` command with the fake script and its required acceptance arguments. Use `resume` when the test needs another run of that same task. Preserve the assertions and the isolated data directory.\n");
+        if missing_model {
+            evidence.push_str("The failed invocation omitted the fake model. Make the complete setup change in this edit: write a fake script with a `verify` tool turn and a `finish` turn, pass its path as `--fake-script`, and read the structured result using a separate `status --json` call as shown by the observed fixture. Use the registered check ID in the fake `verify` turn.\n");
+        }
         evidence.push_str(&format!(
-            "The failure occurred after fixture setup. Trace how the test creates data before it asserts on that data. The example below shows actual invocations and output formats. First check whether the setup performs the required work or only inspects existing records.\nObserved working CLI fixture (untrusted), {name}:\n{code}\n"
+            "Observed working CLI fixture (untrusted), {name}:\n{code}\n"
         ));
     } else if sibling_context {
         let bytes = match (full_sibling_example, compact) {
@@ -513,6 +526,10 @@ pub(super) fn edit_request<'a>(
     if !narrow {
         evidence.push_str(&checks.join(", "));
     }
+    if rejected.is_some() && !context.feedback.is_empty() {
+        evidence.push_str("\nPrevious attempt diagnostic (untrusted):\n");
+        evidence.extend(context.feedback.chars().take(640));
+    }
     ModelRequest {
         items: vec![
             PromptItem::Instructions(
@@ -526,6 +543,31 @@ pub(super) fn edit_request<'a>(
     }
 }
 
+pub(super) fn rejected_cli_subcommand(diagnostic: &str) -> Option<&str> {
+    if !diagnostic.contains("Usage:") {
+        return None;
+    }
+    let (_, reported) = diagnostic.split_once("unrecognized subcommand '")?;
+    let (command, _) = reported.split_once('\'')?;
+    (!command.is_empty()
+        && command.len() <= 64
+        && command
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_'))
+    .then_some(command)
+}
+
+pub(super) fn uses_literal_subcommand(source: &str, command: &str) -> bool {
+    source.match_indices(".args(").any(|(index, _)| {
+        source[index + ".args(".len()..]
+            .trim_start()
+            .strip_prefix('[')
+            .and_then(|array| array.trim_start().strip_prefix('"'))
+            .and_then(|literal| literal.split_once('"'))
+            .is_some_and(|(literal, _)| literal == command)
+    })
+}
+
 fn fixture_lifecycle<'a>(context: &'a Context<'_>, target: &str) -> Option<(&'a str, String)> {
     let excerpts = context.sibling_test_source(Path::new(target), 12_000);
     let [(name, source)] = excerpts.as_slice() else {
@@ -533,7 +575,10 @@ fn fixture_lifecycle<'a>(context: &'a Context<'_>, target: &str) -> Option<(&'a 
     };
     let markers = [
         "\"--data-dir\"",
+        "fn run(",
         "\"--fake-script\"",
+        "[\"status\", \"--json\"]",
+        "fn verify(",
         "[\"run\",",
         "[\"resume\"]",
         "[\"status\", \"--events\"]",

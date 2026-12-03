@@ -210,12 +210,15 @@ impl Recovery {
         }
         let repair = self.current_registered_assertion(ledger, run, workspace)?;
         let distant_fixture = flash && repair.hunk_line > 96;
+        let read_lifecycle = distant_fixture
+            || repair.rejected_cli_subcommand().is_some()
+            || repair.missing_fixture_model();
         let example = can_read_example
             .then(|| {
                 regression_build::sibling_read(
                     &ledger.history,
                     std::path::Path::new(&repair.path),
-                    if distant_fixture { 200 } else { 125 },
+                    if read_lifecycle { 200 } else { 125 },
                 )
             })
             .flatten();
