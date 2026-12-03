@@ -120,10 +120,17 @@ fn wire_facts(wire: &Value) -> Value {
     let cli = decoded
         .iter()
         .find_map(|item| item.get("current_behavior_and_cli_source"));
+    let focused = decoded.iter().filter_map(|item| {
+        Some((item.get("source_observation")?.as_object()?, item.get("path")?))
+    });
     let source_rows: Vec<_> = sources.chain(cli.into_iter().flat_map(|item| item["source"].as_array().into_iter().flatten()))
-        .map(|row| {
-            let text = row.get("source").unwrap_or(&row["untrusted_source"]).as_str().unwrap_or_default();
-            json!({"path":row["path"],"version_id":row["version_id"],
+        .filter_map(|row| Some((row.as_object()?, row.get("path")?)))
+        .chain(focused)
+        .map(|(row, path)| {
+            let text = row.get("source").or_else(|| row.get("untrusted_source")).and_then(Value::as_str).unwrap_or_default();
+            let lines: Vec<usize> = text.lines().filter_map(|row| row.split_once(" | ")?.0.parse().ok()).collect();
+            json!({"path":path,"version_id":row.get("version_id"),
+                   "line_coverage": lines,
                    "shows_caller":text.contains("preview(line, 512)"),
                    "shows_definition":text.contains("fn preview("), "shows_cli_argument":text.contains("Status {"),
                    "shows_store_read":text.contains("fn read("),

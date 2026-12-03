@@ -86,6 +86,7 @@ pub(crate) struct SourceWindow {
 struct FixtureFailure<'a> {
     path: &'a str,
     failures: Vec<(usize, &'a str)>,
+    test_name: Option<&'a str>,
 }
 
 impl FixtureFailure<'_> {
@@ -196,7 +197,16 @@ impl Context<'_> {
         }
         if let Some(fixture) = self.failing_fixture() {
             let lints = fixture_lint_sites(failures, fixture.path);
-            return fixture.windows(&lints);
+            let mut windows = fixture.windows(&lints);
+            if let Some(start) = self.fixture_caller_line(&fixture) {
+                add_window(
+                    &mut windows,
+                    fixture.path,
+                    start,
+                    start.saturating_add(MAX_VERIFICATION_READ_LINES - 1),
+                );
+            }
+            return windows;
         }
         let compiler_failure = local_compiler_failure(failures, self.task);
         if self.profile == ProfileId::BaselineV1
@@ -637,10 +647,29 @@ impl Context<'_> {
         })?;
         let proof = entry.failed_verification(check, self.task.revision)?;
         (proof.before == *self.workspace).then_some(())?;
+        let log = &entry.result.output;
         Some(FixtureFailure {
             path,
-            failures: fixture_panics(&entry.result.output, path)?,
+            failures: fixture_panics(log, path)?,
+            test_name: fixture_test_name(log),
         })
+    }
+
+    fn fixture_caller_line(&self, fixture: &FixtureFailure<'_>) -> Option<usize> {
+        let [(panic_line, _)] = fixture.failures.as_slice() else {
+            return None;
+        };
+        let name = fixture.test_name?;
+        self.current_source_history()
+            .filter_map(source_view::observed_read)
+            .filter(|(path, _, _)| *path == fixture.path)
+            .find_map(|(_, _, source)| {
+                source.lines().find_map(|row| {
+                    let (number, code) = row.split_once(" | ")?;
+                    let line = number.parse::<usize>().ok()?;
+                    (line > *panic_line && function_name(code) == Some(name)).then_some(line)
+                })
+            })
     }
 
     pub(crate) fn versioned_verification_path<'a>(
@@ -1027,6 +1056,12 @@ fn fixture_panics<'a>(log: &'a str, registered: &str) -> Option<Vec<(usize, &'a 
         results.push((line, &message[..end]));
     }
     (!results.is_empty()).then_some(results)
+}
+
+fn fixture_test_name(log: &str) -> Option<&str> {
+    let line = log.lines().find(|line| panic_site(line).is_some())?;
+    let (name, _) = line.strip_prefix("thread '")?.split_once('\'')?;
+    (!name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '_')).then_some(name)
 }
 
 fn fixture_lint_sites<'a>(failures: &'a [Value], path: &str) -> Vec<(usize, &'a str)> {
@@ -1545,6 +1580,7 @@ mod tests {
     fn verified_fixture_windows_include_both_panics_and_same_file_lints() {
         let log = "thread 'large' (12) panicked at tests/search.rs:184:5:\noutput lost the match\n\nthread 'small' (13) panicked at tests/search.rs:123:5:\nMatches: 4.\n";
         let failures = fixture_panics(log, "tests/search.rs").unwrap();
+        assert_eq!(fixture_test_name(log), Some("large"));
         assert_eq!(
             failures,
             [(184, "output lost the match"), (123, "Matches: 4.")]
@@ -1562,6 +1598,7 @@ mod tests {
         let fixture = FixtureFailure {
             path: "tests/search.rs",
             failures,
+            test_name: fixture_test_name(log),
         };
         let windows = fixture.windows(&lints);
         assert!(
@@ -1579,6 +1616,7 @@ mod tests {
         let separated = FixtureFailure {
             path: "tests/search.rs",
             failures: vec![(123, "first failure"), (300, "second failure")],
+            test_name: None,
         }
         .windows(&lints);
         assert_eq!(separated.len(), 2);

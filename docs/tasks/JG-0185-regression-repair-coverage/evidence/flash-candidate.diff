@@ -1,0 +1,448 @@
+diff --git a/crates/jiguang-core/src/tool_specs.rs b/crates/jiguang-core/src/tool_specs.rs
+index 8476439..1dce0fc 100644
+--- a/crates/jiguang-core/src/tool_specs.rs
++++ b/crates/jiguang-core/src/tool_specs.rs
+@@ -23,7 +23,7 @@ pub(crate) static TOOLS: LazyLock<Vec<ToolSpec>> = LazyLock::new(|| {
+     [
+         ("read_file", "Read a UTF-8 file with its SHA-256. Lines are 1-based and inclusive. Use null for defaults.", json!({"path": string, "start_line": line, "end_line": line})),
+         ("read_artifact", "Read captured logs by artifact ID and 1-based inclusive line range. Use null for defaults.", json!({"id": string, "start_line": line, "end_line": line})),
+-        ("search", "Search tracked and non-ignored files for a single literal. Set path to null to search the full workspace.", json!({"query": string, "path": nullable_string})),
++        ("search", "Search tracked and non-ignored files for a single literal. Set path to null to search the full workspace. Output for lines longer than 512 UTF-8 bytes is bounded to a 512-byte preview that preserves the first literal match and marks omitted text with an ellipsis character.", json!({"query": string, "path": nullable_string})),
+         ("apply_patch", "Replace unique, non-overlapping source fragments. All edits to a file must use the same current SHA-256 from read_file.", json!({"edits": {"type": "array", "items": edit}})),
+         ("write_file", "Write a complete UTF-8 file. Use expected_sha256=null for new files and the last read hash for existing files.", json!({"path": string, "contents": string, "expected_sha256": nullable_string})),
+         ("run_command", "Run an exact authorized argv in the workspace root. Use verify for configured acceptance checks.", json!({"argv": argv})),
+diff --git a/crates/jiguang-platform/src/tools.rs b/crates/jiguang-platform/src/tools.rs
+index 8fc3f22..2a899f9 100644
+--- a/crates/jiguang-platform/src/tools.rs
++++ b/crates/jiguang-platform/src/tools.rs
+@@ -441,7 +441,7 @@ impl WorkspaceTools<'_> {
+                     "{}:{}:{}",
+                     path.display(),
+                     index + 1,
+-                    preview(line, 512)
++                    search_preview(line, query, 512)
+                 );
+                 hits += 1;
+                 if hits == 200 {
+@@ -654,6 +654,48 @@ pub fn validate_argv(argv: &[String]) -> Result<(), ToolResult> {
+     Ok(())
+ }
+ 
++fn search_preview(line: &str, query: &str, limit: usize) -> String {
++    const MARKER: &str = "…";
++    if line.len() <= limit {
++        return line.to_owned();
++    }
++    let start = line.find(query).unwrap_or(0);
++    let prefix_omitted = start > 0;
++    let mut budget = limit.min(line.len());
++    if prefix_omitted {
++        budget = budget.saturating_sub(MARKER.len());
++    }
++    let window_start = start.min(line.len());
++    let mut window_end = floor_char_boundary(line, (window_start + budget).min(line.len()));
++    let mut suffix_omitted = window_end < line.len();
++    if suffix_omitted {
++        let trimmed = window_end.saturating_sub(MARKER.len()).max(window_start);
++        let rounded = floor_char_boundary(line, trimmed);
++        if rounded > window_start {
++            window_end = rounded;
++        } else {
++            suffix_omitted = false;
++        }
++    }
++    let mut text = String::new();
++    if prefix_omitted {
++        text.push('…');
++    }
++    text.push_str(&line[window_start..window_end]);
++    if suffix_omitted {
++        text.push('…');
++    }
++    text
++}
++
++fn floor_char_boundary(text: &str, index: usize) -> usize {
++    let mut index = index.min(text.len());
++    while !text.is_char_boundary(index) {
++        index -= 1;
++    }
++    index
++}
++
+ fn preview(text: &str, limit: usize) -> String {
+     if text.len() <= limit {
+         return text.to_owned();
+diff --git a/crates/jiguang-cli/tests/search_preview.rs b/crates/jiguang-cli/tests/search_preview.rs
+new file mode 100644
+index 0000000..fca0316
+--- /dev/null
++++ b/crates/jiguang-cli/tests/search_preview.rs
+@@ -0,0 +1,367 @@
++use std::fs;
++use std::process::Command;
++
++use serde_json::Value;
++use tempfile::TempDir;
++
++const PREVIEW_LIMIT: usize = 512;
++
++struct Workspace {
++    _temp: TempDir,
++    path: std::path::PathBuf,
++    data_dir: std::path::PathBuf,
++}
++
++impl Workspace {
++    fn new() -> Self {
++        let temp = TempDir::new().expect("create temp dir");
++        let path = temp.path().join("workspace");
++        fs::create_dir(&path).expect("create workspace");
++        let data_dir = temp.path().join("data");
++        let output = Command::new("git")
++            .arg("init")
++            .arg("-q")
++            .arg("--template=")
++            .current_dir(&path)
++            .output()
++            .expect("run git init");
++        assert!(
++            output.status.success(),
++            "git init failed: {}",
++            String::from_utf8_lossy(&output.stderr)
++        );
++        Self {
++            _temp: temp,
++            path,
++            data_dir,
++        }
++    }
++
++    fn jiguang(&self) -> Command {
++        let mut command = Command::new(env!("CARGO_BIN_EXE_jiguang"));
++        command.current_dir(&self.path);
++        command.arg("--data-dir").arg(&self.data_dir);
++        command
++    }
++
++    fn write(&self, name: &str, contents: &str) {
++        fs::write(self.path.join(name), contents).expect("write fixture");
++    }
++}
++
++fn run_status_events(workspace: &Workspace) -> Vec<Value> {
++    let output = workspace
++        .jiguang()
++        .arg("status")
++        .arg("--events")
++        .output()
++        .expect("run status --events");
++    assert!(
++        output.status.success(),
++        "status --events failed: {}",
++        String::from_utf8_lossy(&output.stderr)
++    );
++    let stdout = String::from_utf8(output.stdout).expect("utf8 events");
++    stdout
++        .lines()
++        .filter(|line| !line.trim().is_empty())
++        .map(|line| serde_json::from_str::<Value>(line).expect("parse event row"))
++        .collect()
++}
++
++fn run_fake_search(workspace: &Workspace) -> Value {
++    let output = workspace
++        .jiguang()
++        .arg("run")
++        .arg("Inspect the fixture")
++        .arg("--fake-script")
++        .arg("fake-search.json")
++        .arg("--accept")
++        .arg(r#"{"id":"behavior","requirement":"Run the fixture check","argv":["true"]}"#)
++        .output()
++        .expect("run fake script");
++    assert!(
++        output.status.success(),
++        "run failed: stdout={} stderr={}",
++        String::from_utf8_lossy(&output.stdout),
++        String::from_utf8_lossy(&output.stderr)
++    );
++
++    let events = run_status_events(workspace);
++
++    let mut started_executions = Vec::new();
++    let mut results = Vec::new();
++    for event in &events {
++        match event.get("kind").and_then(Value::as_str) {
++            Some("tool_started") => {
++                let intent = event.get("intent").expect("tool_started intent");
++                let call = intent.get("call").expect("intent.call");
++                if call.get("tool").and_then(Value::as_str) == Some("search") {
++                    let execution_id = intent
++                        .get("execution_id")
++                        .and_then(Value::as_str)
++                        .expect("intent.execution_id")
++                        .to_string();
++                    started_executions.push(execution_id);
++                }
++            }
++            Some("tool_finished") => {
++                let execution_id = event
++                    .get("execution_id")
++                    .and_then(Value::as_str)
++                    .expect("tool_finished.execution_id")
++                    .to_string();
++                let result = event.get("result").expect("tool_finished.result");
++                results.push((execution_id, result.clone()));
++            }
++            _ => {}
++        }
++    }
++
++    assert_eq!(
++        started_executions.len(),
++        1,
++        "expected exactly one search tool invocation, got {started_executions:?}"
++    );
++    let execution_id = &started_executions[0];
++    let (_, result) = results
++        .iter()
++        .find(|(id, _)| id == execution_id)
++        .expect("search tool_finished row for the started execution");
++    assert_eq!(
++        result.get("status").and_then(Value::as_str),
++        Some("ok"),
++        "search result status: {result:?}"
++    );
++    let output = result
++        .get("output")
++        .and_then(Value::as_str)
++        .expect("search result.output is plaintext");
++    Value::String(output.to_string())
++}
++
++fn output_lines(value: &Value) -> Vec<String> {
++    value
++        .as_str()
++        .expect("output is a string")
++        .lines()
++        .map(str::to_string)
++        .collect()
++}
++
++/// The rendered line text after `path:line:` must be at most the preview limit
++/// in bytes, valid UTF-8, and use at most one leading and one trailing `…`.
++fn assert_preview_shape(rendered: &str) {
++    assert!(
++        rendered.len() <= PREVIEW_LIMIT,
++        "preview is {} bytes, exceeds {PREVIEW_LIMIT}: {:?}",
++        rendered.len(),
++        rendered
++    );
++    let inner = rendered
++        .strip_prefix('…')
++        .unwrap_or(rendered)
++        .strip_suffix('…')
++        .unwrap_or(rendered.strip_prefix('…').unwrap_or(rendered));
++    assert!(
++        !inner.contains('…'),
++        "interior ellipsis is not allowed: {:?}",
++        rendered
++    );
++    assert!(
++        rendered.chars().filter(|c| *c == '…').count() <= 2,
++        "at most two omission markers allowed: {:?}",
++        rendered
++    );
++}
++
++fn split_rendered_line(line: &str) -> (&str, &str) {
++    let mut parts = line.splitn(3, ':');
++    let path = parts.next().expect("path");
++    let number = parts.next().expect("line number");
++    let rendered = parts.next().expect("rendered preview text");
++    assert_eq!(path, "sample.txt");
++    number.parse::<usize>().expect("numeric line number");
++    (path, rendered)
++}
++
++#[test]
++fn search_keeps_first_match_visible_in_long_line_preview() {
++    let workspace = Workspace::new();
++
++    // A short row keeps its original leading space and is never trimmed.
++    let short_row = " the needle is here";
++
++    // A long row places the first literal well past the preview budget, then a
++    // second occurrence of the same literal more than 512 bytes after it. The
++    // tail is filled so the line is long enough to require both ellipses.
++    let first_prefix = "a".repeat(600);
++    let between = "b".repeat(PREVIEW_LIMIT + 40);
++    let tail = "c".repeat(600);
++    let long_row = format!("{first_prefix}needle{between}needle{tail}");
++    let first_match = long_row.find("needle").expect("first match");
++    assert!(first_match > PREVIEW_LIMIT, "first match is past budget");
++    let second_match = long_row[first_match + "needle".len()..]
++        .find("needle")
++        .expect("second match")
++        + first_match
++        + "needle".len();
++    assert!(
++        second_match - first_match > PREVIEW_LIMIT,
++        "matches must be further apart than the preview budget"
++    );
++
++    let contents = format!("{short_row}\n{long_row}\n");
++    workspace.write("sample.txt", &contents);
++
++    let script = serde_json::json!([
++        {
++            "action": "tool",
++            "call": {"tool": "search", "query": "needle", "path": "sample.txt"}
++        },
++        {
++            "action": "tool",
++            "call": {"tool": "verify", "criterion_id": "behavior"}
++        },
++        {
++            "action": "finish",
++            "message": "Checked the fixture."
++        }
++    ]);
++    workspace.write("fake-search.json", &script.to_string());
++
++    let output = run_fake_search(&workspace);
++    // The durable output starts with a summary heading, then one line per
++    // matched row in source order.
++    let output_lines = output_lines(&output);
++    assert!(
++        output_lines
++            .first()
++            .is_some_and(|line| line.starts_with("Matches: 2")),
++        "expected a summary heading for two matches, got {output_lines:?}"
++    );
++    let lines = &output_lines[1..];
++
++    assert_eq!(
++        lines.len(),
++        2,
++        "expected one output line per matching row, got {lines:?}"
++    );
++
++    // Short row: unchanged, including its original leading space.
++    let (_, short_rendered) = split_rendered_line(&lines[0]);
++    assert_eq!(
++        short_rendered, short_row,
++        "short line preview must be byte-for-byte unchanged"
++    );
++
++    // Long row: single line, bounded by the preview limit.
++    let (_, long_rendered) = split_rendered_line(&lines[1]);
++    assert_preview_shape(long_rendered);
++    assert!(
++        long_rendered.starts_with('…'),
++        "an omitted prefix must be marked: {:?}",
++        long_rendered
++    );
++    assert!(
++        long_rendered.ends_with('…'),
++        "an omitted suffix must be marked: {:?}",
++        long_rendered
++    );
++
++    // The retained text must come from the first match, not the second.
++    assert!(
++        long_rendered.contains("needle"),
++        "the first match literal must stay visible: {:?}",
++        long_rendered
++    );
++
++    let body = long_rendered
++        .strip_prefix('…')
++        .and_then(|text| text.strip_suffix('…'))
++        .expect("both markers present");
++    assert!(
++        body.starts_with("needle"),
++        "excerpt must start at the first match: {body:?}"
++    );
++}
++
++#[test]
++fn search_preview_keeps_long_literal_within_limit() {
++    let workspace = Workspace::new();
++
++    let literal = "x".repeat(510);
++    let prefix = "p".repeat(530);
++    let suffix = "s".repeat(540);
++    let long_row = format!("{prefix}{literal}{suffix}");
++    let first_match = long_row.find(&literal).expect("literal present");
++    assert!(
++        first_match > PREVIEW_LIMIT,
++        "literal must start past the preview budget: first_match={first_match}"
++    );
++
++    workspace.write("sample.txt", &format!("{long_row}\n"));
++
++    let script = serde_json::json!([
++        {
++            "action": "tool",
++            "call": {"tool": "search", "query": literal, "path": "sample.txt"}
++        },
++        {
++            "action": "tool",
++            "call": {"tool": "verify", "criterion_id": "behavior"}
++        },
++        {
++            "action": "finish",
++            "message": "Checked the fixture."
++        }
++    ]);
++    workspace.write("fake-search.json", &script.to_string());
++
++    let output = run_fake_search(&workspace);
++    let output_lines = output_lines(&output);
++    assert!(
++        output_lines
++            .first()
++            .is_some_and(|line| line.starts_with("Matches: 1")),
++        "expected a summary heading for one match, got {output_lines:?}"
++    );
++    let lines = &output_lines[1..];
++    assert_eq!(lines.len(), 1, "expected one matched row, got {lines:?}");
++
++    let (_, rendered) = split_rendered_line(&lines[0]);
++    assert_preview_shape(rendered);
++    assert!(
++        rendered.starts_with('…'),
++        "an omitted prefix must be marked: {:?}",
++        rendered
++    );
++    assert!(
++        rendered.ends_with('…'),
++        "an omitted suffix must be marked: {:?}",
++        rendered
++    );
++
++    let body = rendered
++        .strip_prefix('…')
++        .and_then(|rest| rest.strip_suffix('…'))
++        .expect("both omission markers present");
++    assert!(
++        long_row.contains(body),
++        "excerpt body must be contiguous original source text"
++    );
++    assert!(
++        body.starts_with("needle"),
++        "excerpt must start at the first match: {body:?}"
++    );
++    let source = format!("{prefix}{literal}{suffix}");
++    assert!(
++        source.contains(body),
++        "excerpt body must be a contiguous slice of the original row: {body:?}"
++    );
++    let retained: String = literal.chars().take(128).collect();
++    assert!(
++        body.contains(&retained),
++        "preview must retain at least the first 128 bytes of the literal: {body:?}"
++    );
++}

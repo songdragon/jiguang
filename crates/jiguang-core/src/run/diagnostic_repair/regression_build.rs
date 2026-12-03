@@ -19,7 +19,10 @@ use super::{
 pub(super) const ZERO_TESTS_DIAGNOSTIC: &str =
     "The registered Cargo regression executed zero tests.";
 const UNCLOSED_DELIMITER: &str = "error: this file contains an unclosed delimiter";
+const UNEXPECTED_DELIMITER: &str = "error: unexpected closing delimiter:";
 pub(super) const DELIMITER_OPENING: &str = "unclosed delimiter starts here";
+pub(super) const DELIMITER_MISSING_OPENING: &str =
+    "compiler marks a delimiter with no matching opening";
 
 fn unmodified_contract_path<'a>(
     task: &'a Task,
@@ -634,6 +637,7 @@ pub(super) fn detect(ledger: &Ledger, run: &Run, workspace: &Snapshot) -> Option
                         line.starts_with("error[E0765]:")
                             || line.starts_with("error[E0748]:")
                             || line == UNCLOSED_DELIMITER
+                            || line.starts_with(UNEXPECTED_DELIMITER)
                     }),
                     rebuild_fixture: unresolved_fixture_api(&failure.result.output)
                         && writes
@@ -673,15 +677,24 @@ fn diagnostic(output: &str, target: &Path) -> Option<(usize, String, Option<Stri
         return None;
     }
     let detail = &rows[index + 2..];
-    if description == UNCLOSED_DELIMITER
-        && let Some(opening) = delimiter_opening(detail, line)
-    {
+    let delimiter_note = if description == UNCLOSED_DELIMITER {
+        delimiter_site(detail, line, |note| note == "unclosed delimiter")
+            .map(|site| (site, DELIMITER_OPENING))
+    } else if description.starts_with(UNEXPECTED_DELIMITER) {
+        delimiter_site(detail, line, |note| {
+            note.starts_with("missing open `") && note.ends_with(" for this delimiter")
+        })
+        .map(|site| (site, DELIMITER_MISSING_OPENING))
+    } else {
+        None
+    };
+    if let Some((site, note)) = delimiter_note {
         let summary = format!(
-            "{description}\n{}:{opening}: {DELIMITER_OPENING}\nPrimary diagnostic location: {}:{line}",
+            "{description}\n{}:{site}: {note}\nPrimary diagnostic location: {}:{line}",
             path.display(),
             path.display(),
         );
-        return Some((opening, summary, helper));
+        return Some((site, summary, helper));
     }
     let mut summary = format!("{description}\n{}:{line}", path.display());
     if let Some(annotation) = first_type_annotation(detail, description) {
@@ -691,7 +704,11 @@ fn diagnostic(output: &str, target: &Path) -> Option<(usize, String, Option<Stri
     Some((line, summary, helper))
 }
 
-fn delimiter_opening(rows: &[&str], primary: usize) -> Option<usize> {
+fn delimiter_site(
+    rows: &[&str],
+    primary: usize,
+    matches_note: impl Fn(&str) -> bool,
+) -> Option<usize> {
     let mut openings = rows
         .windows(2)
         .take(24)
@@ -699,13 +716,8 @@ fn delimiter_opening(rows: &[&str], primary: usize) -> Option<usize> {
         .filter_map(|pair| {
             let (line, _) = assertion::numbered_row(pair[0])?;
             let (left, label) = pair[1].split_once('|')?;
-            (left.trim().is_empty()
-                && matches!(
-                    label.trim_start(),
-                    "- unclosed delimiter" | "^ unclosed delimiter"
-                )
-                && line <= primary)
-                .then_some(line)
+            let note = label.trim_start().strip_prefix(['-', '^'])?.trim_start();
+            (left.trim().is_empty() && matches_note(note) && line <= primary).then_some(line)
         });
     let opening = openings.next()?;
     openings.next().is_none().then_some(opening)
@@ -994,6 +1006,28 @@ mod tests {
             274
         );
         assert!(diagnostic(log, Path::new("tests/other.rs")).is_none());
+    }
+
+    #[test]
+    fn unexpected_delimiter_uses_the_compiler_marked_missing_opening() {
+        let log = concat!(
+            "error: unexpected closing delimiter: `}`\n",
+            "   --> tests/search.rs:373:1\n",
+            "    |\n",
+            "294 | fn search() {\n",
+            "    |              - the nearest open delimiter\n",
+            "...\n",
+            "367 |     );\n",
+            "    |     - missing open `(` for this delimiter\n",
+            "...\n",
+            "373 | }\n",
+            "    | ^ unexpected closing delimiter\n",
+        );
+        let (line, summary, _) = diagnostic(log, Path::new("tests/search.rs")).unwrap();
+        assert_eq!(line, 367);
+        assert!(summary.contains(DELIMITER_MISSING_OPENING));
+        assert!(summary.contains("Primary diagnostic location: tests/search.rs:373"));
+        assert!(diagnostic(log, Path::new("tests/unrelated.rs")).is_none());
     }
 
     #[test]

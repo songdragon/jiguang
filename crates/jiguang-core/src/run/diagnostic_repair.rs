@@ -597,10 +597,10 @@ impl DiagnosticRepair {
                 end_line: Some(400),
             };
         }
-        if self.local_delimiter() {
+        if let Some(before) = self.delimiter_context_before() {
             return ToolCall::ReadFile {
                 path: self.path.clone(),
-                start_line: Some(self.hunk_line.saturating_sub(2).max(1)),
+                start_line: Some(self.hunk_line.saturating_sub(before).max(1)),
                 end_line: Some(self.hunk_line.saturating_add(22)),
             };
         }
@@ -652,12 +652,21 @@ impl DiagnosticRepair {
     }
 
     fn local_delimiter(&self) -> bool {
-        self.lexical_regression()
-            && self
-                .diagnostic
-                .lines()
-                .nth(1)
-                .is_some_and(|line| line.ends_with(regression_build::DELIMITER_OPENING))
+        self.delimiter_context_before().is_some()
+    }
+
+    fn delimiter_context_before(&self) -> Option<usize> {
+        let location = self
+            .lexical_regression()
+            .then(|| self.diagnostic.lines().nth(1))
+            .flatten()?;
+        if location.ends_with(regression_build::DELIMITER_OPENING) {
+            Some(2)
+        } else {
+            location
+                .ends_with(regression_build::DELIMITER_MISSING_OPENING)
+                .then_some(12)
+        }
     }
 
     fn read_regression_prefix(&self) -> bool {

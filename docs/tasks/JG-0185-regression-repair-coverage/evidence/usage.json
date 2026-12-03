@@ -1,0 +1,15 @@
+{
+  "flash": {
+    "requests_with_provider_receipts": 5,
+    "input_tokens": 21581,
+    "output_tokens": 980,
+    "total_tokens": 22561
+  },
+  "glm": {
+    "requests_with_provider_receipts": 6,
+    "input_tokens": 24054,
+    "output_tokens": 3137,
+    "total_tokens": 27191
+  },
+  "total_metered_tokens": 49752
+}
