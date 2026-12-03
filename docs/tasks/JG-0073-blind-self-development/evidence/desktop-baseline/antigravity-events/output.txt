@@ -1,0 +1,35 @@
+Implemented the SQLite bounded run-filtered query ( read_events ), CLI options ( --run-id  and  --limit ), and both unit and CLI integration regression tests; the registered  behavior  check now passes. Waiting for the workspace test suite to finish before running all four registered checks.
+Fixed the SQLite test fixture (the partial index  task_definition_events  enforces valid JSON on insert, so the test now inserts invalid- Envelope  JSON rows past the page boundary instead). Both  jiguang-platform  unit tests and all 3  event_pages  integration tests passed; waiting for the remaining workspace integration tests to finish.
+All 122 workspace tests passed. Now running all four registered checks ( behavior ,  compile ,  format ,  quality ); waiting for them to finish.
+All four registered checks ( behavior ,  compile ,  format ,  quality ) passed; finishing the final  git status  and strict Clippy verification.
+Verify working tree and strict clippy finished
+Added bounded, run-specific event inspection to  jiguang status [TASK] --events  and left the changes as a working-tree diff limited to the allowed files.
+Summary of Changes, Value: 3
+Summary of Changes
+CLI options  —
+main.rs
+: Added independent  --run-id <RUN>  and  --limit <N>  options ( requires = "events" , with  --limit  validated in  1..=500 ) to  Action::Status .
+Dispatch and inspection  —
+commands.rs
+,
+inspection.rs
+: Split event streaming into  inspection::events , calling  SqliteStore::read_events  while keeping the existing JSON Lines output shape, default latest-task selection, and  inspection::status  reports intact.
+Storage-side paging  —
+sqlite.rs
+: Added  SqliteStore::read_events  querying SQLite directly by  (task_id, seq > after) , optional exact  json_extract(envelope, '$.run_id') = ?3 , ascending  ORDER BY seq , and  LIMIT ?4  ( -1  when unbounded), returning  Ok(Vec::new())  when  after > i64::MAX as u64 . Kept  EventStore::read 's signature and the SQLite schema unchanged, with  EventStore::read  delegating to  read_events . Added unit tests covering filtering,  PRIMARY KEY  query plan without temp B-tree, avoiding deserialization beyond the requested page, and cursors above  i64::MAX .
+CLI integration regression  —
+event_pages.rs
+: Added real-SQLite CLI tests covering multi-run and multi-task paging,  task_revised  ( run_id: null ), default task selection, independent  --run-id / --limit / --after  combinations, invalid CLI flags, unknown runs, cursors up to  u64::MAX , existing status reports, and 500-event page boundaries on a 520-event run.
+Verification, Value: 3
+Verification
+Reproduced initial failure with registered  behavior  check ( unexpected argument '--run-id' ).
+Re-ran all registered checks after editing — all passed:
+behavior :  Public events behavior passed.
+compile : passed
+format : passed
+quality : passed
+Additional workspace checks:
+cargo test --workspace --locked : 122 passed, 0 failed (including  event_pages  and  sqlite  unit tests)
+cargo clippy --workspace --all-targets --locked -- -D warnings : passed
+git status --short : only  crates/jiguang-cli/src/{main,commands,inspection}.rs ,  crates/jiguang-platform/src/storage/sqlite.rs , and  crates/jiguang-cli/tests/event_pages.rs  are modified/added.
+5 files changed + 801 - 23

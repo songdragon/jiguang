@@ -1,0 +1,591 @@
+diff --git a/crates/jiguang-core/src/tool_specs.rs b/crates/jiguang-core/src/tool_specs.rs
+index 8476439..09d4dd6 100644
+--- a/crates/jiguang-core/src/tool_specs.rs
++++ b/crates/jiguang-core/src/tool_specs.rs
+@@ -23,7 +23,7 @@ pub(crate) static TOOLS: LazyLock<Vec<ToolSpec>> = LazyLock::new(|| {
+     [
+         ("read_file", "Read a UTF-8 file with its SHA-256. Lines are 1-based and inclusive. Use null for defaults.", json!({"path": string, "start_line": line, "end_line": line})),
+         ("read_artifact", "Read captured logs by artifact ID and 1-based inclusive line range. Use null for defaults.", json!({"id": string, "start_line": line, "end_line": line})),
+-        ("search", "Search tracked and non-ignored files for a single literal. Set path to null to search the full workspace.", json!({"query": string, "path": nullable_string})),
++        ("search", "Search tracked and non-ignored files for a single literal. Set path to null to search the full workspace. Lines over 512 UTF-8 bytes are shown as a single-line preview of at most 512 UTF-8 bytes around the first match, using … where prefix or suffix text is omitted.", json!({"query": string, "path": nullable_string})),
+         ("apply_patch", "Replace unique, non-overlapping source fragments. All edits to a file must use the same current SHA-256 from read_file.", json!({"edits": {"type": "array", "items": edit}})),
+         ("write_file", "Write a complete UTF-8 file. Use expected_sha256=null for new files and the last read hash for existing files.", json!({"path": string, "contents": string, "expected_sha256": nullable_string})),
+         ("run_command", "Run an exact authorized argv in the workspace root. Use verify for configured acceptance checks.", json!({"argv": argv})),
+diff --git a/crates/jiguang-platform/src/tools.rs b/crates/jiguang-platform/src/tools.rs
+index 8fc3f22..d626bd0 100644
+--- a/crates/jiguang-platform/src/tools.rs
++++ b/crates/jiguang-platform/src/tools.rs
+@@ -432,16 +432,16 @@ impl WorkspaceTools<'_> {
+             }
+             for (index, line) in text.lines().enumerate() {
+                 work.check().map_err(error)?;
+-                if !line.contains(query) {
++                let Some(match_start) = line.find(query) else {
+                     continue;
+-                }
++                };
+                 use std::fmt::Write;
+                 let _ = writeln!(
+                     &mut output,
+                     "{}:{}:{}",
+                     path.display(),
+                     index + 1,
+-                    preview(line, 512)
++                    search_line_preview(line, query, match_start)
+                 );
+                 hits += 1;
+                 if hits == 200 {
+@@ -464,10 +464,7 @@ impl WorkspaceTools<'_> {
+     fn observation(&self, heading: &str, output: String) -> Result<ToolResult, ToolResult> {
+         let mut result = ok(format!("{heading}{}", preview(&output, 12 * 1024)));
+         if output.len() > 1024 {
+-            let mut length = output.len().min(CAPTURE_LIMIT);
+-            while !output.is_char_boundary(length) {
+-                length -= 1;
+-            }
++            let length = floor_char_boundary(&output, output.len().min(CAPTURE_LIMIT));
+             let captured = &output.as_bytes()[..length];
+             result.artifacts.push(
+                 self.artifacts
+@@ -654,14 +651,69 @@ pub fn validate_argv(argv: &[String]) -> Result<(), ToolResult> {
+     Ok(())
+ }
+ 
++const SEARCH_LINE_LIMIT: usize = 512;
++const SEARCH_LITERAL_FOCUS_LIMIT: usize = 256;
++const ELLIPSIS: &str = "…";
++
++fn search_line_preview(line: &str, query: &str, match_start: usize) -> String {
++    if line.len() <= SEARCH_LINE_LIMIT {
++        return line.to_owned();
++    }
++    let ellipsis_len = ELLIPSIS.len();
++    let single_budget = SEARCH_LINE_LIMIT - ellipsis_len;
++    let double_budget = SEARCH_LINE_LIMIT - 2 * ellipsis_len;
++    let focus_len = floor_char_boundary(query, SEARCH_LITERAL_FOCUS_LIMIT);
++    let focus_end = match_start + focus_len;
++    let extra = double_budget - focus_len;
++    let before = extra / 2;
++    let after = extra - before;
++
++    let (start, end) = if match_start <= before + ellipsis_len {
++        (0, floor_char_boundary(line, single_budget))
++    } else if line.len() - focus_end <= after + ellipsis_len {
++        (
++            ceil_char_boundary(line, line.len() - single_budget),
++            line.len(),
++        )
++    } else {
++        (
++            ceil_char_boundary(line, match_start - before),
++            floor_char_boundary(line, focus_end + after),
++        )
++    };
++
++    let mut rendered = String::with_capacity(SEARCH_LINE_LIMIT);
++    if start > 0 {
++        rendered.push_str(ELLIPSIS);
++    }
++    rendered.push_str(&line[start..end]);
++    if end < line.len() {
++        rendered.push_str(ELLIPSIS);
++    }
++    rendered
++}
++
++fn floor_char_boundary(text: &str, index: usize) -> usize {
++    let mut boundary = index.min(text.len());
++    while !text.is_char_boundary(boundary) {
++        boundary -= 1;
++    }
++    boundary
++}
++
++fn ceil_char_boundary(text: &str, index: usize) -> usize {
++    let mut boundary = index.min(text.len());
++    while !text.is_char_boundary(boundary) {
++        boundary += 1;
++    }
++    boundary
++}
++
+ fn preview(text: &str, limit: usize) -> String {
+     if text.len() <= limit {
+         return text.to_owned();
+     }
+-    let mut end = limit;
+-    while !text.is_char_boundary(end) {
+-        end -= 1;
+-    }
++    let end = floor_char_boundary(text, limit);
+     format!("{}\n[preview truncated]", &text[..end])
+ }
+ 
+@@ -713,4 +765,236 @@ mod tests {
+             assert!(WorkspaceTools::list_files(&workspace, Some(invalid), &work).is_err());
+         }
+     }
++
++    fn assert_valid_search_preview(line: &str, query: &str, rendered: &str) {
++        assert!(!rendered.contains('\n'), "preview must be one line");
++        assert!(
++            rendered.len() <= SEARCH_LINE_LIMIT,
++            "preview exceeded {SEARCH_LINE_LIMIT} bytes: {}",
++            rendered.len()
++        );
++        if line.len() <= SEARCH_LINE_LIMIT {
++            assert_eq!(rendered, line);
++            return;
++        }
++        let (body, omitted_prefix) = match rendered.strip_prefix(ELLIPSIS) {
++            Some(rest) => (rest, true),
++            None => (rendered, false),
++        };
++        let (body, omitted_suffix) = match body.strip_suffix(ELLIPSIS) {
++            Some(rest) => (rest, true),
++            None => (body, false),
++        };
++        assert!(
++            omitted_prefix || omitted_suffix,
++            "long line preview must omit at least one side"
++        );
++        let first = line.find(query).expect("line contains query");
++        let required_len = if query.len() <= SEARCH_LITERAL_FOCUS_LIMIT {
++            query.len()
++        } else {
++            floor_char_boundary(query, 128)
++        };
++        let valid_slice = line.match_indices(body).any(|(start, _)| {
++            let end = start + body.len();
++            start <= first
++                && end >= first + required_len
++                && (start > 0) == omitted_prefix
++                && (end < line.len()) == omitted_suffix
++        });
++        assert!(
++            valid_slice,
++            "preview did not preserve a contiguous source excerpt around the first match: {rendered:?}"
++        );
++    }
++
++    #[test]
++    fn search_line_preview_keeps_lines_up_to_512_bytes_unchanged() {
++        let short = "alpha needle omega";
++        assert_valid_search_preview(
++            short,
++            "needle",
++            &search_line_preview(short, "needle", short.find("needle").unwrap()),
++        );
++
++        let exact_ascii = format!("{}needle{}", "a".repeat(250), "b".repeat(256));
++        assert_eq!(exact_ascii.len(), 512);
++        assert_valid_search_preview(
++            &exact_ascii,
++            "needle",
++            &search_line_preview(&exact_ascii, "needle", 250),
++        );
++
++        let exact_utf8 = format!("{}中{}", "😀".repeat(60), "界".repeat(89) + "ab");
++        assert_eq!(exact_utf8.len(), 512);
++        let start = exact_utf8.find('中').unwrap();
++        assert_valid_search_preview(
++            &exact_utf8,
++            "中",
++            &search_line_preview(&exact_utf8, "中", start),
++        );
++    }
++
++    #[test]
++    fn search_line_preview_positions_window_and_marks_omitted_sides() {
++        let query = "TARGET_LITERAL";
++
++        let near_start = format!("{}|{query}|{}", "a".repeat(24), "b".repeat(800));
++        let start_preview =
++            search_line_preview(&near_start, query, near_start.find(query).unwrap());
++        assert_valid_search_preview(&near_start, query, &start_preview);
++        assert!(!start_preview.starts_with(ELLIPSIS));
++        assert!(start_preview.ends_with(ELLIPSIS));
++
++        let in_middle = format!(
++            "{}FIRST_{query}_ONE{}SECOND_{query}_TWO{}",
++            "p".repeat(700),
++            "m".repeat(500),
++            "s".repeat(400),
++        );
++        let middle_preview = search_line_preview(&in_middle, query, in_middle.find(query).unwrap());
++        assert_valid_search_preview(&in_middle, query, &middle_preview);
++        assert!(middle_preview.starts_with(ELLIPSIS));
++        assert!(middle_preview.ends_with(ELLIPSIS));
++        assert!(middle_preview.contains("FIRST_TARGET_LITERAL_ONE"));
++        assert!(!middle_preview.contains("SECOND_TARGET_LITERAL_TWO"));
++
++        let at_end = format!("{}{query}", "z".repeat(800));
++        let end_preview = search_line_preview(&at_end, query, at_end.find(query).unwrap());
++        assert_valid_search_preview(&at_end, query, &end_preview);
++        assert!(end_preview.starts_with(ELLIPSIS));
++        assert!(!end_preview.ends_with(ELLIPSIS));
++        assert!(end_preview.ends_with(query));
++
++        let just_over = format!("{}{query}", "x".repeat(513 - query.len()));
++        assert_eq!(just_over.len(), 513);
++        let over_preview = search_line_preview(&just_over, query, just_over.find(query).unwrap());
++        assert_valid_search_preview(&just_over, query, &over_preview);
++        assert!(over_preview.starts_with(ELLIPSIS));
++        assert!(!over_preview.ends_with(ELLIPSIS));
++    }
++
++    #[test]
++    fn search_line_preview_handles_256_byte_and_longer_literals() {
++        let lit_256 = "Q".repeat(256);
++        for (prefix_len, suffix_len) in [(0, 600), (400, 400), (600, 0)] {
++            let line = format!(
++                "{}{lit_256}{}",
++                "a".repeat(prefix_len),
++                "b".repeat(suffix_len)
++            );
++            let rendered = search_line_preview(&line, &lit_256, prefix_len);
++            assert_valid_search_preview(&line, &lit_256, &rendered);
++            assert!(rendered.contains(&lit_256));
++        }
++
++        let utf8_256 = "😀".repeat(64);
++        assert_eq!(utf8_256.len(), 256);
++        let utf8_line = format!("a{}{utf8_256}{}z", "中".repeat(150), "é".repeat(200));
++        let match_start = utf8_line.find(&utf8_256).unwrap();
++        let rendered = search_line_preview(&utf8_line, &utf8_256, match_start);
++        assert_valid_search_preview(&utf8_line, &utf8_256, &rendered);
++        assert!(rendered.contains(&utf8_256));
++
++        let lit_600 = format!("x{}", "😀".repeat(150));
++        assert_eq!(lit_600.len(), 601);
++        assert_eq!(floor_char_boundary(&lit_600, 128), 125);
++        for (prefix, suffix) in [
++            (String::new(), String::new()),
++            (String::new(), "z".repeat(200)),
++            ("a".repeat(500), "b".repeat(500)),
++            ("a".repeat(500), String::new()),
++        ] {
++            let line = format!("{prefix}{lit_600}{suffix}");
++            let rendered = search_line_preview(&line, &lit_600, prefix.len());
++            assert_valid_search_preview(&line, &lit_600, &rendered);
++            assert!(rendered.contains(&lit_600[..125]));
++        }
++    }
++
++    #[test]
++    fn search_line_preview_never_splits_multibyte_utf8_characters() {
++        for filler in ["é", "中", "😀"] {
++            let unit = filler.len();
++            let query = format!("{filler}MATCH{filler}");
++            for shift in 0..4 {
++                for count in [128, 129, 130, 175, 260, 400] {
++                    let prefix_units = count / 2;
++                    let suffix_units = count - prefix_units;
++                    for (left, right) in [
++                        (0, count),
++                        (3, count - 3),
++                        (prefix_units, suffix_units),
++                        (count - 3, 3),
++                        (count, 0),
++                    ] {
++                        let line = format!(
++                            "{}{}{query}{}",
++                            "a".repeat(shift),
++                            filler.repeat(left),
++                            filler.repeat(right),
++                        );
++                        if line.len() < 512 - unit {
++                            continue;
++                        }
++                        let start = line.find(&query).unwrap();
++                        let rendered = search_line_preview(&line, &query, start);
++                        assert_valid_search_preview(&line, &query, &rendered);
++                    }
++                }
++            }
++        }
++    }
++
++    #[test]
++    fn search_preserves_scope_counting_skipping_and_single_line_previews() {
++        let fixture = tempfile::tempdir().unwrap();
++        let root = fixture.path().join("work");
++        std::fs::create_dir_all(root.join("src")).unwrap();
++        let short_line = "short NEEDLE value";
++        let exact_line = format!("{}NEEDLE{}", "a".repeat(250), "b".repeat(256));
++        assert_eq!(exact_line.len(), 512);
++        let long_line = format!(
++            "{}FIRST_NEEDLE_HERE{}SECOND_NEEDLE_HERE{}",
++            "p".repeat(800),
++            "q".repeat(500),
++            "r".repeat(200),
++        );
++        let wrong_case = format!("{}needle{}", "w".repeat(600), "w".repeat(200));
++        std::fs::write(
++            root.join("src/long.txt"),
++            format!("{short_line}\n{exact_line}\n{long_line}\n{wrong_case}\n"),
++        )
++        .unwrap();
++        std::fs::write(root.join("src/binary.bin"), b"\0NEEDLE").unwrap();
++        std::fs::write(root.join("outside.txt"), "NEEDLE outside scope\n").unwrap();
++        assert!(
++            std::process::Command::new("git")
++                .args(["init", "-q", "--template="])
++                .current_dir(&root)
++                .status()
++                .unwrap()
++                .success()
++        );
++        let work = WorkControl::default();
++        let workspace =
++            Workspace::discover(&root, Some(&fixture.path().join("state")), &work).unwrap();
++
++        let (heading, output) =
++            WorkspaceTools::search(&workspace, "NEEDLE", Some("src"), &work).unwrap();
++        assert_eq!(
++            heading,
++            "Matches: 3. Unreadable, non-text or oversized files skipped: 1. Limited: false.\n"
++        );
++        let lines: Vec<_> = output.lines().collect();
++        assert_eq!(lines.len(), 3, "{output}");
++        assert_eq!(lines[0], format!("src/long.txt:1:{short_line}"));
++        assert_eq!(lines[1], format!("src/long.txt:2:{exact_line}"));
++        let rendered = lines[2]
++            .strip_prefix("src/long.txt:3:")
++            .expect("path and line prefix");
++        assert_valid_search_preview(&long_line, "NEEDLE", rendered);
++        assert!(rendered.contains("FIRST_NEEDLE_HERE"));
++        assert!(!rendered.contains("SECOND_NEEDLE_HERE"));
++    }
+ }
+diff --git a/crates/jiguang-cli/tests/search_preview.rs b/crates/jiguang-cli/tests/search_preview.rs
+new file mode 100644
+index 0000000..0eba255
+--- /dev/null
++++ b/crates/jiguang-cli/tests/search_preview.rs
+@@ -0,0 +1,225 @@
++use std::{fs, process::Command};
++
++use serde_json::{Value, json};
++
++const SEARCH_LINE_LIMIT: usize = 512;
++const ELLIPSIS: &str = "…";
++
++fn floor_char_boundary(text: &str, index: usize) -> usize {
++    let mut boundary = index.min(text.len());
++    while !text.is_char_boundary(boundary) {
++        boundary -= 1;
++    }
++    boundary
++}
++
++fn assert_valid_preview(line: &str, query: &str, rendered: &str) {
++    assert!(!rendered.contains('\n'), "preview must remain one line");
++    assert!(
++        rendered.len() <= SEARCH_LINE_LIMIT,
++        "rendered preview exceeded {SEARCH_LINE_LIMIT} bytes: {}",
++        rendered.len()
++    );
++    if line.len() <= SEARCH_LINE_LIMIT {
++        assert_eq!(rendered, line);
++        return;
++    }
++    let (body, omitted_prefix) = match rendered.strip_prefix(ELLIPSIS) {
++        Some(rest) => (rest, true),
++        None => (rendered, false),
++    };
++    let (body, omitted_suffix) = match body.strip_suffix(ELLIPSIS) {
++        Some(rest) => (rest, true),
++        None => (body, false),
++    };
++    assert!(omitted_prefix || omitted_suffix);
++    let first = line.find(query).expect("line contains query");
++    let required_len = if query.len() <= 256 {
++        query.len()
++    } else {
++        floor_char_boundary(query, 128)
++    };
++    assert!(
++        line.match_indices(body).any(|(start, _)| {
++            let end = start + body.len();
++            start <= first
++                && end >= first + required_len
++                && (start > 0) == omitted_prefix
++                && (end < line.len()) == omitted_suffix
++        }),
++        "preview did not preserve a contiguous source excerpt around the first match: {rendered:?}"
++    );
++}
++
++#[test]
++fn search_tool_persists_bounded_single_line_previews_through_fake_model() {
++    let directory = tempfile::tempdir().unwrap();
++    let workspace = directory.path().join("repo");
++    fs::create_dir_all(workspace.join("src")).unwrap();
++    assert!(
++        Command::new("git")
++            .args(["init", "-q", "--template="])
++            .current_dir(&workspace)
++            .status()
++            .unwrap()
++            .success()
++    );
++
++    let query = "TARGET_TOKEN";
++    let exact_512 = format!("{}TARGET_TOKEN{}", "a".repeat(250), "b".repeat(250));
++    assert_eq!(exact_512.len(), 512);
++    let middle_long = format!(
++        "{}FIRST_{query}_MARKER{}SECOND_{query}_MARKER{}",
++        "p".repeat(800),
++        "m".repeat(500),
++        "s".repeat(200),
++    );
++    let start_long = format!("{query}_HEAD{}", "h".repeat(800));
++    let end_long = format!("{}TAIL_{query}", "t".repeat(800));
++    let wrong_case = format!("{}target_token{}", "w".repeat(600), "w".repeat(200));
++
++    fs::write(
++        workspace.join("src/data.txt"),
++        format!("{exact_512}\n{middle_long}\n{start_long}\n{end_long}\n{wrong_case}\n"),
++    )
++    .unwrap();
++    fs::write(workspace.join("src/binary.bin"), b"\0TARGET_TOKEN").unwrap();
++    fs::write(workspace.join("outside.txt"), "TARGET_TOKEN outside\n").unwrap();
++
++    let utf8_256 = "😀".repeat(64);
++    assert_eq!(utf8_256.len(), 256);
++    let utf8_256_line = format!("a{}{utf8_256}{}z", "中".repeat(160), "é".repeat(160));
++    let long_literal = format!("x{}", "😀".repeat(150));
++    assert_eq!(long_literal.len(), 601);
++    assert_eq!(floor_char_boundary(&long_literal, 128), 125);
++    let long_literal_line = format!("{}|{long_literal}|{}", "中".repeat(120), "界".repeat(120));
++    fs::write(
++        workspace.join("src/unicode.txt"),
++        format!("{utf8_256_line}\n{long_literal_line}\n"),
++    )
++    .unwrap();
++
++    let script = directory.path().join("fake.json");
++    fs::write(
++        &script,
++        serde_json::to_vec(&json!([
++            {"action": "tool", "call": {"tool": "search", "query": query, "path": "src"}},
++            {"action": "tool", "call": {"tool": "search", "query": utf8_256, "path": "src/unicode.txt"}},
++            {"action": "tool", "call": {"tool": "search", "query": long_literal, "path": "src/unicode.txt"}},
++            {"action": "tool", "call": {"tool": "verify", "criterion_id": "check-1"}},
++            {"action": "finish", "message": "Inspected search previews."}
++        ]))
++        .unwrap(),
++    )
++    .unwrap();
++
++    let state = directory.path().join("state");
++    let cli = || {
++        let mut command = Command::new(env!("CARGO_BIN_EXE_jiguang"));
++        command
++            .arg("--workspace")
++            .arg(&workspace)
++            .arg("--data-dir")
++            .arg(&state);
++        command
++    };
++
++    let run = cli()
++        .args([
++            "run",
++            "Search long lines",
++            "--verify",
++            r#"["true"]"#,
++            "--fake-script",
++        ])
++        .arg(&script)
++        .output()
++        .unwrap();
++    assert!(
++        run.status.success(),
++        "{}\n{}",
++        String::from_utf8_lossy(&run.stdout),
++        String::from_utf8_lossy(&run.stderr)
++    );
++
++    let events_output = cli().args(["status", "--events"]).output().unwrap();
++    assert!(
++        events_output.status.success(),
++        "{}",
++        String::from_utf8_lossy(&events_output.stderr)
++    );
++    let finished: Vec<Value> = String::from_utf8(events_output.stdout)
++        .unwrap()
++        .lines()
++        .map(|line| serde_json::from_str::<Value>(line).unwrap())
++        .filter(|event| event["kind"] == "tool_finished")
++        .collect();
++    assert_eq!(finished.len(), 4);
++
++    let first_result = &finished[0]["result"];
++    assert_eq!(first_result["status"], "ok");
++    let first_output = first_result["output"].as_str().unwrap();
++    let first_lines: Vec<_> = first_output.lines().collect();
++    assert_eq!(
++        first_lines[0],
++        "Matches: 4. Unreadable, non-text or oversized files skipped: 1. Limited: false."
++    );
++    assert_eq!(first_lines.len(), 5, "{first_output}");
++    assert_eq!(first_lines[1], format!("src/data.txt:1:{exact_512}"));
++
++    let middle_rendered = first_lines[2]
++        .strip_prefix("src/data.txt:2:")
++        .expect("line 2 prefix");
++    assert_valid_preview(&middle_long, query, middle_rendered);
++    assert!(middle_rendered.starts_with(ELLIPSIS) && middle_rendered.ends_with(ELLIPSIS));
++    assert!(middle_rendered.contains("FIRST_TARGET_TOKEN_MARKER"));
++    assert!(!middle_rendered.contains("SECOND_TARGET_TOKEN_MARKER"));
++
++    let start_rendered = first_lines[3]
++        .strip_prefix("src/data.txt:3:")
++        .expect("line 3 prefix");
++    assert_valid_preview(&start_long, query, start_rendered);
++    assert!(!start_rendered.starts_with(ELLIPSIS) && start_rendered.ends_with(ELLIPSIS));
++
++    let end_rendered = first_lines[4]
++        .strip_prefix("src/data.txt:4:")
++        .expect("line 4 prefix");
++    assert_valid_preview(&end_long, query, end_rendered);
++    assert!(end_rendered.starts_with(ELLIPSIS) && !end_rendered.ends_with(ELLIPSIS));
++
++    let artifact_id = first_result["artifacts"][0]["id"]
++        .as_str()
++        .expect("durable search artifact");
++    let discovered = jiguang_platform::workspace::Workspace::discover(
++        &workspace,
++        Some(&state),
++        &jiguang_core::ports::WorkControl::default(),
++    )
++    .unwrap();
++    let artifacts = jiguang_platform::storage::artifacts::ArtifactStore::open(
++        discovered.state.join("artifacts"),
++    )
++    .unwrap();
++    let artifact_text = String::from_utf8(artifacts.read(artifact_id).unwrap()).unwrap();
++    assert_eq!(artifact_text.lines().collect::<Vec<_>>(), first_lines[1..]);
++
++    let second_result = &finished[1]["result"];
++    assert_eq!(second_result["status"], "ok");
++    let second_lines: Vec<_> = second_result["output"].as_str().unwrap().lines().collect();
++    assert_eq!(second_lines.len(), 2);
++    let second_rendered = second_lines[1]
++        .strip_prefix("src/unicode.txt:1:")
++        .expect("unicode line 1 prefix");
++    assert_valid_preview(&utf8_256_line, &utf8_256, second_rendered);
++    assert!(second_rendered.contains(&utf8_256));
++
++    let third_result = &finished[2]["result"];
++    assert_eq!(third_result["status"], "ok");
++    let third_lines: Vec<_> = third_result["output"].as_str().unwrap().lines().collect();
++    assert_eq!(third_lines.len(), 2);
++    let third_rendered = third_lines[1]
++        .strip_prefix("src/unicode.txt:2:")
++        .expect("unicode line 2 prefix");
++    assert_valid_preview(&long_literal_line, &long_literal, third_rendered);
++    assert!(third_rendered.contains(&long_literal[..125]));
++}

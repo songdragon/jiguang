@@ -1,0 +1,13 @@
+Reproduced the failure with the registered  behavior  check ( matching literal was omitted from the long-line preview ). Next, I'm inspecting workspace lint settings and existing CLI integration tests to match conventions before designing the preview helper and tests.
+
+crates/jiguang-platform/src/tools.rs  — add  search_line_preview  centered on the first match with UTF-8 boundary helpers and comprehensive unit tests.
+
+crates/jiguang-cli/tests/search_preview.rs  — add a CLI regression exercising  search  through the Fake model and verifying durable event outputs.
+
+I've finished the edits to  tool_specs.rs ,  tools.rs , and the new  search_preview.rs  regression test. Running the registered  behavior  check now to verify the fix.
+
+The  behavior  check passed. Next, I'm running the remaining registered checks ( compile ,  format ,  quality ) and the full workspace test suite.
+
+compile  passed and clippy was clean, with two small test/format fixes needed: 3 line-wrap formatting adjustments in  tools.rs , and the artifact directory path lookup in  search_preview.rs  (artifacts live under a workspace-scoped subdirectory). Checking  workspace.rs  to get the exact layout.
+
+Fixed the formatting in tools.rs and updated search_preview.rs to read persisted artifacts via Workspace::discover and ArtifactStore. Re-running all four registered checks now.

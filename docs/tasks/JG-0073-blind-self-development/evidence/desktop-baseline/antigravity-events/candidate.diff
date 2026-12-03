@@ -1,0 +1,883 @@
+diff --git a/crates/jiguang-cli/src/commands.rs b/crates/jiguang-cli/src/commands.rs
+index a506d27..bf7e37a 100644
+--- a/crates/jiguang-cli/src/commands.rs
++++ b/crates/jiguang-cli/src/commands.rs
+@@ -201,10 +201,16 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
+             task,
+             events,
+             after,
++            run_id,
++            limit,
+             json,
+         } => {
+             let id = task_id(&store, task)?;
+-            inspection::status(&store, &workspace, id, events, after, json, work).await?;
++            if events {
++                inspection::events(&store, &id, after, run_id.as_deref(), limit)?;
++            } else {
++                inspection::status(&store, &workspace, &id, json, work).await?;
++            }
+             Ok(None)
+         }
+         Action::Tasks { limit, json, query } => {
+diff --git a/crates/jiguang-cli/src/inspection.rs b/crates/jiguang-cli/src/inspection.rs
+index e7bd37b..3c127c2 100644
+--- a/crates/jiguang-cli/src/inspection.rs
++++ b/crates/jiguang-cli/src/inspection.rs
+@@ -7,27 +7,32 @@ use jiguang_platform::{storage::sqlite::SqliteStore, workspace::Workspace};
+ 
+ use crate::render;
+ 
++pub(crate) fn events(
++    store: &SqliteStore,
++    id: &str,
++    after: u64,
++    run_id: Option<&str>,
++    limit: Option<u32>,
++) -> Result<(), String> {
++    for event in store.read_events(id, after, run_id, limit)? {
++        println!(
++            "{}",
++            serde_json::to_string(&event).map_err(|error| error.to_string())?
++        );
++    }
++    Ok(())
++}
++
+ pub(crate) async fn status(
+     store: &SqliteStore,
+     workspace: &Workspace,
+-    id: String,
+-    events: bool,
+-    after: u64,
++    id: &str,
+     json: bool,
+     work: &WorkControl,
+ ) -> Result<(), String> {
+-    if events {
+-        for event in store.read(&id, after)? {
+-            println!(
+-                "{}",
+-                serde_json::to_string(&event).map_err(|error| error.to_string())?
+-            );
+-        }
+-        return Ok(());
+-    }
+     let probe = workspace.lock()?;
+     let active = probe.is_none();
+-    let ledger = Ledger::replay(store.read(&id, 0)?)?;
++    let ledger = Ledger::replay(store.read(id, 0)?)?;
+     let (missing, snapshot_error) = match workspace.snapshot(work).await {
+         Ok(_) if ledger.pending.is_some() || ledger.pending_batch.is_some() => (
+             Some(
+diff --git a/crates/jiguang-cli/src/main.rs b/crates/jiguang-cli/src/main.rs
+index 5af67dc..17fae30 100644
+--- a/crates/jiguang-cli/src/main.rs
++++ b/crates/jiguang-cli/src/main.rs
+@@ -70,6 +70,12 @@ enum Action {
+         /// Return events following this sequence number.
+         #[arg(long, requires = "events", default_value_t = 0)]
+         after: u64,
++        /// Return only events belonging to this run ID.
++        #[arg(long, requires = "events", value_name = "RUN")]
++        run_id: Option<String>,
++        /// Maximum number of events to return.
++        #[arg(long, requires = "events", value_name = "N", value_parser = clap::value_parser!(u32).range(1..=500))]
++        limit: Option<u32>,
+         #[arg(long, conflicts_with = "events")]
+         json: bool,
+     },
+diff --git a/crates/jiguang-platform/src/storage/sqlite.rs b/crates/jiguang-platform/src/storage/sqlite.rs
+index 77d6d8c..7db061e 100644
+--- a/crates/jiguang-platform/src/storage/sqlite.rs
++++ b/crates/jiguang-platform/src/storage/sqlite.rs
+@@ -75,6 +75,37 @@ impl SqliteStore {
+         .collect::<Result<_, _>>()
+         .map_err(db_error)
+     }
++
++    pub fn read_events(
++        &self,
++        task_id: &str,
++        after: u64,
++        run_id: Option<&str>,
++        limit: Option<u32>,
++    ) -> Result<Vec<Envelope>, String> {
++        let Ok(after) = i64::try_from(after) else {
++            return Ok(Vec::new());
++        };
++        let limit = limit.map_or(-1_i64, i64::from);
++        let mut query = self
++            .0
++            .prepare(
++                "SELECT envelope FROM events
++                 WHERE task_id = ?1
++                   AND seq > ?2
++                   AND (?3 IS NULL OR json_extract(envelope, '$.run_id') = ?3)
++                 ORDER BY seq
++                 LIMIT ?4",
++            )
++            .map_err(db_error)?;
++        let rows = query
++            .query_map(params![task_id, after, run_id, limit], |row| {
++                row.get::<_, String>(0)
++            })
++            .map_err(db_error)?;
++        rows.map(|row| serde_json::from_str(&row.map_err(db_error)?).map_err(db_error))
++            .collect()
++    }
+ }
+ 
+ impl EventStore for SqliteStore {
+@@ -134,18 +165,295 @@ impl EventStore for SqliteStore {
+     }
+ 
+     fn read(&self, task_id: &str, after: u64) -> Result<Vec<Envelope>, String> {
+-        let mut query = self
+-            .0
+-            .prepare("SELECT envelope FROM events WHERE task_id = ?1 AND seq > ?2 ORDER BY seq")
+-            .map_err(db_error)?;
+-        let rows = query
+-            .query_map(params![task_id, after], |row| row.get::<_, String>(0))
+-            .map_err(db_error)?;
+-        rows.map(|row| serde_json::from_str(&row.map_err(db_error)?).map_err(db_error))
+-            .collect()
++        self.read_events(task_id, after, None, None)
+     }
+ }
+ 
+ fn db_error(error: impl std::fmt::Display) -> String {
+     format!("Task storage: {error}")
+ }
++
++#[cfg(test)]
++mod tests {
++    use jiguang_core::{
++        event::{Event, EventStore},
++        task::{AcceptanceCriterion, Task},
++    };
++
++    use super::*;
++
++    fn sample_task(id: &str, revision: u64, goal: &str) -> Task {
++        Task {
++            id: id.into(),
++            revision,
++            goal: goal.into(),
++            constraints: Vec::new(),
++            acceptance_criteria: vec![AcceptanceCriterion {
++                id: "check-1".into(),
++                requirement: "passes".into(),
++                argv: vec!["true".into()],
++            }],
++            allowed_commands: Vec::new(),
++        }
++    }
++
++    fn model_started(attempt: u64) -> Event {
++        Event::ModelStarted {
++            attempt,
++            input_bytes: 128,
++            completion_only: false,
++            token_reservation: None,
++        }
++    }
++
++    #[test]
++    fn read_events_filters_pages_and_handles_cursors_beyond_i64() {
++        let dir = tempfile::tempdir().unwrap();
++        let mut store = SqliteStore::open(&dir.path().join("tasks.sqlite3")).unwrap();
++
++        let task1 = sample_task("task-1", 1, "first");
++        store
++            .append(
++                "task-1",
++                0,
++                None,
++                &Event::TaskCreated {
++                    task: task1,
++                    initial_run_settings: None,
++                },
++            )
++            .unwrap();
++        store
++            .append("task-1", 1, Some("run-a"), &model_started(1))
++            .unwrap();
++        store
++            .append("task-1", 2, Some("run-a"), &model_started(2))
++            .unwrap();
++        store
++            .append("task-1", 3, Some("run-a%"), &model_started(1))
++            .unwrap();
++        store
++            .append(
++                "task-1",
++                4,
++                None,
++                &Event::TaskRevised {
++                    task: sample_task("task-1", 2, "revised"),
++                },
++            )
++            .unwrap();
++        store
++            .append("task-1", 5, Some("run-b"), &model_started(1))
++            .unwrap();
++        store
++            .append("task-1", 6, Some("run-a"), &model_started(3))
++            .unwrap();
++
++        store
++            .append(
++                "task-2",
++                0,
++                None,
++                &Event::TaskCreated {
++                    task: sample_task("task-2", 1, "second"),
++                    initial_run_settings: None,
++                },
++            )
++            .unwrap();
++        store
++            .append("task-2", 1, Some("run-a"), &model_started(1))
++            .unwrap();
++
++        let seqs = |events: Vec<Envelope>| events.into_iter().map(|e| e.seq).collect::<Vec<_>>();
++
++        assert_eq!(
++            seqs(store.read("task-1", 0).unwrap()),
++            vec![1, 2, 3, 4, 5, 6, 7]
++        );
++        assert_eq!(
++            seqs(store.read_events("task-1", 0, None, None).unwrap()),
++            vec![1, 2, 3, 4, 5, 6, 7]
++        );
++        assert_eq!(
++            seqs(store.read_events("task-1", 0, Some("run-a"), None).unwrap()),
++            vec![2, 3, 7]
++        );
++        assert_eq!(
++            seqs(
++                store
++                    .read_events("task-1", 0, Some("run-a"), Some(2))
++                    .unwrap()
++            ),
++            vec![2, 3]
++        );
++        assert_eq!(
++            seqs(
++                store
++                    .read_events("task-1", 3, Some("run-a"), Some(2))
++                    .unwrap()
++            ),
++            vec![7]
++        );
++        assert!(
++            store
++                .read_events("task-1", 7, Some("run-a"), Some(2))
++                .unwrap()
++                .is_empty()
++        );
++        assert_eq!(
++            seqs(
++                store
++                    .read_events("task-1", 0, Some("run-a%"), None)
++                    .unwrap()
++            ),
++            vec![4]
++        );
++        assert!(
++            store
++                .read_events("task-1", 0, Some("null"), None)
++                .unwrap()
++                .is_empty()
++        );
++        assert!(
++            store
++                .read_events("task-1", 0, Some(""), None)
++                .unwrap()
++                .is_empty()
++        );
++        assert!(
++            store
++                .read_events("task-1", 0, Some("missing"), Some(10))
++                .unwrap()
++                .is_empty()
++        );
++        assert!(
++            store
++                .read_events("task-1", 0, None, Some(0))
++                .unwrap()
++                .is_empty()
++        );
++        assert_eq!(
++            seqs(store.read_events("task-2", 0, Some("run-a"), None).unwrap()),
++            vec![2]
++        );
++
++        for cursor in [i64::MAX as u64, (i64::MAX as u64) + 1, u64::MAX] {
++            assert!(store.read("task-1", cursor).unwrap().is_empty());
++            assert!(
++                store
++                    .read_events("task-1", cursor, None, None)
++                    .unwrap()
++                    .is_empty()
++            );
++            assert!(
++                store
++                    .read_events("task-1", cursor, Some("run-a"), Some(5))
++                    .unwrap()
++                    .is_empty()
++            );
++        }
++    }
++
++    #[test]
++    fn read_events_uses_primary_key_and_avoids_reading_beyond_selected_page() {
++        let dir = tempfile::tempdir().unwrap();
++        let mut store = SqliteStore::open(&dir.path().join("tasks.sqlite3")).unwrap();
++
++        store
++            .append(
++                "task-1",
++                0,
++                None,
++                &Event::TaskCreated {
++                    task: sample_task("task-1", 1, "page"),
++                    initial_run_settings: None,
++                },
++            )
++            .unwrap();
++        store
++            .append("task-1", 1, Some("run-1"), &model_started(1))
++            .unwrap();
++        store
++            .append("task-1", 2, Some("run-1"), &model_started(2))
++            .unwrap();
++        store
++            .append("task-1", 3, Some("run-2"), &model_started(1))
++            .unwrap();
++
++        let plan: Vec<String> = store
++            .0
++            .prepare(
++                "EXPLAIN QUERY PLAN
++                 SELECT envelope FROM events
++                 WHERE task_id = ?1
++                   AND seq > ?2
++                   AND (?3 IS NULL OR json_extract(envelope, '$.run_id') = ?3)
++                 ORDER BY seq
++                 LIMIT ?4",
++            )
++            .unwrap()
++            .query_map(params!["task-1", 0_i64, Some("run-1"), 2_i64], |row| {
++                row.get::<_, String>(3)
++            })
++            .unwrap()
++            .collect::<Result<_, _>>()
++            .unwrap();
++        let joined = plan.join(" | ");
++        assert!(joined.contains("PRIMARY KEY"), "{joined}");
++        assert!(!joined.contains("TEMP B-TREE"), "{joined}");
++
++        store
++            .0
++            .execute(
++                "INSERT INTO events (task_id, seq, envelope) VALUES (?1, ?2, ?3)",
++                params![
++                    "task-1",
++                    5_i64,
++                    r#"{"run_id":"run-2","kind":"invalid_envelope"}"#
++                ],
++            )
++            .unwrap();
++        store
++            .0
++            .execute(
++                "INSERT INTO events (task_id, seq, envelope) VALUES (?1, ?2, ?3)",
++                params![
++                    "task-1",
++                    6_i64,
++                    r#"{"run_id":"run-1","kind":"invalid_envelope"}"#
++                ],
++            )
++            .unwrap();
++
++        let run1_page = store
++            .read_events("task-1", 0, Some("run-1"), Some(2))
++            .unwrap();
++        assert_eq!(
++            run1_page.into_iter().map(|e| e.seq).collect::<Vec<_>>(),
++            vec![2, 3]
++        );
++
++        let unfiltered_page = store.read_events("task-1", 0, None, Some(2)).unwrap();
++        assert_eq!(
++            unfiltered_page
++                .into_iter()
++                .map(|e| e.seq)
++                .collect::<Vec<_>>(),
++            vec![1, 2]
++        );
++
++        store
++            .0
++            .execute(
++                "DELETE FROM events WHERE task_id = ?1 AND seq = ?2",
++                params!["task-1", 6_i64],
++            )
++            .unwrap();
++        let all_run1 = store.read_events("task-1", 0, Some("run-1"), None).unwrap();
++        assert_eq!(
++            all_run1.into_iter().map(|e| e.seq).collect::<Vec<_>>(),
++            vec![2, 3]
++        );
++        assert!(store.read("task-1", 0).is_err());
++    }
++}
+diff --git a/crates/jiguang-cli/tests/event_pages.rs b/crates/jiguang-cli/tests/event_pages.rs
+new file mode 100644
+index 0000000..fc99571
+--- /dev/null
++++ b/crates/jiguang-cli/tests/event_pages.rs
+@@ -0,0 +1,441 @@
++//! Exercise bounded and run-filtered event inspection against real SQLite ledgers.
++
++use std::process::{Command, Output};
++
++use jiguang_core::{
++    event::{Event, EventStore},
++    ports::WorkControl,
++    task::{AcceptanceCriterion, Task},
++};
++use jiguang_platform::{storage::sqlite::SqliteStore, workspace::Workspace};
++use serde_json::Value;
++
++struct CliFixture {
++    dir: tempfile::TempDir,
++}
++
++impl CliFixture {
++    fn new() -> Self {
++        let dir = tempfile::tempdir().unwrap();
++        assert!(
++            Command::new("git")
++                .args(["init", "-q", "repo"])
++                .current_dir(dir.path())
++                .status()
++                .unwrap()
++                .success()
++        );
++        Self { dir }
++    }
++
++    fn command(&self) -> Command {
++        let mut command = Command::new(env!("CARGO_BIN_EXE_jiguang"));
++        command
++            .arg("--workspace")
++            .arg(self.dir.path().join("repo"))
++            .arg("--data-dir")
++            .arg(self.dir.path().join("data"));
++        command
++    }
++
++    fn run_cli(&self, args: &[&str]) -> Output {
++        self.command().args(args).output().unwrap()
++    }
++
++    fn events(&self, args: &[&str]) -> Vec<Value> {
++        let output = self.run_cli(args);
++        assert!(
++            output.status.success(),
++            "args={args:?} stderr={}",
++            String::from_utf8_lossy(&output.stderr)
++        );
++        let stdout = String::from_utf8(output.stdout).unwrap();
++        stdout
++            .lines()
++            .map(|line| serde_json::from_str::<Value>(line).unwrap())
++            .collect()
++    }
++}
++
++fn collect_pages(fixture: &CliFixture, base: &[&str], limit: u32) -> Vec<Value> {
++    let mut after = 0_u64;
++    let mut collected = Vec::new();
++    let limit_arg = limit.to_string();
++    loop {
++        let after_arg = after.to_string();
++        let mut args = base.to_vec();
++        args.extend(["--after", &after_arg, "--limit", &limit_arg]);
++        let page = fixture.events(&args);
++        if page.is_empty() {
++            break;
++        }
++        assert!(page.len() <= limit as usize);
++        after = page.last().unwrap()["seq"].as_u64().unwrap();
++        collected.extend(page);
++    }
++    collected
++}
++
++#[test]
++fn status_events_pages_single_run_preserves_shape_and_handles_edge_cursors() {
++    let fixture = CliFixture::new();
++    let script = fixture.dir.path().join("script.json");
++    std::fs::write(
++        &script,
++        r#"[
++            {"action":"tool","call":{"tool":"verify","criterion_id":"check-1"}},
++            {"action":"finish","message":"Verified."}
++        ]"#,
++    )
++    .unwrap();
++
++    // Start Task 1 with --max-steps 1 so Run 1 stops after budget exhaustion.
++    let first_run = fixture
++        .command()
++        .args([
++            "run",
++            "First task",
++            "--verify",
++            r#"["true"]"#,
++            "--max-steps",
++            "1",
++            "--fake-script",
++        ])
++        .arg(&script)
++        .output()
++        .unwrap();
++    assert_eq!(
++        first_run.status.code(),
++        Some(1),
++        "{}",
++        String::from_utf8_lossy(&first_run.stderr)
++    );
++
++    // Record a task-level revision (run_id = null) between Run 1 and Run 2.
++    let revised = fixture.run_cli(&["revise", "--goal", "First task revised"]);
++    assert!(
++        revised.status.success(),
++        "{}",
++        String::from_utf8_lossy(&revised.stderr)
++    );
++
++    // Resume Task 1 to produce Run 2 and complete the task.
++    let second_run = fixture.run_cli(&["resume", "--max-steps", "5"]);
++    assert!(
++        second_run.status.success(),
++        "{}",
++        String::from_utf8_lossy(&second_run.stderr)
++    );
++
++    let task1_status = fixture.run_cli(&["status", "--json"]);
++    assert!(task1_status.status.success());
++    let task1_json: Value = serde_json::from_slice(&task1_status.stdout).unwrap();
++    let task1_id = task1_json["task"]["id"].as_str().unwrap().to_owned();
++    assert_eq!(task1_json["outcome"], "completed");
++
++    // Start Task 2 so Task 2 becomes the latest (default) task.
++    let task2_run = fixture
++        .command()
++        .args([
++            "run",
++            "Second task",
++            "--verify",
++            r#"["true"]"#,
++            "--fake-script",
++        ])
++        .arg(&script)
++        .output()
++        .unwrap();
++    assert!(
++        task2_run.status.success(),
++        "{}",
++        String::from_utf8_lossy(&task2_run.stderr)
++    );
++
++    let task2_status = fixture.run_cli(&["status", "--json"]);
++    assert!(task2_status.status.success());
++    let task2_json: Value = serde_json::from_slice(&task2_status.stdout).unwrap();
++    let task2_id = task2_json["task"]["id"].as_str().unwrap().to_owned();
++    let task2_run_id = task2_json["run"]["id"].as_str().unwrap().to_owned();
++    assert_ne!(task1_id, task2_id);
++
++    // Inspect unfiltered Task 1 events and derive ground-truth per-run slices.
++    let all_task1 = fixture.events(&["status", &task1_id, "--events"]);
++    assert!(all_task1.len() >= 8);
++    assert_eq!(all_task1[0]["kind"], "task_created");
++    assert!(all_task1[0]["run_id"].is_null());
++    assert!(
++        all_task1
++            .iter()
++            .any(|event| event["kind"] == "task_revised" && event["run_id"].is_null())
++    );
++
++    let run_ids: Vec<String> = all_task1
++        .iter()
++        .filter(|event| event["kind"] == "run_started")
++        .map(|event| event["run_id"].as_str().unwrap().to_owned())
++        .collect();
++    assert_eq!(run_ids.len(), 2);
++    let (run1_id, run2_id) = (&run_ids[0], &run_ids[1]);
++    assert_ne!(run1_id, run2_id);
++
++    let expected_run1: Vec<Value> = all_task1
++        .iter()
++        .filter(|event| event["run_id"].as_str() == Some(run1_id.as_str()))
++        .cloned()
++        .collect();
++    let expected_run2: Vec<Value> = all_task1
++        .iter()
++        .filter(|event| event["run_id"].as_str() == Some(run2_id.as_str()))
++        .cloned()
++        .collect();
++    assert!(expected_run1.len() >= 3);
++    assert!(expected_run2.len() >= 3);
++
++    // Unbounded --run-id returns all eligible events for that exact run in ascending order.
++    assert_eq!(
++        fixture.events(&["status", &task1_id, "--events", "--run-id", run1_id]),
++        expected_run1
++    );
++    assert_eq!(
++        fixture.events(&["status", &task1_id, "--events", "--run-id", run2_id]),
++        expected_run2
++    );
++
++    // Bounded paging with --run-id and --after reconstructs each run exactly.
++    assert_eq!(
++        collect_pages(
++            &fixture,
++            &["status", &task1_id, "--events", "--run-id", run1_id],
++            2
++        ),
++        expected_run1
++    );
++    assert_eq!(
++        collect_pages(
++            &fixture,
++            &["status", &task1_id, "--events", "--run-id", run2_id],
++            2
++        ),
++        expected_run2
++    );
++
++    // Cursor past Run 1 returns empty even though Run 2 has later sequence numbers.
++    let run1_last_seq = expected_run1.last().unwrap()["seq"].as_u64().unwrap();
++    let run1_last_arg = run1_last_seq.to_string();
++    assert!(
++        fixture
++            .events(&[
++                "status",
++                &task1_id,
++                "--events",
++                "--run-id",
++                run1_id,
++                "--after",
++                &run1_last_arg,
++                "--limit",
++                "2",
++            ])
++            .is_empty()
++    );
++
++    // --limit without --run-id is independent and pages all task events including null run_id.
++    assert_eq!(
++        fixture.events(&["status", &task1_id, "--events", "--limit", "1"]),
++        vec![all_task1[0].clone()]
++    );
++    assert_eq!(
++        fixture.events(&["status", &task1_id, "--events", "--limit", "500"]),
++        all_task1
++    );
++    assert_eq!(
++        collect_pages(&fixture, &["status", &task1_id, "--events"], 3),
++        all_task1
++    );
++
++    // Omitting [TASK] preserves default latest-task selection (Task 2).
++    let all_task2 = fixture.events(&["status", "--events"]);
++    assert!(all_task2.iter().all(|event| event["task_id"] == task2_id));
++    assert_eq!(
++        fixture.events(&["status", "--events", "--limit", "2"]),
++        all_task2[..2].to_vec()
++    );
++    // Run 1 belongs to Task 1, so querying the default task (Task 2) returns empty.
++    assert!(
++        fixture
++            .events(&["status", "--events", "--run-id", run1_id])
++            .is_empty()
++    );
++    let expected_task2_run: Vec<Value> = all_task2
++        .iter()
++        .filter(|event| event["run_id"].as_str() == Some(task2_run_id.as_str()))
++        .cloned()
++        .collect();
++    assert_eq!(
++        fixture.events(&["status", "--events", "--run-id", &task2_run_id]),
++        expected_task2_run
++    );
++
++    // Unknown run IDs and cursors beyond the end (including u64 > i64::MAX) succeed with no output.
++    let last_task1_seq = all_task1.last().unwrap()["seq"]
++        .as_u64()
++        .unwrap()
++        .to_string();
++    let i64_max = i64::MAX.to_string();
++    let above_i64_max = ((i64::MAX as u64) + 1).to_string();
++    let u64_max = u64::MAX.to_string();
++    for args in [
++        vec!["status", &task1_id, "--events", "--run-id", "unknown-run"],
++        vec!["status", &task1_id, "--events", "--run-id", "null"],
++        vec!["status", &task1_id, "--events", "--run-id", ""],
++        vec!["status", &task1_id, "--events", "--after", &last_task1_seq],
++        vec!["status", &task1_id, "--events", "--after", &i64_max],
++        vec!["status", &task1_id, "--events", "--after", &above_i64_max],
++        vec!["status", &task1_id, "--events", "--after", &u64_max],
++        vec![
++            "status", &task1_id, "--events", "--run-id", run1_id, "--after", &u64_max, "--limit",
++            "5",
++        ],
++    ] {
++        let output = fixture.run_cli(&args);
++        assert!(
++            output.status.success(),
++            "args={args:?} stderr={}",
++            String::from_utf8_lossy(&output.stderr)
++        );
++        assert!(
++            output.stdout.is_empty(),
++            "args={args:?} stdout={}",
++            String::from_utf8_lossy(&output.stdout)
++        );
++    }
++
++    // Existing status reports remain intact.
++    let human_status = fixture.run_cli(&["status", &task1_id]);
++    assert!(human_status.status.success());
++    let human_text = String::from_utf8(human_status.stdout).unwrap();
++    assert!(human_text.contains(&format!("Task: {task1_id}")));
++    assert!(human_text.contains("Run outcome: Completed"));
++}
++
++#[test]
++fn status_events_rejects_invalid_run_id_and_limit_combinations() {
++    let fixture = CliFixture::new();
++    for args in [
++        &["status", "--run-id", "run-1"][..],
++        &["status", "--limit", "2"][..],
++        &["status", "--run-id", "run-1", "--limit", "2"][..],
++        &["status", "--events", "--limit", "0"][..],
++        &["status", "--events", "--limit", "501"][..],
++        &["status", "--events", "--limit", "-1"][..],
++        &["status", "--json", "--run-id", "run-1"][..],
++        &["status", "--json", "--limit", "2"][..],
++        &["status", "--events", "--json", "--limit", "2"][..],
++    ] {
++        let output = fixture.run_cli(args);
++        assert_eq!(
++            output.status.code(),
++            Some(2),
++            "args={args:?} stdout={} stderr={}",
++            String::from_utf8_lossy(&output.stdout),
++            String::from_utf8_lossy(&output.stderr)
++        );
++    }
++}
++
++#[test]
++fn status_events_pages_large_sqlite_ledger_at_max_limit() {
++    let fixture = CliFixture::new();
++    let workspace = Workspace::discover(
++        &fixture.dir.path().join("repo"),
++        Some(&fixture.dir.path().join("data")),
++        &WorkControl::default(),
++    )
++    .unwrap();
++    let mut store = SqliteStore::open(&workspace.state.join("tasks.sqlite3")).unwrap();
++
++    let task = Task {
++        id: "task-large".into(),
++        revision: 1,
++        goal: "Large ledger pagination".into(),
++        constraints: Vec::new(),
++        acceptance_criteria: vec![AcceptanceCriterion {
++            id: "check-1".into(),
++            requirement: "passes".into(),
++            argv: vec!["true".into()],
++        }],
++        allowed_commands: Vec::new(),
++    };
++    store
++        .append(
++            "task-large",
++            0,
++            None,
++            &Event::TaskCreated {
++                task,
++                initial_run_settings: None,
++            },
++        )
++        .unwrap();
++
++    let mut version = 1_u64;
++    for attempt in 1..=520_u64 {
++        store
++            .append(
++                "task-large",
++                version,
++                Some("run-big"),
++                &Event::ModelStarted {
++                    attempt,
++                    input_bytes: 64,
++                    completion_only: false,
++                    token_reservation: None,
++                },
++            )
++            .unwrap();
++        version += 1;
++    }
++    for attempt in 1..=15_u64 {
++        store
++            .append(
++                "task-large",
++                version,
++                Some("run-other"),
++                &Event::ModelStarted {
++                    attempt,
++                    input_bytes: 64,
++                    completion_only: false,
++                    token_reservation: None,
++                },
++            )
++            .unwrap();
++        version += 1;
++    }
++    drop(store);
++
++    let first_page = fixture.events(&[
++        "status", "--events", "--run-id", "run-big", "--limit", "500",
++    ]);
++    assert_eq!(first_page.len(), 500);
++    assert_eq!(first_page.first().unwrap()["seq"], 2);
++    assert_eq!(first_page.last().unwrap()["seq"], 501);
++    assert!(first_page.iter().all(|event| event["run_id"] == "run-big"));
++
++    let second_page = fixture.events(&[
++        "status", "--events", "--run-id", "run-big", "--after", "501", "--limit", "500",
++    ]);
++    assert_eq!(second_page.len(), 20);
++    assert_eq!(second_page.first().unwrap()["seq"], 502);
++    assert_eq!(second_page.last().unwrap()["seq"], 521);
++    assert!(second_page.iter().all(|event| event["run_id"] == "run-big"));
++
++    let empty_page = fixture.events(&[
++        "status", "--events", "--run-id", "run-big", "--after", "521", "--limit", "500",
++    ]);
++    assert!(empty_page.is_empty());
++
++    let all_big = fixture.events(&["status", "--events", "--run-id", "run-big"]);
++    assert_eq!(all_big.len(), 520);
++    assert_eq!(all_big[..500], first_page[..]);
++    assert_eq!(all_big[500..], second_page[..]);
++}

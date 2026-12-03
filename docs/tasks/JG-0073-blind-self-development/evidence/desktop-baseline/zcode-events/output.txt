@@ -1,0 +1,36 @@
+I've reproduced the failure with the registered `behavior` check (`unexpected argument '--run-id' found`) and read `docs/code-design.md`, the CLI sources, and the SQLite store. I'm checking the remaining CLI integration test patterns next before implementing the SQLite pagination, CLI options, and `event_pages.rs` regression test.
+
+I have a clear plan and am applying the changes across the allowed files:
+
+1. **`crates/jiguang-platform/src/storage/sqlite.rs`**: Add `SqliteStore::read_events(task_id, after, run_id, limit)` using a SQLite `WHERE`/`ORDER BY seq`/`LIMIT` query (`json_extract(envelope, '$.run_id') = ?3` and `LIMIT ?4` with `-1` when unbounded), short-circuiting `after > i64::MAX` to an empty result, and delegate `EventStore::read` to it.
+2. **`crates/jiguang-cli/src/main.rs`**: Add `--run-id RUN` and `--limit N` (range `1..=500`, both requiring `--events`) to `Action::Status`.
+3. **`crates/jiguang-cli/src/commands.rs` & `inspection.rs`**: Split `inspection::events` from `inspection::status` so `--events` calls `store.read_events(...)` directly and keeps argument counts and complexity low.
+4. **`crates/jiguang-cli/tests/event_pages.rs`**: Add end-to-end CLI integration tests covering pagination, run filtering, task selection, `u64` cursors above `i64::MAX`, and flag validation.
+
+I've implemented the storage pagination, CLI options, and integration tests. Running the registered `behavior` check next to verify the changes.
+
+The registered `behavior` check passed. Running `cargo fmt` and the full workspace test suite, followed by all registered checks.
+
+That integration test caught a surprising clap quirk: `status --json --run-id run-1` exited with `0` instead of rejecting the invalid flag combination. I'm inspecting how clap validates `requires = "events"` alongside `conflicts_with = "events"` so I can fix the CLI validation.
+
+Found the root cause: in `clap` 4, `--json`'s `conflicts_with = "events"` excludes `--events` from the required-argument validator, which lets `--json --run-id ...` and `--json --limit ...` slip past `requires = "events"`. I'll add `conflicts_with = "json"` to the event-only options in `main.rs` and re-run the test suite.
+
+The CLI tests (including `event_pages.rs` and the clap conflict checks) now pass. One unit test in `sqlite.rs` failed during setup because the partial index rejects malformed JSON on `INSERT`; I'm switching that fixture row to valid JSON with an invalid `Envelope` payload and re-running the workspace tests.
+
+All workspace tests pass (including the new `sqlite.rs` unit tests and `event_pages.rs` CLI tests). Next, I'm running all four registered checks (`behavior`, `compile`, `format`, `quality`) and verifying the modified file list.
+
+Implemented bounded, run-specific event inspection for `jiguang status [TASK] --events` and left the changes as a working-tree diff across the five allowed files.
+
+### Changes
+- [crates/jiguang-platform/src/storage/sqlite.rs](/private/tmp/jiguang-blind.R1XFE9/first-zcode-events/workspace/crates/jiguang-platform/src/storage/sqlite.rs): Added `SqliteStore::read_events(task_id, after, run_id, limit)` to filter by `task_id`, `seq > after`, and optional exact `json_extract(envelope, '$.run_id')` with SQLite `ORDER BY seq LIMIT ?4` (`-1` when unbounded) so only the requested page is read from storage. Short-circuits `after > i64::MAX` to an empty result so any unsigned 64-bit cursor above SQLite's signed integer range succeeds with no output. Kept `EventStore::read` unchanged and delegated it to `read_events`, with unit tests covering paging, high `u64` cursors, and storage-level limiting.
+- [crates/jiguang-cli/src/main.rs](/private/tmp/jiguang-blind.R1XFE9/first-zcode-events/workspace/crates/jiguang-cli/src/main.rs): Added independent `--run-id RUN` and `--limit N` (`1..=500`) options to `Action::Status`, requiring `--events` and conflicting with `--json` (so `--json` cannot bypass `requires = "events"` in `clap`).
+- [crates/jiguang-cli/src/commands.rs](/private/tmp/jiguang-blind.R1XFE9/first-zcode-events/workspace/crates/jiguang-cli/src/commands.rs) and [crates/jiguang-cli/src/inspection.rs](/private/tmp/jiguang-blind.R1XFE9/first-zcode-events/workspace/crates/jiguang-cli/src/inspection.rs): Split `inspection::events` from `inspection::status`, reading pages via `store.read_events` while preserving the existing JSON Lines shape, default task selection, and status report behavior.
+- [crates/jiguang-cli/tests/event_pages.rs](/private/tmp/jiguang-blind.R1XFE9/first-zcode-events/workspace/crates/jiguang-cli/tests/event_pages.rs): Added CLI integration tests against a real temporary SQLite ledger covering default/explicit task selection, multi-run filtering, `--after` + `--limit` pagination, unknown/cross-task run IDs, `i64::MAX` / `i64::MAX + 1` / `u64::MAX` cursors, and flag validation.
+
+### Verification
+- Reproduced failure before editing via registered `behavior` check (`unexpected argument '--run-id' found`).
+- Registered `behavior` check after editing: passed (`Public events behavior passed.`).
+- Registered `compile` check: passed.
+- Registered `format` check: passed.
+- Registered `quality` check: passed.
+- `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo test --workspace --locked`: all passed with zero warnings.

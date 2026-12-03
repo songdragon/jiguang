@@ -1,0 +1,9 @@
+format ,  compile , and  behavior  have passed after formatting; waiting for  quality  to complete.
+Implemented single-line match-anchored previews for long lines in the  search  tool, updated its tool description, and added unit and Fake-model regression coverage. All changes remain as a working-tree diff limited to the three specified files.
+Added unit tests covering boundary lengths, repeated matches, ellipsis-containing lines, multi-byte UTF-8 boundaries, literals > 512 bytes, scoping, case-sensitivity, and skipped files.
+: Updated the  search  tool description to explain the 512-byte single-line preview around the first match and  …  omission markers while keeping the wire schema unchanged, plus a unit test verifying the spec.
+After final edits : all four registered checks passed:
+format : passed
+compile : passed
+behavior : passed ( Public search behavior passed. )
+quality : passed (strict clippy and full workspace test suite, including all new unit and Fake-model regression tests)
