@@ -121,9 +121,19 @@ pub const MAX_TOOL_BATCH: usize = 32;
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ModelTurn {
     Tool(ToolRequest),
-    ToolBatch { calls: Vec<ToolRequest> },
-    Finish { message: String },
-    NeedsInput { message: String },
+    ToolBatch {
+        calls: Vec<ToolRequest>,
+    },
+    Finish {
+        message: String,
+    },
+    NeedsInput {
+        message: String,
+    },
+    RepairRegression {
+        criterion_id: String,
+        message: String,
+    },
 }
 
 impl ModelTurn {

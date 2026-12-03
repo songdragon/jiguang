@@ -8,7 +8,8 @@ use crate::{
     ports::{PlannedTool, Snapshot, ToolExchange, ToolIntent, ToolResult, ToolStatus},
     profile::ProfileId,
     run::{
-        Run, RunOutcome, RunReport, RunSettings, contract_review::ReviewUsage,
+        Run, RunOutcome, RunReport, RunSettings,
+        contract_review::{ReviewFinding, ReviewUsage},
         input_calibration::InputCalibration,
     },
     task::Task,
@@ -78,6 +79,11 @@ pub enum Event {
         #[serde(default)]
         missing_checks: Vec<MissingCheck>,
         candidate: String,
+    },
+    ReviewRepairRequested {
+        snapshot: Snapshot,
+        criterion_id: String,
+        message: String,
     },
     RunSettled {
         report: RunReport,
@@ -172,6 +178,7 @@ pub struct Ledger {
     pub(crate) last_turn_hit_output_limit: bool,
     in_contract_review: bool,
     pub(crate) last_review_edit: Option<usize>,
+    pub(crate) review_finding: Option<ReviewFinding>,
     pub run_tools: u64,
     run_history_start: usize,
     resumed_discovery_start: Option<usize>,
@@ -239,6 +246,7 @@ impl Ledger {
             last_turn_hit_output_limit: false,
             in_contract_review: false,
             last_review_edit: None,
+            review_finding: None,
             run_tools: 0,
             run_history_start: 0,
             resumed_discovery_start: None,
@@ -308,6 +316,7 @@ impl Ledger {
                 self.task = task;
                 self.revision_history_start = self.history.len();
                 self.last_review_edit = None;
+                self.review_finding = None;
             }
             Event::RunStarted { run } => {
                 if run.task_revision != self.task.revision {
@@ -443,16 +452,7 @@ impl Ledger {
                 reconciled,
             } => {
                 self.finish_tool(execution_id, result, reconciled)?;
-                if self.in_contract_review
-                    && !reconciled
-                    && self
-                        .history
-                        .last()
-                        .and_then(ToolExchange::confirmed_single_file_edit)
-                        .is_some()
-                {
-                    self.last_review_edit = self.history.len().checked_sub(1);
-                }
+                self.record_review_edit(reconciled);
                 self.remember_baseline_failure(envelope.seq, envelope.run_id.as_deref());
             }
             Event::RunSettled { report } => {
@@ -460,9 +460,54 @@ impl Ledger {
                 self.report = Some(report);
             }
             Event::CompletionEvaluated { .. } => {}
+            Event::ReviewRepairRequested {
+                snapshot,
+                criterion_id,
+                message,
+            } => {
+                if !self.in_contract_review
+                    || self
+                        .task
+                        .criterion(&criterion_id)
+                        .and_then(|check| check.after_write.as_ref())
+                        .is_none()
+                {
+                    return Err(
+                        "A review repair requires a registered regression and an active review."
+                            .into(),
+                    );
+                }
+                self.review_finding = Some(ReviewFinding {
+                    snapshot,
+                    criterion_id,
+                    message,
+                    history_start: self.history.len(),
+                    edited: false,
+                });
+            }
         }
         self.version = envelope.seq;
         Ok(())
+    }
+
+    fn record_review_edit(&mut self, reconciled: bool) {
+        let Some(edit) = self
+            .history
+            .last()
+            .and_then(ToolExchange::confirmed_single_file_edit)
+        else {
+            return;
+        };
+        let repair = self.review_finding.as_mut().filter(|finding| {
+            !finding.edited && finding.path(&self.task) == Some(edit.path.as_str())
+        });
+        let repairs_finding = repair.is_some();
+        if let Some(finding) = repair {
+            finding.edited = true;
+        }
+        if repairs_finding || (self.in_contract_review && !reconciled) {
+            self.last_review_edit = self.history.len().checked_sub(1);
+        }
     }
 
     fn validate_revision(&self, task: &Task) -> Result<(), String> {

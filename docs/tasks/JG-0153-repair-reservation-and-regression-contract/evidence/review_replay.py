@@ -19,10 +19,12 @@ bench = module_from_spec(spec)
 spec.loader.exec_module(bench)
 
 
-def build(sources, package, target):
+def build(sources, package, target, fixture=None, assets=()):
     package.mkdir()
-    source = Path(__file__).with_suffix(".rs")
-    copy2(source, package / source.name)
+    source = fixture or Path(__file__).with_suffix(".rs")
+    copy2(source, package / "review_replay.rs")
+    for asset in assets:
+        copy2(asset, package / asset.name)
     copy2(sources / "Cargo.lock", package / "Cargo.lock")
     (package / "Cargo.toml").write_text(
         '[package]\nname = "jiguang-review-replay"\nversion = "0.1.0"\nedition = "2024"\n'

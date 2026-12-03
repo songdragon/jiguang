@@ -1,0 +1,20 @@
+#[test]
+fn page_the_second_run_of_one_task() {
+    let fixture = Fixture::new();
+    fixture.run("Finish the first run");
+    let original = fixture.events(None, &[]);
+    let task = original[0]["task_id"].as_str().unwrap();
+    fs::write(fixture.workspace.join("drift.txt"), "Invalidate the old snapshot.\n").unwrap();
+    let script = fixture.directory.path().join("resume.json");
+    fs::write(&script, r#"[{"action":"tool","call":{"tool":"verify","criterion_id":"behavior"}},{"action":"finish","message":"Done."}]"#).unwrap();
+    let resumed = fixture.cli().args(["resume", task, "--fake-script"])
+        .arg(&script).output().unwrap();
+    assert!(resumed.status.success(), "{resumed:?}");
+    let events = fixture.events(Some(task), &[]);
+    let starts: Vec<_> = events.iter().filter(|event| event["kind"] == "run_started").collect();
+    assert_eq!(starts.len(), 2);
+    let second_run = starts[1]["run_id"].as_str().unwrap();
+    let second: Vec<_> = events.iter().filter(|event| event["run_id"] == second_run).cloned().collect();
+    assert!(second.len() >= 2);
+    assert_eq!(fixture.events(Some(task), &["--run-id", second_run, "--limit", "2"]), second[..2]);
+}

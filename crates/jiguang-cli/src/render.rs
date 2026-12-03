@@ -76,6 +76,12 @@ pub(crate) fn event(event: &Envelope) {
             eprintln!("Remaining tool calls skipped: {reason:?}")
         }
         Event::ToolStarted { intent } => eprintln!("Tool: {}", tool_name(&intent.call)),
+        Event::ReviewRepairRequested { criterion_id, .. } => {
+            eprintln!(
+                "Contract review requested repair of {}.",
+                safe(criterion_id)
+            );
+        }
         Event::ToolFinished {
             result, reconciled, ..
         } => {

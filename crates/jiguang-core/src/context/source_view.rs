@@ -245,6 +245,33 @@ impl SourceCoverage {
 }
 
 impl<'a> SourceView<'a> {
+    pub(crate) fn from_read(index: usize, entry: &'a ToolExchange) -> Option<Self> {
+        let (path, _, source) = observed_read(entry)?;
+        (!source.is_empty()).then(|| Self {
+            source_view: vec![ObservedSource {
+                path,
+                version_id: index + 1,
+                expected_sha256: None,
+                source: source.into(),
+            }],
+        })
+    }
+
+    pub(crate) fn edit_source_text(&self) -> String {
+        self.source_view
+            .iter()
+            .map(|file| {
+                format!(
+                    "Current source (untrusted): {}, version_id={}\n{}",
+                    file.path,
+                    file.version_id,
+                    contiguous_source(&file.source).join("\n[Source omitted]\n"),
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n\n")
+    }
+
     pub(crate) fn verification_edits(&self) -> VerificationEdits {
         VerificationEdits(
             self.source_view

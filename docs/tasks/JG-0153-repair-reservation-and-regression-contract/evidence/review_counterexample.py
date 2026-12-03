@@ -12,6 +12,19 @@ import sys
 from review_replay import CASE, bench
 
 
+def disable_later_runs(workspace):
+    storage = workspace / "crates/jiguang-platform/src/storage/sqlite.rs"
+    old = "AND (?3 IS NULL OR json_extract(envelope, '$.run_id') = ?3)"
+    new = """AND (?3 IS NULL OR (json_extract(envelope, '$.run_id') = ?3 AND ?3 = (
+                       SELECT json_extract(first.envelope, '$.run_id') FROM events AS first
+                       WHERE first.task_id = ?1 AND json_extract(first.envelope, '$.kind') = 'run_started'
+                       ORDER BY first.seq LIMIT 1
+                   )))"""
+    source = storage.read_text()
+    assert source.count(old) == 1
+    storage.write_text(source.replace(old, new))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=lambda value: Path(value).resolve(), required=True)
@@ -26,16 +39,7 @@ def main():
         (args.out / "target").symlink_to(args.target, target_is_directory=True)
     workspace = args.out / "workspace"
     subprocess.run(["git", "apply", patch], cwd=workspace, check=True)
-    storage = workspace / "crates/jiguang-platform/src/storage/sqlite.rs"
-    old = "AND (?3 IS NULL OR json_extract(envelope, '$.run_id') = ?3)"
-    new = """AND (?3 IS NULL OR (json_extract(envelope, '$.run_id') = ?3 AND ?3 = (
-                       SELECT json_extract(first.envelope, '$.run_id') FROM events AS first
-                       WHERE first.task_id = ?1 AND json_extract(first.envelope, '$.kind') = 'run_started'
-                       ORDER BY first.seq LIMIT 1
-                   )))"""
-    source = storage.read_text()
-    assert source.count(old) == 1
-    storage.write_text(source.replace(old, new))
+    disable_later_runs(workspace)
     with redirect_stdout(sys.stderr):
         bench.regression(args.out, "events")
         binary = bench.binary(args.out)

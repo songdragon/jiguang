@@ -31,7 +31,7 @@ mod file_version;
 pub(crate) mod input_calibration;
 mod request;
 
-use contract_review::ContractReview;
+use contract_review::{ContractReview, ReviewRepair};
 use diagnostic_repair::{Recovery, RecoveryEntry};
 use failure::{FailureAction, decide_model_failure, retry_delay};
 use file_version::bind_file_version;
@@ -371,21 +371,25 @@ async fn drive(
             Err(error) => return Ok((RunOutcome::Blocked, error)),
         };
         let missing = completion::missing(&ledger.task, &ledger.history, &workspace);
-        let review_turn = if run.review_before_completion && missing.is_empty() {
-            if review
-                .as_ref()
-                .is_none_or(|current| current.snapshot != workspace)
-            {
-                match ContractReview::capture(tools, &workspace, ledger, work).await {
-                    Ok(captured) => review = Some(captured),
-                    Err(error) => return Ok((RunOutcome::Blocked, error)),
+        let review_repair = (run.review_before_completion && run.profile.uses_version_id())
+            .then(|| ReviewRepair::for_workspace(ledger, &workspace))
+            .flatten();
+        let review_turn =
+            if run.review_before_completion && missing.is_empty() && review_repair.is_none() {
+                if review
+                    .as_ref()
+                    .is_none_or(|current| current.snapshot != workspace)
+                {
+                    match ContractReview::capture(tools, &workspace, ledger, work).await {
+                        Ok(captured) => review = Some(captured),
+                        Err(error) => return Ok((RunOutcome::Blocked, error)),
+                    }
                 }
-            }
-            review.as_ref()
-        } else {
-            review = None;
-            None
-        };
+                review.as_ref()
+            } else {
+                review = None;
+                None
+            };
         let remaining_tools = run.budget.tools.saturating_sub(ledger.run_tools);
         let mut delivery = delivery::DeliveryBudget::plan(ledger, &missing, remaining_tools);
         let changed_paths = request::changed_paths(ledger);
@@ -449,7 +453,14 @@ async fn drive(
                         })
                         .flatten()
                 });
-        let runtime_actions = if let Some(action) = delivery_action {
+        let runtime_actions = if let Some(repair) = &review_repair {
+            repair
+                .observation(&ledger.history)
+                .is_none()
+                .then(|| repair.read())
+                .into_iter()
+                .collect()
+        } else if let Some(action) = delivery_action {
             vec![action]
         } else if let Some(read) = review_turn.and_then(|review| {
             review
@@ -569,6 +580,7 @@ async fn drive(
         };
         if repair_view.is_none()
             && review_turn.is_none()
+            && review_repair.is_none()
             && !model.preserves_request_prefix()
             && let Some(read) = preparation_read()
         {
@@ -589,6 +601,7 @@ async fn drive(
             cli_edit_ready,
             verification_edit,
             compact_named_review,
+            review_decision,
             first_action,
             visible_source,
             token_reservation,
@@ -597,6 +610,7 @@ async fn drive(
             &mut context,
             repair_view.as_ref(),
             review_turn,
+            review_repair.as_ref(),
             scope,
             model,
             RequestLimits {
@@ -677,7 +691,11 @@ async fn drive(
                 result.unwrap_or_else(|_| Err(ModelError::new(ModelErrorKind::Timeout, "Model request timed out."))),
         };
         let decoded_reply = model_reply.is_ok();
+        let repairing_review = review_repair.is_some();
         let result = model_reply.and_then(|mut reply| {
+            if repairing_review {
+                ReviewRepair::validate_reply(&reply)?;
+            }
             if compact_named_review && let Some(review) = review_turn {
                 review
                     .validate_named_review(&mut reply.turn)
@@ -701,6 +719,10 @@ async fn drive(
                         retry_after_ms: None,
                     })?;
             }
+            if completion_only {
+                return normalize_completion_only(reply, review_decision)
+                    .map(|reply| (reply, false));
+            }
             let repair = repair_view.as_ref().filter(|_| repair_only);
             let guide_paths = if cli_contract {
                 Context::instruction_docs(project_instructions.as_deref())
@@ -723,15 +745,7 @@ async fn drive(
                 }
                 None => DeliveryMode::Normal(pending_creation, &visible_source),
             };
-            validate_reply(
-                reply,
-                completion_only,
-                repair,
-                delivery.as_ref(),
-                mode,
-                ledger,
-                scope,
-            )
+            validate_reply(reply, repair, delivery.as_ref(), mode, ledger, scope)
         });
         ledger.apply(start)?;
         let (usage, error) = match &result {
@@ -811,6 +825,32 @@ async fn drive(
         };
         match turn {
             ModelTurn::NeedsInput { message } => return Ok((RunOutcome::NeedsInput, message)),
+            ModelTurn::RepairRegression {
+                criterion_id,
+                message,
+            } => {
+                let Some((review, request)) =
+                    review_turn.filter(|_| review_decision).and_then(|review| {
+                        let request =
+                            review.request_repair(&ledger.task, &criterion_id, &message)?;
+                        Some((review, request))
+                    })
+                else {
+                    return Ok((RunOutcome::NeedsInput, message));
+                };
+                match tools.snapshot(work).await {
+                    Ok(snapshot) if snapshot == review.snapshot => {}
+                    Ok(_) => {
+                        return Ok((
+                            RunOutcome::Blocked,
+                            "Workspace changed during contract review.".into(),
+                        ));
+                    }
+                    Err(error) => return Ok((RunOutcome::Blocked, error)),
+                }
+                ledger.record(store, request, &mut control.on_event)?;
+                feedback.clear();
+            }
             ModelTurn::Finish { message } => {
                 let snapshot = match tools.snapshot(work).await {
                     Ok(snapshot) => snapshot,
@@ -876,7 +916,7 @@ async fn drive(
                 let focused =
                     dispatch_focused_checks || compact_delivery || repair_recheck.is_some();
                 let replay_native = !focused && review_turn.is_none();
-                if focused {
+                if focused || repairing_review {
                     match tools.snapshot(work).await {
                         Ok(current) if current == workspace => {}
                         Ok(_) => {
@@ -1067,16 +1107,12 @@ enum DeliveryMode<'a> {
 
 fn validate_reply(
     mut reply: ModelReply,
-    completion_only: bool,
     repair: Option<&diagnostic_repair::RepairView<'_>>,
     delivery: Option<&delivery::DeliveryBudget<'_>>,
     mode: DeliveryMode<'_>,
     ledger: &Ledger,
     scope: ReplayScope<'_>,
 ) -> Result<(ModelReply, bool), ModelError> {
-    if completion_only {
-        return normalize_completion_only(reply).map(|reply| (reply, false));
-    }
     let normalized = match mode {
         DeliveryMode::CliContract(guide_paths, visible, pending_creation, edit_ready) => {
             prepare_cli_contract_reply(
@@ -1314,11 +1350,22 @@ fn resolve_line_edits(
 #[derive(Deserialize)]
 #[serde(tag = "outcome", rename_all = "snake_case", deny_unknown_fields)]
 enum CompletionProposal {
-    Finish { message: String },
-    NeedsInput { message: String },
+    Finish {
+        message: String,
+    },
+    NeedsInput {
+        message: String,
+    },
+    RepairRegression {
+        criterion_id: String,
+        message: String,
+    },
 }
 
-fn normalize_completion_only(mut reply: ModelReply) -> Result<ModelReply, ModelError> {
+fn normalize_completion_only(
+    mut reply: ModelReply,
+    review_decision: bool,
+) -> Result<ModelReply, ModelError> {
     let invalid = |message: &str| ModelError {
         kind: ModelErrorKind::InvalidOutput,
         message: message.into(),
@@ -1333,6 +1380,18 @@ fn normalize_completion_only(mut reply: ModelReply) -> Result<ModelReply, ModelE
     reply.turn = match proposed {
         CompletionProposal::Finish { message } => ModelTurn::Finish { message },
         CompletionProposal::NeedsInput { message } => ModelTurn::NeedsInput { message },
+        CompletionProposal::RepairRegression {
+            criterion_id,
+            message,
+        } if review_decision => ModelTurn::RepairRegression {
+            criterion_id,
+            message,
+        },
+        CompletionProposal::RepairRegression { .. } => {
+            return Err(invalid(
+                "Only a contract review can request regression repair.",
+            ));
+        }
     };
     Ok(reply)
 }

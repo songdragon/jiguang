@@ -5,10 +5,13 @@ use std::{
 };
 
 use crate::{
-    event::Ledger,
-    model::{InputEstimateMethod, InputTokenEstimate, ModelTurn, TokenReservation, Usage},
+    event::{Event, Ledger},
+    model::{
+        InputEstimateMethod, InputTokenEstimate, ModelError, ModelErrorKind, ModelReply, ModelTurn,
+        TokenReservation, Usage,
+    },
     ports::{Snapshot, ToolCall, ToolExchange, ToolExecutor, WorkControl},
-    task::Task,
+    task::{AcceptanceCriterion, Task},
 };
 
 pub(crate) const DIFF_PREVIEW_BYTES: usize = 12 * 1024;
@@ -138,6 +141,71 @@ pub(crate) struct ContractReview {
     changed_ranges: Vec<(String, RangeInclusive<usize>)>,
     pub(crate) unmodified_named_path: Option<String>,
     pub(crate) verified_review_delta: Option<serde_json::Value>,
+    pub(crate) prior_finding: Option<String>,
+}
+
+pub(crate) struct ReviewFinding {
+    pub(crate) snapshot: Snapshot,
+    pub(crate) criterion_id: String,
+    pub(crate) message: String,
+    pub(crate) history_start: usize,
+    pub(crate) edited: bool,
+}
+
+impl ReviewFinding {
+    pub(crate) fn path<'a>(&self, task: &'a Task) -> Option<&'a str> {
+        task.criterion(&self.criterion_id)?.after_write.as_deref()
+    }
+}
+
+pub(super) struct ReviewRepair<'a> {
+    pub(super) finding: &'a ReviewFinding,
+    pub(super) path: &'a str,
+}
+
+impl ReviewRepair<'_> {
+    pub(super) fn observation<'a>(
+        &self,
+        history: &'a [ToolExchange],
+    ) -> Option<(usize, &'a ToolExchange)> {
+        history.iter().enumerate().skip(self.finding.history_start).rev()
+            .take_while(|(_, entry)| !entry.may_change_workspace())
+            .find(|(_, entry)| matches!(&entry.intent.call, ToolCall::ReadFile { path, .. } if path == self.path))
+    }
+
+    pub(super) fn read(&self) -> ToolCall {
+        ToolCall::ReadFile {
+            path: self.path.into(),
+            start_line: None,
+            end_line: None,
+        }
+    }
+
+    pub(super) fn validate_reply(reply: &ModelReply) -> Result<(), ModelError> {
+        match &reply.turn {
+            ModelTurn::Tool(_) | ModelTurn::NeedsInput { .. } => Ok(()),
+            ModelTurn::ToolBatch { calls } if calls.len() == 1 => Ok(()),
+            _ => Err(ModelError {
+                kind: ModelErrorKind::InvalidOutput,
+                message: "Submit one edit_file call for the recorded regression finding or request missing information.".into(),
+                usage: reply.usage,
+                retry_after_ms: None,
+            }),
+        }
+    }
+}
+
+impl<'a> ReviewRepair<'a> {
+    pub(super) fn for_workspace(ledger: &'a Ledger, workspace: &Snapshot) -> Option<Self> {
+        let finding = ledger
+            .review_finding
+            .as_ref()
+            .filter(|finding| !finding.edited && finding.snapshot == *workspace)?;
+        Some(Self {
+            finding,
+            path: finding.path(&ledger.task)?,
+        })
+    }
 }
 
 pub(crate) struct RegressionAssertion<'a> {
@@ -178,6 +246,38 @@ impl RegressionAssertion<'_> {
 }
 
 impl ContractReview {
+    pub(super) fn request_repair(
+        &self,
+        task: &Task,
+        criterion_id: &str,
+        message: &str,
+    ) -> Option<Event> {
+        (!message.trim().is_empty()
+            && self
+                .repairable_regressions(task)
+                .any(|check| check.id == criterion_id))
+        .then(|| Event::ReviewRepairRequested {
+            snapshot: self.snapshot.clone(),
+            criterion_id: criterion_id.into(),
+            message: message.into(),
+        })
+    }
+
+    pub(crate) fn repairable_regressions<'a>(
+        &'a self,
+        task: &'a Task,
+    ) -> impl Iterator<Item = &'a AcceptanceCriterion> {
+        task.acceptance_criteria.iter().filter(|check| {
+            check.after_write.as_deref().is_some_and(|path| {
+                task.names_path(Path::new(path))
+                    && self
+                        .changed_ranges
+                        .iter()
+                        .any(|(changed, _)| changed == path)
+            })
+        })
+    }
+
     pub(super) async fn capture(
         tools: &mut impl ToolExecutor,
         snapshot: &Snapshot,
@@ -195,7 +295,15 @@ impl ContractReview {
             .rposition(crate::ports::ToolExchange::may_change_workspace)
             .map_or(0, |index| index + 1)
             .max(ledger.history.len() - ledger.revision_history().len());
-        let verified_review_delta = verified_review_delta(ledger, snapshot, history_start, &diff);
+        let prior_finding = ledger
+            .review_finding
+            .as_ref()
+            .map(|finding| finding.message.clone());
+        let mut verified_review_delta =
+            verified_review_delta(ledger, snapshot, history_start, &diff);
+        if let (Some(delta), Some(finding)) = (&mut verified_review_delta, &prior_finding) {
+            delta["prior_review_finding"] = serde_json::json!(finding);
+        }
         Ok(Self {
             snapshot: snapshot.clone(),
             changed_ranges: changed_ranges(&diff),
@@ -203,6 +311,7 @@ impl ContractReview {
             diff,
             history_start,
             verified_review_delta,
+            prior_finding,
         })
     }
 
@@ -666,6 +775,7 @@ mod tests {
             changed_ranges: changed_ranges(diff),
             unmodified_named_path: None,
             verified_review_delta: None,
+            prior_finding: None,
         };
         assert!(review.has_complete_text_diff());
         review
@@ -707,6 +817,7 @@ mod tests {
             changed_ranges: changed_ranges(diff),
             unmodified_named_path: None,
             verified_review_delta: None,
+            prior_finding: None,
         };
         let (path, implementation) = review.implementation_hunk(&task).unwrap();
         assert_eq!(path, "src/store.rs");
@@ -766,6 +877,7 @@ mod tests {
             changed_ranges: Vec::new(),
             unmodified_named_path: Some("src/description.rs".into()),
             verified_review_delta: None,
+            prior_finding: None,
         };
         let read = |file: &str, end_line| {
             ModelTurn::Tool(ToolRequest {
@@ -859,6 +971,7 @@ mod tests {
             changed_ranges: Vec::new(),
             unmodified_named_path: None,
             verified_review_delta: None,
+            prior_finding: None,
         };
         assert_eq!(review.diff_preview(2), ("", true));
         assert_eq!(review.diff_preview(8), ("旧", true));
@@ -878,6 +991,7 @@ mod tests {
             changed_ranges: Vec::new(),
             unmodified_named_path: None,
             verified_review_delta: None,
+            prior_finding: None,
         };
         let seen = diff.find("+assert!").unwrap();
         assert_eq!(

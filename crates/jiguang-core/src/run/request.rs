@@ -1,7 +1,7 @@
 use crate::{
     context::{
         Context, HistoricalBaselineFailure, ObservedCheck, PreEditFailure, PromptItem,
-        RepeatedFailure, RequestPresentation, SourceCoverage, VerificationActions,
+        RepeatedFailure, RequestPresentation, SourceCoverage, SourceView, VerificationActions,
     },
     event::Ledger,
     model::{
@@ -17,7 +17,7 @@ use super::{
     Run, RunOutcome,
     contract_review::{
         ContractReview, DIFF_PREVIEW_BYTES, MIN_DIFF_PREVIEW_BYTES, MIN_SOURCE_PREVIEW_BYTES,
-        RegressionAssertion, ReviewUsage, SOURCE_PREVIEW_BYTES,
+        RegressionAssertion, ReviewRepair, ReviewUsage, SOURCE_PREVIEW_BYTES,
     },
     delivery::{DeliveryBudget, FirstAction},
     diagnostic_repair::{RepairView, compiler_site},
@@ -200,6 +200,7 @@ pub(super) struct PreparedRequest {
     pub(super) cli_edit_ready: bool,
     pub(super) verification_edit: Option<VerificationActions>,
     pub(super) compact_named_review: bool,
+    pub(super) review_decision: bool,
     pub(super) first_action: Option<FirstAction>,
     pub(super) visible_source: SourceCoverage,
     pub(super) token_reservation: Option<TokenReservation>,
@@ -271,6 +272,7 @@ enum RequestMode<'a, 'r> {
         full_diff: bool,
     },
     ReviewAssertion(&'a RegressionAssertion<'r>),
+    ReviewRepair(&'a ReviewRepair<'r>),
     CompactNamedReview(&'a ContractReview),
     ContractReview {
         review: &'a ContractReview,
@@ -350,7 +352,8 @@ impl RequestMode<'_, '_> {
             Self::ReviewDecision { .. } => 128,
             Self::ContractReview { .. }
             | Self::CompactNamedReview(_)
-            | Self::ReviewAssertion(_) => 1024,
+            | Self::ReviewAssertion(_)
+            | Self::ReviewRepair(_) => 1024,
             mode if mode.completion_only() => 32,
             _ => 16,
         };
@@ -560,7 +563,7 @@ impl RequestMode<'_, '_> {
         }
         // A complete patch shares the local source and project policy with metered edits.
         // Use those receipts for this decision without recording it as another edit sample.
-        if self.is_metered_full_review(context) {
+        if self.is_metered_full_review(context) || matches!(self, Self::ReviewRepair(_)) {
             return calibration.measure_scoped_edit(bytes);
         }
         if context.can_use_completion_only() {
@@ -591,7 +594,10 @@ impl RequestMode<'_, '_> {
 
     fn is_scoped_edit(self, context: &Context<'_>) -> bool {
         use crate::profile::ProfileId;
-        if matches!(self, Self::ReviewAssertion(_) | Self::CliContract(_)) {
+        if matches!(
+            self,
+            Self::ReviewAssertion(_) | Self::ReviewRepair(_) | Self::CliContract(_)
+        ) {
             return true;
         }
         let (Self::Repair(view) | Self::CompactRepair(view)) = self else {
@@ -649,6 +655,7 @@ pub(super) fn prepare_request(
     context: &mut Context<'_>,
     repair: Option<&RepairView<'_>>,
     review: Option<&ContractReview>,
+    review_repair: Option<&ReviewRepair<'_>>,
     scope: ReplayScope<'_>,
     model: &impl ModelAdapter,
     limits: RequestLimits<'_>,
@@ -761,6 +768,7 @@ pub(super) fn prepare_request(
     let mut full_after_verification = None;
     let review_near_limit = remaining_tokens < output_budget.saturating_mul(2);
     let mut mode = match (review, repair) {
+        _ if let Some(finding) = review_repair => RequestMode::ReviewRepair(finding),
         (Some(_), _) if let Some(finding) = &review_assertion => {
             RequestMode::ReviewAssertion(finding)
         }
@@ -807,14 +815,21 @@ pub(super) fn prepare_request(
     let mut output_tokens = preferred_output;
     let review_has_edit_source =
         review_near_limit && review.is_some_and(|review| context.has_review_hunk(review));
-    let review_tools: Vec<_> = if let Some(finding) = &review_assertion {
+    let review_path = review_repair
+        .map(|repair| repair.path)
+        .or_else(|| review_assertion.as_ref().map(|finding| finding.path));
+    let review_tools: Vec<_> = if let Some(path) = review_path {
         context
             .tools
             .iter()
-            .filter(|tool| tool.name == "edit_file")
+            .filter(|tool| {
+                tool.name == "edit_file" || review_repair.is_some() && tool.name == "request_input"
+            })
             .cloned()
             .map(|mut tool| {
-                tool.parameters["properties"]["path"]["enum"] = serde_json::json!([finding.path]);
+                if tool.name == "edit_file" {
+                    tool.parameters["properties"]["path"]["enum"] = serde_json::json!([path]);
+                }
                 tool
             })
             .collect()
@@ -935,6 +950,17 @@ pub(super) fn prepare_request(
     if let Some(read) = support_read {
         verification_tools_with_read.push(read);
     }
+    let review_source = review_repair
+        .map(|repair| {
+            repair
+                .observation(context.history)
+                .and_then(|(index, entry)| SourceView::from_read(index, entry))
+                .ok_or((
+                    RunOutcome::Blocked,
+                    format!("Cannot read current regression source for {}.", repair.path),
+                ))
+        })
+        .transpose()?;
     loop {
         let input = match mode {
             RequestMode::Full {
@@ -992,6 +1018,12 @@ pub(super) fn prepare_request(
             RequestMode::ReviewAssertion(finding) => {
                 context.regression_assertion_request(finding, output_tokens, &review_tools)
             }
+            RequestMode::ReviewRepair(repair) => context.review_repair_request(
+                repair.finding,
+                review_source.as_ref().expect("prepared review source"),
+                &review_tools,
+                output_tokens,
+            ),
             RequestMode::CompactNamedReview(review) => context
                 .compact_named_review_request(review, output_tokens, &compact_review_tools)
                 .unwrap_or_else(|| {
@@ -1024,12 +1056,19 @@ pub(super) fn prepare_request(
         };
         let output_budget_for_mode = input.max_output_tokens;
         let completion_only = mode.completion_only();
+        let review_decision = matches!(
+            mode,
+            RequestMode::ReviewDecision {
+                full_diff: true,
+                ..
+            }
+        ) && context.profile.uses_version_id();
         let verification_edit_ready = matches!(
             mode,
             RequestMode::VerificationRepair {
                 edit_ready: true,
                 ..
-            }
+            } | RequestMode::ReviewRepair(_)
         );
         let source_view = input.items.iter().find_map(|item| match item {
             PromptItem::SourceView(view) => Some(view),
@@ -1038,6 +1077,7 @@ pub(super) fn prepare_request(
         let verification_edit = if verification_edit_ready {
             Some(VerificationActions {
                 edits: source_view
+                    .or(review_source.as_ref())
                     .ok_or_else(|| {
                         (
                             RunOutcome::Failed,
@@ -1120,6 +1160,7 @@ pub(super) fn prepare_request(
                     cli_edit_ready: cli_contract && cli_edit_ready,
                     verification_edit,
                     compact_named_review,
+                    review_decision,
                     first_action,
                     visible_source: visible_source(),
                     token_reservation: None,
@@ -1197,6 +1238,7 @@ pub(super) fn prepare_request(
                     cli_edit_ready: cli_contract && cli_edit_ready,
                     verification_edit,
                     compact_named_review,
+                    review_decision,
                     first_action,
                     visible_source: visible_source(),
                     token_reservation: Some(TokenReservation {
@@ -2014,6 +2056,7 @@ mod tests {
             &mut context,
             None,
             None,
+            None,
             scope,
             &WireFixture,
             RequestLimits {
@@ -2143,6 +2186,7 @@ mod tests {
             &mut context,
             None,
             None,
+            None,
             scope,
             &WireFixture,
             RequestLimits {
@@ -2166,6 +2210,7 @@ mod tests {
         assert!(!tools.iter().any(|tool| tool["name"] == "verify"));
         let edit = prepare_request(
             &mut context,
+            None,
             None,
             None,
             scope,
@@ -2313,6 +2358,7 @@ mod tests {
         };
         let result = prepare_request(
             &mut context,
+            None,
             None,
             None,
             scope,
