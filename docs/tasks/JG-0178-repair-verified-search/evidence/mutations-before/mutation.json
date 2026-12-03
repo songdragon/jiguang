@@ -1,0 +1,10 @@
+{
+  "leading-space": {
+    "code": 0,
+    "regression_rejects_mutation": false
+  },
+  "last-match": {
+    "code": 0,
+    "regression_rejects_mutation": false
+  }
+}

@@ -24,6 +24,7 @@ mod source_view;
 mod verification;
 pub use source_view::SourceView;
 pub(crate) const REGRESSION_EXAMPLE_BYTES: usize = 5 * 1024;
+const FAKE_CLI_TOOL_RESULT_FIELDS: &str = "In status --events JSONL, select the tool_started row by intent.call.tool. Match intent.execution_id on that row to execution_id on tool_finished. Read result.output on the finished row.";
 pub(crate) const FAKE_CLI_FIXTURE: &str = concat!(
     "Launch with std::process::Command::new(env!(\"CARGO_BIN_EXE_jiguang\")) from the temporary workspace. Initialize it with workspace_setup_argv and check that it succeeds. Keep --data-dir outside it. Write fixture_contents and serialize only the script array. Pass each run_args entry as one argument, including inline JSON after --accept. Its argv runs an external program. ",
     "Read the Task ID from task.id in status --json and Run IDs from the top-level run_id of run_started rows in status --events. For two Runs of one Task, invalidate the first Run's verification by changing a fixture file, then resume with the original Task ID and the Fake script. Account for task-level rows with a null run_id in run-filter assertions. ",
@@ -443,8 +444,16 @@ impl Context<'_> {
             } else {
                 PromptItem::TaskProjection(facts)
             },
-            PromptItem::Feedback(source.edit_source_text().into()),
         ];
+        if source.tests_cli_tool_events() {
+            items.push(PromptItem::Instructions(FAKE_CLI_TOOL_RESULT_FIELDS));
+        }
+        if self.last_turn_hit_output_limit {
+            items.push(PromptItem::Instructions(
+                "The previous response reached its output limit. Send the edit_file call directly. Use a short exact old/new replacement for each changed block and keep untouched source out of the patch.",
+            ));
+        }
+        items.push(PromptItem::Feedback(source.edit_source_text().into()));
         items.extend(support.iter().map(|view| {
             PromptItem::Feedback(
                 format!(

@@ -272,6 +272,14 @@ impl<'a> SourceView<'a> {
             .join("\n\n")
     }
 
+    pub(super) fn tests_cli_tool_events(&self) -> bool {
+        self.source_view.iter().any(|file| {
+            file.source.contains("CARGO_BIN_EXE_jiguang")
+                && file.source.contains("--events")
+                && file.source.contains("tool_finished")
+        })
+    }
+
     pub(super) fn clear_digests(&mut self) {
         for file in &mut self.source_view {
             file.expected_sha256 = None;

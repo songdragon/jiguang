@@ -819,7 +819,7 @@ impl Context<'_> {
             source,
             output,
             tools,
-            "Implement the failing behavior in the indicated source file. Use the fresh observed source and version_id for one precise edit_file call. Put path and version_id at the top level and old and new in each edits entry. Keep shared helper signatures when the excerpt does not show every caller. Add a separate helper for the changed behavior if necessary, with its definition and use in the same edit. Preserve task boundaries, existing tests and lint policy. Create the registered test after this implementation. The runtime checks the edited workspace.",
+            "Implement the failing behavior in the indicated source file. The version_id in source_view is current for every shown range of that file. When the needed caller and definition are shown, use one edit_file now. At the top level give path and integer version_id. In edits give one object with exact old and new strings per range. Keep shared helper signatures when the excerpt does not show every caller. If necessary add a separate helper and its call in the same edit. Preserve task boundaries, tests and lint policy. Create the registered test after this implementation. If you need more evidence, name the missing path and range or symbol. The runtime checks the edited workspace.",
             json!({
                 "implementation_path": path,
                 "failed_behavior_output_untrusted": behavior,
@@ -843,6 +843,8 @@ impl Context<'_> {
         facts["task"] = task;
         facts["project_instructions"] = json!(self.project_instructions);
         facts["user_input"] = json!(self.user_input);
+        let tests_cli_tool_events =
+            facts["regression_path"].is_string() && source.tests_cli_tool_events();
         let facts = if self.profile == ProfileId::DeepSeekFlashMessagesV19
             && facts["implementation_path"].is_string()
         {
@@ -855,6 +857,9 @@ impl Context<'_> {
             facts,
             PromptItem::SourceView(source),
         ];
+        if tests_cli_tool_events {
+            items.push(PromptItem::Instructions(super::FAKE_CLI_TOOL_RESULT_FIELDS));
+        }
         if !self.feedback.is_empty() {
             items.push(PromptItem::Feedback(self.feedback.into()));
         }

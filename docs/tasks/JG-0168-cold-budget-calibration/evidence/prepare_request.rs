@@ -144,6 +144,8 @@ fn wire_facts(wire: &Value) -> Value {
         }),
         "repeated_read_receipts": wire.to_string().matches("are already shown for this SHA-256 above").count(),
         "includes_local_compatibility_guidance": wire.to_string().contains("Keep shared helper signatures"),
+        "has_current_edit_version_guidance": wire.to_string().contains("is current for every shown range"),
+        "has_cli_tool_result_fields": wire.to_string().contains("select the tool_started row by intent.call.tool"),
         "includes_new_method_body_guidance": wire.to_string().contains("Include each new method's working body"),
         "has_shared_arity_repair": wire.to_string().contains("Same arity error at"),
         "has_changed_arity_caller": wire.to_string().contains("preview(line, 512, Some(query))"),

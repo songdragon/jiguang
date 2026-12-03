@@ -1,0 +1,23 @@
+Task: e22b30a8-9eb4-44b3-a997-6a5cc1aab1f4
+Run: 1bafbae6-e661-4084-80a9-00592796c42d
+Model profile: openai-responses-v9
+Model request 1 (16687 bytes, contract review)
+Run outcome: Completed
+The preview preserves lines up to 512 bytes and keeps the first literal match visible on longer lines without splitting UTF-8 characters or exceeding 512 bytes, including omission markers. The durable-output regression checks the exact text after the location prefix and uses distinguishable contexts to catch selection of the second match. Only the three allowed files changed. The recorded behavior check failed before editing, and all five registered checks passed on the final diff.
+Model requests: 1 | Tools: 0 | Known tokens: 4327
+Verified behavior: ["/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", "-I", "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", "behavior", "--case", "/private/tmp/jg177/cold-search/openai-search"]
+  stdout: /private/tmp/jg177/cold-search/openai-search/state/fefcdda0568e9d6838d782385ca5217ab4d02a331ca77955767e140374b5d7a0/e22b30a8-9eb4-44b3-a997-6a5cc1aab1f4/artifacts/1719133aaa8c13da822c7b5ee402bff4fd39609b26c0fadd0c179068c8e1f246
+  stderr: /private/tmp/jg177/cold-search/openai-search/state/fefcdda0568e9d6838d782385ca5217ab4d02a331ca77955767e140374b5d7a0/e22b30a8-9eb4-44b3-a997-6a5cc1aab1f4/artifacts/ee1d3fffa2022e962e63e0dbe4d35c9c198450a20c29fc09030f635dbb38bfcd
+Verified compile: ["/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", "-I", "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", "compile", "--case", "/private/tmp/jg177/cold-search/openai-search"]
+  stdout: /private/tmp/jg177/cold-search/openai-search/state/fefcdda0568e9d6838d782385ca5217ab4d02a331ca77955767e140374b5d7a0/e22b30a8-9eb4-44b3-a997-6a5cc1aab1f4/artifacts/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  stderr: /private/tmp/jg177/cold-search/openai-search/state/fefcdda0568e9d6838d782385ca5217ab4d02a331ca77955767e140374b5d7a0/e22b30a8-9eb4-44b3-a997-6a5cc1aab1f4/artifacts/8bc152100b1b774573fb3e38eae22f59fc66db507484acbe07c98e51c9273d70
+Verified format: ["/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", "-I", "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", "format", "--case", "/private/tmp/jg177/cold-search/openai-search"]
+  stdout: /private/tmp/jg177/cold-search/openai-search/state/fefcdda0568e9d6838d782385ca5217ab4d02a331ca77955767e140374b5d7a0/e22b30a8-9eb4-44b3-a997-6a5cc1aab1f4/artifacts/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  stderr: /private/tmp/jg177/cold-search/openai-search/state/fefcdda0568e9d6838d782385ca5217ab4d02a331ca77955767e140374b5d7a0/e22b30a8-9eb4-44b3-a997-6a5cc1aab1f4/artifacts/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+Verified quality: ["/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", "-I", "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", "quality", "--case", "/private/tmp/jg177/cold-search/openai-search"]
+  stdout: /private/tmp/jg177/cold-search/openai-search/state/fefcdda0568e9d6838d782385ca5217ab4d02a331ca77955767e140374b5d7a0/e22b30a8-9eb4-44b3-a997-6a5cc1aab1f4/artifacts/ddca7b1e17662e2a4ec122809457cab8c592fedb62ea313a98587af6ad246975
+  stderr: /private/tmp/jg177/cold-search/openai-search/state/fefcdda0568e9d6838d782385ca5217ab4d02a331ca77955767e140374b5d7a0/e22b30a8-9eb4-44b3-a997-6a5cc1aab1f4/artifacts/f2d3ef7d88a9d3f33397157a0e0686f43007cc336f913c45cd02dc2ff59a7cec
+Verified regression: ["cargo", "test", "-p", "jiguang-cli", "--test", "search_preview", "--locked", "--offline", "--target-dir", "/private/tmp/jg177/cold-search/openai-search/target"]
+  stdout: /private/tmp/jg177/cold-search/openai-search/state/fefcdda0568e9d6838d782385ca5217ab4d02a331ca77955767e140374b5d7a0/e22b30a8-9eb4-44b3-a997-6a5cc1aab1f4/artifacts/dbe0c89aa4f7747777cf8731da67132a63c6771f450c7d184d75cef306a15673
+  stderr: /private/tmp/jg177/cold-search/openai-search/state/fefcdda0568e9d6838d782385ca5217ab4d02a331ca77955767e140374b5d7a0/e22b30a8-9eb4-44b3-a997-6a5cc1aab1f4/artifacts/346a5e14be76f6217d24ed2d891f049f3929191194ecc184af855e62d0ba05ff
+Workspace diff: /private/tmp/jg177/cold-search/openai-search/state/fefcdda0568e9d6838d782385ca5217ab4d02a331ca77955767e140374b5d7a0/e22b30a8-9eb4-44b3-a997-6a5cc1aab1f4/artifacts/4c2a8013fb0ce33d0031e9382ba9ef98d61512e59bcaab65642c8a02236b5d56

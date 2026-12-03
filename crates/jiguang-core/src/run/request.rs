@@ -725,13 +725,13 @@ impl<'a> RequestMode<'a, '_> {
     }
 
     fn discovery_receipt_projection(self, context: &Context<'_>) -> Option<InputProjection> {
-        if self.is_metered_full_review(context)
+        if context.profile == ProfileId::OpenAiResponsesV9
             && matches!(
                 self,
                 Self::ReviewDecision {
                     full_diff: true,
                     ..
-                }
+                } | Self::ReviewRepair(_)
             )
         {
             return Some(InputProjection::ResponsesSource);
