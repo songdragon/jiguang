@@ -1225,7 +1225,7 @@ async fn execute_batch(
             skip_remainder(ledger, store, observe, reason)?;
             return Ok(Some((outcome, message)));
         }
-        if status == ToolStatus::Error {
+        if status == ToolStatus::Error && !early_checks::continue_baseline_discovery(ledger, run) {
             // The model can inspect the error before proposing the remaining operations again.
             skip_remainder(ledger, store, observe, BatchStop::ToolFailed)?;
         }

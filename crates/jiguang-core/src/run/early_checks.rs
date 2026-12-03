@@ -7,7 +7,32 @@ use crate::{
     task::AcceptanceCriterion,
 };
 
-use super::{Run, delivery::DeliveryBudget, diagnostic_repair::current_failure};
+use super::{
+    Run,
+    delivery::{DeliveryBudget, is_discovery},
+    diagnostic_repair::current_failure,
+};
+
+pub(super) fn continue_baseline_discovery(ledger: &Ledger, run: &Run) -> bool {
+    let Some(entry) = ledger.history.last() else {
+        return false;
+    };
+    let ToolCall::Verify { criterion_id } = &entry.intent.call else {
+        return false;
+    };
+    let Some(check) = ledger.task.criterion(criterion_id) else {
+        return false;
+    };
+    check.after_write.is_none()
+        && entry
+            .failed_verification(check, run.task_revision)
+            .is_some_and(|proof| proof.before == run.baseline)
+        && ledger.pending_batch.as_ref().is_some_and(|batch| {
+            batch.calls[batch.next..]
+                .iter()
+                .all(|planned| is_discovery(&planned.call))
+        })
+}
 
 pub(super) fn near_delivery_budget(run: &Run, remaining_tokens: u64) -> bool {
     let output = run.budget.output_tokens;

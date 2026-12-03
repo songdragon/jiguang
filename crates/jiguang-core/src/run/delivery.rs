@@ -376,7 +376,7 @@ impl<'a> DeliveryBudget<'a> {
     }
 }
 
-fn is_discovery(call: &ToolCall) -> bool {
+pub(super) fn is_discovery(call: &ToolCall) -> bool {
     matches!(
         call,
         ToolCall::ReadFile { .. }

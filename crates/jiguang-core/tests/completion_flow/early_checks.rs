@@ -31,6 +31,77 @@ fn call_batch(calls: impl IntoIterator<Item = ToolCall>) -> ModelTurn {
 }
 
 #[tokio::test]
+async fn reproduced_baseline_failure_keeps_the_native_read_result() {
+    let (report, model) = replay(
+        task(),
+        [
+            batch([native_verify("baseline"), native_read("source")]),
+            done(),
+        ],
+        [ToolStatus::Error, ToolStatus::Ok],
+        2,
+    )
+    .await;
+    assert_ne!(report.outcome, RunOutcome::Completed);
+    assert_eq!(report.tools, 2);
+    let items = model.requests[1]["items"].as_array().unwrap();
+    let result = |id| {
+        &items
+            .iter()
+            .find(|item| item["kind"] == "tool_result" && item["value"]["call_id"] == id)
+            .unwrap()["value"]["result"]
+    };
+    assert_eq!(result("baseline")["verification_evidence"]["exit_code"], 1);
+    assert_eq!(result("source")["status"], "ok");
+}
+
+#[tokio::test]
+async fn failed_verification_stops_a_mixed_batch_or_a_probe_of_changed_source() {
+    let check = || ToolCall::Verify {
+        criterion_id: "check-1".into(),
+    };
+    let read = || ToolCall::Search {
+        query: "fixture".into(),
+        path: None,
+    };
+    let write = || write("src/lib.rs", "old", "new");
+    let stop = ModelTurn::NeedsInput {
+        message: "stop".into(),
+    };
+    for (turns, executed) in [
+        (
+            vec![call_batch([check(), read(), write()]), stop.clone()],
+            vec![ToolStatus::Error],
+        ),
+        (
+            vec![
+                ModelTurn::tool(write()),
+                call_batch([check(), read()]),
+                stop,
+            ],
+            vec![ToolStatus::Ok, ToolStatus::Error],
+        ),
+    ] {
+        let expected = executed.len() as u64;
+        let (report, _, ledger) = replay_with(
+            task(),
+            turns,
+            executed,
+            Budget::default(),
+            &CancellationToken::new(),
+            |_| {},
+        )
+        .await;
+        assert_eq!(report.outcome, RunOutcome::NeedsInput);
+        assert_eq!(report.tools, expected);
+        assert_eq!(
+            ledger.history.last().unwrap().result.status,
+            ToolStatus::Skipped
+        );
+    }
+}
+
+#[tokio::test]
 async fn overlarge_discovery_batch_preserves_tools_for_the_regression_and_check() {
     let probe = |query: &str| ToolCall::Search {
         query: query.into(),

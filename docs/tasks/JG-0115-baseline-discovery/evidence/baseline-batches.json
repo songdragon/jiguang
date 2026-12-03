@@ -1,0 +1,41 @@
+{
+  "deepseek-events": {
+    "event_log_sha256": "42d59ee2b5cbcd1660a0225ff4ba524288de6aa5eeaa92781a074438fcc06058",
+    "batch_seq": 5,
+    "planned_calls": [
+      {
+        "tool": "verify",
+        "criterion_id": "behavior"
+      },
+      {
+        "tool": "list_files",
+        "path": "crates/jiguang-cli"
+      }
+    ],
+    "completed_seq": 7,
+    "failed_baseline_exit_code": 1,
+    "same_snapshot": true,
+    "batch_stop_seq": 8,
+    "batch_stop": "tool_failed"
+  },
+  "deepseek-search": {
+    "event_log_sha256": "0d54ce92113dfc71542087e253399af4fc86e822fa3c55ca56887af0226c8ea3",
+    "batch_seq": 5,
+    "planned_calls": [
+      {
+        "tool": "verify",
+        "criterion_id": "behavior"
+      },
+      {
+        "tool": "search",
+        "query": "search",
+        "path": "crates/jiguang-core/src/tool_specs.rs"
+      }
+    ],
+    "completed_seq": 7,
+    "failed_baseline_exit_code": 1,
+    "same_snapshot": true,
+    "batch_stop_seq": 8,
+    "batch_stop": "tool_failed"
+  }
+}

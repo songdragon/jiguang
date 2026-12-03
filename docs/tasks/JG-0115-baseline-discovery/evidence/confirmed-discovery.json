@@ -1,0 +1,12 @@
+{
+  "batch_seq": 5,
+  "failed_verification_seq": 7,
+  "completed_discovery_seq": 9,
+  "next_request_seq": 10,
+  "discovery": {
+    "tool": "search",
+    "query": "search_preview",
+    "path": null
+  },
+  "discovery_output": "Matches: 0. Unreadable, non-text or oversized files skipped: 2. Limited: false.\n"
+}
