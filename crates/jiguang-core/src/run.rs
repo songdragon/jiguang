@@ -24,6 +24,7 @@ pub(crate) mod contract_review;
 pub(crate) mod delivery;
 mod diagnostic_repair;
 mod early_checks;
+pub(crate) use early_checks::cli_contract_sources;
 mod failure;
 mod file_version;
 pub(crate) mod input_calibration;
@@ -389,6 +390,18 @@ async fn drive(
         let delivery_action =
             early_checks::compile_after_failed_behavior(ledger, run, &workspace, &missing)
                 .or_else(|| {
+                    (!model.preserves_request_prefix())
+                        .then(|| {
+                            early_checks::cli_contract_observation(
+                                ledger,
+                                run,
+                                &workspace,
+                                delivery.as_ref(),
+                            )
+                        })
+                        .flatten()
+                })
+                .or_else(|| {
                     early_checks::behavior_after_preflight(ledger, run, &workspace, &missing)
                 })
                 .or_else(|| {
@@ -532,6 +545,7 @@ async fn drive(
             completion_only,
             repair_only,
             compact_delivery,
+            cli_contract,
             compact_named_review,
             first_action,
             visible_source,
@@ -649,6 +663,7 @@ async fn drive(
                     DeliveryMode::FirstAction(action, &visible_source, &restored_source)
                 }
                 None if compact_delivery => DeliveryMode::Regression,
+                None if cli_contract => DeliveryMode::CliContract,
                 None => DeliveryMode::Normal,
             };
             validate_reply(
@@ -821,6 +836,7 @@ async fn drive(
                     ModelTurn::ToolBatch { calls } => calls,
                     _ => unreachable!("non-tool turns handled above"),
                 };
+                let before_batch = ledger.history.len();
                 // Replay focused edits as observations because their request can use a different thinking mode.
                 let calls = calls
                     .into_iter()
@@ -856,7 +872,8 @@ async fn drive(
                     && ledger
                         .history
                         .last()
-                        .is_some_and(|entry| matches!(entry.intent.call, ToolCall::EditFile { .. }))
+                        .and_then(|entry| entry.confirmed_single_file_edit())
+                        .is_some()
                 {
                     recovery.record_edit_attempt();
                 }
@@ -871,12 +888,22 @@ async fn drive(
                         restored_source.record_observation(entry);
                     }
                 }
-                if let Some(check) = repair_recheck {
-                    if ledger
-                        .history
-                        .last()
-                        .and_then(|entry| entry.confirmed_single_file_edit())
-                        .is_some()
+                let cli_edited = cli_contract
+                    && ledger.history[before_batch..]
+                        .iter()
+                        .any(|entry| entry.confirmed_single_file_edit().is_some());
+                let check = repair_recheck.or_else(|| {
+                    cli_edited.then(|| ToolCall::Verify {
+                        criterion_id: "behavior".into(),
+                    })
+                });
+                if let Some(check) = check {
+                    if cli_edited
+                        || ledger
+                            .history
+                            .last()
+                            .and_then(|entry| entry.confirmed_single_file_edit())
+                            .is_some()
                     {
                         queue_runtime_tool(ledger, store, check, &mut control.on_event)?;
                         if let Some(outcome) =
@@ -963,6 +990,7 @@ fn recover_pending(
 enum DeliveryMode<'a> {
     Normal,
     Regression,
+    CliContract,
     FirstAction(
         delivery::FirstAction,
         &'a SourceCoverage,
@@ -994,6 +1022,9 @@ fn validate_reply(
                     DeliveryMode::Regression => delivery
                         .map_or(Ok(()), |budget| budget.validate_compact_batch(calls))
                         .map(|()| None),
+                    DeliveryMode::CliContract => {
+                        validate_cli_contract_calls(calls, &ledger.task).map(|()| None)
+                    }
                     DeliveryMode::FirstAction(action, visible, restored) => action
                         .select(calls, delivery, ledger, visible, restored)
                         .map(Some),
@@ -1021,6 +1052,28 @@ fn validate_reply(
         }
     }
     Ok((reply, restores_source))
+}
+
+fn validate_cli_contract_calls(
+    calls: &[ToolRequest],
+    task: &crate::task::Task,
+) -> Result<(), &'static str> {
+    let allowed = calls.iter().all(|request| match &request.call {
+        ToolCall::EditFile { path, .. } => task.names_path(std::path::Path::new(path)),
+        ToolCall::ReadFile {
+            path,
+            start_line: Some(start),
+            end_line: Some(end),
+        } => {
+            task.names_path(std::path::Path::new(path))
+                && *start > 0
+                && end.checked_sub(*start).is_some_and(|count| count < 100)
+        }
+        _ => false,
+    });
+    allowed.then_some(()).ok_or(
+        "The current behavior failure has already been recorded. Edit the named files, or read bounded lines from a named file if needed. Verification runs after a confirmed edit.",
+    )
 }
 
 fn resolve_line_edits(

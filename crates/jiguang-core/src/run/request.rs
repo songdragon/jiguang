@@ -44,7 +44,9 @@ pub(super) fn observed_checks<'a>(
     run: &Run,
     workspace: &Snapshot,
 ) -> Vec<ObservedCheck<'a>> {
-    if !run.profile.shows_check_history() {
+    let generated_baseline_footer =
+        run.profile == ProfileId::BaselineV1 && ledger.task.has_registered_command_footer();
+    if !run.profile.shows_check_history() && !generated_baseline_footer {
         return Vec::new();
     }
     let show_repeated_failures = run.profile.preserves_responses_task_history();
@@ -190,6 +192,7 @@ pub(super) struct PreparedRequest {
     pub(super) completion_only: bool,
     pub(super) repair_only: bool,
     pub(super) compact_delivery: bool,
+    pub(super) cli_contract: bool,
     pub(super) compact_named_review: bool,
     pub(super) first_action: Option<FirstAction>,
     pub(super) visible_source: SourceCoverage,
@@ -243,6 +246,7 @@ enum RequestMode<'a, 'r> {
         tighten_source_view: bool,
     },
     CompactDelivery,
+    CliContract(&'a serde_json::Value),
     Repair(&'a RepairView<'r>),
     CompactRepair(&'a RepairView<'r>),
     Completion,
@@ -268,7 +272,10 @@ impl RequestMode<'_, '_> {
         if self.is_scoped_edit(context) {
             return InputProjection::ScopedEdit;
         }
-        if self.is_scoped_recheck() || self.is_responses_delivery(context) {
+        if self.is_scoped_recheck()
+            || self.is_responses_delivery(context)
+            || matches!(self, Self::CliContract(_))
+        {
             return InputProjection::ScopedRequest;
         }
         match context.profile {
@@ -314,6 +321,7 @@ impl RequestMode<'_, '_> {
             {
                 1024
             }
+            Self::CliContract(_) => 1536,
             Self::ContractReview { .. }
             | Self::CompactNamedReview(_)
             | Self::ReviewAssertion(_) => 1024,
@@ -484,6 +492,7 @@ impl RequestMode<'_, '_> {
         if matches!(self, Self::Full { .. })
             || self.is_scoped_recheck()
             || self.is_responses_delivery(context)
+            || matches!(self, Self::CliContract(_))
         {
             return calibration.measure(bytes);
         }
@@ -612,6 +621,9 @@ pub(super) fn prepare_request(
     let review_assertion = review
         .filter(|_| context.profile.uses_version_id())
         .and_then(|review| review.regression_assertion(context.task, context.history));
+    let cli_contract = (!preserves_request_prefix)
+        .then(|| context.cli_contract_evidence())
+        .flatten();
     let review_near_limit = remaining_tokens < output_budget.saturating_mul(2);
     let mut mode = match (review, repair) {
         (Some(_), _) if let Some(finding) = &review_assertion => {
@@ -632,6 +644,7 @@ pub(super) fn prepare_request(
         (_, Some(view)) if !view.awaiting_assertion_edit() || view.awaiting_registered_edit() => {
             RequestMode::Repair(view)
         }
+        _ if let Some(evidence) = &cli_contract => RequestMode::CliContract(evidence),
         _ if !preserves_request_prefix && context.regression_ready() => {
             RequestMode::CompactDelivery
         }
@@ -695,6 +708,16 @@ pub(super) fn prepare_request(
             })
         })
         .collect();
+    let cli_tools: Vec<_> = if cli_contract.is_some() {
+        context
+            .tools
+            .iter()
+            .filter(|tool| matches!(tool.name, "read_file" | "edit_file" | "request_input"))
+            .cloned()
+            .collect()
+    } else {
+        Vec::new()
+    };
     let compact_tools = context
         .delivery
         .and_then(|plan| plan.compact_tools(context.tools))
@@ -713,6 +736,9 @@ pub(super) fn prepare_request(
             }
             RequestMode::CompactDelivery => {
                 context.compact_delivery_request(&compact_tools, output_tokens)
+            }
+            RequestMode::CliContract(facts) => {
+                context.cli_contract_request(facts, &cli_tools, output_tokens)
             }
             RequestMode::Repair(repair) => repair.request(context, output_tokens, false),
             RequestMode::CompactRepair(repair) => repair.request(context, output_tokens, true),
@@ -756,6 +782,7 @@ pub(super) fn prepare_request(
         let completion_only = mode.completion_only();
         let repair_only = matches!(mode, RequestMode::Repair(_) | RequestMode::CompactRepair(_));
         let compact_delivery = matches!(mode, RequestMode::CompactDelivery);
+        let cli_contract = matches!(mode, RequestMode::CliContract(_));
         let compact_named_review = matches!(mode, RequestMode::CompactNamedReview(_));
         let first_action = match mode {
             RequestMode::Full { .. } => first_action,
@@ -798,6 +825,7 @@ pub(super) fn prepare_request(
                     completion_only,
                     repair_only,
                     compact_delivery,
+                    cli_contract,
                     compact_named_review,
                     first_action,
                     visible_source: visible_source(),
@@ -849,6 +877,7 @@ pub(super) fn prepare_request(
                     completion_only,
                     repair_only,
                     compact_delivery,
+                    cli_contract,
                     compact_named_review,
                     first_action,
                     visible_source: visible_source(),

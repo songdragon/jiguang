@@ -781,7 +781,7 @@ pub(super) fn rejected_cli_subcommand(diagnostic: &str) -> Option<&str> {
     .then_some(command)
 }
 
-pub(super) fn rejected_cli_argument(diagnostic: &str) -> Option<&str> {
+pub(in crate::run) fn rejected_cli_argument(diagnostic: &str) -> Option<&str> {
     if !diagnostic.contains("Usage:") {
         return None;
     }
@@ -1097,7 +1097,7 @@ fn projected_source(
     Some(projected)
 }
 
-pub(super) fn numbered_row(line: &str) -> Option<(usize, &str)> {
+pub(in crate::run) fn numbered_row(line: &str) -> Option<(usize, &str)> {
     let (number, code) = line.split_once(" | ")?;
     Some((positive_number(number)?, code))
 }

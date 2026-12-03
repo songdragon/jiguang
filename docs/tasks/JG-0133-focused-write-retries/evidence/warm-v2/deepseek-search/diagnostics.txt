@@ -1,0 +1,63 @@
+Command ["/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", "-I", "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", "compile", "--case", "/private/tmp/jg132/cold-matrix/deepseek-search"] exited with exit status: 101.
+stdout:
+
+stderr:
+    Checking jiguang-platform v0.1.0 (/private/tmp/jg132/cold-matrix/deepseek-search/workspace/crates/jiguang-platform)
+error[E0425]: cannot find value `SEARCH_PREVIEW_MAX_BYTES` in this scope
+   --> crates/jiguang-platform/src/tools.rs:446:48
+    |
+446 |                     preview_match(line, query, SEARCH_PREVIEW_MAX_BYTES)
+    |                                                ^^^^^^^^^^^^^^^^^^^^^^^^ not found in this scope
+
+error[E0425]: cannot find function `preview_match` in this scope
+   --> crates/jiguang-platform/src/tools.rs:446:21
+    |
+446 |                     preview_match(line, query, SEARCH_PREVIEW_MAX_BYTES)
+    |                     ^^^^^^^^^^^^^ not found in this scope
+
+For more information about this error, try `rustc --explain E0425`.
+error: could not compile `jiguang-platform` (lib) due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `jiguang-platform` (lib test) due to 2 previous errors
+
+Command ["/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", "-I", "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", "compile", "--case", "/private/tmp/jg132/cold-matrix/deepseek-search"] exited with exit status: 101.
+stdout:
+
+stderr:
+    Checking jiguang-platform v0.1.0 (/private/tmp/jg132/cold-matrix/deepseek-search/workspace/crates/jiguang-platform)
+error[E0425]: cannot find value `SEARCH_PREVIEW_MAX_BYTES` in this scope
+   --> crates/jiguang-platform/src/tools.rs:446:55
+    |
+446 |                     preview_search_match(line, query, SEARCH_PREVIEW_MAX_BYTES)
+    |                                                       ^^^^^^^^^^^^^^^^^^^^^^^^ not found in this scope
+
+error[E0425]: cannot find function `preview_search_match` in this scope
+   --> crates/jiguang-platform/src/tools.rs:446:21
+    |
+446 |                     preview_search_match(line, query, SEARCH_PREVIEW_MAX_BYTES)
+    |                     ^^^^^^^^^^^^^^^^^^^^ not found in this scope
+
+For more information about this error, try `rustc --explain E0425`.
+error: could not compile `jiguang-platform` (lib) due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `jiguang-platform` (lib test) due to 2 previous errors
+
+Command ["/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", "-I", "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", "behavior", "--case", "/private/tmp/jg132/cold-matrix/deepseek-search"] exited with exit status: 101.
+stdout:
+
+stderr:
+   Compiling jiguang-platform v0.1.0 (/private/tmp/jg132/cold-matrix/deepseek-search/workspace/crates/jiguang-platform)
+error[E0425]: cannot find value `SEARCH_PREVIEW_MAX_BYTES` in this scope
+   --> crates/jiguang-platform/src/tools.rs:446:55
+    |
+446 |                     preview_search_match(line, query, SEARCH_PREVIEW_MAX_BYTES)
+    |                                                       ^^^^^^^^^^^^^^^^^^^^^^^^ not found in this scope
+
+error[E0425]: cannot find function `preview_search_match` in this scope
+   --> crates/jiguang-platform/src/tools.rs:446:21
+    |
+446 |                     preview_search_match(line, query, SEARCH_PREVIEW_MAX_BYTES)
+    |                     ^^^^^^^^^^^^^^^^^^^^ not found in this scope
+
+For more information about this error, try `rustc --explain E0425`.
+error: could not compile `jiguang-platform` (lib) due to 2 previous errors

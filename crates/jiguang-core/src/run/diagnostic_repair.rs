@@ -1125,8 +1125,10 @@ impl RepairView<'_> {
                 "Supply a nonempty edits list. This focused repair takes one replacement unless it covers a registered assertion or named compiler site.",
             );
         }
-        if self.focus.fake_script_format_failed() && edits.iter().all(|edit| edit.old == edit.new) {
-            return Err("Supply at least one replacement that changes the malformed action.");
+        if edits.iter().all(|edit| edit.old == edit.new) {
+            return Err(
+                "Supply at least one replacement that changes the observed source. The current file version is still valid.",
+            );
         }
         if let Some(command) = self.focus.rejected_cli_subcommand()
             && edits.iter().any(|edit| {
@@ -1290,6 +1292,7 @@ impl RepairView<'_> {
                     Cause::CompilerSite(
                         compiler_site::Kind::MissingMethod { .. }
                             | compiler_site::Kind::ArgumentTypeMismatch
+                            | compiler_site::Kind::UnresolvedNames { .. }
                     ) | Cause::BehaviorAfterEdit
                         | Cause::RegressionBuild { .. }
                         | Cause::SignatureLint(_)

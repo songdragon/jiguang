@@ -1,0 +1,186 @@
+{
+  "openai-events": {
+    "baseline": {
+      "binary_sha256": "e1068f95508d129a16ffd8a76709b4ce01b141a0b83d4ea010a1b94d30a063f4",
+      "wire_bytes": 27186,
+      "runtime_calls": [],
+      "tools": [
+        "list_files",
+        "read_file",
+        "read_artifact",
+        "search",
+        "write_file",
+        "run_command",
+        "verify",
+        "request_input",
+        "edit_file"
+      ],
+      "legacy_generated_command_footer": false,
+      "executor_argv_in_task": false,
+      "current_behavior_failure_visible": true,
+      "points_to_verify_id": false,
+      "cli_declaration_visible": false,
+      "cli_dispatch_visible": false,
+      "unresolved_symbol_visible": false,
+      "isolated_checkpoint_patch_unchanged": true
+    },
+    "candidate": {
+      "binary_sha256": "40163e539d02d153277f7bac4b8896e86cdc208f44b102134cea71edb9628018",
+      "wire_bytes": 14507,
+      "runtime_calls": [
+        {
+          "tool": "search",
+          "query": "Status {",
+          "path": "crates/jiguang-cli/src"
+        },
+        {
+          "tool": "read_file",
+          "path": "crates/jiguang-cli/src/main.rs",
+          "start_line": 47,
+          "end_line": 117
+        },
+        {
+          "tool": "read_file",
+          "path": "crates/jiguang-cli/src/commands.rs",
+          "start_line": 182,
+          "end_line": 252
+        }
+      ],
+      "tools": [
+        "read_file",
+        "request_input",
+        "edit_file"
+      ],
+      "legacy_generated_command_footer": false,
+      "executor_argv_in_task": false,
+      "current_behavior_failure_visible": true,
+      "points_to_verify_id": false,
+      "cli_declaration_visible": true,
+      "cli_dispatch_visible": true,
+      "unresolved_symbol_visible": false,
+      "isolated_checkpoint_patch_unchanged": true
+    }
+  },
+  "deepseek-search": {
+    "baseline": {
+      "binary_sha256": "e1068f95508d129a16ffd8a76709b4ce01b141a0b83d4ea010a1b94d30a063f4",
+      "wire_bytes": 7681,
+      "runtime_calls": [],
+      "tools": [
+        "edit_file"
+      ],
+      "legacy_generated_command_footer": false,
+      "executor_argv_in_task": false,
+      "current_behavior_failure_visible": false,
+      "points_to_verify_id": false,
+      "cli_declaration_visible": false,
+      "cli_dispatch_visible": false,
+      "unresolved_symbol_visible": true,
+      "isolated_checkpoint_patch_unchanged": true
+    },
+    "candidate": {
+      "binary_sha256": "40163e539d02d153277f7bac4b8896e86cdc208f44b102134cea71edb9628018",
+      "wire_bytes": 7681,
+      "runtime_calls": [],
+      "tools": [
+        "edit_file"
+      ],
+      "legacy_generated_command_footer": false,
+      "executor_argv_in_task": false,
+      "current_behavior_failure_visible": false,
+      "points_to_verify_id": false,
+      "cli_declaration_visible": false,
+      "cli_dispatch_visible": false,
+      "unresolved_symbol_visible": true,
+      "isolated_checkpoint_patch_unchanged": true
+    }
+  },
+  "glm-search": {
+    "baseline": {
+      "binary_sha256": "e1068f95508d129a16ffd8a76709b4ce01b141a0b83d4ea010a1b94d30a063f4",
+      "wire_bytes": 14935,
+      "runtime_calls": [],
+      "tools": [
+        "read_file",
+        "read_artifact",
+        "search",
+        "apply_patch",
+        "write_file",
+        "run_command",
+        "verify",
+        "request_input"
+      ],
+      "legacy_generated_command_footer": true,
+      "executor_argv_in_task": true,
+      "current_behavior_failure_visible": false,
+      "points_to_verify_id": false,
+      "cli_declaration_visible": false,
+      "cli_dispatch_visible": false,
+      "unresolved_symbol_visible": false,
+      "isolated_checkpoint_patch_unchanged": true
+    },
+    "candidate": {
+      "binary_sha256": "40163e539d02d153277f7bac4b8896e86cdc208f44b102134cea71edb9628018",
+      "wire_bytes": 13001,
+      "runtime_calls": [],
+      "tools": [
+        "read_file",
+        "read_artifact",
+        "search",
+        "apply_patch",
+        "write_file",
+        "run_command",
+        "verify",
+        "request_input"
+      ],
+      "legacy_generated_command_footer": false,
+      "executor_argv_in_task": false,
+      "current_behavior_failure_visible": true,
+      "points_to_verify_id": true,
+      "cli_declaration_visible": false,
+      "cli_dispatch_visible": false,
+      "unresolved_symbol_visible": false,
+      "isolated_checkpoint_patch_unchanged": true
+    }
+  },
+  "recorded_proposals": {
+    "no_op_edit": {
+      "first_bytes": 7681,
+      "retry_bytes": 7888,
+      "same_tool_choices": true,
+      "executed_calls": [],
+      "recorded_errors": [
+        "Supply at least one replacement that changes the observed source. The current file version is still valid."
+      ],
+      "isolated_checkpoint_patch_unchanged": true
+    },
+    "repeated_behavior_check": {
+      "first_bytes": 14507,
+      "retry_bytes": 14799,
+      "same_tool_choices": true,
+      "executed_calls": [
+        {
+          "tool": "search",
+          "query": "Status {",
+          "path": "crates/jiguang-cli/src"
+        },
+        {
+          "tool": "read_file",
+          "path": "crates/jiguang-cli/src/main.rs",
+          "start_line": 47,
+          "end_line": 117
+        },
+        {
+          "tool": "read_file",
+          "path": "crates/jiguang-cli/src/commands.rs",
+          "start_line": 182,
+          "end_line": 252
+        }
+      ],
+      "recorded_errors": [
+        "The current behavior failure has already been recorded. Edit the named files, or read bounded lines from a named file if needed. Verification runs after a confirmed edit."
+      ],
+      "isolated_checkpoint_patch_unchanged": true
+    }
+  }
+}

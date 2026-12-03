@@ -25,3 +25,5 @@ GPT 分页冷测在正式独立评分前修改了 SQLite 实现，但没有接�
 | GLM-5.4 | 10,435 token。重复验证和已读取的源码，进展停滞。 | 16,600 token。登记验收重复被当作普通命令，一次重复读取，没写入。 |
 
 桌面对照的独立得分为 Antigravity 2/2、ZCode 1/2。本轮的工程差距仍集中在首个有效写入、写后跨层交付和小预算下的修复请求。下一轮先用六例真实账本回放三个决策。GLM 用登记验收 ID 驱动工具选择，压缩提示中的重复命令和已见源码。GPT 发现外部 CLI 契约未满足后，需要给命名入口及最小版本源码安排明确的下一步。Flash 的局部编译修复要实际写入缺失定义，把推理与代码输出额度分别观察。三处均由离线证据验证后再决定付费复测范围。[GLM 搜索日志](evidence/cold-matrix/glm-search/run.log) · [GPT 分页回执](evidence/cold-matrix/openai-events/receipt.json) · [Flash 编译诊断](evidence/cold-matrix/deepseek-search/registered-diagnostics.txt)
+
+定向续作及重复验收、空编辑的回放见 [JG-0133](../JG-0133-focused-write-retries/README.md)。

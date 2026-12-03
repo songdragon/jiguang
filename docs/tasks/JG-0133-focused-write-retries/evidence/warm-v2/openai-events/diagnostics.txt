@@ -1,0 +1,37 @@
+Command ["/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", "-I", "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", "behavior", "--case", "/private/tmp/jg132/cold-matrix/openai-events"] exited with exit status: 101.
+stdout:
+
+stderr:
+   Compiling jiguang-cli v0.1.0 (/private/tmp/jg132/cold-matrix/openai-events/workspace/crates/jiguang-cli)
+error[E0027]: pattern does not mention fields `run_id`, `limit`
+   --> crates/jiguang-cli/src/commands.rs:200:9
+    |
+200 | /         Action::Status {
+201 | |             task,
+202 | |             events,
+203 | |             after,
+204 | |             json,
+205 | |         } => {
+    | |_________^ missing fields `run_id`, `limit`
+    |
+help: include the missing fields in the pattern
+    |
+204 -             json,
+205 -         } => {
+204 +             json, run_id, limit } => {
+    |
+help: if you don't care about these missing fields, you can explicitly ignore them
+    |
+204 -             json,
+205 -         } => {
+204 +             json, run_id: _, limit: _ } => {
+    |
+help: or always ignore missing fields here
+    |
+204 -             json,
+205 -         } => {
+204 +             json, .. } => {
+    |
+
+For more information about this error, try `rustc --explain E0027`.
+error: could not compile `jiguang-cli` (bin "jiguang") due to 1 previous error

@@ -47,6 +47,10 @@ impl Task {
         }
     }
 
+    pub(crate) fn has_registered_command_footer(&self) -> bool {
+        self.goal_without_registered_commands().len() < self.goal.len()
+    }
+
     pub(crate) fn names_path(&self, path: &Path) -> bool {
         let Some(name) = path.to_str() else {
             return false;
@@ -153,6 +157,7 @@ mod tests {
         }))
         .unwrap();
         let original = task.goal.clone();
+        assert!(task.has_registered_command_footer());
         assert_eq!(
             task.goal_without_registered_commands(),
             "Fix behavior.\nKeep original assertions."
@@ -164,6 +169,7 @@ mod tests {
         ] {
             task.goal = goal;
             assert_eq!(task.goal_without_registered_commands(), task.goal);
+            assert!(!task.has_registered_command_footer());
         }
     }
 }

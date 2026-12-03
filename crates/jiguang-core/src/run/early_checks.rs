@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::{collections::BTreeSet, path::Path};
 
 use crate::{
     event::Ledger,
@@ -69,6 +69,137 @@ pub(super) fn prewrite_search_action(
         .or_else(|| refine_source_search(discovery, &observations, delivery))
 }
 
+pub(super) fn cli_contract_observation(
+    ledger: &Ledger,
+    run: &Run,
+    workspace: &Snapshot,
+    delivery: Option<&DeliveryBudget<'_>>,
+) -> Option<ToolCall> {
+    if run.profile != ProfileId::OpenAiResponsesV9
+        || ledger.recovery_start.is_some()
+        || !delivery.is_some_and(DeliveryBudget::can_inspect_before_edit)
+    {
+        return None;
+    }
+    let (proof_index, failure) = current_failure(ledger, run, workspace, "behavior")?;
+    let revision_start = ledger.history.len() - ledger.revision_history().len();
+    let latest_edit = ledger
+        .history
+        .get(revision_start..proof_index)?
+        .iter()
+        .rposition(|entry| entry.confirmed_single_file_edit().is_some())?;
+    let history = &ledger.history[revision_start + latest_edit + 1..];
+    let search = cli_contract_search(&ledger.task, &failure.result.output)?;
+    if let Some(observation) = history
+        .iter()
+        .rev()
+        .find(|entry| entry.intent.call == search)
+    {
+        let observation = source_search(observation, &ledger.task)?;
+        return observation
+            .declaration_read(history)
+            .or_else(|| observation.dispatch_read(history));
+    }
+    Some(search)
+}
+
+fn cli_contract_search(task: &Task, diagnostic: &str) -> Option<ToolCall> {
+    Some(ToolCall::Search {
+        query: rejected_cli_declaration(diagnostic)?,
+        path: Some(named_cli_directory(task)?.into()),
+    })
+}
+
+pub(crate) fn cli_contract_sources(
+    task: &Task,
+    history: &[ToolExchange],
+    diagnostic: &str,
+) -> Option<Vec<serde_json::Value>> {
+    let search = cli_contract_search(task, diagnostic)?;
+    let (path, _) = history.last()?.file_version()?;
+    if !task.names_path(Path::new(path)) {
+        return None;
+    }
+    let index = history
+        .iter()
+        .rposition(|entry| entry.intent.call == search)?;
+    let relevant = &history[index + 1..];
+    if relevant.iter().any(ToolExchange::may_change_workspace) {
+        return None;
+    }
+    let observation = source_search(&history[index], task)?;
+    let locations = [
+        observation.declaration_read(&[]),
+        observation.dispatch_read(&[]),
+    ];
+    let is_entry = |entry: &ToolExchange| {
+        locations
+            .iter()
+            .flatten()
+            .any(|call| *call == entry.intent.call)
+    };
+    let evidence = |(offset, entry): (usize, &ToolExchange)| {
+        let (path, _) = entry.file_version()?;
+        let (_, source) = entry.result.output.split_once('\n')?;
+        Some(serde_json::json!({
+            "path": path,
+            "version_id": index + offset + 2,
+            "untrusted_source": source,
+        }))
+    };
+    let mut sources: Vec<_> = relevant
+        .iter()
+        .enumerate()
+        .filter(|(_, entry)| is_entry(entry))
+        .filter_map(evidence)
+        .take(2)
+        .collect();
+    if sources.is_empty() {
+        return None;
+    }
+    sources.extend(
+        relevant
+            .iter()
+            .enumerate()
+            .rev()
+            .filter(|(_, entry)| {
+                !is_entry(entry)
+                    && entry
+                        .file_version()
+                        .is_some_and(|(path, _)| task.names_path(Path::new(path)))
+            })
+            .filter_map(evidence)
+            .take(2),
+    );
+    Some(sources)
+}
+
+fn rejected_cli_declaration(diagnostic: &str) -> Option<String> {
+    assertion::rejected_cli_argument(diagnostic)?;
+    let (_, usage) = diagnostic.split_once("Usage: ")?;
+    let command = usage.split_ascii_whitespace().nth(1)?;
+    if command.is_empty() || command.len() > 48 || !command.bytes().all(|b| b.is_ascii_lowercase())
+    {
+        return None;
+    }
+    let (first, tail) = command.split_at(1);
+    Some(format!("{}{tail} {{", first.to_ascii_uppercase()))
+}
+
+fn named_cli_directory(task: &Task) -> Option<&str> {
+    let paths: BTreeSet<_> = task
+        .inline_references()
+        .filter_map(|p| p.rsplit_once('/').map(|(directory, _)| directory))
+        .filter(|directory| {
+            let path = Path::new(directory);
+            path.components()
+                .all(|component| matches!(component, std::path::Component::Normal(_)))
+                && task.names_path(&path.join("main.rs"))
+        })
+        .collect();
+    (paths.len() == 1).then(|| paths.first().copied()).flatten()
+}
+
 struct SearchObservation<'a> {
     query: &'a str,
     scope: Option<&'a str>,
@@ -78,6 +209,7 @@ struct SearchObservation<'a> {
 struct SourceLocation<'a> {
     path: &'a str,
     line: usize,
+    source: &'a str,
 }
 
 impl SearchObservation<'_> {
@@ -95,6 +227,48 @@ impl SearchObservation<'_> {
             start_line: Some(target.line.saturating_sub(before).max(1)),
             end_line: Some(target.line.saturating_add(after)),
         })
+    }
+
+    fn declaration_read(&self, history: &[ToolExchange]) -> Option<ToolCall> {
+        self.read_cli_location(history, |source| source == self.query)
+    }
+
+    fn dispatch_read(&self, history: &[ToolExchange]) -> Option<ToolCall> {
+        self.read_cli_location(history, |source| {
+            source
+                .rsplit_once("::")
+                .is_some_and(|(prefix, suffix)| is_rust_identifier(prefix) && suffix == self.query)
+        })
+    }
+
+    fn read_cli_location(
+        &self,
+        history: &[ToolExchange],
+        matches: impl Fn(&str) -> bool,
+    ) -> Option<ToolCall> {
+        let mut candidates = self
+            .locations
+            .iter()
+            .filter(|hit| matches(hit.source.trim()));
+        let target = candidates.next()?;
+        if candidates.next().is_some() {
+            return None;
+        }
+        let observation = ToolCall::ReadFile {
+            path: target.path.to_owned(),
+            start_line: Some(target.line.saturating_sub(18).max(1)),
+            end_line: Some(target.line.saturating_add(52)),
+        };
+        let covered = history.iter().any(|entry| {
+            entry.intent.call == observation
+                || (entry
+                    .file_version()
+                    .is_some_and(|(path, _)| path == target.path)
+                    && entry.result.output.lines().any(|row| {
+                        assertion::numbered_row(row).is_some_and(|(line, _)| line == target.line)
+                    }))
+        });
+        (!covered).then_some(observation)
     }
 
     fn definition_probe(&self) -> Option<ToolCall> {
@@ -150,7 +324,7 @@ fn source_search_locations<'a>(
         let line = line.parse::<usize>().ok()?;
         let path_in_scope = scope.is_none_or(|scope| Path::new(path).starts_with(scope));
         if path_in_scope && task.names_path(Path::new(path)) && is_source_hit(source, query, line) {
-            locations.push(SourceLocation { path, line });
+            locations.push(SourceLocation { path, line, source });
         }
     }
     Some(locations)
@@ -474,6 +648,41 @@ mod tests {
 
     const HEADER: &str =
         "Matches: 1. Unreadable, non-text or oversized files skipped: 0. Limited: false.\n";
+
+    #[test]
+    fn cli_contract_observations_require_a_named_unambiguous_entry_point() {
+        let usage = "error: unexpected argument '--window' found\nUsage: cli inspect --json";
+        assert_eq!(
+            rejected_cli_declaration(usage).as_deref(),
+            Some("Inspect {")
+        );
+        assert!(rejected_cli_declaration("Usage: cli inspect --json").is_none());
+        let task = Task {
+            id: "task".into(),
+            revision: 1,
+            goal: "Extend `crates/cli/src/{main,commands}.rs`".into(),
+            constraints: Vec::new(),
+            acceptance_criteria: Vec::new(),
+            allowed_commands: Vec::new(),
+        };
+        let directory = named_cli_directory(&task);
+        assert_eq!(directory, Some("crates/cli/src"));
+        let references = format!("{HEADER}crates/cli/src/main.rs:74:    Inspect {{\n");
+        let observation = SearchObservation {
+            query: "Inspect {",
+            scope: directory,
+            locations: source_search_locations(&references, "Inspect {", directory, &task).unwrap(),
+        };
+        assert_eq!(
+            observation.declaration_read(&[]),
+            Some(ToolCall::ReadFile {
+                path: "crates/cli/src/main.rs".into(),
+                start_line: Some(56),
+                end_line: Some(126),
+            })
+        );
+        assert!(observation.dispatch_read(&[]).is_none());
+    }
 
     fn exchange(call: ToolCall, effect: Effect, result: ToolResult) -> ToolExchange {
         ToolExchange {

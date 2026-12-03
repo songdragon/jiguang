@@ -1,0 +1,41 @@
+diff --git a/crates/jiguang-platform/src/storage/sqlite.rs b/crates/jiguang-platform/src/storage/sqlite.rs
+index 77d6d8c..c5d6a8b 100644
+--- a/crates/jiguang-platform/src/storage/sqlite.rs
++++ b/crates/jiguang-platform/src/storage/sqlite.rs
+@@ -134,12 +134,34 @@ impl EventStore for SqliteStore {
+     }
+ 
+     fn read(&self, task_id: &str, after: u64) -> Result<Vec<Envelope>, String> {
++        self.read_page(task_id, after, None, None)
++    }
++}
++
++impl SqliteStore {
++    pub fn read_page(
++        &self,
++        task_id: &str,
++        after: u64,
++        run_id: Option<&str>,
++        limit: Option<u32>,
++    ) -> Result<Vec<Envelope>, String> {
++        let Ok(after) = i64::try_from(after) else {
++            return Ok(Vec::new());
++        };
+         let mut query = self
+             .0
+-            .prepare("SELECT envelope FROM events WHERE task_id = ?1 AND seq > ?2 ORDER BY seq")
++            .prepare(
++                "SELECT envelope FROM events WHERE task_id = ?1 AND seq > ?2
++                 AND (?3 IS NULL OR json_extract(envelope, '$.run_id') = ?3)
++                 ORDER BY seq LIMIT ?4",
++            )
+             .map_err(db_error)?;
++        let limit = limit.map_or(-1, i64::from);
+         let rows = query
+-            .query_map(params![task_id, after], |row| row.get::<_, String>(0))
++            .query_map(params![task_id, after, run_id, limit], |row| {
++                row.get::<_, String>(0)
++            })
+             .map_err(db_error)?;
+         rows.map(|row| serde_json::from_str(&row.map_err(db_error)?).map_err(db_error))
+             .collect()
