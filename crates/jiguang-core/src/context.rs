@@ -56,7 +56,8 @@ const ARTIFACT_PREVIEW_NOTE: &str =
     "\n[Replay preview shortened. Use read_artifact with the captured output references.]";
 const FILE_PREVIEW_NOTE: &str = "\n[Earlier source preview shortened.]";
 const RECENT_DISCOVERY_CALLS: usize = 6;
-const BASELINE_DISCOVERY_CALLS: usize = 3;
+const BASELINE_DISCOVERY_CALLS: usize = 2;
+const PREWRITE_DISCOVERY_WINDOW: usize = 3;
 const BASELINE_DIAGNOSTIC_BYTES: usize = 768;
 
 #[derive(Clone, Copy)]
@@ -835,7 +836,7 @@ impl Context<'_> {
         let mut previous_calls = self.omitted_tool_exchanges;
         let mut condensed_calls = 0;
         let recent_discovery = if prewrite && matches!(presentation, RequestPresentation::Tight) {
-            BASELINE_DISCOVERY_CALLS
+            PREWRITE_DISCOVERY_WINDOW
         } else {
             RECENT_DISCOVERY_CALLS
         };
@@ -939,9 +940,9 @@ impl Context<'_> {
                 "A registered check has failed repeatedly on the current workspace. Use its latest diagnostic to inspect or repair the cause. Retry unchanged inputs when there is a concrete reason to expect a transient result.".into(),
             ));
         }
-        if action.is_none() && self.has_flash_baseline_diagnostic() {
+        if prewrite && self.has_baseline_diagnostic() {
             items.push(PromptItem::Feedback(
-                "The baseline failure is already recorded for this workspace. Use that diagnostic to locate the implementation change. After editing, run the required checks on the changed workspace.".into(),
+                "The baseline failure is recorded. Use it to make a focused change that can affect the failing behavior, then run the required checks on the changed workspace.".into(),
             ));
         }
         if !self.feedback.is_empty() {
@@ -995,7 +996,9 @@ impl Context<'_> {
     }
 
     pub(crate) fn can_focus_first_edit(&self) -> bool {
-        let discovery_limit = if self.has_flash_baseline_diagnostic() {
+        let discovery_limit = if self.profile == ProfileId::DeepSeekFlashMessagesV19
+            && self.has_baseline_diagnostic()
+        {
             BASELINE_DISCOVERY_CALLS
         } else {
             RECENT_DISCOVERY_CALLS
@@ -1027,9 +1030,8 @@ impl Context<'_> {
                 })
     }
 
-    fn has_flash_baseline_diagnostic(&self) -> bool {
-        self.profile == ProfileId::DeepSeekFlashMessagesV19
-            && self.recovery_start.is_none()
+    fn has_baseline_diagnostic(&self) -> bool {
+        self.recovery_start.is_none()
             && self.changed_paths.is_empty()
             && self.observed_checks.iter().any(|check| {
                 check.exit_code != 0

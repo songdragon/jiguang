@@ -1,0 +1,76 @@
+{
+  "openai": {
+    "baseline": {
+      "read_before_second_request": [],
+      "branch_visible": false,
+      "second_request_bytes": 7528,
+      "second_request_tools": [
+        "list_files",
+        "read_file",
+        "read_artifact",
+        "search",
+        "write_file",
+        "verify",
+        "request_input",
+        "edit_file"
+      ]
+    },
+    "candidate": {
+      "read_before_second_request": [
+        {
+          "tool": "read_file",
+          "path": "src/search.rs",
+          "start_line": 395,
+          "end_line": 471
+        }
+      ],
+      "branch_visible": true,
+      "second_request_bytes": 10190,
+      "second_request_tools": [
+        "list_files",
+        "read_file",
+        "read_artifact",
+        "search",
+        "write_file",
+        "verify",
+        "request_input",
+        "edit_file"
+      ]
+    }
+  },
+  "deepseek": {
+    "baseline": {
+      "read_before_second_request": [],
+      "branch_visible": false,
+      "second_request_bytes": 7670,
+      "second_request_tools": [
+        "list_files",
+        "read_file",
+        "read_artifact",
+        "search",
+        "write_file",
+        "verify",
+        "request_input",
+        "edit_file"
+      ]
+    },
+    "candidate": {
+      "read_before_second_request": [
+        {
+          "tool": "read_file",
+          "path": "src/search.rs",
+          "start_line": 395,
+          "end_line": 471
+        }
+      ],
+      "branch_visible": true,
+      "second_request_bytes": 7373,
+      "second_request_tools": [
+        "read_file",
+        "write_file",
+        "request_input",
+        "edit_file"
+      ]
+    }
+  }
+}

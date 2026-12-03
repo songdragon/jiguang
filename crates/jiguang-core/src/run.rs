@@ -386,7 +386,7 @@ async fn drive(
         {
             plan.observe_pending_file(|path| tools.file_is_missing(path, work));
         }
-        let delivery_check =
+        let delivery_action =
             early_checks::compile_after_failed_behavior(ledger, run, &workspace, &missing)
                 .or_else(|| early_checks::behavior_after_compile(ledger, run, &workspace, &missing))
                 .or_else(|| {
@@ -404,9 +404,21 @@ async fn drive(
                             )
                         })
                         .flatten()
+                })
+                .or_else(|| {
+                    (!model.preserves_request_prefix())
+                        .then(|| {
+                            early_checks::prewrite_search_read(
+                                ledger,
+                                run,
+                                &workspace,
+                                delivery.as_ref(),
+                            )
+                        })
+                        .flatten()
                 });
-        let runtime_actions = if let Some(check) = delivery_check {
-            vec![check]
+        let runtime_actions = if let Some(action) = delivery_action {
+            vec![action]
         } else if let Some(read) = review_turn.and_then(|review| {
             review
                 .read_omitted_regression(ledger, remaining_tools)

@@ -1,0 +1,53 @@
+{
+  "deepseek-search": [
+    {
+      "seq": 14,
+      "call": {
+        "tool": "search",
+        "query": "Search",
+        "path": "crates/jiguang-platform/src/tools.rs"
+      },
+      "output": "Matches: 3. Unreadable, non-text or oversized files skipped: 0. Limited: false.\ncrates/jiguang-platform/src/tools.rs:295:            ToolCall::Search { .. } | ToolCall::ListFiles { .. } => {\ncrates/jiguang-platform/src/tools.rs:300:                    ToolCall::Search { query, path } => {\ncrates/jiguang-platform/src/tools.rs:406:            return Err(error(\"Search requires a non-empty, single-line literal.\"));\n"
+    },
+    {
+      "seq": 16,
+      "call": {
+        "tool": "search",
+        "query": "search",
+        "path": "crates/jiguang-core/src/tool_specs.rs"
+      },
+      "output": "Matches: 1. Unreadable, non-text or oversized files skipped: 0. Limited: false.\ncrates/jiguang-core/src/tool_specs.rs:26:        (\"search\", \"Search tracked and non-ignored files for a single literal. Set path to null to search the full workspace.\", json!({\"query\": string, \"path\": nullable_string})),\n"
+    },
+    {
+      "seq": 19,
+      "call": {
+        "tool": "read_file",
+        "path": "crates/jiguang-core/src/tool_specs.rs",
+        "start_line": 1,
+        "end_line": 74
+      },
+      "status": "ok"
+    }
+  ],
+  "openai-search": [
+    {
+      "seq": 14,
+      "call": {
+        "tool": "search",
+        "query": "fn search",
+        "path": null
+      },
+      "output": "Matches: 2. Unreadable, non-text or oversized files skipped: 2. Limited: false.\ncrates/jiguang-platform/src/tools.rs:399:    fn search(\ndocs/tasks/JG-0047-focused-source-reads/evidence/candidate.diff:189:+    fn search(output: &str, effect: Effect) -> ToolExchange {\n"
+    },
+    {
+      "seq": 23,
+      "call": {
+        "tool": "read_file",
+        "path": "crates/jiguang-core/src/tool_specs.rs",
+        "start_line": 1,
+        "end_line": 74
+      },
+      "status": "ok"
+    }
+  ]
+}

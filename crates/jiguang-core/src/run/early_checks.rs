@@ -2,9 +2,9 @@ use std::path::Path;
 
 use crate::{
     event::Ledger,
-    ports::{Snapshot, ToolCall, ToolExchange, ToolStatus},
+    ports::{Effect, Snapshot, ToolCall, ToolExchange, ToolStatus},
     profile::ProfileId,
-    task::AcceptanceCriterion,
+    task::{AcceptanceCriterion, Task},
 };
 
 use super::{
@@ -32,6 +32,74 @@ pub(super) fn continue_baseline_discovery(ledger: &Ledger, run: &Run) -> bool {
                 .iter()
                 .all(|planned| is_discovery(&planned.call))
         })
+}
+
+pub(super) fn prewrite_search_read(
+    ledger: &Ledger,
+    run: &Run,
+    workspace: &Snapshot,
+    delivery: Option<&DeliveryBudget<'_>>,
+) -> Option<ToolCall> {
+    if !matches!(
+        run.profile,
+        ProfileId::OpenAiResponsesV9 | ProfileId::DeepSeekFlashMessagesV19
+    ) || run.resumed_from.is_some()
+        || ledger.recovery_start.is_some()
+        || workspace != &run.baseline
+        || !delivery.is_some_and(DeliveryBudget::can_inspect_before_edit)
+    {
+        return None;
+    }
+    let (failure_index, _) = current_failure(ledger, run, workspace, "behavior")?;
+    let discovery = &ledger.history[failure_index + 1..];
+    if discovery.iter().any(|entry| {
+        entry.may_change_workspace()
+            || matches!(&entry.intent.call, ToolCall::ReadFile { path, .. }
+                if ledger.task.names_path(Path::new(path)))
+    }) {
+        return None;
+    }
+    discovery
+        .iter()
+        .find_map(|entry| search_read(entry, &ledger.task))
+}
+
+fn search_read(entry: &ToolExchange, task: &Task) -> Option<ToolCall> {
+    let ToolCall::Search {
+        query,
+        path: Some(path),
+    } = &entry.intent.call
+    else {
+        return None;
+    };
+    if entry.result.status != ToolStatus::Ok
+        || entry.intent.effect != Effect::ReadOnly
+        || !task.names_path(Path::new(path))
+    {
+        return None;
+    }
+    let line = unique_search_line(&entry.result.output, path, query)?;
+    let (before, after) = if query.starts_with("fn ") {
+        (4, 72)
+    } else {
+        (28, 48)
+    };
+    Some(ToolCall::ReadFile {
+        path: path.clone(),
+        start_line: Some(line.saturating_sub(before).max(1)),
+        end_line: Some(line.saturating_add(after)),
+    })
+}
+
+fn unique_search_line(output: &str, path: &str, query: &str) -> Option<usize> {
+    let (heading, hit) = output.trim_end_matches('\n').split_once('\n')?;
+    if !heading.starts_with("Matches: 1.") || !heading.ends_with(" Limited: false.") {
+        return None;
+    }
+    let (line, source) = hit.strip_prefix(path)?.strip_prefix(':')?.split_once(':')?;
+    let line = line.parse::<usize>().ok()?;
+    (line > 0 && !source.contains('\n') && !query.is_empty() && source.contains(query))
+        .then_some(line)
 }
 
 pub(super) fn near_delivery_budget(run: &Run, remaining_tokens: u64) -> bool {
@@ -266,4 +334,173 @@ pub(super) fn quality_after_test_failure(
     (!already_checked).then(|| ToolCall::Verify {
         criterion_id: quality.id.clone(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        event::{Envelope, Event},
+        model::ModelBinding,
+        ports::{ToolIntent, ToolResult, VerificationEvidence},
+    };
+
+    const HEADER: &str =
+        "Matches: 1. Unreadable, non-text or oversized files skipped: 0. Limited: false.\n";
+
+    fn exchange(call: ToolCall, effect: Effect, result: ToolResult) -> ToolExchange {
+        ToolExchange {
+            intent: ToolIntent {
+                execution_id: "fixture".into(),
+                batch_id: None,
+                call,
+                effect,
+                replay: None,
+            },
+            result,
+        }
+    }
+
+    #[test]
+    fn search_read_requires_a_single_exact_path_and_literal_match() {
+        let parse =
+            |hit| unique_search_line(&format!("{HEADER}{hit}"), "src/search.rs", "fn search");
+        assert_eq!(parse("src/search.rs:399:    fn search("), Some(399));
+        assert_eq!(parse("src/search.rs:0:fn search("), None);
+        assert_eq!(parse("src/search.rs:399:fn similar("), None);
+        assert_eq!(parse("src/search.rs.alt:399:fn search("), None);
+        assert_eq!(
+            parse("src/search.rs:399:fn search(\nsrc/search.rs:456:fn search("),
+            None
+        );
+        assert_eq!(
+            unique_search_line(
+                "Matches: 2. Limited: false.\nsrc/search.rs:399:fn search(",
+                "src/search.rs",
+                "fn search"
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn opens_a_bounded_named_source_read_once_after_confirmed_baseline_failure() {
+        let behavior = AcceptanceCriterion {
+            id: "behavior".into(),
+            requirement: "Fail on the original source".into(),
+            argv: vec!["fixture".into()],
+            after_write: None,
+        };
+        let task = Task {
+            id: "task".into(),
+            revision: 1,
+            goal: "Correct `src/{search,read}.rs` and add regression coverage".into(),
+            constraints: vec![],
+            acceptance_criteria: vec![
+                behavior.clone(),
+                AcceptanceCriterion {
+                    id: "regression".into(),
+                    after_write: Some("tests/regression.rs".into()),
+                    ..behavior.clone()
+                },
+            ],
+            allowed_commands: vec![],
+        };
+        let mut ledger = Ledger::replay(vec![Envelope {
+            schema_version: 1,
+            seq: 1,
+            at_ms: 0,
+            task_id: task.id.clone(),
+            run_id: None,
+            event: Event::TaskCreated {
+                task,
+                initial_run_settings: None,
+            },
+        }])
+        .unwrap();
+        let baseline = Snapshot {
+            fingerprint: "baseline".into(),
+            head: None,
+        };
+        let mut run = Run {
+            id: "run".into(),
+            resumed_from: None,
+            task_revision: 1,
+            baseline: baseline.clone(),
+            baseline_diff: None,
+            model: ModelBinding::Fake {
+                script: "fixture".into(),
+            },
+            profile: ProfileId::DeepSeekFlashMessagesV19,
+            client: None,
+            budget: Default::default(),
+            user_input: String::new(),
+            granted_commands: vec![],
+            format_on_closeout: None,
+            review_before_completion: false,
+            acknowledge_uncertain: false,
+        };
+        let mut failure = ToolResult::new(ToolStatus::Error, "recorded failure");
+        failure.verification_evidence = Some(Box::new(VerificationEvidence {
+            task_revision: 1,
+            criterion_id: behavior.id.clone(),
+            argv: behavior.argv,
+            exit_code: Some(1),
+            before: baseline.clone(),
+            after: Some(baseline.clone()),
+            legacy: false,
+        }));
+        ledger.history = vec![exchange(
+            ToolCall::Verify {
+                criterion_id: behavior.id,
+            },
+            Effect::Command,
+            failure,
+        )];
+        let search = |path: &str| {
+            exchange(
+                ToolCall::Search {
+                    query: "fn search".into(),
+                    path: Some(path.to_owned()),
+                },
+                Effect::ReadOnly,
+                ToolResult::new(ToolStatus::Ok, format!("{HEADER}{path}:399:    fn search(")),
+            )
+        };
+        ledger.history.push(search("src/unrelated.rs"));
+        let missing = ["behavior".into(), "regression".into()];
+        let planned_read = |ledger: &Ledger, run: &Run, snapshot: &Snapshot, slots| {
+            let budget = DeliveryBudget::plan(ledger, &missing, slots);
+            prewrite_search_read(ledger, run, snapshot, budget.as_ref())
+        };
+        assert_eq!(planned_read(&ledger, &run, &baseline, 12), None);
+        ledger.history.push(search("src/search.rs"));
+        let expected = ToolCall::ReadFile {
+            path: "src/search.rs".into(),
+            start_line: Some(395),
+            end_line: Some(471),
+        };
+        for profile in [
+            ProfileId::DeepSeekFlashMessagesV19,
+            ProfileId::OpenAiResponsesV9,
+        ] {
+            run.profile = profile;
+            assert_eq!(
+                planned_read(&ledger, &run, &baseline, 12),
+                Some(expected.clone())
+            );
+        }
+        assert_eq!(planned_read(&ledger, &run, &baseline, 3), None);
+        let changed = Snapshot {
+            fingerprint: "changed".into(),
+            head: None,
+        };
+        assert_eq!(planned_read(&ledger, &run, &changed, 12), None);
+        ledger.history.push(exchange(
+            expected,
+            Effect::ReadOnly,
+            ToolResult::new(ToolStatus::Error, "read failed"),
+        ));
+        assert_eq!(planned_read(&ledger, &run, &baseline, 12), None);
+    }
 }

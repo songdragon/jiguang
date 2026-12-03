@@ -1534,7 +1534,7 @@ mod tests {
             remaining_tool_calls: 30,
             remaining_tokens: 8_175,
             delivery: delivery.as_ref(),
-            discovery_streak: 2,
+            discovery_streak: 1,
             granted_commands: &[],
             user_input: "",
             trailing_user_input: "",
@@ -1547,7 +1547,7 @@ mod tests {
             recovery_start: None,
         };
         assert!(!context.can_focus_first_edit());
-        context.discovery_streak = 3;
+        context.discovery_streak = 2;
         context.observed_checks = &[];
         assert!(!context.can_focus_first_edit());
         context.observed_checks = &checks;
