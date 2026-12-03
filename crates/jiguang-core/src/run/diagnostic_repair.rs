@@ -6,7 +6,7 @@ use crate::{
     completion::{self, MissingReason},
     context::{Context, ModelRequest, PromptItem},
     event::Ledger,
-    ports::{Snapshot, ToolCall, ToolExchange, ToolStatus},
+    ports::{Snapshot, TextReplacement, ToolCall, ToolExchange, ToolStatus},
     profile::ProfileId,
     tool_specs::ToolSpec,
 };
@@ -666,6 +666,12 @@ impl DiagnosticRepair {
     }
 
     fn supplemental_site(&self) -> Option<usize> {
+        if let Cause::CompilerSite(compiler_site::Kind::ArityMismatch {
+            changed_call: Some(site),
+        }) = &self.cause
+        {
+            return Some(site.line);
+        }
         if let Some(site) = self.diagnostic_site()
             && site.abs_diff(self.hunk_line) > 3
         {
@@ -680,6 +686,12 @@ impl DiagnosticRepair {
     }
 
     fn caller_source<'a>(&self, history: &'a [ToolExchange]) -> Option<&'a str> {
+        if let Cause::CompilerSite(compiler_site::Kind::ArityMismatch {
+            changed_call: Some(site),
+        }) = &self.cause
+        {
+            return self.changed_arity_caller_source(history, site);
+        }
         let Cause::Assertion { digest, .. } = &self.cause else {
             return None;
         };
@@ -688,6 +700,29 @@ impl DiagnosticRepair {
             .iter()
             .rev()
             .find_map(|entry| assertion::caller_source_at(entry, &self.path, digest, site))
+    }
+
+    fn changed_arity_caller_source<'a>(
+        &self,
+        history: &'a [ToolExchange],
+        site: &compiler_site::ChangedCall,
+    ) -> Option<&'a str> {
+        let (version, _) = self.recent_source(history)?;
+        let (_, digest) = history
+            .get(version.checked_sub(self.proof_index + 2)?)?
+            .file_version()?;
+        history.iter().rev().find_map(|entry| {
+            let source = assertion::observed_source(entry, &self.path, digest)?;
+            source
+                .lines()
+                .filter_map(assertion::numbered_row)
+                .any(|(line, code)| {
+                    site.new_text
+                        .as_deref()
+                        .map_or(line == site.line, |expected| code.trim() == expected)
+                })
+                .then_some(source)
+        })
     }
 
     fn fixture_source<'a>(&self, history: &'a [ToolExchange]) -> Option<&'a str> {
@@ -1028,14 +1063,8 @@ pub(super) fn formatter_hunk(
     if headers.next().is_some() {
         return None;
     }
-    let (header, rest) = output[index + "\nDiff in ".len()..].split_once('\n')?;
-    let (path, line) = header.strip_suffix(':')?.rsplit_once(':')?;
-    let line: usize = line.parse().ok().filter(|line| *line > 0)?;
-    let path = Path::new(path);
-    if !path.is_absolute() {
-        return None;
-    }
-    let relative = confirmed_path(path, history)?;
+    let (relative, line, rest) =
+        formatter_location(&output[index + "\nDiff in ".len()..], history)?;
     let diff = rest.split("\nstderr:").next()?.trim_end();
     if diff.len() > 1600
         || !diff.lines().any(|line| line.starts_with("- "))
@@ -1044,6 +1073,29 @@ pub(super) fn formatter_hunk(
         return None;
     }
     Some((relative.into(), line, diff.into()))
+}
+
+pub(super) fn formatter_file<'a>(output: &str, history: &'a [ToolExchange]) -> Option<&'a str> {
+    if output.contains("[earlier output omitted]") || output.contains("[preview truncated]") {
+        return None;
+    }
+    let mut diffs = output.split("\nDiff in ").skip(1);
+    let (path, _, _) = formatter_location(diffs.next()?, history)?;
+    diffs
+        .all(|diff| formatter_location(diff, history).is_some_and(|(other, _, _)| other == path))
+        .then_some(path)
+}
+
+fn formatter_location<'a, 'b>(
+    section: &'a str,
+    history: &'b [ToolExchange],
+) -> Option<(&'b str, usize, &'a str)> {
+    let (header, rest) = section.split_once('\n')?;
+    let (path, line) = header.strip_suffix(':')?.rsplit_once(':')?;
+    let line = line.parse::<usize>().ok().filter(|line| *line > 0)?;
+    let path = Path::new(path);
+    path.is_absolute().then_some(())?;
+    Some((confirmed_path(path, history)?, line, rest))
 }
 
 fn formatter_line_edit<'a>(
@@ -1187,7 +1239,7 @@ impl RepairView<'_> {
         self.awaiting_rechecked_edit()
             && matches!(
                 self.focus.cause,
-                Cause::CompilerSite(compiler_site::Kind::ArityMismatch)
+                Cause::CompilerSite(compiler_site::Kind::ArityMismatch { .. })
             )
     }
 
@@ -1373,6 +1425,7 @@ impl RepairView<'_> {
         ) {
             compiler_site::validate_unresolved_edits(&self.focus.diagnostic, edits)?;
         }
+        self.validate_shared_arity_edit(edits, source)?;
         if let Some(command) = self.focus.rejected_cli_subcommand()
             && edits.iter().any(|edit| {
                 assertion::uses_literal_subcommand(&edit.old, command)
@@ -1405,6 +1458,32 @@ impl RepairView<'_> {
         }).then_some(()).ok_or(
             "Copy each old fragment exactly from one observed source range, without line labels or range separators.",
         )
+    }
+
+    fn validate_shared_arity_edit(
+        &self,
+        edits: &[TextReplacement],
+        source: &str,
+    ) -> Result<(), &'static str> {
+        let Cause::CompilerSite(compiler_site::Kind::ArityMismatch {
+            changed_call: Some(caller),
+        }) = &self.focus.cause
+        else {
+            return Ok(());
+        };
+        if let (Some(caller), Some(definition)) = (
+            caller
+                .new_text
+                .as_deref()
+                .filter(|_| self.caller_source.is_some()),
+            source
+                .lines()
+                .filter_map(assertion::numbered_row)
+                .find(|(line, _)| *line == self.focus.hunk_line),
+        ) {
+            compiler_site::validate_caller_update(edits, definition.1.trim(), caller)?;
+        }
+        Ok(())
     }
 
     fn permits(&self, call: &ToolCall) -> bool {
@@ -1490,6 +1569,11 @@ impl RepairView<'_> {
                 " Use the observed module header to insert any needed helper or constant at module scope. Keep the call-site code intact when the definitions resolve it. Put disjoint replacements in the same edits list.",
             );
         }
+        if self.repairs_arity_mismatch() && self.caller_source.is_some() {
+            action.push_str(
+                " The related source shows a current caller. Include that caller and the helper together when they both need changes.",
+            );
+        }
         let retry_without_reasoning = self.repairs_unresolved_names()
             && context.profile == ProfileId::DeepSeekFlashMessagesV19
             && context.last_turn_hit_output_limit;
@@ -1499,6 +1583,9 @@ impl RepairView<'_> {
             })
         });
         let related_source = match (&self.focus.cause, self.source) {
+            (Cause::CompilerSite(compiler_site::Kind::ArityMismatch { .. }), _) => {
+                self.caller_source
+            }
             (
                 Cause::CompilerSite(compiler_site::Kind::MissingMethod { .. }),
                 Some((version, _)),
@@ -1581,7 +1668,7 @@ impl RepairView<'_> {
                     Cause::CompilerSite(
                         compiler_site::Kind::MissingMethod { .. }
                             | compiler_site::Kind::ArgumentTypeMismatch
-                            | compiler_site::Kind::ArityMismatch
+                            | compiler_site::Kind::ArityMismatch { .. }
                     ) | Cause::BehaviorAfterEdit { .. }
                         | Cause::RegressionBuild { .. }
                         | Cause::SignatureLint(_)
@@ -1764,6 +1851,14 @@ mod tests {
         assert!(formatter_hunk(log, &[changed_file("lib.rs"), changed_file(PATH)]).is_none());
         assert!(formatter_hunk(&format!("{log}{log}"), &changed).is_none());
         assert!(formatter_hunk(&log.replace(":42:", ":0:"), &changed).is_none());
+        let second = log.replace(":42:", ":61:");
+        assert_eq!(
+            formatter_file(&format!("{log}{second}"), &changed),
+            Some(PATH)
+        );
+        let other = second.replace(PATH, "src/other.rs");
+        assert!(formatter_file(&format!("{log}{other}"), &changed).is_none());
+        assert!(formatter_file(&format!("[earlier output omitted]\n{log}"), &changed).is_none());
         let focus = DiagnosticRepair {
             path: PATH.into(),
             hunk_line: 42,

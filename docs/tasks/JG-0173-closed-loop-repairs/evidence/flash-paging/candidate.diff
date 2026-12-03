@@ -1,0 +1,74 @@
+diff --git a/crates/jiguang-platform/src/storage/sqlite.rs b/crates/jiguang-platform/src/storage/sqlite.rs
+index 77d6d8c..238e7e3 100644
+--- a/crates/jiguang-platform/src/storage/sqlite.rs
++++ b/crates/jiguang-platform/src/storage/sqlite.rs
+@@ -29,6 +29,52 @@ impl SqliteStore {
+         Ok(Self(connection))
+     }
+ 
++    /// Reads one page of events for a task in ascending sequence order.
++    ///
++    /// Only events with `seq > after` are eligible. When `run_id` is set,
++    /// envelopes whose run ID differs are skipped. When `limit` is set, at
++    /// most that many eligible events are returned; the page is read lazily
++    /// from SQLite so the whole ledger never has to be materialized.
++    pub fn event_page(
++        &self,
++        task_id: &str,
++        after: u64,
++        run_id: Option<&str>,
++        limit: Option<u32>,
++    ) -> Result<Vec<EventRecord>, String> {
++        let mut stmt = self
++            .0
++            .prepare(
++                "SELECT seq, envelope FROM events
++                 WHERE task_id = ?1 AND seq > ?2
++                 ORDER BY seq ASC",
++            )
++            .map_err(db_error)?;
++        let rows = stmt
++            .query_map(params![task_id, seq_param(after)], |row| {
++                Ok(EventRecord {
++                    seq: row.get(0)?,
++                    envelope: row.get(1)?,
++                })
++            })
++            .map_err(db_error)?;
++
++        let mut page = Vec::new();
++        for row in rows {
++            let record = row.map_err(db_error)?;
++            if let Some(run_id) = run_id {
++                if envelope_run_id(&record.envelope).as_deref() != Some(run_id) {
++                    continue;
++                }
++            }
++            page.push(record);
++            if limit.is_some_and(|limit| page.len() >= limit as usize) {
++                break;
++            }
++        }
++        Ok(page)
++    }
++
+     pub fn latest_task(&self) -> Result<String, String> {
+         self.0
+             .query_row(
+@@ -134,15 +180,7 @@ impl EventStore for SqliteStore {
+     }
+ 
+     fn read(&self, task_id: &str, after: u64) -> Result<Vec<Envelope>, String> {
+-        let mut query = self
+-            .0
+-            .prepare("SELECT envelope FROM events WHERE task_id = ?1 AND seq > ?2 ORDER BY seq")
+-            .map_err(db_error)?;
+-        let rows = query
+-            .query_map(params![task_id, after], |row| row.get::<_, String>(0))
+-            .map_err(db_error)?;
+-        rows.map(|row| serde_json::from_str(&row.map_err(db_error)?).map_err(db_error))
+-            .collect()
++        self.event_page(task_id, after, None, None)
+     }
+ }
+ 

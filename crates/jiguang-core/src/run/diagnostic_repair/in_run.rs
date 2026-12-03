@@ -111,6 +111,9 @@ impl Recovery {
         }
         let repair = match run.profile {
             ProfileId::DeepSeekFlashMessagesV19 => {
+                if let Some(read) = Self::read_compiler_stderr(ledger, run, workspace) {
+                    return Some(RecoveryEntry::Read(vec![read]));
+                }
                 Self::named_flash_compiler(ledger, run, workspace)
                     .or_else(|| behavior::after_edit(ledger, run, workspace))?
             }
@@ -152,12 +155,33 @@ impl Recovery {
     ) -> Option<DiagnosticRepair> {
         let (index, failure) = current_failure(ledger, run, workspace, "compile")?;
         let start = ledger.history.len() - ledger.revision_history().len();
+        let recovered = compiler_site::omitted_stderr(failure).and_then(|artifact| {
+            compiler_site::recovered_stderr(artifact, &ledger.history[index + 1..])
+        });
         compiler_site::from_failure(
             &ledger.task,
             index,
-            failure,
+            recovered.as_deref().unwrap_or(&failure.result.output),
             ledger.history.get(start..index)?,
         )
+    }
+
+    fn read_compiler_stderr(ledger: &Ledger, run: &Run, workspace: &Snapshot) -> Option<ToolCall> {
+        let (index, failure) = current_failure(ledger, run, workspace, "compile")?;
+        let read = compiler_site::stderr_read(compiler_site::omitted_stderr(failure)?);
+        if run.budget.tools.saturating_sub(ledger.run_tools)
+            <= ledger.task.acceptance_criteria.len() as u64 + 3
+            || !ledger
+                .revision_history()
+                .iter()
+                .any(|entry| !entry.confirmed_file_edits().is_empty())
+            || ledger.history[index + 1..]
+                .iter()
+                .any(|entry| entry.intent.call == read)
+        {
+            return None;
+        }
+        Some(read)
     }
 
     fn current_missing_function(

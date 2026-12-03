@@ -210,8 +210,8 @@ fn resumed_formatter(ledger: &Ledger, run: &Run, snapshot: &Snapshot) -> Option<
     let direct_check = matches!(argv.as_slice(), [program, check, args @ ..]
         if program == "rustfmt" && check == "--check" && args == &formatter[1..]);
     let diagnostic_matches = || {
-        diagnostic_repair::formatter_hunk(&failure.result.output, &ledger.history[..index])
-            .is_some_and(|(path, _, _)| is_single_file_rustfmt(&formatter, &path))
+        diagnostic_repair::formatter_file(&failure.result.output, &ledger.history[..index])
+            .is_some_and(|path| is_single_file_rustfmt(&formatter, path))
     };
     (direct_check || diagnostic_matches()).then_some(ToolCall::RunCommand { argv: formatter })
 }

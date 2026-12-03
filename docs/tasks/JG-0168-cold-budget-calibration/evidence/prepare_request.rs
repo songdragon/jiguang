@@ -4,7 +4,8 @@ use jiguang_core::{
     context::ModelRequest,
     event::{Envelope, Event, EventStore, Ledger},
     model::{
-        InputTokenEstimate, ModelAdapter, ModelBinding, ModelError, ModelReply, ModelTurn, Usage,
+        InputTokenEstimate, ModelAdapter, ModelBinding, ModelError, ModelReply, ModelTurn,
+        ToolRequest, Usage,
     },
     ports::{ToolExecutor, WorkControl},
     run::{Run, RunControl, run_task},
@@ -64,10 +65,17 @@ impl<T: ModelAdapter> ModelAdapter for LocalReply<T> {
     ) -> Result<ModelReply, ModelError> {
         assert!(self.request_bytes.replace(bytes.len()).is_none());
         self.wire_facts = Some(wire_facts(&serde_json::from_slice(&bytes).unwrap()));
-        Ok(ModelReply {
-            turn: ModelTurn::NeedsInput {
+        let turn = match env::var_os("JIGUANG_REPLAY_EDIT") {
+            Some(path) => ModelTurn::Tool(ToolRequest {
+                call: serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap(),
+                provider_call: None,
+            }),
+            None => ModelTurn::NeedsInput {
                 message: "Captured the next request locally.".into(),
             },
+        };
+        Ok(ModelReply {
+            turn,
             usage: Some(Usage {
                 input_tokens: 1,
                 output_tokens: 1,
@@ -131,6 +139,9 @@ fn wire_facts(wire: &Value) -> Value {
         "repeated_read_receipts": wire.to_string().matches("are already shown for this SHA-256 above").count(),
         "includes_local_compatibility_guidance": wire.to_string().contains("Keep shared helper signatures"),
         "includes_new_method_body_guidance": wire.to_string().contains("Include each new method's working body"),
+        "has_shared_arity_repair": wire.to_string().contains("Same arity error at"),
+        "has_changed_arity_caller": wire.to_string().contains("preview(line, 512, Some(query))"),
+        "has_edit_parameter_feedback": wire.to_string().contains("Invalid parameters for edit_file."),
         "has_baseline_assertion_tail": decoded.iter().any(|item| {
             item["failed_registered_checks"].as_array().is_some_and(|checks| checks.iter().any(|check| {
                 check["diagnostic_truncated"] == true
@@ -206,22 +217,25 @@ async fn replay(
     )
     .await
     .unwrap();
-    let reservation = store
-        .read(&task.id, start)
-        .unwrap()
-        .iter()
+    let rows = store.read(&task.id, start).unwrap();
+    let reservation = rows.iter()
         .find_map(|row| match row.event {
             Event::ModelStarted {
                 token_reservation, ..
             } => token_reservation,
             _ => None,
         });
+    let error_messages: Vec<_> = rows.iter().filter_map(|row| match &row.event {
+        Event::ModelFinished { error: Some(error), .. } => Some(&error.message),
+        _ => None,
+    }).collect();
     println!(
         "{}",
         json!({
             "remaining": remaining, "outcome": report.outcome, "message": report.message,
             "first_candidate": model.first_candidate.get(),
             "fixture_request_bytes": model.request_bytes, "reservation": reservation,
+            "model_error_messages": error_messages,
             "wire_facts": model.wire_facts,
         })
     );

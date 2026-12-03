@@ -1,7 +1,7 @@
 use std::{collections::BTreeSet, path::Path};
 
 use crate::{
-    ports::{TextReplacement, ToolCall, ToolExchange},
+    ports::{Artifact, TextReplacement, ToolCall, ToolExchange, ToolStatus},
     task::Task,
 };
 
@@ -11,10 +11,15 @@ pub(super) const MODULE_PREFIX_LINES: usize = 32;
 
 pub(super) enum Kind {
     MissingFields,
-    ArityMismatch,
+    ArityMismatch { changed_call: Option<ChangedCall> },
     ArgumentTypeMismatch,
     MissingMethod { receiver: String },
     UnresolvedNames { last_line: usize },
+}
+
+pub(super) struct ChangedCall {
+    pub(super) line: usize,
+    pub(super) new_text: Option<String>,
 }
 
 impl Kind {
@@ -23,8 +28,8 @@ impl Kind {
             Self::MissingFields => {
                 "Bind the missing fields and preserve the behavior required by the task. Use one edit_file call with exact observed source. The runtime reruns the registered compile check after the edit."
             }
-            Self::ArityMismatch => {
-                "Reconcile the function definition with the call shown in the diagnostic and preserve the behavior required by the task. Use one edit_file call with exact observed source. The runtime reruns the registered compile check after the edit."
+            Self::ArityMismatch { .. } => {
+                "Reconcile the reported callers and the function definition while delivering the task's required behavior. Preserve shared callers and their behavior. When restoring a shared signature, give the changed caller a working implementation of its required behavior in the same edit. Use one edit_file call with exact observed source. The runtime reruns the registered compile check after the edit."
             }
             Self::ArgumentTypeMismatch => {
                 "Reconcile the argument type with the call shown in the diagnostic. Trace the argument through the implementation against the original contract, including where validation, selection and ordering are stated. Repair type and resulting behavior in the target file. Use one edit_file call with exact observed source. The runtime reruns the registered compile check after the edit."
@@ -49,21 +54,18 @@ impl Kind {
 pub(super) fn from_failure(
     task: &Task,
     proof_index: usize,
-    failure: &ToolExchange,
+    output: &str,
     history_before_check: &[ToolExchange],
 ) -> Option<DiagnosticRepair> {
-    let mut lines = failure.result.output.lines();
+    let mut lines = output.lines();
     let description = lines.find(|line| line.starts_with("error[E"))?;
     if description.starts_with("error[E0425]: cannot find ") {
-        return unresolved_names(
-            task,
-            proof_index,
-            &failure.result.output,
-            history_before_check,
-        );
+        return unresolved_names(task, proof_index, output, history_before_check);
     }
     let (caller, call_line) = compiler_location(lines.next()?)?;
-    if !task.names_path(caller) || lines.clone().any(|line| line.starts_with("error[E")) {
+    let arity = description.starts_with("error[E0061]: ");
+    let multiple = lines.clone().any(|line| line.starts_with("error[E"));
+    if !task.names_path(caller) || (!arity && multiple) {
         return None;
     }
     let edits = || {
@@ -86,7 +88,21 @@ pub(super) fn from_failure(
         if !edits().any(|edit| Path::new(&edit.path) == caller) {
             return None;
         }
-        related_definition(task, description, lines, history_before_check)?
+        if arity {
+            let (path, line, diagnostic) = arity_definition(output, description, caller)?;
+            let changed_call = multiple
+                .then(|| changed_call_site(history_before_check, path))
+                .flatten()
+                .or_else(|| {
+                    (caller == path && call_line != line).then_some(ChangedCall {
+                        line: call_line,
+                        new_text: None,
+                    })
+                });
+            (Kind::ArityMismatch { changed_call }, path, line, diagnostic)
+        } else {
+            related_definition(task, description, lines, history_before_check)?
+        }
     };
     if !task.names_path(path) {
         return None;
@@ -97,6 +113,149 @@ pub(super) fn from_failure(
         diagnostic,
         proof_index,
         cause: Cause::CompilerSite(kind),
+    })
+}
+
+pub(super) fn omitted_stderr(failure: &ToolExchange) -> Option<&Artifact> {
+    if !failure
+        .result
+        .output
+        .contains("\nstderr:\n[earlier output omitted]\n")
+    {
+        return None;
+    }
+    let [_, stderr] = failure.result.artifacts.as_slice() else {
+        return None;
+    };
+    // A bounded read must fit the artifact tool's numbered line presentation.
+    (!stderr.truncated && (1..=12 * 1024).contains(&stderr.bytes)).then_some(stderr)
+}
+
+pub(super) fn stderr_read(artifact: &Artifact) -> ToolCall {
+    ToolCall::ReadArtifact {
+        id: artifact.id.clone(),
+        start_line: Some(1),
+        end_line: Some(500),
+    }
+}
+
+pub(super) fn recovered_stderr(artifact: &Artifact, history: &[ToolExchange]) -> Option<String> {
+    let read = stderr_read(artifact);
+    let observation = history
+        .iter()
+        .rev()
+        .find(|entry| entry.intent.call == read)?;
+    if observation.result.status != ToolStatus::Ok {
+        return None;
+    }
+    let mut log = String::with_capacity(artifact.bytes);
+    for (index, row) in observation.result.output.split_inclusive('\n').enumerate() {
+        let (line, text) = numbered_row(row)?;
+        (line == index + 1).then_some(())?;
+        log.push_str(text);
+    }
+    (log.len() == artifact.bytes).then_some(log)
+}
+
+pub(super) fn validate_caller_update(
+    edits: &[TextReplacement],
+    definition: &str,
+    caller: &str,
+) -> Result<(), &'static str> {
+    let changes_line = |edit: &TextReplacement, line: &str| {
+        edit.old.lines().any(|row| row.trim() == line)
+            && !edit.new.lines().any(|row| row.trim() == line)
+    };
+    if edits.iter().any(|edit| changes_line(edit, definition))
+        && !edits.iter().any(|edit| changes_line(edit, caller))
+    {
+        return Err(
+            "The proposed edit changes the shared signature and leaves the observed changed caller intact. Update the caller and the definition together.",
+        );
+    }
+    Ok(())
+}
+
+fn arity_definition<'a>(
+    output: &'a str,
+    description: &str,
+    caller: &Path,
+) -> Option<(&'a Path, usize, String)> {
+    if output
+        .lines()
+        .any(|line| line.starts_with("error:") && !line.starts_with("error: could not compile "))
+    {
+        return None;
+    }
+    let header = description.strip_prefix("error[")?;
+    let mut blocks = output.split_once("error[")?.1.split("\nerror[");
+    let mut first = blocks.next()?.lines();
+    if first.next()? != header {
+        return None;
+    }
+    let (definition, line, mut diagnostic) = reported_definition(description, first)?;
+    let mut callers = BTreeSet::new();
+    for block in blocks {
+        let mut rows = block.lines();
+        if rows.next()? != header {
+            return None;
+        }
+        let (path, call_line) = compiler_location(rows.next()?)?;
+        let (target, target_line, _) = reported_definition(description, rows)?;
+        if path != caller || (target, target_line) != (definition, line) {
+            return None;
+        }
+        callers.insert(call_line);
+        if callers.len() > 8 {
+            return None;
+        }
+    }
+    for call_line in callers {
+        use std::fmt::Write as _;
+        let _ = write!(
+            diagnostic,
+            "\nSame arity error at {}:{call_line}",
+            caller.display()
+        );
+    }
+    Some((definition, line, diagnostic))
+}
+
+fn changed_call_site(history: &[ToolExchange], path: &Path) -> Option<ChangedCall> {
+    let (index, entry) = history.iter().enumerate().rev().find(|(_, entry)| {
+        entry
+            .confirmed_file_edits()
+            .iter()
+            .any(|change| Path::new(&change.path) == path)
+    })?;
+    let change = entry.confirmed_single_file_edit()?;
+    let ToolCall::EditFile { edits, .. } = &entry.intent.call else {
+        return None;
+    };
+    let mut calls = edits.iter().filter(|edit| {
+        edit.old.lines().count() == 1 && edit.old.contains('(') && edit.new.lines().count() == 1
+    });
+    let call = calls.next()?;
+    if calls.next().is_some() || call.new.len() > 256 {
+        return None;
+    }
+    let mut matches = BTreeSet::new();
+    let digest = change.before.as_deref()?;
+    for source in history[..index]
+        .iter()
+        .filter_map(|entry| super::assertion::observed_source(entry, &change.path, digest))
+    {
+        matches.extend(
+            source
+                .lines()
+                .filter_map(numbered_row)
+                .filter_map(|(line, text)| (text.trim() == call.old.trim()).then_some(line)),
+        );
+    }
+    let line = *matches.first()?;
+    (matches.len() == 1).then(|| ChangedCall {
+        line,
+        new_text: Some(call.new.trim().to_owned()),
     })
 }
 
@@ -182,9 +341,6 @@ fn related_definition<'a>(
 }
 
 fn argument_mismatch<'a>(description: &str, lines: impl Iterator<Item = &'a str>) -> Option<Kind> {
-    if description.starts_with("error[E0061]: ") {
-        return Some(Kind::ArityMismatch);
-    }
     (description == "error[E0308]: mismatched types"
         && lines.take(10).any(|line| {
             line.contains("arguments to this method are incorrect")
@@ -474,6 +630,96 @@ pub(super) fn module_source<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn compiler_artifact_must_be_complete_and_match_the_recorded_byte_count() {
+        use crate::ports::{Effect, ToolIntent, ToolResult};
+
+        let log = "error[E0061]: missing argument\n  --> src/tool.rs:20:5\n";
+        let artifact = Artifact {
+            id: "stderr".into(),
+            bytes: log.len(),
+            truncated: false,
+        };
+        let exchange = |output| ToolExchange {
+            intent: ToolIntent {
+                execution_id: "read".into(),
+                batch_id: None,
+                call: stderr_read(&artifact),
+                effect: Effect::ReadOnly,
+                replay: None,
+            },
+            result: ToolResult::new(ToolStatus::Ok, output),
+        };
+        let numbered = "1 | error[E0061]: missing argument\n2 |   --> src/tool.rs:20:5\n";
+        assert_eq!(
+            recovered_stderr(&artifact, &[exchange(numbered)]).as_deref(),
+            Some(log)
+        );
+        assert!(
+            recovered_stderr(
+                &artifact,
+                &[exchange("1 | error[E0061]: missing argument\n")]
+            )
+            .is_none()
+        );
+        assert!(
+            recovered_stderr(
+                &artifact,
+                &[exchange(
+                    "2 | error[E0061]: missing argument\n3 |   --> src/tool.rs:20:5\n"
+                )]
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn shared_arity_repair_rejects_a_signature_change_that_leaves_the_changed_caller() {
+        let definition = "fn preview(text: &str, wanted: Option<&str>) -> String {";
+        let caller = "preview(text, Some(query))";
+        let signature_only = TextReplacement {
+            old: format!("{definition}\n    body()\n}}"),
+            new: "fn preview(text: &str) -> String {\n    body()\n}".into(),
+        };
+        let new_caller = TextReplacement {
+            old: format!("    {caller}"),
+            new: "    matched_preview(text, query)".into(),
+        };
+        assert!(
+            validate_caller_update(std::slice::from_ref(&signature_only), definition, caller)
+                .is_err()
+        );
+        assert!(
+            validate_caller_update(std::slice::from_ref(&new_caller), definition, caller).is_ok()
+        );
+        assert!(validate_caller_update(&[signature_only, new_caller], definition, caller).is_ok());
+    }
+
+    #[test]
+    fn groups_arity_errors_only_when_the_compiler_points_to_one_definition() {
+        let header = "error[E0061]: this function takes 3 arguments but 2 arguments were supplied";
+        let diagnostic = |caller, definition| {
+            format!(
+                "{header}\n  --> src/tool.rs:{caller}:5\n    |\nnote: function defined here\n  --> src/tool.rs:{definition}:4"
+            )
+        };
+        let first = diagnostic(20, 90);
+        let second = diagnostic(63, 90);
+        let combined = format!("{first}\n\n{second}\nerror: could not compile `tool`");
+        let caller = Path::new("src/tool.rs");
+        let (path, line, summary) = arity_definition(&combined, header, caller).unwrap();
+        assert_eq!((path, line), (caller, 90));
+        assert!(summary.contains("src/tool.rs:20"));
+        assert!(summary.contains("src/tool.rs:63"));
+
+        let mixed = format!("{first}\n{}", diagnostic(63, 110));
+        assert!(arity_definition(&mixed, header, caller).is_none());
+        let unrelated = format!("{combined}\nerror[E0599]: unknown method");
+        assert!(arity_definition(&unrelated, header, caller).is_none());
+        let outside = combined.replace("src/tool.rs:63", "src/other.rs:63");
+        assert!(arity_definition(&outside, header, caller).is_none());
+    }
 
     #[test]
     fn compact_pattern_failure_retains_the_reported_cli_variant() {
