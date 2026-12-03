@@ -1,0 +1,34 @@
+--- a/crates/jiguang-core/src/run/trace_request_visibility.rs
++++ b/crates/jiguang-core/src/run/trace_request_visibility.rs
+@@ -37,7 +37,17 @@
+                         event.seq
+                     ));
+                 }
+-                pending_sample = Some((rebuilt.calibration_sample, rebuilt.token_reservation));
++                let shape = if let Some(path) = std::env::var_os("JIGUANG_DIAGNOSTIC_CALIBRATION_WIRE") {
++                    let original = std::fs::read(std::path::Path::new(&path).join(format!("{}.json", event.seq)))
++                        .map_err(|error| error.to_string())?;
++                    if original.len() != *input_bytes {
++                        return Err("calibration request does not match source length".to_owned());
++                    }
++                    calibration.measure(&original)
++                } else {
++                    rebuilt.calibration_sample
++                };
++                pending_sample = Some((shape, rebuilt.token_reservation));
+                 requests.push((event.seq, *input_bytes, rebuilt.bytes));
+             }
+             Event::ToolStarted { intent } if matches!(intent.effect, Effect::Files(_)) => break,
+@@ -149,7 +159,11 @@
+         },
+         user_input,
+         trailing_user_input,
+-        profile: run.profile,
++        profile: if std::env::var_os("JIGUANG_DIAGNOSTIC_FIRST_EDIT").is_some() {
++            ProfileId::DeepSeekFlashMessagesV10
++        } else {
++            run.profile
++        },
+         tools: &model_tools,
+         granted_commands: &run.granted_commands,
+         feedback,

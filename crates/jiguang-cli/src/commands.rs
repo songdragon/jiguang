@@ -407,6 +407,7 @@ fn resolve_profile(
         Some(ProfileChoice::DeepSeekFlashMessagesV7) => ProfileId::DeepSeekFlashMessagesV7,
         Some(ProfileChoice::DeepSeekFlashMessagesV8) => ProfileId::DeepSeekFlashMessagesV8,
         Some(ProfileChoice::DeepSeekFlashMessagesV9) => ProfileId::DeepSeekFlashMessagesV9,
+        Some(ProfileChoice::DeepSeekFlashMessagesV10) => ProfileId::DeepSeekFlashMessagesV10,
         None => previous
             .filter(|run| run.model == *binding)
             .map_or_else(automatic, |run| run.profile),

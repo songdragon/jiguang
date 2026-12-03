@@ -1,0 +1,205 @@
+{
+  "audit_source_sha256": "ee0da0ccc8bd83fe4a2e9cbdc9e1865ec5c43f0f7357c8655fd19ce17e021670",
+  "visibility": {
+    "label": "exact-v10",
+    "wire_requests": 9,
+    "wire_bytes": 201178,
+    "byte_length_matches": 9,
+    "reads": 20,
+    "lines_returned": 1352,
+    "lines_already_observed": 721,
+    "lines_already_visible_in_request": 15,
+    "fully_previously_observed_reads": 11,
+    "fully_visible_reads": 0,
+    "fully_repeated_reads_restoring_missing_lines": 11,
+    "historical_repeat_examples": [
+      {
+        "request_seq": 31,
+        "tool_result_seq": 35,
+        "path": "crates/jiguang-cli/src/inspection.rs",
+        "returned_lines": 69,
+        "previously_visible_lines": 1
+      },
+      {
+        "request_seq": 51,
+        "tool_result_seq": 57,
+        "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+        "returned_lines": 52,
+        "previously_visible_lines": 0
+      },
+      {
+        "request_seq": 51,
+        "tool_result_seq": 59,
+        "path": "crates/jiguang-core/src/event.rs",
+        "returned_lines": 31,
+        "previously_visible_lines": 0
+      },
+      {
+        "request_seq": 60,
+        "tool_result_seq": 70,
+        "path": "crates/jiguang-cli/src/inspection.rs",
+        "returned_lines": 69,
+        "previously_visible_lines": 0
+      },
+      {
+        "request_seq": 71,
+        "tool_result_seq": 75,
+        "path": "crates/jiguang-cli/src/main.rs",
+        "returned_lines": 36,
+        "previously_visible_lines": 0
+      },
+      {
+        "request_seq": 71,
+        "tool_result_seq": 77,
+        "path": "crates/jiguang-cli/src/commands.rs",
+        "returned_lines": 26,
+        "previously_visible_lines": 0
+      },
+      {
+        "request_seq": 71,
+        "tool_result_seq": 79,
+        "path": "crates/jiguang-core/src/event.rs",
+        "returned_lines": 61,
+        "previously_visible_lines": 0
+      },
+      {
+        "request_seq": 71,
+        "tool_result_seq": 81,
+        "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+        "returned_lines": 81,
+        "previously_visible_lines": 10
+      },
+      {
+        "request_seq": 82,
+        "tool_result_seq": 86,
+        "path": "crates/jiguang-cli/src/main.rs",
+        "returned_lines": 36,
+        "previously_visible_lines": 0
+      },
+      {
+        "request_seq": 82,
+        "tool_result_seq": 90,
+        "path": "crates/jiguang-core/src/event.rs",
+        "returned_lines": 61,
+        "previously_visible_lines": 0
+      },
+      {
+        "request_seq": 82,
+        "tool_result_seq": 92,
+        "path": "crates/jiguang-cli/src/inspection.rs",
+        "returned_lines": 69,
+        "previously_visible_lines": 0
+      }
+    ]
+  },
+  "requests": [
+    {
+      "event_seq": 3,
+      "request_bytes": 11181,
+      "components_bytes": {
+        "task_and_checks": 5638,
+        "project_instructions_within_task": 2449,
+        "versioned_source": 0,
+        "tool_results": 0,
+        "system": 1638,
+        "tool_schemas": 3289
+      }
+    },
+    {
+      "event_seq": 9,
+      "request_bytes": 15944,
+      "components_bytes": {
+        "task_and_checks": 5894,
+        "project_instructions_within_task": 2449,
+        "versioned_source": 0,
+        "tool_results": 3849,
+        "system": 1638,
+        "tool_schemas": 3289
+      }
+    },
+    {
+      "event_seq": 20,
+      "request_bytes": 24180,
+      "components_bytes": {
+        "task_and_checks": 5894,
+        "project_instructions_within_task": 2449,
+        "versioned_source": 886,
+        "tool_results": 10328,
+        "system": 1638,
+        "tool_schemas": 3289
+      }
+    },
+    {
+      "event_seq": 31,
+      "request_bytes": 24884,
+      "components_bytes": {
+        "task_and_checks": 5894,
+        "project_instructions_within_task": 2449,
+        "versioned_source": 9076,
+        "tool_results": 2337,
+        "system": 1638,
+        "tool_schemas": 3289
+      }
+    },
+    {
+      "event_seq": 42,
+      "request_bytes": 25763,
+      "components_bytes": {
+        "task_and_checks": 5894,
+        "project_instructions_within_task": 2449,
+        "versioned_source": 9182,
+        "tool_results": 2067,
+        "system": 1638,
+        "tool_schemas": 3289
+      }
+    },
+    {
+      "event_seq": 51,
+      "request_bytes": 24799,
+      "components_bytes": {
+        "task_and_checks": 5894,
+        "project_instructions_within_task": 2449,
+        "versioned_source": 9182,
+        "tool_results": 2195,
+        "system": 1638,
+        "tool_schemas": 3289
+      }
+    },
+    {
+      "event_seq": 60,
+      "request_bytes": 28966,
+      "components_bytes": {
+        "task_and_checks": 5894,
+        "project_instructions_within_task": 2449,
+        "versioned_source": 9170,
+        "tool_results": 6397,
+        "system": 1638,
+        "tool_schemas": 3289
+      }
+    },
+    {
+      "event_seq": 71,
+      "request_bytes": 25793,
+      "components_bytes": {
+        "task_and_checks": 5894,
+        "project_instructions_within_task": 2449,
+        "versioned_source": 9129,
+        "tool_results": 2624,
+        "system": 1638,
+        "tool_schemas": 3289
+      }
+    },
+    {
+      "event_seq": 82,
+      "request_bytes": 19668,
+      "components_bytes": {
+        "task_and_checks": 5894,
+        "project_instructions_within_task": 2449,
+        "versioned_source": 3724,
+        "tool_results": 2067,
+        "system": 1638,
+        "tool_schemas": 3289
+      }
+    }
+  ]
+}

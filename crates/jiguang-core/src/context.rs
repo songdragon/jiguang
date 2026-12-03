@@ -43,6 +43,17 @@ const ARTIFACT_PREVIEW_NOTE: &str =
 const FILE_PREVIEW_NOTE: &str = "\n[Earlier source preview shortened.]";
 const RECENT_DISCOVERY_CALLS: usize = 6;
 
+#[derive(Clone, Copy)]
+pub(crate) enum RequestPresentation<'a> {
+    Standard,
+    Tight,
+    FirstEdit {
+        source_history: &'a [ToolExchange],
+        omitted: usize,
+        low_budget: bool,
+    },
+}
+
 #[derive(Serialize)]
 pub struct Context<'a> {
     pub task: &'a Task,
@@ -311,13 +322,13 @@ impl Context<'_> {
             .collect()
     }
 
-    pub(crate) fn request(
-        &self,
+    pub(crate) fn request<'a>(
+        &'a self,
         scope: ReplayScope<'_>,
         max_output_tokens: u64,
         preserves_request_prefix: bool,
-        tighten_source_view: bool,
-    ) -> ModelRequest<'_> {
+        presentation: RequestPresentation<'a>,
+    ) -> ModelRequest<'a> {
         let mut items = vec![PromptItem::Instructions(
             if self.profile.uses_version_id() {
                 FILE_VERSION_INSTRUCTIONS
@@ -340,16 +351,16 @@ impl Context<'_> {
             items.push(PromptItem::Instructions(EARLY_CHECK_INSTRUCTIONS));
         }
         let focused = self.profile.focuses_flash_discovery() && !preserves_request_prefix;
-        let projected = focused
-            && self.profile == ProfileId::DeepSeekFlashMessagesV9
-            && self.recovery_start.is_none();
+        let projected =
+            focused && self.profile.projects_flash_context() && self.recovery_start.is_none();
+        let first_edit = matches!(presentation, RequestPresentation::FirstEdit { .. });
         self.append_task(&mut items, projected);
         let latest = self
             .history
             .chunk_by(same_batch)
             .next_back()
             .unwrap_or_default();
-        let inline_limit = if self.profile.uses_source_view() {
+        let inline_limit = if self.profile.uses_source_view() && !first_edit {
             source_view::inline_limit(latest)
         } else {
             None
@@ -423,15 +434,7 @@ impl Context<'_> {
             }
             previous_calls += group.len();
         }
-        if self.profile.uses_source_view()
-            && let Some(source) = SourceView::from_history(
-                self.history,
-                self.omitted_tool_exchanges,
-                self.history.len() - latest.len(),
-                inline_limit,
-                source_view::Limits::for_profile(self.profile, tighten_source_view),
-                projected.then_some(self.task),
-            )
+        if let Some(source) = self.source_view(presentation, latest.len(), inline_limit, projected)
         {
             items.push(PromptItem::SourceView(source));
         }
@@ -463,7 +466,11 @@ impl Context<'_> {
                 delivery.guidance(self.remaining_tokens).into(),
             ));
         }
-        if self.profile.compacts_discovery()
+        if first_edit {
+            items.push(PromptItem::Feedback(
+                "Work on one small required change now using the exact source and version_id in source_view. Continue with the other files and the registered regression after that change. If the source for the next edit is missing, request one precise range.".into(),
+            ));
+        } else if self.profile.compacts_discovery()
             && self.discovery_streak >= RECENT_DISCOVERY_CALLS
             && self.remaining_tool_calls > 0
             && !self.missing_criteria.is_empty()
@@ -486,6 +493,62 @@ impl Context<'_> {
             max_output_tokens,
             allow_tools: self.remaining_tool_calls > 0,
         }
+    }
+
+    pub(crate) fn can_focus_first_edit(&self) -> bool {
+        self.profile == ProfileId::DeepSeekFlashMessagesV10
+            && self.recovery_start.is_none()
+            && self.changed_paths.is_empty()
+            && self.discovery_streak >= RECENT_DISCOVERY_CALLS
+            && self.delivery.is_some_and(|plan| plan.has_pending_write())
+            && self
+                .history
+                .iter()
+                .rev()
+                .take_while(|exchange| exchange.intent.effect == Effect::ReadOnly)
+                .filter_map(source_view::observed_read)
+                .any(|(path, _, source)| {
+                    !source.is_empty() && self.task.names_path(std::path::Path::new(path))
+                })
+    }
+
+    fn source_view<'a>(
+        &'a self,
+        presentation: RequestPresentation<'a>,
+        inline_count: usize,
+        inline_limit: Option<usize>,
+        projected: bool,
+    ) -> Option<SourceView<'a>> {
+        if !self.profile.uses_source_view() {
+            return None;
+        }
+        let (history, omitted, limits) = match presentation {
+            RequestPresentation::FirstEdit {
+                source_history,
+                omitted,
+                low_budget,
+            } => (
+                source_history,
+                omitted,
+                source_view::Limits::focused(low_budget),
+            ),
+            other => (
+                self.history,
+                self.omitted_tool_exchanges,
+                source_view::Limits::for_profile(
+                    self.profile,
+                    matches!(other, RequestPresentation::Tight),
+                ),
+            ),
+        };
+        SourceView::from_history(
+            history,
+            omitted,
+            history.len() - inline_count,
+            inline_limit,
+            limits,
+            projected.then_some(self.task),
+        )
     }
 
     fn append_user_input<'a>(&'a self, items: &mut Vec<PromptItem<'a>>) {
@@ -942,7 +1005,7 @@ mod tests {
             assistant_replays: &HashMap::new(),
             recovery_start: None,
         };
-        let request = context.request(scope, 1024, false, false);
+        let request = context.request(scope, 1024, false, RequestPresentation::Standard);
         let facts = request
             .items
             .iter()
@@ -979,7 +1042,12 @@ mod tests {
         ] {
             context.profile = profile;
             context.recovery_start = recovery;
-            let request = context.request(ReplayScope { profile, ..scope }, 1024, signed, false);
+            let request = context.request(
+                ReplayScope { profile, ..scope },
+                1024,
+                signed,
+                RequestPresentation::Standard,
+            );
             assert!(
                 request
                     .items
@@ -1113,7 +1181,7 @@ mod tests {
             assistant_replays: &HashMap::from([("signed".into(), ReplayRef("private-ref".into()))]),
             recovery_start: Some(4),
         };
-        let request = context.request(scope, 32, prefix_bound, false);
+        let request = context.request(scope, 32, prefix_bound, RequestPresentation::Standard);
         let pairs: Vec<_> = request
             .items
             .iter()
@@ -1318,7 +1386,7 @@ mod tests {
                 ..scope
             },
         ] {
-            let request = context.request(changed, 16, false, false);
+            let request = context.request(changed, 16, false, RequestPresentation::Standard);
             assert!(matches!(
                 request.items.as_slice(),
                 [
@@ -1335,7 +1403,9 @@ mod tests {
             }
         }
         assert!(context.shorten());
-        let serialized = serde_json::to_value(context.request(scope, 16, false, false)).unwrap();
+        let serialized =
+            serde_json::to_value(context.request(scope, 16, false, RequestPresentation::Standard))
+                .unwrap();
         let items = serialized["items"].as_array().unwrap();
         assert_eq!(items.len(), 5);
         assert_eq!(items[1]["value"]["omitted_tool_exchanges"], 1);
@@ -1343,7 +1413,13 @@ mod tests {
         assert_eq!(items[3]["value"]["call_id"], "provider-id");
         assert!(context.shorten());
         assert!(!context.shorten());
-        let serialized = serde_json::to_string(&context.request(scope, 16, false, false)).unwrap();
+        let serialized = serde_json::to_string(&context.request(
+            scope,
+            16,
+            false,
+            RequestPresentation::Standard,
+        ))
+        .unwrap();
         for mandatory in [
             INSTRUCTIONS,
             "Preserve this goal",
@@ -1363,10 +1439,22 @@ mod tests {
             omitted_tool_exchanges: 0,
             ..context
         };
-        assert_eq!(grouped.request(scope, 16, false, false).items.len(), 7);
+        assert_eq!(
+            grouped
+                .request(scope, 16, false, RequestPresentation::Standard)
+                .items
+                .len(),
+            7
+        );
         assert!(grouped.shorten());
         assert_eq!(grouped.omitted_tool_exchanges, 2);
-        assert_eq!(grouped.request(scope, 16, false, false).items.len(), 3);
+        assert_eq!(
+            grouped
+                .request(scope, 16, false, RequestPresentation::Standard)
+                .items
+                .len(),
+            3
+        );
 
         grouped.profile = ProfileId::DeepSeekV4ProV1;
         grouped.history = &group;
@@ -1379,7 +1467,7 @@ mod tests {
             },
             16,
             false,
-            false,
+            RequestPresentation::Standard,
         );
         assert!(matches!(
             switched.items.as_slice(),

@@ -28,6 +28,7 @@ MODELS_TO_TRY = ("openai", "deepseek")
 SUBJECTS = ("events", "search")
 CASE_KEYS = {f"{provider}-{task}": (provider, task)
              for provider in MODELS_TO_TRY for task in SUBJECTS}
+FLASH_PROFILES = ("deepseek-flash-messages-v9", "deepseek-flash-messages-v10")
 ORDER_CHECK = TASKS / "JG-0089-stable-regression-repair/evidence/check_order_regression.py"
 BUDGET = {
     "max-runs": 1, "max-steps": 32, "max-tools": 46, "max-tokens": 64000,
@@ -129,7 +130,7 @@ def run_one(settings, case, binary, budget):
     prefix = [binary, "--workspace", workspace, "--data-dir", case / "state"]
     model_options = MODELS[provider].copy()
     if profile := settings.get("profile"):
-        assert provider == "deepseek" and profile == "deepseek-flash-messages-v9"
+        assert provider == "deepseek" and profile in FLASH_PROFILES
         model_options[model_options.index("--profile") + 1] = profile
     args = [*prefix, "run", task.decode(), *model_options, *options, *caps,
             "--format-on-closeout", "format", "--allow-command", json.dumps(settings["formatter"])]
@@ -191,7 +192,7 @@ if __name__ == "__main__":
     parser.add_argument("--binary", required=True, type=Path)
     parser.add_argument("--case", dest="cases", action="append", choices=tuple(CASE_KEYS),
                         help="Prepare only the named cases. The default prepares all four.")
-    parser.add_argument("--flash-profile", choices=("deepseek-flash-messages-v9",),
+    parser.add_argument("--flash-profile", choices=FLASH_PROFILES,
                         help="Seal a Flash profile override during preparation.")
     args = parser.parse_args()
     if args.mode == "prepare":

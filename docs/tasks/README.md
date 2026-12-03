@@ -99,6 +99,7 @@
 | [JG-0091](JG-0091-clean-tree-matrix/README.md) | 同一候选从干净树复测两道原题 | P0 | 已完成 | JG-0090、JG-0073 |
 | [JG-0092](JG-0092-receipt-calibration/README.md) | 用同一 Run 的实际回执校准输入预留 | P0 | 已完成 | JG-0091 |
 | [JG-0093](JG-0093-flash-prompt-projection/README.md) | 缩减 Flash 普通请求的重复信息并复验原题 | P0 | 已完成 | JG-0092 |
+| [JG-0094](JG-0094-first-edit-budget/README.md) | 让 Flash 首次编辑在工具消息裁剪后仍有源码和输出额度 | P0 | 已完成 | JG-0093 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

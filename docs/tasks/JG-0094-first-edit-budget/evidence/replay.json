@@ -1,0 +1,363 @@
+{
+  "v8_trace": {
+    "source_events_sha256": "aa1e296a949f6274937f62de664424e4ec03a8344a2d3a8b0de82d8361598208",
+    "actual": {
+      "visibility": {
+        "wire_requests": 9,
+        "wire_bytes": 209059,
+        "byte_length_matches": 9,
+        "reads": 12,
+        "lines_returned": 555,
+        "lines_already_observed": 171,
+        "lines_already_visible_in_request": 3,
+        "fully_previously_observed_reads": 3,
+        "fully_visible_reads": 0,
+        "fully_repeated_reads_restoring_missing_lines": 3,
+        "historical_repeat_examples": [
+          {
+            "request_seq": 50,
+            "tool_result_seq": 54,
+            "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+            "returned_lines": 32,
+            "previously_visible_lines": 1
+          },
+          {
+            "request_seq": 61,
+            "tool_result_seq": 67,
+            "path": "crates/jiguang-cli/src/commands.rs",
+            "returned_lines": 31,
+            "previously_visible_lines": 0
+          },
+          {
+            "request_seq": 61,
+            "tool_result_seq": 69,
+            "path": "crates/jiguang-cli/src/inspection.rs",
+            "returned_lines": 60,
+            "previously_visible_lines": 0
+          }
+        ]
+      },
+      "requests": [
+        {
+          "seq": 3,
+          "wire_bytes": 13558,
+          "reserved_output": 6000,
+          "first_edit_hint": false
+        },
+        {
+          "seq": 9,
+          "wire_bytes": 18189,
+          "reserved_output": 6000,
+          "first_edit_hint": false
+        },
+        {
+          "seq": 16,
+          "wire_bytes": 19395,
+          "reserved_output": 6000,
+          "first_edit_hint": false
+        },
+        {
+          "seq": 25,
+          "wire_bytes": 21756,
+          "reserved_output": 6000,
+          "first_edit_hint": false
+        },
+        {
+          "seq": 36,
+          "wire_bytes": 26577,
+          "reserved_output": 6000,
+          "first_edit_hint": false
+        },
+        {
+          "seq": 43,
+          "wire_bytes": 29586,
+          "reserved_output": 6000,
+          "first_edit_hint": false
+        },
+        {
+          "seq": 50,
+          "wire_bytes": 23922,
+          "reserved_output": 6000,
+          "first_edit_hint": false
+        },
+        {
+          "seq": 61,
+          "wire_bytes": 25603,
+          "reserved_output": 6000,
+          "first_edit_hint": false
+        },
+        {
+          "seq": 70,
+          "wire_bytes": 30473,
+          "reserved_output": 2331,
+          "first_edit_hint": false
+        }
+      ]
+    },
+    "first_edit": {
+      "visibility": {
+        "wire_requests": 9,
+        "wire_bytes": 184833,
+        "byte_length_matches": 0,
+        "reads": 12,
+        "lines_returned": 555,
+        "lines_already_observed": 171,
+        "lines_already_visible_in_request": 119,
+        "fully_previously_observed_reads": 3,
+        "fully_visible_reads": 1,
+        "fully_repeated_reads_restoring_missing_lines": 2,
+        "historical_repeat_examples": [
+          {
+            "request_seq": 50,
+            "tool_result_seq": 54,
+            "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+            "returned_lines": 32,
+            "previously_visible_lines": 0
+          },
+          {
+            "request_seq": 61,
+            "tool_result_seq": 67,
+            "path": "crates/jiguang-cli/src/commands.rs",
+            "returned_lines": 31,
+            "previously_visible_lines": 31
+          },
+          {
+            "request_seq": 61,
+            "tool_result_seq": 69,
+            "path": "crates/jiguang-cli/src/inspection.rs",
+            "returned_lines": 60,
+            "previously_visible_lines": 40
+          }
+        ]
+      },
+      "requests": [
+        {
+          "seq": 3,
+          "wire_bytes": 11181,
+          "reserved_output": 6000,
+          "first_edit_hint": false
+        },
+        {
+          "seq": 9,
+          "wire_bytes": 15812,
+          "reserved_output": 6000,
+          "first_edit_hint": false
+        },
+        {
+          "seq": 16,
+          "wire_bytes": 16349,
+          "reserved_output": 6000,
+          "first_edit_hint": false
+        },
+        {
+          "seq": 25,
+          "wire_bytes": 18710,
+          "reserved_output": 6000,
+          "first_edit_hint": false
+        },
+        {
+          "seq": 36,
+          "wire_bytes": 23620,
+          "reserved_output": 6000,
+          "first_edit_hint": true
+        },
+        {
+          "seq": 43,
+          "wire_bytes": 23916,
+          "reserved_output": 6000,
+          "first_edit_hint": true
+        },
+        {
+          "seq": 50,
+          "wire_bytes": 25211,
+          "reserved_output": 6000,
+          "first_edit_hint": true
+        },
+        {
+          "seq": 61,
+          "wire_bytes": 25592,
+          "reserved_output": 6000,
+          "first_edit_hint": true
+        },
+        {
+          "seq": 70,
+          "wire_bytes": 24442,
+          "reserved_output": 4369,
+          "first_edit_hint": true
+        }
+      ]
+    }
+  },
+  "v9_trace": {
+    "source_events_sha256": "d4baa0c5de639d6f187360fc49d06a16e91321484b87c540663fca4b0665ebed",
+    "actual": {
+      "visibility": {
+        "wire_requests": 10,
+        "wire_bytes": 223667,
+        "byte_length_matches": 10,
+        "reads": 10,
+        "lines_returned": 645,
+        "lines_already_observed": 70,
+        "lines_already_visible_in_request": 1,
+        "fully_previously_observed_reads": 1,
+        "fully_visible_reads": 0,
+        "fully_repeated_reads_restoring_missing_lines": 1,
+        "historical_repeat_examples": [
+          {
+            "request_seq": 58,
+            "tool_result_seq": 62,
+            "path": "crates/jiguang-cli/src/inspection.rs",
+            "returned_lines": 69,
+            "previously_visible_lines": 0
+          }
+        ]
+      },
+      "requests": [
+        {
+          "seq": 3,
+          "wire_bytes": 11181,
+          "reserved_output": 6000,
+          "first_edit_hint": false
+        },
+        {
+          "seq": 9,
+          "wire_bytes": 15809,
+          "reserved_output": 6000,
+          "first_edit_hint": false
+        },
+        {
+          "seq": 16,
+          "wire_bytes": 18962,
+          "reserved_output": 6000,
+          "first_edit_hint": false
+        },
+        {
+          "seq": 23,
+          "wire_bytes": 17943,
+          "reserved_output": 6000,
+          "first_edit_hint": false
+        },
+        {
+          "seq": 32,
+          "wire_bytes": 27637,
+          "reserved_output": 6000,
+          "first_edit_hint": false
+        },
+        {
+          "seq": 37,
+          "wire_bytes": 27149,
+          "reserved_output": 6000,
+          "first_edit_hint": false
+        },
+        {
+          "seq": 44,
+          "wire_bytes": 29699,
+          "reserved_output": 6000,
+          "first_edit_hint": false
+        },
+        {
+          "seq": 51,
+          "wire_bytes": 31488,
+          "reserved_output": 6000,
+          "first_edit_hint": false
+        },
+        {
+          "seq": 58,
+          "wire_bytes": 21922,
+          "reserved_output": 6000,
+          "first_edit_hint": false
+        },
+        {
+          "seq": 67,
+          "wire_bytes": 21877,
+          "reserved_output": 232,
+          "first_edit_hint": false
+        }
+      ]
+    },
+    "first_edit": {
+      "visibility": {
+        "wire_requests": 10,
+        "wire_bytes": 200433,
+        "byte_length_matches": 4,
+        "reads": 10,
+        "lines_returned": 645,
+        "lines_already_observed": 70,
+        "lines_already_visible_in_request": 69,
+        "fully_previously_observed_reads": 1,
+        "fully_visible_reads": 1,
+        "historical_repeat_examples": [
+          {
+            "request_seq": 58,
+            "tool_result_seq": 62,
+            "path": "crates/jiguang-cli/src/inspection.rs",
+            "returned_lines": 69,
+            "previously_visible_lines": 69
+          }
+        ]
+      },
+      "requests": [
+        {
+          "seq": 3,
+          "wire_bytes": 11181,
+          "reserved_output": 6000,
+          "first_edit_hint": false
+        },
+        {
+          "seq": 9,
+          "wire_bytes": 15809,
+          "reserved_output": 6000,
+          "first_edit_hint": false
+        },
+        {
+          "seq": 16,
+          "wire_bytes": 18962,
+          "reserved_output": 6000,
+          "first_edit_hint": false
+        },
+        {
+          "seq": 23,
+          "wire_bytes": 17943,
+          "reserved_output": 6000,
+          "first_edit_hint": false
+        },
+        {
+          "seq": 32,
+          "wire_bytes": 24065,
+          "reserved_output": 6000,
+          "first_edit_hint": true
+        },
+        {
+          "seq": 37,
+          "wire_bytes": 23472,
+          "reserved_output": 6000,
+          "first_edit_hint": true
+        },
+        {
+          "seq": 44,
+          "wire_bytes": 23920,
+          "reserved_output": 6000,
+          "first_edit_hint": true
+        },
+        {
+          "seq": 51,
+          "wire_bytes": 24788,
+          "reserved_output": 6000,
+          "first_edit_hint": true
+        },
+        {
+          "seq": 58,
+          "wire_bytes": 24699,
+          "reserved_output": 6000,
+          "first_edit_hint": true
+        },
+        {
+          "seq": 67,
+          "wire_bytes": 15594,
+          "reserved_output": 2335,
+          "first_edit_hint": true
+        }
+      ]
+    }
+  }
+}

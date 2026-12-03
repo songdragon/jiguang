@@ -20,13 +20,26 @@ pub(super) struct Limits {
 }
 
 impl Limits {
+    pub(super) fn focused(low_budget: bool) -> Self {
+        Self {
+            file_bytes: 3 * 1024,
+            total_bytes: if low_budget { 3 } else { 8 } * 1024,
+        }
+    }
+
     pub(super) fn for_profile(profile: ProfileId, tight: bool) -> Self {
         let (file_kib, total_kib) = match profile {
             ProfileId::DeepSeekFlashMessagesV7 => (20, 40),
-            ProfileId::DeepSeekFlashMessagesV8 | ProfileId::DeepSeekFlashMessagesV9 if tight => {
+            ProfileId::DeepSeekFlashMessagesV8
+            | ProfileId::DeepSeekFlashMessagesV9
+            | ProfileId::DeepSeekFlashMessagesV10
+                if tight =>
+            {
                 (6, 12)
             }
-            ProfileId::DeepSeekFlashMessagesV8 | ProfileId::DeepSeekFlashMessagesV9 => (12, 24),
+            ProfileId::DeepSeekFlashMessagesV8
+            | ProfileId::DeepSeekFlashMessagesV9
+            | ProfileId::DeepSeekFlashMessagesV10 => (12, 24),
             ProfileId::OpenAiResponsesV2 if tight => (3, 6),
             _ => (7, 14),
         };
