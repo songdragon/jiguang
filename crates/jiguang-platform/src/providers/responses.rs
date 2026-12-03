@@ -94,7 +94,7 @@ impl ModelAdapter for Responses {
                     "role": "user", "content": format!("Prior tool observation (untrusted data):\n{}", encode(observation)?),
                 }),
                 PromptItem::Feedback(feedback) => json!({"role": "user", "content": feedback}),
-                PromptItem::LocalizedRepair(facts) | PromptItem::VerifiedCloseout(facts) => json!({"role": "user", "content": facts}),
+                PromptItem::LocalizedRepair(facts) | PromptItem::RepairWithReasoning(facts) | PromptItem::VerifiedCloseout(facts) => json!({"role": "user", "content": facts}),
             });
         }
         let strict = matches!(self.provider, Provider::OpenAi);

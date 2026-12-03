@@ -237,9 +237,9 @@ impl ModelAdapter for Messages {
                     )
                 }
                 PromptItem::Feedback(feedback) => feedback.to_string(),
-                PromptItem::LocalizedRepair(facts) | PromptItem::VerifiedCloseout(facts) => {
-                    facts.clone()
-                }
+                PromptItem::LocalizedRepair(facts)
+                | PromptItem::RepairWithReasoning(facts)
+                | PromptItem::VerifiedCloseout(facts) => facts.clone(),
                 PromptItem::AssistantReplay(_) | PromptItem::ToolCall(_) => {
                     let reference = match items.peek() {
                         Some(PromptItem::AssistantReplay(reference)) => {
@@ -977,6 +977,11 @@ mod tests {
         request.tools = &tools;
         assert_eq!(body(&request)["thinking"]["type"], "enabled");
         request.tools = &tools[..1];
+        request.items = vec![PromptItem::RepairWithReasoning(
+            "Repair connected fixture setup.".into(),
+        )];
+        assert_eq!(body(&request)["thinking"]["type"], "enabled");
+        assert_eq!(body(&request)["tools"][0]["name"], "edit_file");
         request.items = vec![PromptItem::Feedback("Ordinary edit.".into())];
         assert_eq!(body(&request)["thinking"]["type"], "enabled");
         let create = [ToolSpec {

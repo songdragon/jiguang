@@ -1153,6 +1153,7 @@ pub enum PromptItem<'a> {
     SourceView(SourceView<'a>),
     Feedback(Cow<'a, str>),
     LocalizedRepair(String),
+    RepairWithReasoning(String),
     VerifiedCloseout(String),
 }
 

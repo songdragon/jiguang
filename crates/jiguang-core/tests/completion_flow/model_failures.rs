@@ -308,6 +308,35 @@ async fn compatible_resumes_rebuild_input_calibration_from_measured_events() {
 }
 
 #[tokio::test]
+async fn resumes_the_last_invalid_reply_feedback_only_on_the_same_snapshot() {
+    let mut fixture = Harness::new(Budget {
+        steps: 1,
+        ..Budget::default()
+    });
+    let marker = "Use the actual invocation shown in the verified source.";
+    for (index, changed) in [false, false, true].into_iter().enumerate() {
+        if index > 0 {
+            fixture.ledger = Ledger::replay(
+                serde_json::from_value(serde_json::to_value(&fixture.store.0).unwrap()).unwrap(),
+            )
+            .unwrap();
+            fixture.run.resumed_from = Some(std::mem::replace(
+                &mut fixture.run.id,
+                format!("retry-{index}"),
+            ));
+        }
+        if changed {
+            fixture.tools.generation += 1;
+            fixture.run.baseline = fixture.tools.current_snapshot();
+        }
+        let mut model = Script::new([error(InvalidOutput, marker, Some(100))]);
+        let report = fixture.run(&mut model).await;
+        assert_eq!(report.outcome, RunOutcome::BudgetExhausted);
+        assert_eq!(model.requests[0].contains(marker), index == 1);
+    }
+}
+
+#[tokio::test]
 async fn verified_closeout_is_selected_before_clamping_the_output() {
     let mut fixture = Harness::new(Budget {
         tokens: 200,

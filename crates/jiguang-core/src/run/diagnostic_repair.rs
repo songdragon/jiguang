@@ -909,6 +909,14 @@ impl RepairView<'_> {
                 "The proposed fixture still calls the subcommand rejected by the registered check. Use the working invocation shown in the request.",
             );
         }
+        if self.focus.missing_fixture_model()
+            && assertion::has_fixture_run(source)
+            && !edits.iter().any(assertion::changes_fixture_launch)
+        {
+            return Err(
+                "The proposed edit leaves the failed fixture launch unchanged. Write the fake script and pass it to the actual run invocation in the same batch.",
+            );
+        }
         edits.iter().all(|edit| {
             assertion::contains_edit_source(source, &edit.old)
                 || self
@@ -1499,6 +1507,59 @@ mod tests {
                 .is_ok()
         );
         assert!(assertion::rejected_cli_subcommand("unrecognized subcommand 'add'").is_none());
+    }
+
+    #[test]
+    fn fixture_repair_checks_the_launch_when_verification_requires_a_model() {
+        let focus = DiagnosticRepair {
+            path: PATH.into(),
+            hunk_line: 42,
+            diagnostic: "Select a model with --model or a local script with --fake-script.".into(),
+            proof_index: 0,
+            cause: Cause::Assertion {
+                digest: "current".into(),
+                registered: true,
+                full_observation: true,
+                call_sites: vec![],
+                diagnostic_site: None,
+            },
+        };
+        let view = RepairView {
+            focus: &focus,
+            stage: Stage::Edit,
+            tools: vec![],
+            source: Some((
+                2,
+                "41 | let script = dir.join(\"old.json\");\n42 | cli.args([\"run\", title]);\n",
+            )),
+            caller_source: None,
+            fixture_source: None,
+            line_edit: None,
+            inspection_directory: None,
+            paired_source: None,
+        };
+        let edit = |old: &str, new: &str| ToolCall::EditFile {
+            path: PATH.into(),
+            version_id: 2,
+            edits: vec![crate::ports::TextReplacement {
+                old: old.into(),
+                new: new.into(),
+            }],
+        };
+        let path_only = edit(
+            "let script = dir.join(\"old.json\");",
+            "let script = dir.join(\"fake.json\");",
+        );
+        assert!(
+            view.validate_observed_edit(&path_only)
+                .unwrap_err()
+                .contains("fixture launch unchanged")
+        );
+        let launch = edit(
+            "cli.args([\"run\", title]);",
+            "cli.args([\"run\", title]).arg(\"--fake-script\").arg(script);",
+        );
+        assert!(view.validate_observed_edit(&launch).is_ok());
     }
 
     #[test]

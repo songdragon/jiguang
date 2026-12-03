@@ -460,7 +460,14 @@ async fn drive(
             profile: run.profile,
             tools: &model_tools,
             granted_commands: &run.granted_commands,
-            feedback: &feedback,
+            feedback: if ledger.run_attempts == 0
+                && workspace == run.baseline
+                && !model.preserves_request_prefix()
+            {
+                &ledger.invalid_reply_feedback
+            } else {
+                &feedback
+            },
             omitted_tool_exchanges: 0,
             history: &ledger.history,
             assistant_replays: &ledger.assistant_replays,

@@ -92,6 +92,10 @@ POLICIES = {
                               "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 19000, "events"),
     "flash-fake-fixture": ("deepseek-flash-messages-v19", "deepseek-flash-messages-v19", "deepseek-flash",
                            "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 12800, "events"),
+    "flash-reasoned-fixture": ("deepseek-flash-messages-v19", "deepseek-flash-messages-v19", "deepseek-flash",
+                               "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 15000, "events"),
+    "flash-resume-fixture-rejection": ("deepseek-flash-messages-v19", "deepseek-flash-messages-v19", "deepseek-flash",
+                                       "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 14000, "events"),
 }
 
 

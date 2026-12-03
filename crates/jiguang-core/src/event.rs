@@ -168,6 +168,7 @@ pub struct Ledger {
     pending_reservation: Option<TokenReservation>,
     pub(crate) review_usage: ReviewUsage,
     pub(crate) input_calibration: InputCalibration,
+    pub(crate) invalid_reply_feedback: String,
     in_contract_review: bool,
     pub(crate) last_review_edit: Option<usize>,
     pub run_tools: u64,
@@ -233,6 +234,7 @@ impl Ledger {
             pending_reservation: None,
             review_usage: ReviewUsage::default(),
             input_calibration: InputCalibration::new(true),
+            invalid_reply_feedback: String::new(),
             in_contract_review: false,
             last_review_edit: None,
             run_tools: 0,
@@ -320,6 +322,9 @@ impl Ledger {
                 self.review_usage.begin_run(same_model_context);
                 self.input_calibration
                     .begin_run(same_model_context && self.pending_reservation.is_none());
+                if !same_model_context || !self.resumes_same_snapshot(&run) {
+                    self.invalid_reply_feedback.clear();
+                }
                 self.run = Some(run);
                 self.report = None;
                 self.run_attempts = 0;
@@ -358,6 +363,15 @@ impl Ledger {
                     input_sample.is_some(),
                 );
                 self.in_contract_review &= error.is_none();
+                self.invalid_reply_feedback.clear();
+                if let Some(error) = &error
+                    && error.kind == crate::model::ModelErrorKind::InvalidOutput
+                {
+                    self.invalid_reply_feedback
+                        .push_str("Previous model attempt failed: ");
+                    self.invalid_reply_feedback
+                        .extend(error.message.chars().take(512));
+                }
                 let output_limited = error.as_ref().is_some_and(|error| {
                     error.kind == crate::model::ModelErrorKind::InvalidOutput
                         && error.message.contains("max_output_tokens")
@@ -492,6 +506,16 @@ impl Ledger {
         &self.history[self.run_history_start..]
     }
 
+    fn resumes_same_snapshot(&self, run: &Run) -> bool {
+        self.run
+            .as_ref()
+            .is_some_and(|previous| run.resumed_from.as_deref() == Some(previous.id.as_str()))
+            && self.current_report().is_some_and(|report| {
+                report.outcome != RunOutcome::Completed
+                    && report.workspace_snapshot.as_ref() == Some(&run.baseline)
+            })
+    }
+
     fn reusable_discovery_start(&self, run: &Run) -> Option<usize> {
         if !matches!(
             run.profile,
@@ -507,21 +531,17 @@ impl Ledger {
         {
             return None;
         }
-        let previous = self.run.as_ref()?;
-        let report = self.current_report()?;
-        (run.resumed_from.as_deref() == Some(previous.id.as_str())
-            && report.outcome != RunOutcome::Completed
-            && report.workspace_snapshot.as_ref() == Some(&run.baseline))
-        .then_some(match run.profile {
-            ProfileId::DeepSeekFlashMessagesV15
-            | ProfileId::DeepSeekFlashMessagesV16
-            | ProfileId::DeepSeekFlashMessagesV17
-            | ProfileId::DeepSeekFlashMessagesV18
-            | ProfileId::DeepSeekFlashMessagesV19 => self
-                .resumed_discovery_start
-                .unwrap_or(self.run_history_start),
-            _ => self.run_history_start,
-        })
+        self.resumes_same_snapshot(run)
+            .then_some(match run.profile {
+                ProfileId::DeepSeekFlashMessagesV15
+                | ProfileId::DeepSeekFlashMessagesV16
+                | ProfileId::DeepSeekFlashMessagesV17
+                | ProfileId::DeepSeekFlashMessagesV18
+                | ProfileId::DeepSeekFlashMessagesV19 => self
+                    .resumed_discovery_start
+                    .unwrap_or(self.run_history_start),
+                _ => self.run_history_start,
+            })
     }
 
     pub(crate) fn resumed_discovery(&self, workspace: &Snapshot) -> Option<&[ToolExchange]> {
