@@ -1,4 +1,4 @@
-use std::{env, path::Path};
+use std::{cell::OnceCell, env, path::Path};
 
 use jiguang_core::{
     context::ModelRequest,
@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 
 struct LocalReply<T> {
     provider: T,
+    first_candidate: OnceCell<Value>,
     request_bytes: Option<usize>,
     wire_facts: Option<Value>,
 }
@@ -42,6 +43,13 @@ impl<T: ModelAdapter> ModelAdapter for LocalReply<T> {
 
     fn prepare(&self, request: &ModelRequest<'_>) -> Result<Vec<u8>, ModelError> {
         let bytes = self.provider.prepare(request)?;
+        self.first_candidate.get_or_init(|| {
+            let wire: Value = serde_json::from_slice(&bytes).unwrap();
+            json!({
+                "input_bytes": bytes.len(),
+                "repeated_read_receipts": wire.to_string().matches("are already shown for this SHA-256 above").count(),
+            })
+        });
         if env::var_os("JIGUANG_REPLAY_TRACE").is_some() {
             let tools: Vec<_> = request.tools.iter().map(|tool| tool.name).collect();
             eprintln!("Candidate: input={} bytes; output={}; tools={tools:?}", bytes.len(), request.max_output_tokens);
@@ -120,6 +128,15 @@ fn wire_facts(wire: &Value) -> Value {
         "implementation_path": decoded.iter().find_map(|item| item.get("implementation_path")),
         "cli_ready": cli.is_some_and(|item| item["ready_to_edit"] == true),
         "thinking": wire["thinking"]["type"],
+        "repeated_read_receipts": wire.to_string().matches("are already shown for this SHA-256 above").count(),
+        "includes_local_compatibility_guidance": wire.to_string().contains("Keep shared helper signatures"),
+        "includes_new_method_body_guidance": wire.to_string().contains("Include each new method's working body"),
+        "has_baseline_assertion_tail": decoded.iter().any(|item| {
+            item["failed_registered_checks"].as_array().is_some_and(|checks| checks.iter().any(|check| {
+                check["diagnostic_truncated"] == true
+                    && check["untrusted_diagnostic"].as_str().is_some_and(|log| log.contains("AssertionError: "))
+            }))
+        }),
         "has_verify_fixture": items.clone().any(|text| {
             text.contains("CLI reports missing required argument")
                 && text.contains("--verify") && text.contains("--accept")
@@ -160,6 +177,7 @@ async fn replay(
 ) {
     let mut model = LocalReply {
         provider: transport,
+        first_candidate: OnceCell::new(),
         request_bytes: None,
         wire_facts: None,
     };
@@ -202,6 +220,7 @@ async fn replay(
         "{}",
         json!({
             "remaining": remaining, "outcome": report.outcome, "message": report.message,
+            "first_candidate": model.first_candidate.get(),
             "fixture_request_bytes": model.request_bytes, "reservation": reservation,
             "wire_facts": model.wire_facts,
         })

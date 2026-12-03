@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare the next request at three recorded, unchanged cold discovery checkpoints."""
+"""Compare the next request at recorded, unchanged cold discovery checkpoints."""
 
 import argparse
 import copy
@@ -18,7 +18,13 @@ previous = module_from_spec(spec)
 spec.loader.exec_module(previous)
 builder = previous.builder
 ROOT = previous.ROOT
-CHECKPOINTS = {"deepseek-events": 30, "deepseek-search": 28, "openai-search": 34}
+CHECKPOINTS = {
+    "deepseek-events": 30,
+    "deepseek-search": 28,
+    "openai-search": 34,
+    "glm-events": 40,
+    "glm-search": 23,
+}
 
 
 def seed(out, case):
@@ -64,13 +70,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("out", "target"):
         parser.add_argument(f"--{name}", type=lambda value: Path(value).resolve(), required=True)
+    parser.add_argument("--baseline", default="df50b22")
     args = parser.parse_args()
     args.out.mkdir()
     older = args.out / "cold-source"
     older.mkdir()
     archive = args.out / "cold-source.tar"
     with archive.open("wb") as output:
-        subprocess.run(["git", "archive", "df50b22", "Cargo.toml", "Cargo.lock", "crates"],
+        subprocess.run(["git", "archive", args.baseline, "Cargo.toml", "Cargo.lock", "crates"],
                        cwd=ROOT, stdout=output, check=True)
     with tarfile.open(archive) as bundle:
         bundle.extractall(older, filter="data")
@@ -84,13 +91,20 @@ def main():
     paging = results["deepseek-events"]["after"]["wire_facts"]
     dependency = "crates/jiguang-platform/src/storage/sqlite.rs"
     assert paging["cli_ready"] and paging["thinking"] == "disabled", paging
+    assert paging["includes_new_method_body_guidance"], paging
     assert any(tool["name"] == "edit_file" and tool["paths"] == [dependency]
                for tool in paging["tools"]), paging
     for case in ("openai-search", "deepseek-search"):
         search = results[case]["after"]["wire_facts"]
         assert search["implementation_path"] == "crates/jiguang-platform/src/tools.rs", search
+        assert search["includes_local_compatibility_guidance"], search
         target, = search["source"]
         assert target["shows_caller"] and target["shows_definition"], target
+    before, after = (results["glm-search"][label] for label in ("before", "after"))
+    assert after["first_candidate"]["repeated_read_receipts"] > 0, after
+    assert after["first_candidate"]["input_bytes"] < before["first_candidate"]["input_bytes"]
+    assert after["wire_facts"]["has_baseline_assertion_tail"], after
+    assert after["fixture_request_bytes"] < before["fixture_request_bytes"], (before, after)
 
 
 if __name__ == "__main__":

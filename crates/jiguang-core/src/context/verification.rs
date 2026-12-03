@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use crate::{
     model::ToolRequest,
-    ports::{Effect, ToolCall, ToolExchange, ToolStatus},
+    ports::{Effect, ToolCall, ToolExchange, ToolResult, ToolStatus},
     profile::ProfileId,
     run::{compiler_location, panic_site},
     task::Task,
@@ -139,12 +139,25 @@ impl Context<'_> {
                         && matches!(&entry.intent.call, ToolCall::Verify { criterion_id } if *criterion_id == check.id)
                 })?;
                 let proof = entry.failed_verification(check, self.task.revision)?;
-                (&proof.before == self.workspace).then(|| json!({
+                if &proof.before != self.workspace {
+                    return None;
+                }
+                let assertion = (self.profile == ProfileId::BaselineV1
+                    && check.id == "behavior"
+                    && self.workspace == self.baseline
+                    && self.changed_paths.is_empty())
+                    .then(|| baseline_assertion_diagnostic(&entry.result))
+                    .flatten();
+                let mut fact = json!({
                     "criterion_id": check.id,
                     "exit_code": proof.exit_code,
-                    "untrusted_diagnostic": diagnostic(&entry.result.output),
+                    "untrusted_diagnostic": assertion.unwrap_or_else(|| diagnostic(&entry.result.output)),
                     "artifacts": entry.result.artifacts,
-                }))
+                });
+                if assertion.is_some() {
+                    fact["diagnostic_truncated"] = json!(true);
+                }
+                Some(fact)
             })
             .collect()
     }
@@ -806,7 +819,7 @@ impl Context<'_> {
             source,
             output,
             tools,
-            "Implement the failing behavior in the indicated source file. Use the fresh observed source and version_id for one precise edit_file call. The tool arguments have path and version_id at the top level, and old and new strings in each edits entry. Preserve the task boundaries, existing tests and lint policy. The registered test file still needs to be created after the implementation. The runtime checks the edited workspace.",
+            "Implement the failing behavior in the indicated source file. Use the fresh observed source and version_id for one precise edit_file call. Put path and version_id at the top level and old and new in each edits entry. Keep shared helper signatures when the excerpt does not show every caller. Add a separate helper for the changed behavior if necessary, with its definition and use in the same edit. Preserve task boundaries, existing tests and lint policy. Create the registered test after this implementation. The runtime checks the edited workspace.",
             json!({
                 "implementation_path": path,
                 "failed_behavior_output_untrusted": behavior,
@@ -1299,9 +1312,52 @@ fn diagnostic(output: &str) -> &str {
     source_view::complete_prefix(log, DIAGNOSTIC_BYTES)
 }
 
+fn baseline_assertion_diagnostic(result: &ToolResult) -> Option<&str> {
+    let log = &result.output;
+    if !result
+        .artifacts
+        .iter()
+        .any(|artifact| artifact.bytes > 0 && !artifact.truncated)
+        || !log.contains("Traceback (most recent call last):\n")
+        || log.contains("\nerror[E")
+        || log.contains("could not compile")
+        || !log
+            .lines()
+            .last()
+            .is_some_and(|line| line.starts_with("AssertionError: "))
+    {
+        return None;
+    }
+    let tail = source_view::complete_suffix(log, 768);
+    (!tail.is_empty() && tail.len() < log.len()).then_some(tail)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn baseline_assertion_excerpt_keeps_the_cause_beyond_the_default_prefix() {
+        use crate::ports::Artifact;
+
+        let log = format!(
+            "Traceback (most recent call last):\n{}AssertionError: missing --option\n",
+            "  File \"/tmp/setup.py\", line 5, in check\n".repeat(70)
+        );
+        let mut result = ToolResult::new(ToolStatus::Error, log);
+        result.artifacts.push(Artifact {
+            id: "captured-stderr".into(),
+            bytes: 3000,
+            truncated: false,
+        });
+        assert!(!diagnostic(&result.output).contains("AssertionError:"));
+        let excerpt = baseline_assertion_diagnostic(&result).unwrap();
+        assert!(excerpt.ends_with("AssertionError: missing --option\n"));
+        assert!(excerpt.len() <= 768);
+
+        result.artifacts[0].truncated = true;
+        assert!(baseline_assertion_diagnostic(&result).is_none());
+    }
 
     #[test]
     fn a_behavior_edit_requires_current_observations_of_the_named_caller_and_definition() {

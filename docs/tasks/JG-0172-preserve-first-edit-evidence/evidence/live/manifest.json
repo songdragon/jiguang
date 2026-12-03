@@ -1,0 +1,123 @@
+{
+  "gpt-search": {
+    "variant": "0c61f63",
+    "binary_sha256": "4f5164317415afce460e6fc91ef06ce8061c31582ce2ccf253d01ef23f231f9c",
+    "source_archive": "openai-search",
+    "source_archive_sha256": "399d1c06db8dc304dee4d392e81ba1f5fb501fd3db278eeacd4c6e1c22ba45e4",
+    "original_checkpoint_seq": 34,
+    "max_steps": 1,
+    "max_tokens": 16484,
+    "max_tools": 35,
+    "max_output_tokens": 2100,
+    "usage": {
+      "input_tokens": 2224,
+      "output_tokens": 679
+    },
+    "known_tokens": 2903,
+    "terminal_outcome": "budget_exhausted",
+    "full_scope_met": false,
+    "files": {
+      "candidate.diff": "da6d7fdcfc6ea1940ac0f6584e1c34b909ccf04be6979c6254f5af9632c61965",
+      "events.jsonl": "11f8ce78ca1a04fe50826080bc5688a2c6f515c3284ace373feaa5f8582b6d27",
+      "grade.json": "0c3896a674e5ff1d5bb585ebf983e70bb0c557f2504d6395cc9f96f388d23425",
+      "holdout.log": "e2c9e47a07f04bf7da08a6a0147747b0a603ec35435117d72126fa2ed4db96fa",
+      "output.txt": "0df0c394b23f3f410aa82569c61e54bd2e75089408cb264ff073c3f207517696"
+    }
+  },
+  "flash-search": {
+    "variant": "0c61f63",
+    "binary_sha256": "4f5164317415afce460e6fc91ef06ce8061c31582ce2ccf253d01ef23f231f9c",
+    "source_archive": "deepseek-search",
+    "source_archive_sha256": "6f4434415ec6abfbf4a4fa0ef953ba325a16ce49b734910b2bce6170f5cd9e24",
+    "original_checkpoint_seq": 28,
+    "max_steps": 1,
+    "max_tokens": 15487,
+    "max_tools": 39,
+    "max_output_tokens": 2100,
+    "usage": {
+      "input_tokens": 2325,
+      "output_tokens": 891
+    },
+    "known_tokens": 3216,
+    "terminal_outcome": "budget_exhausted",
+    "full_scope_met": false,
+    "files": {
+      "candidate.diff": "58df6e4141e6e2cdb58520c93e49ab045c5eae1c7f2e06ba06bfdaca77f85a76",
+      "events.jsonl": "61085310713f660a97f0af7a44c2459dc0f3e8fce8485300c196d291268f8942",
+      "grade.json": "00feeab55461bd9fe13ef3e7d115c04041111c9ded027e465bb9436aa5ceda17",
+      "output.txt": "549b9bf1431c9f1e36083adab6fbd5a2be9fd6394f0290be430f1ecff6983684"
+    }
+  },
+  "flash-events": {
+    "variant": "0c61f63",
+    "binary_sha256": "4f5164317415afce460e6fc91ef06ce8061c31582ce2ccf253d01ef23f231f9c",
+    "source_archive": "deepseek-events",
+    "source_archive_sha256": "cbd14a867d9b36b8d1eb9cdb2452322f4bba4fef8e9e04b30eb60e5f91ae098b",
+    "original_checkpoint_seq": 30,
+    "max_steps": 1,
+    "max_tokens": 22999,
+    "max_tools": 37,
+    "max_output_tokens": 2100,
+    "usage": {
+      "input_tokens": 3849,
+      "output_tokens": 339
+    },
+    "known_tokens": 4188,
+    "terminal_outcome": "budget_exhausted",
+    "full_scope_met": false,
+    "files": {
+      "candidate.diff": "1e77e8b7207eb0501480305ed2a76fb305700ad15d1bd884229cb66ed5777bec",
+      "events.jsonl": "16802578ed5454185bf862627873af42281a3155395417c2b4b9f6e5405c7f0b",
+      "grade.json": "376bd5ba441ac81d4c8aeebb5c1c50860b41bd4eae804f421c7ecaf39a5daf91",
+      "output.txt": "0786a2c814f520ab3bc75e213bc245e31f6368ff9da38500245303996c948043"
+    }
+  },
+  "flash-events-revised": {
+    "variant": "prompt experiment",
+    "binary_sha256": "9eaee2caeeada6a9eba967a7931b0ea75f5e66f5818ea0ee068bacc1265215e0",
+    "source_archive": "deepseek-events",
+    "source_archive_sha256": "cbd14a867d9b36b8d1eb9cdb2452322f4bba4fef8e9e04b30eb60e5f91ae098b",
+    "original_checkpoint_seq": 30,
+    "max_steps": 1,
+    "max_tokens": 22999,
+    "max_tools": 37,
+    "max_output_tokens": 2100,
+    "usage": {
+      "input_tokens": 3871,
+      "output_tokens": 395
+    },
+    "known_tokens": 4266,
+    "terminal_outcome": "needs_input",
+    "full_scope_met": false,
+    "files": {
+      "candidate.diff": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "events.jsonl": "fdb3bd489bfed18820b0d809dfb91c8a220889fdb47c07fcf3954961c6262fc6",
+      "grade.json": "74280bd2672738a74a1f036c0f7f27d3761f381495c30a6a8afaba38e248b79e",
+      "output.txt": "94bdd3c07beed60764168b07c734d14ba8b79f4ed6be5cf45f7684d7f21dd1bd"
+    }
+  },
+  "flash-events-required": {
+    "variant": "required tool experiment",
+    "binary_sha256": "e85156f54fc1b54409fb03be841c42ef050939cc61abcaa7c5f89a2cf1f1aea4",
+    "source_archive": "deepseek-events",
+    "source_archive_sha256": "cbd14a867d9b36b8d1eb9cdb2452322f4bba4fef8e9e04b30eb60e5f91ae098b",
+    "original_checkpoint_seq": 30,
+    "max_steps": 1,
+    "max_tokens": 22999,
+    "max_tools": 37,
+    "max_output_tokens": 2100,
+    "usage": {
+      "input_tokens": 3818,
+      "output_tokens": 1053
+    },
+    "known_tokens": 4871,
+    "terminal_outcome": "budget_exhausted",
+    "full_scope_met": false,
+    "files": {
+      "candidate.diff": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "events.jsonl": "673dd48526e9ee203e25bdf4bc2a9bde906b71d6cfb9e333a34d1fb8c6f0a379",
+      "grade.json": "74280bd2672738a74a1f036c0f7f27d3761f381495c30a6a8afaba38e248b79e",
+      "output.txt": "ae6d9dbce394745efbbf57da7f61783a99f24e96cf9dc6d85721fb9237c990e5"
+    }
+  }
+}

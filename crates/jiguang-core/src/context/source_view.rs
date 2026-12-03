@@ -8,7 +8,7 @@ use serde::Serialize;
 use super::verification::SourceWindow;
 
 use crate::{
-    ports::{Effect, ToolCall, ToolExchange, ToolStatus},
+    ports::{Effect, ToolCall, ToolExchange, ToolResult, ToolStatus},
     profile::ProfileId,
     task::Task,
 };
@@ -677,6 +677,38 @@ pub(super) fn observed_read(exchange: &ToolExchange) -> Option<(&str, &str, &str
     Some((path, digest, source))
 }
 
+/// Tracks the exact line coverage already sent in this unsigned request.
+#[derive(Default)]
+pub(super) struct PresentedReads<'a> {
+    files: HashMap<(&'a str, &'a str), BTreeSet<usize>>,
+}
+
+impl<'a> PresentedReads<'a> {
+    pub(super) fn compact_repeat(&mut self, entry: &'a ToolExchange) -> Option<ToolResult> {
+        if entry.may_change_workspace() {
+            self.files.clear();
+            return None;
+        }
+        let (path, digest, source) = observed_read(entry)?;
+        let lines = source
+            .lines()
+            .map(line_number)
+            .collect::<Option<Vec<_>>>()?;
+        let (first, last) = (lines.first()?, lines.last()?);
+        let earlier = self.files.entry((path, digest)).or_default();
+        if !lines.iter().all(|line| earlier.contains(line)) {
+            earlier.extend(lines);
+            return None;
+        }
+        let mut result = entry.result.clone();
+        result.output = format!(
+            "{path} sha256={digest}\nLines {first}–{last} are already shown for this SHA-256 above. Use the earlier source to edit, or request only a missing range."
+        );
+        result.file_read_sha256 = None;
+        Some(result)
+    }
+}
+
 pub(super) fn prepared_source<'a>(
     history: &'a [ToolExchange],
     task: &Task,
@@ -798,6 +830,27 @@ mod tests {
             },
             result: ToolResult::new(ToolStatus::Ok, output),
         }
+    }
+
+    #[test]
+    fn only_replays_already_shown_lines_of_the_same_file_version_in_compact_form() {
+        let mut reads = PresentedReads::default();
+        let first = read("src/file.rs", "a", "1 | start\n2 | existing line\n");
+        let repeat = read("src/file.rs", "a", "2 | existing line\n");
+        let partial = read("src/file.rs", "a", "2 | existing line\n3 | new line\n");
+        let changed = read("src/file.rs", "b", "2 | updated line\n");
+        let mut boundary = repeat.clone();
+        boundary.result.status = ToolStatus::Uncertain;
+
+        assert!(reads.compact_repeat(&first).is_none());
+        let compact = reads.compact_repeat(&repeat).unwrap();
+        assert!(compact.output.starts_with("src/file.rs sha256=a\n"));
+        assert!(!compact.output.contains("existing line"));
+        assert_eq!(compact.artifacts, repeat.result.artifacts);
+        assert!(reads.compact_repeat(&partial).is_none());
+        assert!(reads.compact_repeat(&changed).is_none());
+        assert!(reads.compact_repeat(&boundary).is_none());
+        assert!(reads.compact_repeat(&repeat).is_none());
     }
 
     fn read(path: &str, digest: &str, source: &str) -> ToolExchange {
