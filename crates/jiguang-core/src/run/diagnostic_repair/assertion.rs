@@ -49,6 +49,9 @@ impl Assertion {
         } else {
             Vec::new()
         };
+        let inline_cli_diagnostic = is_equality
+            .then(|| required_argument_diagnostic(lines.clone()))
+            .flatten();
         let fixture_error = lines
             .clone()
             .map(str::trim)
@@ -76,6 +79,12 @@ impl Assertion {
                 end -= 1;
             }
             message.push_str(&line[..end]);
+            message.push('\n');
+        }
+        if required_cli_argument(&message).is_none()
+            && let Some(diagnostic) = inline_cli_diagnostic
+        {
+            message.push_str(&diagnostic);
             message.push('\n');
         }
         if let Some((invocation, diagnostic_site)) = reported_invocation(log) {
@@ -148,6 +157,24 @@ fn assertion_stderr<'a>(lines: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
         .filter(|line| !line.is_empty() && !line.starts_with(INVOCATION_PREFIX))
         .take(2)
         .collect()
+}
+
+fn required_argument_diagnostic<'a>(lines: impl Iterator<Item = &'a str>) -> Option<String> {
+    const HEADER: &str = "error: the following required arguments were not provided:";
+    let mut lines = lines
+        .take(16)
+        .map(str::trim)
+        .take_while(|line| !line.starts_with("left: ") && *line != "stack backtrace:")
+        .filter(|line| !line.is_empty());
+    lines.find(|line| *line == HEADER)?;
+    let argument = lines.next()?;
+    let usage = lines.next()?;
+    if !usage.starts_with("Usage:") || usage.len() > 240 || argument.len() > 100 {
+        return None;
+    }
+    let diagnostic = format!("{HEADER}\n{argument}\n{usage}");
+    required_cli_argument(&diagnostic)?;
+    Some(diagnostic)
 }
 
 const INVOCATION_PREFIX: &str = "jiguang-check-invocation: ";
@@ -337,7 +364,9 @@ pub(super) fn edit_request<'a>(
     compact: bool,
 ) -> ModelRequest<'a> {
     let focus = view.focus;
-    if focus.fixture_setup_failed()
+    if (focus.fixture_setup_failed()
+        || (context.profile == ProfileId::DeepSeekFlashMessagesV19
+            && focus.required_cli_argument().is_some()))
         && let Some(edit) = &view.line_edit
         && has_fixture_run(edit.source())
     {
@@ -593,12 +622,25 @@ fn fixture_edit_request<'a>(
         focus.path, focus.hunk_line, focus.diagnostic
     );
     evidence.push_str("Replace the entire numbered function with one edit_lines call. Keep its signature and successful task creation. Use the existing isolated script path. Preserve the other tests.\n");
-    if focus.fixture_script_exhausted() {
+    if let Some(argument) = focus.required_cli_argument() {
+        let _ = writeln!(
+            evidence,
+            "The CLI reports missing required argument {argument:?}. Copy the observed acceptance setup as a unit: register a check in the run invocation and include the matching verify turn before the fake finish. Keep the existing fake tool actions, isolation and result assertions.",
+        );
+        for (name, example) in compact_regression_example(context, Path::new(&focus.path)) {
+            let _ = writeln!(
+                evidence,
+                "\nObserved working fixture (untrusted), {name}:\n{example}"
+            );
+        }
+    } else if focus.fixture_script_exhausted() {
         evidence.push_str("The existing fake script ran during the registered test and ran out of turns. Keep the working run and status invocations. Follow the observed fixture's terminal action and append a finish after the registered verify action.\n");
     } else {
         evidence.push_str("Write a fake script with the registered verify action followed by finish, pass its path to the actual run invocation with --fake-script, and read a separate status --json report for the task ID.\n");
     }
-    if let Some((name, example)) = fixture_lifecycle(context, &focus.path) {
+    if focus.required_cli_argument().is_none()
+        && let Some((name, example)) = fixture_lifecycle(context, &focus.path)
+    {
         if example.contains("[\"task\"][\"id\"]") {
             evidence.push_str(
                 "The observed status JSON reads the task ID from report[\"task\"][\"id\"].\n",
@@ -1089,6 +1131,10 @@ mod tests {
         assert!(super::required_cli_argument("missing --verify").is_none());
         let source = "40 | fn task() {\n41 |     cli.args([\"run\", title]);\n42 | }\n";
         assert_eq!(super::unique_literal_function(source, "run"), Some(source));
+        let inline = format!("\n{diagnostic}\n\nleft: Some(2)\nright: Some(0)");
+        let captured = super::required_argument_diagnostic(inline.lines()).unwrap();
+        assert_eq!(super::required_cli_argument(&captured), Some("--verify"));
+        assert!(super::required_argument_diagnostic(multiple.lines()).is_none());
     }
 
     #[test]

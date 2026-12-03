@@ -1,0 +1,105 @@
+{
+  "requests": [
+    {
+      "seq": 173,
+      "attempt": 1,
+      "input_bytes": 8424,
+      "contract_review": true,
+      "token_reservation": {
+        "input": {
+          "tokens": 8552,
+          "method": "encoded_bytes"
+        },
+        "output_tokens": 2448
+      },
+      "usage": {
+        "input_tokens": 1980,
+        "output_tokens": 180
+      },
+      "error": null
+    },
+    {
+      "seq": 193,
+      "attempt": 2,
+      "input_bytes": 6504,
+      "contract_review": true,
+      "completion_only": true,
+      "token_reservation": {
+        "input": {
+          "tokens": 6632,
+          "method": "encoded_bytes"
+        },
+        "output_tokens": 1536
+      },
+      "usage": {
+        "input_tokens": 1508,
+        "output_tokens": 238
+      },
+      "error": null
+    }
+  ],
+  "checks": [
+    {
+      "criterion": "behavior",
+      "status": "ok",
+      "exit_code": 0,
+      "test_summary": []
+    },
+    {
+      "criterion": "compile",
+      "status": "ok",
+      "exit_code": 0,
+      "test_summary": []
+    },
+    {
+      "criterion": "format",
+      "status": "ok",
+      "exit_code": 0,
+      "test_summary": []
+    },
+    {
+      "criterion": "quality",
+      "status": "ok",
+      "exit_code": 0,
+      "test_summary": [
+        "test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.54s",
+        "running 28 tests"
+      ]
+    },
+    {
+      "criterion": "regression",
+      "status": "ok",
+      "exit_code": 0,
+      "test_summary": [
+        "running 1 test",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.90s"
+      ]
+    }
+  ],
+  "tool_calls": [
+    {
+      "tool": "edit_file",
+      "path": "crates/jiguang-core/src/tool_specs.rs"
+    },
+    {
+      "tool": "verify",
+      "criterion_id": "behavior"
+    },
+    {
+      "tool": "verify",
+      "criterion_id": "compile"
+    },
+    {
+      "tool": "verify",
+      "criterion_id": "format"
+    },
+    {
+      "tool": "verify",
+      "criterion_id": "quality"
+    },
+    {
+      "tool": "verify",
+      "criterion_id": "regression"
+    }
+  ]
+}

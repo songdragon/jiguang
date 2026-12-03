@@ -182,6 +182,7 @@ pub(super) struct PreparedRequest {
     pub(super) completion_only: bool,
     pub(super) repair_only: bool,
     pub(super) compact_delivery: bool,
+    pub(super) compact_named_review: bool,
     pub(super) first_action: Option<FirstAction>,
     pub(super) visible_source: SourceCoverage,
     pub(super) token_reservation: Option<TokenReservation>,
@@ -667,10 +668,22 @@ pub(super) fn prepare_request(
     } else {
         Vec::new()
     };
-    let compact_review_tools: Vec<_> = review_tools
-        .iter()
-        .filter(|tool| matches!(tool.name, "read_file" | "edit_file" | "request_input"))
-        .cloned()
+    let compact_review_tools: Vec<_> = review
+        .and_then(|review| review.unmodified_named_path.as_deref())
+        .into_iter()
+        .flat_map(|path| {
+            review_tools.iter().filter_map(move |tool| {
+                let mut tool = tool.clone();
+                match tool.name {
+                    "read_file" | "edit_file" => {
+                        tool.parameters["properties"]["path"]["enum"] = serde_json::json!([path]);
+                    }
+                    "request_input" => {}
+                    _ => return None,
+                }
+                Some(tool)
+            })
+        })
         .collect();
     let compact_tools = context
         .delivery
@@ -733,6 +746,7 @@ pub(super) fn prepare_request(
         let completion_only = mode.completion_only();
         let repair_only = matches!(mode, RequestMode::Repair(_) | RequestMode::CompactRepair(_));
         let compact_delivery = matches!(mode, RequestMode::CompactDelivery);
+        let compact_named_review = matches!(mode, RequestMode::CompactNamedReview(_));
         let first_action = match mode {
             RequestMode::Full { .. } => first_action,
             _ => None,
@@ -774,6 +788,7 @@ pub(super) fn prepare_request(
                     completion_only,
                     repair_only,
                     compact_delivery,
+                    compact_named_review,
                     first_action,
                     visible_source: visible_source(),
                     token_reservation: None,
@@ -824,6 +839,7 @@ pub(super) fn prepare_request(
                     completion_only,
                     repair_only,
                     compact_delivery,
+                    compact_named_review,
                     first_action,
                     visible_source: visible_source(),
                     token_reservation: Some(TokenReservation {

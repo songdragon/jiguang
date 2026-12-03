@@ -32,3 +32,5 @@
 GPT 该题累计 62,197 token。Flash 此续作链累计 48,512 token，计入此前从同一检查点运行的另一条分支后全题累计 65,128 token。本轮两家合计实报 15,704 token。两份最终评分均卡在改动范围门槛。[GPT 评分与账本](evidence/openai/receipt.json) · [GPT 调用与验收](evidence/openai/ledger-summary.json) · [Flash 评分与账本](evidence/deepseek/receipt.json) · [Flash 调用与验收](evidence/deepseek/ledger-summary.json) · [Flash 原始回归诊断](evidence/deepseek/regression-diagnostic.txt)
 
 格式、严格 Clippy、214 项 Rust 测试、离线任务 20/20、写后恢复 4/4 和签名 Messages 回放通过。[离线任务](evidence/offline.json) · [签名恢复](evidence/recovery.json)
+
+后续增加工具范围验证，GPT 长行搜索续作通过了独立评分。见 [JG-0126](../JG-0126-scoped-closeout-repairs/README.md)。

@@ -532,6 +532,7 @@ async fn drive(
             completion_only,
             repair_only,
             compact_delivery,
+            compact_named_review,
             first_action,
             visible_source,
             token_reservation,
@@ -619,6 +620,16 @@ async fn drive(
         };
         let decoded_reply = model_reply.is_ok();
         let result = model_reply.and_then(|mut reply| {
+            if compact_named_review && let Some(review) = review_turn {
+                review
+                    .validate_named_review(&mut reply.turn)
+                    .map_err(|message| ModelError {
+                        kind: ModelErrorKind::InvalidOutput,
+                        message: message.into(),
+                        usage: reply.usage,
+                        retry_after_ms: None,
+                    })?;
+            }
             if run.profile.uses_version_id()
                 && let Some(finding) = review_turn
                     .and_then(|review| review.regression_assertion(&ledger.task, &ledger.history))

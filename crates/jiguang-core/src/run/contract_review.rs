@@ -232,6 +232,32 @@ impl ContractReview {
             if self.unmodified_named_path.as_ref() == Some(path))
     }
 
+    pub(super) fn validate_named_review(&self, turn: &mut ModelTurn) -> Result<(), &'static str> {
+        let Some(calls) = turn.tool_requests_mut() else {
+            return Ok(());
+        };
+        let path = self.unmodified_named_path.as_deref();
+        let valid = match calls {
+            [proposal] => match &proposal.call {
+                ToolCall::ReadFile {
+                    path: file,
+                    start_line: Some(start),
+                    end_line: Some(end),
+                } => {
+                    path == Some(file.as_str())
+                        && *start > 0
+                        && end.checked_sub(*start).is_some_and(|count| count < 80)
+                }
+                ToolCall::EditFile { path: file, .. } => path == Some(file.as_str()),
+                _ => false,
+            },
+            _ => false,
+        };
+        valid.then_some(()).ok_or(
+            "Use one edit_file for the indicated file, or read one missing range of up to 80 lines in that file.",
+        )
+    }
+
     pub(crate) fn changed_source<'a>(
         &self,
         path: &str,
@@ -606,6 +632,52 @@ mod tests {
         );
         task.constraints.push("See `src/other.rs`.".into());
         assert!(unmodified_named_path(&task, status).is_none());
+    }
+
+    #[test]
+    fn compact_review_accepts_only_bounded_tools_for_the_observed_file() {
+        use crate::model::ToolRequest;
+        let review = ContractReview {
+            snapshot: Snapshot {
+                fingerprint: "current".into(),
+                head: None,
+            },
+            diff: String::new(),
+            history_start: 0,
+            changed_ranges: Vec::new(),
+            unmodified_named_path: Some("src/description.rs".into()),
+            verified_review_delta: None,
+        };
+        let read = |file: &str, end_line| {
+            ModelTurn::Tool(ToolRequest {
+                call: ToolCall::ReadFile {
+                    path: file.into(),
+                    start_line: Some(1),
+                    end_line,
+                },
+                provider_call: None,
+            })
+        };
+        assert!(
+            review
+                .validate_named_review(&mut read("src/description.rs", Some(80)))
+                .is_ok()
+        );
+        assert!(
+            review
+                .validate_named_review(&mut read("src/description.rs", Some(81)))
+                .is_err()
+        );
+        assert!(
+            review
+                .validate_named_review(&mut read("src/description.rs", None))
+                .is_err()
+        );
+        assert!(
+            review
+                .validate_named_review(&mut read("src/unrelated.rs", Some(20)))
+                .is_err()
+        );
     }
 
     #[test]

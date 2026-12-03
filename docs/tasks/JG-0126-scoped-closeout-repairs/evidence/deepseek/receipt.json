@@ -1,0 +1,18 @@
+{
+  "outcome": "budget_exhausted",
+  "cli_exit": 1,
+  "known_tokens": 7157,
+  "estimated_tokens": 0,
+  "prior_known_tokens": 8912,
+  "independent_grade": {
+    "task": "search",
+    "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+    "scope": false,
+    "lint_intact": true,
+    "lint_exemptions_added": [],
+    "unchanged": true,
+    "checks": {},
+    "patch_sha256": "2bfad7158c4ff9950650f9969516704caeb37ff05c0cf0dad2f269b6dec18ee9",
+    "pass": false
+  }
+}

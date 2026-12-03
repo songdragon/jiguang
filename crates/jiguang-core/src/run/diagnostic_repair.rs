@@ -316,7 +316,7 @@ impl DiagnosticRepair {
             return LineEdit::new(version, function).map(LineEdit::whole_range);
         }
         if profile == ProfileId::DeepSeekFlashMessagesV19
-            && self.fixture_setup_failed()
+            && (self.fixture_setup_failed() || self.required_cli_argument().is_some())
             && let Some(function) = assertion::fixture_function(primary, self.hunk_line)
         {
             return LineEdit::new(version, function).map(LineEdit::whole_range);
