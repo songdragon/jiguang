@@ -1,5 +1,5 @@
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     path::{Component, Path},
 };
 
@@ -21,6 +21,8 @@ const MAX_WINDOWS: usize = 3;
 const MAX_SUPPORT_READS: usize = 2;
 const VERIFICATION_SUPPORT_LINES: usize = 48;
 const SUPPORT_SOURCE_BYTES: usize = 2304;
+const SEARCH_SCOPE_BEFORE_DECLARATION: usize = 40;
+const SEARCH_SCOPE_AFTER_DECLARATION: usize = 55;
 
 pub(crate) struct VerificationActions {
     pub(crate) edits: VerificationEdits,
@@ -143,12 +145,33 @@ impl Context<'_> {
             .filter_map(|entry| unique_file_hit(entry, self.task))
         {
             if !windows.iter().any(|window| window.path == path) {
-                add_window(
-                    &mut windows,
-                    path,
-                    line.saturating_sub(5).max(1),
-                    line.saturating_add(8),
-                );
+                if let Some((start, call)) =
+                    search_function_scope(recent.clone().take(12), path, line)
+                {
+                    // Keep adjacent definitions in the same bounded read as the located function.
+                    let end = start.saturating_add(SEARCH_SCOPE_AFTER_DECLARATION);
+                    add_window(
+                        &mut windows,
+                        path,
+                        start.saturating_sub(SEARCH_SCOPE_BEFORE_DECLARATION).max(1),
+                        end,
+                    );
+                    if let Some(call) = call {
+                        add_window(
+                            &mut windows,
+                            path,
+                            call.saturating_sub(5).max(1),
+                            call.saturating_add(8),
+                        );
+                    }
+                } else {
+                    add_window(
+                        &mut windows,
+                        path,
+                        line.saturating_sub(5).max(1),
+                        line.saturating_add(8),
+                    );
+                }
             }
         }
         if windows.is_empty() {
@@ -686,26 +709,59 @@ fn unique_file_hit<'a>(entry: &'a ToolExchange, task: &Task) -> Option<(&'a str,
 }
 
 fn first_search_declaration(entry: &ToolExchange, path: &str) -> Option<usize> {
-    let ToolCall::Search {
-        path: Some(searched),
-        ..
-    } = &entry.intent.call
-    else {
-        return None;
-    };
-    if searched != path
-        || entry.result.status != ToolStatus::Ok
-        || entry.intent.effect != Effect::ReadOnly
-    {
+    scoped_search_rows(entry, path)
+        .find_map(|(line, code)| code.trim_start().starts_with("fn ").then_some(line))
+}
+
+fn scoped_search_rows<'a>(
+    entry: &'a ToolExchange,
+    path: &'a str,
+) -> impl Iterator<Item = (usize, &'a str)> {
+    let scoped = matches!(&entry.intent.call, ToolCall::Search { path: Some(searched), .. } if searched == path)
+        && entry.result.status == ToolStatus::Ok
+        && entry.intent.effect == Effect::ReadOnly;
+    scoped
+        .then_some(entry.result.output.as_str())
+        .into_iter()
+        .flat_map(str::lines)
+        .filter_map(move |row| {
+            let (line, code) = row.strip_prefix(path)?.strip_prefix(':')?.split_once(':')?;
+            Some((line.parse::<usize>().ok().filter(|line| *line > 0)?, code))
+        })
+}
+
+fn function_name(code: &str) -> Option<&str> {
+    let (name, _) = code.trim_start().strip_prefix("fn ")?.split_once('(')?;
+    Some(name.trim())
+}
+
+fn search_function_scope<'a>(
+    recent: impl Iterator<Item = &'a ToolExchange>,
+    path: &'a str,
+    hit: usize,
+) -> Option<(usize, Option<usize>)> {
+    if !path.ends_with(".rs") {
         return None;
     }
-    entry.result.output.lines().find_map(|row| {
-        let (line, code) = row.strip_prefix(path)?.strip_prefix(':')?.split_once(':')?;
-        code.trim_start()
-            .starts_with("fn ")
-            .then(|| line.parse().ok())
-            .flatten()
-    })
+    let rows: BTreeMap<_, _> = recent
+        .flat_map(|entry| scoped_search_rows(entry, path))
+        .collect();
+    let (start, name) = rows
+        .range(hit.saturating_sub(47)..=hit)
+        .rev()
+        .find_map(|(&line, code)| function_name(code).map(|name| (line, name)))?;
+    let invocation = format!("{name}(");
+    let mut calls = rows
+        .range(start.saturating_add(SEARCH_SCOPE_AFTER_DECLARATION + 1)..)
+        .filter_map(|(&line, code)| {
+            let (before, _) = code.split_once(&invocation)?;
+            (!before.trim_start().starts_with("//")
+                && !before.ends_with(|c: char| c.is_alphanumeric() || c == '_')
+                && function_name(code).is_none())
+            .then_some(line)
+        });
+    let call = calls.next().filter(|_| calls.next().is_none());
+    Some((start, call))
 }
 
 fn diagnostic(output: &str) -> &str {

@@ -285,6 +285,52 @@ impl ContractReview {
         )
     }
 
+    pub(crate) fn implementation_hunk(&self, task: &Task) -> Option<(&str, &str)> {
+        let (path, range) = self
+            .changed_ranges
+            .iter()
+            .filter(|(path, _)| {
+                task.names_path(Path::new(path))
+                    && !task
+                        .acceptance_criteria
+                        .iter()
+                        .any(|check| check.after_write.as_deref() == Some(path.as_str()))
+            })
+            .max_by_key(|(_, range)| range.end() - range.start())?;
+        let file = self.omitted_file_diff(path, 0)?;
+        let start = file.match_indices("@@ -").find_map(|(offset, _)| {
+            if offset > 0 && file.as_bytes()[offset - 1] != b'\n' {
+                return None;
+            }
+            let header = file[offset..].lines().next()?;
+            (new_range(header).as_ref() == Some(range)).then_some(offset)
+        })?;
+        let hunk = &file[start..];
+        Some((
+            path,
+            hunk.split_once("\n@@ -").map_or(hunk, |(body, _)| body),
+        ))
+    }
+
+    pub(crate) fn regression_diff(&self, task: &Task) -> Option<(&str, &str)> {
+        task.acceptance_criteria
+            .iter()
+            .filter_map(|check| check.after_write.as_deref())
+            .filter(|path| task.names_path(Path::new(path)))
+            .find_map(|path| {
+                let (path, _) = self
+                    .changed_ranges
+                    .iter()
+                    .find(|(changed, _)| changed == path)?;
+                let file = self.omitted_file_diff(path, 0)?;
+                let observed_test = file
+                    .split("\n+#[test]")
+                    .skip(1)
+                    .max_by_key(|test| test.len());
+                Some((path.as_str(), observed_test.unwrap_or(file)))
+            })
+    }
+
     pub(crate) fn omitted_file_diff(&self, path: &str, preview_bytes: usize) -> Option<&str> {
         let marker = format!("\n+++ b/{path}\n");
         let (_, body) = self.diff.split_once(&marker)?;
@@ -598,6 +644,48 @@ fn intersect_observation<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn verdict_evidence_picks_named_implementation_and_registered_test() {
+        let diff = concat!(
+            "diff --git a/src/api.rs b/src/api.rs\n+++ b/src/api.rs\n@@ -1 +1 @@\n-call();\n+dispatch();\n",
+            "diff --git a/src/store.rs b/src/store.rs\n+++ b/src/store.rs\n@@ -1 +1,3 @@\n-r();\n+filter();\n+limit();\n+collect();\n@@ -9 +11 @@\n-a();\n+b();\n",
+            "diff --git a/src/foreign.rs b/src/foreign.rs\n+++ b/src/foreign.rs\n@@ -1 +1,10 @@\n+unrelated();\n",
+            "diff --git a/tests/paging.rs b/tests/paging.rs\n+++ b/tests/paging.rs\n@@ -0,0 +1,20 @@\n+#[test]\n+fn filter_then_limit() {\n+    assert_eq!(page(), wanted());\n+}\n+#[test]\n+fn flags() {}\n",
+        );
+        let task = Task {
+            id: "fixture".into(),
+            revision: 1,
+            goal: "Change `src/api.rs`, `src/store.rs` and `tests/paging.rs`.".into(),
+            constraints: vec![],
+            acceptance_criteria: vec![crate::task::AcceptanceCriterion {
+                id: "regression".into(),
+                requirement: "Assert filtering before paging.".into(),
+                argv: vec!["check".into()],
+                after_write: Some("tests/paging.rs".into()),
+            }],
+            allowed_commands: vec![],
+        };
+        let review = ContractReview {
+            snapshot: Snapshot {
+                fingerprint: "snapshot".into(),
+                head: None,
+            },
+            diff: diff.into(),
+            history_start: 0,
+            changed_ranges: changed_ranges(diff),
+            unmodified_named_path: None,
+            verified_review_delta: None,
+        };
+        let (path, implementation) = review.implementation_hunk(&task).unwrap();
+        assert_eq!(path, "src/store.rs");
+        assert!(implementation.contains("+filter();\n+limit();"));
+        assert!(!implementation.contains("+b();"));
+        let (path, regression) = review.regression_diff(&task).unwrap();
+        assert_eq!(path, "tests/paging.rs");
+        assert!(regression.contains("assert_eq!(page(), wanted());"));
+        assert!(!regression.contains("fn flags()"));
+    }
 
     #[test]
     fn review_focus_needs_one_concrete_named_path_outside_a_complete_status() {

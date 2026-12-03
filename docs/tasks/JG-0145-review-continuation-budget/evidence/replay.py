@@ -68,18 +68,24 @@ def trial(binary, args, label, calls, allowance, decision=None):
     for (size, request), started in zip(server.requests, starts, strict=True):
         body = json.dumps(request, ensure_ascii=False)
         reproductions = []
+        changed_paths = []
         for message in request.get("input", []):
             content = message.get("content")
             if isinstance(content, str) and content.startswith("{"):
                 facts = json.loads(content)
                 reproductions.extend(facts.get("failed_checks_before_first_recorded_edit", []))
+                changed_paths.extend(facts.get("changed_paths", []))
         requests.append({"bytes": size, "tools": [spec["name"] for spec in request.get("tools", [])],
                          "reservation": started["token_reservation"],
                          "compact": "check that its regression would fail" in body.lower(),
                          "decision_only": "This request only records the decision." in body,
-                         "regression_observation": "Prior tool observation" in body and "event_pages.rs" in body,
+                         "regression_observation": "event_pages.rs" in body and (
+                             "Prior tool observation" in body or "Registered regression diff" in body),
                          "task_policy_visible": "代码设计与评审约定" in body,
-                         "pre_edit_reproductions": reproductions})
+                         "sqlite_filter_before_limit": "json_extract(envelope" in body and "ORDER BY seq LIMIT ?4" in body,
+                         "sqlite_checked_cursor": "i64::try_from(after)" in body,
+                         "large_cursor_regression": "for after in [(i64::MAX as u64 + 1).to_string()" in body,
+                         "pre_edit_reproductions": reproductions, "changed_paths": changed_paths})
     executed = [event["intent"]["call"] for event in events if event["kind"] == "tool_started"]
     return {"binary_sha256": sha256(binary.read_bytes()).hexdigest(), "first_usage_fixture": synthetic_usage,
             "remaining_after_first": allowance, "requests": requests, "tool_calls": executed,
