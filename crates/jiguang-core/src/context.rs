@@ -67,6 +67,7 @@ pub(crate) enum RequestPresentation<'a> {
         source_history: &'a [ToolExchange],
         omitted: usize,
         low_budget: bool,
+        expanded_source: bool,
         action: Option<(FirstAction, &'a [ToolSpec])>,
     },
 }
@@ -1058,9 +1059,15 @@ impl Context<'_> {
                 source_history,
                 omitted,
                 low_budget,
+                expanded_source,
                 action,
             } => {
                 let limits = source_view::Limits::focused(self.profile, low_budget);
+                let limits = if expanded_source {
+                    limits.with_expanded_file_budget()
+                } else {
+                    limits
+                };
                 let limits = if matches!(
                     action,
                     Some((

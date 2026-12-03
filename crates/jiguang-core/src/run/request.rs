@@ -555,12 +555,17 @@ pub(super) fn prepare_request(
     .then_some(context.delivery)
     .flatten();
     let action_tools = first_action.map(|action| action.tools(context.tools, scoped_delivery));
+    let expand_first_edit = context.profile == ProfileId::DeepSeekFlashMessagesV19
+        && matches!(first_action, Some(FirstAction::InspectVisible));
     // Evidence comes from the full history, independently of the replay messages we can afford.
-    let edit_presentation = RequestPresentation::FirstEdit {
-        source_history: context.history,
-        omitted: context.omitted_tool_exchanges,
+    let source_history = context.history;
+    let omitted = context.omitted_tool_exchanges;
+    let edit_presentation = |expanded_source| RequestPresentation::FirstEdit {
+        source_history,
+        omitted,
         low_budget: remaining_tokens
             < preferred_output.saturating_mul(if budgeted_discovery { 3 } else { 2 }),
+        expanded_source,
         action: first_action.zip(action_tools.as_deref()),
     };
     let review_assertion = review
@@ -585,7 +590,7 @@ pub(super) fn prepare_request(
             RequestMode::CompactDelivery
         }
         _ => RequestMode::Full {
-            tighten_source_view: first_edit,
+            tighten_source_view: first_edit && !expand_first_edit,
         },
     };
     let mut output_tokens = preferred_output;
@@ -636,7 +641,7 @@ pub(super) fn prepare_request(
                 tighten_source_view,
             } => {
                 let presentation = match (first_edit, tighten_source_view) {
-                    (true, _) => edit_presentation,
+                    (true, tight) => edit_presentation(expand_first_edit && !tight),
                     (_, true) => RequestPresentation::Tight,
                     _ => RequestPresentation::Standard,
                 };
@@ -739,7 +744,11 @@ pub(super) fn prepare_request(
             if output_budget_for_mode > affordable_output
                 && let Some(smaller) = mode
                     .for_more_output(context, preserves_prefix)
-                    .or_else(|| mode.tighten_source_view(context, preserves_request_prefix))
+                    .or_else(|| {
+                        (!expand_first_edit || affordable_output < minimum_output)
+                            .then(|| mode.tighten_source_view(context, preserves_request_prefix))
+                            .flatten()
+                    })
                     .or_else(|| {
                         if context.pending_file_missing() {
                             mode.compact_delivery(context, preserves_request_prefix)

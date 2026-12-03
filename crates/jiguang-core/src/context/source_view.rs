@@ -100,6 +100,12 @@ impl Limits {
         self.prioritize_latest_read = true;
         self
     }
+
+    pub(super) fn with_expanded_file_budget(mut self) -> Self {
+        self.file_bytes = 5 * 1024;
+        self.total_bytes = self.total_bytes.max(self.file_bytes);
+        self
+    }
 }
 
 #[derive(Serialize)]
@@ -588,6 +594,34 @@ mod tests {
         assert_eq!(view.source_view[1].path, "src/stays.rs");
         assert_eq!(view.source_view[1].source, "1 | stable\n");
         assert!(view.source_view[2].source.is_empty());
+    }
+
+    #[test]
+    fn expanded_first_edit_keeps_both_ranges_from_the_current_file_version() {
+        let path = "src/target.rs";
+        let source = |range: std::ops::RangeInclusive<usize>| {
+            range
+                .map(|line| format!("{line} | {}\n", "a".repeat(32)))
+                .collect::<String>()
+        };
+        let history = [
+            read(path, "obsolete", &source(1..=10)),
+            read(path, "current", &source(400..=480)),
+            read(path, "current", &source(640..=675)),
+        ];
+        let view = |limits| {
+            SourceView::from_history(&history, 0, history.len(), None, limits, None)
+                .unwrap()
+                .coverage()
+        };
+        let compact = Limits::focused(ProfileId::DeepSeekFlashMessagesV19, true);
+        assert!(!view(compact).contains(path, 475));
+        let expanded =
+            Limits::focused(ProfileId::DeepSeekFlashMessagesV19, true).with_expanded_file_budget();
+        let coverage = view(expanded);
+        assert!((400..=480).all(|line| coverage.contains(path, line)));
+        assert!((640..=675).all(|line| coverage.contains(path, line)));
+        assert!(!coverage.contains(path, 1));
     }
 
     #[test]

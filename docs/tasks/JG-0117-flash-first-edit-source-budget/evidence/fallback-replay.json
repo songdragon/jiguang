@@ -1,0 +1,64 @@
+{
+  "byte": {
+    "override_on_fourth_request": {
+      "input_bytes": 15500
+    },
+    "fourth_request": {
+      "seq": 24,
+      "bytes": 14985,
+      "recorded_bytes": 14985,
+      "output_limit": 3956,
+      "sections": {
+        "project_and_task": 5763,
+        "verify": 1253,
+        "search": 278,
+        "read_file": 222,
+        "feedback": 669,
+        "source_view": 3256
+      },
+      "repeated": [
+        {
+          "tool_seq": 28,
+          "call": {
+            "tool": "read_file",
+            "path": "crates/jiguang-platform/src/tools.rs",
+            "start_line": 437,
+            "end_line": 475
+          },
+          "state": "restored_source"
+        }
+      ]
+    }
+  },
+  "token": {
+    "override_on_fourth_request": {
+      "remaining_tokens": 7400
+    },
+    "fourth_request": {
+      "seq": 24,
+      "bytes": 14985,
+      "recorded_bytes": 14985,
+      "output_limit": 2248,
+      "sections": {
+        "project_and_task": 5763,
+        "verify": 1253,
+        "search": 278,
+        "read_file": 222,
+        "feedback": 669,
+        "source_view": 3256
+      },
+      "repeated": [
+        {
+          "tool_seq": 28,
+          "call": {
+            "tool": "read_file",
+            "path": "crates/jiguang-platform/src/tools.rs",
+            "start_line": 437,
+            "end_line": 475
+          },
+          "state": "restored_source"
+        }
+      ]
+    }
+  }
+}

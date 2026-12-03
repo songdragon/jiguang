@@ -1,0 +1,69 @@
+{
+  "jg117/deepseek-search": [
+    {
+      "seq": 3,
+      "bytes": 10995,
+      "recorded_bytes": 10995,
+      "output_limit": 6000,
+      "sections": {
+        "project_and_task": 5525,
+        "feedback": 442
+      },
+      "repeated": []
+    },
+    {
+      "seq": 10,
+      "bytes": 13586,
+      "recorded_bytes": 13586,
+      "output_limit": 6000,
+      "sections": {
+        "project_and_task": 5763,
+        "verify": 1131,
+        "search": 200,
+        "feedback": 624
+      },
+      "repeated": []
+    },
+    {
+      "seq": 17,
+      "bytes": 17044,
+      "recorded_bytes": 17044,
+      "output_limit": 4594,
+      "sections": {
+        "project_and_task": 5763,
+        "verify": 1253,
+        "search": 899,
+        "read_file": 290,
+        "feedback": 482,
+        "source_view": 5358
+      },
+      "repeated": []
+    },
+    {
+      "seq": 22,
+      "bytes": 16626,
+      "recorded_bytes": 16626,
+      "output_limit": 2867,
+      "sections": {
+        "project_and_task": 5763,
+        "verify": 1253,
+        "search": 364,
+        "read_file": 290,
+        "feedback": 669,
+        "source_view": 5348
+      },
+      "repeated": [
+        {
+          "tool_seq": 26,
+          "call": {
+            "tool": "read_file",
+            "path": "crates/jiguang-platform/src/tools.rs",
+            "start_line": 399,
+            "end_line": 462
+          },
+          "state": "restored_source"
+        }
+      ]
+    }
+  ]
+}
