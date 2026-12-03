@@ -433,10 +433,91 @@ pub(super) fn omit_pending_read(reply: &mut ModelReply, pending: &Path) -> Resul
     Ok(())
 }
 
+pub(super) fn omit_visible_reads(
+    reply: &mut ModelReply,
+    visible: &SourceCoverage,
+) -> Result<(), String> {
+    let Some(original) = reply.turn.tool_requests_mut() else {
+        return Ok(());
+    };
+    // A read following a command or edit in the proposed batch may observe a new version.
+    if original
+        .iter()
+        .any(|request| !matches!(request.call, ToolCall::ReadFile { .. }))
+    {
+        return Ok(());
+    }
+    let kept: Vec<_> = original
+        .iter()
+        .filter(|request| match &request.call {
+            ToolCall::ReadFile {
+                path,
+                start_line: Some(start),
+                end_line: Some(end),
+            } if *start > 0 && end >= start => !visible.contains_range(path, *start, *end),
+            _ => true,
+        })
+        .cloned()
+        .collect();
+    if kept.len() == original.len() {
+        return Ok(());
+    }
+    if kept.is_empty() {
+        return Err("The requested ranges are already visible in the current source view. Use the shown version to edit, or read the specific range still missing.".into());
+    }
+    super::replace_tool_batch(reply, kept);
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::model::ModelTurn;
+
+    #[test]
+    fn visible_read_filter_keeps_missing_ranges_and_after_write_reads() {
+        let mut visible = SourceCoverage::default();
+        visible.record("lib.rs", "10 | fn ready() {\n11 | }\n");
+        let read = |end_line| ToolRequest {
+            call: ToolCall::ReadFile {
+                path: "lib.rs".into(),
+                start_line: Some(10),
+                end_line: Some(end_line),
+            },
+            provider_call: None,
+        };
+        let mut reply = ModelReply {
+            turn: ModelTurn::ToolBatch {
+                calls: vec![read(11), read(14)],
+            },
+            usage: None,
+            assistant_replay: None,
+        };
+        omit_visible_reads(&mut reply, &visible).unwrap();
+        assert_eq!(
+            reply.turn,
+            ModelTurn::ToolBatch {
+                calls: vec![read(14)]
+            }
+        );
+        reply.turn = ModelTurn::Tool(read(11));
+        assert!(omit_visible_reads(&mut reply, &visible).is_err());
+
+        let write = ToolRequest {
+            call: ToolCall::WriteFile {
+                path: "lib.rs".into(),
+                contents: "fn next() {}".into(),
+                expected_sha256: Some("a".into()),
+            },
+            provider_call: None,
+        };
+        let after_write = ModelTurn::ToolBatch {
+            calls: vec![write, read(11)],
+        };
+        reply.turn = after_write.clone();
+        omit_visible_reads(&mut reply, &visible).unwrap();
+        assert_eq!(reply.turn, after_write);
+    }
 
     #[test]
     fn absent_read_is_omitted_until_the_batch_can_create_the_file() {

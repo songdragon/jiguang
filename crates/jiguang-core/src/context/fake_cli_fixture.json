@@ -1,0 +1,15 @@
+{
+  "fixture_file": "sample.txt",
+  "fixture_contents": "the needle is here\n",
+  "script_file": "fake-search.json",
+  "run_args": [
+    "run", "Inspect the fixture", "--fake-script", "fake-search.json", "--accept",
+    "{\"id\":\"behavior\",\"requirement\":\"Run the fixture check\",\"argv\":[\"true\"]}"
+  ],
+  "script": [
+    {"action":"tool","call":{"tool":"search","query":"needle","path":"sample.txt"}},
+    {"action":"tool","call":{"tool":"verify","criterion_id":"behavior"}},
+    {"action":"finish","message":"Checked the fixture."}
+  ],
+  "output_args": ["status", "--events"]
+}

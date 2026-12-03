@@ -1,0 +1,131 @@
+{
+  "candidate_source_parent": "35d7327",
+  "binary_sha256": "d3d58e5d7c262168648fb8030da0d44ec0c9efcd409c884944d92cec53ebd27c",
+  "cases": [
+    {
+      "case": "deepseek-search",
+      "before": {
+        "input_tokens": 12641,
+        "output_tokens": 8087,
+        "known_tokens": 20728,
+        "attempts": 4,
+        "unknown_receipts": 0,
+        "model_errors": [],
+        "outcome": "budget_exhausted",
+        "message": "Token budget has 5272 remaining. Required context is estimated at 8125 input tokens and needs 768 output tokens.",
+        "first_write": {
+          "event_seq": 30,
+          "model_requests": 3,
+          "known_input_tokens": 10931,
+          "known_output_tokens": 6054,
+          "paths": [
+            "crates/jiguang-platform/src/tools.rs"
+          ]
+        },
+        "independent_pass": false,
+        "independent_checks": {}
+      },
+      "after": {
+        "input_tokens": 12830,
+        "output_tokens": 6764,
+        "known_tokens": 19594,
+        "attempts": 4,
+        "unknown_receipts": 0,
+        "model_errors": [],
+        "outcome": "budget_exhausted",
+        "message": "Token budget has 6406 remaining. Required context is estimated at 5422 input tokens and needs 1024 output tokens.",
+        "first_write": {
+          "event_seq": 33,
+          "model_requests": 3,
+          "known_input_tokens": 10862,
+          "known_output_tokens": 5077,
+          "paths": [
+            "crates/jiguang-platform/src/tools.rs"
+          ]
+        },
+        "independent_pass": false,
+        "independent_checks": {}
+      },
+      "token_change": -1134
+    },
+    {
+      "case": "glm-search",
+      "before": {
+        "input_tokens": 19572,
+        "output_tokens": 294,
+        "known_tokens": 19866,
+        "attempts": 5,
+        "unknown_receipts": 0,
+        "model_errors": [],
+        "outcome": "budget_exhausted",
+        "message": "Token budget has 6134 remaining. Required context is estimated at 7566 input tokens and needs 2048 output tokens.",
+        "first_write": null,
+        "independent_pass": false,
+        "independent_checks": {}
+      },
+      "after": {
+        "input_tokens": 18964,
+        "output_tokens": 403,
+        "known_tokens": 19367,
+        "attempts": 5,
+        "unknown_receipts": 0,
+        "model_errors": [],
+        "outcome": "budget_exhausted",
+        "message": "Token budget has 6633 remaining. Required context is estimated at 7672 input tokens and needs 2048 output tokens.",
+        "first_write": null,
+        "independent_pass": false,
+        "independent_checks": {}
+      },
+      "token_change": -499
+    },
+    {
+      "case": "openai-events",
+      "before": {
+        "input_tokens": 18231,
+        "output_tokens": 670,
+        "known_tokens": 18901,
+        "attempts": 5,
+        "unknown_receipts": 0,
+        "model_errors": [],
+        "outcome": "budget_exhausted",
+        "message": "Token budget has 7099 remaining. Required context is estimated at 5761 input tokens and needs 1536 output tokens.",
+        "first_write": null,
+        "independent_pass": false,
+        "independent_checks": {}
+      },
+      "after": {
+        "input_tokens": 14091,
+        "output_tokens": 5344,
+        "known_tokens": 19435,
+        "attempts": 5,
+        "unknown_receipts": 0,
+        "model_errors": [],
+        "outcome": "budget_exhausted",
+        "message": "Token budget has 6565 remaining. Required context is estimated at 14081 input tokens and needs 1024 output tokens.",
+        "first_write": {
+          "event_seq": 38,
+          "model_requests": 3,
+          "known_input_tokens": 9147,
+          "known_output_tokens": 1838,
+          "paths": [
+            "crates/jiguang-cli/src/main.rs"
+          ]
+        },
+        "independent_pass": true,
+        "independent_checks": {
+          "behavior": true,
+          "independent_behavior": true,
+          "compile": true,
+          "format": true,
+          "quality": true,
+          "regression": true
+        }
+      },
+      "token_change": 534
+    }
+  ],
+  "totals": {
+    "before": 59495,
+    "after": 58396
+  }
+}

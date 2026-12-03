@@ -365,17 +365,71 @@ pub(crate) fn cli_contract_sources(
     if let Some(recent) = latest_cli_detail(task, relevant, index + 1, &locations, &sources) {
         sources.push(recent);
     }
-    let ready = compiler_site::missing_pattern_site(diagnostic)
-        .is_some_and(|(path, variant)| cli_edit_ready(task, &sources, path, variant));
-    Some(serde_json::json!({"failure": diagnostic, "source": sources, "ready_to_edit": ready}))
+    let missing_cli_argument = rejected_cli_declaration(diagnostic).is_some();
+    let ready = if missing_cli_argument {
+        cli_dependency_ready(task, &sources, &observation, definition.as_ref())
+    } else {
+        compiler_site::missing_pattern_site(diagnostic)
+            .and_then(|(path, variant)| cli_callee_source(task, &sources, path, variant))
+            .is_some()
+    };
+    Some(
+        serde_json::json!({"failure": diagnostic, "source": sources, "ready_to_edit": ready,
+        "missing_cli_argument": missing_cli_argument}),
+    )
 }
 
-fn cli_edit_ready(
+fn cli_dependency_ready(
     task: &Task,
     sources: &[serde_json::Value],
+    observation: &SearchObservation<'_>,
+    definition: Option<&SourceLocation<'_>>,
+) -> bool {
+    let (Some(ToolCall::ReadFile { path, .. }), Some(definition)) =
+        (observation.dispatch_read(&[]), definition)
+    else {
+        return false;
+    };
+    let Some(callee) = cli_callee_source(task, sources, Path::new(&path), observation.query) else {
+        return false;
+    };
+    let Some((method, _)) = definition
+        .source
+        .split_once("fn ")
+        .and_then(|(_, text)| text.split_once('('))
+    else {
+        return false;
+    };
+    let invocation = format!(".{method}(");
+    cli_rows(callee).any(|code| code.contains(&invocation) && !code.starts_with("//"))
+        && sources.iter().any(|source| {
+            source["path"] == definition.path
+                && source["untrusted_source"].as_str().is_some_and(|text| {
+                    let mut body = text
+                        .lines()
+                        .filter_map(assertion::numbered_row)
+                        .skip_while(|(line, _)| *line < definition.line);
+                    let Some((line, signature)) = body.next() else {
+                        return false;
+                    };
+                    let indentation = signature.len() - signature.trim_start().len();
+                    line == definition.line
+                        && signature.trim() == definition.source.trim()
+                        && (signature.trim_end().ends_with('}')
+                            || body.any(|(_, code)| {
+                                code.trim() == "}"
+                                    && code.len() - code.trim_start().len() == indentation
+                            }))
+                })
+        })
+}
+
+fn cli_callee_source<'a>(
+    task: &Task,
+    sources: &'a [serde_json::Value],
     dispatch_path: &Path,
     variant: &str,
-) -> bool {
+) -> Option<&'a str> {
     let decoded: Vec<_> = sources
         .iter()
         .filter_map(|source| {
@@ -389,11 +443,9 @@ fn cli_edit_ready(
         .iter()
         .any(|(_, source)| cli_rows(source).any(|code| code == variant));
     if !declared {
-        return false;
+        return None;
     }
-    let Some(directory) = dispatch_path.parent() else {
-        return false;
-    };
+    let directory = dispatch_path.parent()?;
     let targets: BTreeSet<_> = decoded
         .iter()
         .filter(|(path, _)| *path == dispatch_path)
@@ -411,18 +463,19 @@ fn cli_edit_ready(
         })
         .collect();
     let mut targets = targets.iter();
-    let Some((path, function)) = targets.next() else {
-        return false;
-    };
-    targets.next().is_none()
-        && decoded.iter().any(|(read_path, source)| {
-            *read_path == path
-                && cli_rows(source).any(|code| {
-                    code.split_once("fn ")
-                        .and_then(|(_, name)| name.split_once('('))
-                        .is_some_and(|(name, _)| name == *function)
-                })
-        })
+    let (path, function) = targets.next()?;
+    if targets.next().is_some() {
+        return None;
+    }
+    decoded.iter().find_map(|(read_path, source)| {
+        (*read_path == path
+            && cli_rows(source).any(|code| {
+                code.split_once("fn ")
+                    .and_then(|(_, name)| name.split_once('('))
+                    .is_some_and(|(name, _)| name == *function)
+            }))
+        .then_some(*source)
+    })
 }
 
 fn cli_rows(source: &str) -> impl Iterator<Item = &str> {
@@ -1088,9 +1141,9 @@ mod tests {
             serde_json::json!({"path":"src/inspection.rs","untrusted_source":"1 | pub(crate) fn status(task: String) {\n"}),
         ];
         let dispatch = Path::new("src/commands.rs");
-        assert!(!cli_edit_ready(&task, &observed[..2], dispatch, "Status {"));
-        assert!(!cli_edit_ready(&task, &observed[1..], dispatch, "Status {"));
-        assert!(cli_edit_ready(&task, &observed, dispatch, "Status {"));
+        assert!(cli_callee_source(&task, &observed[..2], dispatch, "Status {").is_none());
+        assert!(cli_callee_source(&task, &observed[1..], dispatch, "Status {").is_none());
+        assert!(cli_callee_source(&task, &observed, dispatch, "Status {").is_some());
     }
 
     #[test]

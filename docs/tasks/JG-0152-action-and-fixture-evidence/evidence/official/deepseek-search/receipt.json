@@ -1,0 +1,189 @@
+{
+  "case": "deepseek-search",
+  "provider": "deepseek",
+  "binding": {
+    "provider": "messages",
+    "vendor": "deepseek",
+    "model": "deepseek-flash",
+    "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+    "thinking": "enabled"
+  },
+  "subject": "search",
+  "cli_exit": 1,
+  "run_seconds": 68.094,
+  "ledger": {
+    "source_sha256": "3e5cfc8f656320ccbf527f20ab2c25f9f38a3b5e55eaf16aa2dc142db7bd8fca",
+    "run": "35c5327d-d352-469e-9d6d-248c585aa9e0",
+    "binding": {
+      "provider": "messages",
+      "vendor": "deepseek",
+      "model": "deepseek-flash",
+      "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+      "thinking": "enabled"
+    },
+    "profile": "deepseek-flash-messages-v19",
+    "model_errors": [],
+    "first_write": {
+      "event_seq": 33,
+      "model_requests": 3,
+      "known_input_tokens": 10862,
+      "known_output_tokens": 5077,
+      "paths": [
+        "crates/jiguang-platform/src/tools.rs"
+      ]
+    },
+    "before_write_or_settlement": {
+      "list_files": 1,
+      "search": 4,
+      "read_file": 2
+    },
+    "observed_source_overlap": {
+      "numbered_reads": 2,
+      "numbered_lines": 100,
+      "overlapping_numbered_lines": 0,
+      "reads_with_overlap": 0,
+      "reads_with_no_new_numbered_lines": 0
+    },
+    "same_snapshot_same_result_verification_repeats": 0,
+    "report": {
+      "outcome": "budget_exhausted",
+      "known_tokens": 19594,
+      "estimated_tokens": 0,
+      "unmeasured_requests": 0,
+      "token_budget_overrun": 0,
+      "missing_checks": [
+        {
+          "criterion_id": "behavior",
+          "reason": "workspace_changed"
+        },
+        {
+          "criterion_id": "compile",
+          "reason": "workspace_changed"
+        },
+        {
+          "criterion_id": "format",
+          "reason": "not_run"
+        },
+        {
+          "criterion_id": "quality",
+          "reason": "not_run"
+        },
+        {
+          "criterion_id": "regression",
+          "reason": "failed"
+        }
+      ],
+      "workspace_snapshot": {
+        "fingerprint": "76dbcce73027ae982c0aa002cf5ce6ca4d5e076a01e69d540810d6d1f056af0d",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "steps": 4,
+      "tools": 15,
+      "message": "Token budget has 6406 remaining. Required context is estimated at 5422 input tokens and needs 1024 output tokens."
+    }
+  },
+  "requests": [
+    {
+      "seq": 3,
+      "input_bytes": 10918,
+      "token_reservation": {
+        "input": {
+          "tokens": 5587,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 2918,
+        "output_tokens": 85
+      },
+      "error": null
+    },
+    {
+      "seq": 10,
+      "input_bytes": 13528,
+      "token_reservation": {
+        "input": {
+          "tokens": 6892,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 3563,
+        "output_tokens": 205
+      },
+      "error": null
+    },
+    {
+      "seq": 29,
+      "input_bytes": 16684,
+      "token_reservation": {
+        "input": {
+          "tokens": 8470,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 4381,
+        "output_tokens": 4787
+      },
+      "error": null
+    },
+    {
+      "seq": 43,
+      "input_bytes": 7540,
+      "token_reservation": {
+        "input": {
+          "tokens": 3898,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 1968,
+        "output_tokens": 1687
+      },
+      "error": null
+    }
+  ],
+  "checks": [
+    {
+      "seq": 7,
+      "criterion_id": "behavior",
+      "exit_code": 1,
+      "same_workspace": true
+    },
+    {
+      "seq": 36,
+      "criterion_id": "compile",
+      "exit_code": 0,
+      "same_workspace": true
+    },
+    {
+      "seq": 39,
+      "criterion_id": "behavior",
+      "exit_code": 0,
+      "same_workspace": true
+    },
+    {
+      "seq": 50,
+      "criterion_id": "regression",
+      "exit_code": 101,
+      "same_workspace": true
+    }
+  ],
+  "grade": {
+    "task": "search",
+    "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+    "scope": false,
+    "lint_intact": true,
+    "lint_exemptions_added": [],
+    "unchanged": true,
+    "checks": {},
+    "patch_sha256": "f5986f85544de69bda386b934e1f2d665ddc45ace2d3ba8f9afac88ef6179ece",
+    "pass": false
+  },
+  "patch_bytes": 8911
+}

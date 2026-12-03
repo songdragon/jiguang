@@ -1,0 +1,246 @@
+{
+  "case": "openai-events",
+  "provider": "openai",
+  "binding": {
+    "provider": "responses",
+    "model": "gpt-6.2-sol",
+    "endpoint": "https://api.openai.com/v1/responses"
+  },
+  "subject": "events",
+  "cli_exit": 1,
+  "run_seconds": 238.391,
+  "ledger": {
+    "source_sha256": "6d5f71e6cd8dd8e2848bf85fa56766c38f19d8b344c5a9bfa98fd5accc7ae801",
+    "run": "6cf2593c-36cc-46a4-aae1-ac82ea1db75e",
+    "binding": {
+      "provider": "responses",
+      "model": "gpt-6.2-sol",
+      "endpoint": "https://api.openai.com/v1/responses"
+    },
+    "profile": "openai-responses-v9",
+    "model_errors": [],
+    "first_write": {
+      "event_seq": 38,
+      "model_requests": 3,
+      "known_input_tokens": 9147,
+      "known_output_tokens": 1838,
+      "paths": [
+        "crates/jiguang-cli/src/main.rs"
+      ]
+    },
+    "before_write_or_settlement": {
+      "search": 2,
+      "read_file": 7
+    },
+    "observed_source_overlap": {
+      "numbered_reads": 7,
+      "numbered_lines": 409,
+      "overlapping_numbered_lines": 39,
+      "reads_with_overlap": 1,
+      "reads_with_no_new_numbered_lines": 0
+    },
+    "same_snapshot_same_result_verification_repeats": 0,
+    "report": {
+      "outcome": "budget_exhausted",
+      "known_tokens": 19435,
+      "estimated_tokens": 0,
+      "unmeasured_requests": 0,
+      "token_budget_overrun": 0,
+      "missing_checks": [],
+      "workspace_snapshot": {
+        "fingerprint": "4bdcc15ec4b5e2f5dc99e77dff74f27236797a536c78d638a01bf06b0f85cf51",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "steps": 5,
+      "tools": 33,
+      "message": "Token budget has 6565 remaining. Required context is estimated at 14081 input tokens and needs 1024 output tokens."
+    }
+  },
+  "requests": [
+    {
+      "seq": 3,
+      "input_bytes": 11421,
+      "token_reservation": {
+        "input": {
+          "tokens": 11549,
+          "method": "encoded_bytes"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 2443,
+        "output_tokens": 18
+      },
+      "error": null
+    },
+    {
+      "seq": 20,
+      "input_bytes": 12692,
+      "token_reservation": {
+        "input": {
+          "tokens": 12820,
+          "method": "encoded_bytes"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 2966,
+        "output_tokens": 136
+      },
+      "error": null
+    },
+    {
+      "seq": 34,
+      "input_bytes": 14231,
+      "token_reservation": {
+        "input": {
+          "tokens": 14359,
+          "method": "encoded_bytes"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 3738,
+        "output_tokens": 1684
+      },
+      "error": null
+    },
+    {
+      "seq": 57,
+      "input_bytes": 11550,
+      "token_reservation": {
+        "input": {
+          "tokens": 11678,
+          "method": "encoded_bytes"
+        },
+        "output_tokens": 3337
+      },
+      "usage": {
+        "input_tokens": 2861,
+        "output_tokens": 2538
+      },
+      "error": null
+    },
+    {
+      "seq": 68,
+      "input_bytes": 8999,
+      "token_reservation": {
+        "input": {
+          "tokens": 3160,
+          "method": "receipt_calibrated"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 2083,
+        "output_tokens": 968
+      },
+      "error": null
+    }
+  ],
+  "checks": [
+    {
+      "seq": 7,
+      "criterion_id": "behavior",
+      "exit_code": 1,
+      "same_workspace": true
+    },
+    {
+      "seq": 47,
+      "criterion_id": "behavior",
+      "exit_code": 0,
+      "same_workspace": true
+    },
+    {
+      "seq": 50,
+      "criterion_id": "quality",
+      "exit_code": 0,
+      "same_workspace": true
+    },
+    {
+      "seq": 64,
+      "criterion_id": "regression",
+      "exit_code": 101,
+      "same_workspace": true
+    },
+    {
+      "seq": 75,
+      "criterion_id": "regression",
+      "exit_code": 0,
+      "same_workspace": true
+    },
+    {
+      "seq": 78,
+      "criterion_id": "behavior",
+      "exit_code": 0,
+      "same_workspace": true
+    },
+    {
+      "seq": 81,
+      "criterion_id": "compile",
+      "exit_code": 0,
+      "same_workspace": true
+    },
+    {
+      "seq": 84,
+      "criterion_id": "format",
+      "exit_code": 1,
+      "same_workspace": true
+    },
+    {
+      "seq": 87,
+      "criterion_id": "quality",
+      "exit_code": 0,
+      "same_workspace": true
+    },
+    {
+      "seq": 93,
+      "criterion_id": "regression",
+      "exit_code": 0,
+      "same_workspace": true
+    },
+    {
+      "seq": 96,
+      "criterion_id": "behavior",
+      "exit_code": 0,
+      "same_workspace": true
+    },
+    {
+      "seq": 99,
+      "criterion_id": "compile",
+      "exit_code": 0,
+      "same_workspace": true
+    },
+    {
+      "seq": 102,
+      "criterion_id": "format",
+      "exit_code": 0,
+      "same_workspace": true
+    },
+    {
+      "seq": 105,
+      "criterion_id": "quality",
+      "exit_code": 0,
+      "same_workspace": true
+    }
+  ],
+  "grade": {
+    "task": "events",
+    "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+    "scope": true,
+    "lint_intact": true,
+    "lint_exemptions_added": [],
+    "unchanged": true,
+    "checks": {
+      "behavior": true,
+      "independent_behavior": true,
+      "compile": true,
+      "format": true,
+      "quality": true,
+      "regression": true
+    },
+    "patch_sha256": "5af1d41e1617eea30f9aec56210d2674d11ffea93c70590e8264ff6c6f1f0fd7",
+    "pass": true
+  },
+  "patch_bytes": 10766
+}

@@ -1,0 +1,1339 @@
+{
+  "openai-events": {
+    "baseline": {
+      "binary_sha256": "5d6319381a67b2caa9ccc07d3d660a729acb43684832823663c97dba5d04370d",
+      "requests": [
+        {
+          "bytes": 10987,
+          "tools": [
+            "list_files",
+            "read_file",
+            "read_artifact",
+            "search",
+            "write_file",
+            "verify",
+            "request_input",
+            "edit_file"
+          ],
+          "cli_evidence": false,
+          "cli_declaration": false,
+          "cli_dispatch": false,
+          "cli_signature": false,
+          "helper_definition": false,
+          "helper_call": false,
+          "search_body": false,
+          "named_test_missing": false,
+          "version_visible": false,
+          "digest_visible": true,
+          "indexed_source": [],
+          "preceding_calls": [],
+          "preceding_runtime_calls": []
+        },
+        {
+          "bytes": 12670,
+          "tools": [
+            "read_file",
+            "search",
+            "request_input",
+            "edit_file"
+          ],
+          "cli_evidence": true,
+          "cli_declaration": true,
+          "cli_dispatch": true,
+          "cli_signature": true,
+          "helper_definition": false,
+          "helper_call": false,
+          "search_body": false,
+          "named_test_missing": true,
+          "version_visible": true,
+          "digest_visible": false,
+          "indexed_source": [
+            {
+              "path": "crates/jiguang-cli/src/main.rs",
+              "version_id": 3,
+              "numbers": [
+                62,
+                63,
+                64,
+                65,
+                66,
+                67,
+                68,
+                69,
+                70,
+                71,
+                72,
+                73,
+                74,
+                75
+              ],
+              "digest_available": false
+            },
+            {
+              "path": "crates/jiguang-cli/src/commands.rs",
+              "version_id": 4,
+              "numbers": [
+                197,
+                198,
+                199,
+                200,
+                201,
+                202,
+                203,
+                204,
+                205,
+                206,
+                207,
+                208,
+                209
+              ],
+              "digest_available": false
+            },
+            {
+              "path": "crates/jiguang-cli/src/inspection.rs",
+              "version_id": 5,
+              "numbers": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15,
+                16,
+                17,
+                18,
+                19,
+                20,
+                21,
+                22,
+                23,
+                24,
+                25,
+                26,
+                27,
+                28,
+                29,
+                30,
+                31,
+                32,
+                33,
+                34,
+                35,
+                36,
+                37,
+                38,
+                39,
+                40
+              ],
+              "digest_available": false
+            },
+            {
+              "path": "crates/jiguang-cli/src/inspection.rs",
+              "version_id": 5,
+              "numbers": [
+                37,
+                38,
+                39,
+                40,
+                41,
+                42,
+                43,
+                44,
+                45,
+                46,
+                47,
+                48
+              ],
+              "digest_available": false
+            }
+          ],
+          "preceding_calls": [
+            {
+              "tool": "verify",
+              "criterion_id": "behavior"
+            },
+            {
+              "tool": "search",
+              "query": "Status {",
+              "path": "crates/jiguang-cli/src"
+            },
+            {
+              "tool": "read_file",
+              "path": "crates/jiguang-cli/src/main.rs",
+              "start_line": 47,
+              "end_line": 117
+            },
+            {
+              "tool": "read_file",
+              "path": "crates/jiguang-cli/src/commands.rs",
+              "start_line": 182,
+              "end_line": 252
+            },
+            {
+              "tool": "read_file",
+              "path": "crates/jiguang-cli/src/inspection.rs",
+              "start_line": 1,
+              "end_line": 48
+            }
+          ],
+          "preceding_runtime_calls": [
+            {
+              "tool": "search",
+              "query": "Status {",
+              "path": "crates/jiguang-cli/src"
+            },
+            {
+              "tool": "read_file",
+              "path": "crates/jiguang-cli/src/main.rs",
+              "start_line": 47,
+              "end_line": 117
+            },
+            {
+              "tool": "read_file",
+              "path": "crates/jiguang-cli/src/commands.rs",
+              "start_line": 182,
+              "end_line": 252
+            },
+            {
+              "tool": "read_file",
+              "path": "crates/jiguang-cli/src/inspection.rs",
+              "start_line": 1,
+              "end_line": 48
+            }
+          ]
+        },
+        {
+          "bytes": 13223,
+          "tools": [
+            "read_file",
+            "search",
+            "request_input",
+            "edit_file"
+          ],
+          "cli_evidence": true,
+          "cli_declaration": true,
+          "cli_dispatch": true,
+          "cli_signature": true,
+          "helper_definition": false,
+          "helper_call": false,
+          "search_body": false,
+          "named_test_missing": true,
+          "version_visible": true,
+          "digest_visible": false,
+          "indexed_source": [
+            {
+              "path": "crates/jiguang-cli/src/main.rs",
+              "version_id": 3,
+              "numbers": [
+                62,
+                63,
+                64,
+                65,
+                66,
+                67,
+                68,
+                69,
+                70,
+                71,
+                72,
+                73,
+                74,
+                75
+              ],
+              "digest_available": false
+            },
+            {
+              "path": "crates/jiguang-cli/src/commands.rs",
+              "version_id": 4,
+              "numbers": [
+                197,
+                198,
+                199,
+                200,
+                201,
+                202,
+                203,
+                204,
+                205,
+                206,
+                207,
+                208,
+                209
+              ],
+              "digest_available": false
+            },
+            {
+              "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+              "version_id": 7,
+              "numbers": [
+                133,
+                134,
+                135,
+                136,
+                137,
+                138,
+                139,
+                140,
+                141,
+                142,
+                143,
+                144,
+                145,
+                146
+              ],
+              "digest_available": false
+            },
+            {
+              "path": "crates/jiguang-cli/src/inspection.rs",
+              "version_id": 5,
+              "numbers": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15,
+                16,
+                17,
+                18,
+                19,
+                20,
+                21,
+                22,
+                23,
+                24,
+                25,
+                26,
+                27,
+                28,
+                29,
+                30,
+                31,
+                32,
+                33,
+                34,
+                35,
+                36,
+                37,
+                38,
+                39,
+                40
+              ],
+              "digest_available": false
+            },
+            {
+              "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+              "version_id": 7,
+              "numbers": [
+                143,
+                144,
+                145,
+                146,
+                147,
+                148,
+                149,
+                150,
+                151
+              ],
+              "digest_available": false
+            }
+          ],
+          "preceding_calls": [
+            {
+              "tool": "search",
+              "query": "fn read(",
+              "path": "crates/jiguang-platform/src/storage/sqlite.rs"
+            },
+            {
+              "tool": "read_file",
+              "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+              "start_line": 133,
+              "end_line": 176
+            }
+          ],
+          "preceding_runtime_calls": [
+            {
+              "tool": "read_file",
+              "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+              "start_line": 133,
+              "end_line": 176
+            }
+          ],
+          "observed_store_read_declaration": true,
+          "registered_fake_fixture": false
+        }
+      ],
+      "outcome": "needs_input"
+    },
+    "candidate": {
+      "binary_sha256": "d3d58e5d7c262168648fb8030da0d44ec0c9efcd409c884944d92cec53ebd27c",
+      "requests": [
+        {
+          "bytes": 10988,
+          "tools": [
+            "list_files",
+            "read_file",
+            "read_artifact",
+            "search",
+            "write_file",
+            "verify",
+            "request_input",
+            "edit_file"
+          ],
+          "cli_evidence": false,
+          "cli_declaration": false,
+          "cli_dispatch": false,
+          "cli_signature": false,
+          "helper_definition": false,
+          "helper_call": false,
+          "search_body": false,
+          "named_test_missing": false,
+          "version_visible": false,
+          "digest_visible": true,
+          "indexed_source": [],
+          "preceding_calls": [],
+          "preceding_runtime_calls": []
+        },
+        {
+          "bytes": 12701,
+          "tools": [
+            "read_file",
+            "search",
+            "request_input",
+            "edit_file"
+          ],
+          "cli_evidence": true,
+          "cli_declaration": true,
+          "cli_dispatch": true,
+          "cli_signature": true,
+          "helper_definition": false,
+          "helper_call": false,
+          "search_body": false,
+          "named_test_missing": true,
+          "version_visible": true,
+          "digest_visible": false,
+          "indexed_source": [
+            {
+              "path": "crates/jiguang-cli/src/main.rs",
+              "version_id": 3,
+              "numbers": [
+                62,
+                63,
+                64,
+                65,
+                66,
+                67,
+                68,
+                69,
+                70,
+                71,
+                72,
+                73,
+                74,
+                75
+              ],
+              "digest_available": false
+            },
+            {
+              "path": "crates/jiguang-cli/src/commands.rs",
+              "version_id": 4,
+              "numbers": [
+                197,
+                198,
+                199,
+                200,
+                201,
+                202,
+                203,
+                204,
+                205,
+                206,
+                207,
+                208,
+                209
+              ],
+              "digest_available": false
+            },
+            {
+              "path": "crates/jiguang-cli/src/inspection.rs",
+              "version_id": 5,
+              "numbers": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15,
+                16,
+                17,
+                18,
+                19,
+                20,
+                21,
+                22,
+                23,
+                24,
+                25,
+                26,
+                27,
+                28,
+                29,
+                30,
+                31,
+                32,
+                33,
+                34,
+                35,
+                36,
+                37,
+                38,
+                39,
+                40
+              ],
+              "digest_available": false
+            },
+            {
+              "path": "crates/jiguang-cli/src/inspection.rs",
+              "version_id": 5,
+              "numbers": [
+                37,
+                38,
+                39,
+                40,
+                41,
+                42,
+                43,
+                44,
+                45,
+                46,
+                47,
+                48
+              ],
+              "digest_available": false
+            }
+          ],
+          "preceding_calls": [
+            {
+              "tool": "verify",
+              "criterion_id": "behavior"
+            },
+            {
+              "tool": "search",
+              "query": "Status {",
+              "path": "crates/jiguang-cli/src"
+            },
+            {
+              "tool": "read_file",
+              "path": "crates/jiguang-cli/src/main.rs",
+              "start_line": 47,
+              "end_line": 117
+            },
+            {
+              "tool": "read_file",
+              "path": "crates/jiguang-cli/src/commands.rs",
+              "start_line": 182,
+              "end_line": 252
+            },
+            {
+              "tool": "read_file",
+              "path": "crates/jiguang-cli/src/inspection.rs",
+              "start_line": 1,
+              "end_line": 48
+            }
+          ],
+          "preceding_runtime_calls": [
+            {
+              "tool": "search",
+              "query": "Status {",
+              "path": "crates/jiguang-cli/src"
+            },
+            {
+              "tool": "read_file",
+              "path": "crates/jiguang-cli/src/main.rs",
+              "start_line": 47,
+              "end_line": 117
+            },
+            {
+              "tool": "read_file",
+              "path": "crates/jiguang-cli/src/commands.rs",
+              "start_line": 182,
+              "end_line": 252
+            },
+            {
+              "tool": "read_file",
+              "path": "crates/jiguang-cli/src/inspection.rs",
+              "start_line": 1,
+              "end_line": 48
+            }
+          ]
+        },
+        {
+          "bytes": 11671,
+          "tools": [
+            "request_input",
+            "edit_file"
+          ],
+          "cli_evidence": true,
+          "cli_declaration": true,
+          "cli_dispatch": true,
+          "cli_signature": true,
+          "helper_definition": false,
+          "helper_call": false,
+          "search_body": false,
+          "named_test_missing": true,
+          "version_visible": true,
+          "digest_visible": false,
+          "indexed_source": [
+            {
+              "path": "crates/jiguang-cli/src/main.rs",
+              "version_id": 3,
+              "numbers": [
+                62,
+                63,
+                64,
+                65,
+                66,
+                67,
+                68,
+                69,
+                70,
+                71,
+                72,
+                73,
+                74,
+                75
+              ],
+              "digest_available": false
+            },
+            {
+              "path": "crates/jiguang-cli/src/commands.rs",
+              "version_id": 4,
+              "numbers": [
+                197,
+                198,
+                199,
+                200,
+                201,
+                202,
+                203,
+                204,
+                205,
+                206,
+                207,
+                208,
+                209
+              ],
+              "digest_available": false
+            },
+            {
+              "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+              "version_id": 7,
+              "numbers": [
+                133,
+                134,
+                135,
+                136,
+                137,
+                138,
+                139,
+                140,
+                141,
+                142,
+                143,
+                144,
+                145,
+                146
+              ],
+              "digest_available": false
+            },
+            {
+              "path": "crates/jiguang-cli/src/inspection.rs",
+              "version_id": 5,
+              "numbers": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15,
+                16,
+                17,
+                18,
+                19,
+                20,
+                21,
+                22,
+                23,
+                24,
+                25,
+                26,
+                27,
+                28,
+                29,
+                30,
+                31,
+                32,
+                33,
+                34,
+                35,
+                36,
+                37,
+                38,
+                39,
+                40
+              ],
+              "digest_available": false
+            },
+            {
+              "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+              "version_id": 7,
+              "numbers": [
+                143,
+                144,
+                145,
+                146,
+                147,
+                148,
+                149,
+                150,
+                151
+              ],
+              "digest_available": false
+            }
+          ],
+          "preceding_calls": [
+            {
+              "tool": "search",
+              "query": "fn read(",
+              "path": "crates/jiguang-platform/src/storage/sqlite.rs"
+            },
+            {
+              "tool": "read_file",
+              "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+              "start_line": 133,
+              "end_line": 176
+            }
+          ],
+          "preceding_runtime_calls": [
+            {
+              "tool": "read_file",
+              "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+              "start_line": 133,
+              "end_line": 176
+            }
+          ],
+          "observed_store_read_declaration": true,
+          "registered_fake_fixture": false
+        }
+      ],
+      "outcome": "needs_input"
+    }
+  },
+  "deepseek-search": {
+    "baseline": {
+      "binary_sha256": "5d6319381a67b2caa9ccc07d3d660a729acb43684832823663c97dba5d04370d",
+      "requests": [
+        {
+          "bytes": 10807,
+          "tools": [
+            "list_files",
+            "read_file",
+            "read_artifact",
+            "search",
+            "write_file",
+            "verify",
+            "request_input",
+            "edit_file"
+          ],
+          "cli_evidence": false,
+          "cli_declaration": false,
+          "cli_dispatch": false,
+          "cli_signature": false,
+          "helper_definition": false,
+          "helper_call": false,
+          "search_body": false,
+          "named_test_missing": false,
+          "version_visible": false,
+          "digest_visible": true,
+          "indexed_source": [],
+          "preceding_calls": [],
+          "preceding_runtime_calls": []
+        },
+        {
+          "bytes": 16516,
+          "tools": [
+            "read_file",
+            "write_file",
+            "request_input",
+            "edit_file"
+          ],
+          "cli_evidence": false,
+          "cli_declaration": false,
+          "cli_dispatch": false,
+          "cli_signature": false,
+          "helper_definition": true,
+          "helper_call": true,
+          "search_body": true,
+          "named_test_missing": false,
+          "version_visible": true,
+          "digest_visible": false,
+          "indexed_source": [
+            {
+              "path": "crates/jiguang-platform/src/tools.rs",
+              "version_id": 5,
+              "numbers": [
+                395,
+                396,
+                397,
+                398,
+                399,
+                400,
+                401,
+                402,
+                403,
+                404,
+                405,
+                406,
+                407,
+                408,
+                409,
+                410,
+                411,
+                412,
+                413,
+                414,
+                415,
+                416,
+                417,
+                418,
+                419,
+                420,
+                421,
+                422,
+                423,
+                424,
+                425,
+                426,
+                427,
+                428,
+                429,
+                430,
+                431,
+                432,
+                433,
+                434,
+                435,
+                436,
+                437,
+                438,
+                439,
+                440,
+                441,
+                442,
+                443,
+                444,
+                445,
+                446,
+                447,
+                448,
+                449,
+                450,
+                451,
+                452,
+                453,
+                454,
+                455,
+                456,
+                457,
+                458,
+                459,
+                460,
+                461,
+                462,
+                463,
+                464,
+                465,
+                466,
+                467,
+                468,
+                469,
+                470,
+                471,
+                655,
+                656,
+                657,
+                658,
+                659,
+                660,
+                661,
+                662,
+                663,
+                664,
+                665,
+                666,
+                667,
+                668,
+                669,
+                670,
+                671,
+                672,
+                673,
+                674,
+                675,
+                676,
+                677
+              ],
+              "digest_available": false
+            }
+          ],
+          "preceding_calls": [
+            {
+              "tool": "verify",
+              "criterion_id": "behavior"
+            },
+            {
+              "tool": "search",
+              "query": "fn search",
+              "path": "crates/jiguang-platform/src/tools.rs"
+            },
+            {
+              "tool": "read_file",
+              "path": "crates/jiguang-platform/src/tools.rs",
+              "start_line": 395,
+              "end_line": 471
+            },
+            {
+              "tool": "search",
+              "query": "fn preview(",
+              "path": "crates/jiguang-platform/src/tools.rs"
+            },
+            {
+              "tool": "read_file",
+              "path": "crates/jiguang-platform/src/tools.rs",
+              "start_line": 655,
+              "end_line": 677
+            }
+          ],
+          "preceding_runtime_calls": [
+            {
+              "tool": "read_file",
+              "path": "crates/jiguang-platform/src/tools.rs",
+              "start_line": 395,
+              "end_line": 471
+            },
+            {
+              "tool": "search",
+              "query": "fn preview(",
+              "path": "crates/jiguang-platform/src/tools.rs"
+            },
+            {
+              "tool": "read_file",
+              "path": "crates/jiguang-platform/src/tools.rs",
+              "start_line": 655,
+              "end_line": 677
+            }
+          ]
+        },
+        {
+          "bytes": 6451,
+          "tools": [
+            "create_file"
+          ],
+          "cli_evidence": false,
+          "cli_declaration": false,
+          "cli_dispatch": false,
+          "cli_signature": false,
+          "helper_definition": false,
+          "helper_call": false,
+          "search_body": false,
+          "named_test_missing": false,
+          "version_visible": false,
+          "digest_visible": false,
+          "indexed_source": [],
+          "preceding_calls": [
+            {
+              "tool": "edit_file",
+              "path": "crates/jiguang-platform/src/tools.rs",
+              "version_id": 5,
+              "edits": [
+                {
+                  "old": "                use std::fmt::Write;\n                let _ = writeln!(\n                    &mut output,\n                    \"{}:{}:{}\",\n                    path.display(),\n                    index + 1,\n                    preview(line, 512)\n                );",
+                  "new": "                use std::fmt::Write;\n                let _ = writeln!(\n                    &mut output,\n                    \"{}:{}:{}\",\n                    path.display(),\n                    index + 1,\n                    line_preview(line, query, 512)\n                );"
+                },
+                {
+                  "old": "fn preview(text: &str, limit: usize) -> String {",
+                  "new": "fn line_preview(line: &str, query: &str, limit: usize) -> String {\n    if line.len() <= limit {\n        return line.to_owned();\n    }\n    let Some(match_start) = line.find(query) else {\n        return preview(line, limit);\n    };\n    let mut required_end = match_start + query.len().min(256);\n    while required_end > match_start && !line.is_char_boundary(required_end) {\n        required_end -= 1;\n    }\n    let required = required_end - match_start;\n    let mut start = match_start;\n    let mut end = required_end;\n    let context = limit.saturating_sub(required + 6);\n    let prefix_room = context / 2;\n    let suffix_room = context - prefix_room;\n    if start > 0 {\n        let mut candidate = start.saturating_sub(prefix_room);\n        while candidate < start && !line.is_char_boundary(candidate) {\n            candidate += 1;\n        }\n        start = candidate;\n    }\n    if end < line.len() {\n        let mut candidate = (end + suffix_room).min(line.len());\n        while candidate > end && !line.is_char_boundary(candidate) {\n            candidate -= 1;\n        }\n        end = candidate;\n    }\n    let mut out = String::new();\n    if start > 0 {\n        out.push('\u2026');\n    }\n    out.push_str(&line[start..end]);\n    if end < line.len() {\n        out.push('\u2026');\n    }\n    out\n}\n\nfn preview(text: &str, limit: usize) -> String {"
+                }
+              ]
+            },
+            {
+              "tool": "verify",
+              "criterion_id": "compile"
+            },
+            {
+              "tool": "verify",
+              "criterion_id": "behavior"
+            },
+            {
+              "tool": "list_files",
+              "path": "crates/jiguang-cli/tests"
+            },
+            {
+              "tool": "read_file",
+              "path": "crates/jiguang-cli/tests/completion_contract.rs",
+              "start_line": 1,
+              "end_line": 120
+            }
+          ],
+          "preceding_runtime_calls": [
+            {
+              "tool": "verify",
+              "criterion_id": "compile"
+            },
+            {
+              "tool": "verify",
+              "criterion_id": "behavior"
+            },
+            {
+              "tool": "list_files",
+              "path": "crates/jiguang-cli/tests"
+            },
+            {
+              "tool": "read_file",
+              "path": "crates/jiguang-cli/tests/completion_contract.rs",
+              "start_line": 1,
+              "end_line": 120
+            }
+          ],
+          "observed_store_read_declaration": false,
+          "registered_fake_fixture": true
+        }
+      ],
+      "outcome": "needs_input"
+    },
+    "candidate": {
+      "binary_sha256": "d3d58e5d7c262168648fb8030da0d44ec0c9efcd409c884944d92cec53ebd27c",
+      "requests": [
+        {
+          "bytes": 10808,
+          "tools": [
+            "list_files",
+            "read_file",
+            "read_artifact",
+            "search",
+            "write_file",
+            "verify",
+            "request_input",
+            "edit_file"
+          ],
+          "cli_evidence": false,
+          "cli_declaration": false,
+          "cli_dispatch": false,
+          "cli_signature": false,
+          "helper_definition": false,
+          "helper_call": false,
+          "search_body": false,
+          "named_test_missing": false,
+          "version_visible": false,
+          "digest_visible": true,
+          "indexed_source": [],
+          "preceding_calls": [],
+          "preceding_runtime_calls": []
+        },
+        {
+          "bytes": 16517,
+          "tools": [
+            "read_file",
+            "write_file",
+            "request_input",
+            "edit_file"
+          ],
+          "cli_evidence": false,
+          "cli_declaration": false,
+          "cli_dispatch": false,
+          "cli_signature": false,
+          "helper_definition": true,
+          "helper_call": true,
+          "search_body": true,
+          "named_test_missing": false,
+          "version_visible": true,
+          "digest_visible": false,
+          "indexed_source": [
+            {
+              "path": "crates/jiguang-platform/src/tools.rs",
+              "version_id": 5,
+              "numbers": [
+                395,
+                396,
+                397,
+                398,
+                399,
+                400,
+                401,
+                402,
+                403,
+                404,
+                405,
+                406,
+                407,
+                408,
+                409,
+                410,
+                411,
+                412,
+                413,
+                414,
+                415,
+                416,
+                417,
+                418,
+                419,
+                420,
+                421,
+                422,
+                423,
+                424,
+                425,
+                426,
+                427,
+                428,
+                429,
+                430,
+                431,
+                432,
+                433,
+                434,
+                435,
+                436,
+                437,
+                438,
+                439,
+                440,
+                441,
+                442,
+                443,
+                444,
+                445,
+                446,
+                447,
+                448,
+                449,
+                450,
+                451,
+                452,
+                453,
+                454,
+                455,
+                456,
+                457,
+                458,
+                459,
+                460,
+                461,
+                462,
+                463,
+                464,
+                465,
+                466,
+                467,
+                468,
+                469,
+                470,
+                471,
+                655,
+                656,
+                657,
+                658,
+                659,
+                660,
+                661,
+                662,
+                663,
+                664,
+                665,
+                666,
+                667,
+                668,
+                669,
+                670,
+                671,
+                672,
+                673,
+                674,
+                675,
+                676,
+                677
+              ],
+              "digest_available": false
+            }
+          ],
+          "preceding_calls": [
+            {
+              "tool": "verify",
+              "criterion_id": "behavior"
+            },
+            {
+              "tool": "search",
+              "query": "fn search",
+              "path": "crates/jiguang-platform/src/tools.rs"
+            },
+            {
+              "tool": "read_file",
+              "path": "crates/jiguang-platform/src/tools.rs",
+              "start_line": 395,
+              "end_line": 471
+            },
+            {
+              "tool": "search",
+              "query": "fn preview(",
+              "path": "crates/jiguang-platform/src/tools.rs"
+            },
+            {
+              "tool": "read_file",
+              "path": "crates/jiguang-platform/src/tools.rs",
+              "start_line": 655,
+              "end_line": 677
+            }
+          ],
+          "preceding_runtime_calls": [
+            {
+              "tool": "read_file",
+              "path": "crates/jiguang-platform/src/tools.rs",
+              "start_line": 395,
+              "end_line": 471
+            },
+            {
+              "tool": "search",
+              "query": "fn preview(",
+              "path": "crates/jiguang-platform/src/tools.rs"
+            },
+            {
+              "tool": "read_file",
+              "path": "crates/jiguang-platform/src/tools.rs",
+              "start_line": 655,
+              "end_line": 677
+            }
+          ]
+        },
+        {
+          "bytes": 7549,
+          "tools": [
+            "create_file"
+          ],
+          "cli_evidence": false,
+          "cli_declaration": false,
+          "cli_dispatch": false,
+          "cli_signature": false,
+          "helper_definition": false,
+          "helper_call": false,
+          "search_body": false,
+          "named_test_missing": false,
+          "version_visible": false,
+          "digest_visible": false,
+          "indexed_source": [],
+          "preceding_calls": [
+            {
+              "tool": "edit_file",
+              "path": "crates/jiguang-platform/src/tools.rs",
+              "version_id": 5,
+              "edits": [
+                {
+                  "old": "                use std::fmt::Write;\n                let _ = writeln!(\n                    &mut output,\n                    \"{}:{}:{}\",\n                    path.display(),\n                    index + 1,\n                    preview(line, 512)\n                );",
+                  "new": "                use std::fmt::Write;\n                let _ = writeln!(\n                    &mut output,\n                    \"{}:{}:{}\",\n                    path.display(),\n                    index + 1,\n                    line_preview(line, query, 512)\n                );"
+                },
+                {
+                  "old": "fn preview(text: &str, limit: usize) -> String {",
+                  "new": "fn line_preview(line: &str, query: &str, limit: usize) -> String {\n    if line.len() <= limit {\n        return line.to_owned();\n    }\n    let Some(match_start) = line.find(query) else {\n        return preview(line, limit);\n    };\n    let mut required_end = match_start + query.len().min(256);\n    while required_end > match_start && !line.is_char_boundary(required_end) {\n        required_end -= 1;\n    }\n    let required = required_end - match_start;\n    let mut start = match_start;\n    let mut end = required_end;\n    let context = limit.saturating_sub(required + 6);\n    let prefix_room = context / 2;\n    let suffix_room = context - prefix_room;\n    if start > 0 {\n        let mut candidate = start.saturating_sub(prefix_room);\n        while candidate < start && !line.is_char_boundary(candidate) {\n            candidate += 1;\n        }\n        start = candidate;\n    }\n    if end < line.len() {\n        let mut candidate = (end + suffix_room).min(line.len());\n        while candidate > end && !line.is_char_boundary(candidate) {\n            candidate -= 1;\n        }\n        end = candidate;\n    }\n    let mut out = String::new();\n    if start > 0 {\n        out.push('\u2026');\n    }\n    out.push_str(&line[start..end]);\n    if end < line.len() {\n        out.push('\u2026');\n    }\n    out\n}\n\nfn preview(text: &str, limit: usize) -> String {"
+                }
+              ]
+            },
+            {
+              "tool": "verify",
+              "criterion_id": "compile"
+            },
+            {
+              "tool": "verify",
+              "criterion_id": "behavior"
+            },
+            {
+              "tool": "list_files",
+              "path": "crates/jiguang-cli/tests"
+            },
+            {
+              "tool": "read_file",
+              "path": "crates/jiguang-cli/tests/completion_contract.rs",
+              "start_line": 1,
+              "end_line": 120
+            }
+          ],
+          "preceding_runtime_calls": [
+            {
+              "tool": "verify",
+              "criterion_id": "compile"
+            },
+            {
+              "tool": "verify",
+              "criterion_id": "behavior"
+            },
+            {
+              "tool": "list_files",
+              "path": "crates/jiguang-cli/tests"
+            },
+            {
+              "tool": "read_file",
+              "path": "crates/jiguang-cli/tests/completion_contract.rs",
+              "start_line": 1,
+              "end_line": 120
+            }
+          ],
+          "observed_store_read_declaration": false,
+          "registered_fake_fixture": false
+        }
+      ],
+      "outcome": "needs_input"
+    }
+  },
+  "executable_fixture": {
+    "outcome": "completed",
+    "tool_output": "Matches: 1. Unreadable, non-text or oversized files skipped: 0. Limited: false.\nsample.txt:1:the needle is here\n",
+    "model_tokens": 0,
+    "execution_id_join": true,
+    "verify_passed": true
+  }
+}

@@ -721,7 +721,7 @@ async fn drive(
                 None if let Some(scope) = verification_edit.as_ref() => {
                     DeliveryMode::VerificationEdit(scope)
                 }
-                None => DeliveryMode::Normal(pending_creation),
+                None => DeliveryMode::Normal(pending_creation, &visible_source),
             };
             validate_reply(
                 reply,
@@ -1049,7 +1049,7 @@ fn recover_pending(
 }
 
 enum DeliveryMode<'a> {
-    Normal(Option<&'a std::path::Path>),
+    Normal(Option<&'a std::path::Path>, &'a SourceCoverage),
     Regression,
     VerificationEdit(&'a VerificationActions),
     CliContract(
@@ -1089,7 +1089,9 @@ fn validate_reply(
             )
             .map_err(str::to_owned)
         }
-        DeliveryMode::Normal(Some(path)) => delivery::omit_pending_read(&mut reply, path),
+        DeliveryMode::Normal(pending, visible) => pending
+            .map_or(Ok(()), |path| delivery::omit_pending_read(&mut reply, path))
+            .and_then(|()| delivery::omit_visible_reads(&mut reply, visible)),
         _ => Ok(()),
     };
     normalized.map_err(|message| ModelError {
@@ -1117,7 +1119,7 @@ fn validate_reply(
             .and_then(|()| validate_calls(calls, ledger, scope).map_err(str::to_owned))
             .and_then(|()| {
                 match mode {
-                    DeliveryMode::Normal(_) => delivery
+                    DeliveryMode::Normal(..) => delivery
                         .map_or(Ok(()), |budget| budget.validate_batch(calls))
                         .map(|()| None),
                     DeliveryMode::Regression => delivery

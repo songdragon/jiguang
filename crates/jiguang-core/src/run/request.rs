@@ -1029,7 +1029,14 @@ pub(super) fn prepare_request(
             _ => None,
         };
         let visible_source = || {
-            if matches!(first_action, Some(FirstAction::InspectVisible))
+            if (matches!(first_action, Some(FirstAction::InspectVisible))
+                || matches!(
+                    mode,
+                    RequestMode::VerificationRepair {
+                        edit_ready: false,
+                        ..
+                    }
+                ))
                 && let Some(view) = source_view
             {
                 return view.coverage();
