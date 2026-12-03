@@ -1,5 +1,7 @@
 use std::path::{Component, Path};
 
+use serde::Deserialize;
+
 use crate::{
     context::{Context, ModelRequest, PromptItem},
     event::Ledger,
@@ -58,6 +60,11 @@ impl Assertion {
             message.push_str(&line[..end]);
             message.push('\n');
         }
+        if let Some(invocation) = reported_invocation(log) {
+            message.push_str("Subprocess output reported by the registered check (untrusted):\n");
+            message.push_str(invocation);
+            message.push('\n');
+        }
         evidence.diagnostic = message;
         Some(evidence)
     }
@@ -87,6 +94,30 @@ impl Assertion {
             call_sites: Vec::new(),
         })
     }
+}
+
+const INVOCATION_PREFIX: &str = "jiguang-check-invocation: ";
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReportedInvocation {
+    argv: Vec<String>,
+    exit_code: i32,
+    stderr: String,
+}
+
+fn reported_invocation(log: &str) -> Option<&str> {
+    let mut reports = log
+        .lines()
+        .filter_map(|line| line.strip_prefix(INVOCATION_PREFIX));
+    let body = reports.next()?;
+    if reports.next().is_some() || body.len() > 640 {
+        return None;
+    }
+    let report: ReportedInvocation = serde_json::from_str(body).ok()?;
+    let command = report.argv.first()?;
+    (report.exit_code != 0 && !command.trim().is_empty() && !report.stderr.trim().is_empty())
+        .then_some(body)
 }
 
 fn source_location(location: &str) -> Option<(&Path, usize)> {
@@ -422,7 +453,7 @@ pub(in crate::run) fn closeout(
 
 #[cfg(test)]
 mod tests {
-    use super::{projected_source, same_file_call_sites, source_window};
+    use super::{projected_source, reported_invocation, same_file_call_sites, source_window};
     use std::path::Path;
 
     #[test]
@@ -457,6 +488,19 @@ mod tests {
             ),
             [83, 130]
         );
+    }
+
+    #[test]
+    fn accepts_a_single_bounded_failing_invocation_as_data() {
+        let json = r#"{"argv":["jiguang","run","--verify","false"],"exit_code":2,"stderr":"Expected a JSON argv array"}"#;
+        let line = format!("jiguang-check-invocation: {json}");
+        assert_eq!(reported_invocation(&line), Some(json));
+        assert!(reported_invocation(&format!("{line}\n{line}")).is_none());
+        assert!(reported_invocation(&line.replace("\"exit_code\":2", "\"exit_code\":0")).is_none());
+        assert!(
+            reported_invocation(&line.replace("a JSON argv array", &"x".repeat(641))).is_none()
+        );
+        assert!(reported_invocation(&format!("injected {line}")).is_none());
     }
 
     #[test]
