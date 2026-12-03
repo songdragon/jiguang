@@ -6,8 +6,10 @@ use jiguang_core::{
         ModelErrorKind as Kind, ModelTurn, ProviderCall, ToolRequest,
     },
     ports::ToolCall,
+    tool_specs::CREATE_FILE_TOOL,
 };
 use reqwest::{Client, Response, StatusCode, Url, header::RETRY_AFTER};
+use serde::Deserialize;
 use serde_json::Value;
 
 const STREAM_LIMIT: usize = 8 * 1024 * 1024;
@@ -191,12 +193,12 @@ impl ToolBatch {
                 "Limit each response to {MAX_TOOL_BATCH} tool calls."
             ));
         }
-        let mut args = serde_json::from_str::<Value>(arguments)
+        let args = serde_json::from_str::<Value>(arguments)
             .map_err(|_| "Function arguments contain invalid JSON.")?;
-        let fields = args
-            .as_object_mut()
-            .ok_or("Function arguments must be an object.")?;
         if name == "request_input" {
+            let fields = args
+                .as_object()
+                .ok_or("Function arguments must be an object.")?;
             let message = fields
                 .get("message")
                 .and_then(Value::as_str)
@@ -207,19 +209,11 @@ impl ToolBatch {
             }
             return Ok(());
         }
-        if fields
-            .insert("tool".into(), Value::String(name.into()))
-            .is_some()
-        {
-            return Err("Function arguments contain a reserved field.".into());
-        }
-        let call: ToolCall = serde_json::from_value(args).map_err(|_| {
-            match name {
-                "apply_patch" => "Invalid parameters for apply_patch. Supply an edits array. Each object has exactly four string fields: path, expected_sha256, old, and new.".into(),
-                "edit_file" => "Invalid parameters for edit_file. Supply path, integer version_id, and an edits array of old/new string pairs.".into(),
-                _ => format!("Invalid parameters for {}.", sanitize_code(name)),
-            }
-        })?;
+        let call = if name == CREATE_FILE_TOOL {
+            decode_creation(args)?
+        } else {
+            decode_tool(name, args)?
+        };
         self.calls.push(ToolRequest {
             call,
             provider_call: Some(ProviderCall {
@@ -247,9 +241,89 @@ impl ToolBatch {
     }
 }
 
+fn decode_creation(arguments: Value) -> Result<ToolCall, String> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct CreateFile {
+        path: String,
+        contents: String,
+    }
+    let CreateFile { path, contents } = serde_json::from_value(arguments)
+        .map_err(|_| "create_file requires exactly two strings, path and contents.")?;
+    Ok(ToolCall::WriteFile {
+        path,
+        contents,
+        expected_sha256: None,
+    })
+}
+
+fn decode_tool(name: &str, mut arguments: Value) -> Result<ToolCall, String> {
+    let fields = arguments
+        .as_object_mut()
+        .ok_or("Function arguments must be an object.")?;
+    if fields
+        .insert("tool".into(), Value::String(name.into()))
+        .is_some()
+    {
+        return Err("Function arguments contain a reserved field.".into());
+    }
+    serde_json::from_value(arguments).map_err(|_| match name {
+        "apply_patch" => "Invalid parameters for apply_patch. Supply an edits array. Each object has exactly four string fields: path, expected_sha256, old, and new.".into(),
+        "edit_file" => "Invalid parameters for edit_file. Supply path, integer version_id, and an edits array of old/new string pairs.".into(),
+        _ => format!("Invalid parameters for {}.", sanitize_code(name)),
+    })
+}
+
 pub(super) fn sanitize_code(code: &str) -> String {
     code.chars()
         .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'))
         .take(80)
         .collect()
+}
+
+#[cfg(test)]
+mod tool_tests {
+    use super::*;
+
+    #[test]
+    fn creation_preserves_the_provider_call_and_requires_file_absence() {
+        let arguments = r#"{"path":"tests/sample.rs","contents":"// fixture"}"#;
+        let mut batch = ToolBatch::default();
+        batch
+            .push("creation-1", CREATE_FILE_TOOL, arguments)
+            .unwrap();
+        let ModelTurn::ToolBatch { calls } = batch.into_turn().unwrap() else {
+            panic!("expected the creation batch");
+        };
+        let [request] = calls.as_slice() else {
+            panic!("expected one tool call");
+        };
+        assert_eq!(
+            request.call,
+            ToolCall::WriteFile {
+                path: "tests/sample.rs".into(),
+                contents: "// fixture".into(),
+                expected_sha256: None,
+            }
+        );
+        let raw = request.provider_call.as_ref().unwrap();
+        assert_eq!(raw.name, CREATE_FILE_TOOL);
+        assert_eq!(raw.arguments, arguments);
+    }
+
+    #[test]
+    fn creation_rejects_version_parameters_and_missing_contents() {
+        for arguments in [
+            r#"{"path":"tests/sample.rs","contents":"fixture","expected_sha256":"null"}"#,
+            r#"{"path":"tests/sample.rs","contents":"fixture","expected_sha256":null}"#,
+            r#"{"path":"tests/sample.rs"}"#,
+        ] {
+            let mut batch = ToolBatch::default();
+            assert!(
+                batch
+                    .push("creation-1", CREATE_FILE_TOOL, arguments)
+                    .is_err()
+            );
+        }
+    }
 }

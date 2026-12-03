@@ -64,14 +64,14 @@ fn compact_delivery_verifies_missing_file_creation_after_the_last_model_token() 
             let (request, request_bytes) = read_request(&stream);
             let tools = request["tools"].as_array().unwrap();
             assert_eq!(tools.len(), 1, "{request}");
-            assert_eq!(tools[0]["name"], "write_file");
+            assert_eq!(tools[0]["name"], "create_file");
             let properties = &tools[0]["parameters"]["properties"];
             assert_eq!(properties["path"]["enum"], json!(["tests/regression.rs"]));
-            assert_eq!(properties["expected_sha256"]["enum"], json!([null]));
+            assert!(properties.get("expected_sha256").is_none());
             assert!(request.to_string().contains("regression file is missing"));
             let output = function_call(
-                "write_file",
-                json!({"path":target,"contents":"recorded regression","expected_sha256":null}),
+                "create_file",
+                json!({"path":target,"contents":"recorded regression"}),
             );
             let usage = if target == "other.txt" {
                 json!({"input_tokens":100,"output_tokens":50})

@@ -3,6 +3,8 @@ use std::sync::LazyLock;
 use serde::Serialize;
 use serde_json::{Value, json};
 
+pub const CREATE_FILE_TOOL: &str = "create_file";
+
 #[derive(Clone, Serialize)]
 pub struct ToolSpec {
     pub name: &'static str,

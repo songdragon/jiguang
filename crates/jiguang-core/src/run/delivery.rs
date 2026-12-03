@@ -4,7 +4,7 @@ use crate::{
     event::Ledger,
     model::{MAX_TOOL_BATCH, ToolRequest},
     ports::ToolCall,
-    tool_specs::ToolSpec,
+    tool_specs::{CREATE_FILE_TOOL, ToolSpec},
 };
 
 pub(crate) struct DeliveryBudget<'a> {
@@ -88,21 +88,28 @@ impl<'a> DeliveryBudget<'a> {
 
     pub(super) fn compact_tools(&self, tools: &[ToolSpec]) -> Option<Vec<ToolSpec>> {
         let path = self.pending_path()?;
+        if self.pending_file_missing {
+            return Some(vec![ToolSpec {
+                name: CREATE_FILE_TOOL,
+                description: "Create the registered file with its complete UTF-8 contents.",
+                parameters: serde_json::json!({
+                    "type": "object",
+                    "properties": {
+                        "path": {"type": "string", "enum": [path]},
+                        "contents": {"type": "string"},
+                    },
+                    "required": ["path", "contents"],
+                    "additionalProperties": false,
+                }),
+            }]);
+        }
         Some(
             tools
                 .iter()
-                .filter(|tool| {
-                    tool.name == "write_file"
-                        || (!self.pending_file_missing
-                            && matches!(tool.name, "read_file" | "edit_file"))
-                })
+                .filter(|tool| matches!(tool.name, "read_file" | "write_file" | "edit_file"))
                 .cloned()
                 .map(|mut tool| {
                     tool.parameters["properties"]["path"]["enum"] = serde_json::json!([path]);
-                    if self.pending_file_missing {
-                        tool.parameters["properties"]["expected_sha256"]["enum"] =
-                            serde_json::json!([null]);
-                    }
                     tool
                 })
                 .collect(),
@@ -119,9 +126,7 @@ impl<'a> DeliveryBudget<'a> {
                 {
                     Ok(())
                 }
-                _ => Err(
-                    "Create the indicated missing regression file with expected_sha256 set to JSON null.",
-                ),
+                _ => Err("Use create_file with the exact registered path and complete contents."),
             };
         }
         let path = match calls {

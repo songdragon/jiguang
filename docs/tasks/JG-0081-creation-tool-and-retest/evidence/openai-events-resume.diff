@@ -1,0 +1,337 @@
+diff --git a/crates/jiguang-cli/src/commands.rs b/crates/jiguang-cli/src/commands.rs
+index a506d27..bf7e37a 100644
+--- a/crates/jiguang-cli/src/commands.rs
++++ b/crates/jiguang-cli/src/commands.rs
+@@ -201,10 +201,16 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
+             task,
+             events,
+             after,
++            run_id,
++            limit,
+             json,
+         } => {
+             let id = task_id(&store, task)?;
+-            inspection::status(&store, &workspace, id, events, after, json, work).await?;
++            if events {
++                inspection::events(&store, &id, after, run_id.as_deref(), limit)?;
++            } else {
++                inspection::status(&store, &workspace, &id, json, work).await?;
++            }
+             Ok(None)
+         }
+         Action::Tasks { limit, json, query } => {
+diff --git a/crates/jiguang-cli/src/inspection.rs b/crates/jiguang-cli/src/inspection.rs
+index e7bd37b..fd4d740 100644
+--- a/crates/jiguang-cli/src/inspection.rs
++++ b/crates/jiguang-cli/src/inspection.rs
+@@ -7,27 +7,32 @@ use jiguang_platform::{storage::sqlite::SqliteStore, workspace::Workspace};
+ 
+ use crate::render;
+ 
++pub(crate) fn events(
++    store: &SqliteStore,
++    id: &str,
++    after: u64,
++    run_id: Option<&str>,
++    limit: Option<u32>,
++) -> Result<(), String> {
++    for event in store.read_page(id, after, run_id, limit)? {
++        println!(
++            "{}",
++            serde_json::to_string(&event).map_err(|error| error.to_string())?
++        );
++    }
++    Ok(())
++}
++
+ pub(crate) async fn status(
+     store: &SqliteStore,
+     workspace: &Workspace,
+-    id: String,
+-    events: bool,
+-    after: u64,
++    id: &str,
+     json: bool,
+     work: &WorkControl,
+ ) -> Result<(), String> {
+-    if events {
+-        for event in store.read(&id, after)? {
+-            println!(
+-                "{}",
+-                serde_json::to_string(&event).map_err(|error| error.to_string())?
+-            );
+-        }
+-        return Ok(());
+-    }
+     let probe = workspace.lock()?;
+     let active = probe.is_none();
+-    let ledger = Ledger::replay(store.read(&id, 0)?)?;
++    let ledger = Ledger::replay(store.read(id, 0)?)?;
+     let (missing, snapshot_error) = match workspace.snapshot(work).await {
+         Ok(_) if ledger.pending.is_some() || ledger.pending_batch.is_some() => (
+             Some(
+diff --git a/crates/jiguang-cli/src/main.rs b/crates/jiguang-cli/src/main.rs
+index 5af67dc..4e83fa6 100644
+--- a/crates/jiguang-cli/src/main.rs
++++ b/crates/jiguang-cli/src/main.rs
+@@ -70,6 +70,12 @@ enum Action {
+         /// Return events following this sequence number.
+         #[arg(long, requires = "events", default_value_t = 0)]
+         after: u64,
++        /// Return only events from this run.
++        #[arg(long, requires = "events", value_name = "RUN")]
++        run_id: Option<String>,
++        /// Return at most this many events.
++        #[arg(long, requires = "events", value_name = "N", value_parser = clap::value_parser!(u32).range(1..=500))]
++        limit: Option<u32>,
+         #[arg(long, conflicts_with = "events")]
+         json: bool,
+     },
+diff --git a/crates/jiguang-platform/src/storage/sqlite.rs b/crates/jiguang-platform/src/storage/sqlite.rs
+index 77d6d8c..ddeda3e 100644
+--- a/crates/jiguang-platform/src/storage/sqlite.rs
++++ b/crates/jiguang-platform/src/storage/sqlite.rs
+@@ -75,6 +75,37 @@ impl SqliteStore {
+         .collect::<Result<_, _>>()
+         .map_err(db_error)
+     }
++
++    /// Read events after a cursor, optionally restricted to a run and page size.
++    pub fn read_page(
++        &self,
++        task_id: &str,
++        after: u64,
++        run_id: Option<&str>,
++        limit: Option<u32>,
++    ) -> Result<Vec<Envelope>, String> {
++        let Ok(after) = i64::try_from(after) else {
++            // No SQLite INTEGER sequence can exceed this cursor.
++            return Ok(Vec::new());
++        };
++        let mut query = self
++            .0
++            .prepare(
++                "SELECT envelope FROM events WHERE task_id = ?1 AND seq > ?2
++                   AND (?3 IS NULL OR json_extract(envelope, '$.run_id') = ?3)
++                 ORDER BY seq LIMIT ?4",
++            )
++            .map_err(db_error)?;
++        // SQLite treats a negative LIMIT as unlimited.
++        let limit = limit.map_or(-1, i64::from);
++        let rows = query
++            .query_map(params![task_id, after, run_id, limit], |row| {
++                row.get::<_, String>(0)
++            })
++            .map_err(db_error)?;
++        rows.map(|row| serde_json::from_str(&row.map_err(db_error)?).map_err(db_error))
++            .collect()
++    }
+ }
+ 
+ impl EventStore for SqliteStore {
+@@ -134,15 +165,7 @@ impl EventStore for SqliteStore {
+     }
+ 
+     fn read(&self, task_id: &str, after: u64) -> Result<Vec<Envelope>, String> {
+-        let mut query = self
+-            .0
+-            .prepare("SELECT envelope FROM events WHERE task_id = ?1 AND seq > ?2 ORDER BY seq")
+-            .map_err(db_error)?;
+-        let rows = query
+-            .query_map(params![task_id, after], |row| row.get::<_, String>(0))
+-            .map_err(db_error)?;
+-        rows.map(|row| serde_json::from_str(&row.map_err(db_error)?).map_err(db_error))
+-            .collect()
++        self.read_page(task_id, after, None, None)
+     }
+ }
+ 
+diff --git a/crates/jiguang-cli/tests/event_pages.rs b/crates/jiguang-cli/tests/event_pages.rs
+new file mode 100644
+index 0000000..0efbc9e
+--- /dev/null
++++ b/crates/jiguang-cli/tests/event_pages.rs
+@@ -0,0 +1,183 @@
++//! Exercise event paging against a ledger written by the CLI in a temporary Git workspace.
++
++use std::path::Path;
++use std::process::{Command, Output};
++
++use serde_json::Value;
++
++#[test]
++fn status_pages_events_by_run_in_sequence_order() {
++    let temp = tempfile::tempdir().expect("create temporary workspace");
++    let repo = temp.path().join("repo");
++    std::fs::create_dir(&repo).expect("create repository directory");
++    std::fs::write(repo.join("file.txt"), "fixture contents\n").expect("write fixture");
++    successful(Command::new("git").current_dir(&repo).arg("init").output());
++    successful(
++        Command::new("git")
++            .current_dir(&repo)
++            .args(["add", "file.txt"])
++            .output(),
++    );
++    successful(
++        Command::new("git")
++            .current_dir(&repo)
++            .args([
++                "-c",
++                "user.name=Event Pages",
++                "-c",
++                "user.email=event-pages@example.invalid",
++                "-c",
++                "commit.gpgsign=false",
++                "commit",
++                "-m",
++                "Add fixture",
++            ])
++            .output(),
++    );
++
++    let script = temp.path().join("read.json");
++    std::fs::write(&script, r#"[{"tool":"read_file","path":"file.txt"}]"#)
++        .expect("write fake provider script");
++    let help = successful(cli(&repo).arg("--help").output());
++    let start = subcommand(&help, &["run", "start"]);
++    let resume = subcommand(&help, &["resume", "continue"]);
++    record_run(&repo, start, &script, None);
++    let first_run = events(&repo, &["status", "--events"]);
++    let first_event = first_run.first().expect("first run persisted events");
++    let task = field(first_event, "task_id");
++    let first_id = field(first_event, "run_id");
++    record_run(&repo, resume, &script, Some(task));
++
++    let ledger = events(&repo, &["status", task, "--events"]);
++    assert_eq!(events(&repo, &["status", "--events"]), ledger);
++    assert!(ledger.starts_with(&first_run));
++    assert!(ledger.windows(2).all(|pair| seq(&pair[0]) < seq(&pair[1])));
++    let second_id = field(
++        ledger
++            .iter()
++            .find(|event| field(event, "run_id") != first_id)
++            .expect("continuation persisted a distinct run"),
++        "run_id",
++    );
++    let second_run: Vec<_> = ledger
++        .iter()
++        .filter(|event| field(event, "run_id") == second_id)
++        .cloned()
++        .collect();
++    assert!(second_run.len() >= 2, "need multiple events in the second run");
++    assert_eq!(
++        events(&repo, &["status", task, "--events", "--run-id", second_id]),
++        second_run
++    );
++    assert_eq!(
++        events(
++            &repo,
++            &["status", "--events", "--run-id", second_id, "--limit", "1"],
++        ),
++        second_run[..1]
++    );
++    let cursor = seq(&second_run[0]).to_string();
++    assert_eq!(
++        events(
++            &repo,
++            &[
++                "status", "--events", "--run-id", second_id, "--after", &cursor, "--limit", "1",
++            ],
++        ),
++        second_run[1..2]
++    );
++    assert_eq!(
++        events(&repo, &["status", "--events", "--limit", "1"]),
++        ledger[..1]
++    );
++    let unknown = "00000000-0000-0000-0000-000000000000";
++    assert!(events(&repo, &["status", "--events", "--run-id", unknown]).is_empty());
++    assert!(events(&repo, &["status", "--events", "--after", &u64::MAX.to_string()]).is_empty());
++
++    for args in [
++        ["status", "--limit", "1"].as_slice(),
++        &["status", "--run-id", second_id],
++        &["status", "--events", "--limit", "0"],
++        &["status", "--events", "--limit", "501"],
++    ] {
++        let output = cli(&repo).args(args).output().expect("start status");
++        assert!(!output.status.success(), "status accepted {args:?}");
++    }
++}
++
++fn cli(repo: &Path) -> Command {
++    let mut command = Command::new(env!("CARGO_BIN_EXE_jiguang"));
++    command.current_dir(repo);
++    command
++}
++
++fn subcommand<'a>(help: &str, names: &[&'a str]) -> &'a str {
++    names
++        .iter()
++        .copied()
++        .find(|name| {
++            help.lines()
++                .any(|line| line.split_whitespace().next() == Some(*name))
++        })
++        .expect("CLI exposes a run command")
++}
++
++fn record_run(repo: &Path, subcommand: &str, script: &Path, task: Option<&str>) {
++    let help = successful(cli(repo).args([subcommand, "--help"]).output());
++    let mut command = cli(repo);
++    command.arg(subcommand);
++    let script_flag = ["--fake-script", "--script"]
++        .into_iter()
++        .find(|flag| help.contains(flag))
++        .expect("command accepts a fake provider script");
++    command.arg(script_flag).arg(script);
++    if let Some(flag) = ["--workspace", "--repo"]
++        .into_iter()
++        .find(|flag| help.split_whitespace().any(|word| word == *flag))
++    {
++        command.arg(flag).arg(repo);
++    }
++    if let Some(task) = task {
++        if help.contains("--task ") {
++            command.arg("--task");
++        }
++        command.arg(task);
++    } else if help.contains("--goal ") {
++        command.args(["--goal", "Read the fixture"]);
++    } else if help.contains("<GOAL>") || help.contains("[GOAL]") {
++        command.arg("Read the fixture");
++    }
++    let output = command.output().expect("start scripted run");
++    // An incomplete fake script can leave the task blocked, but must persist the run.
++    assert!(
++        matches!(output.status.code(), Some(0 | 1)),
++        "{command:?}: {}",
++        String::from_utf8_lossy(&output.stderr)
++    );
++}
++
++fn events(repo: &Path, args: &[&str]) -> Vec<Value> {
++    successful(cli(repo).args(args).output())
++        .lines()
++        .map(|line| serde_json::from_str(line).expect("JSON Lines event envelope"))
++        .collect()
++}
++
++fn successful(output: std::io::Result<Output>) -> String {
++    let output = output.expect("launch command");
++    assert!(
++        output.status.success(),
++        "command failed: {}\n{}",
++        String::from_utf8_lossy(&output.stdout),
++        String::from_utf8_lossy(&output.stderr)
++    );
++    String::from_utf8(output.stdout).expect("UTF-8 command output")
++}
++
++fn field<'a>(event: &'a Value, key: &str) -> &'a str {
++    event[key].as_str().expect("string event envelope field")
++}
++
++fn seq(event: &Value) -> u64 {
++    event["seq"].as_u64().expect("unsigned event sequence")
++}
