@@ -44,8 +44,7 @@ pub(super) fn prewrite_search_action(
     if !matches!(
         run.profile,
         ProfileId::OpenAiResponsesV9 | ProfileId::DeepSeekFlashMessagesV19
-    ) || run.resumed_from.is_some()
-        || ledger.recovery_start.is_some()
+    ) || ledger.recovery_start.is_some()
         || workspace != &run.baseline
     {
         return None;
@@ -60,9 +59,7 @@ pub(super) fn prewrite_search_action(
         matches!(&entry.intent.call, ToolCall::ReadFile { path, .. }
             if ledger.task.names_path(Path::new(path)))
     }) {
-        return (run.profile == ProfileId::DeepSeekFlashMessagesV19)
-            .then(|| diagnostic_callee(discovery, &ledger.task, failure, delivery))
-            .flatten();
+        return diagnostic_callee(discovery, &ledger.task, failure, delivery);
     }
     let observations: Vec<_> = discovery
         .iter()
@@ -208,14 +205,16 @@ pub(super) fn named_definition_search(task: &Task, call: &ToolCall) -> bool {
 }
 
 fn cli_definition<'a>(task: &Task, history: &'a [ToolExchange]) -> Option<SourceLocation<'a>> {
-    let search = history
+    history
         .iter()
         .rev()
         .take_while(|entry| !entry.may_change_workspace())
-        .find(|entry| named_definition_search(task, &entry.intent.call))?;
-    let mut locations = source_search(search, task)?.locations.into_iter();
-    let location = locations.next()?;
-    locations.next().is_none().then_some(location)
+        .filter(|entry| named_definition_search(task, &entry.intent.call))
+        .find_map(|entry| {
+            let mut locations = source_search(entry, task)?.locations.into_iter();
+            let location = locations.next()?;
+            locations.next().is_none().then_some(location)
+        })
 }
 
 fn cli_definition_read(task: &Task, history: &[ToolExchange]) -> Option<ToolCall> {
@@ -1437,6 +1436,17 @@ mod tests {
                 end_line: Some(174)
             })
         );
+        let no_match = exchange(
+            search("src/storage.rs", "fn events("),
+            Effect::ReadOnly,
+            ToolResult::new(ToolStatus::Ok, HEADER.replace("Matches: 1", "Matches: 0")),
+        );
+        assert_eq!(
+            cli_definition(&task, &[result.clone(), no_match])
+                .unwrap()
+                .line,
+            134
+        );
         result.result.output = format!(
             "{}src/storage.rs:198:    fn read(&self) {{\n",
             result.result.output.replacen("Matches: 1", "Matches: 2", 1)
@@ -1641,10 +1651,24 @@ mod tests {
         };
         assert_eq!(planned_read(&ledger, &run, &changed, 12), None);
         ledger.history.push(exchange(
-            expected,
+            expected.clone(),
             Effect::ReadOnly,
             ToolResult::new(ToolStatus::Error, "read failed"),
         ));
         assert_eq!(planned_read(&ledger, &run, &baseline, 12), None);
+        ledger.history[0].result.output = "AssertionError: preview omitted the match".into();
+        let mut caller = ToolResult::new(
+            ToolStatus::Ok,
+            "src/search.rs sha256=current\n440 |     preview(line, 512)\n",
+        );
+        caller.file_read_sha256 = Some(Box::new(crate::ports::FileReadDigest("current".into())));
+        *ledger.history.last_mut().unwrap() = exchange(expected, Effect::ReadOnly, caller);
+        assert_eq!(
+            planned_read(&ledger, &run, &baseline, 12),
+            Some(ToolCall::Search {
+                query: "fn preview(".into(),
+                path: Some("src/search.rs".into()),
+            }),
+        );
     }
 }

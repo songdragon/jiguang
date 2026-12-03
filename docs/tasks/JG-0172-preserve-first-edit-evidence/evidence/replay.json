@@ -1,0 +1,413 @@
+{
+  "deepseek-events": {
+    "before": {
+      "fixture_request_bytes": 17458,
+      "message": "Captured the next request locally.",
+      "outcome": "needs_input",
+      "remaining": 22999,
+      "reservation": {
+        "input": {
+          "method": "deep_seek_flash_messages",
+          "tokens": 8857
+        },
+        "output_tokens": 6000
+      },
+      "wire_facts": {
+        "cli_ready": false,
+        "has_current_failure": true,
+        "has_fixture_helpers": false,
+        "has_project_instructions": true,
+        "has_tool_description_anchor": false,
+        "has_unchanged_tool_docs": false,
+        "has_verify_fixture": false,
+        "has_wiring_anchors": false,
+        "implementation_path": null,
+        "source": [
+          {
+            "path": "crates/jiguang-cli/src/main.rs",
+            "shows_caller": false,
+            "shows_cli_argument": true,
+            "shows_definition": false,
+            "shows_storage_boundary": false,
+            "shows_storage_declaration": false,
+            "shows_store_read": false,
+            "version_id": 4
+          },
+          {
+            "path": "crates/jiguang-cli/src/commands.rs",
+            "shows_caller": false,
+            "shows_cli_argument": true,
+            "shows_definition": false,
+            "shows_storage_boundary": false,
+            "shows_storage_declaration": false,
+            "shows_store_read": false,
+            "version_id": 5
+          },
+          {
+            "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+            "shows_caller": false,
+            "shows_cli_argument": false,
+            "shows_definition": false,
+            "shows_storage_boundary": false,
+            "shows_storage_declaration": true,
+            "shows_store_read": false,
+            "version_id": 8
+          },
+          {
+            "path": "crates/jiguang-cli/src/inspection.rs",
+            "shows_caller": false,
+            "shows_cli_argument": false,
+            "shows_definition": false,
+            "shows_storage_boundary": false,
+            "shows_storage_declaration": false,
+            "shows_store_read": false,
+            "version_id": 6
+          },
+          {
+            "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+            "shows_caller": false,
+            "shows_cli_argument": false,
+            "shows_definition": false,
+            "shows_storage_boundary": false,
+            "shows_storage_declaration": false,
+            "shows_store_read": false,
+            "version_id": 8
+          }
+        ],
+        "thinking": "enabled",
+        "tools": [
+          {
+            "name": "read_file",
+            "paths": [
+              "crates/jiguang-cli/src/commands.rs",
+              "crates/jiguang-cli/src/inspection.rs",
+              "crates/jiguang-cli/src/main.rs",
+              "crates/jiguang-platform/src/storage/sqlite.rs",
+              "docs/architecture.md",
+              "docs/code-design.md",
+              "docs/repository-layout.md",
+              "docs/tasks/README.md",
+              "docs/tasks/_template/README.md",
+              "evals/README.md"
+            ]
+          },
+          {
+            "name": "search",
+            "paths": [
+              "crates/jiguang-cli/src/commands.rs",
+              "crates/jiguang-cli/src/inspection.rs",
+              "crates/jiguang-cli/src/main.rs",
+              "crates/jiguang-platform/src/storage/sqlite.rs"
+            ]
+          },
+          {
+            "name": "request_input",
+            "paths": null
+          },
+          {
+            "name": "edit_file",
+            "paths": [
+              "crates/jiguang-cli/src/commands.rs",
+              "crates/jiguang-cli/src/inspection.rs",
+              "crates/jiguang-cli/src/main.rs",
+              "crates/jiguang-platform/src/storage/sqlite.rs"
+            ]
+          }
+        ]
+      }
+    },
+    "after": {
+      "fixture_request_bytes": 14132,
+      "message": "Captured the next request locally.",
+      "outcome": "needs_input",
+      "remaining": 22999,
+      "reservation": {
+        "input": {
+          "method": "deep_seek_flash_messages",
+          "tokens": 7194
+        },
+        "output_tokens": 6000
+      },
+      "wire_facts": {
+        "cli_ready": true,
+        "has_current_failure": true,
+        "has_fixture_helpers": false,
+        "has_project_instructions": true,
+        "has_tool_description_anchor": false,
+        "has_unchanged_tool_docs": false,
+        "has_verify_fixture": false,
+        "has_wiring_anchors": false,
+        "implementation_path": null,
+        "source": [
+          {
+            "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+            "shows_caller": false,
+            "shows_cli_argument": false,
+            "shows_definition": false,
+            "shows_storage_boundary": true,
+            "shows_storage_declaration": true,
+            "shows_store_read": true,
+            "version_id": 8
+          }
+        ],
+        "thinking": "disabled",
+        "tools": [
+          {
+            "name": "request_input",
+            "paths": null
+          },
+          {
+            "name": "edit_file",
+            "paths": [
+              "crates/jiguang-platform/src/storage/sqlite.rs"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "deepseek-search": {
+    "before": {
+      "fixture_request_bytes": 16955,
+      "message": "Captured the next request locally.",
+      "outcome": "needs_input",
+      "remaining": 15487,
+      "reservation": {
+        "input": {
+          "method": "deep_seek_flash_messages",
+          "tokens": 8606
+        },
+        "output_tokens": 6000
+      },
+      "wire_facts": {
+        "cli_ready": false,
+        "has_current_failure": false,
+        "has_fixture_helpers": false,
+        "has_project_instructions": true,
+        "has_tool_description_anchor": false,
+        "has_unchanged_tool_docs": false,
+        "has_verify_fixture": false,
+        "has_wiring_anchors": false,
+        "implementation_path": null,
+        "source": [
+          {
+            "path": "crates/jiguang-core/src/tool_specs.rs",
+            "shows_caller": false,
+            "shows_cli_argument": false,
+            "shows_definition": false,
+            "shows_storage_boundary": false,
+            "shows_storage_declaration": false,
+            "shows_store_read": false,
+            "version_id": 9
+          },
+          {
+            "path": "crates/jiguang-platform/src/tools.rs",
+            "shows_caller": false,
+            "shows_cli_argument": false,
+            "shows_definition": true,
+            "shows_storage_boundary": false,
+            "shows_storage_declaration": false,
+            "shows_store_read": false,
+            "version_id": 8
+          }
+        ],
+        "thinking": "disabled",
+        "tools": [
+          {
+            "name": "request_input",
+            "paths": null
+          },
+          {
+            "name": "edit_file",
+            "paths": null
+          }
+        ]
+      }
+    },
+    "after": {
+      "fixture_request_bytes": 8828,
+      "message": "Captured the next request locally.",
+      "outcome": "needs_input",
+      "remaining": 15487,
+      "reservation": {
+        "input": {
+          "method": "deep_seek_flash_messages",
+          "tokens": 4542
+        },
+        "output_tokens": 6000
+      },
+      "wire_facts": {
+        "cli_ready": false,
+        "has_current_failure": true,
+        "has_fixture_helpers": false,
+        "has_project_instructions": true,
+        "has_tool_description_anchor": false,
+        "has_unchanged_tool_docs": false,
+        "has_verify_fixture": false,
+        "has_wiring_anchors": false,
+        "implementation_path": "crates/jiguang-platform/src/tools.rs",
+        "source": [
+          {
+            "path": "crates/jiguang-platform/src/tools.rs",
+            "shows_caller": true,
+            "shows_cli_argument": false,
+            "shows_definition": true,
+            "shows_storage_boundary": false,
+            "shows_storage_declaration": false,
+            "shows_store_read": false,
+            "version_id": 7
+          }
+        ],
+        "thinking": "disabled",
+        "tools": [
+          {
+            "name": "request_input",
+            "paths": null
+          },
+          {
+            "name": "edit_file",
+            "paths": [
+              "crates/jiguang-platform/src/tools.rs"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "openai-search": {
+    "before": {
+      "fixture_request_bytes": 21097,
+      "message": "Captured the next request locally.",
+      "outcome": "needs_input",
+      "remaining": 16484,
+      "reservation": {
+        "input": {
+          "method": "receipt_calibrated",
+          "tokens": 10153
+        },
+        "output_tokens": 6000
+      },
+      "wire_facts": {
+        "cli_ready": false,
+        "has_current_failure": false,
+        "has_fixture_helpers": false,
+        "has_project_instructions": true,
+        "has_tool_description_anchor": false,
+        "has_unchanged_tool_docs": false,
+        "has_verify_fixture": false,
+        "has_wiring_anchors": false,
+        "implementation_path": null,
+        "source": [
+          {
+            "path": "crates/jiguang-platform/src/tools.rs",
+            "shows_caller": true,
+            "shows_cli_argument": false,
+            "shows_definition": false,
+            "shows_storage_boundary": false,
+            "shows_storage_declaration": false,
+            "shows_store_read": false,
+            "version_id": 7
+          },
+          {
+            "path": "docs/code-design.md",
+            "shows_caller": false,
+            "shows_cli_argument": false,
+            "shows_definition": false,
+            "shows_storage_boundary": false,
+            "shows_storage_declaration": false,
+            "shows_store_read": false,
+            "version_id": 8
+          }
+        ],
+        "thinking": null,
+        "tools": [
+          {
+            "name": "list_files",
+            "paths": null
+          },
+          {
+            "name": "read_file",
+            "paths": null
+          },
+          {
+            "name": "read_artifact",
+            "paths": null
+          },
+          {
+            "name": "search",
+            "paths": null
+          },
+          {
+            "name": "write_file",
+            "paths": null
+          },
+          {
+            "name": "run_command",
+            "paths": null
+          },
+          {
+            "name": "verify",
+            "paths": null
+          },
+          {
+            "name": "request_input",
+            "paths": null
+          },
+          {
+            "name": "edit_file",
+            "paths": null
+          }
+        ]
+      }
+    },
+    "after": {
+      "fixture_request_bytes": 9589,
+      "message": "Captured the next request locally.",
+      "outcome": "needs_input",
+      "remaining": 16484,
+      "reservation": {
+        "input": {
+          "method": "encoded_bytes",
+          "tokens": 9717
+        },
+        "output_tokens": 6000
+      },
+      "wire_facts": {
+        "cli_ready": false,
+        "has_current_failure": true,
+        "has_fixture_helpers": false,
+        "has_project_instructions": true,
+        "has_tool_description_anchor": false,
+        "has_unchanged_tool_docs": false,
+        "has_verify_fixture": false,
+        "has_wiring_anchors": false,
+        "implementation_path": "crates/jiguang-platform/src/tools.rs",
+        "source": [
+          {
+            "path": "crates/jiguang-platform/src/tools.rs",
+            "shows_caller": true,
+            "shows_cli_argument": false,
+            "shows_definition": true,
+            "shows_storage_boundary": false,
+            "shows_storage_declaration": false,
+            "shows_store_read": false,
+            "version_id": 13
+          }
+        ],
+        "thinking": null,
+        "tools": [
+          {
+            "name": "request_input",
+            "paths": null
+          },
+          {
+            "name": "edit_file",
+            "paths": [
+              "crates/jiguang-platform/src/tools.rs"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

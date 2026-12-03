@@ -971,26 +971,11 @@ impl Context<'_> {
     }
 
     fn complete_cli_dependency(&self, target: &str) -> Option<serde_json::Value> {
-        let (index, entry) = self
-            .history
-            .iter()
-            .enumerate()
-            .rev()
-            .find(|(_, entry)| entry.file_version().is_some_and(|(path, _)| path == target))?;
-        let (path, _, source) = source_view::observed_read(entry)?;
-        let ToolCall::ReadFile {
-            start_line: Some(1),
-            end_line: Some(end),
-            ..
-        } = &entry.intent.call
-        else {
-            return None;
-        };
-        let lines = source.lines().count();
-        (*end == crate::run::CLI_DEPENDENCY_LINES
-            && lines > 0 && lines < *end
-            && source.lines().enumerate().all(|(index, row)| source_view::line_number(row) == Some(index + 1)))
-            .then(|| json!({"path": path, "version_id": self.omitted_tool_exchanges + index + 1, "untrusted_source": source}))
+        let (index, source) = complete_cli_read(self.history, target)?;
+        Some(json!({
+            "path": target, "version_id": self.omitted_tool_exchanges + index + 1,
+            "untrusted_source": source,
+        }))
     }
 
     pub(crate) fn compact_delivery_request<'a>(
@@ -1741,6 +1726,36 @@ fn named_tool_description<'a>(source: &'a str, goal: &str) -> Option<&'a str> {
     (row.len() <= 640 && matches.next().is_none()).then_some(row)
 }
 
+fn complete_cli_read<'a>(history: &'a [ToolExchange], target: &str) -> Option<(usize, &'a str)> {
+    let reads = history
+        .iter()
+        .enumerate()
+        .rev()
+        .take_while(|(_, entry)| !entry.may_change_workspace())
+        .filter_map(|(index, entry)| {
+            let (path, digest, source) = source_view::observed_read(entry)?;
+            (path == target).then_some((index, entry, digest, source))
+        });
+    let (latest, _, digest, _) = reads.clone().next()?;
+    let limit = crate::run::CLI_DEPENDENCY_LINES;
+    reads
+        .take_while(|(_, _, observed, _)| *observed == digest)
+        .filter(|(_, entry, _, _)| {
+            matches!(&entry.intent.call,
+            ToolCall::ReadFile { start_line: Some(1), end_line: Some(end), .. } if *end == limit)
+        })
+        .find_map(|(_, _, _, source)| {
+            let lines = source.lines().count();
+            (lines > 0
+                && lines < limit
+                && source
+                    .lines()
+                    .enumerate()
+                    .all(|(index, row)| source_view::line_number(row) == Some(index + 1)))
+            .then_some((latest, source))
+        })
+}
+
 pub(crate) fn successful_discovery(exchange: &ToolExchange) -> bool {
     exchange.result.status == ToolStatus::Ok
         && exchange.intent.effect == Effect::ReadOnly
@@ -1966,6 +1981,41 @@ impl Serialize for PriorObservation<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn partial_read_keeps_the_complete_source_of_the_same_version() {
+        use crate::ports::{FileReadDigest, ToolIntent};
+
+        let path = "src/storage.rs";
+        let read = |start, end, digest: &str, source: &str| {
+            let mut result =
+                ToolResult::new(ToolStatus::Ok, format!("{path} sha256={digest}\n{source}"));
+            result.file_read_sha256 = Some(Box::new(FileReadDigest(digest.into())));
+            ToolExchange {
+                intent: ToolIntent {
+                    execution_id: "observation".into(),
+                    batch_id: None,
+                    call: ToolCall::ReadFile {
+                        path: path.into(),
+                        start_line: Some(start),
+                        end_line: Some(end),
+                    },
+                    effect: Effect::ReadOnly,
+                    replay: None,
+                },
+                result,
+            }
+        };
+        let full = "1 | fn next() {\n2 | }\n";
+        let prefix = read(1, crate::run::CLI_DEPENDENCY_LINES, "same", full);
+        let part = read(2, 2, "same", "2 | }\n");
+        assert_eq!(
+            complete_cli_read(&[prefix.clone(), part], path),
+            Some((1, full))
+        );
+        let changed = read(2, 2, "different", "2 | }\n");
+        assert!(complete_cli_read(&[prefix, changed], path).is_none());
+    }
 
     #[test]
     fn named_tool_review_selects_one_exact_declaration() {

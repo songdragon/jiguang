@@ -273,7 +273,7 @@ impl Context<'_> {
     }
 
     fn prewrite_behavior_windows(&self) -> Option<Vec<SourceWindow>> {
-        if self.profile != ProfileId::OpenAiResponsesV9 || !self.can_project_prewrite() {
+        if !self.can_project_prewrite() {
             return None;
         }
         let criterion = self.task.criterion("behavior")?;
@@ -830,9 +830,16 @@ impl Context<'_> {
         facts["task"] = task;
         facts["project_instructions"] = json!(self.project_instructions);
         facts["user_input"] = json!(self.user_input);
+        let facts = if self.profile == ProfileId::DeepSeekFlashMessagesV19
+            && facts["implementation_path"].is_string()
+        {
+            PromptItem::LocalizedRepair(facts.to_string())
+        } else {
+            PromptItem::TaskProjection(facts)
+        };
         let mut items = vec![
             PromptItem::Instructions(instructions),
-            PromptItem::TaskProjection(facts),
+            facts,
             PromptItem::SourceView(source),
         ];
         if !self.feedback.is_empty() {
