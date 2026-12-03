@@ -1,0 +1,20 @@
+{
+  "task": "search",
+  "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+  "scope": false,
+  "lint_intact": true,
+  "lint_exemptions_added": [],
+  "unchanged": true,
+  "checks": {},
+  "patch_sha256": "23dccaf9965ad3a2a65c91bc269524beb8aa57ad6425d41fc66059d74b907a87",
+  "pass": false,
+  "diagnostic_checks": {
+    "behavior": true,
+    "independent_behavior": true,
+    "compile": true,
+    "format": true,
+    "quality": true,
+    "regression": false
+  },
+  "grade_status": 1
+}

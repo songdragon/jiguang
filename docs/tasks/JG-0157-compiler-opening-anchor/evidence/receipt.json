@@ -1,0 +1,49 @@
+{
+  "binding": {
+    "provider": "messages",
+    "vendor": "deepseek",
+    "model": "deepseek-flash",
+    "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+    "api_key_env": "DEEPSEEK_API_KEY",
+    "thinking": "enabled"
+  },
+  "budget": {
+    "steps": 1,
+    "tools": 46,
+    "tokens": 6406,
+    "seconds": 240,
+    "request_seconds": 90,
+    "input_bytes": 32000,
+    "output_tokens": 1024
+  },
+  "binary_sha256": "6ec4b0f623392d53a2240c7727e4d8aaeb2c5641a4a319a372cad463e711e68d",
+  "request_bytes": 8130,
+  "reservation": {
+    "input": {
+      "tokens": 4193,
+      "method": "deep_seek_flash_messages"
+    },
+    "output_tokens": 1024
+  },
+  "usage": {
+    "input_tokens": 2227,
+    "output_tokens": 120
+  },
+  "error": null,
+  "outcome": "budget_exhausted",
+  "missing_criteria": [
+    "behavior",
+    "compile",
+    "format",
+    "quality",
+    "regression"
+  ],
+  "known_tokens": 2347,
+  "workspace_snapshot": {
+    "fingerprint": "55cccaada3ebd59e2f74153d22d5ccc700453abd19bd88fe0b00814713ab03a4",
+    "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+  },
+  "writes": [
+    "crates/jiguang-cli/tests/search_preview.rs"
+  ]
+}

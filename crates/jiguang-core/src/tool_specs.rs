@@ -14,6 +14,26 @@ pub struct ToolSpec {
     pub parameters: Value,
 }
 
+pub(crate) fn versioned_edit_tool() -> ToolSpec {
+    ToolSpec {
+        name: "edit_file",
+        description: "Edit one existing file using its version_id from a successful read_file, write_file, or edit_file of that path. Send unique, exact, non-overlapping old/new text replacements together.",
+        parameters: json!({
+            "type": "object", "additionalProperties": false,
+            "properties": {
+                "path": {"type": "string"},
+                "version_id": {"type": "integer", "minimum": 1},
+                "edits": {"type": "array", "minItems": 1, "maxItems": 32, "items": {
+                    "type": "object", "additionalProperties": false,
+                    "properties": {"old": {"type": "string"}, "new": {"type": "string"}},
+                    "required": ["old", "new"]
+                }}
+            },
+            "required": ["path", "version_id", "edits"]
+        }),
+    }
+}
+
 pub(crate) static TOOLS: LazyLock<Vec<ToolSpec>> = LazyLock::new(|| {
     let string = json!({"type": "string"});
     let nullable_string = json!({"type": ["string", "null"]});

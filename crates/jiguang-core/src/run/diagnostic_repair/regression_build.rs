@@ -18,6 +18,8 @@ use super::{
 
 pub(super) const ZERO_TESTS_DIAGNOSTIC: &str =
     "The registered Cargo regression executed zero tests.";
+const UNCLOSED_DELIMITER: &str = "error: this file contains an unclosed delimiter";
+pub(super) const DELIMITER_OPENING: &str = "unclosed delimiter starts here";
 
 fn unmodified_contract_path<'a>(
     task: &'a Task,
@@ -585,7 +587,7 @@ pub(super) fn detect(ledger: &Ledger, run: &Run, workspace: &Snapshot) -> Option
                     lexical_failure: failure.result.output.lines().any(|line| {
                         line.starts_with("error[E0765]:")
                             || line.starts_with("error[E0748]:")
-                            || line.starts_with("error: this file contains an unclosed delimiter")
+                            || line == UNCLOSED_DELIMITER
                     }),
                 },
             })
@@ -617,12 +619,43 @@ fn diagnostic(output: &str, target: &Path) -> Option<(usize, String, Option<Stri
     if path != target || errors.any(|(_, path, _, _)| path != target) {
         return None;
     }
+    let detail = &rows[index + 2..];
+    if description == UNCLOSED_DELIMITER
+        && let Some(opening) = delimiter_opening(detail, line)
+    {
+        let summary = format!(
+            "{description}\n{}:{opening}: {DELIMITER_OPENING}\nPrimary diagnostic location: {}:{line}",
+            path.display(),
+            path.display(),
+        );
+        return Some((opening, summary, helper));
+    }
     let mut summary = format!("{description}\n{}:{line}", path.display());
-    if let Some(annotation) = first_type_annotation(&rows[index + 2..], description) {
+    if let Some(annotation) = first_type_annotation(detail, description) {
         summary.push('\n');
         summary.push_str(annotation);
     }
     Some((line, summary, helper))
+}
+
+fn delimiter_opening(rows: &[&str], primary: usize) -> Option<usize> {
+    let mut openings = rows
+        .windows(2)
+        .take(24)
+        .take_while(|pair| !pair[0].starts_with("error") && !pair[0].is_empty())
+        .filter_map(|pair| {
+            let (line, _) = assertion::numbered_row(pair[0])?;
+            let (left, label) = pair[1].split_once('|')?;
+            (left.trim().is_empty()
+                && matches!(
+                    label.trim_start(),
+                    "- unclosed delimiter" | "^ unclosed delimiter"
+                )
+                && line <= primary)
+                .then_some(line)
+        });
+    let opening = openings.next()?;
+    openings.next().is_none().then_some(opening)
 }
 
 fn first_type_annotation<'a>(rows: &[&'a str], description: &str) -> Option<&'a str> {
@@ -859,6 +892,39 @@ mod tests {
         assert!(diagnostic(error, Path::new("src/lib.rs")).is_none());
         let conflicting = format!("{error}error[E0308]: type mismatch\n --> src/main.rs:2:1");
         assert!(diagnostic(&conflicting, Path::new("tests/events.rs")).is_none());
+    }
+
+    #[test]
+    fn unclosed_delimiter_uses_the_numbered_opening_and_keeps_the_primary_site() {
+        let log = concat!(
+            "error: this file contains an unclosed delimiter\n",
+            "   --> tests/search.rs:274:3\n",
+            "    |\n",
+            "120 | fn excerpt(text: &str) -> &str {\n",
+            "    |                                        - unclosed delimiter\n",
+            "...\n",
+            "274 | }\n",
+            "    |  ^\n",
+        );
+        let (line, summary, _) = diagnostic(log, Path::new("tests/search.rs")).unwrap();
+        assert_eq!(line, 120);
+        assert!(summary.contains("tests/search.rs:120: unclosed delimiter starts here"));
+        assert!(summary.contains("Primary diagnostic location: tests/search.rs:274"));
+        let no_opening = log.replace("- unclosed delimiter", "^");
+        assert_eq!(
+            diagnostic(&no_opening, Path::new("tests/search.rs"))
+                .unwrap()
+                .0,
+            274
+        );
+        let conflicting = log.replace("...\n", "130 | match thing {\n    | ^ unclosed delimiter\n");
+        assert_eq!(
+            diagnostic(&conflicting, Path::new("tests/search.rs"))
+                .unwrap()
+                .0,
+            274
+        );
+        assert!(diagnostic(log, Path::new("tests/other.rs")).is_none());
     }
 
     #[test]

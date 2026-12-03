@@ -370,6 +370,7 @@ impl DiagnosticRepair {
         if profile == ProfileId::DeepSeekFlashMessagesV19
             && (self.is_incomplete_single_line_test(primary)
                 || (self.lexical_regression()
+                    && !self.local_delimiter()
                     && regression_build::fully_observed(context, version, primary)))
         {
             return LineEdit::new(version, primary).map(LineEdit::whole_range);
@@ -558,6 +559,13 @@ impl DiagnosticRepair {
     }
 
     fn read_diagnostic_source(&self) -> ToolCall {
+        if self.local_delimiter() {
+            return ToolCall::ReadFile {
+                path: self.path.clone(),
+                start_line: Some(self.hunk_line.saturating_sub(2).max(1)),
+                end_line: Some(self.hunk_line.saturating_add(22)),
+            };
+        }
         if self.read_regression_prefix() {
             return ToolCall::ReadFile {
                 path: self.path.clone(),
@@ -605,8 +613,17 @@ impl DiagnosticRepair {
         )
     }
 
+    fn local_delimiter(&self) -> bool {
+        self.lexical_regression()
+            && self
+                .diagnostic
+                .lines()
+                .nth(1)
+                .is_some_and(|line| line.ends_with(regression_build::DELIMITER_OPENING))
+    }
+
     fn read_regression_prefix(&self) -> bool {
-        (self.lexical_regression() && self.hunk_line <= 96)
+        (!self.local_delimiter() && self.lexical_regression() && self.hunk_line <= 96)
             || (matches!(self.cause, Cause::RegressionBuild { .. })
                 && self.hunk_line <= 144
                 && regression_build::unit_result_error(&self.diagnostic))
@@ -1388,6 +1405,8 @@ impl RepairView<'_> {
             Stage::Edit if let Cause::CompilerSite(kind) = &self.focus.cause => kind.edit_guidance().into(),
             Stage::Edit if matches!(self.focus.cause, Cause::BehaviorAfterEdit { .. }) =>
                 "Repair the behavior shown by the registered check in the indicated implementation. Trace the repaired branch against the original requirements, including boundaries and operation ordering explicitly stated there. Use one edit_file call with the exact observed source. The runtime reruns the failed behavior check after the edit.".into(),
+            Stage::Edit if self.focus.local_delimiter() =>
+                "Inspect the compiler-marked opening delimiter and the nearby syntax boundary. Use one precise edit_file call to restore balance. Preserve the test body and its assertions. The runtime reruns the registered regression.".into(),
             Stage::Edit if self.repairs_regression_build() && self.line_edit.is_some() =>
                 "Replace the complete numbered incomplete test with one edit_lines call. Use the repository example for fixture and CLI conventions. Deliver a complete compilable regression with assertions for the original requirements. The runtime reruns the registered checks after the edit.".into(),
             Stage::Edit if self.repairs_regression_build() && regression_build::unit_result_error(&self.focus.diagnostic) =>
@@ -1433,22 +1452,22 @@ impl RepairView<'_> {
         if self.recheck_criterion().is_some() {
             task["goal"] = json!(context.task.goal_without_registered_commands());
         }
-        let fake_fixture = self
-            .repairs_regression_build()
+        let needs_regression_example =
+            self.repairs_regression_build() && !self.focus.local_delimiter();
+        let fake_fixture = needs_regression_example
             .then(|| context.observed_fake_fixture(Path::new(&self.focus.path)))
             .flatten();
-        let sibling_example =
-            (self.repairs_regression_build() && fake_fixture.is_none()).then(|| {
-                let path = Path::new(&self.focus.path);
-                if compact {
-                    return assertion::compact_regression_example(context, path);
-                }
-                context
-                    .sibling_test_source(path, crate::context::REGRESSION_EXAMPLE_BYTES)
-                    .into_iter()
-                    .map(|(path, source)| (path, std::borrow::Cow::Borrowed(source)))
-                    .collect()
-            });
+        let sibling_example = (needs_regression_example && fake_fixture.is_none()).then(|| {
+            let path = Path::new(&self.focus.path);
+            if compact {
+                return assertion::compact_regression_example(context, path);
+            }
+            context
+                .sibling_test_source(path, crate::context::REGRESSION_EXAMPLE_BYTES)
+                .into_iter()
+                .map(|(path, source)| (path, std::borrow::Cow::Borrowed(source)))
+                .collect()
+        });
         let paired = self.paired_source.map(|(path, (version_id, source))| {
             json!({"path": path, "version_id": version_id, "untrusted_source": source})
         });

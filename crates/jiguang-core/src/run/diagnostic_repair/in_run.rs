@@ -222,7 +222,7 @@ impl Recovery {
             && run.budget.tools.saturating_sub(ledger.run_tools)
                 > ledger.task.acceptance_criteria.len() as u64 + 3;
         if flash && let Some(repair) = regression_build::detect(ledger, run, workspace) {
-            let example = can_read_example
+            let example = (can_read_example && !repair.local_delimiter())
                 .then(|| {
                     regression_build::sibling_read(
                         &ledger.history,

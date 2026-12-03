@@ -1,0 +1,110 @@
+{
+  "sha256_patch": {
+    "binary_sha256": "2638a64380a9bf2f5ee7f0fd283c8f8305ae59e6ba29854c5b992f154ffef822",
+    "budget": {
+      "steps": 1,
+      "tools": 15,
+      "tokens": 6019,
+      "seconds": 300,
+      "request_seconds": 100,
+      "input_bytes": 32000,
+      "output_tokens": 3000
+    },
+    "reservation": {
+      "input": {
+        "tokens": 3920,
+        "method": "receipt_calibrated"
+      },
+      "output_tokens": 2099
+    },
+    "request_bytes": 11002,
+    "usage": {
+      "input_tokens": 2741,
+      "output_tokens": 874
+    },
+    "error": {
+      "kind": "invalid_output",
+      "message": "Invalid parameters for apply_patch. Supply an edits array. Each object has exactly four string fields: path, expected_sha256, old, and new.",
+      "usage": {
+        "input_tokens": 2741,
+        "output_tokens": 874
+      }
+    },
+    "outcome": "budget_exhausted",
+    "missing_criteria": [
+      "behavior",
+      "regression"
+    ],
+    "workspace_snapshot": {
+      "fingerprint": "26d8207fbfce7d86803c05cb72f10a4dcf49bf222fec370018f7ad1a9ea66ff5",
+      "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+    },
+    "known_tokens": 3615
+  },
+  "versioned_edit": {
+    "binary_sha256": "3d894d61ab7ef28ca167f8e3ee14edf951b97901849404152fc8fd7ab6dab420",
+    "budget": {
+      "steps": 1,
+      "tools": 15,
+      "tokens": 6019,
+      "seconds": 300,
+      "request_seconds": 100,
+      "input_bytes": 32000,
+      "output_tokens": 3000
+    },
+    "reservation": {
+      "input": {
+        "tokens": 3975,
+        "method": "receipt_calibrated"
+      },
+      "output_tokens": 2044
+    },
+    "request_bytes": 11169,
+    "usage": {
+      "input_tokens": 2765,
+      "output_tokens": 1498
+    },
+    "error": null,
+    "outcome": "budget_exhausted",
+    "missing_criteria": [
+      "behavior",
+      "regression"
+    ],
+    "workspace_snapshot": {
+      "fingerprint": "26d8207fbfce7d86803c05cb72f10a4dcf49bf222fec370018f7ad1a9ea66ff5",
+      "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+    },
+    "known_tokens": 4263
+  },
+  "recorded_action_replay": {
+    "binary_sha256": "53edca15872ac66e1276e51b9a137ad2ebbb300a004214c99e2c0d3c6af23a94",
+    "budget": {
+      "steps": 1,
+      "tools": 15,
+      "tokens": 32000,
+      "seconds": 315,
+      "request_seconds": 120,
+      "input_bytes": 32000,
+      "output_tokens": 3000
+    },
+    "reservation": {
+      "input": {
+        "tokens": 12317,
+        "method": "encoded_bytes"
+      },
+      "output_tokens": 3000
+    },
+    "request_bytes": 12189,
+    "usage": null,
+    "error": null,
+    "outcome": "budget_exhausted",
+    "missing_criteria": [
+      "regression"
+    ],
+    "workspace_snapshot": {
+      "fingerprint": "e6dd1aa10a4c20b13c46199cc4eddd9e60990ce24d52bad2091db9174a6c3cdb",
+      "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+    },
+    "known_tokens": 0
+  }
+}

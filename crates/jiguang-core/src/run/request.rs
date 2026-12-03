@@ -298,6 +298,14 @@ impl RequestMode<'_, '_> {
         if self.is_scoped_edit(context) || self.is_metered_full_review(context) {
             return InputProjection::ScopedEdit;
         }
+        if let Self::VerificationRepair {
+            failures,
+            edit_ready: true,
+        } = self
+            && context.unwritten_implementation(failures).is_some()
+        {
+            return InputProjection::FocusedSourceRepair;
+        }
         if self.is_scoped_recheck()
             || self.is_responses_delivery(context)
             || matches!(self, Self::VerificationRepair { .. })
@@ -946,7 +954,10 @@ pub(super) fn prepare_request(
         .delivery
         .and_then(|plan| plan.compact_tools(context.tools))
         .unwrap_or_default();
-    let verification_tools: Vec<_> = context
+    let implementation = verification_edit
+        .then(|| context.unwritten_implementation(&current_failures))
+        .flatten();
+    let mut verification_tools: Vec<_> = context
         .tools
         .iter()
         .filter(|tool| {
@@ -956,6 +967,12 @@ pub(super) fn prepare_request(
         .filter(|tool| tool.name != "run_command" || !context.granted_commands.is_empty())
         .cloned()
         .collect();
+    if let Some(implementation) = &implementation {
+        let mut edit = crate::tool_specs::versioned_edit_tool();
+        edit.parameters["properties"]["path"]["enum"] = serde_json::json!([implementation.path]);
+        verification_tools.retain(|tool| tool.name == "request_input");
+        verification_tools.push(edit);
+    }
     let support_paths = if remaining_requests <= 1 {
         Vec::new()
     } else if let Some(repair) = review_repair {
@@ -1118,6 +1135,7 @@ pub(super) fn prepare_request(
         });
         let verification_edit = if verification_edit_ready {
             Some(VerificationActions {
+                bind_file_versions: implementation.is_some(),
                 edits: source_view
                     .or(review_source.as_ref())
                     .ok_or_else(|| {
@@ -1238,7 +1256,7 @@ pub(super) fn prepare_request(
                     input,
                     remaining_tokens,
                     desired_output,
-                    InputProjection::FlashRecheckedEdit,
+                    InputProjection::FocusedSourceRepair,
                 )
             } else if cli_contract && calibrated.tokens == input.tokens {
                 calibration.choose(

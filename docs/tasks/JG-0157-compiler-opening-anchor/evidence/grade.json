@@ -1,0 +1,11 @@
+{
+  "task": "search",
+  "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+  "scope": false,
+  "lint_intact": true,
+  "lint_exemptions_added": [],
+  "unchanged": true,
+  "checks": {},
+  "patch_sha256": "2905ed89a628b47306a4393def1ceda62dfc685821dc378fbb328e0dfe2acdff",
+  "pass": false
+}

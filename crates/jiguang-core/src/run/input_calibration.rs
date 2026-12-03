@@ -39,7 +39,7 @@ pub(super) enum InputProjection {
     ScopedEdit,
     ScopedReview,
     CompactFlashFirstEdit,
-    FlashRecheckedEdit,
+    FocusedSourceRepair,
 }
 
 #[derive(Default)]
@@ -186,7 +186,7 @@ impl InputCalibration {
             InputProjection::CompactFlashFirstEdit => return None,
             // A repair can introduce non-ASCII diagnostics absent from discovery. Charge
             // the extra bytes and any concentration introduced by dropping ASCII history.
-            InputProjection::FlashRecheckedEdit => shape
+            InputProjection::FocusedSourceRepair => shape
                 .non_ascii_bytes
                 .saturating_sub(samples.largest_non_ascii_bytes)
                 .saturating_add(
@@ -585,7 +585,7 @@ mod tests {
                 },
                 6406,
                 6000,
-                InputProjection::FlashRecheckedEdit,
+                InputProjection::FocusedSourceRepair,
             )
         };
         for (bytes, input) in [(10_918, 2918), (13_528, 3563)] {

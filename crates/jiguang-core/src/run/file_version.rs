@@ -1,14 +1,11 @@
 use std::path::Path;
 
-use crate::{
-    ports::{Effect, FileEdit, ToolCall, ToolExchange, ToolResult, ToolStatus},
-    profile::ProfileId,
-};
+use crate::ports::{Effect, FileEdit, ToolCall, ToolExchange, ToolResult, ToolStatus};
 
 pub(super) fn bind_file_version(
     call: &ToolCall,
     history: &[ToolExchange],
-    profile: ProfileId,
+    available: bool,
 ) -> Result<Option<ToolCall>, ToolResult> {
     let ToolCall::EditFile {
         path,
@@ -18,7 +15,7 @@ pub(super) fn bind_file_version(
     else {
         return Ok(None);
     };
-    if !profile.uses_version_id() {
+    if !available {
         return Err(ToolResult::new(
             ToolStatus::Error,
             "edit_file is unavailable in this profile.",
@@ -125,6 +122,7 @@ fn latest_version_for(path: &Path, history: &[ToolExchange]) -> Option<usize> {
 mod tests {
     use super::*;
     use crate::ports::{FileChange, TextReplacement, ToolIntent};
+    use crate::profile::ProfileId;
 
     const PATH: &str = "src/main.rs";
 
@@ -182,20 +180,22 @@ mod tests {
             write("src/other.rs", "first", "third"),
         ];
         let profile = ProfileId::DeepSeekFlashMessagesV7;
-        let error = bind_file_version(&edit(1), &history, profile).unwrap_err();
+        let error = bind_file_version(&edit(1), &history, profile.uses_version_id()).unwrap_err();
         assert_eq!(error.status, ToolStatus::Error);
         assert!(error.output.contains("version_id=1 belongs to search"));
         assert!(error.output.contains("version_id for this path is 2"));
-        let wrong_file = bind_file_version(&edit(3), &history, profile).unwrap_err();
+        let wrong_file =
+            bind_file_version(&edit(3), &history, profile.uses_version_id()).unwrap_err();
         assert!(
             wrong_file
                 .output
                 .contains("file version for \"src/other.rs\"")
         );
         assert!(wrong_file.output.contains("version_id for this path is 2"));
-        let ToolCall::ApplyPatch { edits } = bind_file_version(&edit(2), &history, profile)
-            .unwrap()
-            .unwrap()
+        let ToolCall::ApplyPatch { edits } =
+            bind_file_version(&edit(2), &history, profile.uses_version_id())
+                .unwrap()
+                .unwrap()
         else {
             panic!("A valid receipt should bind the exact patch");
         };
@@ -213,8 +213,12 @@ mod tests {
             Effect::Command,
         );
         let profile = ProfileId::OpenAiResponsesV2;
-        let missing =
-            bind_file_version(&edit(999), &[first.clone(), command], profile).unwrap_err();
+        let missing = bind_file_version(
+            &edit(999),
+            &[first.clone(), command],
+            profile.uses_version_id(),
+        )
+        .unwrap_err();
         assert!(missing.output.contains("has no recorded tool result"));
         assert!(
             missing
@@ -222,8 +226,12 @@ mod tests {
                 .contains("Read the relevant range with read_file")
         );
         assert!(!missing.output.contains("latest recorded version_id"));
-        let stale = bind_file_version(&edit(1), &[first, write(PATH, "first", "second")], profile)
-            .unwrap_err();
+        let stale = bind_file_version(
+            &edit(1),
+            &[first, write(PATH, "first", "second")],
+            profile.uses_version_id(),
+        )
+        .unwrap_err();
         assert!(stale.output.contains("updated by a successful write"));
         assert!(stale.output.contains("version_id=2"));
     }
@@ -236,8 +244,8 @@ mod tests {
         ];
         let profile = ProfileId::DeepSeekFlashMessagesV8;
         assert_eq!(history[1].file_version(), None);
-        let invalid = bind_file_version(&edit(2), &history, profile).unwrap_err();
+        let invalid = bind_file_version(&edit(2), &history, profile.uses_version_id()).unwrap_err();
         assert!(invalid.output.contains("version_id for this path is 1"));
-        assert!(bind_file_version(&edit(1), &history, profile).is_ok());
+        assert!(bind_file_version(&edit(1), &history, profile.uses_version_id()).is_ok());
     }
 }

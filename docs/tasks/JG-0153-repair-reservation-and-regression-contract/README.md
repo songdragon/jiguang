@@ -45,3 +45,5 @@ Flash 在原余量 6,406 token 下首次发出真实修复请求，实报 2,898 
 GLM 使用前轮已观察到的 `fn search` 位置作为引导，官方续作实报 4,681 token，从空补丁推进到工具说明，编译、格式和质量检查均通过。行为与新增回归仍缺，剩余 6,019 token 在估算 7,209 输入和 2,048 输出时停止。 [官方回执](../JG-0154-review-finding-continuation/evidence/support-official/glm/receipt.json)
 
 Flash 同一余额续作已通过编辑参数校验并写入搜索回归。新的失败是回归文件缺少闭合括号，且独立评分缺少工具描述。修复预算和写后失败一并归档。 [写后检查点](../JG-0156-flash-repair-output/README.md)
+
+GLM 对同一搜索检查点提交了两条有效实现替换。修复执行层后重放这份真实响应，公开和独立行为检查均通过，注册集成测试仍缺。 [实现写入及回放](../JG-0158-behavior-before-regression/README.md)

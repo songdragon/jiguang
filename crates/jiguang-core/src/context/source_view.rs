@@ -272,6 +272,12 @@ impl<'a> SourceView<'a> {
             .join("\n\n")
     }
 
+    pub(super) fn clear_digests(&mut self) {
+        for file in &mut self.source_view {
+            file.expected_sha256 = None;
+        }
+    }
+
     pub(crate) fn verification_edits(&self) -> VerificationEdits {
         VerificationEdits(
             self.source_view
@@ -694,15 +700,15 @@ mod tests {
 
     #[test]
     fn verification_edits_require_matching_preconditions_and_continuous_visible_text() {
-        let scope = SourceView {
+        let mut view = SourceView {
             source_view: vec![ObservedSource {
                 path: "src/lib.rs",
                 version_id: 8,
                 expected_sha256: Some("named-digest"),
                 source: "2 | let left = 2;\r\n3 | let right = 3;\r\n41 | let total = 4;\n".into(),
             }],
-        }
-        .verification_edits();
+        };
+        let scope = view.verification_edits();
         let patch = |path: &str, digest: &str, old: &str| ToolCall::ApplyPatch {
             edits: vec![FileEdit {
                 path: path.into(),
@@ -752,6 +758,14 @@ mod tests {
         assert!(
             scope
                 .validate(&patch("src/other.rs", "named-digest", "let left = 2;"))
+                .is_err()
+        );
+        view.clear_digests();
+        let version_only = view.verification_edits();
+        assert!(version_only.validate(&edit(8)).is_ok());
+        assert!(
+            version_only
+                .validate(&patch("src/lib.rs", "named-digest", "let left = 2;"))
                 .is_err()
         );
     }

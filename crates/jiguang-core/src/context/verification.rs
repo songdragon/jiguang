@@ -23,6 +23,7 @@ const MAX_WINDOWS: usize = 3;
 const MAX_SUPPORT_READS: usize = 2;
 const VERIFICATION_SUPPORT_LINES: usize = 48;
 const MAX_VERIFICATION_READ_LINES: usize = 96;
+const IMPLEMENTATION_READ_LINES: usize = 80;
 const SUPPORT_SOURCE_BYTES: usize = 2304;
 const SEARCH_SCOPE_BEFORE_DECLARATION: usize = 40;
 const SEARCH_SCOPE_AFTER_DECLARATION: usize = 55;
@@ -30,6 +31,7 @@ const SEARCH_SCOPE_AFTER_DECLARATION: usize = 55;
 pub(crate) struct VerificationActions {
     pub(crate) edits: VerificationEdits,
     pub(crate) read_paths: Vec<String>,
+    pub(crate) bind_file_versions: bool,
 }
 
 impl VerificationActions {
@@ -72,7 +74,7 @@ impl VerificationActions {
 }
 
 pub(crate) struct SourceWindow {
-    path: String,
+    pub(crate) path: String,
     start: usize,
     end: usize,
 }
@@ -135,6 +137,11 @@ impl Context<'_> {
                 }
             }
             return windows;
+        }
+        if windows.is_empty()
+            && let Some(implementation) = self.unwritten_implementation(failures)
+        {
+            return vec![implementation];
         }
         if let Some(window) = repair_window {
             add_window(&mut windows, &window.path, window.start, window.end);
@@ -208,6 +215,42 @@ impl Context<'_> {
             }
         }
         windows
+    }
+
+    pub(crate) fn unwritten_implementation(&self, failures: &[Value]) -> Option<SourceWindow> {
+        if self.profile != ProfileId::BaselineV1
+            || self.pending_creation.is_none()
+            || !failures.iter().any(|row| row["criterion_id"] == "behavior")
+            || !diagnostic_windows(self.task, failures).is_empty()
+        {
+            return None;
+        }
+        let path = self.unchanged_companion(&[])?;
+        let (line, declaration) = self
+            .history
+            .iter()
+            .rev()
+            .take_while(|exchange| preserves_search_location(exchange, &path))
+            .find_map(|entry| unique_search_declaration(entry, &path))?;
+        // Search results guide a fresh read. Only the current read can authorize an edit.
+        let latest = self
+            .current_source_history()
+            .filter_map(source_view::observed_read)
+            .filter(|(observed, _, _)| *observed == path)
+            .find_map(|(_, _, source)| {
+                source.lines().find_map(|row| {
+                    let (number, code) = row.split_once(" | ")?;
+                    (number.parse::<usize>().ok() == Some(line)).then_some(code)
+                })
+            });
+        if latest.is_some_and(|code| function_name(code) != Some(declaration)) {
+            return None;
+        }
+        Some(SourceWindow {
+            path,
+            start: line,
+            end: line.saturating_add(IMPLEMENTATION_READ_LINES - 1),
+        })
     }
 
     fn unchanged_companion(&self, windows: &[SourceWindow]) -> Option<String> {
@@ -392,6 +435,8 @@ impl Context<'_> {
             });
         if localized_syntax || existing_definition {
             768
+        } else if self.unwritten_implementation(failures).is_some() {
+            1536
         } else {
             2048
         }
@@ -416,6 +461,16 @@ impl Context<'_> {
         windows: &[SourceWindow],
         edit_ready: bool,
     ) -> ModelRequest<'a> {
+        if edit_ready
+            && local_compiler_failure(failures, self.task).is_none()
+            && let Some(implementation) = self.unwritten_implementation(failures)
+            && let [window] = windows
+            && window.path == implementation.path
+            && window.start == implementation.start
+            && let Some(source) = self.verification_view(windows)
+        {
+            return self.implementation_repair_request(implementation, source, output, tools);
+        }
         let mut facts = self.task_projection();
         let compiler_failure = edit_ready
             .then(|| local_compiler_failure(failures, self.task))
@@ -522,6 +577,51 @@ impl Context<'_> {
         if let Some(view) = self.verification_view(windows) {
             items.push(PromptItem::SourceView(view));
         }
+        if !self.feedback.is_empty() {
+            items.push(PromptItem::Feedback(self.feedback.into()));
+        }
+        self.append_user_input(&mut items);
+        ModelRequest {
+            items,
+            tools,
+            max_output_tokens: output,
+            allow_tools: self.remaining_tool_calls > 0,
+        }
+    }
+
+    fn implementation_repair_request<'a>(
+        &'a self,
+        implementation: SourceWindow,
+        mut source: SourceView<'a>,
+        output: u64,
+        tools: &'a [ToolSpec],
+    ) -> ModelRequest<'a> {
+        source.clear_digests();
+        let mut task = self.task_requirements();
+        task["goal"] = json!(self.task.goal_without_registered_commands());
+        let behavior = self.task.criterion("behavior").and_then(|check| {
+            self.history.iter().rev().find_map(|entry| {
+                let proof = entry.failed_verification(check, self.task.revision)?;
+                (proof.before == *self.workspace)
+                    .then(|| source_view::complete_suffix(&entry.result.output, 768))
+            })
+        });
+        let facts = json!({
+            "task": task,
+            "project_instructions": self.project_instructions,
+            "user_input": self.user_input,
+            "implementation_path": implementation.path,
+            "failed_behavior_output_untrusted": behavior,
+            "remaining_checks": self.missing_criteria,
+            "registered_test_to_create_after_implementation": self.pending_creation,
+        });
+        let mut items = vec![
+            PromptItem::Instructions(
+                "Implement the failing behavior in the indicated source file. Use the fresh observed source and version_id for one precise edit_file call. The tool arguments have path and version_id at the top level, and old and new strings in each edits entry. Preserve the task boundaries, existing tests and lint policy. The registered test file still needs to be created after the implementation. The runtime checks the edited workspace.",
+            ),
+            PromptItem::TaskProjection(facts),
+            PromptItem::SourceView(source),
+        ];
         if !self.feedback.is_empty() {
             items.push(PromptItem::Feedback(self.feedback.into()));
         }
@@ -743,6 +843,31 @@ fn unique_file_hit<'a>(entry: &'a ToolExchange, task: &Task) -> Option<(&'a str,
     text.contains(query).then_some((path, line))
 }
 
+fn preserves_search_location(entry: &ToolExchange, path: &str) -> bool {
+    !entry.may_change_workspace()
+        || (entry.result.status != ToolStatus::Uncertain
+            && matches!(&entry.intent.effect, Effect::Files(changes) if changes.iter().all(|change| change.path != path)))
+}
+
+fn unique_search_declaration<'a>(
+    entry: &'a ToolExchange,
+    path: &'a str,
+) -> Option<(usize, &'a str)> {
+    if !entry
+        .result
+        .output
+        .lines()
+        .next()?
+        .ends_with(" Limited: false.")
+    {
+        return None;
+    }
+    let mut locations = scoped_search_rows(entry, path)
+        .filter_map(|(line, code)| Some((line, function_name(code)?)));
+    let location = locations.next()?;
+    locations.next().is_none().then_some(location)
+}
+
 fn first_search_declaration(entry: &ToolExchange, path: &str) -> Option<usize> {
     scoped_search_rows(entry, path)
         .find_map(|(line, code)| code.trim_start().starts_with("fn ").then_some(line))
@@ -812,6 +937,54 @@ fn diagnostic(output: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_search_hint_survives_an_unrelated_confirmed_write_only() {
+        use crate::ports::{FileChange, ToolIntent, ToolResult};
+
+        let mut search = ToolExchange {
+            intent: ToolIntent {
+                execution_id: "search".into(),
+                batch_id: None,
+                call: ToolCall::Search {
+                    query: "search".into(),
+                    path: Some("src/lib.rs".into()),
+                },
+                effect: Effect::ReadOnly,
+                replay: None,
+            },
+            result: ToolResult::new(
+                ToolStatus::Ok,
+                concat!(
+                    "Matches: 2. Unreadable, non-text or oversized files skipped: 0. Limited: false.\n",
+                    "src/lib.rs:18:        Self::search();\n",
+                    "src/lib.rs:32:    fn search(\n",
+                ),
+            ),
+        };
+        assert_eq!(
+            unique_search_declaration(&search, "src/lib.rs"),
+            Some((32, "search"))
+        );
+        assert!(unique_search_declaration(&search, "src/foreign.rs").is_none());
+        search
+            .result
+            .output
+            .push_str("src/lib.rs:37:    fn search_again(\n");
+        assert!(unique_search_declaration(&search, "src/lib.rs").is_none());
+
+        let mut write = search;
+        write.intent.effect = Effect::Files(vec![FileChange {
+            path: "src/description.rs".into(),
+            before: Some("old".into()),
+            after: "new".into(),
+            preserve_displaced: false,
+        }]);
+        assert!(preserves_search_location(&write, "src/lib.rs"));
+        assert!(!preserves_search_location(&write, "src/description.rs"));
+        write.result.status = ToolStatus::Uncertain;
+        assert!(!preserves_search_location(&write, "src/lib.rs"));
+    }
 
     #[test]
     fn caller_window_stops_before_a_sibling_declaration() {

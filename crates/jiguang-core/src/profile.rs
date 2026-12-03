@@ -477,23 +477,7 @@ impl ProfileId {
         tools.retain(|tool| tool.name != "run_command" || commands_granted);
         if self.uses_version_id() {
             tools.retain(|tool| tool.name != "apply_patch");
-            tools.push(ToolSpec {
-                name: "edit_file",
-                description: "Edit one existing file using its version_id from a successful read_file, write_file, or edit_file of that path. Send unique, exact, non-overlapping old/new text replacements together.",
-                parameters: json!({
-                    "type": "object", "additionalProperties": false,
-                    "properties": {
-                        "path": {"type": "string"},
-                        "version_id": {"type": "integer", "minimum": 1},
-                        "edits": {"type": "array", "minItems": 1, "maxItems": 32, "items": {
-                            "type": "object", "additionalProperties": false,
-                            "properties": {"old": {"type": "string"}, "new": {"type": "string"}},
-                            "required": ["old", "new"]
-                        }}
-                    },
-                    "required": ["path", "version_id", "edits"]
-                }),
-            });
+            tools.push(crate::tool_specs::versioned_edit_tool());
         }
         for tool in &mut tools {
             match tool.name {

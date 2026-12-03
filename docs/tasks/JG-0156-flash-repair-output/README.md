@@ -24,3 +24,5 @@ DeepSeek 官方公布 `deepseek-flash` 支持 1,048,576 token 上下文。搜索
 新构建实报 4,919 token。回归触发真实 Cargo 编译，报 `excerpt_without_marker` 缺少闭合括号。单次复验固定一轮模型请求，到达请求次数上限时仍有 1,487 token，终局是 `BudgetExhausted`。独立评分仍未通过，最终补丁缺少工具描述，因此评分在文件范围门槛停止。编译结果取自吉光的实际登记验收。后续可以从这次写入后的事件和补丁恢复。 [前后回执](evidence/receipt.json) · [续作事件](evidence/events.jsonl) · [候选补丁](evidence/candidate.diff) · [独立评分](evidence/grade.json) · [检查点复现](evidence/checkpoint.py)
 
 复现脚本默认重建修复前状态，传入 `--after-repair` 可加载修复后的候选和事件。已离线重建写后账本并用 CLI 读取登记验收和终局。格式、严格 Clippy、248 项 Rust 测试、20 道离线任务和全部恢复场景通过。
+
+后续使用编译器给出的开括号位置完成实际修复。新诊断与候选已归档。 [写后续作](../JG-0157-compiler-opening-anchor/README.md)

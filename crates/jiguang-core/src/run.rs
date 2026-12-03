@@ -1177,6 +1177,25 @@ fn validate_reply(
             usage: reply.usage,
             retry_after_ms: None,
         })?;
+        if let DeliveryMode::VerificationEdit(actions) = mode
+            && actions.bind_file_versions
+        {
+            for request in calls.iter_mut() {
+                if let Some(bound) = bind_file_version(&request.call, &ledger.history, true)
+                    .map_err(|error| ModelError {
+                        kind: ModelErrorKind::InvalidOutput,
+                        message: error.output,
+                        usage: reply.usage,
+                        retry_after_ms: None,
+                    })?
+                {
+                    // Baseline executions accept the SHA-256 patch produced by the scoped request.
+                    request.call = bound;
+                    request.provider_call = None;
+                    reply.assistant_replay = None;
+                }
+            }
+        }
         if let Some(selection) = keep {
             restores_source = selection.restores_source;
             if calls.len() > 1 || selection.replacement.is_some() {
@@ -1519,7 +1538,7 @@ async fn execute_batch(
         }
         let call = &batch.calls[batch.next];
         let (prepared, executable) =
-            match bind_file_version(&call.call, &ledger.history, run.profile) {
+            match bind_file_version(&call.call, &ledger.history, run.profile.uses_version_id()) {
                 Ok(executable) => (
                     tools.prepare(executable.as_ref().unwrap_or(&call.call), work),
                     executable,
