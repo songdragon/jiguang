@@ -152,6 +152,58 @@ struct ObservedSource<'a> {
     source: String,
 }
 
+pub(crate) struct VerificationEdits(Vec<EditSource>);
+
+struct EditSource {
+    path: String,
+    version_id: usize,
+    digest: Option<String>,
+    ranges: Vec<String>,
+}
+
+impl VerificationEdits {
+    pub(crate) fn validate(&self, call: &ToolCall) -> Result<(), &'static str> {
+        match call {
+            ToolCall::EditFile {
+                path,
+                version_id,
+                edits,
+            } => {
+                let source = self.source(path)?;
+                if source.version_id != *version_id {
+                    return Err("Use the file version in this request's source_view.");
+                }
+                edits
+                    .iter()
+                    .try_for_each(|edit| source.require_visible(&edit.old))
+            }
+            ToolCall::ApplyPatch { edits } => edits.iter().try_for_each(|edit| {
+                let source = self.source(&edit.path)?;
+                if source.digest.as_deref() != Some(edit.expected_sha256.as_str()) {
+                    return Err("Use the SHA-256 in this request's source_view.");
+                }
+                source.require_visible(&edit.old)
+            }),
+            _ => Err("Use the offered edit tool for the prepared source."),
+        }
+    }
+
+    fn source(&self, path: &str) -> Result<&EditSource, &'static str> {
+        self.0
+            .iter()
+            .find(|source| source.path == path)
+            .ok_or("Edit only a file with source shown in this request's source_view.")
+    }
+}
+
+impl EditSource {
+    fn require_visible(&self, old: &str) -> Result<(), &'static str> {
+        (!old.is_empty() && self.ranges.iter().any(|range| range.contains(old)))
+            .then_some(())
+            .ok_or("The old text must occur in one continuous range shown in source_view. Copy it without line labels.")
+    }
+}
+
 struct FileLines<'a> {
     path: &'a str,
     version: Option<(&'a str, usize)>,
@@ -193,6 +245,20 @@ impl SourceCoverage {
 }
 
 impl<'a> SourceView<'a> {
+    pub(crate) fn verification_edits(&self) -> VerificationEdits {
+        VerificationEdits(
+            self.source_view
+                .iter()
+                .map(|file| EditSource {
+                    path: file.path.to_owned(),
+                    version_id: file.version_id,
+                    digest: file.expected_sha256.map(str::to_owned),
+                    ranges: contiguous_source(&file.source),
+                })
+                .collect(),
+        )
+    }
+
     pub(crate) fn coverage(&self) -> SourceCoverage {
         let mut coverage = SourceCoverage::default();
         for file in &self.source_view {
@@ -403,7 +469,29 @@ pub(super) fn line_number(line: &str) -> Option<usize> {
     line.split_once(" | ")?.0.parse().ok()
 }
 
-fn recorded_coverage(
+fn contiguous_source(source: &str) -> Vec<String> {
+    let mut ranges: Vec<String> = Vec::new();
+    let mut previous: Option<usize> = None;
+    for row in source.split_inclusive('\n') {
+        let Some((number, code)) = row.split_once(" | ") else {
+            continue;
+        };
+        let Ok(number) = number.parse::<usize>() else {
+            continue;
+        };
+        if previous.and_then(|line| line.checked_add(1)) == Some(number)
+            && let Some(range) = ranges.last_mut()
+        {
+            range.push_str(code);
+        } else {
+            ranges.push(code.to_owned());
+        }
+        previous = Some(number);
+    }
+    ranges
+}
+
+pub(super) fn recorded_coverage(
     history: &[ToolExchange],
     path: &str,
     mut end: usize,
@@ -573,7 +661,73 @@ pub(super) fn prepared_source<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ports::{FileChange, FileReadDigest, ToolIntent, ToolResult};
+    use crate::ports::{
+        FileChange, FileEdit, FileReadDigest, TextReplacement, ToolIntent, ToolResult,
+    };
+
+    #[test]
+    fn verification_edits_require_matching_preconditions_and_continuous_visible_text() {
+        let scope = SourceView {
+            source_view: vec![ObservedSource {
+                path: "src/lib.rs",
+                version_id: 8,
+                expected_sha256: Some("named-digest"),
+                source: "2 | let left = 2;\r\n3 | let right = 3;\r\n41 | let total = 4;\n".into(),
+            }],
+        }
+        .verification_edits();
+        let patch = |path: &str, digest: &str, old: &str| ToolCall::ApplyPatch {
+            edits: vec![FileEdit {
+                path: path.into(),
+                expected_sha256: digest.into(),
+                old: old.into(),
+                new: "changed".into(),
+            }],
+        };
+        let edit = |version| ToolCall::EditFile {
+            path: "src/lib.rs".into(),
+            version_id: version,
+            edits: vec![TextReplacement {
+                old: "let left = 2;".into(),
+                new: "let left = 4;".into(),
+            }],
+        };
+        assert!(scope.validate(&edit(8)).is_ok());
+        assert!(scope.validate(&edit(7)).is_err());
+        assert!(
+            scope
+                .validate(&patch(
+                    "src/lib.rs",
+                    "named-digest",
+                    "let left = 2;\r\nlet right = 3;"
+                ))
+                .is_ok()
+        );
+        assert!(
+            scope
+                .validate(&patch(
+                    "src/lib.rs",
+                    "named-digest",
+                    "let right = 3;\r\nlet total = 4;"
+                ))
+                .is_err()
+        );
+        assert!(
+            scope
+                .validate(&patch("src/lib.rs", "named-digest", "fn observation"))
+                .is_err()
+        );
+        assert!(
+            scope
+                .validate(&patch("src/lib.rs", "other-digest", "let left = 2;"))
+                .is_err()
+        );
+        assert!(
+            scope
+                .validate(&patch("src/other.rs", "named-digest", "let left = 2;"))
+                .is_err()
+        );
+    }
 
     fn exchange(call: ToolCall, effect: Effect, output: impl Into<String>) -> ToolExchange {
         ToolExchange {

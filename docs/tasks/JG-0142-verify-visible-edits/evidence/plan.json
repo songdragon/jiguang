@@ -1,0 +1,48 @@
+{
+  "benchmark": "JG-0073/search",
+  "cold_start": false,
+  "desktop_rerun": false,
+  "trials": {
+    "official/deepseek-search": {
+      "base_commit": "797d0ac",
+      "checkpoint_patch_sha256": "a70a12895ce020677bfa9ec77d787479b523c9317162ed6f2bed3858db1bd66c",
+      "checkpoint_run_id": "e75cecc3-3ee1-4cef-a616-197d84269912",
+      "candidate_binary_sha256": "6b9c867d9ececf78109b10b4c52fd073019ba373085cbf24829267691a202c0b",
+      "known_tokens": 10011,
+      "independent_pass": false
+    },
+    "official/glm-search": {
+      "base_commit": "797d0ac",
+      "checkpoint_patch_sha256": "2eac5acb05257580595ba302b7d3e01bd2872f0971af05ef671b70d9c3ca1db1",
+      "checkpoint_run_id": "767e7460-38c6-479e-b8f0-3a3656ec40d4",
+      "candidate_binary_sha256": "6b9c867d9ececf78109b10b4c52fd073019ba373085cbf24829267691a202c0b",
+      "known_tokens": 4571,
+      "independent_pass": false
+    },
+    "closeout/deepseek-search": {
+      "base_commit": "797d0ac",
+      "checkpoint_patch_sha256": "f3c84e59b1fcba0567e528a5dfe6416668becddb3b3925e7d85ff170e75d5d66",
+      "checkpoint_run_id": "b3f4fbcb-2952-4967-9f0f-cc91dfa22940",
+      "candidate_binary_sha256": "d45098f8346adc34fe273d255a38d7efe504c6c453edad52f87e4c5c013500d6",
+      "known_tokens": 4775,
+      "independent_pass": false
+    },
+    "closeout/glm-search": {
+      "base_commit": "797d0ac",
+      "checkpoint_patch_sha256": "a5b062d24cd95e302a9a25cc29e496040a19545ec03fc4928d66a6f7a67aa8b9",
+      "checkpoint_run_id": "ff666341-82ea-45c1-acdf-1a56d02d20ec",
+      "candidate_binary_sha256": "d45098f8346adc34fe273d255a38d7efe504c6c453edad52f87e4c5c013500d6",
+      "known_tokens": 2948,
+      "independent_pass": false
+    },
+    "fixture-official/deepseek-search": {
+      "base_commit": "797d0ac",
+      "checkpoint_patch_sha256": "f3c84e59b1fcba0567e528a5dfe6416668becddb3b3925e7d85ff170e75d5d66",
+      "checkpoint_run_id": "b3f4fbcb-2952-4967-9f0f-cc91dfa22940",
+      "candidate_binary_sha256": "9330089614b4c153cb6605961d9debcddcb054ce27d4574d34dee5eaf9b5e439",
+      "known_tokens": 6343,
+      "independent_pass": false
+    }
+  },
+  "known_tokens_total": 28648
+}

@@ -1,0 +1,351 @@
+{
+  "binary_sha256": "6b9c867d9ececf78109b10b4c52fd073019ba373085cbf24829267691a202c0b",
+  "model": {
+    "provider": "messages",
+    "vendor": "anthropic",
+    "model": "glm-5.4",
+    "endpoint": "https://open.bigmodel.cn/api/anthropic/v1/messages",
+    "api_key_env": "GLM_API_KEY"
+  },
+  "profile": "baseline-v1",
+  "run_id": "ff666341-82ea-45c1-acdf-1a56d02d20ec",
+  "resumed_from": "767e7460-38c6-479e-b8f0-3a3656ec40d4",
+  "budget": {
+    "steps": 2,
+    "tools": 30,
+    "tokens": 10600,
+    "seconds": 180,
+    "request_seconds": 55,
+    "input_bytes": 32000,
+    "output_tokens": 3500
+  },
+  "requests": [
+    {
+      "seq": 191,
+      "attempt": 1,
+      "input_bytes": 12892,
+      "token_reservation": {
+        "input": {
+          "tokens": 6079,
+          "method": "receipt_calibrated"
+        },
+        "output_tokens": 3500
+      },
+      "usage": {
+        "input_tokens": 3452,
+        "output_tokens": 1119
+      },
+      "error": null,
+      "input_sample": null
+    }
+  ],
+  "tools": [
+    {
+      "seq": 186,
+      "call": {
+        "tool": "read_file",
+        "path": "crates/jiguang-platform/src/tools.rs",
+        "start_line": 432,
+        "end_line": 464
+      },
+      "status": "ok",
+      "result_seq": 187
+    },
+    {
+      "seq": 189,
+      "call": {
+        "tool": "read_file",
+        "path": "crates/jiguang-platform/src/tools.rs",
+        "start_line": 1,
+        "end_line": 26
+      },
+      "status": "ok",
+      "result_seq": 190
+    },
+    {
+      "seq": 194,
+      "call": {
+        "tool": "apply_patch",
+        "edits": [
+          {
+            "path": "crates/jiguang-platform/src/tools.rs",
+            "expected_sha256": "3a4c4423f7d55c532341b1ba26ade746527d1d73b4936324c401928a15d06045",
+            "old": "        Ok((\n            format!(\n                \"Matches: {hits}. Unreadable, non-text or oversized files skipped: {skipped}. Limited: {truncated}.\\n\"\n            ),\n            output,\n        ))\n    }\n",
+            "new": "        Ok((\n            format!(\n                \"Matches: {hits}. Unreadable, non-text or oversized files skipped: {skipped}. Limited: {truncated}.\\n\"\n            ),\n            output,\n        ))\n    }\n\n    fn search_preview(line: &str, query: &str) -> String {\n        const LIMIT: usize = 512;\n        if line.len() <= LIMIT {\n            return line.to_string();\n        }\n        let Some(match_start) = line.find(query) else {\n            return line.to_string();\n        };\n        let budget = LIMIT - 2;\n        let mut start = match_start;\n        let mut end = start.saturating_add(budget).min(line.len());\n        if end == line.len() && line.len() > budget {\n            start = line.len() - budget;\n        }\n        while !line.is_char_boundary(start) {\n            start += 1;\n        }\n        while !line.is_char_boundary(end) {\n            end -= 1;\n        }\n        let mut preview = String::with_capacity(LIMIT);\n        if start > 0 {\n            preview.push('…');\n        }\n        preview.push_str(&line[start..end]);\n        if end < line.len() {\n            preview.push('…');\n        }\n        preview\n    }\n"
+          }
+        ]
+      },
+      "status": "ok",
+      "result_seq": 195
+    },
+    {
+      "seq": 197,
+      "call": {
+        "tool": "verify",
+        "criterion_id": "behavior"
+      },
+      "status": "error",
+      "result_seq": 198
+    },
+    {
+      "seq": 200,
+      "call": {
+        "tool": "verify",
+        "criterion_id": "compile"
+      },
+      "status": "error",
+      "result_seq": 201
+    },
+    {
+      "seq": 203,
+      "call": {
+        "tool": "verify",
+        "criterion_id": "format"
+      },
+      "status": "ok",
+      "result_seq": 204
+    },
+    {
+      "seq": 206,
+      "call": {
+        "tool": "verify",
+        "criterion_id": "quality"
+      },
+      "status": "error",
+      "result_seq": 207
+    },
+    {
+      "seq": 209,
+      "call": {
+        "tool": "verify",
+        "criterion_id": "regression"
+      },
+      "status": "error",
+      "result_seq": 210
+    }
+  ],
+  "checks": [
+    {
+      "task_revision": 1,
+      "criterion_id": "behavior",
+      "argv": [
+        "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+        "-I",
+        "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+        "behavior",
+        "--case",
+        "/private/tmp/jg132/cold-matrix/glm-search"
+      ],
+      "exit_code": 101,
+      "before": {
+        "fingerprint": "0dcbb1bcd5f3b94d2e81f0d790bb568094d13e35424d8a3c4c67f1581900df7f",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "after": {
+        "fingerprint": "0dcbb1bcd5f3b94d2e81f0d790bb568094d13e35424d8a3c4c67f1581900df7f",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "seq": 198,
+      "diagnostic": [
+        "error[E0425]: cannot find function `search_preview` in this scope",
+        "error: could not compile `jiguang-platform` (lib) due to 1 previous error"
+      ]
+    },
+    {
+      "task_revision": 1,
+      "criterion_id": "compile",
+      "argv": [
+        "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+        "-I",
+        "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+        "compile",
+        "--case",
+        "/private/tmp/jg132/cold-matrix/glm-search"
+      ],
+      "exit_code": 101,
+      "before": {
+        "fingerprint": "0dcbb1bcd5f3b94d2e81f0d790bb568094d13e35424d8a3c4c67f1581900df7f",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "after": {
+        "fingerprint": "0dcbb1bcd5f3b94d2e81f0d790bb568094d13e35424d8a3c4c67f1581900df7f",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "seq": 201,
+      "diagnostic": [
+        "error[E0425]: cannot find function `search_preview` in this scope",
+        "error: could not compile `jiguang-platform` (lib) due to 1 previous error",
+        "error: could not compile `jiguang-platform` (lib test) due to 1 previous error"
+      ]
+    },
+    {
+      "task_revision": 1,
+      "criterion_id": "format",
+      "argv": [
+        "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+        "-I",
+        "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+        "format",
+        "--case",
+        "/private/tmp/jg132/cold-matrix/glm-search"
+      ],
+      "exit_code": 0,
+      "before": {
+        "fingerprint": "0dcbb1bcd5f3b94d2e81f0d790bb568094d13e35424d8a3c4c67f1581900df7f",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "after": {
+        "fingerprint": "0dcbb1bcd5f3b94d2e81f0d790bb568094d13e35424d8a3c4c67f1581900df7f",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "seq": 204,
+      "diagnostic": []
+    },
+    {
+      "task_revision": 1,
+      "criterion_id": "quality",
+      "argv": [
+        "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+        "-I",
+        "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+        "quality",
+        "--case",
+        "/private/tmp/jg132/cold-matrix/glm-search"
+      ],
+      "exit_code": 101,
+      "before": {
+        "fingerprint": "0dcbb1bcd5f3b94d2e81f0d790bb568094d13e35424d8a3c4c67f1581900df7f",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "after": {
+        "fingerprint": "0dcbb1bcd5f3b94d2e81f0d790bb568094d13e35424d8a3c4c67f1581900df7f",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "seq": 207,
+      "diagnostic": [
+        "error[E0425]: cannot find function `search_preview` in this scope",
+        "error: could not compile `jiguang-platform` (lib) due to 1 previous error",
+        "error: could not compile `jiguang-platform` (lib test) due to 1 previous error"
+      ]
+    },
+    {
+      "task_revision": 1,
+      "criterion_id": "regression",
+      "argv": [
+        "cargo",
+        "test",
+        "-p",
+        "jiguang-cli",
+        "--test",
+        "search_preview",
+        "--locked",
+        "--offline",
+        "--target-dir",
+        "/private/tmp/jg132/cold-matrix/glm-search/target"
+      ],
+      "exit_code": 101,
+      "before": {
+        "fingerprint": "0dcbb1bcd5f3b94d2e81f0d790bb568094d13e35424d8a3c4c67f1581900df7f",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "after": {
+        "fingerprint": "0dcbb1bcd5f3b94d2e81f0d790bb568094d13e35424d8a3c4c67f1581900df7f",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "seq": 210,
+      "diagnostic": [
+        "error: no test target named `search_preview` in `jiguang-cli` package"
+      ]
+    }
+  ],
+  "report": {
+    "outcome": "budget_exhausted",
+    "steps": 1,
+    "tools": 8,
+    "known_tokens": 4571,
+    "estimated_tokens": 0,
+    "unmeasured_requests": 0,
+    "token_budget_overrun": 0,
+    "workspace_diff": {
+      "id": "029a0b995ad93b0a5e08ed84ee2bab6f76fbbdd8f1948d2024e1262475657baf",
+      "bytes": 3583,
+      "truncated": false
+    },
+    "workspace_snapshot": {
+      "fingerprint": "0dcbb1bcd5f3b94d2e81f0d790bb568094d13e35424d8a3c4c67f1581900df7f",
+      "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+    },
+    "verified_checks": [
+      {
+        "criterion_id": "format",
+        "argv": [
+          "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+          "-I",
+          "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+          "format",
+          "--case",
+          "/private/tmp/jg132/cold-matrix/glm-search"
+        ],
+        "artifacts": [
+          {
+            "id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "bytes": 0,
+            "truncated": false
+          },
+          {
+            "id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "bytes": 0,
+            "truncated": false
+          }
+        ],
+        "evidence": {
+          "task_revision": 1,
+          "criterion_id": "format",
+          "argv": [
+            "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+            "-I",
+            "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+            "format",
+            "--case",
+            "/private/tmp/jg132/cold-matrix/glm-search"
+          ],
+          "exit_code": 0,
+          "before": {
+            "fingerprint": "0dcbb1bcd5f3b94d2e81f0d790bb568094d13e35424d8a3c4c67f1581900df7f",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "after": {
+            "fingerprint": "0dcbb1bcd5f3b94d2e81f0d790bb568094d13e35424d8a3c4c67f1581900df7f",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          }
+        }
+      }
+    ],
+    "missing_criteria": [
+      "behavior",
+      "compile",
+      "quality",
+      "regression"
+    ],
+    "missing_checks": [
+      {
+        "criterion_id": "behavior",
+        "reason": "failed"
+      },
+      {
+        "criterion_id": "compile",
+        "reason": "failed"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "failed"
+      },
+      {
+        "criterion_id": "regression",
+        "reason": "failed"
+      }
+    ],
+    "message": "Token budget has 6029 remaining. Required context is estimated at 7081 input tokens and needs 2048 output tokens."
+  },
+  "candidate_sha256": "a5b062d24cd95e302a9a25cc29e496040a19545ec03fc4928d66a6f7a67aa8b9"
+}

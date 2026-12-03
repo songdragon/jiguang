@@ -1,0 +1,13 @@
+{
+  "task": "search",
+  "patch_sha256": "f3c84e59b1fcba0567e528a5dfe6416668becddb3b3925e7d85ff170e75d5d66",
+  "scope": false,
+  "checks": {
+    "behavior": true,
+    "independent_behavior": false,
+    "compile": true,
+    "format": true,
+    "quality": false,
+    "regression": true
+  }
+}

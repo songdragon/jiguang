@@ -58,3 +58,5 @@ Flash 的定向编辑使用已有的关闭 thinking 的请求形式，即使同�
 ## 后续验证依据
 
 Flash 已证明在相同总预算下可将编译诊断变成有效写入。下一轮需要同时引入剩余任务约束与当前失败位置，完成工具说明、Rustfmt、Clippy 和隐藏行为。GLM 的后续写入使用了当前文件哈希，却替换了与诊断无关的旧文本。先验证补丁替换范围与实际送模的连续源码一致，再为同文件补齐定义准备足够源码。GPT 的机器审查重复读取当前已通过验收的补丁和项目说明，仍需对读取覆盖度与完成判定做同条件对照。三款候选的冷启动胜出目标继续沿用原题与原独立验收。 [Antigravity 复盘](../JG-0073-blind-self-development/evidence/discussion-antigravity.md) · [ZCode 复盘](../JG-0073-blind-self-development/evidence/discussion-zcode.md) · [冻结桌面基准](../JG-0073-blind-self-development/evidence/desktop-baseline/README.md)
+
+[JG-0142](../JG-0142-verify-visible-edits/README.md) 记录了定向补丁写入前的源码校验，以及 Flash 和 GLM 在真实搜索检查点上的后续结果。

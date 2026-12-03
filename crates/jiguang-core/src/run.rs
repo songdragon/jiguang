@@ -5,7 +5,7 @@ use tokio::time::{Instant, sleep, timeout};
 
 use crate::{
     completion,
-    context::{Context, SourceCoverage, successful_discovery},
+    context::{Context, SourceCoverage, VerificationEdits, successful_discovery},
     event::{BatchStop, Envelope, Event, EventStore, Ledger},
     model::ModelTurn,
     model::{
@@ -706,7 +706,9 @@ async fn drive(
                     pending_creation,
                     cli_edit_ready,
                 ),
-                None if verification_edit => DeliveryMode::VerificationEdit,
+                None if let Some(scope) = verification_edit.as_ref() => {
+                    DeliveryMode::VerificationEdit(scope)
+                }
                 None => DeliveryMode::Normal(pending_creation),
             };
             validate_reply(
@@ -956,7 +958,7 @@ async fn drive(
                             return Ok(outcome);
                         }
                     }
-                } else if (focused || verification_edit || review_turn.is_some())
+                } else if (focused || verification_edit.is_some() || review_turn.is_some())
                     && let Some(outcome) = closeout_format::verify_edit(
                         ledger,
                         store,
@@ -1033,7 +1035,7 @@ fn recover_pending(
 enum DeliveryMode<'a> {
     Normal(Option<&'a std::path::Path>),
     Regression,
-    VerificationEdit,
+    VerificationEdit(&'a VerificationEdits),
     CliContract(
         &'a [&'a str],
         &'a SourceCoverage,
@@ -1093,14 +1095,10 @@ fn validate_reply(
                         .map_or(Ok(()), |budget| budget.validate_compact_batch(calls))
                         .map(|()| None),
                     DeliveryMode::CliContract(..) => Ok(None),
-                    DeliveryMode::VerificationEdit => calls.iter().all(|request| {
-                        let named = |path: &str| ledger.task.names_path(std::path::Path::new(path));
-                        match &request.call {
-                            ToolCall::EditFile { path, .. } => named(path),
-                            ToolCall::ApplyPatch { edits } => edits.iter().all(|edit| named(&edit.path)),
-                            _ => false,
-                        }
-                    }).then_some(None).ok_or("Use the offered edit tool on a named task file shown in the current source view."),
+                    DeliveryMode::VerificationEdit(visible) => calls
+                        .iter()
+                        .try_for_each(|request| visible.validate(&request.call))
+                        .map(|()| None),
                     DeliveryMode::FirstAction(action, visible, restored) => action
                         .select(calls, delivery, ledger, visible, restored)
                         .map(Some),

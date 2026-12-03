@@ -66,12 +66,21 @@ impl Context<'_> {
         );
         if let Some(failure) = compiler_failure {
             let diagnostic = failure["untrusted_diagnostic"].as_str().unwrap_or_default();
-            if diagnostic.contains("error[E0425]: cannot find function")
-                && let Some(path) = windows.first().map(|window| window.path.clone())
-            {
-                add_window(&mut windows, &path, 1, 26);
+            if let Some((path, site, symbol)) = missing_function_site(diagnostic) {
+                trim_to_caller(self.history, &mut windows, diagnostic, path, site, symbol);
+                if let Some(path) = path.to_str()
+                    && self.task.names_path(Path::new(path))
+                    && !matching_sibling(self.history, diagnostic, &windows)
+                {
+                    add_window(&mut windows, path, 1, 26);
+                }
             }
             return windows;
+        }
+        if !windows.is_empty()
+            && let Some(path) = self.unchanged_companion(&windows)
+        {
+            add_window(&mut windows, &path, 1, 36);
         }
         let recent = self
             .history
@@ -106,6 +115,25 @@ impl Context<'_> {
             }
         }
         windows
+    }
+
+    fn unchanged_companion(&self, windows: &[SourceWindow]) -> Option<String> {
+        if self.changed_paths.is_empty() {
+            return None;
+        }
+        let paths = self.task.named_files();
+        let mut companions = paths.into_iter().filter(|path| {
+            path.ends_with(".rs")
+                && !self.changed_paths.contains(path)
+                && !windows.iter().any(|window| window.path == *path)
+                && !self
+                    .task
+                    .acceptance_criteria
+                    .iter()
+                    .any(|check| check.after_write.as_ref() == Some(path))
+        });
+        let path = companions.next()?;
+        companions.next().is_none().then_some(path)
     }
 
     pub(crate) fn verification_read(&self, windows: &[SourceWindow]) -> Option<ToolCall> {
@@ -146,9 +174,10 @@ impl Context<'_> {
             return false;
         };
         let coverage = view.coverage();
-        windows
-            .iter()
-            .all(|window| coverage.contains_range(&window.path, window.start, window.end))
+        windows.iter().all(|window| {
+            let end = source_view::recorded_coverage(self.history, &window.path, window.end).1;
+            end >= window.start && coverage.contains_range(&window.path, window.start, end)
+        })
     }
 
     pub(crate) fn verification_edit_output_floor(&self, failures: &[Value]) -> u64 {
@@ -161,7 +190,16 @@ impl Context<'_> {
                         || line.starts_with("error: unexpected closing delimiter")
                 })
             });
-        if localized_syntax { 768 } else { 2048 }
+        let existing_definition = local_compiler_failure(failures, self.task)
+            .and_then(|failure| failure["untrusted_diagnostic"].as_str())
+            .is_some_and(|log| {
+                matching_sibling(self.history, log, &self.verification_windows(failures))
+            });
+        if localized_syntax || existing_definition {
+            768
+        } else {
+            2048
+        }
     }
 
     fn verification_view(&self, windows: &[SourceWindow]) -> Option<SourceView<'_>> {
@@ -190,6 +228,28 @@ impl Context<'_> {
         let diagnostics = compiler_failure.map_or(failures, std::slice::from_ref);
         facts["failed_registered_checks"] = json!(diagnostics);
         facts["omitted_tool_exchanges"] = json!(self.omitted_tool_exchanges + self.history.len());
+        let unchanged: std::collections::BTreeSet<_> = windows
+            .iter()
+            .map(|window| &window.path)
+            .filter(|path| {
+                !self.changed_paths.contains(path)
+                    && !self
+                        .task
+                        .acceptance_criteria
+                        .iter()
+                        .any(|check| check.after_write.as_ref() == Some(*path))
+            })
+            .collect();
+        if edit_ready && !unchanged.is_empty() {
+            facts["unchanged_named_files_visible"] = json!(unchanged);
+        }
+        let fixture = edit_ready
+            .then(|| self.observed_fixture_in_scope(windows))
+            .flatten();
+        if let Some((target, example)) = fixture {
+            facts["observed_fake_fixture"] = json!({ "target": target, "example": example,
+                "contract": crate::context::FAKE_CLI_FIXTURE });
+        }
         let mut items = vec![
             PromptItem::Instructions(if self.profile.uses_version_id() {
                 "Use each current check diagnostic to make the next required change. Use retained source and version_id for exact edits. Read only a missing source range or diagnostic artifact."
@@ -211,6 +271,24 @@ impl Context<'_> {
                 "Repair the compile failure first. If a call needs a missing helper, include its definition in the same patch. Other registered checks still need passing evidence after the repair.",
             ));
         }
+        if compiler_failure
+            .and_then(|failure| failure["untrusted_diagnostic"].as_str())
+            .is_some_and(|log| matching_sibling(self.history, log, windows))
+        {
+            items.push(PromptItem::Instructions(
+                "The neighboring declaration already defines the missing symbol. Check its scope. If it is an associated function of this impl, qualify the existing call with Self:: and keep the definition.",
+            ));
+        }
+        if edit_ready && !unchanged.is_empty() {
+            items.push(PromptItem::Instructions(
+                "If the task explicitly requires a related description or caller change in an unchanged named file shown below, include that required edit in the same batch when feasible. Use the shown preconditions for each file.",
+            ));
+        }
+        if fixture.is_some() {
+            items.push(PromptItem::Instructions(
+                "The registered integration test must exercise behavior. The observed sibling starts the actual CLI with --fake-script and a fixture --accept criterion, then uses a Fake verify turn for that same criterion before finishing. Assert the recorded tool result; constructing a fixture alone does not verify behavior."
+            ));
+        }
         if let Some(view) = self.verification_view(windows) {
             items.push(PromptItem::SourceView(view));
         }
@@ -225,6 +303,107 @@ impl Context<'_> {
             allow_tools: self.remaining_tool_calls > 0,
         }
     }
+
+    fn observed_fixture_in_scope(&self, windows: &[SourceWindow]) -> Option<(&str, &str)> {
+        self.task
+            .acceptance_criteria
+            .iter()
+            .filter_map(|check| check.after_write.as_deref())
+            .filter(|target| windows.iter().any(|window| window.path == *target))
+            .find_map(|target| {
+                self.observed_fake_fixture(Path::new(target))
+                    .map(|example| (target, example))
+            })
+    }
+}
+
+fn missing_function_site(diagnostic: &str) -> Option<(&Path, usize, &str)> {
+    let mut lines = diagnostic.lines();
+    let error = lines.find(|line| line.starts_with("error[E0425]: cannot find function "))?;
+    let symbol = error.split('`').nth(1)?;
+    let (path, site) = compiler_location(lines.next()?)?;
+    Some((path, site, symbol))
+}
+
+fn trim_to_caller(
+    history: &[ToolExchange],
+    windows: &mut [SourceWindow],
+    diagnostic: &str,
+    path: &Path,
+    site: usize,
+    symbol: &str,
+) {
+    let Some(path) = path.to_str() else { return };
+    let Some(window) = windows
+        .iter_mut()
+        .find(|window| window.contains(path, site))
+    else {
+        return;
+    };
+    if let Some((boundary, name)) = following_declaration(history, path, site)
+        && name != symbol
+        && boundary <= window.end
+        && !diagnostic
+            .lines()
+            .filter_map(compiler_location)
+            .any(|(reported, line)| {
+                reported == Path::new(path) && (boundary..=window.end).contains(&line)
+            })
+    {
+        window.end = boundary - 1;
+    }
+}
+
+fn matching_sibling(history: &[ToolExchange], diagnostic: &str, windows: &[SourceWindow]) -> bool {
+    let Some((path, site, symbol)) = missing_function_site(diagnostic) else {
+        return false;
+    };
+    let Some(path) = path.to_str() else {
+        return false;
+    };
+    following_declaration(history, path, site).is_some_and(|(line, name)| {
+        name == symbol && windows.iter().any(|window| window.contains(path, line))
+    })
+}
+
+fn following_declaration<'a>(
+    history: &'a [ToolExchange],
+    path: &str,
+    site: usize,
+) -> Option<(usize, &'a str)> {
+    history
+        .iter()
+        .rev()
+        .take_while(|entry| !entry.may_change_workspace())
+        .filter_map(source_view::observed_read)
+        .filter(|(observed_path, _, _)| *observed_path == path)
+        .find_map(|(_, _, source)| next_function(source, site))
+}
+
+fn next_function(source: &str, site: usize) -> Option<(usize, &str)> {
+    let mut rows = source.lines().filter_map(|line| {
+        let (number, code) = line.split_once(" | ")?;
+        Some((number.parse::<usize>().ok()?, code))
+    });
+    let (_, caller) = rows.find(|(line, _)| *line == site)?;
+    let indentation = caller.len() - caller.trim_start().len();
+    rows.find_map(|(line, code)| {
+        let trimmed = code.trim_start();
+        // A more deeply indented helper still belongs to the caller's surrounding block.
+        let (qualifiers, declaration) = trimmed.split_once("fn ")?;
+        let name = declaration
+            .split(|character: char| !character.is_alphanumeric() && character != '_')
+            .next()?;
+        (code.len() - trimmed.len() < indentation
+            && !name.is_empty()
+            && qualifiers.split_ascii_whitespace().all(|word| {
+                matches!(
+                    word,
+                    "pub" | "pub(crate)" | "pub(super)" | "async" | "unsafe" | "const"
+                )
+            }))
+        .then_some((line, name))
+    })
 }
 
 fn local_compiler_failure<'a>(failures: &'a [Value], task: &Task) -> Option<&'a Value> {
@@ -240,6 +419,12 @@ fn local_compiler_failure<'a>(failures: &'a [Value], task: &Task) -> Option<&'a 
 
 fn diagnostic_windows(task: &Task, failures: &[Value]) -> Vec<SourceWindow> {
     let mut windows = Vec::new();
+    let failed_quality_without_compile = failures
+        .iter()
+        .any(|failure| failure["criterion_id"] == "quality")
+        && failures
+            .iter()
+            .all(|failure| failure["criterion_id"] != "compile");
     for (path, line) in failures
         .iter()
         .filter_map(|failure| failure["untrusted_diagnostic"].as_str())
@@ -250,7 +435,13 @@ fn diagnostic_windows(task: &Task, failures: &[Value]) -> Vec<SourceWindow> {
             && path.extension().is_some_and(|ext| ext == "rs")
             && let Some(path) = path.to_str()
         {
-            let (before, after) = if line < 48 { (32, 61) } else { (12, 20) };
+            let (before, after) = if line < 48 {
+                (32, 61)
+            } else if failed_quality_without_compile && line < 128 {
+                (34, 38)
+            } else {
+                (12, 20)
+            };
             add_window(
                 &mut windows,
                 path,
@@ -324,6 +515,20 @@ fn diagnostic(output: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn caller_window_stops_before_a_sibling_declaration() {
+        let source = concat!(
+            "70 |             missing_helper();\n",
+            "71 |             fn nested_helper() {}\n",
+            "72 |         }\n",
+            "73 |     }\n",
+            "74 |     // A fn mentioned in a comment.\n",
+            "75 |     pub(crate) async fn next_method(&self) {\n",
+        );
+        assert_eq!(next_function(source, 70), Some((75, "next_method")));
+        assert_eq!(next_function(source, 75), None);
+    }
 
     #[test]
     fn compiler_sites_are_merged_without_crossing_the_requested_source_scope() {

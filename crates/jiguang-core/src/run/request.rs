@@ -1,7 +1,7 @@
 use crate::{
     context::{
         Context, HistoricalBaselineFailure, ObservedCheck, PreEditFailure, PromptItem,
-        RepeatedFailure, RequestPresentation, SourceCoverage,
+        RepeatedFailure, RequestPresentation, SourceCoverage, VerificationEdits,
     },
     event::Ledger,
     model::{
@@ -198,7 +198,7 @@ pub(super) struct PreparedRequest {
     pub(super) compact_delivery: bool,
     pub(super) cli_contract: bool,
     pub(super) cli_edit_ready: bool,
-    pub(super) verification_edit: bool,
+    pub(super) verification_edit: Option<VerificationEdits>,
     pub(super) compact_named_review: bool,
     pub(super) first_action: Option<FirstAction>,
     pub(super) visible_source: SourceCoverage,
@@ -908,13 +908,31 @@ pub(super) fn prepare_request(
         };
         let output_budget_for_mode = input.max_output_tokens;
         let completion_only = mode.completion_only();
-        let verification_edit = matches!(
+        let verification_edit_ready = matches!(
             mode,
             RequestMode::VerificationRepair {
                 edit_ready: true,
                 ..
             }
         );
+        let source_view = input.items.iter().find_map(|item| match item {
+            PromptItem::SourceView(view) => Some(view),
+            _ => None,
+        });
+        let verification_edit = if verification_edit_ready {
+            Some(
+                source_view
+                    .ok_or_else(|| {
+                        (
+                            RunOutcome::Failed,
+                            "The prepared edit has no source view.".to_owned(),
+                        )
+                    })?
+                    .verification_edits(),
+            )
+        } else {
+            None
+        };
         let repair_only = matches!(mode, RequestMode::Repair(_) | RequestMode::CompactRepair(_));
         let compact_delivery = matches!(mode, RequestMode::CompactDelivery { .. });
         let cli_contract = matches!(mode, RequestMode::CliContract(_));
@@ -925,10 +943,7 @@ pub(super) fn prepare_request(
         };
         let visible_source = || {
             if matches!(first_action, Some(FirstAction::InspectVisible))
-                && let Some(view) = input.items.iter().find_map(|item| match item {
-                    PromptItem::SourceView(view) => Some(view),
-                    _ => None,
-                })
+                && let Some(view) = source_view
             {
                 return view.coverage();
             }
