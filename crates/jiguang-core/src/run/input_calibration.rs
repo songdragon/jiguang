@@ -34,6 +34,7 @@ impl InputSample {
 pub(super) enum InputProjection {
     Regular,
     Responses,
+    ResponsesPrewrite,
     ScopedCompiler,
     ScopedEdit,
     CompactFlashFirstEdit,
@@ -73,11 +74,26 @@ impl Observations {
     }
 
     fn concordant_pair(&self, shape: InputSample) -> bool {
-        self.count == 2
-            && self.highest_input_rate <= self.lowest_input_rate + self.lowest_input_rate / 10
-            && self.largest_bytes <= self.smallest_bytes + self.smallest_bytes / 8
+        self.has_concordant_pair(8)
             && shape.bytes >= self.smallest_bytes - self.smallest_bytes / 8
             && shape.bytes <= self.largest_bytes + self.largest_bytes / 8
+    }
+
+    fn has_concordant_pair(&self, size_divisor: u64) -> bool {
+        self.count == 2
+            && self.highest_input_rate <= self.lowest_input_rate + self.lowest_input_rate / 10
+            && self.largest_bytes <= self.smallest_bytes + self.smallest_bytes / size_divisor
+    }
+
+    fn prewrite_growth(&self, shape: InputSample) -> Option<u64> {
+        let in_range = shape.bytes >= self.smallest_bytes.div_ceil(2)
+            && shape.bytes <= self.largest_bytes.saturating_add(self.largest_bytes / 2);
+        if !in_range || (self.count < MIN_SAMPLES && !self.has_concordant_pair(4)) {
+            return None;
+        }
+        // Charge additional bytes past the ordinary sample range at the wire-byte bound.
+        let comparable = self.largest_bytes.saturating_add(self.largest_bytes / 4);
+        Some(shape.bytes.saturating_sub(comparable))
     }
 }
 
@@ -134,9 +150,11 @@ impl InputCalibration {
         };
         let concordant_pair =
             matches!(projection, InputProjection::Responses) && samples.concordant_pair(shape);
-        if !samples.comparable_size(shape, minimum) && !concordant_pair {
-            return None;
-        }
+        let growth = match projection {
+            InputProjection::ResponsesPrewrite => samples.prewrite_growth(shape)?,
+            _ if samples.comparable_size(shape, minimum) || concordant_pair => 0,
+            _ => return None,
+        };
         let non_ascii_limit = samples
             .highest_non_ascii_rate
             .saturating_add(NON_ASCII_MARGIN);
@@ -144,6 +162,10 @@ impl InputCalibration {
         let extra = match projection {
             InputProjection::Regular | InputProjection::Responses if concentration == 0 => 0,
             InputProjection::Regular | InputProjection::Responses => return None,
+            // Newly retained localized source and policy text may be denser than the samples.
+            InputProjection::ResponsesPrewrite => shape
+                .non_ascii_bytes
+                .saturating_sub(samples.largest_non_ascii_bytes),
             // A compact projection can remove ASCII while retaining the same multilingual
             // instructions. Reserve separately for the increased share seen in this body.
             InputProjection::CompactFlashFirstEdit
@@ -162,6 +184,7 @@ impl InputCalibration {
             .saturating_mul(samples.highest_input_rate.saturating_add(INPUT_MARGIN))
             .div_ceil(RATE_SCALE)
             .saturating_add(ENVELOPE_TOKENS)
+            .saturating_add(growth)
             .saturating_add(extra);
         Some(InputTokenEstimate {
             tokens,
@@ -367,6 +390,42 @@ mod tests {
         assert!(
             calibration
                 .estimate(shape, InputProjection::Responses)
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn prewrite_reserves_extra_for_growing_request_and_localized_source() {
+        // Request geometry from the third event-pagination turn in JG-0114.
+        let shape = |bytes, non_ascii_bytes| InputSample {
+            bytes,
+            non_ascii_bytes,
+            scoped_edit: false,
+        };
+        let mut calibration = InputCalibration::new(true);
+        for (bytes, tokens) in [(13_920, 3_116), (14_176, 3_198)] {
+            calibration.record(Some(shape(bytes, 1_791)), Some(usage(tokens)), None, true);
+        }
+        let expanded = shape(18_054, 3_129);
+        assert!(
+            calibration
+                .estimate(expanded, InputProjection::Responses)
+                .is_none()
+        );
+        let ascii = calibration
+            .estimate(
+                shape(expanded.bytes, 1_791),
+                InputProjection::ResponsesPrewrite,
+            )
+            .unwrap();
+        let selected = calibration
+            .estimate(expanded, InputProjection::ResponsesPrewrite)
+            .unwrap();
+        assert_eq!(selected.tokens - ascii.tokens, 3_129 - 1_791);
+        assert!(selected.tokens + 6_000 <= 13_525);
+        assert!(
+            calibration
+                .estimate(shape(21_265, 3_129), InputProjection::ResponsesPrewrite)
                 .is_none()
         );
     }

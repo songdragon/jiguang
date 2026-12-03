@@ -1,0 +1,375 @@
+{
+  "jg114/openai-events": [
+    {
+      "seq": 3,
+      "bytes": 11498,
+      "recorded_bytes": 13920,
+      "output_limit": 6000,
+      "sections": {
+        "project_and_task": 5423,
+        "feedback": 439
+      },
+      "repeated": []
+    },
+    {
+      "seq": 8,
+      "bytes": 13192,
+      "recorded_bytes": 14176,
+      "output_limit": 3546,
+      "sections": {
+        "project_and_task": 5661,
+        "verify": 1139,
+        "feedback": 439
+      },
+      "repeated": []
+    },
+    {
+      "seq": 21,
+      "bytes": 18054,
+      "recorded_bytes": 14176,
+      "output_limit": 6000,
+      "sections": {
+        "project_and_task": 5661,
+        "verify": 1139,
+        "read_file": 1738,
+        "search": 1285,
+        "list_files": 270,
+        "source_view": 75,
+        "feedback": 439
+      },
+      "repeated": [
+        {
+          "tool_seq": 27,
+          "call": {
+            "tool": "search",
+            "query": "fn read(",
+            "path": "crates/jiguang-platform/src/storage/sqlite.rs"
+          },
+          "state": "fully_visible"
+        },
+        {
+          "tool_seq": 29,
+          "call": {
+            "tool": "list_files",
+            "path": "crates/jiguang-cli/tests"
+          },
+          "state": "fully_visible"
+        },
+        {
+          "tool_seq": 31,
+          "call": {
+            "tool": "read_file",
+            "path": "docs/code-design.md",
+            "start_line": 1,
+            "end_line": 110
+          },
+          "state": "fully_visible"
+        }
+      ]
+    },
+    {
+      "seq": 32,
+      "bytes": 17448,
+      "recorded_bytes": 14463,
+      "output_limit": 3630,
+      "sections": {
+        "project_and_task": 5661,
+        "verify": 1139,
+        "search": 530,
+        "list_files": 270,
+        "read_file": 1739,
+        "source_view": 76,
+        "feedback": 820
+      },
+      "repeated": []
+    },
+    {
+      "seq": 37,
+      "bytes": 12040,
+      "recorded_bytes": 14462,
+      "output_limit": 3220,
+      "sections": {
+        "project_and_task": 5662,
+        "feedback": 695
+      },
+      "repeated": []
+    }
+  ],
+  "jg114/openai-search": [
+    {
+      "seq": 3,
+      "bytes": 11601,
+      "recorded_bytes": 13932,
+      "output_limit": 6000,
+      "sections": {
+        "project_and_task": 5523,
+        "feedback": 442
+      },
+      "repeated": []
+    },
+    {
+      "seq": 8,
+      "bytes": 13272,
+      "recorded_bytes": 14188,
+      "output_limit": 3481,
+      "sections": {
+        "project_and_task": 5761,
+        "verify": 1131,
+        "feedback": 442
+      },
+      "repeated": []
+    },
+    {
+      "seq": 21,
+      "bytes": 17591,
+      "recorded_bytes": 14188,
+      "output_limit": 6000,
+      "sections": {
+        "project_and_task": 5761,
+        "verify": 1131,
+        "read_file": 1738,
+        "search": 740,
+        "list_files": 270,
+        "source_view": 75,
+        "feedback": 442
+      },
+      "repeated": [
+        {
+          "tool_seq": 25,
+          "call": {
+            "tool": "search",
+            "query": "512",
+            "path": "crates/jiguang-platform/src/tools.rs"
+          },
+          "state": "fully_visible"
+        },
+        {
+          "tool_seq": 29,
+          "call": {
+            "tool": "list_files",
+            "path": "crates/jiguang-cli/tests"
+          },
+          "state": "fully_visible"
+        },
+        {
+          "tool_seq": 31,
+          "call": {
+            "tool": "read_file",
+            "path": "docs/code-design.md",
+            "start_line": 1,
+            "end_line": 130
+          },
+          "state": "fully_visible"
+        },
+        {
+          "tool_seq": 33,
+          "call": {
+            "tool": "search",
+            "query": "JG-0073",
+            "path": "docs/tasks/README.md"
+          },
+          "state": "fully_visible"
+        }
+      ]
+    },
+    {
+      "seq": 34,
+      "bytes": 18032,
+      "recorded_bytes": 14476,
+      "output_limit": 3212,
+      "sections": {
+        "project_and_task": 5761,
+        "verify": 1131,
+        "search": 740,
+        "list_files": 270,
+        "read_file": 1739,
+        "source_view": 76,
+        "feedback": 824
+      },
+      "repeated": [
+        {
+          "tool_seq": 38,
+          "call": {
+            "tool": "search",
+            "query": "literal",
+            "path": "crates/jiguang-core/src/tool_specs.rs"
+          },
+          "state": "result_missing_or_shortened"
+        }
+      ]
+    },
+    {
+      "seq": 39,
+      "bytes": 12820,
+      "recorded_bytes": 15151,
+      "output_limit": 3057,
+      "sections": {
+        "project_and_task": 5762,
+        "search": 373,
+        "feedback": 698
+      },
+      "repeated": []
+    }
+  ],
+  "jg114/deepseek-events": [
+    {
+      "seq": 3,
+      "bytes": 10892,
+      "recorded_bytes": 10892,
+      "output_limit": 6000,
+      "sections": {
+        "project_and_task": 5425,
+        "feedback": 439
+      },
+      "repeated": []
+    },
+    {
+      "seq": 9,
+      "bytes": 13420,
+      "recorded_bytes": 15727,
+      "output_limit": 6000,
+      "sections": {
+        "project_and_task": 5663,
+        "verify": 1139,
+        "feedback": 756
+      },
+      "repeated": []
+    },
+    {
+      "seq": 16,
+      "bytes": 16996,
+      "recorded_bytes": 18627,
+      "output_limit": 3963,
+      "sections": {
+        "project_and_task": 5663,
+        "verify": 1139,
+        "feedback": 756,
+        "list_files": 285,
+        "read_file": 2366,
+        "source_view": 92
+      },
+      "repeated": []
+    },
+    {
+      "seq": 23,
+      "bytes": 15007,
+      "recorded_bytes": 15277,
+      "output_limit": 2207,
+      "sections": {
+        "project_and_task": 5663,
+        "verify": 1261,
+        "list_files": 265,
+        "read_file": 222,
+        "feedback": 667,
+        "source_view": 3386
+      },
+      "repeated": []
+    }
+  ],
+  "jg114/deepseek-search": [
+    {
+      "seq": 3,
+      "bytes": 10995,
+      "recorded_bytes": 10995,
+      "output_limit": 6000,
+      "sections": {
+        "project_and_task": 5525,
+        "feedback": 442
+      },
+      "repeated": []
+    },
+    {
+      "seq": 9,
+      "bytes": 13533,
+      "recorded_bytes": 15834,
+      "output_limit": 6000,
+      "sections": {
+        "project_and_task": 5763,
+        "verify": 1131,
+        "feedback": 759
+      },
+      "repeated": []
+    },
+    {
+      "seq": 18,
+      "bytes": 15430,
+      "recorded_bytes": 15738,
+      "output_limit": 4557,
+      "sections": {
+        "project_and_task": 5763,
+        "verify": 1131,
+        "feedback": 759,
+        "search": 573,
+        "list_files": 270
+      },
+      "repeated": []
+    },
+    {
+      "seq": 25,
+      "bytes": 12147,
+      "recorded_bytes": 12147,
+      "output_limit": 3668,
+      "sections": {
+        "project_and_task": 5763,
+        "feedback": 481,
+        "source_view": 3258
+      },
+      "repeated": []
+    }
+  ],
+  "jg115/deepseek-search": [
+    {
+      "seq": 3,
+      "bytes": 10995,
+      "recorded_bytes": 10995,
+      "output_limit": 6000,
+      "sections": {
+        "project_and_task": 5525,
+        "feedback": 442
+      },
+      "repeated": []
+    },
+    {
+      "seq": 10,
+      "bytes": 13504,
+      "recorded_bytes": 15805,
+      "output_limit": 6000,
+      "sections": {
+        "project_and_task": 5763,
+        "verify": 1131,
+        "search": 143,
+        "feedback": 624
+      },
+      "repeated": []
+    },
+    {
+      "seq": 17,
+      "bytes": 15028,
+      "recorded_bytes": 16653,
+      "output_limit": 4824,
+      "sections": {
+        "project_and_task": 5763,
+        "verify": 1131,
+        "search": 835,
+        "feedback": 624
+      },
+      "repeated": []
+    },
+    {
+      "seq": 24,
+      "bytes": 14833,
+      "recorded_bytes": 15141,
+      "output_limit": 2628,
+      "sections": {
+        "project_and_task": 5763,
+        "verify": 1253,
+        "search": 278,
+        "read_file": 290,
+        "list_files": 406,
+        "feedback": 669,
+        "source_view": 3227
+      },
+      "repeated": []
+    }
+  ]
+}

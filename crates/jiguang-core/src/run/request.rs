@@ -275,7 +275,11 @@ impl RequestMode<'_, '_> {
                 if matches!(self, Self::Full { .. })
                     && matches!(method, InputEstimateMethod::EncodedBytes) =>
             {
-                InputProjection::Responses
+                if context.can_project_prewrite() {
+                    InputProjection::ResponsesPrewrite
+                } else {
+                    InputProjection::Responses
+                }
             }
             _ => InputProjection::Regular,
         }
@@ -284,7 +288,9 @@ impl RequestMode<'_, '_> {
     fn minimum_output(self, preferred_output: u64, context: &Context<'_>, first_edit: bool) -> u64 {
         let floor = match self {
             Self::Full { .. } | Self::CompactDelivery
-                if first_edit || context.needs_output_for_pending_write() =>
+                if first_edit
+                    || context.can_project_prewrite()
+                    || context.needs_output_for_pending_write() =>
             {
                 2048
             }
@@ -329,6 +335,7 @@ impl RequestMode<'_, '_> {
             }
         ) && !preserves_prefix
             && (context.profile.focuses_flash_discovery()
+                || context.can_project_prewrite()
                 || context.needs_output_for_pending_write())
             && !context.can_use_completion_only()
             && !context.history.is_empty())
@@ -1464,7 +1471,16 @@ mod tests {
             },
             result,
         };
-        let failed = verification(&behavior, &run.baseline, 1);
+        let mut failed = verification(&behavior, &run.baseline, 1);
+        failed.result.output = format!(
+            "{}\nregression fails on the baseline",
+            "build line\n".repeat(200)
+        );
+        failed.result.artifacts.push(crate::ports::Artifact {
+            id: "baseline-log".into(),
+            bytes: 2_100,
+            truncated: false,
+        });
         let mut read = ToolResult::new(
             ToolStatus::Ok,
             "src/a.rs sha256=digest\n3 | fn target() {}\n",
@@ -1560,6 +1576,36 @@ mod tests {
         assert!(prompt.contains("\"version_id\":4"));
         assert!(prompt.contains("3 | fn target() {}"));
         assert!(prompt.contains("failure_before_first_recorded_edit"));
+        assert!(prompt.contains("regression fails on the baseline"));
+        assert!(prompt.contains("baseline-log"));
+        assert!(
+            !prompt.contains(
+                "build line\\nbuild line\\nbuild line\\n"
+                    .repeat(50)
+                    .as_str()
+            )
+        );
+
+        context.profile = ProfileId::OpenAiResponsesV9;
+        let full = context.request(scope, 6_000, false, RequestPresentation::Standard);
+        let task = full
+            .items
+            .iter()
+            .find_map(|item| match item {
+                PromptItem::TaskProjection(task) => Some(task),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(task["task"]["goal"], ledger.task.goal);
+        assert!(task["task"]["acceptance_criteria"][0].get("argv").is_none());
+
+        let signed = context.request(scope, 6_000, true, RequestPresentation::Standard);
+        assert!(
+            signed
+                .items
+                .iter()
+                .any(|item| matches!(item, PromptItem::Task(_)))
+        );
     }
 
     #[test]

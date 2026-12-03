@@ -121,6 +121,7 @@
 | [JG-0113](JG-0113-clean-matrix/README.md) | 在同一构建上重测冻结的两道题 | P0 | 已完成 | JG-0112 |
 | [JG-0114](JG-0114-first-write-budget/README.md) | 校准普通请求预留并提前收敛首写上下文 | P0 | 已完成 | JG-0113 |
 | [JG-0115](JG-0115-baseline-discovery/README.md) | 复现基线失败后保留批内只读发现 | P0 | 已完成 | JG-0114 |
+| [JG-0116](JG-0116-prewrite-context-budget/README.md) | 保留首写前发现证据与编辑输出额度 | P0 | 已完成 | JG-0115 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

@@ -57,6 +57,7 @@ const ARTIFACT_PREVIEW_NOTE: &str =
 const FILE_PREVIEW_NOTE: &str = "\n[Earlier source preview shortened.]";
 const RECENT_DISCOVERY_CALLS: usize = 6;
 const BASELINE_DISCOVERY_CALLS: usize = 3;
+const BASELINE_DIAGNOSTIC_BYTES: usize = 768;
 
 #[derive(Clone, Copy)]
 pub(crate) enum RequestPresentation<'a> {
@@ -207,7 +208,7 @@ impl Context<'_> {
                 self.profile,
                 index + 1,
                 Some(observation_bytes),
-                false,
+                CheckReplay::Full,
             );
             if let Some(hunk) = hunk {
                 let text = source_view::complete_prefix(hunk, observation_bytes);
@@ -446,6 +447,43 @@ impl Context<'_> {
                     && ((check.matches_run_baseline && &proof.before == self.baseline)
                         || (check.matches_workspace && &proof.before == self.workspace))
             })
+    }
+
+    pub(crate) fn can_project_prewrite(&self) -> bool {
+        matches!(
+            self.profile,
+            ProfileId::OpenAiResponsesV9 | ProfileId::DeepSeekFlashMessagesV19
+        ) && self.recovery_start.is_none()
+            && self.changed_paths.is_empty()
+            && self.workspace == self.baseline
+            && self.delivery.is_some_and(|plan| plan.has_pending_write())
+    }
+
+    fn check_replay(
+        &self,
+        exchange: &ToolExchange,
+        projected: bool,
+        prewrite: bool,
+        newer_calls: usize,
+    ) -> CheckReplay {
+        if !projected || !self.shows_check_evidence(exchange) {
+            return CheckReplay::Full;
+        }
+        if prewrite
+            && exchange.result.status == ToolStatus::Error
+            && exchange
+                .result
+                .verification_evidence
+                .as_deref()
+                .is_some_and(|proof| !proof.legacy && &proof.before == self.baseline)
+        {
+            return CheckReplay::BaselineDiagnostic;
+        }
+        if newer_calls > 0 {
+            CheckReplay::Observed
+        } else {
+            CheckReplay::Full
+        }
     }
 
     pub(crate) fn can_use_completion_only(&self) -> bool {
@@ -772,8 +810,9 @@ impl Context<'_> {
             items.push(PromptItem::Instructions(EARLY_CHECK_INSTRUCTIONS));
         }
         let focused = self.profile.focuses_flash_discovery() && !preserves_request_prefix;
-        let projected =
-            focused && self.profile.projects_flash_context() && self.recovery_start.is_none();
+        let prewrite = !preserves_request_prefix && self.can_project_prewrite();
+        let projected = prewrite
+            || (focused && self.profile.projects_flash_context() && self.recovery_start.is_none());
         let first_edit = matches!(presentation, RequestPresentation::FirstEdit { .. });
         let action = match presentation {
             RequestPresentation::FirstEdit { action, .. } => action,
@@ -794,6 +833,11 @@ impl Context<'_> {
         let mut newer_calls = self.history.len();
         let mut previous_calls = self.omitted_tool_exchanges;
         let mut condensed_calls = 0;
+        let recent_discovery = if prewrite && matches!(presentation, RequestPresentation::Tight) {
+            BASELINE_DISCOVERY_CALLS
+        } else {
+            RECENT_DISCOVERY_CALLS
+        };
         let compact_replayed_discovery =
             self.profile.uses_flash_recovery() && !preserves_request_prefix;
         for group in self.history.chunk_by(same_batch) {
@@ -809,7 +853,7 @@ impl Context<'_> {
             let old_discovery = if focused {
                 newer_calls > 0
             } else {
-                newer_calls >= RECENT_DISCOVERY_CALLS
+                newer_calls >= recent_discovery
             };
             if self.profile.compacts_discovery()
                 && old_discovery
@@ -829,7 +873,7 @@ impl Context<'_> {
                     self.profile,
                     previous_calls + offset + 1,
                     if newer_calls == 0 { inline_limit } else { None },
-                    projected && newer_calls > 0 && self.shows_check_evidence(exchange),
+                    self.check_replay(exchange, projected, prewrite, newer_calls),
                 )
             };
             if group.iter().all(|e| {
@@ -1123,13 +1167,20 @@ pub(crate) struct PreEditFailure<'a> {
     pub workspace_fingerprint: &'a str,
 }
 
+#[derive(Clone, Copy)]
+enum CheckReplay {
+    Full,
+    Observed,
+    BaselineDiagnostic,
+}
+
 fn present_exchange_result(
     exchange: &ToolExchange,
     limit: Option<usize>,
     profile: ProfileId,
     version_id: usize,
     inline_limit: Option<usize>,
-    compact_check_evidence: bool,
+    check_replay: CheckReplay,
 ) -> Cow<'_, ToolResult> {
     if profile.uses_source_view()
         && let Some((_, _, source)) = source_view::observed_read(exchange)
@@ -1158,6 +1209,11 @@ fn present_exchange_result(
             .artifacts
             .iter()
             .all(|artifact| !artifact.truncated && artifact.bytes <= 4096);
+    if matches!(check_replay, CheckReplay::BaselineDiagnostic)
+        && let Some(result) = retain_baseline_diagnostic(&exchange.result)
+    {
+        return Cow::Owned(result);
+    }
     let (limit, note) = if source_read {
         (limit, FILE_PREVIEW_NOTE)
     } else if full_check_preview {
@@ -1166,7 +1222,7 @@ fn present_exchange_result(
         (limit, ARTIFACT_PREVIEW_NOTE)
     };
     let mut result = present_result(&exchange.result, limit, note);
-    if compact_check_evidence {
+    if !matches!(check_replay, CheckReplay::Full) {
         // Observed checks records the exit and workspace relation. Keep the diagnostic and artifacts.
         result.to_mut().verification_evidence = None;
     }
@@ -1190,6 +1246,25 @@ fn present_exchange_result(
         output.output = format!("version_id={version_id}\n{}", output.output);
     }
     result
+}
+
+fn retain_baseline_diagnostic(result: &ToolResult) -> Option<ToolResult> {
+    if result.output.len() <= BASELINE_DIAGNOSTIC_BYTES
+        || !result.artifacts.iter().any(|artifact| artifact.bytes > 0)
+    {
+        return None;
+    }
+    let tail = result
+        .output
+        .char_indices()
+        .find(|(offset, _)| result.output.len() - offset <= BASELINE_DIAGNOSTIC_BYTES)
+        .map(|(offset, _)| &result.output[offset..])?;
+    let mut compact = result.clone();
+    compact.output = format!(
+        "[Baseline diagnostic tail. The captured log is available by artifact ID.]\n{tail}"
+    );
+    compact.verification_evidence = None;
+    Some(compact)
 }
 
 fn present_result<'a>(
@@ -1744,7 +1819,7 @@ mod tests {
             ProfileId::DeepSeekFlashMessagesV3,
             42,
             None,
-            false,
+            CheckReplay::Full,
         );
         assert!(v3.output.starts_with("version_id=42\n1 | source"));
         assert!(v3.output.ends_with(FILE_PREVIEW_NOTE));
@@ -1756,7 +1831,7 @@ mod tests {
             ProfileId::DeepSeekFlashMessagesV2,
             42,
             None,
-            false,
+            CheckReplay::Full,
         );
         assert_eq!(v2.output, exchange.result.output);
         assert_eq!(v2.artifacts, exchange.result.artifacts);
