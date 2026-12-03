@@ -1,0 +1,111 @@
+{
+  "binary_sha256": "20f791719e4efa7df08cc5d849b499d55e68568c7d832e110170afc91475ebf3",
+  "starting_patch_sha256": "6dbbbcb573c95d624ba1d824cee2fc7f653ac492258972d25ed6fc0bd775c969",
+  "seed_verification_seq": 10,
+  "run_id": "8b481a6d-4637-44cb-bc14-042a1c47d479",
+  "resume_exit": 1,
+  "cap": 3235,
+  "grade": {
+    "task": "events",
+    "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+    "scope": true,
+    "lint_intact": true,
+    "lint_exemptions_added": [],
+    "unchanged": true,
+    "checks": {
+      "behavior": true,
+      "independent_behavior": true,
+      "compile": true,
+      "format": true,
+      "quality": true,
+      "regression": false
+    },
+    "patch_sha256": "6dbbbcb573c95d624ba1d824cee2fc7f653ac492258972d25ed6fc0bd775c969",
+    "pass": false
+  },
+  "report": {
+    "outcome": "budget_exhausted",
+    "steps": 1,
+    "tools": 2,
+    "known_tokens": 2209,
+    "estimated_tokens": 0,
+    "unmeasured_requests": 0,
+    "token_budget_overrun": 0,
+    "workspace_diff": {
+      "id": "5b0f07054199baf407c91cfdb7c7040f61ebf6d9f2e43ae8f69fcde6224c13c9",
+      "bytes": 10941,
+      "truncated": false
+    },
+    "workspace_snapshot": {
+      "fingerprint": "8e69ed3fac6d5c38fa1797877dcd46f3638cb7abb163e9642b629db61ea38fed",
+      "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+    },
+    "verified_checks": [],
+    "missing_criteria": [
+      "behavior",
+      "compile",
+      "format",
+      "quality",
+      "regression"
+    ],
+    "missing_checks": [
+      {
+        "criterion_id": "behavior",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "compile",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "format",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "regression",
+        "reason": "failed"
+      }
+    ],
+    "message": "Token budget has 1026 remaining. Required context is estimated at 2404 input tokens and needs 768 output tokens."
+  },
+  "request": {
+    "seq": 21,
+    "input_bytes": 7076,
+    "token_reservation": {
+      "input": {
+        "tokens": 2340,
+        "method": "deep_seek_flash_compact_repair"
+      },
+      "output_tokens": 895
+    },
+    "usage": {
+      "input_tokens": 1906,
+      "output_tokens": 303
+    },
+    "error": "Copy each old fragment exactly from one observed source range, without line labels or range separators."
+  },
+  "actions": [
+    {
+      "seq": 16,
+      "call": {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/event_pages.rs",
+        "start_line": 54,
+        "end_line": 127
+      }
+    },
+    {
+      "seq": 19,
+      "call": {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/tests/event_pages.rs",
+        "start_line": 63,
+        "end_line": 79
+      }
+    }
+  ]
+}

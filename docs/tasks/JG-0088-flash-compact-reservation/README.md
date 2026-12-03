@@ -14,7 +14,7 @@ Flash 在 5,964 token 的 Run 内已使用 2,729，剩余 3,235。旧的纠正�
 
 原请求中的登记检查脚注约占 1 KB，两段参考约占 800 字节。只有脚注的每项 ID 和完整命令与结构化登记逐字匹配时才省略。未登记的命令、不同参数以及用户随附说明都会保留。保留已通过和未通过的检查 ID，执行器仍用登记命令与最终快照重验。
 
-预留策略是当前标准 估算无法容纳最低输出时，才由 Flash 官方 Messages 适配器为该紧凑请求使用 `ceil(5 × bytes / 16) + 128`。使用同一冻结任务附近的回执校验，四份记录的输入用量分别为每字节 0.266、0.269、0.269、0.277 token。局部校准是预留估算，实际消耗以官方 usage 为准。一般请求、第三方端点、其他模型仍走各自原有估算。输出至少预留 768，原总上限继续生效。
+标准估算无法容纳最低输出时，Flash 官方 Messages 适配器才为该紧凑请求使用 `ceil(5 × bytes / 16) + 128`。使用同一冻结任务附近的回执校验，四份记录的输入用量分别为每字节 0.266、0.269、0.269、0.277 token。局部校准是预留估算，实际消耗以官方 usage 为准。一般请求、第三方端点、其他模型仍走各自原有估算。输出至少预留 768，原总上限继续生效。
 
 本地 tokenizer 只用于证据核对。使用 `tokenizers==0.22.2` 读取官方固定版本的 tokenizer JSON，对回环请求的 UTF-8 JSON 直接计数。服务端模板、工具格式和缓存账本可能造成差异，模型回执用于最终对账。 [Flash tokenizer](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/517ef62/tokenizer.json) · [Messages usage](https://api-docs.deepseek.com/guides/anthropic_api/#streaming-and-token-usage)
 
@@ -48,3 +48,5 @@ Flash 在 5,964 token 的 Run 内已使用 2,729，剩余 3,235。旧的纠正�
 Flash 修正了原来只读 stdout 的问题，但保留了 `run_ids.sort()`。回归随后按排序后的 UUID 拼接分页，并与时间顺序的账本比较。对同一 Flash 补丁使用新的临时 SQLite 测试数据复跑 10 次，4 次通过，6 次在同一个顺序断言失败。GPT 补丁使用首次出现顺序去重，两个桌面补丁从按序返回的 `run_started` 事件取 ID。三份补丁在同一离线步骤各通过 10/10。 [重复回归工具](evidence/repeat_regression.py) · [各补丁的 10 次结果](evidence/repeated-regression.json)
 
 复跑使用原始补丁，未调用桌面应用或模型。后续验证需让 Flash 覆盖这项持久化顺序，并避免把一次通过的随机回归算作完成。两道原题的端到端对比仍在 [JG-0073](../JG-0073-blind-self-development/README.md) 下跟踪。
+
+从该补丁读取顺序故障并继续验证，见 [JG-0089](../JG-0089-stable-regression-repair/README.md)。

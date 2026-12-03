@@ -24,6 +24,11 @@ fn registered_format_closeout_rechecks_everything_without_another_model_turn() {
 }
 
 #[test]
+fn passing_focused_edit_needs_neither_formatting_nor_another_model_turn() {
+    assert_compact_delivery(FormatCloseout::AlreadyFormatted);
+}
+
+#[test]
 fn registered_format_closeout_requires_scope_passing_behavior_and_tool_slots() {
     for case in [
         FormatCloseout::WrongFile,
@@ -38,6 +43,7 @@ fn registered_format_closeout_requires_scope_passing_behavior_and_tool_slots() {
 enum FormatCloseout {
     Unconfigured,
     Authorized,
+    AlreadyFormatted,
     WrongFile,
     OtherFailure,
     ToolLimit,
@@ -100,6 +106,11 @@ fn assert_compact_delivery(format: FormatCloseout) {
     let endpoint = format!("http://{}/responses", listener.local_addr().unwrap());
     let server = thread::spawn(move || {
         let deadline = Instant::now() + Duration::from_secs(15);
+        let contents = if format == FormatCloseout::AlreadyFormatted {
+            FORMATTED
+        } else {
+            SOURCE
+        };
         for target in ["other.txt", "tests/regression.rs"] {
             let mut stream = accept_until(&listener, deadline);
             let (request, request_bytes) = read_request(&stream);
@@ -110,7 +121,7 @@ fn assert_compact_delivery(format: FormatCloseout) {
             assert_eq!(properties["path"]["enum"], json!(["tests/regression.rs"]));
             assert!(properties.get("expected_sha256").is_none());
             assert!(request.to_string().contains("regression file is missing"));
-            let output = function_call("create_file", json!({"path":target,"contents":SOURCE}));
+            let output = function_call("create_file", json!({"path":target,"contents":contents}));
             let usage = if target == "other.txt" {
                 json!({"input_tokens":100,"output_tokens":50})
             } else {
@@ -169,13 +180,13 @@ fn assert_compact_delivery(format: FormatCloseout) {
         .output()
         .unwrap();
     server.join().unwrap();
+    let completed = matches!(
+        format,
+        FormatCloseout::Authorized | FormatCloseout::AlreadyFormatted
+    );
     assert_eq!(
         output.status.code(),
-        Some(if format == FormatCloseout::Authorized {
-            0
-        } else {
-            1
-        }),
+        Some(if completed { 0 } else { 1 }),
         "{}\n{}",
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
@@ -183,7 +194,6 @@ fn assert_compact_delivery(format: FormatCloseout) {
     assert!(!root.join("other.txt").exists());
     let status = cli().args(["status", "--json"]).output().unwrap();
     let status: Value = serde_json::from_slice(&status.stdout).unwrap();
-    let completed = format == FormatCloseout::Authorized;
     assert_eq!(
         status["report"]["outcome"],
         if completed {
@@ -195,7 +205,7 @@ fn assert_compact_delivery(format: FormatCloseout) {
     assert_eq!(status["report"]["known_tokens"], 6000);
     let checks = status["report"]["verified_checks"].as_array().unwrap();
     let expected_checks = match format {
-        FormatCloseout::Authorized => 3,
+        FormatCloseout::Authorized | FormatCloseout::AlreadyFormatted => 3,
         FormatCloseout::OtherFailure => 1,
         _ => 2,
     };
@@ -205,6 +215,10 @@ fn assert_compact_delivery(format: FormatCloseout) {
     for check in checks {
         assert_eq!(check["evidence"]["exit_code"], 0);
         assert_eq!(&check["evidence"]["after"], snapshot);
+    }
+    if format == FormatCloseout::AlreadyFormatted {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!stderr.contains("Tool: run_command"), "{stderr}");
     }
     assert_eq!(
         fs::read_to_string(root.join("tests/regression.rs")).unwrap(),

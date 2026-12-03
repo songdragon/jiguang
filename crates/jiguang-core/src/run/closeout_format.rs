@@ -40,10 +40,12 @@ pub(super) async fn verify_edit(
             Ok(snapshot) => snapshot,
             Err(error) => return Ok(Some((RunOutcome::Blocked, error))),
         };
-        if formatted {
-            return verified_closeout(ledger, store, snapshot, &mut control.on_event);
+        if let Some(outcome) =
+            verified_closeout(ledger, store, &snapshot, formatted, &mut control.on_event)?
+        {
+            return Ok(Some(outcome));
         }
-        if !only_format_failed(ledger, run, &snapshot, criterion) {
+        if formatted || !only_format_failed(ledger, run, &snapshot, criterion) {
             return Ok(None);
         }
         queue_runtime_tool(
@@ -106,17 +108,22 @@ fn is_single_file_rustfmt(argv: &[String], path: &str) -> bool {
 fn verified_closeout(
     ledger: &mut Ledger,
     store: &mut impl EventStore,
-    snapshot: Snapshot,
+    snapshot: &Snapshot,
+    formatted: bool,
     observe: &mut impl FnMut(&Envelope),
 ) -> Result<Option<(RunOutcome, String)>, String> {
-    if !completion::missing(&ledger.task, &ledger.history, &snapshot).is_empty() {
+    if !completion::missing(&ledger.task, &ledger.history, snapshot).is_empty() {
         return Ok(None);
     }
-    let candidate = "Authorized single-file formatting finished and all registered checks passed on the resulting workspace.".to_owned();
+    let candidate = if formatted {
+        "Authorized single-file formatting finished and all registered checks passed on the resulting workspace."
+    } else {
+        "All registered checks passed on the edited workspace."
+    }.to_owned();
     ledger.record(
         store,
         Event::CompletionEvaluated {
-            snapshot,
+            snapshot: snapshot.clone(),
             missing: Vec::new(),
             missing_checks: Vec::new(),
             candidate: candidate.clone(),

@@ -575,29 +575,45 @@ impl RepairView<'_> {
         })
     }
 
-    pub(super) fn permits_batch(&self, calls: &[crate::model::ToolRequest]) -> bool {
+    pub(super) fn validate_batch(
+        &self,
+        calls: &[crate::model::ToolRequest],
+    ) -> Result<(), &'static str> {
         if self.awaiting_assertion_edit() {
-            return matches!(calls, [edit] if self.permits_assertion_edit(&edit.call));
+            let [edit] = calls else {
+                return Err(
+                    "Focused repair needs one edit_file call. Put the replacements in its edits list.",
+                );
+            };
+            return self.validate_assertion_edit(&edit.call);
         }
-        calls.iter().all(|call| self.permits(&call.call))
+        calls
+            .iter()
+            .all(|call| self.permits(&call.call))
+            .then_some(())
+            .ok_or("Focused repair requires the indicated file and tools.")
     }
 
-    fn permits_assertion_edit(&self, call: &ToolCall) -> bool {
+    fn validate_assertion_edit(&self, call: &ToolCall) -> Result<(), &'static str> {
         let ToolCall::EditFile { edits, .. } = call else {
-            return false;
+            return Err("Use edit_file for the target shown in the focused repair request.");
         };
-        let Some((_, source)) = self.source else {
-            return false;
+        let Some((_, source)) = self.source.filter(|_| self.permits(call)) else {
+            return Err("Copy the exact path and version_id shown in the focused repair request.");
         };
-        self.permits(call)
-            && !edits.is_empty()
-            && (edits.len() == 1 || self.focus.registered_assertion_scope())
-            && edits.iter().all(|edit| {
-                assertion::contains_edit_source(source, &edit.old)
-                    || self
-                        .caller_source
-                        .is_some_and(|source| assertion::contains_edit_source(source, &edit.old))
-            })
+        if edits.is_empty() || (!self.focus.registered_assertion_scope() && edits.len() != 1) {
+            return Err(
+                "Supply a nonempty edits list. An unregistered assertion takes one replacement.",
+            );
+        }
+        edits.iter().all(|edit| {
+            assertion::contains_edit_source(source, &edit.old)
+                || self
+                    .caller_source
+                    .is_some_and(|source| assertion::contains_edit_source(source, &edit.old))
+        }).then_some(()).ok_or(
+            "Copy each old fragment exactly from one observed source range, without line labels or range separators.",
+        )
     }
 
     fn permits(&self, call: &ToolCall) -> bool {
@@ -990,8 +1006,21 @@ mod tests {
             source: assertion::source_at(&read, PATH, "new", 42, false).map(|source| (2, source)),
             caller_source: None,
         };
-        assert!(view.permits_batch(std::slice::from_ref(&proposed)));
-        assert!(!view.permits_batch(&[proposed.clone(), proposed.clone()]));
+        assert!(view.validate_batch(std::slice::from_ref(&proposed)).is_ok());
+        assert!(
+            view.validate_batch(&[proposed.clone(), proposed.clone()])
+                .unwrap_err()
+                .contains("one edit_file call")
+        );
+        let mut wrong_version = proposed.clone();
+        if let ToolCall::EditFile { version_id, .. } = &mut wrong_version.call {
+            *version_id = 3;
+        }
+        assert!(
+            view.validate_batch(&[wrong_version])
+                .unwrap_err()
+                .contains("exact path and version_id")
+        );
         let source = view.source.unwrap().1;
         assert!(assertion::contains_edit_source(
             source,
@@ -1004,7 +1033,11 @@ mod tests {
         if let ToolCall::EditFile { edits, .. } = &mut proposed.call {
             edits[0].old = "impl Decoder".into();
         }
-        assert!(!view.permits_batch(std::slice::from_ref(&proposed)));
+        assert!(
+            view.validate_batch(std::slice::from_ref(&proposed))
+                .unwrap_err()
+                .contains("one observed source range")
+        );
         read.result.output =
             "src/lib.rs sha256=new\n42 |        panic!(\"different failure\");\n".into();
         assert!(assertion::source_at(&read, PATH, "new", 42, false).is_none());

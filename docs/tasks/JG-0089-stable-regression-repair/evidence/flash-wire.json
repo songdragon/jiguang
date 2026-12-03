@@ -1,0 +1,13 @@
+{
+  "binary_sha256": "20f791719e4efa7df08cc5d849b499d55e68568c7d832e110170afc91475ebf3",
+  "starting_patch_sha256": "6dbbbcb573c95d624ba1d824cee2fc7f653ac492258972d25ed6fc0bd775c969",
+  "seed_verification_seq": 10,
+  "request_bytes": 7075,
+  "conservative_native_input": 3666,
+  "compact_native_input": 2339,
+  "minimum_output": 768,
+  "cap": 3235,
+  "fits": true,
+  "raw_assertion_log_sha256": "00b49077ca3627505576dfaa6d70dbcd911f8b9da919af651a9e79f5995e5178",
+  "raw_assertion_log_bytes": 19528
+}

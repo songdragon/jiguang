@@ -722,11 +722,10 @@ fn validate_reply(
         return normalize_completion_only(reply);
     }
     if let Some(calls) = reply.turn.tool_requests() {
-        let checked = match repair {
-            Some(view) if !view.permits_batch(calls) => {
-                Err("Focused repair requires the indicated file and tools.")
-            }
-            _ => validate_calls(calls, ledger, scope).and_then(|()| {
+        let checked = repair
+            .map_or(Ok(()), |view| view.validate_batch(calls))
+            .and_then(|()| validate_calls(calls, ledger, scope))
+            .and_then(|()| {
                 delivery.map_or(Ok(()), |budget| {
                     if compact_delivery {
                         budget.validate_compact_batch(calls)
@@ -734,8 +733,7 @@ fn validate_reply(
                         budget.validate_batch(calls)
                     }
                 })
-            }),
-        };
+            });
         checked.map_err(|message| ModelError {
             kind: ModelErrorKind::InvalidOutput,
             message: message.into(),
