@@ -5,7 +5,7 @@ use tokio::time::{Instant, sleep, timeout};
 
 use crate::{
     completion,
-    context::{Context, successful_discovery},
+    context::{Context, SourceCoverage, successful_discovery},
     event::{BatchStop, Envelope, Event, EventStore, Ledger},
     model::ModelTurn,
     model::{
@@ -310,6 +310,7 @@ async fn drive(
     let mut completion_retries = 0;
     let mut retry_count = 0;
     let mut first_edit_reads = 0_u8;
+    let mut restored_source = SourceCoverage::default();
     let mut input_bytes = run.budget.input_bytes;
     let scope = ReplayScope {
         binding: &run.model,
@@ -336,7 +337,9 @@ async fn drive(
                 "Run time, model request or token budget exhausted.".into(),
             ));
         }
-        if let Some(check) = early_checks::next_check(ledger, run.budget.tools) {
+        if let Some(check) = early_checks::next_check(ledger, run.budget.tools)
+            .or_else(|| early_checks::after_first_source_edit(ledger, run))
+        {
             queue_runtime_tool(ledger, store, check, &mut control.on_event)?;
             if let Some(outcome) =
                 execute_batch(ledger, store, tools, run, control, work, &mut progress).await?
@@ -433,6 +436,7 @@ async fn drive(
             repair_only,
             compact_delivery,
             first_action,
+            visible_source,
             token_reservation,
             calibration_sample,
         } = match request::prepare_request(
@@ -517,7 +521,9 @@ async fn drive(
         let result = model_reply.and_then(|reply| {
             let repair = repair_view.as_ref().filter(|_| repair_only);
             let mode = match first_action {
-                Some(action) => DeliveryMode::FirstAction(action),
+                Some(action) => {
+                    DeliveryMode::FirstAction(action, &visible_source, &restored_source)
+                }
                 None if compact_delivery => DeliveryMode::Regression,
                 None => DeliveryMode::Normal,
             };
@@ -533,7 +539,7 @@ async fn drive(
         });
         ledger.apply(start)?;
         let (usage, error) = match &result {
-            Ok(reply) => (reply.usage, None),
+            Ok((reply, _)) => (reply.usage, None),
             Err(error) => (error.usage, Some(error.clone())),
         };
         let metered_response = error.as_ref().is_none_or(|error| {
@@ -560,10 +566,10 @@ async fn drive(
                 ),
             ));
         }
-        let (turn, assistant_replay) = match result {
-            Ok(reply) => {
+        let (turn, assistant_replay, restores_source) = match result {
+            Ok((reply, restores_source)) => {
                 retry_count = 0;
-                (reply.turn, reply.assistant_replay)
+                (reply.turn, reply.assistant_replay, restores_source)
             }
             Err(error) => {
                 let provider_delay = error.retry_after_ms;
@@ -722,12 +728,15 @@ async fn drive(
                     recovery.record_edit_attempt();
                 }
                 if first_action.is_some()
-                    && ledger.history.last().is_some_and(|entry| {
+                    && let Some(entry) = ledger.history.last().filter(|entry| {
                         matches!(entry.intent.call, ToolCall::ReadFile { .. })
                             && entry.result.status == ToolStatus::Ok
                     })
                 {
                     first_edit_reads = first_edit_reads.saturating_add(1);
+                    if restores_source {
+                        restored_source.record_observation(entry);
+                    }
                 }
                 if let Some(check) = compiler_check {
                     if ledger
@@ -810,10 +819,14 @@ fn recover_pending(
     Ok(None)
 }
 
-enum DeliveryMode {
+enum DeliveryMode<'a> {
     Normal,
     Regression,
-    FirstAction(delivery::FirstAction),
+    FirstAction(
+        delivery::FirstAction,
+        &'a SourceCoverage,
+        &'a SourceCoverage,
+    ),
 }
 
 fn validate_reply(
@@ -821,13 +834,14 @@ fn validate_reply(
     completion_only: bool,
     repair: Option<&diagnostic_repair::RepairView<'_>>,
     delivery: Option<&delivery::DeliveryBudget<'_>>,
-    mode: DeliveryMode,
+    mode: DeliveryMode<'_>,
     ledger: &Ledger,
     scope: ReplayScope<'_>,
-) -> Result<ModelReply, ModelError> {
+) -> Result<(ModelReply, bool), ModelError> {
     if completion_only {
-        return normalize_completion_only(reply);
+        return normalize_completion_only(reply).map(|reply| (reply, false));
     }
+    let mut restores_source = false;
     if let Some(calls) = reply.turn.tool_requests_mut() {
         let checked = resolve_line_edits(repair, calls)
             .and_then(|()| validate_calls(calls, ledger, scope))
@@ -838,9 +852,9 @@ fn validate_reply(
                 DeliveryMode::Regression => delivery
                     .map_or(Ok(()), |budget| budget.validate_compact_batch(calls))
                     .map(|()| None),
-                DeliveryMode::FirstAction(action) => {
-                    action.select(calls, delivery, ledger).map(Some)
-                }
+                DeliveryMode::FirstAction(action, visible, restored) => action
+                    .select(calls, delivery, ledger, visible, restored)
+                    .map(Some),
             });
         let keep = checked.map_err(|message| ModelError {
             kind: ModelErrorKind::InvalidOutput,
@@ -848,20 +862,21 @@ fn validate_reply(
             usage: reply.usage,
             retry_after_ms: None,
         })?;
-        if let Some((index, replacement)) =
-            keep.filter(|(_, replacement)| calls.len() > 1 || replacement.is_some())
-        {
-            // Selected or narrowed calls cannot replay the original assistant/tool pair.
-            let mut selected = calls[index].clone();
-            if let Some(call) = replacement {
-                selected.call = call;
+        if let Some(selection) = keep {
+            restores_source = selection.restores_source;
+            if calls.len() > 1 || selection.replacement.is_some() {
+                // Selected or narrowed calls cannot replay the original assistant/tool pair.
+                let mut selected = calls[selection.index].clone();
+                if let Some(call) = selection.replacement {
+                    selected.call = call;
+                }
+                selected.provider_call = None;
+                reply.turn = ModelTurn::Tool(selected);
+                reply.assistant_replay = None;
             }
-            selected.provider_call = None;
-            reply.turn = ModelTurn::Tool(selected);
-            reply.assistant_replay = None;
         }
     }
-    Ok(reply)
+    Ok((reply, restores_source))
 }
 
 fn resolve_line_edits(

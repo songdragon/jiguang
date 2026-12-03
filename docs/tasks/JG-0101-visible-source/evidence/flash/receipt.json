@@ -1,0 +1,151 @@
+{
+  "cli_exit": 1,
+  "ledger": {
+    "source_sha256": "f1d487f67e3512eabff939cc95bb3d5533be1d13369a4b164fb7691607f507de",
+    "run": "e44bbd11-8f80-46cc-a723-a7d941bf373a",
+    "binding": {
+      "provider": "messages",
+      "vendor": "deepseek",
+      "model": "deepseek-flash",
+      "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+      "thinking": "enabled"
+    },
+    "profile": "deepseek-flash-messages-v18",
+    "model_errors": [],
+    "first_write": {
+      "event_seq": 109,
+      "model_requests": 2,
+      "known_input_tokens": 11440,
+      "known_output_tokens": 1243,
+      "paths": [
+        "crates/jiguang-cli/src/main.rs"
+      ]
+    },
+    "before_write_or_settlement": {
+      "read_file": 1
+    },
+    "observed_source_overlap": {
+      "numbered_reads": 1,
+      "numbered_lines": 96,
+      "overlapping_numbered_lines": 0,
+      "reads_with_overlap": 0,
+      "reads_with_no_new_numbered_lines": 0
+    },
+    "same_snapshot_same_result_verification_repeats": 0,
+    "report": {
+      "outcome": "budget_exhausted",
+      "known_tokens": 26407,
+      "estimated_tokens": 0,
+      "unmeasured_requests": 0,
+      "token_budget_overrun": 0,
+      "missing_checks": [
+        {
+          "criterion_id": "behavior",
+          "reason": "workspace_changed"
+        },
+        {
+          "criterion_id": "compile",
+          "reason": "not_run"
+        },
+        {
+          "criterion_id": "format",
+          "reason": "not_run"
+        },
+        {
+          "criterion_id": "quality",
+          "reason": "not_run"
+        },
+        {
+          "criterion_id": "regression",
+          "reason": "not_run"
+        }
+      ],
+      "workspace_snapshot": {
+        "fingerprint": "61a4162ca4764b197f76f0d48b5442ed61feb3e0fd546326c8b1af26b5e53cd1",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "steps": 4,
+      "tools": 6,
+      "message": "Token budget has 1593 remaining. Required context is estimated at 5773 input tokens and needs 16 output tokens."
+    }
+  },
+  "requests": [
+    {
+      "seq": 100,
+      "input_bytes": 21326,
+      "token_reservation": {
+        "input": {
+          "tokens": 10791,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 5700,
+        "output_tokens": 199
+      },
+      "error": null
+    },
+    {
+      "seq": 105,
+      "input_bytes": 21349,
+      "token_reservation": {
+        "input": {
+          "tokens": 10803,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 6000
+      },
+      "usage": {
+        "input_tokens": 5740,
+        "output_tokens": 1044
+      },
+      "error": null
+    },
+    {
+      "seq": 110,
+      "input_bytes": 27306,
+      "token_reservation": {
+        "input": {
+          "tokens": 13781,
+          "method": "deep_seek_flash_messages"
+        },
+        "output_tokens": 1536
+      },
+      "usage": {
+        "input_tokens": 7428,
+        "output_tokens": 136
+      },
+      "error": null
+    },
+    {
+      "seq": 117,
+      "input_bytes": 21625,
+      "token_reservation": {
+        "input": {
+          "tokens": 7437,
+          "method": "receipt_calibrated"
+        },
+        "output_tokens": 316
+      },
+      "usage": {
+        "input_tokens": 5925,
+        "output_tokens": 235
+      },
+      "error": null
+    }
+  ],
+  "checks": [],
+  "grade": {
+    "task": "events",
+    "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+    "scope": false,
+    "lint_intact": true,
+    "lint_exemptions_added": [],
+    "unchanged": true,
+    "checks": {},
+    "patch_sha256": "15edc4c8b52712b05137aba1bd7d501c7082d58cfc31c59a6447840dcb439df9",
+    "pass": false
+  },
+  "cumulative_known_tokens": 155417
+}

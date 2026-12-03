@@ -34,6 +34,10 @@ POLICIES = {
                      "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 28000, "events"),
     "gpt-evidence": ("openai-responses-v7", "openai-responses-v8", "gpt-6.2-sol",
                       "https://api.openai.com/v1/responses", "OPENAI_API_KEY", 18000, "search"),
+    "gpt-metered": ("openai-responses-v8", "openai-responses-v8", "gpt-6.2-sol",
+                     "https://api.openai.com/v1/responses", "OPENAI_API_KEY", 26000, "search"),
+    "flash-visible": ("deepseek-flash-messages-v17", "deepseek-flash-messages-v18", "deepseek-flash",
+                      "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 28000, "events"),
 }
 
 

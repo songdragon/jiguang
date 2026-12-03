@@ -206,6 +206,8 @@ enum ProfileChoice {
     DeepSeekFlashMessagesV16,
     #[value(name = "deepseek-flash-messages-v17")]
     DeepSeekFlashMessagesV17,
+    #[value(name = "deepseek-flash-messages-v18")]
+    DeepSeekFlashMessagesV18,
 }
 
 #[derive(Args)]

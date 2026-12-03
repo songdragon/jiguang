@@ -142,6 +142,7 @@ pub(super) fn formatter_only_for_model(ledger: &Ledger, run: &Run) -> bool {
             | ProfileId::DeepSeekFlashMessagesV15
             | ProfileId::DeepSeekFlashMessagesV16
             | ProfileId::DeepSeekFlashMessagesV17
+            | ProfileId::DeepSeekFlashMessagesV18
     ) || run.format_on_closeout.is_none()
     {
         return false;

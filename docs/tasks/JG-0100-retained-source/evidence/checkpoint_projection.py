@@ -19,7 +19,8 @@ sys.path.insert(0, str(TASKS / "JG-0073-blind-self-development/evidence"))
 from grade import migration
 
 
-def resume(binary, checkpoint, workspace, out, protocol, fixture):
+def resume(binary, checkpoint, workspace, out, protocol, fixture, *, profile=None,
+           max_tokens=100000, extra_flags=()):
     out.mkdir(mode=0o700)
     prior = json.loads((checkpoint / "status.json").read_bytes())
     _, patch = migration.paths_and_patch(workspace)
@@ -31,13 +32,14 @@ def resume(binary, checkpoint, workspace, out, protocol, fixture):
     status = json.loads(subprocess.check_output([*prefix, "status", "--json"], env=env))
     assert status["run"]["id"] == prior["run"]["id"]
     assert status["report"] == prior["report"]
-    profile = ("deepseek-flash-messages-v17" if protocol == "messages" else "openai-responses-v8")
+    profile = profile or ("deepseek-flash-messages-v17" if protocol == "messages"
+                          else "openai-responses-v8")
     binding = (["--provider", "deepseek", "--protocol", "messages", "--model", "deepseek-flash"]
                if protocol == "messages" else ["--model", "gpt-6.2-sol"])
     command = [*prefix, "resume", *binding, "--profile", profile,
                "--endpoint", fixture.endpoint(protocol), "--api-key-env", "JIGUANG_REPLAY_KEY",
-               "--max-tokens", "100000", "--max-input-bytes", "32000", "--request-timeout", "5",
-               "--max-runs", "1"]
+               "--max-tokens", str(max_tokens), "--max-input-bytes", "32000", "--request-timeout", "5",
+               "--max-runs", "1", *extra_flags]
     with (out / "replay.log").open("x") as log:
         result = subprocess.run(command, env=env, cwd=workspace, stdout=log,
                                 stderr=subprocess.STDOUT, timeout=35)

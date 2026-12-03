@@ -84,6 +84,39 @@ pub(super) fn next_check(ledger: &Ledger, tool_limit: u64) -> Option<ToolCall> {
     })
 }
 
+pub(super) fn after_first_source_edit(ledger: &Ledger, run: &Run) -> Option<ToolCall> {
+    if run.profile != ProfileId::DeepSeekFlashMessagesV18
+        || ledger.recovery_start.is_some()
+        || run.budget.tools.saturating_sub(ledger.run_tools)
+            <= ledger.task.acceptance_criteria.len() as u64 + 1
+    {
+        return None;
+    }
+    let compile = ledger
+        .task
+        .criterion("compile")
+        .filter(|check| check.after_write.is_none())?;
+    let history = ledger.revision_history();
+    let first_edit = history.iter().position(|entry| {
+        entry.confirmed_file_edits().iter().any(|change| {
+            change.path.ends_with(".rs")
+                && change.before.as_deref() != Some(change.after.as_str())
+                && !ledger
+                    .task
+                    .acceptance_criteria
+                    .iter()
+                    .any(|check| check.after_write.as_deref() == Some(change.path.as_str()))
+        })
+    })?;
+    let checked = history[first_edit + 1..].iter().any(|entry| {
+        entry.result.status != ToolStatus::Skipped
+            && matches!(&entry.intent.call, ToolCall::Verify { criterion_id } if *criterion_id == compile.id)
+    });
+    (!checked).then(|| ToolCall::Verify {
+        criterion_id: compile.id.clone(),
+    })
+}
+
 pub(super) fn wrote_path(history: &[ToolExchange], path: &Path) -> bool {
     history
         .iter()

@@ -17,7 +17,7 @@ use crate::{
 
 mod source_view;
 pub use source_view::SourceView;
-pub(crate) use source_view::unseen_read_range;
+pub(crate) use source_view::{SourceCoverage, hidden_read_range, unseen_read_range};
 
 macro_rules! base_instructions {
     ($edit:literal) => {
@@ -478,6 +478,7 @@ impl Context<'_> {
             ProfileId::DeepSeekFlashMessagesV15
                 | ProfileId::DeepSeekFlashMessagesV16
                 | ProfileId::DeepSeekFlashMessagesV17
+                | ProfileId::DeepSeekFlashMessagesV18
         ) && matches!(
             presentation,
             RequestPresentation::FirstEdit {
@@ -599,6 +600,14 @@ impl Context<'_> {
         }
         if let Some(source) = self.source_view(presentation, latest.len(), inline_limit, projected)
         {
+            if self.profile == ProfileId::DeepSeekFlashMessagesV18
+                && first_edit
+                && let Some(path) = source.primary_path()
+            {
+                items.push(PromptItem::Feedback(format!(
+                    "Current source focus: {path}. If a required change can be made in this file, make that change before moving to the other files.",
+                ).into()));
+            }
             items.push(PromptItem::SourceView(source));
         }
         if condensed_calls != 0 {
@@ -630,6 +639,7 @@ impl Context<'_> {
                 ProfileId::DeepSeekFlashMessagesV15
                     | ProfileId::DeepSeekFlashMessagesV16
                     | ProfileId::DeepSeekFlashMessagesV17
+                    | ProfileId::DeepSeekFlashMessagesV18
             ) && action.is_some()
             {
                 delivery.first_edit_guidance(self.remaining_tokens)
@@ -680,6 +690,7 @@ impl Context<'_> {
                 | ProfileId::DeepSeekFlashMessagesV15
                 | ProfileId::DeepSeekFlashMessagesV16
                 | ProfileId::DeepSeekFlashMessagesV17
+                | ProfileId::DeepSeekFlashMessagesV18
         ) && self.recovery_start.is_none()
             && self.changed_paths.is_empty()
             && self.discovery_streak >= RECENT_DISCOVERY_CALLS
@@ -716,7 +727,10 @@ impl Context<'_> {
                 let limits = if matches!(
                     action,
                     Some((
-                        FirstAction::Edit | FirstAction::InspectNamed | FirstAction::InspectUnseen,
+                        FirstAction::Edit
+                            | FirstAction::InspectNamed
+                            | FirstAction::InspectUnseen
+                            | FirstAction::InspectVisible,
                         _
                     ))
                 ) {

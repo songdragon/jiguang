@@ -1,0 +1,63 @@
+[
+  {
+    "model_started_seq": 100,
+    "actions": [
+      {
+        "tool": "read_file",
+        "end_line": 120,
+        "path": "crates/jiguang-cli/src/main.rs",
+        "start_line": 1
+      },
+      {
+        "tool": "read_file",
+        "end_line": 175,
+        "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+        "start_line": 136
+      }
+    ]
+  },
+  {
+    "model_started_seq": 105,
+    "actions": [
+      {
+        "tool": "edit_file",
+        "path": "crates/jiguang-cli/src/main.rs",
+        "version_id": 16
+      },
+      {
+        "tool": "read_file",
+        "end_line": 260,
+        "path": "crates/jiguang-cli/src/commands.rs",
+        "start_line": 150
+      }
+    ]
+  },
+  {
+    "model_started_seq": 110,
+    "actions": [
+      {
+        "tool": "read_file",
+        "end_line": 120,
+        "path": "crates/jiguang-cli/src/main.rs",
+        "start_line": 1
+      },
+      {
+        "tool": "read_file",
+        "path": "crates/jiguang-cli/src/inspection.rs"
+      }
+    ]
+  },
+  {
+    "model_started_seq": 117,
+    "actions": [
+      {
+        "tool": "search",
+        "path": "crates/jiguang-cli/src"
+      },
+      {
+        "tool": "search",
+        "path": "crates/jiguang-platform/src/storage/sqlite.rs"
+      }
+    ]
+  }
+]

@@ -1,0 +1,21 @@
+{
+  "before_visible": [
+    "crates/jiguang-cli/src/commands.rs"
+  ],
+  "after_visible": [
+    "crates/jiguang-cli/src/inspection.rs",
+    "crates/jiguang-cli/src/commands.rs",
+    "crates/jiguang-platform/src/storage/sqlite.rs"
+  ],
+  "restored_read": {
+    "tool": "read_file",
+    "path": "crates/jiguang-cli/src/inspection.rs",
+    "start_line": 1,
+    "end_line": 40
+  },
+  "version_id": 16,
+  "request_sizes": [
+    14453,
+    14489
+  ]
+}

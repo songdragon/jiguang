@@ -36,6 +36,7 @@ impl Limits {
                     | ProfileId::DeepSeekFlashMessagesV15
                     | ProfileId::DeepSeekFlashMessagesV16
                     | ProfileId::DeepSeekFlashMessagesV17
+                    | ProfileId::DeepSeekFlashMessagesV18
             ),
             prioritize_latest_read: false,
         }
@@ -54,6 +55,7 @@ impl Limits {
             | ProfileId::DeepSeekFlashMessagesV15
             | ProfileId::DeepSeekFlashMessagesV16
             | ProfileId::DeepSeekFlashMessagesV17
+            | ProfileId::DeepSeekFlashMessagesV18
                 if tight =>
             {
                 (6, 12)
@@ -67,7 +69,8 @@ impl Limits {
             | ProfileId::DeepSeekFlashMessagesV14
             | ProfileId::DeepSeekFlashMessagesV15
             | ProfileId::DeepSeekFlashMessagesV16
-            | ProfileId::DeepSeekFlashMessagesV17 => (12, 24),
+            | ProfileId::DeepSeekFlashMessagesV17
+            | ProfileId::DeepSeekFlashMessagesV18 => (12, 24),
             ProfileId::OpenAiResponsesV2
             | ProfileId::OpenAiResponsesV3
             | ProfileId::OpenAiResponsesV4
@@ -115,7 +118,48 @@ struct FileLines<'a> {
     inline_lines: BTreeSet<usize>,
 }
 
+#[derive(Default)]
+pub(crate) struct SourceCoverage {
+    files: BTreeMap<String, BTreeSet<usize>>,
+}
+
+impl SourceCoverage {
+    fn record(&mut self, path: &str, source: &str) {
+        self.files
+            .entry(path.to_owned())
+            .or_default()
+            .extend(source.lines().filter_map(line_number));
+    }
+
+    fn contains(&self, path: &str, line: usize) -> bool {
+        self.files
+            .get(path)
+            .is_some_and(|lines| lines.contains(&line))
+    }
+
+    pub(crate) fn record_observation(&mut self, entry: &ToolExchange) {
+        if let Some((path, _, source)) = observed_read(entry) {
+            self.record(path, source);
+        }
+    }
+}
+
 impl<'a> SourceView<'a> {
+    pub(crate) fn coverage(&self) -> SourceCoverage {
+        let mut coverage = SourceCoverage::default();
+        for file in &self.source_view {
+            coverage.record(file.path, &file.source);
+        }
+        coverage
+    }
+
+    pub(super) fn primary_path(&self) -> Option<&str> {
+        self.source_view
+            .iter()
+            .find(|file| !file.source.is_empty())
+            .map(|file| file.path)
+    }
+
     pub(super) fn from_history(
         history: &'a [ToolExchange],
         omitted: usize,
@@ -250,16 +294,11 @@ fn line_number(line: &str) -> Option<usize> {
     line.split_once(" | ")?.0.parse().ok()
 }
 
-pub(crate) fn unseen_read_range(
+fn recorded_coverage(
     history: &[ToolExchange],
     path: &str,
-    start: usize,
     mut end: usize,
-    max_lines: usize,
-) -> Option<(usize, usize)> {
-    if start == 0 || end < start {
-        return None;
-    }
+) -> (BTreeSet<usize>, usize) {
     let mut lines = BTreeSet::new();
     let mut version = None;
     for entry in history.iter().rev() {
@@ -284,14 +323,12 @@ pub(crate) fn unseen_read_range(
         let last = numbers.next_back();
         lines.extend(numbers);
         lines.extend(last);
-        if !entry.result.output.ends_with(
-            "
-[preview truncated]",
-        ) && let ToolCall::ReadFile {
-            start_line,
-            end_line,
-            ..
-        } = &entry.intent.call
+        if !entry.result.output.ends_with("\n[preview truncated]")
+            && let ToolCall::ReadFile {
+                start_line,
+                end_line,
+                ..
+            } = &entry.intent.call
         {
             let observed_end = last.unwrap_or_else(|| start_line.unwrap_or(1).saturating_sub(1));
             let requested_end =
@@ -301,6 +338,20 @@ pub(crate) fn unseen_read_range(
             }
         }
     }
+    (lines, end)
+}
+
+pub(crate) fn unseen_read_range(
+    history: &[ToolExchange],
+    path: &str,
+    start: usize,
+    end: usize,
+    max_lines: usize,
+) -> Option<(usize, usize)> {
+    if start == 0 || end < start {
+        return None;
+    }
+    let (lines, end) = recorded_coverage(history, path, end);
     if end < start {
         return None;
     }
@@ -318,6 +369,30 @@ pub(crate) fn unseen_read_range(
     let read_start = start.max(first_unseen.saturating_sub(8));
     let read_end = end.min(read_start.saturating_add(max_lines - 1));
     Some((read_start, read_end))
+}
+
+pub(crate) fn hidden_read_range(
+    history: &[ToolExchange],
+    visible: &SourceCoverage,
+    restored: &SourceCoverage,
+    path: &str,
+    start: usize,
+    end: usize,
+    max_lines: usize,
+) -> Option<(usize, usize)> {
+    if start == 0 || end < start {
+        return None;
+    }
+    let (lines, end) = recorded_coverage(history, path, end);
+    if end < start {
+        return None;
+    }
+    let hidden = lines
+        .range(start..=end)
+        .copied()
+        .find(|line| !visible.contains(path, *line) && !restored.contains(path, *line))?;
+    let start = start.max(hidden.saturating_sub(8));
+    Some((start, end.min(start.saturating_add(max_lines - 1))))
 }
 
 pub(super) fn inline_limit(group: &[ToolExchange]) -> Option<usize> {
@@ -439,6 +514,36 @@ mod tests {
         );
         assert_eq!(
             unseen_read_range(&[eof, different_version], path, 1, 4, 96),
+            None
+        );
+    }
+
+    #[test]
+    fn hidden_read_requires_both_recorded_source_and_absence_from_the_current_projection() {
+        let path = "src/inspection.rs";
+        let entry = read(
+            path,
+            "version",
+            "1 | first
+2 | next
+",
+        );
+        let mut visible = SourceCoverage::default();
+        let mut restored = SourceCoverage::default();
+        let history = std::slice::from_ref(&entry);
+        assert_eq!(
+            hidden_read_range(history, &visible, &restored, path, 1, 20, 96),
+            Some((1, 2))
+        );
+        visible.record_observation(&entry);
+        assert_eq!(
+            hidden_read_range(history, &visible, &restored, path, 1, 2, 96),
+            None
+        );
+        restored.record_observation(&entry);
+        visible = SourceCoverage::default();
+        assert_eq!(
+            hidden_read_range(history, &visible, &restored, path, 1, 2, 96),
             None
         );
     }

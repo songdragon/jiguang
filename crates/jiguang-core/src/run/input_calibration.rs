@@ -217,7 +217,8 @@ pub(super) fn accepts_failure_receipt(
         ProfileId::OpenAiResponsesV8 => true,
         ProfileId::DeepSeekFlashMessagesV15
         | ProfileId::DeepSeekFlashMessagesV16
-        | ProfileId::DeepSeekFlashMessagesV17 => decoded_reply,
+        | ProfileId::DeepSeekFlashMessagesV17
+        | ProfileId::DeepSeekFlashMessagesV18 => decoded_reply,
         _ => false,
     }
 }

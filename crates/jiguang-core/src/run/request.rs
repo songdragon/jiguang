@@ -1,7 +1,7 @@
 use crate::{
     context::{
         Context, HistoricalBaselineFailure, ObservedCheck, PreEditFailure, PromptItem,
-        RepeatedFailure, RequestPresentation,
+        RepeatedFailure, RequestPresentation, SourceCoverage,
     },
     event::Ledger,
     model::{InputTokenEstimate, ModelAdapter, ModelErrorKind, ReplayScope, TokenReservation},
@@ -175,6 +175,7 @@ pub(super) struct PreparedRequest {
     pub(super) repair_only: bool,
     pub(super) compact_delivery: bool,
     pub(super) first_action: Option<FirstAction>,
+    pub(super) visible_source: SourceCoverage,
     pub(super) token_reservation: Option<TokenReservation>,
     pub(super) calibration_sample: Option<InputShape>,
 }
@@ -382,14 +383,23 @@ pub(super) fn prepare_request(
                 | crate::profile::ProfileId::DeepSeekFlashMessagesV15
                 | crate::profile::ProfileId::DeepSeekFlashMessagesV16
                 | crate::profile::ProfileId::DeepSeekFlashMessagesV17
+                | crate::profile::ProfileId::DeepSeekFlashMessagesV18
         ))
     .then_some(match (context.profile, first_edit_reads) {
-        (crate::profile::ProfileId::DeepSeekFlashMessagesV17, _) => {
+        (
+            profile @ (crate::profile::ProfileId::DeepSeekFlashMessagesV17
+            | crate::profile::ProfileId::DeepSeekFlashMessagesV18),
+            _,
+        ) => {
             if context
                 .delivery
                 .is_some_and(DeliveryBudget::can_inspect_before_edit)
             {
-                FirstAction::InspectUnseen
+                if profile == crate::profile::ProfileId::DeepSeekFlashMessagesV18 {
+                    FirstAction::InspectVisible
+                } else {
+                    FirstAction::InspectUnseen
+                }
             } else {
                 FirstAction::Edit
             }
@@ -398,11 +408,16 @@ pub(super) fn prepare_request(
         (_, 0) => FirstAction::InspectOrEdit,
         _ => FirstAction::Edit,
     });
-    let budgeted_discovery = context.profile == crate::profile::ProfileId::DeepSeekFlashMessagesV17;
+    let budgeted_discovery = matches!(
+        context.profile,
+        crate::profile::ProfileId::DeepSeekFlashMessagesV17
+            | crate::profile::ProfileId::DeepSeekFlashMessagesV18
+    );
     let scoped_delivery = matches!(
         context.profile,
         crate::profile::ProfileId::DeepSeekFlashMessagesV16
             | crate::profile::ProfileId::DeepSeekFlashMessagesV17
+            | crate::profile::ProfileId::DeepSeekFlashMessagesV18
     )
     .then_some(context.delivery)
     .flatten();
@@ -461,6 +476,17 @@ pub(super) fn prepare_request(
             RequestMode::Full { .. } => first_action,
             _ => None,
         };
+        let visible_source = || {
+            if matches!(first_action, Some(FirstAction::InspectVisible))
+                && let Some(view) = input.items.iter().find_map(|item| match item {
+                    PromptItem::SourceView(view) => Some(view),
+                    _ => None,
+                })
+            {
+                return view.coverage();
+            }
+            SourceCoverage::default()
+        };
         let preserves_prefix = preserves_request_prefix
             && input
                 .items
@@ -486,6 +512,7 @@ pub(super) fn prepare_request(
                     repair_only,
                     compact_delivery,
                     first_action,
+                    visible_source: visible_source(),
                     token_reservation: None,
                     calibration_sample: None,
                 });
@@ -524,6 +551,7 @@ pub(super) fn prepare_request(
                         crate::profile::ProfileId::DeepSeekFlashMessagesV15
                             | crate::profile::ProfileId::DeepSeekFlashMessagesV16
                             | crate::profile::ProfileId::DeepSeekFlashMessagesV17
+                            | crate::profile::ProfileId::DeepSeekFlashMessagesV18
                     )
                 {
                     InputProjection::CompactFlashFirstEdit
@@ -543,6 +571,7 @@ pub(super) fn prepare_request(
                     repair_only,
                     compact_delivery,
                     first_action,
+                    visible_source: visible_source(),
                     token_reservation: Some(TokenReservation {
                         input,
                         output_tokens,

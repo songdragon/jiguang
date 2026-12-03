@@ -1,7 +1,7 @@
 use std::{collections::BTreeSet, path::Path};
 
 use crate::{
-    context::unseen_read_range,
+    context::{SourceCoverage, hidden_read_range, unseen_read_range},
     event::Ledger,
     model::{MAX_TOOL_BATCH, ToolRequest},
     ports::ToolCall,
@@ -15,7 +15,24 @@ pub(crate) enum FirstAction {
     InspectOrEdit,
     InspectNamed,
     InspectUnseen,
+    InspectVisible,
     Edit,
+}
+
+pub(super) struct SelectedAction {
+    pub(super) index: usize,
+    pub(super) replacement: Option<ToolCall>,
+    pub(super) restores_source: bool,
+}
+
+impl SelectedAction {
+    fn unchanged(index: usize) -> Self {
+        Self {
+            index,
+            replacement: None,
+            restores_source: false,
+        }
+    }
 }
 
 impl FirstAction {
@@ -53,6 +70,9 @@ impl FirstAction {
             Self::InspectUnseen => {
                 "Implement one required change using exact observed source and its version_id. If the next edit is missing source, request a range from the one named file you intend to edit. The runtime reads a bounded portion containing new lines."
             }
+            Self::InspectVisible => {
+                "Make one required edit in the current source focus using exact text and version_id. Read a named file only for a needed range the current source view does not show."
+            }
             Self::Edit => {
                 "The targeted read is complete. Use one edit_file call with exact observed source and version_id, or create the new registered file. Continue the other requirements after this change."
             }
@@ -64,23 +84,37 @@ impl FirstAction {
         calls: &[ToolRequest],
         delivery: Option<&DeliveryBudget<'_>>,
         ledger: &Ledger,
-    ) -> Result<(usize, Option<ToolCall>), &'static str> {
-        if matches!(self, Self::InspectNamed | Self::InspectUnseen)
-            && let Some(edit) = calls
-                .iter()
-                .position(|request| matches!(request.call, ToolCall::EditFile { .. }))
+        visible: &SourceCoverage,
+        restored: &SourceCoverage,
+    ) -> Result<SelectedAction, &'static str> {
+        if matches!(
+            self,
+            Self::InspectNamed | Self::InspectUnseen | Self::InspectVisible
+        ) && let Some(index) = calls
+            .iter()
+            .position(|request| matches!(request.call, ToolCall::EditFile { .. }))
         {
-            return Ok((edit, None));
+            return Ok(SelectedAction::unchanged(index));
         }
         for (index, request) in calls.iter().enumerate() {
-            if matches!(self, Self::InspectUnseen)
+            if matches!(self, Self::InspectUnseen | Self::InspectVisible)
                 && matches!(request.call, ToolCall::ReadFile { .. })
             {
-                if let Some(call) = unseen_read(&request.call, ledger) {
-                    return Ok((index, (call != request.call).then_some(call)));
+                if let Some((call, restores_source)) = selected_read(
+                    &request.call,
+                    ledger,
+                    matches!(self, Self::InspectVisible),
+                    visible,
+                    restored,
+                ) {
+                    return Ok(SelectedAction {
+                        index,
+                        replacement: (call != request.call).then_some(call),
+                        restores_source,
+                    });
                 }
             } else if self.permits(&request.call, delivery, ledger) {
-                return Ok((index, None));
+                return Ok(SelectedAction::unchanged(index));
             }
         }
         Err(self.guidance())
@@ -121,7 +155,13 @@ impl FirstAction {
     }
 }
 
-fn unseen_read(call: &ToolCall, ledger: &Ledger) -> Option<ToolCall> {
+fn selected_read(
+    call: &ToolCall,
+    ledger: &Ledger,
+    allow_restore: bool,
+    visible: &SourceCoverage,
+    restored: &SourceCoverage,
+) -> Option<(ToolCall, bool)> {
     let ToolCall::ReadFile {
         path,
         start_line: Some(start),
@@ -133,18 +173,35 @@ fn unseen_read(call: &ToolCall, ledger: &Ledger) -> Option<ToolCall> {
     if !ledger.task.names_path(Path::new(path)) {
         return None;
     }
-    let (start_line, end_line) = unseen_read_range(
-        ledger.revision_history(),
-        path,
-        *start,
-        *end,
-        FIRST_ACTION_READ_LINES,
-    )?;
-    Some(ToolCall::ReadFile {
-        path: path.clone(),
-        start_line: Some(start_line),
-        end_line: Some(end_line),
-    })
+    let history = ledger.revision_history();
+    let ((start, end), restores_source) = if let Some(range) =
+        unseen_read_range(history, path, *start, *end, FIRST_ACTION_READ_LINES)
+    {
+        (range, false)
+    } else if allow_restore {
+        (
+            hidden_read_range(
+                history,
+                visible,
+                restored,
+                path,
+                *start,
+                *end,
+                FIRST_ACTION_READ_LINES,
+            )?,
+            true,
+        )
+    } else {
+        return None;
+    };
+    Some((
+        ToolCall::ReadFile {
+            path: path.clone(),
+            start_line: Some(start),
+            end_line: Some(end),
+        },
+        restores_source,
+    ))
 }
 
 pub(crate) struct DeliveryBudget<'a> {
