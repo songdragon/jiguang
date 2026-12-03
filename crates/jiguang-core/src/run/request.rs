@@ -420,6 +420,7 @@ mod tests {
             id: "quality".into(),
             requirement: "Pass quality checks".into(),
             argv: vec!["fixture".into()],
+            after_write: None,
         };
         let current = Snapshot {
             fingerprint: "current".into(),
@@ -478,6 +479,7 @@ mod tests {
             id: "quality".into(),
             requirement: "Pass quality checks".into(),
             argv: vec!["fixture".into()],
+            after_write: None,
         };
         let snapshot = Snapshot {
             fingerprint: "current".into(),
@@ -542,6 +544,7 @@ mod tests {
             id: "behavior".into(),
             requirement: "Reproduce and repair".into(),
             argv: vec!["fixture".into()],
+            after_write: None,
         };
         let task = Task {
             id: "task".into(),
@@ -654,6 +657,7 @@ mod tests {
             id: "behavior".into(),
             requirement: "Reproduce and repair".into(),
             argv: vec!["fixture".into()],
+            after_write: None,
         };
         let task = Task {
             id: "task".into(),

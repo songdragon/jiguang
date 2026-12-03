@@ -9,8 +9,8 @@ use jiguang_core::{
         ProviderCall, ToolRequest,
     },
     ports::{
-        Artifact, Effect, Snapshot, ToolCall, ToolExecutor, ToolIntent, ToolResult, ToolStatus,
-        VerificationEvidence, WorkControl,
+        Artifact, Effect, FileChange, Snapshot, ToolCall, ToolExecutor, ToolIntent, ToolResult,
+        ToolStatus, VerificationEvidence, WorkControl,
     },
     run::{Budget, Run, RunControl, RunOutcome, RunReport, run_task},
     task::{AcceptanceCriterion, Task},
@@ -18,6 +18,8 @@ use jiguang_core::{
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
+#[path = "completion_flow/early_checks.rs"]
+mod early_checks;
 #[path = "completion_flow/model_failures.rs"]
 mod model_failures;
 
@@ -105,7 +107,16 @@ impl ToolExecutor for Fixture {
     fn prepare(&mut self, call: &ToolCall, _: &WorkControl) -> Result<Effect, ToolResult> {
         Ok(match call {
             ToolCall::Verify { .. } => Effect::Command,
-            ToolCall::WriteFile { .. } => Effect::Files(vec![]),
+            ToolCall::WriteFile {
+                path,
+                contents,
+                expected_sha256,
+            } => Effect::Files(vec![FileChange {
+                path: path.clone(),
+                before: expected_sha256.clone(),
+                after: contents.clone(),
+                preserve_displaced: false,
+            }]),
             _ => Effect::ReadOnly,
         })
     }
@@ -149,6 +160,7 @@ fn task() -> Task {
             id: "check-1".into(),
             requirement: "The fixture passes verification".into(),
             argv: vec!["check".into()],
+            after_write: None,
         }],
         allowed_commands: vec![],
     }

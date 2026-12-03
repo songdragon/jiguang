@@ -223,6 +223,7 @@ fn checks(verify: Vec<CommandArgs>, accept: Vec<AcceptanceCriterion>) -> Vec<Acc
             id: format!("check-{}", index + 1),
             requirement: format!("Successful exit for {argv:?}"),
             argv,
+            after_write: None,
         })
         .chain(accept)
         .collect()
@@ -750,6 +751,7 @@ async fn demo(
                     FILE.into(),
                     expected.to_string_lossy().into_owned(),
                 ],
+                after_write: None,
             }],
             allowed_commands: Vec::new(),
         },

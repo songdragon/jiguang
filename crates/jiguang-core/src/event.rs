@@ -160,6 +160,7 @@ pub struct Ledger {
     pending_reservation: Option<TokenReservation>,
     pub run_tools: u64,
     run_history_start: usize,
+    revision_history_start: usize,
 }
 
 impl Ledger {
@@ -219,6 +220,7 @@ impl Ledger {
             pending_reservation: None,
             run_tools: 0,
             run_history_start: 0,
+            revision_history_start: 0,
         };
         for event in events {
             ledger.apply(event)?;
@@ -282,6 +284,7 @@ impl Ledger {
             Event::TaskRevised { task } => {
                 self.validate_revision(&task)?;
                 self.task = task;
+                self.revision_history_start = self.history.len();
             }
             Event::RunStarted { run } => {
                 if run.task_revision != self.task.revision {
@@ -420,5 +423,9 @@ impl Ledger {
             .rev()
             .find(|entry| entry.result.status != ToolStatus::Skipped)
             .filter(|entry| entry.result.status == ToolStatus::NeedsApproval)
+    }
+
+    pub(crate) fn revision_history(&self) -> &[ToolExchange] {
+        &self.history[self.revision_history_start..]
     }
 }

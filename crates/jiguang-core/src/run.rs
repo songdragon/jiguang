@@ -20,6 +20,7 @@ use crate::{
 };
 
 mod diagnostic_repair;
+mod early_checks;
 mod failure;
 mod file_version;
 mod request;
@@ -320,6 +321,15 @@ async fn drive(
                 RunOutcome::BudgetExhausted,
                 "Run time, model request or token budget exhausted.".into(),
             ));
+        }
+        if let Some(check) = early_checks::next_check(ledger, run.budget.tools) {
+            queue_runtime_tool(ledger, store, check, &mut control.on_event)?;
+            if let Some(outcome) =
+                execute_batch(ledger, store, tools, run, control, work, &mut progress).await?
+            {
+                return Ok(outcome);
+            }
+            continue;
         }
         let workspace = match tools.snapshot(work).await {
             Ok(snapshot) => snapshot,

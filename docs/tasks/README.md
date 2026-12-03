@@ -80,7 +80,7 @@
 | [JG-0072](JG-0072-final-verification/README.md) | 在原 Run 补齐最后一项验收 | P0 | 进行中 | JG-0071 |
 | [JG-0073](JG-0073-blind-self-development/README.md) | 两道自开发同题的独立验收 | P0 | 进行中 | JG-0071、JG-0072 |
 | [JG-0074](JG-0074-source-before-history-trim/README.md) | 预算收紧时先压缩探索消息 | P0 | 进行中 | JG-0073 |
-| [JG-0075](JG-0075-early-registered-regression/README.md) | 提早执行新增的登记回归 | P0 | 待办 | JG-0073 |
+| [JG-0075](JG-0075-early-registered-regression/README.md) | 提早执行新增的登记回归 | P0 | 进行中 | JG-0073 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

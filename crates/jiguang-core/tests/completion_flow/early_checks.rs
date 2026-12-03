@@ -1,0 +1,211 @@
+use super::*;
+
+fn with_trigger() -> Task {
+    let mut task = task();
+    task.acceptance_criteria[0].after_write = Some("tests/regression.rs".into());
+    task
+}
+
+fn write(path: &str, before: &str, after: &str) -> ToolCall {
+    ToolCall::WriteFile {
+        path: path.into(),
+        contents: after.into(),
+        expected_sha256: Some(before.into()),
+    }
+}
+
+fn regression_write() -> ToolCall {
+    write("tests/regression.rs", "old", "next")
+}
+
+fn call_batch(calls: impl IntoIterator<Item = ToolCall>) -> ModelTurn {
+    ModelTurn::ToolBatch {
+        calls: calls
+            .into_iter()
+            .map(|call| ToolRequest {
+                call,
+                provider_call: None,
+            })
+            .collect(),
+    }
+}
+
+#[tokio::test]
+async fn failure_from_early_check_reaches_the_next_prompt_and_final_check_can_pass() {
+    let (report, model, ledger) = replay_with(
+        with_trigger(),
+        [
+            call_batch([regression_write(), write("src/lib.rs", "old", "next")]),
+            ModelTurn::tool(write("tests/regression.rs", "next", "fixed")),
+            verify(),
+            done(),
+        ],
+        [
+            ToolStatus::Ok,
+            ToolStatus::Ok,
+            ToolStatus::Error,
+            ToolStatus::Ok,
+            ToolStatus::Ok,
+        ],
+        Budget::default(),
+        &CancellationToken::new(),
+        |_| {},
+    )
+    .await;
+    let failed = &ledger.history[2];
+    assert!(matches!(failed.intent.call, ToolCall::Verify { .. }));
+    assert_eq!(failed.result.status, ToolStatus::Error);
+    assert_eq!(model.requests.len(), 4);
+    assert!(
+        model.requests[1]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| {
+                item["kind"] == "observation"
+                    && item["value"]["result"]["verification_evidence"]["exit_code"] == 1
+            })
+    );
+    assert_eq!(report.outcome, RunOutcome::Completed);
+    assert_eq!(
+        report.verified_checks[0].evidence.as_ref().unwrap().after,
+        report.workspace_snapshot
+    );
+}
+
+#[tokio::test]
+async fn early_check_ignores_wrong_path_noop_failed_write_or_last_tool_slot() {
+    let stopped = ModelTurn::NeedsInput {
+        message: "done".into(),
+    };
+    for (call, status, tools) in [
+        (write("other.rs", "old", "next"), ToolStatus::Ok, 4),
+        (
+            write("tests/regression.rs", "same", "same"),
+            ToolStatus::Ok,
+            4,
+        ),
+        (regression_write(), ToolStatus::Error, 4),
+        (regression_write(), ToolStatus::Ok, 2),
+    ] {
+        let (report, _, ledger) = replay_with(
+            with_trigger(),
+            [ModelTurn::tool(call), stopped.clone()],
+            [status],
+            Budget {
+                tools,
+                ..Budget::default()
+            },
+            &CancellationToken::new(),
+            |_| {},
+        )
+        .await;
+        assert_eq!(report.outcome, RunOutcome::NeedsInput);
+        assert_eq!(ledger.history.len(), 1);
+    }
+}
+
+#[tokio::test]
+async fn a_verify_already_in_the_batch_does_not_trigger_again() {
+    let (report, _, ledger) = replay_with(
+        with_trigger(),
+        [
+            call_batch([
+                regression_write(),
+                ToolCall::Verify {
+                    criterion_id: "check-1".into(),
+                },
+            ]),
+            done(),
+        ],
+        [ToolStatus::Ok, ToolStatus::Ok],
+        Budget::default(),
+        &CancellationToken::new(),
+        |_| {},
+    )
+    .await;
+    assert_eq!(report.outcome, RunOutcome::Completed);
+    assert_eq!(ledger.history.len(), 2);
+}
+
+#[tokio::test]
+async fn final_check_is_missing_after_another_write_until_explicitly_reverified() {
+    let (report, _, _) = replay_with(
+        with_trigger(),
+        [
+            ModelTurn::tool(regression_write()),
+            ModelTurn::tool(write("src/lib.rs", "old", "next")),
+            done(),
+            done(),
+            done(),
+        ],
+        [ToolStatus::Ok, ToolStatus::Ok, ToolStatus::Ok],
+        Budget::default(),
+        &CancellationToken::new(),
+        |_| {},
+    )
+    .await;
+    assert_eq!(report.outcome, RunOutcome::Blocked);
+    assert_eq!(
+        report.missing_checks[0].reason,
+        completion::MissingReason::WorkspaceChanged
+    );
+}
+
+#[tokio::test]
+async fn resume_runs_a_deferred_check_once_before_asking_the_model() {
+    let mut store = MemoryStore::default();
+    let mut ledger = Ledger::create(&mut store, with_trigger(), None).unwrap();
+    let mut tools = Fixture {
+        generation: 0,
+        results: [ToolStatus::Ok, ToolStatus::Ok].into(),
+    };
+    let work = WorkControl::default();
+    let plans = [
+        (
+            ModelTurn::tool(regression_write()),
+            1,
+            RunOutcome::BudgetExhausted,
+            1,
+        ),
+        (done(), 3, RunOutcome::Completed, 1),
+        (done(), 3, RunOutcome::Completed, 0),
+    ];
+    for (index, (turn, steps, outcome, tool_count)) in plans.into_iter().enumerate() {
+        ledger = Ledger::replay(store.read(&ledger.task.id, 0).unwrap()).unwrap();
+        let mut run = fixture_run(
+            tools.current_snapshot(),
+            Budget {
+                steps,
+                ..Budget::default()
+            },
+        );
+        run.id = format!("run-{index}");
+        run.resumed_from = ledger.run.as_ref().map(|previous| previous.id.clone());
+        let mut model = RecordingModel {
+            turns: [turn].into(),
+            requests: Vec::new(),
+        };
+        let report = run_task(
+            &mut ledger,
+            &mut store,
+            run,
+            &mut model,
+            &mut tools,
+            RunControl {
+                work: &work,
+                on_event: |_: &Envelope| {},
+                on_text: |_: &str| {},
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!((report.outcome, report.tools), (outcome, tool_count));
+        assert_eq!(model.requests.len(), 1);
+    }
+    assert!(matches!(
+        ledger.history[1].intent.call,
+        ToolCall::Verify { .. }
+    ));
+    assert_eq!(ledger.history.len(), 2);
+}

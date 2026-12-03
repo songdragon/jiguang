@@ -40,6 +40,7 @@ target/debug/jiguang resume --input "空配置应使用默认值"
 - Claude Sonnet 5.5 默认使用自适应思考。相同配置继续带签名的工具回合时沿用私有请求前缀。 [前缀兼容任务](docs/tasks/JG-0015-anthropic-prefix-replay/README.md)
 - `--verify` 可重复使用，按顺序生成 `check-1`、`check-2` 等验收项。每条命令使用 JSON argv 直接执行。吉光核对退出状态及验证前后的工作区指纹，通过后记录日志引用。
 - 用 `--accept '{"id":"behavior","requirement":"空配置使用默认值","argv":["cargo","test","empty_config_uses_defaults"]}'` 指定验收目标、稳定 ID 和对应命令。可与 `--verify` 一起使用，所有登记的检查均须通过。
+- 可在 `--accept` 增加 `"after_write":"tests/regression.rs"`。该文件被工具确认修改、当前批次结束且仍有工具额度时，吉光提前跑一次对应检查。检查仍按最终工作区快照验收。
 - `jiguang revise [TASK]` 可更新 `--goal`、`--constraint` 或验收。修订时传入 `--verify`、`--accept` 会替换检查集。下一次 `resume` 使用新任务版本，同 ID 的旧检查也须重跑。旧 Run 可通过事件查询。
 - `--allow-command` 授权验收之外的一条精确 argv。模型请求其他命令时，运行暂停并给出待授权 argv。可通过 `resume --allow-command` 授权该次运行，或用 `resume --input` 提供替代路径。
 - Ctrl-C 或 SIGTERM 取消当前运行。恢复会先对账已记账的文件写入。对于结果无法确认的中断操作，检查工作区和进程状态后可用 `resume --acknowledge-uncertain` 继续。

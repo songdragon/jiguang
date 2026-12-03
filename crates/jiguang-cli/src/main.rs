@@ -35,7 +35,7 @@ enum Action {
         /// Register an acceptance command as a JSON argv array. IDs are check-1, check-2, etc.
         #[arg(long, required_unless_present = "accept", value_name = "JSON_ARGV", value_parser = parse_argv)]
         verify: Vec<CommandArgs>,
-        /// Register a named behavior check with JSON fields id, requirement and argv.
+        /// Register a check with id, requirement and argv. Optional after_write names a trigger file.
         #[arg(long, value_name = "JSON_CHECK", value_parser = parse_accept)]
         accept: Vec<AcceptanceCriterion>,
         /// Permit an additional exact command for the task.
@@ -105,7 +105,7 @@ enum Action {
         /// Replace the task's required checks. Can be combined with --accept.
         #[arg(long, value_name = "JSON_ARGV", value_parser = parse_argv)]
         verify: Vec<CommandArgs>,
-        /// Replace the task's required checks with named behavior checks.
+        /// Replace the task's required checks. Optional after_write names a trigger file.
         #[arg(long, value_name = "JSON_CHECK", value_parser = parse_accept)]
         accept: Vec<AcceptanceCriterion>,
     },

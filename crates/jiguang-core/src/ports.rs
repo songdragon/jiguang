@@ -238,7 +238,7 @@ impl ToolExchange {
                     .is_none_or(|proof| proof.after.as_ref() != Some(&proof.before)))
     }
 
-    pub(crate) fn confirmed_single_file_edit(&self) -> Option<&FileChange> {
+    pub(crate) fn confirmed_file_edits(&self) -> &[FileChange] {
         if self.result.status == ToolStatus::Ok
             && matches!(
                 self.intent.call,
@@ -247,11 +247,17 @@ impl ToolExchange {
                     | ToolCall::ApplyPatch { .. }
             )
             && let Effect::Files(changes) = &self.intent.effect
-            && let [change] = changes.as_slice()
         {
-            Some(change)
+            changes
         } else {
-            None
+            &[]
+        }
+    }
+
+    pub(crate) fn confirmed_single_file_edit(&self) -> Option<&FileChange> {
+        match self.confirmed_file_edits() {
+            [change] => Some(change),
+            _ => None,
         }
     }
 }
