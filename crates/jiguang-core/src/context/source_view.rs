@@ -35,6 +35,7 @@ impl Limits {
                     | ProfileId::DeepSeekFlashMessagesV14
                     | ProfileId::DeepSeekFlashMessagesV15
                     | ProfileId::DeepSeekFlashMessagesV16
+                    | ProfileId::DeepSeekFlashMessagesV17
             ),
             prioritize_latest_read: false,
         }
@@ -52,6 +53,7 @@ impl Limits {
             | ProfileId::DeepSeekFlashMessagesV14
             | ProfileId::DeepSeekFlashMessagesV15
             | ProfileId::DeepSeekFlashMessagesV16
+            | ProfileId::DeepSeekFlashMessagesV17
                 if tight =>
             {
                 (6, 12)
@@ -64,13 +66,15 @@ impl Limits {
             | ProfileId::DeepSeekFlashMessagesV13
             | ProfileId::DeepSeekFlashMessagesV14
             | ProfileId::DeepSeekFlashMessagesV15
-            | ProfileId::DeepSeekFlashMessagesV16 => (12, 24),
+            | ProfileId::DeepSeekFlashMessagesV16
+            | ProfileId::DeepSeekFlashMessagesV17 => (12, 24),
             ProfileId::OpenAiResponsesV2
             | ProfileId::OpenAiResponsesV3
             | ProfileId::OpenAiResponsesV4
             | ProfileId::OpenAiResponsesV5
             | ProfileId::OpenAiResponsesV6
             | ProfileId::OpenAiResponsesV7
+            | ProfileId::OpenAiResponsesV8
                 if tight =>
             {
                 (3, 6)
@@ -246,6 +250,76 @@ fn line_number(line: &str) -> Option<usize> {
     line.split_once(" | ")?.0.parse().ok()
 }
 
+pub(crate) fn unseen_read_range(
+    history: &[ToolExchange],
+    path: &str,
+    start: usize,
+    mut end: usize,
+    max_lines: usize,
+) -> Option<(usize, usize)> {
+    if start == 0 || end < start {
+        return None;
+    }
+    let mut lines = BTreeSet::new();
+    let mut version = None;
+    for entry in history.iter().rev() {
+        if entry.invalidates_file_versions()
+            || entry
+                .confirmed_file_edits()
+                .iter()
+                .any(|edit| edit.path == path)
+        {
+            break;
+        }
+        let Some((observed_path, digest, source)) = observed_read(entry) else {
+            continue;
+        };
+        if observed_path != path {
+            continue;
+        }
+        if *version.get_or_insert(digest) != digest {
+            break;
+        }
+        let mut numbers = source.lines().filter_map(line_number);
+        let last = numbers.next_back();
+        lines.extend(numbers);
+        lines.extend(last);
+        if !entry.result.output.ends_with(
+            "
+[preview truncated]",
+        ) && let ToolCall::ReadFile {
+            start_line,
+            end_line,
+            ..
+        } = &entry.intent.call
+        {
+            let observed_end = last.unwrap_or_else(|| start_line.unwrap_or(1).saturating_sub(1));
+            let requested_end =
+                end_line.unwrap_or_else(|| start_line.unwrap_or(1).saturating_add(199));
+            if observed_end < requested_end {
+                end = end.min(observed_end);
+            }
+        }
+    }
+    if end < start {
+        return None;
+    }
+    let mut first_unseen = start;
+    for line in lines.range(start..=end).copied() {
+        if line != first_unseen {
+            break;
+        }
+        if line == end {
+            return None;
+        }
+        first_unseen += 1;
+    }
+    // Keep a little preceding source for exact anchors across the boundary of two reads.
+    let read_start = start.max(first_unseen.saturating_sub(8));
+    let read_end = end.min(read_start.saturating_add(max_lines - 1));
+    Some((read_start, read_end))
+}
+
 pub(super) fn inline_limit(group: &[ToolExchange]) -> Option<usize> {
     let reads = group
         .iter()
@@ -263,6 +337,20 @@ pub(super) fn complete_prefix(source: &str, limit: usize) -> &str {
         .rposition(|byte| *byte == b'\n')
         .map_or(0, |index| index + 1);
     &source[..end]
+}
+
+pub(super) fn complete_suffix(source: &str, limit: usize) -> &str {
+    if source.len() <= limit {
+        return source;
+    }
+    let start = source.len() - limit;
+    if source.as_bytes()[start - 1] == b'\n' {
+        return &source[start..];
+    }
+    source.as_bytes()[start..]
+        .iter()
+        .position(|byte| *byte == b'\n')
+        .map_or("", |index| &source[start + index + 1..])
 }
 
 pub(super) fn observed_read(exchange: &ToolExchange) -> Option<(&str, &str, &str)> {
@@ -314,6 +402,45 @@ mod tests {
         );
         observation.result.file_read_sha256 = Some(Box::new(FileReadDigest(digest.into())));
         observation
+    }
+
+    #[test]
+    fn unseen_read_distinguishes_eof_from_a_clipped_tool_preview() {
+        let path = "src/code.rs";
+        let eof = read(
+            path,
+            "version",
+            "1 | first
+2 | last
+",
+        );
+        assert_eq!(
+            unseen_read_range(std::slice::from_ref(&eof), path, 1, 20, 96),
+            None
+        );
+        let clipped = read(
+            path,
+            "version",
+            "1 | first
+2 | clipped
+[preview truncated]",
+        );
+        assert_eq!(
+            unseen_read_range(&[clipped], path, 1, 20, 96),
+            Some((1, 20))
+        );
+        let different_version = read(
+            path,
+            "new",
+            "1 | first
+2 | another
+3 | live
+",
+        );
+        assert_eq!(
+            unseen_read_range(&[eof, different_version], path, 1, 4, 96),
+            None
+        );
     }
 
     #[test]

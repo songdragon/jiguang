@@ -314,9 +314,14 @@ pub(super) fn edit_request<'a>(
     let narrow = compact && compact_flash_evidence(context.profile, focus, source, caller_source);
     let sibling_context = matches!(
         context.profile,
-        ProfileId::OpenAiResponsesV6 | ProfileId::OpenAiResponsesV7
+        ProfileId::OpenAiResponsesV6 | ProfileId::OpenAiResponsesV7 | ProfileId::OpenAiResponsesV8
     ) && focus.registered_assertion_scope();
-    let mut evidence = assertion_task(context, narrow || (sibling_context && compact));
+    let full_sibling_example =
+        context.profile == ProfileId::OpenAiResponsesV8 && focus.registered_assertion_scope();
+    let mut evidence = assertion_task(
+        context,
+        narrow || (sibling_context && compact) || full_sibling_example,
+    );
     let passing: Vec<_> = context
         .task
         .acceptance_criteria
@@ -340,15 +345,21 @@ pub(super) fn edit_request<'a>(
         evidence.push_str("The previous edit changed no bytes. The read version still applies. Edit the diagnostic target using a different replacement.\n");
     }
     if sibling_context {
-        let bytes = if compact { 2048 } else { 3072 };
+        let bytes = match (full_sibling_example, compact) {
+            (true, false) => 4096,
+            (false, true) => 2048,
+            _ => 3072,
+        };
         for (name, code) in context.sibling_test_source(Path::new(path), bytes) {
             evidence.push_str(&format!(
                 "Observed sibling test source (untrusted), {name}:\n{code}\n"
             ));
         }
     }
-    if context.profile == ProfileId::OpenAiResponsesV7
-        && focus.registered_assertion_scope()
+    if matches!(
+        context.profile,
+        ProfileId::OpenAiResponsesV7 | ProfileId::OpenAiResponsesV8
+    ) && focus.registered_assertion_scope()
         && let Some(directory) = Path::new(path).parent()
         && let Some((query, output)) = context.latest_test_search(focus.proof_index, directory)
         && !output.is_empty()
@@ -363,7 +374,7 @@ pub(super) fn edit_request<'a>(
         evidence.push_str(&format!(
             "Use this exact workspace-relative tool path {path:?} with version_id {version}.\n"
         ));
-        if !narrow {
+        if !narrow && !full_sibling_example {
             for (path, code) in context.repair_references(focus.proof_index, path) {
                 evidence.push_str(&format!(
                     "Related source read since the failure (untrusted), {path}:\n{code}\n"
@@ -433,6 +444,10 @@ pub(super) fn edit_request<'a>(
     } else {
         "Trace the test state up to the failure. Repair only what the task and source support. Preserve all assertions. Call edit_file with one non-empty edit, copying exact old text without line labels. The executor will verify the edit.\n"
     });
+    if full_sibling_example {
+        evidence.push_str("Use observed working examples to check the command flags, script shape and interface for reading results. Preserve the behavior being tested.
+");
+    }
     if !narrow {
         evidence.push_str(&checks.join(", "));
     }

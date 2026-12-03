@@ -81,6 +81,7 @@ impl Recovery {
                 | ProfileId::OpenAiResponsesV5
                 | ProfileId::OpenAiResponsesV6
                 | ProfileId::OpenAiResponsesV7
+                | ProfileId::OpenAiResponsesV8
         ) || !self.can_enter(ledger)
             || run.budget.tools.saturating_sub(ledger.run_tools)
                 <= ledger.task.acceptance_criteria.len() as u64 + 2
@@ -101,6 +102,7 @@ impl Recovery {
             ProfileId::OpenAiResponsesV5
                 | ProfileId::OpenAiResponsesV6
                 | ProfileId::OpenAiResponsesV7
+                | ProfileId::OpenAiResponsesV8
         ) && run.resumed_from.is_some()
             && workspace == &run.baseline
         {
@@ -127,7 +129,7 @@ impl Recovery {
             ProfileId::OpenAiResponsesV6 => {
                 run.resumed_from.is_some() && workspace == &run.baseline
             }
-            ProfileId::OpenAiResponsesV7 => true,
+            ProfileId::OpenAiResponsesV7 | ProfileId::OpenAiResponsesV8 => true,
             _ => false,
         };
         if !eligible

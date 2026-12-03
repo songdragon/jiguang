@@ -1,6 +1,7 @@
 use std::{collections::BTreeSet, path::Path};
 
 use crate::{
+    context::unseen_read_range,
     event::Ledger,
     model::{MAX_TOOL_BATCH, ToolRequest},
     ports::ToolCall,
@@ -13,6 +14,7 @@ const FIRST_ACTION_READ_LINES: usize = 96;
 pub(crate) enum FirstAction {
     InspectOrEdit,
     InspectNamed,
+    InspectUnseen,
     Edit,
 }
 
@@ -48,6 +50,9 @@ impl FirstAction {
             Self::InspectNamed => {
                 "Choose one required change and edit it using exact source. If its source is missing, read at most 96 lines from an explicitly named file. At most two targeted reads are available."
             }
+            Self::InspectUnseen => {
+                "Implement one required change using exact observed source and its version_id. If the next edit is missing source, request a range from the one named file you intend to edit. The runtime reads a bounded portion containing new lines."
+            }
             Self::Edit => {
                 "The targeted read is complete. Use one edit_file call with exact observed source and version_id, or create the new registered file. Continue the other requirements after this change."
             }
@@ -59,18 +64,26 @@ impl FirstAction {
         calls: &[ToolRequest],
         delivery: Option<&DeliveryBudget<'_>>,
         ledger: &Ledger,
-    ) -> Result<usize, &'static str> {
-        if matches!(self, Self::InspectNamed)
+    ) -> Result<(usize, Option<ToolCall>), &'static str> {
+        if matches!(self, Self::InspectNamed | Self::InspectUnseen)
             && let Some(edit) = calls
                 .iter()
                 .position(|request| matches!(request.call, ToolCall::EditFile { .. }))
         {
-            return Ok(edit);
+            return Ok((edit, None));
         }
-        calls
-            .iter()
-            .position(|request| self.permits(&request.call, delivery, ledger))
-            .ok_or(self.guidance())
+        for (index, request) in calls.iter().enumerate() {
+            if matches!(self, Self::InspectUnseen)
+                && matches!(request.call, ToolCall::ReadFile { .. })
+            {
+                if let Some(call) = unseen_read(&request.call, ledger) {
+                    return Ok((index, (call != request.call).then_some(call)));
+                }
+            } else if self.permits(&request.call, delivery, ledger) {
+                return Ok((index, None));
+            }
+        }
+        Err(self.guidance())
     }
 
     fn permits(
@@ -106,6 +119,32 @@ impl FirstAction {
             _ => false,
         }
     }
+}
+
+fn unseen_read(call: &ToolCall, ledger: &Ledger) -> Option<ToolCall> {
+    let ToolCall::ReadFile {
+        path,
+        start_line: Some(start),
+        end_line: Some(end),
+    } = call
+    else {
+        return None;
+    };
+    if !ledger.task.names_path(Path::new(path)) {
+        return None;
+    }
+    let (start_line, end_line) = unseen_read_range(
+        ledger.revision_history(),
+        path,
+        *start,
+        *end,
+        FIRST_ACTION_READ_LINES,
+    )?;
+    Some(ToolCall::ReadFile {
+        path: path.clone(),
+        start_line: Some(start_line),
+        end_line: Some(end_line),
+    })
 }
 
 pub(crate) struct DeliveryBudget<'a> {
@@ -178,6 +217,10 @@ impl<'a> DeliveryBudget<'a> {
             "{} tools and {remaining_tokens} tokens remain. Reserve {} tools for pending writes and checks. Make a required implementation change. Create only a registered regression file.",
             self.remaining_tools, self.reserved,
         )
+    }
+
+    pub(super) fn can_inspect_before_edit(&self) -> bool {
+        self.remaining_tools > self.reserved.saturating_add(1)
     }
 
     pub(crate) fn has_pending_write(&self) -> bool {

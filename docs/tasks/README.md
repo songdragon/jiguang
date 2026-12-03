@@ -105,6 +105,7 @@
 | [JG-0097](JG-0097-bounded-first-action-and-resume/README.md) | 约束 Flash 首写动作并从已核实的 GPT 编译诊断续作 | P0 | 已完成 | JG-0096 |
 | [JG-0098](JG-0098-checkpoint-context/README.md) | 从原账本续跑并校准 Flash 首写额度 | P0 | 进行中 | JG-0097、JG-0092 |
 | [JG-0099](JG-0099-bounded-inspection/README.md) | 首写前有限补读与回归优先复验 | P0 | 进行中 | JG-0098 |
+| [JG-0100](JG-0100-retained-source/README.md) | 保留编辑所需源码并校准未完成响应的输入回执 | P0 | 进行中 | JG-0099 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

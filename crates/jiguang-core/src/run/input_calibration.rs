@@ -1,6 +1,9 @@
 //! Input reservations learned from metered requests in the current Run.
 
-use crate::model::{InputEstimateMethod, InputTokenEstimate, Usage};
+use crate::{
+    model::{InputEstimateMethod, InputTokenEstimate, ModelErrorKind, Usage},
+    profile::ProfileId,
+};
 
 const RATE_SCALE: u64 = 1_000_000;
 const INPUT_MARGIN: u64 = 60_000;
@@ -12,6 +15,7 @@ const MIN_SAMPLES: u64 = 3;
 pub(super) struct InputShape {
     bytes: u64,
     non_ascii_bytes: u64,
+    scoped_assertion: bool,
 }
 
 impl InputShape {
@@ -24,6 +28,7 @@ impl InputShape {
         Some(Self {
             bytes: count,
             non_ascii_bytes: non_ascii,
+            scoped_assertion: false,
         })
     }
 
@@ -36,6 +41,7 @@ impl InputShape {
 pub(super) enum InputProjection {
     Regular,
     ScopedCompiler,
+    ScopedAssertion,
     CompactFlashFirstEdit,
 }
 
@@ -64,18 +70,34 @@ impl Observations {
         self.largest_non_ascii_bytes = self.largest_non_ascii_bytes.max(shape.non_ascii_bytes);
     }
 
-    fn comparable_size(&self, shape: InputShape) -> bool {
-        self.count >= MIN_SAMPLES
+    fn comparable_size(&self, shape: InputShape, minimum_samples: u64) -> bool {
+        self.count >= minimum_samples
             && shape.bytes >= self.smallest_bytes.div_ceil(2)
             && shape.bytes <= self.largest_bytes.saturating_add(self.largest_bytes / 4)
     }
 }
 
-pub(super) struct InputCalibration(Option<Observations>);
+#[derive(Default)]
+struct ReceiptSamples {
+    regular: Observations,
+    scoped_assertion: Observations,
+}
+
+impl ReceiptSamples {
+    fn for_shape(&mut self, shape: InputShape) -> &mut Observations {
+        if shape.scoped_assertion {
+            &mut self.scoped_assertion
+        } else {
+            &mut self.regular
+        }
+    }
+}
+
+pub(super) struct InputCalibration(Option<ReceiptSamples>);
 
 impl InputCalibration {
     pub(super) fn new(enabled: bool) -> Self {
-        Self(enabled.then(Observations::default))
+        Self(enabled.then(ReceiptSamples::default))
     }
 
     pub(super) fn measure(&self, bytes: &[u8]) -> Option<InputShape> {
@@ -83,15 +105,26 @@ impl InputCalibration {
         InputShape::measure(bytes)
     }
 
+    pub(super) fn measure_assertion(&self, bytes: &[u8]) -> Option<InputShape> {
+        let mut shape = self.measure(bytes)?;
+        shape.scoped_assertion = true;
+        Some(shape)
+    }
+
     fn estimate(
         &self,
         shape: InputShape,
         projection: InputProjection,
     ) -> Option<InputTokenEstimate> {
-        let samples = self
-            .0
-            .as_ref()
-            .filter(|samples| samples.comparable_size(shape))?;
+        let receipts = self.0.as_ref()?;
+        let (samples, minimum) = if matches!(projection, InputProjection::ScopedAssertion) {
+            (&receipts.scoped_assertion, 2)
+        } else {
+            (&receipts.regular, MIN_SAMPLES)
+        };
+        if !samples.comparable_size(shape, minimum) {
+            return None;
+        }
         let non_ascii_limit = samples
             .highest_non_ascii_rate
             .saturating_add(NON_ASCII_MARGIN);
@@ -110,7 +143,9 @@ impl InputCalibration {
                     .div_ceil(RATE_SCALE)
             }
             InputProjection::CompactFlashFirstEdit => return None,
-            InputProjection::ScopedCompiler => shape.non_ascii_bytes,
+            InputProjection::ScopedCompiler | InputProjection::ScopedAssertion => {
+                shape.non_ascii_bytes
+            }
         };
         let tokens = shape
             .bytes
@@ -163,8 +198,27 @@ impl InputCalibration {
             return;
         }
         if let Some(shape) = shape.filter(|_| metered_response) {
-            samples.record(shape, usage.input_tokens);
+            samples.for_shape(shape).record(shape, usage.input_tokens);
         }
+    }
+}
+
+pub(super) fn accepts_failure_receipt(
+    profile: ProfileId,
+    kind: ModelErrorKind,
+    decoded_reply: bool,
+) -> bool {
+    if kind != ModelErrorKind::InvalidOutput {
+        return false;
+    }
+    match profile {
+        // Responses can give a final input receipt even when the output is capped
+        // before it forms a usable turn. Only a measured receipt becomes a sample.
+        ProfileId::OpenAiResponsesV8 => true,
+        ProfileId::DeepSeekFlashMessagesV15
+        | ProfileId::DeepSeekFlashMessagesV16
+        | ProfileId::DeepSeekFlashMessagesV17 => decoded_reply,
+        _ => false,
     }
 }
 
@@ -263,6 +317,7 @@ mod tests {
         let shape = |bytes| InputShape {
             bytes,
             non_ascii_bytes: 1791,
+            scoped_assertion: false,
         };
         let standard = InputTokenEstimate {
             tokens: 6128,
@@ -304,11 +359,78 @@ mod tests {
         let unseen = InputShape {
             bytes: 12000,
             non_ascii_bytes: 1792,
+            scoped_assertion: false,
         };
         assert_eq!(
             reserve(&calibration, unseen, InputProjection::CompactFlashFirstEdit).tokens,
             standard.tokens,
         );
+    }
+
+    #[test]
+    fn output_limited_responses_can_supply_a_scoped_input_receipt() {
+        let profile = ProfileId::OpenAiResponsesV8;
+        assert!(accepts_failure_receipt(
+            profile,
+            ModelErrorKind::InvalidOutput,
+            false
+        ));
+        assert!(!accepts_failure_receipt(
+            profile,
+            ModelErrorKind::Timeout,
+            false
+        ));
+        assert!(!accepts_failure_receipt(
+            ProfileId::OpenAiResponsesV7,
+            ModelErrorKind::InvalidOutput,
+            false
+        ));
+        assert!(!accepts_failure_receipt(
+            ProfileId::DeepSeekFlashMessagesV17,
+            ModelErrorKind::InvalidOutput,
+            false
+        ));
+    }
+
+    #[test]
+    fn scoped_assertion_calibrates_separately_from_ordinary_requests() {
+        let mut calibration = InputCalibration::new(true);
+        let candidate = calibration.measure_assertion(&[b'x'; 11_354]).unwrap();
+        let standard = InputTokenEstimate {
+            tokens: 11_482,
+            method: InputEstimateMethod::EncodedBytes,
+        };
+        let ordinary = calibration.measure(&[b'x'; 11_165]);
+        calibration.record(ordinary, Some(usage(2564)), None, true);
+        let first = calibration.measure_assertion(&[b'x'; 14_859]);
+        calibration.record(first, Some(usage(3435)), None, true);
+        assert_eq!(
+            calibration
+                .choose(
+                    Some(candidate),
+                    standard,
+                    11926,
+                    768,
+                    InputProjection::ScopedAssertion,
+                )
+                .tokens,
+            standard.tokens
+        );
+        let second = calibration.measure_assertion(&[b'x'; 11_165]);
+        calibration.record(second, Some(usage(2564)), None, true);
+        let selected = calibration.choose(
+            Some(candidate),
+            standard,
+            11926,
+            768,
+            InputProjection::ScopedAssertion,
+        );
+        assert!(matches!(
+            selected.method,
+            InputEstimateMethod::ReceiptCalibrated
+        ));
+        assert!(selected.tokens + 768 < 11926);
+        assert!(selected.tokens > 3435);
     }
 
     #[test]

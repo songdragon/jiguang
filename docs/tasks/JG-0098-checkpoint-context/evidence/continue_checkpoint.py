@@ -30,6 +30,10 @@ POLICIES = {
                    "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 24000, "events"),
     "gpt-fixture": ("openai-responses-v6", "openai-responses-v7", "gpt-6.2-sol",
                     "https://api.openai.com/v1/responses", "OPENAI_API_KEY", 18000, "search"),
+    "flash-unseen": ("deepseek-flash-messages-v16", "deepseek-flash-messages-v17", "deepseek-flash",
+                     "https://api.deepseek.com/anthropic/v1/messages", "DEEPSEEK_API_KEY", 28000, "events"),
+    "gpt-evidence": ("openai-responses-v7", "openai-responses-v8", "gpt-6.2-sol",
+                      "https://api.openai.com/v1/responses", "OPENAI_API_KEY", 18000, "search"),
 }
 
 

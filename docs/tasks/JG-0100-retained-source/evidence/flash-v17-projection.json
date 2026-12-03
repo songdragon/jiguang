@@ -1,0 +1,245 @@
+{
+  "next_request": {
+    "refused": "Token budget has 2928 remaining. Required context is estimated at 4509 input tokens and needs 2048 output tokens."
+  },
+  "profile": "deepseek-flash-messages-v17",
+  "remaining_tokens": 2928,
+  "requests": [
+    {
+      "event_seq": 82,
+      "focused_first_action": true,
+      "reservation": {
+        "input": {
+          "method": "deep_seek_flash_messages",
+          "tokens": 10749
+        },
+        "output_tokens": 6000
+      },
+      "source_visible": [
+        {
+          "numbered_line_ranges": [
+            [
+              1,
+              81
+            ]
+          ],
+          "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+          "version_id": 13
+        },
+        {
+          "numbered_line_ranges": [
+            [
+              1,
+              69
+            ]
+          ],
+          "path": "crates/jiguang-cli/src/inspection.rs",
+          "version_id": 4
+        },
+        {
+          "numbered_line_ranges": [
+            [
+              1,
+              73
+            ]
+          ],
+          "path": "crates/jiguang-cli/src/commands.rs",
+          "version_id": 12
+        },
+        {
+          "numbered_line_ranges": [
+            [
+              110,
+              111
+            ]
+          ],
+          "path": "crates/jiguang-cli/src/main.rs",
+          "version_id": 11
+        }
+      ],
+      "wire_bytes": 21242
+    },
+    {
+      "event_seq": 87,
+      "focused_first_action": true,
+      "reservation": {
+        "input": {
+          "method": "deep_seek_flash_messages",
+          "tokens": 10762
+        },
+        "output_tokens": 6000
+      },
+      "source_visible": [
+        {
+          "numbered_line_ranges": [
+            [
+              1,
+              13
+            ],
+            [
+              16,
+              16
+            ],
+            [
+              89,
+              151
+            ]
+          ],
+          "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+          "version_id": 14
+        },
+        {
+          "numbered_line_ranges": [
+            [
+              1,
+              69
+            ]
+          ],
+          "path": "crates/jiguang-cli/src/inspection.rs",
+          "version_id": 4
+        },
+        {
+          "numbered_line_ranges": [
+            [
+              1,
+              74
+            ]
+          ],
+          "path": "crates/jiguang-cli/src/commands.rs",
+          "version_id": 12
+        },
+        {
+          "numbered_line_ranges": [],
+          "path": "crates/jiguang-cli/src/main.rs",
+          "version_id": 11
+        }
+      ],
+      "wire_bytes": 21267
+    },
+    {
+      "event_seq": 89,
+      "focused_first_action": true,
+      "reservation": {
+        "input": {
+          "method": "deep_seek_flash_messages",
+          "tokens": 7564
+        },
+        "output_tokens": 6000
+      },
+      "source_visible": [
+        {
+          "numbered_line_ranges": [
+            [
+              1,
+              13
+            ],
+            [
+              16,
+              16
+            ],
+            [
+              89,
+              151
+            ]
+          ],
+          "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+          "version_id": 14
+        },
+        {
+          "numbered_line_ranges": [],
+          "path": "crates/jiguang-cli/src/inspection.rs",
+          "version_id": 4
+        },
+        {
+          "numbered_line_ranges": [],
+          "path": "crates/jiguang-cli/src/commands.rs",
+          "version_id": 12
+        },
+        {
+          "numbered_line_ranges": [],
+          "path": "crates/jiguang-cli/src/main.rs",
+          "version_id": 11
+        }
+      ],
+      "wire_bytes": 14871
+    },
+    {
+      "event_seq": 94,
+      "focused_first_action": true,
+      "reservation": {
+        "input": {
+          "method": "receipt_calibrated",
+          "tokens": 5140
+        },
+        "output_tokens": 5901
+      },
+      "source_visible": [
+        {
+          "numbered_line_ranges": [
+            [
+              89,
+              156
+            ]
+          ],
+          "path": "crates/jiguang-cli/src/commands.rs",
+          "version_id": 15
+        },
+        {
+          "numbered_line_ranges": [],
+          "path": "crates/jiguang-cli/src/inspection.rs",
+          "version_id": 4
+        },
+        {
+          "numbered_line_ranges": [],
+          "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+          "version_id": 14
+        },
+        {
+          "numbered_line_ranges": [],
+          "path": "crates/jiguang-cli/src/main.rs",
+          "version_id": 11
+        }
+      ],
+      "wire_bytes": 14454
+    },
+    {
+      "event_seq": 96,
+      "focused_first_action": true,
+      "reservation": {
+        "input": {
+          "method": "receipt_calibrated",
+          "tokens": 4698
+        },
+        "output_tokens": 2269
+      },
+      "source_visible": [
+        {
+          "numbered_line_ranges": [
+            [
+              89,
+              156
+            ]
+          ],
+          "path": "crates/jiguang-cli/src/commands.rs",
+          "version_id": 15
+        },
+        {
+          "numbered_line_ranges": [],
+          "path": "crates/jiguang-cli/src/inspection.rs",
+          "version_id": 4
+        },
+        {
+          "numbered_line_ranges": [],
+          "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+          "version_id": 14
+        },
+        {
+          "numbered_line_ranges": [],
+          "path": "crates/jiguang-cli/src/main.rs",
+          "version_id": 11
+        }
+      ],
+      "wire_bytes": 13147
+    }
+  ]
+}

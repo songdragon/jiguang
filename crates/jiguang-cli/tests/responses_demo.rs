@@ -284,7 +284,10 @@ fn resume_reuses_the_current_snapshot_compiler_diagnostic_and_read() {
 
 #[test]
 fn resumed_regression_reuses_a_sibling_example_and_rechecks_the_test() {
-    let temp = seed_registered_regression();
+    let temp = seed_registered_regression(
+        "fn fixture_uses_status_events() {}
+",
+    );
     let root = temp.path().join("repo");
     let cli = || regression_cli(temp.path());
     let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
@@ -328,7 +331,25 @@ fn resumed_regression_reuses_a_sibling_example_and_rechecks_the_test() {
 
 #[test]
 fn registered_repair_can_inspect_siblings_and_retest_before_other_checks() {
-    let temp = seed_registered_regression();
+    assert_registered_repair("openai-responses-v7");
+}
+
+#[test]
+fn focused_repair_keeps_both_halves_of_a_working_sibling_example() {
+    assert_registered_repair("openai-responses-v8");
+}
+
+fn assert_registered_repair(profile: &'static str) {
+    let keeps_output_example = profile.ends_with("v8");
+    let example = format!(
+        "fn fixture_uses_status_events() {{}}
+{}fn read_durable_output() {{}}
+",
+        "// Relevant setup recorded in the same working fixture.
+"
+        .repeat(40)
+    );
+    let temp = seed_registered_regression(&example);
     let cli = || regression_cli(temp.path());
     let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     listener.set_nonblocking(true).unwrap();
@@ -346,13 +367,14 @@ fn registered_repair_can_inspect_siblings_and_retest_before_other_checks() {
                 0 => json!({"query":"fixture_uses_status_events","path":"tests"}),
                 1 => {
                     assert!(prompt.contains("Sibling test search"), "{prompt}");
-                    json!({"path":"tests/example.rs","start_line":1,"end_line":1})
+                    json!({"path":"tests/example.rs","start_line":1,"end_line":42})
                 }
                 2 | 3 => {
                     let (_, rest) = prompt.split_once("with version_id ").unwrap();
                     let version: usize = rest.split('.').next().unwrap().parse().unwrap();
                     if index == 2 {
                         assert!(prompt.contains("fixture_uses_status_events"), "{prompt}");
+                        assert_eq!(prompt.contains("read_durable_output"), keeps_output_example);
                         assert!(!tools.iter().any(|spec| spec["name"] == "search"));
                         json!({"path":"tests/regression.rs","version_id":version,
                             "edits":[{"old":"let actual = 4;","new":"let actual = 3;
@@ -378,7 +400,7 @@ fn registered_repair_can_inspect_siblings_and_retest_before_other_checks() {
         }
     });
     let output = cli().args([
-        "resume","--model","fixture","--profile","openai-responses-v7","--endpoint",&endpoint,
+        "resume","--model","fixture","--profile",profile,"--endpoint",&endpoint,
         "--api-key-env","JIGUANG_TEST_REGRESSION_RESUME_KEY",
         "--max-tokens","32000","--request-timeout","5","--format-on-closeout","regression",
         "--allow-command",r#"["rustfmt","--edition","2024","--config","skip_children=true","tests/regression.rs"]"#,
@@ -413,7 +435,7 @@ fn regression_cli(root: &std::path::Path) -> Command {
     cmd
 }
 
-fn seed_registered_regression() -> tempfile::TempDir {
+fn seed_registered_regression(example: &str) -> tempfile::TempDir {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("repo");
     fs::create_dir_all(root.join("tests")).unwrap();
@@ -425,11 +447,7 @@ fn seed_registered_regression() -> tempfile::TempDir {
     .unwrap();
     fs::write(root.join("src/lib.rs"), "").unwrap();
     fs::write(root.join(".gitignore"), "target/\nCargo.lock\n").unwrap();
-    fs::write(
-        root.join("tests/example.rs"),
-        "fn fixture_uses_status_events() {}\n",
-    )
-    .unwrap();
+    fs::write(root.join("tests/example.rs"), example).unwrap();
     assert!(
         Command::new("git")
             .args(["init", "-q"])
@@ -1776,6 +1794,119 @@ fn assert_flash_first_actions(profile: &'static str) {
     assert_eq!(
         fs::read_to_string(root.join("src/code.rs")).unwrap(),
         "pub fn ready() -> bool { true }\n"
+    );
+}
+
+#[test]
+fn flash_bounds_a_wide_read_to_unseen_lines_before_editing() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("repo");
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::create_dir_all(root.join("tests")).unwrap();
+    let code = format!(
+        "{}pub fn ready() -> bool {{ false }}
+",
+        "// fixture
+"
+        .repeat(135)
+    );
+    fs::write(root.join("src/code.rs"), &code).unwrap();
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(&root)
+            .status()
+            .unwrap()
+            .success()
+    );
+
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let endpoint = format!("http://{}/messages", listener.local_addr().unwrap());
+    let server = thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        let read = |id: &str, start, end| {
+            let mut call = messages_tool(
+                "read_file",
+                json!({"path":"src/code.rs","start_line":start,"end_line":end}),
+            );
+            call["id"] = json!(id);
+            call
+        };
+        let mut discover = vec![read("initial_read", 1, 96)];
+        for query in ["ready", "bool", "false", "fn", "fixture"] {
+            let mut call = messages_tool("search", json!({"path":"src","query":query}));
+            call["id"] = json!(query);
+            discover.push(call);
+        }
+        let turns = [
+            discover,
+            vec![read("covered", 1, 96), read("wide", 80, 200)],
+            vec![messages_tool(
+                "edit_file",
+                json!({
+                    "path":"src/code.rs","version_id":7,"edits":[{"old":"false","new":"true"}]
+                }),
+            )],
+            vec![messages_tool(
+                "write_file",
+                json!({
+                    "path":"tests/regression.rs","contents":"fn regression() {}
+                ","expected_sha256":null
+                }),
+            )],
+            Vec::new(),
+        ];
+        for (index, calls) in turns.into_iter().enumerate() {
+            let mut connection = accept_until(&listener, deadline);
+            let (request, _) = read_protocol_request(&connection, true);
+            if index == 2 {
+                let body = request.to_string();
+                assert!(body.contains("136 | pub fn ready()"), "{body}");
+                assert!(!body.contains("tool_use_id"), "{body}");
+            }
+            send_body(
+                &mut connection,
+                &messages_body(&calls, "tool_use", true, true),
+            );
+        }
+    });
+    let cli = || {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_jiguang"));
+        cmd.arg("--workspace")
+            .arg(&root)
+            .arg("--data-dir")
+            .arg(temp.path().join("state"));
+        cmd
+    };
+    let output = cli().args([
+        "run", "Fix `src/code.rs` then add the regression.",
+        "--provider", "deepseek", "--protocol", "messages", "--model", "deepseek-flash",
+        "--profile", "deepseek-flash-messages-v17", "--endpoint", &endpoint,
+        "--api-key-env", "JIGUANG_TEST_UNSEEN_READ_KEY", "--request-timeout", "5",
+        "--accept", r#"{"id":"regression","requirement":"Create regression","argv":["test","-f","tests/regression.rs"],"after_write":"tests/regression.rs"}"#,
+    ]).env("JIGUANG_TEST_UNSEEN_READ_KEY", "test-only-token").output().unwrap();
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(output.status.success(), "{stderr}");
+    server.join().unwrap();
+    let events = cli().args(["status", "--events"]).output().unwrap();
+    assert!(events.status.success());
+    let events = String::from_utf8(events.stdout).unwrap();
+    let reads: Vec<_> = events
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .filter_map(|event| {
+            (event["intent"]["call"]["tool"] == "read_file")
+                .then(|| event["intent"]["call"].clone())
+        })
+        .collect();
+    assert_eq!(reads.len(), 2);
+    assert_eq!(reads[1]["start_line"], 89);
+    assert_eq!(reads[1]["end_line"], 184);
+    assert!(
+        fs::read_to_string(root.join("src/code.rs"))
+            .unwrap()
+            .contains("{ true }")
     );
 }
 

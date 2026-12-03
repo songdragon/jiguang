@@ -89,7 +89,10 @@ fn prioritize_regression(ledger: &Ledger, run: &Run, checks: &mut [ToolCall]) ->
     else {
         return false;
     };
-    if run.profile != ProfileId::OpenAiResponsesV7 {
+    if !matches!(
+        run.profile,
+        ProfileId::OpenAiResponsesV7 | ProfileId::OpenAiResponsesV8
+    ) {
         return false;
     }
     let mut regressions = ledger
@@ -138,6 +141,7 @@ pub(super) fn formatter_only_for_model(ledger: &Ledger, run: &Run) -> bool {
             | ProfileId::DeepSeekFlashMessagesV14
             | ProfileId::DeepSeekFlashMessagesV15
             | ProfileId::DeepSeekFlashMessagesV16
+            | ProfileId::DeepSeekFlashMessagesV17
     ) || run.format_on_closeout.is_none()
     {
         return false;

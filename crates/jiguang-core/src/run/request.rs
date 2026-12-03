@@ -11,7 +11,7 @@ use crate::{
 
 use super::{
     Run, RunOutcome,
-    delivery::FirstAction,
+    delivery::{DeliveryBudget, FirstAction},
     diagnostic_repair::RepairView,
     input_calibration::{InputCalibration, InputProjection, InputShape},
 };
@@ -334,15 +334,22 @@ impl RequestMode<'_, '_> {
         calibration: &InputCalibration,
         bytes: &[u8],
     ) -> Option<InputShape> {
-        let measurable = matches!(self, Self::Full { .. }) || self.is_scoped_compiler();
-        if measurable
-            && context.recovery_start.is_none()
-            && !context.can_use_completion_only()
-            && !preserves_prefix
+        if context.recovery_start.is_some() || context.can_use_completion_only() || preserves_prefix
         {
+            return None;
+        }
+        if self.is_scoped_assertion(context) {
+            return calibration.measure_assertion(bytes);
+        }
+        if matches!(self, Self::Full { .. }) || self.is_scoped_compiler() {
             return calibration.measure(bytes);
         }
         None
+    }
+
+    fn is_scoped_assertion(self, context: &Context<'_>) -> bool {
+        context.profile == crate::profile::ProfileId::OpenAiResponsesV8
+            && matches!(self, Self::Repair(view) | Self::CompactRepair(view) if view.awaiting_registered_edit())
     }
 
     fn is_scoped_compiler(self) -> bool {
@@ -374,21 +381,38 @@ pub(super) fn prepare_request(
                 | crate::profile::ProfileId::DeepSeekFlashMessagesV14
                 | crate::profile::ProfileId::DeepSeekFlashMessagesV15
                 | crate::profile::ProfileId::DeepSeekFlashMessagesV16
+                | crate::profile::ProfileId::DeepSeekFlashMessagesV17
         ))
     .then_some(match (context.profile, first_edit_reads) {
+        (crate::profile::ProfileId::DeepSeekFlashMessagesV17, _) => {
+            if context
+                .delivery
+                .is_some_and(DeliveryBudget::can_inspect_before_edit)
+            {
+                FirstAction::InspectUnseen
+            } else {
+                FirstAction::Edit
+            }
+        }
         (crate::profile::ProfileId::DeepSeekFlashMessagesV16, 0..=1) => FirstAction::InspectNamed,
         (_, 0) => FirstAction::InspectOrEdit,
         _ => FirstAction::Edit,
     });
-    let scoped_delivery = (context.profile == crate::profile::ProfileId::DeepSeekFlashMessagesV16)
-        .then_some(context.delivery)
-        .flatten();
+    let budgeted_discovery = context.profile == crate::profile::ProfileId::DeepSeekFlashMessagesV17;
+    let scoped_delivery = matches!(
+        context.profile,
+        crate::profile::ProfileId::DeepSeekFlashMessagesV16
+            | crate::profile::ProfileId::DeepSeekFlashMessagesV17
+    )
+    .then_some(context.delivery)
+    .flatten();
     let action_tools = first_action.map(|action| action.tools(context.tools, scoped_delivery));
     // Evidence comes from the full history, independently of the replay messages we can afford.
     let edit_presentation = RequestPresentation::FirstEdit {
         source_history: context.history,
         omitted: context.omitted_tool_exchanges,
-        low_budget: remaining_tokens < preferred_output.saturating_mul(2),
+        low_budget: remaining_tokens
+            < preferred_output.saturating_mul(if budgeted_discovery { 3 } else { 2 }),
         action: first_action.zip(action_tools.as_deref()),
     };
     let mut mode = match repair {
@@ -490,13 +514,16 @@ pub(super) fn prepare_request(
                 input,
                 remaining_tokens,
                 output_tokens,
-                if mode.is_scoped_compiler() {
+                if mode.is_scoped_assertion(context) {
+                    InputProjection::ScopedAssertion
+                } else if mode.is_scoped_compiler() {
                     InputProjection::ScopedCompiler
                 } else if first_action.is_some()
                     && matches!(
                         context.profile,
                         crate::profile::ProfileId::DeepSeekFlashMessagesV15
                             | crate::profile::ProfileId::DeepSeekFlashMessagesV16
+                            | crate::profile::ProfileId::DeepSeekFlashMessagesV17
                     )
                 {
                     InputProjection::CompactFlashFirstEdit
@@ -521,9 +548,12 @@ pub(super) fn prepare_request(
                         output_tokens,
                     }),
                     // A scoped compiler repair may use normal receipts. It does not train their estimate.
-                    calibration_sample: match mode {
-                        RequestMode::Full { .. } => shape,
-                        _ => None,
+                    calibration_sample: if matches!(mode, RequestMode::Full { .. })
+                        || mode.is_scoped_assertion(context)
+                    {
+                        shape
+                    } else {
+                        None
                     },
                 });
             }

@@ -439,6 +439,7 @@ impl Ledger {
             ProfileId::DeepSeekFlashMessagesV14
                 | ProfileId::DeepSeekFlashMessagesV15
                 | ProfileId::DeepSeekFlashMessagesV16
+                | ProfileId::DeepSeekFlashMessagesV17
         ) || self.pending.is_some()
             || self.pending_batch.is_some()
             || self.recovery_start.is_some()
@@ -451,7 +452,9 @@ impl Ledger {
             && report.outcome != RunOutcome::Completed
             && report.workspace_snapshot.as_ref() == Some(&run.baseline))
         .then_some(match run.profile {
-            ProfileId::DeepSeekFlashMessagesV15 | ProfileId::DeepSeekFlashMessagesV16 => self
+            ProfileId::DeepSeekFlashMessagesV15
+            | ProfileId::DeepSeekFlashMessagesV16
+            | ProfileId::DeepSeekFlashMessagesV17 => self
                 .resumed_discovery_start
                 .unwrap_or(self.run_history_start),
             _ => self.run_history_start,

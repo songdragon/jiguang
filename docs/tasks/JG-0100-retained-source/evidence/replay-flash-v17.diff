@@ -1,0 +1,19 @@
+--- a/crates/jiguang-core/src/run/trace_checkpoint.rs
++++ b/crates/jiguang-core/src/run/trace_checkpoint.rs
+@@ -106,6 +106,6 @@
+     for event in events {
+         if let Event::RunStarted { run } = &event.event {
+-            active = run.profile == ProfileId::DeepSeekFlashMessagesV16;
++            active = run.profile == ProfileId::DeepSeekFlashMessagesV17;
+             if active {
+                 input_limit = run.budget.input_bytes;
+             }
+@@ -151,7 +151,7 @@
+                     let policy_rejection = error.as_ref().is_some_and(|err| {
+                         err.kind == ModelErrorKind::InvalidOutput
+                             && [
+-                                delivery::FirstAction::InspectNamed,
++                                delivery::FirstAction::InspectUnseen,
+                                 delivery::FirstAction::Edit,
+                             ]
+                             .iter()

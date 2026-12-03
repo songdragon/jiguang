@@ -17,6 +17,7 @@ use crate::{
 
 mod source_view;
 pub use source_view::SourceView;
+pub(crate) use source_view::unseen_read_range;
 
 macro_rules! base_instructions {
     ($edit:literal) => {
@@ -259,6 +260,7 @@ impl Context<'_> {
             ProfileId::OpenAiResponsesV5
                 | ProfileId::OpenAiResponsesV6
                 | ProfileId::OpenAiResponsesV7
+                | ProfileId::OpenAiResponsesV8
         ) {
             task["goal"] = json!(self.task.goal_without_registered_commands());
         }
@@ -283,7 +285,9 @@ impl Context<'_> {
         });
         if matches!(
             self.profile,
-            ProfileId::OpenAiResponsesV6 | ProfileId::OpenAiResponsesV7
+            ProfileId::OpenAiResponsesV6
+                | ProfileId::OpenAiResponsesV7
+                | ProfileId::OpenAiResponsesV8
         ) && let Some(path) = target
         {
             let examples: Vec<_> = self
@@ -321,6 +325,7 @@ impl Context<'_> {
             ProfileId::OpenAiResponsesV5
                 | ProfileId::OpenAiResponsesV6
                 | ProfileId::OpenAiResponsesV7
+                | ProfileId::OpenAiResponsesV8
         ) {
             return false;
         }
@@ -360,11 +365,27 @@ impl Context<'_> {
                 continue;
             };
             let path = std::path::Path::new(name);
+            if path == target
+                || path.parent() != Some(directory)
+                || modified.contains(path)
+                || source.is_empty()
+            {
+                continue;
+            }
+            if self.profile == ProfileId::OpenAiResponsesV8 {
+                if source.len() <= bytes {
+                    return vec![(name, source)];
+                }
+                let prefix = source_view::complete_prefix(source, bytes.saturating_mul(2) / 3);
+                let suffix = source_view::complete_suffix(source, bytes - prefix.len());
+                return [prefix, suffix]
+                    .into_iter()
+                    .filter(|code| !code.is_empty())
+                    .map(|code| (name, code))
+                    .collect();
+            }
             let excerpt = source_view::complete_prefix(source, bytes.min(1536));
-            if path != target
-                && path.parent() == Some(directory)
-                && !modified.contains(path)
-                && !excerpt.is_empty()
+            if !excerpt.is_empty()
                 && excerpts
                     .first()
                     .is_none_or(|(earlier, first)| *earlier == name && *first != excerpt)
@@ -454,7 +475,9 @@ impl Context<'_> {
     ) -> ModelRequest<'a> {
         let compact_first_edit = matches!(
             self.profile,
-            ProfileId::DeepSeekFlashMessagesV15 | ProfileId::DeepSeekFlashMessagesV16
+            ProfileId::DeepSeekFlashMessagesV15
+                | ProfileId::DeepSeekFlashMessagesV16
+                | ProfileId::DeepSeekFlashMessagesV17
         ) && matches!(
             presentation,
             RequestPresentation::FirstEdit {
@@ -604,7 +627,9 @@ impl Context<'_> {
         if let Some(delivery) = self.delivery {
             let guidance = if matches!(
                 self.profile,
-                ProfileId::DeepSeekFlashMessagesV15 | ProfileId::DeepSeekFlashMessagesV16
+                ProfileId::DeepSeekFlashMessagesV15
+                    | ProfileId::DeepSeekFlashMessagesV16
+                    | ProfileId::DeepSeekFlashMessagesV17
             ) && action.is_some()
             {
                 delivery.first_edit_guidance(self.remaining_tokens)
@@ -654,6 +679,7 @@ impl Context<'_> {
                 | ProfileId::DeepSeekFlashMessagesV14
                 | ProfileId::DeepSeekFlashMessagesV15
                 | ProfileId::DeepSeekFlashMessagesV16
+                | ProfileId::DeepSeekFlashMessagesV17
         ) && self.recovery_start.is_none()
             && self.changed_paths.is_empty()
             && self.discovery_streak >= RECENT_DISCOVERY_CALLS
@@ -689,7 +715,10 @@ impl Context<'_> {
                 let limits = source_view::Limits::focused(self.profile, low_budget);
                 let limits = if matches!(
                     action,
-                    Some((FirstAction::Edit | FirstAction::InspectNamed, _))
+                    Some((
+                        FirstAction::Edit | FirstAction::InspectNamed | FirstAction::InspectUnseen,
+                        _
+                    ))
                 ) {
                     limits.with_targeted_read()
                 } else {

@@ -1,0 +1,72 @@
+{
+  "original": {
+    "next_request": {
+      "refused": "Token budget has 9350 remaining. Required context is estimated at 12302 input tokens and needs 768 output tokens."
+    },
+    "remaining_tokens": 9350,
+    "requests": [
+      {
+        "bytes": 14051,
+        "reservation": {
+          "input": {
+            "method": "encoded_bytes",
+            "tokens": 14179
+          },
+          "output_tokens": 3821
+        },
+        "seq": 201
+      },
+      {
+        "bytes": 12004,
+        "reservation": {
+          "input": {
+            "method": "encoded_bytes",
+            "tokens": 12132
+          },
+          "output_tokens": 2636
+        },
+        "seq": 206
+      }
+    ],
+    "skip_incomplete_receipt": true
+  },
+  "final": {
+    "next_request": {
+      "bytes": 14398,
+      "reservation": {
+        "input": {
+          "method": "receipt_calibrated",
+          "tokens": 6272
+        },
+        "output_tokens": 3078
+      },
+      "scoped_repair": true
+    },
+    "remaining_tokens": 9350,
+    "requests": [
+      {
+        "bytes": 14051,
+        "reservation": {
+          "input": {
+            "method": "encoded_bytes",
+            "tokens": 14179
+          },
+          "output_tokens": 3821
+        },
+        "seq": 201
+      },
+      {
+        "bytes": 12004,
+        "reservation": {
+          "input": {
+            "method": "encoded_bytes",
+            "tokens": 12132
+          },
+          "output_tokens": 2636
+        },
+        "seq": 206
+      }
+    ],
+    "skip_incomplete_receipt": false
+  }
+}

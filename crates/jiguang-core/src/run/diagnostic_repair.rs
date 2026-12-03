@@ -229,8 +229,10 @@ impl DiagnosticRepair {
         stage: Stage,
         history: &[ToolExchange],
     ) -> Option<&Path> {
-        if context.profile != ProfileId::OpenAiResponsesV7
-            || !self.registered_assertion_scope()
+        if !matches!(
+            context.profile,
+            ProfileId::OpenAiResponsesV7 | ProfileId::OpenAiResponsesV8
+        ) || !self.registered_assertion_scope()
             || !matches!(stage, Stage::Edit)
             || context.remaining_tool_calls <= context.task.acceptance_criteria.len() as u64 + 1
         {

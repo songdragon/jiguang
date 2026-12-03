@@ -1,0 +1,105 @@
+[
+  {
+    "request_seq": 82,
+    "actions": [
+      {
+        "tool": "read_file",
+        "end_line": 220,
+        "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+        "start_line": 80
+      },
+      {
+        "tool": "read_file",
+        "end_line": 60,
+        "path": "crates/jiguang-cli/src/main.rs",
+        "start_line": 1
+      },
+      {
+        "tool": "read_file",
+        "end_line": 260,
+        "path": "crates/jiguang-cli/src/commands.rs",
+        "start_line": 60
+      }
+    ]
+  },
+  {
+    "request_seq": 87,
+    "actions": [
+      {
+        "tool": "read_file",
+        "end_line": 200,
+        "path": "crates/jiguang-cli/src/main.rs",
+        "start_line": 1
+      },
+      {
+        "tool": "read_file",
+        "end_line": 90,
+        "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+        "start_line": 1
+      }
+    ]
+  },
+  {
+    "request_seq": 89,
+    "actions": [
+      {
+        "tool": "read_file",
+        "end_line": 200,
+        "path": "crates/jiguang-cli/src/inspection.rs",
+        "start_line": 1
+      },
+      {
+        "tool": "read_file",
+        "end_line": 200,
+        "path": "crates/jiguang-cli/src/commands.rs",
+        "start_line": 1
+      },
+      {
+        "tool": "read_file",
+        "end_line": 200,
+        "path": "crates/jiguang-cli/src/main.rs",
+        "start_line": 1
+      }
+    ]
+  },
+  {
+    "request_seq": 94,
+    "actions": [
+      {
+        "tool": "read_file",
+        "end_line": 40,
+        "path": "crates/jiguang-cli/src/inspection.rs",
+        "start_line": 1
+      },
+      {
+        "tool": "read_file",
+        "end_line": 40,
+        "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+        "start_line": 1
+      }
+    ]
+  },
+  {
+    "request_seq": 96,
+    "actions": [
+      {
+        "tool": "read_file",
+        "end_line": 250,
+        "path": "crates/jiguang-cli/src/inspection.rs",
+        "start_line": 1
+      },
+      {
+        "tool": "read_file",
+        "end_line": 200,
+        "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+        "start_line": 1
+      },
+      {
+        "tool": "read_file",
+        "end_line": 200,
+        "path": "crates/jiguang-cli/src/main.rs",
+        "start_line": 1
+      }
+    ]
+  }
+]

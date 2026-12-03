@@ -1,0 +1,114 @@
+{
+  "cli_exit": 1,
+  "ledger": {
+    "source_sha256": "d5f50d0c72a042bba00e05796f9fbac1327af60c6b78c48943167d0e80efd115",
+    "run": "3a7d7d46-ed64-4af2-9350-e4e8f3b6adb7",
+    "binding": {
+      "provider": "responses",
+      "model": "gpt-6.2-sol",
+      "endpoint": "https://api.openai.com/v1/responses"
+    },
+    "profile": "openai-responses-v8",
+    "model_errors": [
+      {
+        "kind": "invalid_output",
+        "message": "Responses turn incomplete (max_output_tokens).",
+        "usage": {
+          "input_tokens": 2782,
+          "output_tokens": 2636
+        }
+      }
+    ],
+    "first_write": null,
+    "before_write_or_settlement": {
+      "search": 1
+    },
+    "observed_source_overlap": {},
+    "same_snapshot_same_result_verification_repeats": 0,
+    "report": {
+      "outcome": "budget_exhausted",
+      "known_tokens": 8650,
+      "estimated_tokens": 0,
+      "unmeasured_requests": 0,
+      "token_budget_overrun": 0,
+      "missing_checks": [
+        {
+          "criterion_id": "quality",
+          "reason": "failed"
+        },
+        {
+          "criterion_id": "regression",
+          "reason": "failed"
+        }
+      ],
+      "workspace_snapshot": {
+        "fingerprint": "388941e844ce2f2896b9f8150176df84db520d13448eaee4e130292a6ac72270",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "steps": 2,
+      "tools": 1,
+      "message": "Token budget has 9350 remaining. Required context is estimated at 12302 input tokens and needs 768 output tokens."
+    }
+  },
+  "requests": [
+    {
+      "seq": 201,
+      "input_bytes": 14051,
+      "token_reservation": {
+        "input": {
+          "tokens": 14179,
+          "method": "encoded_bytes"
+        },
+        "output_tokens": 3821
+      },
+      "usage": {
+        "input_tokens": 3201,
+        "output_tokens": 31
+      },
+      "error": null
+    },
+    {
+      "seq": 206,
+      "input_bytes": 12004,
+      "token_reservation": {
+        "input": {
+          "tokens": 12132,
+          "method": "encoded_bytes"
+        },
+        "output_tokens": 2636
+      },
+      "usage": {
+        "input_tokens": 2782,
+        "output_tokens": 2636
+      },
+      "error": {
+        "kind": "invalid_output",
+        "message": "Responses turn incomplete (max_output_tokens).",
+        "usage": {
+          "input_tokens": 2782,
+          "output_tokens": 2636
+        }
+      }
+    }
+  ],
+  "checks": [],
+  "grade": {
+    "task": "search",
+    "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+    "scope": true,
+    "lint_intact": true,
+    "lint_exemptions_added": [],
+    "unchanged": true,
+    "checks": {
+      "behavior": true,
+      "independent_behavior": false,
+      "compile": true,
+      "format": true,
+      "quality": false,
+      "regression": false
+    },
+    "patch_sha256": "16d39ad3db265920724eb812ff75245cba5c430ddeffb903caba88528ef3fb59",
+    "pass": false
+  },
+  "cumulative_known_tokens": 86004
+}

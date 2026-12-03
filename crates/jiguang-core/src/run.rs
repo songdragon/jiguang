@@ -309,7 +309,7 @@ async fn drive(
     let mut feedback = String::new();
     let mut completion_retries = 0;
     let mut retry_count = 0;
-    let mut first_edit_reads = 0;
+    let mut first_edit_reads = 0_u8;
     let mut input_bytes = run.budget.input_bytes;
     let scope = ReplayScope {
         binding: &run.model,
@@ -536,15 +536,9 @@ async fn drive(
             Ok(reply) => (reply.usage, None),
             Err(error) => (error.usage, Some(error.clone())),
         };
-        // Rejected actions do not change the measured input cost of a decoded response.
-        let metered_response = result.is_ok()
-            || (matches!(
-                run.profile,
-                ProfileId::DeepSeekFlashMessagesV15 | ProfileId::DeepSeekFlashMessagesV16
-            ) && decoded_reply
-                && error
-                    .as_ref()
-                    .is_some_and(|error| error.kind == ModelErrorKind::InvalidOutput));
+        let metered_response = error.as_ref().is_none_or(|error| {
+            input_calibration::accepts_failure_receipt(run.profile, error.kind, decoded_reply)
+        });
         ledger.record(
             store,
             Event::ModelFinished { usage, error },
@@ -733,7 +727,7 @@ async fn drive(
                             && entry.result.status == ToolStatus::Ok
                     })
                 {
-                    first_edit_reads += 1;
+                    first_edit_reads = first_edit_reads.saturating_add(1);
                 }
                 if let Some(check) = compiler_check {
                     if ledger
@@ -854,9 +848,14 @@ fn validate_reply(
             usage: reply.usage,
             retry_after_ms: None,
         })?;
-        if let Some(index) = keep.filter(|_| calls.len() > 1) {
-            // A partial batch cannot replay the provider's original assistant/tool pair.
+        if let Some((index, replacement)) =
+            keep.filter(|(_, replacement)| calls.len() > 1 || replacement.is_some())
+        {
+            // Selected or narrowed calls cannot replay the original assistant/tool pair.
             let mut selected = calls[index].clone();
+            if let Some(call) = replacement {
+                selected.call = call;
+            }
             selected.provider_call = None;
             reply.turn = ModelTurn::Tool(selected);
             reply.assistant_replay = None;
