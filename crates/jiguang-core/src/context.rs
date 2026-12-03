@@ -27,7 +27,7 @@ pub(crate) const REGRESSION_EXAMPLE_BYTES: usize = 5 * 1024;
 pub(crate) const FAKE_CLI_FIXTURE: &str = concat!(
     "Launch with std::process::Command::new(env!(\"CARGO_BIN_EXE_jiguang\")) from the temporary workspace. Initialize it with workspace_setup_argv and check that it succeeds. Keep --data-dir outside it. Write fixture_contents and serialize only the script array. Pass each run_args entry as one argument, including inline JSON after --accept. Its argv runs an external program. ",
     "Read the Task ID from task.id in status --json and Run IDs from the top-level run_id of run_started rows in status --events. For two Runs of one Task, invalidate the first Run's verification by changing a fixture file, then resume with the original Task ID and the Fake script. Account for task-level rows with a null run_id in run-filter assertions. ",
-    "For a tool result, select tool_started by intent.call.tool and match its intent.execution_id to tool_finished.execution_id. When testing search, assert the recorded search output. The integration test can use std, tempfile and serde_json directly.\n",
+    "For a tool result, select tool_started by intent.call.tool, match its intent.execution_id to tool_finished.execution_id, and assert the recorded result.output. Choose fixture data that exposes the original defect. The integration test can use std, tempfile and serde_json directly.\n",
     include_str!("context/fake_cli_fixture.json"),
 );
 pub(crate) use source_view::{
@@ -1733,7 +1733,11 @@ impl Context<'_> {
 fn compact_fake_cli_fixture() -> Option<serde_json::Value> {
     let (_, recipe) = FAKE_CLI_FIXTURE.split_once('\n')?;
     Some(json!({
-        "instructions": "Run from the initialized temporary workspace and keep --data-dir outside it. Write only the script array to the script file. Pass each argv entry as one argument. Use status --json for task.id and run_started rows for run_id. To run a verified task again, change a fixture file to invalidate its verification and resume the original task.",
+        "instructions": concat!(
+            "Run from the initialized workspace. Keep --data-dir outside it. Write only the script array. Pass each argv entry as one argument. ",
+            "Use status --json for task.id and run_started rows for run_id. Change a fixture file to invalidate verification before resuming that Task. ",
+            "For tool regressions, match tool_started.intent.execution_id to tool_finished.execution_id and assert result.output. Choose fixture data that exposes the original defect."
+        ),
         "recipe": serde_json::from_str::<serde_json::Value>(recipe).ok()?,
     }))
 }
@@ -2021,6 +2025,12 @@ mod tests {
         let full: serde_json::Value = serde_json::from_str(recipe).unwrap();
         let compact = compact_fake_cli_fixture().unwrap();
         assert_eq!(compact["recipe"], full);
+        assert!(
+            compact["instructions"]
+                .as_str()
+                .unwrap()
+                .contains("assert result.output")
+        );
         assert!(compact.to_string().len() < json!(FAKE_CLI_FIXTURE).to_string().len());
     }
 

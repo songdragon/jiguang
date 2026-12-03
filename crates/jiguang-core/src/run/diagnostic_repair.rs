@@ -1597,8 +1597,10 @@ impl RepairView<'_> {
             ),
             _ => None,
         };
+        let local_arity =
+            context.profile == ProfileId::DeepSeekFlashMessagesV19 && self.repairs_arity_mismatch();
         let mut task = context.task_requirements();
-        if self.recheck_criterion().is_some() {
+        if local_arity || self.recheck_criterion().is_some() {
             task["goal"] = json!(context.task.goal_without_registered_commands());
         }
         let needs_regression_example =
@@ -1644,8 +1646,6 @@ impl RepairView<'_> {
             },
             "feedback": context.feedback,
         });
-        let local_arity =
-            context.profile == ProfileId::DeepSeekFlashMessagesV19 && self.repairs_arity_mismatch();
         if (compact || local_arity)
             && let Some(fields) = data.as_object_mut()
         {

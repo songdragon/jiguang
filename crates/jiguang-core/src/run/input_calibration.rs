@@ -34,6 +34,7 @@ impl InputSample {
 pub(super) enum InputProjection {
     Regular,
     BaselineDiscovery,
+    BaselineDelivery,
     Responses,
     ResponsesSource,
     ResponsesNamed,
@@ -204,7 +205,9 @@ impl InputCalibration {
             | InputProjection::BaselineDiscovery
             | InputProjection::Responses => return None,
             // Newly retained localized source and policy text may be denser than the samples.
-            InputProjection::ResponsesSource | InputProjection::ResponsesNamed => shape
+            InputProjection::BaselineDelivery
+            | InputProjection::ResponsesSource
+            | InputProjection::ResponsesNamed => shape
                 .non_ascii_bytes
                 .saturating_sub(samples.largest_non_ascii_bytes),
             // A compact projection can remove ASCII while retaining the same multilingual
@@ -888,6 +891,53 @@ mod tests {
         ));
         assert!(matching.tokens > 2_125 && matching.tokens + 768 <= 3_800);
         assert_eq!(select(shape(7_924, 2_300)).tokens, standard.tokens);
+    }
+
+    #[test]
+    fn compact_baseline_delivery_uses_three_comparable_receipts() {
+        let shape = |bytes, non_ascii_bytes| InputSample {
+            bytes,
+            non_ascii_bytes,
+            scoped_edit: false,
+        };
+        let mut calibration = InputCalibration::new(true);
+        let standard = InputTokenEstimate {
+            tokens: 7_774,
+            method: InputEstimateMethod::EncodedBytes,
+        };
+        let estimate = |calibration: &InputCalibration, sample| {
+            calibration.choose(
+                Some(sample),
+                standard,
+                6_347,
+                3_600,
+                InputProjection::BaselineDelivery,
+            )
+        };
+        // Observed discovery receipts from the same GLM search task.
+        for (bytes, tokens) in [(10_324, 2_590), (14_742, 3_886)] {
+            calibration.record(Some(shape(bytes, 1_794)), Some(usage(tokens)), None, true);
+        }
+        let delivery = shape(7_646, 1_794);
+        assert!(matches!(
+            estimate(&calibration, delivery).method,
+            InputEstimateMethod::EncodedBytes
+        ));
+        calibration.record(Some(shape(15_299, 1_794)), Some(usage(4_189)), None, true);
+        let selected = estimate(&calibration, delivery);
+        assert!(matches!(
+            selected.method,
+            InputEstimateMethod::ReceiptCalibrated
+        ));
+        assert!(selected.tokens > 1_764 && selected.tokens + 3_000 <= 6_347);
+        assert_eq!(
+            estimate(&calibration, shape(7_646, 2_300)).tokens,
+            selected.tokens + 506
+        );
+        assert!(matches!(
+            estimate(&calibration, shape(4_000, 1_794)).method,
+            InputEstimateMethod::EncodedBytes
+        ));
     }
 
     #[test]

@@ -365,6 +365,9 @@ impl<'a> RequestMode<'a, '_> {
         {
             return InputProjection::ScopedRequest;
         }
+        if self.is_compact_baseline_delivery(context) {
+            return InputProjection::BaselineDelivery;
+        }
         match context.profile {
             ProfileId::DeepSeekFlashMessagesV15
             | ProfileId::DeepSeekFlashMessagesV16
@@ -670,6 +673,7 @@ impl<'a> RequestMode<'a, '_> {
         if matches!(self, Self::Full { .. } | Self::VerificationRepair { .. })
             || self.is_scoped_recheck()
             || self.is_responses_delivery(context)
+            || self.is_compact_baseline_delivery(context)
         {
             return calibration.measure(bytes);
         }
@@ -745,6 +749,16 @@ impl<'a> RequestMode<'a, '_> {
     fn is_responses_delivery(self, context: &Context<'_>) -> bool {
         context.profile == ProfileId::OpenAiResponsesV9
             && matches!(self, Self::CompactDelivery { .. })
+    }
+
+    fn is_compact_baseline_delivery(self, context: &Context<'_>) -> bool {
+        context.profile == ProfileId::BaselineV1
+            && matches!(
+                self,
+                Self::CompactDelivery {
+                    example_limit: Some(_)
+                }
+            )
     }
 }
 

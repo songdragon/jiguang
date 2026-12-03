@@ -147,6 +147,7 @@ fn wire_facts(wire: &Value) -> Value {
         "includes_new_method_body_guidance": wire.to_string().contains("Include each new method's working body"),
         "has_shared_arity_repair": wire.to_string().contains("Same arity error at"),
         "has_changed_arity_caller": wire.to_string().contains("preview(line, 512, Some(query))"),
+        "has_separate_helper_guidance": wire.to_string().contains("give it a separate helper"),
         "has_edit_parameter_feedback": wire.to_string().contains("Invalid parameters for edit_file."),
         "has_baseline_assertion_tail": decoded.iter().any(|item| {
             item["failed_registered_checks"].as_array().is_some_and(|checks| checks.iter().any(|check| {
@@ -170,6 +171,9 @@ fn wire_facts(wire: &Value) -> Value {
             text.contains("task_status_args")
                 && text.contains("run_started")
                 && text.contains("resume_args")
+        }),
+        "has_scoped_result_assertion": items.clone().any(|text| {
+            text.contains("tool_finished.execution_id") && text.contains("assert result.output")
         }),
         "has_wiring_anchors": items.clone().any(|text| {
             text.contains("Current dependency signature (untrusted):\npub fn event_page(")

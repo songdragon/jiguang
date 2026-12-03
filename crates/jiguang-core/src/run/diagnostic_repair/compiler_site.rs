@@ -28,6 +28,14 @@ impl Kind {
             Self::MissingFields => {
                 "Bind the missing fields and preserve the behavior required by the task. Use one edit_file call with exact observed source. The runtime reruns the registered compile check after the edit."
             }
+            Self::ArityMismatch {
+                changed_call:
+                    Some(ChangedCall {
+                        new_text: Some(_), ..
+                    }),
+            } => {
+                "Keep the original shared signature and behavior for unchanged callers when possible. If the changed caller needs extra inputs, give it a separate helper with a distinct name. Submit one edit_file call with the displayed integer version_id and an edits array. Use a separate object with string old and new fields for each changed range. The runtime reruns compile."
+            }
             Self::ArityMismatch { .. } => {
                 "Reconcile the reported callers and the function definition while delivering the task's required behavior. Preserve shared callers and their behavior. When restoring a shared signature, give the changed caller a working implementation of its required behavior in the same edit. Use one edit_file call with exact observed source. The runtime reruns the registered compile check after the edit."
             }
@@ -90,8 +98,9 @@ pub(super) fn from_failure(
         }
         if arity {
             let (path, line, diagnostic) = arity_definition(output, description, caller)?;
+            let callee = reported_arity_function(output, line);
             let changed_call = multiple
-                .then(|| changed_call_site(history_before_check, path))
+                .then(|| changed_call_site(history_before_check, path, callee))
                 .flatten()
                 .or_else(|| {
                     (caller == path && call_line != line).then_some(ChangedCall {
@@ -221,19 +230,55 @@ fn arity_definition<'a>(
     Some((definition, line, diagnostic))
 }
 
-fn changed_call_site(history: &[ToolExchange], path: &Path) -> Option<ChangedCall> {
-    let (index, entry) = history.iter().enumerate().rev().find(|(_, entry)| {
+fn reported_arity_function(output: &str, line: usize) -> Option<&str> {
+    let (_, definition) = output.split_once("note: function defined here")?;
+    let (_, declaration) = definition
+        .lines()
+        .take(5)
+        .filter_map(numbered_row)
+        .find(|(number, _)| *number == line)?;
+    let (_, declaration) = declaration.split_once("fn ")?;
+    let (name, _) = declaration.split_once('(')?;
+    is_rust_name(name).then_some(name)
+}
+
+fn changed_call_site(
+    history: &[ToolExchange],
+    path: &Path,
+    callee: Option<&str>,
+) -> Option<ChangedCall> {
+    let recent_edits = history.iter().enumerate().rev().filter(|(_, entry)| {
         entry
             .confirmed_file_edits()
             .iter()
             .any(|change| Path::new(&change.path) == path)
-    })?;
+    });
+    // A signature-only repair can leave the changed caller from an earlier edit.
+    // The current source still has to contain the caller before using it as evidence.
+    let limit = if callee.is_some() { 8 } else { 1 };
+    recent_edits
+        .take(limit)
+        .find_map(|(index, entry)| changed_call_from_edit(&history[..index], entry, callee))
+}
+
+fn changed_call_from_edit(
+    earlier: &[ToolExchange],
+    entry: &ToolExchange,
+    callee: Option<&str>,
+) -> Option<ChangedCall> {
     let change = entry.confirmed_single_file_edit()?;
     let ToolCall::EditFile { edits, .. } = &entry.intent.call else {
         return None;
     };
     let mut calls = edits.iter().filter(|edit| {
-        edit.old.lines().count() == 1 && edit.old.contains('(') && edit.new.lines().count() == 1
+        edit.old.lines().count() == 1
+            && edit.old.contains('(')
+            && edit.new.lines().count() == 1
+            && callee.is_none_or(|name| {
+                !edit.new.contains("fn ")
+                    && identifier_occurrences(&edit.new, name)
+                        .any(|(_, after)| after.trim_start().starts_with('('))
+            })
     });
     let call = calls.next()?;
     if calls.next().is_some() || call.new.len() > 256 {
@@ -241,7 +286,7 @@ fn changed_call_site(history: &[ToolExchange], path: &Path) -> Option<ChangedCal
     }
     let mut matches = BTreeSet::new();
     let digest = change.before.as_deref()?;
-    for source in history[..index]
+    for source in earlier
         .iter()
         .filter_map(|entry| super::assertion::observed_source(entry, &change.path, digest))
     {

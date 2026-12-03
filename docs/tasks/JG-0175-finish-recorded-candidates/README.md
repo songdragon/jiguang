@@ -37,3 +37,5 @@ GLM 在原任务剩余 10,611 的额度下，旧请求的输入预留加输出�
 最终构建通过格式检查、严格 Clippy、268 项 Rust 测试、20 道 Fake 任务和 8 个 Messages 签名前缀场景。Fake 中断用例 4/4 恢复。
 
 Antigravity 2/2、ZCode 1/2，沿用冻结题面、可取得的应用答复、原补丁和独立评分，已核对 16 份文件的 SHA-256。两项成功续作单列，冷启动对比待统一跑完。ZCode 的窗口查询返回 0，临时项目清理待能核对实际项目列表时执行。 [桌面基准](../JG-0073-blind-self-development/evidence/desktop-baseline/README.md)
+
+[JG-0176](../JG-0176-budget-for-regression-delivery/README.md) 验证了 GLM 预算校准后的真实回归创建，以及 Flash 搜索的当前编译修复。

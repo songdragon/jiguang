@@ -20,22 +20,32 @@ first_edit = module_from_spec(spec)
 spec.loader.exec_module(first_edit)
 
 
-def glm_regression(binary, out):
+def seed_glm_regression(out, after_output_limit=False):
     first_edit.seed(out, "glm-search")
     repo = out / "workspace"
     subprocess.run(["git", "apply", PRIOR / "candidate.diff"], cwd=repo, check=True)
     seed = out / "seed.jsonl"
-    prior = (PRIOR / "events.jsonl").read_text().replace("/private/tmp/jg174/glm-search", str(out))
-    rows = list(map(json.loads, prior.splitlines()))
+    tape = (PRIOR / "events.jsonl").read_text()
+    if after_output_limit:
+        tape += (HERE / "glm-search" / "events.jsonl").read_text()
+    tape = tape.replace("/private/tmp/jg174/glm-search", str(out))
+    tape = tape.replace("/Users/songdragon/projects/dragon/agents/coding/jiguang", str(first_edit.ROOT))
+    tape = tape.replace("/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", sys.executable)
+    rows = list(map(json.loads, tape.splitlines()))
     last = rows[-1]
     assert last["report"]["missing_criteria"] == ["regression"]
     run = next(row["run"] for row in reversed(rows) if row["kind"] == "run_started")
     run["budget"]["steps"] = last["report"]["steps"] + 1
-    run["budget"]["output_tokens"] = 2500
+    run["budget"]["output_tokens"] = 3600 if after_output_limit else 2500
     with seed.open("a") as data:
         data.write("".join(json.dumps(row) + "\n" for row in rows))
     (out / "state").rename(out / "prefix-state")
     first_edit.builder.checkpoint.install_cli_checkpoint(out, seed)
+    return repo
+
+
+def glm_regression(binary, out):
+    repo = seed_glm_regression(out)
     command = ["git", "diff", "--binary"]
     before = subprocess.check_output(command, cwd=repo)
     report = json.loads(subprocess.check_output([binary, out, "1", "10611", "20"], text=True, timeout=140))
