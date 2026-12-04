@@ -1,0 +1,15 @@
+{
+  "basis": "Authentic events through 135. Event 136 is a replay checkpoint before the original review.",
+  "remaining_budget": {
+    "max-tokens": 9177,
+    "max-steps": 1,
+    "max-tools": 6,
+    "max-input-bytes": 32000,
+    "max-output-tokens": 6000,
+    "request-timeout": 80,
+    "timeout": 91
+  },
+  "source_commit": "81c567cff4cfdb83962fcc56aff36c0462808bbd",
+  "starting_patch_sha256": "3859bab454cbffb8100295cc40c0748e05cc85f8425d82199b9ee6fe5c148af2",
+  "binary_sha256": "38e86e81e983b2835d78264c4977758fb82546d27d40e61d9cebf8379a37793c"
+}

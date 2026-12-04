@@ -1,0 +1,26 @@
+
+running 1 test
+test pages_events_from_two_runs_of_one_task ... FAILED
+
+failures:
+
+---- pages_events_from_two_runs_of_one_task stdout ----
+
+thread 'pages_events_from_two_runs_of_one_task' (94411316) panicked at crates/jiguang-cli/tests/event_pages.rs:156:5:
+assertion `left == right` failed
+  left: []
+ right: [Object {"at_ms": Number(1796366227049), "attempt": Number(1), "input_bytes": Number(5358), "kind": String("model_started"), "run_id": String("9d5f4a0f-2b00-4598-bb04-20301f117422"), "schema_version": Number(1), "seq": Number(13), "task_id": String("05f05f4b-5db7-4dbb-bdff-481e69205f3e")}]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    pages_events_from_two_runs_of_one_task
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.42s
+
+   Compiling jiguang-core v0.1.0 (/private/tmp/jg219-openai-paging-mutations/first-run/workspace/crates/jiguang-core)
+   Compiling jiguang-platform v0.1.0 (/private/tmp/jg219-openai-paging-mutations/first-run/workspace/crates/jiguang-platform)
+   Compiling jiguang-cli v0.1.0 (/private/tmp/jg219-openai-paging-mutations/first-run/workspace/crates/jiguang-cli)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.38s
+     Running tests/event_pages.rs (/private/tmp/jg219-cold-matrix/openai-events/target/debug/deps/event_pages-9068617c984cd51f)
+error: test failed, to rerun pass `-p jiguang-cli --test event_pages`
