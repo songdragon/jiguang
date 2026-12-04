@@ -1745,6 +1745,11 @@ impl Context<'_> {
                 delivery.guidance(self.remaining_tokens, self.pending_creation)
             };
             items.push(PromptItem::Feedback(guidance.into()));
+            if self.pending_file_missing() && explicitly_updates_tool_description(&self.task.goal) {
+                items.push(PromptItem::Feedback(
+                    "Plan for both the required implementation and tool description edits. When the behavior is in place, update the exact tool declaration in the named file before creating the regression, preserving its arguments and schema.".into(),
+                ));
+            }
         }
         if let Some((action, _)) = action {
             items.push(PromptItem::Feedback(action.guidance().into()));
@@ -1986,6 +1991,20 @@ fn compact_fake_cli_fixture() -> Option<serde_json::Value> {
 fn fake_cli_recipe() -> Option<serde_json::Value> {
     let (_, recipe) = FAKE_CLI_FIXTURE.split_once('\n')?;
     serde_json::from_str(recipe).ok()
+}
+
+fn explicitly_updates_tool_description(goal: &str) -> bool {
+    goal.lines()
+        .map(|line| line.trim_start().trim_start_matches("- "))
+        .filter_map(|line| line.strip_prefix("Update the "))
+        .filter_map(|line| line.split_once(' '))
+        .any(|(tool, request)| {
+            !tool.is_empty()
+                && tool
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+                && request.starts_with("tool description")
+        })
 }
 
 fn fake_cli_setup_prefix(source: &str) -> Option<&str> {
@@ -2283,6 +2302,16 @@ impl Serialize for PriorObservation<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn remaining_description_guidance_requires_an_explicit_update() {
+        assert!(explicitly_updates_tool_description(
+            "- Update the search tool description to explain previews."
+        ));
+        assert!(!explicitly_updates_tool_description(
+            "Update the implementation. Preserve the existing search tool description."
+        ));
+    }
 
     #[test]
     fn formatted_review_keeps_exact_changed_lines_and_the_prior_finding() {

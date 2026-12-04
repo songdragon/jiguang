@@ -847,15 +847,16 @@ impl Context<'_> {
                 source,
                 output,
                 tools,
-                "Repair the registered integration test using the current failure output and the visible source. Use one edit_file call for the test. Check the fixture rows and their corresponding assertions together. Keep minimum and maximum bounds as specified in the original task. Preserve the assertions that detect the behavior, the verified implementation, and the lint policy. The runtime reruns the registered checks.",
+                "Repair the registered integration test using the current failure output and the visible source. In one edit_file call, correct the failed assertions and reported lints in that test. Check the fixture rows and assertions together. Keep minimum and maximum bounds from the task. Preserve the verified implementation and lint policy. The runtime reruns the registered checks.",
                 json!({
                     "regression_path": fixture.path,
                     "runtime_failure_excerpts_untrusted": fixture.failures,
                     "quality_diagnostics": fixture_lint_sites(failures, fixture.path),
                     "remaining_checks": self.missing_criteria,
-                    "search_output_shape": fixture.search_result.then_some(
-                        "Repair the test's parsing of the durable search output. It starts with a Matches summary. Count and compare only path:line:text rows. Preserve the original row text, including whitespace. The current test is the edit scope for this request; handle any remaining production changes after rechecking the test."
-                    ),
+                    "search_output_shape": fixture.search_result
+                        .then(super::fake_cli_recipe)
+                        .flatten()
+                        .map(|recipe| recipe["search_result_shape"].clone()),
                 }),
             );
         }
