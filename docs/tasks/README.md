@@ -210,6 +210,7 @@
 | [JG-0202](JG-0202-budgeted-quality-and-regression-delivery/README.md) | 预算收紧时交付质量修复和回归 | P0 | 进行中 | JG-0201 |
 | [JG-0203](JG-0203-budgeted-complete-review/README.md) | 在预算内保留完整终审证据 | P0 | 进行中 | JG-0202 |
 | [JG-0204](JG-0204-closeout-diagnostic-evidence/README.md) | 按实际格式与夹具诊断恢复终审 | P0 | 进行中 | JG-0203 |
+| [JG-0205](JG-0205-flash-review-reservation/README.md) | 校准 Flash 完整改动终审的输入预留 | P0 | 进行中 | JG-0204 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

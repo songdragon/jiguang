@@ -1,0 +1,305 @@
+{
+  "patch_sha256": "6e31bf18b5f9fba951454efb65730e6ba9daba5e3e031cd257a9e03f14afe1a3",
+  "changed_lines": 375,
+  "same_changed_lines_as_control": true,
+  "all_registered_checks_retained": true,
+  "baseline_failure_retained": true,
+  "project_rules_and_task_retained": true,
+  "control": {
+    "flash-earned": {
+      "first_candidate": {
+        "input_bytes": 23031,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": null,
+      "message": "Token budget has 4237 remaining. Required context is estimated at 11161 input tokens and needs 128 output tokens.",
+      "model_error_messages": [],
+      "outcome": "budget_exhausted",
+      "remaining": 4237,
+      "reservation": null,
+      "wire_facts": null,
+      "requests": [
+        {
+          "bytes": 23031,
+          "input_standard": 11644,
+          "items": [
+            "other",
+            "other",
+            "task",
+            "feedback"
+          ],
+          "requested_output": 4237,
+          "tools": []
+        },
+        {
+          "bytes": 22065,
+          "input_standard": 11161,
+          "items": [
+            "other",
+            "other",
+            "task",
+            "feedback"
+          ],
+          "requested_output": 4237,
+          "tools": []
+        }
+      ]
+    },
+    "flash-comparison": {
+      "first_candidate": {
+        "input_bytes": 23035,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": null,
+      "message": "Token budget has 8400 remaining. Required context is estimated at 11163 input tokens and needs 128 output tokens.",
+      "model_error_messages": [],
+      "outcome": "budget_exhausted",
+      "remaining": 8400,
+      "reservation": null,
+      "wire_facts": null,
+      "requests": [
+        {
+          "bytes": 23035,
+          "input_standard": 11646,
+          "items": [
+            "other",
+            "other",
+            "task",
+            "feedback"
+          ],
+          "requested_output": 6000,
+          "tools": []
+        },
+        {
+          "bytes": 22069,
+          "input_standard": 11163,
+          "items": [
+            "other",
+            "other",
+            "task",
+            "feedback"
+          ],
+          "requested_output": 6000,
+          "tools": []
+        }
+      ]
+    }
+  },
+  "candidate": {
+    "flash-earned": {
+      "first_candidate": {
+        "input_bytes": 23029,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": null,
+      "message": "Token budget has 4237 remaining. Required context is estimated at 8119 input tokens and needs 128 output tokens.",
+      "model_error_messages": [],
+      "outcome": "budget_exhausted",
+      "remaining": 4237,
+      "reservation": null,
+      "wire_facts": null,
+      "requests": [
+        {
+          "bytes": 23029,
+          "input_standard": 11643,
+          "items": [
+            "other",
+            "other",
+            "task",
+            "feedback"
+          ],
+          "requested_output": 4237,
+          "tools": []
+        },
+        {
+          "bytes": 22063,
+          "input_standard": 11160,
+          "items": [
+            "other",
+            "other",
+            "task",
+            "feedback"
+          ],
+          "requested_output": 4237,
+          "tools": []
+        }
+      ]
+    },
+    "flash-comparison": {
+      "first_candidate": {
+        "input_bytes": 23033,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": 22066,
+      "message": "Captured the next request locally.",
+      "model_error_messages": [],
+      "outcome": "needs_input",
+      "remaining": 8400,
+      "reservation": {
+        "input": {
+          "method": "deep_seek_flash_compact_review",
+          "tokens": 8120
+        },
+        "output_tokens": 279
+      },
+      "wire_facts": {
+        "allows_unwired_public_method": false,
+        "cli_ready": false,
+        "complete_diff_bytes": null,
+        "has_baseline_assertion_tail": false,
+        "has_changed_arity_caller": false,
+        "has_cli_tool_result_fields": false,
+        "has_current_edit_version_guidance": false,
+        "has_current_failure": false,
+        "has_edit_parameter_feedback": false,
+        "has_fixture_helpers": false,
+        "has_project_instructions": true,
+        "has_read_only_dependency_caller": false,
+        "has_scoped_result_assertion": false,
+        "has_separate_helper_guidance": false,
+        "has_shared_arity_repair": false,
+        "has_tool_description_anchor": false,
+        "has_two_run_fixture_contract": false,
+        "has_unchanged_tool_docs": false,
+        "has_verify_fixture": false,
+        "has_wiring_anchors": false,
+        "implementation_path": null,
+        "includes_local_compatibility_guidance": false,
+        "includes_new_method_body_guidance": false,
+        "numbered_edit_scope": null,
+        "repeated_read_receipts": 0,
+        "requires_new_method_calls": false,
+        "source": [],
+        "thinking": "enabled",
+        "tools": [],
+        "verified_check_count": 5
+      },
+      "requests": [
+        {
+          "bytes": 23033,
+          "input_standard": 11645,
+          "items": [
+            "other",
+            "other",
+            "task",
+            "feedback"
+          ],
+          "requested_output": 6000,
+          "tools": []
+        },
+        {
+          "bytes": 22067,
+          "input_standard": 11162,
+          "items": [
+            "other",
+            "other",
+            "task",
+            "feedback"
+          ],
+          "requested_output": 6000,
+          "tools": []
+        },
+        {
+          "bytes": 22066,
+          "input_standard": 11161,
+          "items": [
+            "other",
+            "other",
+            "task",
+            "feedback"
+          ],
+          "requested_output": 279,
+          "tools": []
+        }
+      ]
+    },
+    "flash-analysis": {
+      "first_candidate": {
+        "input_bytes": 23031,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": 22064,
+      "message": "Captured the next request locally.",
+      "model_error_messages": [],
+      "outcome": "needs_input",
+      "remaining": 11400,
+      "reservation": {
+        "input": {
+          "method": "deep_seek_flash_messages",
+          "tokens": 11160
+        },
+        "output_tokens": 239
+      },
+      "wire_facts": {
+        "allows_unwired_public_method": false,
+        "cli_ready": false,
+        "complete_diff_bytes": null,
+        "has_baseline_assertion_tail": false,
+        "has_changed_arity_caller": false,
+        "has_cli_tool_result_fields": false,
+        "has_current_edit_version_guidance": false,
+        "has_current_failure": false,
+        "has_edit_parameter_feedback": false,
+        "has_fixture_helpers": false,
+        "has_project_instructions": true,
+        "has_read_only_dependency_caller": false,
+        "has_scoped_result_assertion": false,
+        "has_separate_helper_guidance": false,
+        "has_shared_arity_repair": false,
+        "has_tool_description_anchor": false,
+        "has_two_run_fixture_contract": false,
+        "has_unchanged_tool_docs": false,
+        "has_verify_fixture": false,
+        "has_wiring_anchors": false,
+        "implementation_path": null,
+        "includes_local_compatibility_guidance": false,
+        "includes_new_method_body_guidance": false,
+        "numbered_edit_scope": null,
+        "repeated_read_receipts": 0,
+        "requires_new_method_calls": false,
+        "source": [],
+        "thinking": "enabled",
+        "tools": [],
+        "verified_check_count": 5
+      },
+      "requests": [
+        {
+          "bytes": 23031,
+          "input_standard": 11644,
+          "items": [
+            "other",
+            "other",
+            "task",
+            "feedback"
+          ],
+          "requested_output": 6000,
+          "tools": []
+        },
+        {
+          "bytes": 22065,
+          "input_standard": 11161,
+          "items": [
+            "other",
+            "other",
+            "task",
+            "feedback"
+          ],
+          "requested_output": 6000,
+          "tools": []
+        },
+        {
+          "bytes": 22064,
+          "input_standard": 11160,
+          "items": [
+            "other",
+            "other",
+            "task",
+            "feedback"
+          ],
+          "requested_output": 239,
+          "tools": []
+        }
+      ]
+    }
+  }
+}

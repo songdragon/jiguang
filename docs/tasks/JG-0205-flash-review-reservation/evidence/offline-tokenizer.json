@@ -1,0 +1,37 @@
+{
+  "full-review": {
+    "transport_bytes": 23037,
+    "raw_json_tokens": 6916,
+    "visible_message_tokens": 6042,
+    "message_block_tokens": [
+      1434,
+      4453
+    ]
+  },
+  "complete-changed-lines": {
+    "transport_bytes": 22071,
+    "raw_json_tokens": 6620,
+    "visible_message_tokens": 5790,
+    "message_block_tokens": [
+      1366,
+      4240
+    ]
+  },
+  "quality-repair": {
+    "transport_bytes": 9291,
+    "raw_json_tokens": 2582,
+    "visible_message_tokens": 2186,
+    "message_block_tokens": [
+      1666,
+      462
+    ]
+  },
+  "fixture-repair": {
+    "transport_bytes": 6330,
+    "raw_json_tokens": 1627,
+    "visible_message_tokens": 1286,
+    "message_block_tokens": [
+      1223
+    ]
+  }
+}

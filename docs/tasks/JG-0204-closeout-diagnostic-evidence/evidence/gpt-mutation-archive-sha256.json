@@ -1,0 +1,15 @@
+{
+  "jg211-gpt-mutation": {
+    "manifest.json": "ad33b26f256091de00fc352e828fb8dc81a6416cd30e2e10735b7b57bde58ae3",
+    "results.json": "d443a85f0e76650d43bca3b62e5081f921868895516ffaf11c97e1dccb0975d5",
+    "first-run.json": "8eed699c9de6732ce030e1723ddc0e409d04a7d05e194f64b0ed7c14bf4f2a31",
+    "unknown-run.json": "8eed699c9de6732ce030e1723ddc0e409d04a7d05e194f64b0ed7c14bf4f2a31",
+    "first-run/mutation.log": "85a40da8819ce309702dd725398decb17adf488ccd5bcc339f1be7b447437330",
+    "unknown-run/mutation.log": "34c5deb20eed405504fa2896e256ef6f7d164e4b40d4eb59900607d7997ffc33",
+    "openai-events/events.jsonl": "36f3b393d5dfbb762b2e445cc6adc23c8ca00f3e19e2091bb73b14f85352e0db",
+    "openai-events/candidate.diff": "530787e62dd7b036d3c88901e12e9f4b54fbcd638bd1bcee10470c805032cab0",
+    "openai-events/grade.json": "3d8873e54239697576af18f9eb7715743e888070c2b7688f5297fd3707905715",
+    "openai-events/run.log": "27815abe1e01b58d064e149212386a9cb54f5dd1cb97fdcaee849f5d097875f3",
+    "openai-events/judge.log": "e3567e85e9ae5666b63d61c229ff60ee681b3d1703aedecca4fdc1296583ba2e"
+  }
+}

@@ -1,0 +1,26 @@
+
+running 1 test
+test pages_events_within_one_resumed_task ... FAILED
+
+failures:
+
+---- pages_events_within_one_resumed_task stdout ----
+
+thread 'pages_events_within_one_resumed_task' (92516164) panicked at crates/jiguang-cli/tests/event_pages.rs:162:5:
+assertion `left == right` failed
+  left: []
+ right: [Object {"at_ms": Number(1796361691204), "attempt": Number(1), "input_bytes": Number(5346), "kind": String("model_started"), "run_id": String("b3736d48-35af-47d2-856d-ec6c31b7dc01"), "schema_version": Number(1), "seq": Number(13), "task_id": String("0f7083dd-1c75-4d1c-a065-89b49f8393b2")}]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    pages_events_within_one_resumed_task
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.17s
+
+   Compiling jiguang-core v0.1.0 (/private/tmp/jg211-gpt-mutation/first-run/workspace/crates/jiguang-core)
+   Compiling jiguang-platform v0.1.0 (/private/tmp/jg211-gpt-mutation/first-run/workspace/crates/jiguang-platform)
+   Compiling jiguang-cli v0.1.0 (/private/tmp/jg211-gpt-mutation/first-run/workspace/crates/jiguang-cli)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.20s
+     Running tests/event_pages.rs (/private/tmp/jg211-gpt-mutation/openai-events/target/debug/deps/event_pages-9068617c984cd51f)
+error: test failed, to rerun pass `-p jiguang-cli --test event_pages`

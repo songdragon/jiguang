@@ -16,7 +16,7 @@
 - [x] Flash 定向回放区分 `cmp` 的内容差异与读取错误。只提供相关夹具片段，
   允许对已观察到的连续源码做有边界的修复。
 - [x] GPT 在原余额内取得真实终审和独立验收。
-- [ ] GPT 的分页回归同时拦截只返回首个 Run 和未知 Run 泄漏两项反例。
+- [x] GPT 的分页回归同时拦截只返回首个 Run 和未知 Run 泄漏两项反例。
 - [ ] Flash 在原预算内重验回归修复到真实终审。
 
 ## 验证与结果
@@ -161,3 +161,21 @@ Flash 在 6,332 字节的请求中仅编辑了夹具调用处。编译、回归�
 格式、严格 Clippy、304 项 Rust 测试、20/20 Fake、4/4 写后恢复通过，误报完成为 0。
 [离线结果](evidence/strict-schema-fake.json)
 · [本轮实测及故障注入校验和](evidence/literal-and-operands-archive-sha256.json)
+
+### GPT 处理独立反例反馈
+
+从 GPT 已完成的检查点续作，沿用原任务剩余的 4,387 token 和六次工具。
+将独立验收发现的未知 Run 漏检通过 `resume --repair-regression regression`
+送回吉光。模型消耗 2,708 token，只编辑登记的分页回归。最终补丁通过同一套
+6/6 独立验收，新增断言把故障注入拦截从 1/2 提升到 2/2。原冷启动与两次
+成功续作在这条预算链实报累计 24,321 token。
+
+吉光内部跑过回归、行为、编译和格式，六次工具额度耗尽时还未登记质量验证，
+因此新快照的终态为 `BudgetExhausted`。独立评估另在同一补丁上通过严格质量
+验证。需要在修复前保留完整验证所需的工具额度。
+[真实回执](evidence/jg211-gpt-mutation/results.json)
+· [首 Run 反例](evidence/jg211-gpt-mutation/first-run.json)
+· [未知 Run 反例](evidence/jg211-gpt-mutation/unknown-run.json)
+· [校验和](evidence/gpt-mutation-archive-sha256.json)
+
+[JG-0205](../JG-0205-flash-review-reservation/README.md) 继续跟踪 Flash 终审的输入预留。

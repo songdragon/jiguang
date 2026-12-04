@@ -167,6 +167,14 @@ impl ModelAdapter for Messages {
         .then(|| input_estimate(prepared, InputEstimateMethod::DeepSeekFlashCompactRepair))
     }
 
+    fn estimate_compact_review_input(&self, prepared: &[u8]) -> Option<InputTokenEstimate> {
+        matches!(
+            self.input_estimate_method,
+            InputEstimateMethod::DeepSeekFlashMessages
+        )
+        .then(|| input_estimate(prepared, InputEstimateMethod::DeepSeekFlashCompactReview))
+    }
+
     fn prepare(&self, request: &ModelRequest<'_>) -> Result<Vec<u8>, ModelError> {
         let mut system = request
             .items
@@ -1161,6 +1169,32 @@ mod tests {
                 .1
                 .is_none()
         );
+    }
+
+    #[test]
+    fn compact_review_reserves_more_for_non_ascii_on_official_flash() {
+        let estimate = |endpoint, model, prepared: &[u8]| {
+            Messages::new(
+                MessagesVendor::DeepSeek,
+                endpoint,
+                model,
+                None,
+                MessagesThinking::Disabled,
+                None,
+            )
+            .unwrap()
+            .estimate_compact_review_input(prepared)
+        };
+        let ascii = b"abcdefghijklmnopqrstuvwxyz";
+        let unicode = "终审终审终审终审ab".as_bytes();
+        assert_eq!(ascii.len(), unicode.len());
+        let endpoint = DEEPSEEK_MESSAGES_ENDPOINT;
+        let plain = estimate(endpoint, "deepseek-flash", ascii).unwrap();
+        let multilingual = estimate(endpoint, "deepseek-flash", unicode).unwrap();
+        assert_eq!(plain.tokens, 138);
+        assert_eq!(multilingual.tokens, 141);
+        assert!(estimate(endpoint, "deepseek-v4-pro", ascii).is_none());
+        assert!(estimate("http://127.0.0.1/messages", "deepseek-flash", ascii).is_none());
     }
 
     #[test]

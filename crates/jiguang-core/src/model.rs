@@ -234,6 +234,7 @@ pub enum InputEstimateMethod {
     DeepSeekV4ProMessages,
     DeepSeekFlashMessages,
     DeepSeekFlashCompactRepair,
+    DeepSeekFlashCompactReview,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
@@ -278,6 +279,11 @@ pub trait ModelAdapter {
 
     /// Optional calibration for a compact repair that retains an observed edit target.
     fn estimate_compact_repair_input(&self, _prepared: &[u8]) -> Option<InputTokenEstimate> {
+        None
+    }
+
+    /// Optional input estimate for a read-only review with all changed lines retained.
+    fn estimate_compact_review_input(&self, _prepared: &[u8]) -> Option<InputTokenEstimate> {
         None
     }
 

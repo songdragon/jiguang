@@ -86,6 +86,14 @@ pub(super) fn input_estimate(prepared: &[u8], method: InputEstimateMethod) -> In
         // Compact Flash requests retain verified source and the original instruction text.
         // The narrow estimate includes margin over the local DeepSeek tokenizer audit.
         InputEstimateMethod::DeepSeekFlashCompactRepair => bytes.saturating_mul(5).div_ceil(16),
+        InputEstimateMethod::DeepSeekFlashCompactReview => {
+            // Price ASCII at 0.35 tokens per byte and keep the standard margin for other text.
+            let non_ascii = prepared.iter().filter(|byte| !byte.is_ascii()).count() as u64;
+            bytes
+                .saturating_mul(7)
+                .saturating_add(non_ascii.saturating_mul(3))
+                .div_ceil(20)
+        }
     };
     InputTokenEstimate {
         tokens: tokens.saturating_add(128),

@@ -668,20 +668,34 @@ impl<'a> RequestMode<'a, '_> {
         {
             return Some(estimate);
         }
-        if standard.tokens > available_input
-            && (matches!(self, Self::CompactRepair(view) if view.uses_compact_flash_evidence(context))
-                || matches!(self, Self::VerificationRepair { edit_ready: true, .. }
-                    if context.has_focused_flash_fixture_repair())
-                || matches!(self, Self::CliContract(facts) if facts["wire_completed_dependency"] == true))
-        {
-            return Some(
-                model
-                    .estimate_compact_repair_input(bytes)
-                    .filter(|estimate| estimate.tokens < standard.tokens)
-                    .unwrap_or(standard),
-            );
+        if standard.tokens <= available_input {
+            return Some(standard);
         }
-        Some(standard)
+        let focused = match self {
+            Self::ReviewDecision {
+                include_context: false,
+                ..
+            } if context.profile == ProfileId::DeepSeekFlashMessagesV19 => {
+                model.estimate_compact_review_input(bytes)
+            }
+            Self::CompactRepair(view) if view.uses_compact_flash_evidence(context) => {
+                model.estimate_compact_repair_input(bytes)
+            }
+            Self::VerificationRepair {
+                edit_ready: true, ..
+            } if context.has_focused_flash_fixture_repair() => {
+                model.estimate_compact_repair_input(bytes)
+            }
+            Self::CliContract(facts) if facts["wire_completed_dependency"] == true => {
+                model.estimate_compact_repair_input(bytes)
+            }
+            _ => None,
+        };
+        Some(
+            focused
+                .filter(|estimate| estimate.tokens < standard.tokens)
+                .unwrap_or(standard),
+        )
     }
 
     fn calibration_shape(
