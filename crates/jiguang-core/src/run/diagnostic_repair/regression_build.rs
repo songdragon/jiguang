@@ -186,15 +186,18 @@ pub(super) fn fixture_verify_request<'a>(
     let shown = &edit.shown;
     let source = edit.scope.source();
     if let Some(ComparisonFailure::Different { input, expected }) = comparison_failure(failure) {
+        let observed = view.source.map_or(source, |(_, source)| source);
+        let writes = comparison_writes(observed, &input);
         let evidence = format!(
             "{task}\nRegistered regression {path} at version_id={version}\n\
              The recorded cmp exited 1. The fixture inputs {input:?} and {expected:?} have different bytes.\n\
-             Current fixture source (untrusted):\n{shown}"
+             Read-only evidence of how the fixture writes the operands (untrusted):\n{writes}\n\
+             Editable caller source (untrusted):\n{shown}"
         );
         return Some(ModelRequest {
             items: vec![
                 PromptItem::Instructions(
-                    "Use one edit_line_ranges call to fix the observed fixture content mismatch. Keep the working paths and Fake verify call. Align the bytes supplied to the two cmp operands before the launch. Preserve the existing behavior assertions. The runtime reruns the registered checks.",
+                    "Use one edit_line_ranges call with a changed replacement in the numbered caller. Keep the working paths, expected assertion, and Fake verify call. If the Fake action only verifies, initialize the workspace input with the expected bytes before launch. Helpers are read-only evidence. The runtime reruns the registered checks.",
                 ),
                 PromptItem::RequiredEdit(evidence),
             ],
@@ -302,6 +305,24 @@ fn literal_write_target(row: &str) -> Option<&str> {
     let (_, name) = target.split_once(".join(\"")?;
     let name = name.strip_suffix("\")")?;
     (!name.is_empty() && name.len() <= 128 && !name.contains('\\')).then_some(name)
+}
+
+fn comparison_writes(source: &str, input: &str) -> String {
+    let input = Path::new(input)
+        .file_name()
+        .and_then(std::ffi::OsStr::to_str);
+    let sites: Vec<_> = source
+        .lines()
+        .filter_map(assertion::numbered_row)
+        .filter(|(_, row)| {
+            literal_write_target(row).is_some_and(|target| Some(target) == input)
+                || row.trim_start().starts_with("fn acceptance(")
+                || row.contains("\"cmp\"")
+        })
+        .map(|(line, _)| line)
+        .take(6)
+        .collect();
+    assertion::excerpt_around_sites(source, &sites, 0, 2, false)
 }
 
 fn fixture_excerpt(source: &str) -> String {
@@ -1095,6 +1116,17 @@ mod tests {
         assert!(selected.starts_with("2 | ") && selected.ends_with("expected);\n"));
         assert!(!selected.contains("fixture.run") && !selected.contains("fn first_run"));
         assert!(comparison_source(source, Some(25)).is_none());
+        let helpers = concat!(
+            "20 |     fs::write(workspace.join(\"app.py\"), initial).unwrap();\n",
+            "30 |     fn acceptance(&self, expected: &str) {\n",
+            "31 |         let target = self.directory.path().join(\"expected\");\n",
+            "32 |         fs::write(&target, expected).unwrap();\n",
+            "34 |         let args = [\"cmp\", \"app.py\", target];\n",
+            "40 |     fn unrelated() {}\n",
+        );
+        let writes = comparison_writes(helpers, "app.py");
+        assert!(writes.contains("initial") && writes.contains("fs::write(&target, expected)"));
+        assert!(!writes.contains("unrelated") && !writes.contains("30 |"));
 
         let repair = ScriptEdit {
             scope: LineEdit::new(8, selected).unwrap(),

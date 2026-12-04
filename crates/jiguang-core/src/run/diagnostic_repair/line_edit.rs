@@ -50,6 +50,10 @@ impl<'a> LineEdit<'a> {
         self.version
     }
 
+    pub(super) fn expected_replacement(&self) -> Option<&str> {
+        self.expected_replacement.as_deref()
+    }
+
     pub(super) fn batch_tool(&self) -> ToolSpec {
         let line = json!({"type":"integer","minimum":self.first,"maximum":self.last});
         ToolSpec {
@@ -153,10 +157,6 @@ impl<'a> LineEdit<'a> {
         } else {
             (line.clone(), line)
         };
-        let replacement = self.expected_replacement.as_ref().map_or_else(
-            || json!({"type":"string"}),
-            |expected| json!({"type":"string", "enum":[expected]}),
-        );
         ToolSpec {
             name: EDIT_LINES_TOOL,
             description: "Replace one inclusive numbered source range. Supply replacement bytes with indentation and line endings. An empty new string deletes the range.",
@@ -164,7 +164,7 @@ impl<'a> LineEdit<'a> {
                 "type":"object", "additionalProperties":false,
                 "properties":{
                     "version_id":{"type":"integer", "enum":[self.version]},
-                    "start_line":start_line, "end_line":end_line, "new":replacement,
+                    "start_line":start_line, "end_line":end_line, "new":{"type":"string"},
                 },
                 "required":["version_id","start_line","end_line","new"],
             }),

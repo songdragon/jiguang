@@ -310,6 +310,7 @@ fn handle_event(
             let code = response
                 .pointer("/error/code")
                 .and_then(Value::as_str)
+                .or_else(|| event.pointer("/error/code").and_then(Value::as_str))
                 .or_else(|| event.get("code").and_then(Value::as_str))
                 .unwrap_or("unknown");
             let error_kind = if context_error(code) {
@@ -574,6 +575,18 @@ mod tests {
             "Responses stream failed in error (server_error)."
         );
         assert!(failure.usage.is_none());
+        let nested = json!({
+            "type":"error",
+            "error":{"type":"invalid_request_error","code":"invalid_function_parameters","message":"redacted"}
+        });
+        let Err(failure) = handle_event(&nested, &mut |_| {}) else {
+            panic!("Expected a rejected schema");
+        };
+        assert_eq!(failure.kind, Kind::Permanent);
+        assert_eq!(
+            failure.message,
+            "Responses stream failed in error (invalid_function_parameters)."
+        );
         let terminal = json!({"type":"response.failed","response":{"error":null}});
         let Err(failure) = handle_event(&terminal, &mut |_| {}) else {
             panic!("Expected an uncoded failure");

@@ -90,3 +90,23 @@ Flash 从同一事件离线回放，只公开第 153–157 行的夹具输入和
 吉光当前构建通过格式检查、严格 Clippy 和 304 项锁定依赖的 Rust 测试。
 Fake 20/20，写后中断恢复 4/4，误报完成 0。精简请求和人工隔离诊断均为离线验证。
 [本轮 Fake 结果](evidence/closeout-fake.json)
+
+### 实测定位 GPT 协议错误和 Flash 空编辑
+
+构建 `2809003` 中，GPT 的 3,953 字节请求仍在 Responses 流内失败，独立验收
+5/6。未收到供应商用量，吉光本地预留为 5,105 token。用纯合成的工具请求复现后，
+原始事件在顶层 `error` 对象给出 `invalid_function_parameters`。服务端拒绝严格
+schema 中带引号或换行的字符串字面量。新版的多行文本经消息传递，由运行时核对
+精确内容，工具 schema 继续固定文件版本和行号。SSE 解码也会记录这种嵌套错误码。
+新版离线请求为 4,050 字节。
+[真实回执](evidence/jg210-gpt-compact/results.json)
+· [合成协议复现](evidence/gpt-strict-schema-reproduction.json)
+· [新版线协议](evidence/gpt-rustfmt-literal-in-message-wire.json)
+
+同构建 Flash 实耗 1,577 输入与 122 输出 token。返回的范围编辑不改变文件，
+运行时在落盘前拒绝，独立验收为 3/6。新版保留第 153–157 行的编辑范围，
+另附助手如何写入两个 `cmp` 输入的只读代码，要求给出有实际变化的替换。
+新版离线请求从 5,752 增为 6,330 字节。
+[真实回执](evidence/jg210-flash-caller/results.json)
+· [新版线协议](evidence/flash-read-only-operands-wire.json)
+· [实测归档校验和](evidence/strict-schema-archive-sha256.json)
