@@ -233,13 +233,18 @@ impl Context<'_> {
                     && self.changed_paths.is_empty())
                     .then(|| baseline_assertion_diagnostic(&entry.result))
                     .flatten();
+                let log = diagnostic(&entry.result.output);
+                let panic = (check.id == "behavior" && runtime_panic_line(log).is_none())
+                    .then(|| runtime_panic_line(&entry.result.output))
+                    .flatten()
+                    .filter(|line| line.len() <= DIAGNOSTIC_BYTES);
                 let mut fact = json!({
                     "criterion_id": check.id,
                     "exit_code": proof.exit_code,
-                    "untrusted_diagnostic": assertion.unwrap_or_else(|| diagnostic(&entry.result.output)),
+                    "untrusted_diagnostic": assertion.or(panic).unwrap_or(log),
                     "artifacts": entry.result.artifacts,
                 });
-                if assertion.is_some() {
+                if assertion.is_some() || panic.is_some() {
                     fact["diagnostic_truncated"] = json!(true);
                 }
                 Some(fact)
@@ -1034,6 +1039,25 @@ impl Context<'_> {
                     "line": line,
                     "untrusted_excerpt": source_view::complete_prefix(quality, 320),
                 });
+                if self
+                    .failed_repair()
+                    .is_some_and(|repair| repair.criterion_id() == "behavior" && repair.unchanged())
+                {
+                    facts["repair_feedback"] = json!(
+                        "The last edit left the same panic. Recheck the failing computation before repeating the previous approach."
+                    );
+                }
+                if facts["failed_registered_check"]["untrusted_diagnostic"]
+                    .as_str()
+                    .is_some_and(|panic| panic.contains("subtract with overflow"))
+                    && let Some(character) = non_ascii_char_cast(&source.edit_source_text())
+                {
+                    facts["observed_rust_char_cast"] = json!({
+                        "literal": character,
+                        "integer_cast_value": character as u32,
+                        "utf8_bytes": character.len_utf8(),
+                    });
+                }
                 "Repair the production behavior failure before changing the regression. Use the current version and exact source in one edit_file call. Trace the panic to the faulty computation and verify the bounds and units for every relevant input. The quality report locates nearby code and may identify a separate issue. Preserve the existing checks and lint policy. The runtime reruns the registered checks."
             } else if self.last_turn_hit_output_limit {
                 "The previous response reached the output limit. Submit one edit_file call directly with the shown version_id. Use short exact old/new fragments for the lines that need to change. Preserve the other task requirements. The runtime reruns the registered checks."
@@ -1432,6 +1456,18 @@ fn runtime_panic_line(diagnostic: &str) -> Option<&str> {
     diagnostic
         .lines()
         .find(|line| panic_site(line).is_some() || line.contains("panicked with message "))
+}
+
+fn non_ascii_char_cast(source: &str) -> Option<char> {
+    let mut casts = source.lines().filter_map(|line| {
+        let (before, _) = line.split_once(" as usize")?;
+        let value = before.trim_end().strip_suffix('\'')?.rsplit_once('\'')?.1;
+        let mut characters = value.chars();
+        let character = characters.next()?;
+        (!character.is_ascii() && characters.next().is_none()).then_some(character)
+    });
+    let character = casts.next()?;
+    casts.next().is_none().then_some(character)
 }
 
 fn unique_rust_location(diagnostic: &str) -> Option<(&Path, usize)> {
@@ -2223,6 +2259,15 @@ mod tests {
         assert!(unique_rust_location(" --> src/tools.py:684:1").is_none());
         failures[0]["untrusted_diagnostic"] = json!("A normal failing assertion");
         assert!(runtime_failure_with_quality(&failures).is_none());
+    }
+
+    #[test]
+    fn scoped_runtime_repair_detects_literal_scalar_casts_in_observed_code() {
+        let character = non_ascii_char_cast("const MARKER: usize = '…' as usize;").unwrap();
+        assert_eq!((character as u32, character.len_utf8()), (8230, 3));
+        assert!(non_ascii_char_cast("const MARKER: usize = 3_usize;").is_none());
+        assert!(non_ascii_char_cast("const MARKER: usize = '\\u{2026}' as usize;").is_none());
+        assert!(non_ascii_char_cast("'…' as usize\n'€' as usize").is_none());
     }
 
     #[test]

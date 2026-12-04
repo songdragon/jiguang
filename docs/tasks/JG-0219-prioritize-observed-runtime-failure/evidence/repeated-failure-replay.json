@@ -1,0 +1,24 @@
+{
+  "remaining": 6615,
+  "reservation": {
+    "input": {
+      "method": "receipt_calibrated",
+      "tokens": 3839
+    },
+    "output_tokens": 2776
+  },
+  "wire_bytes": 9625,
+  "wire_sha256": "b112be1dfdb27eed490116b7c40c5b512d3b2a83e4e70bf7dd394ad6ff6ebbb3",
+  "tools": [
+    "request_input",
+    "edit_file"
+  ],
+  "panic": "AssertionError: {'status': 'error', 'output': 'Workspace scan worker: task 23 panicked with message \"attempt to subtract with overflow\"', 'artifacts': [], 'verification': None}",
+  "previous_repair_failed": "The last edit left the same panic. Recheck the failing computation before repeating the previous approach.",
+  "source_fact": {
+    "integer_cast_value": 8230,
+    "literal": "\u2026",
+    "utf8_bytes": 3
+  },
+  "paid_requests": 0
+}

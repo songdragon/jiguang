@@ -1,0 +1,17 @@
+
+    Checking jiguang-core v0.1.0 (/private/tmp/jg230-glm-runtime-live/glm-search/workspace/crates/jiguang-core)
+    Checking jiguang-platform v0.1.0 (/private/tmp/jg230-glm-runtime-live/glm-search/workspace/crates/jiguang-platform)
+error: variable does not need to be mutable
+   --> crates/jiguang-platform/src/tools.rs:684:9
+    |
+684 |     let mut avail = LIMIT - ELLIPSIS * (prefix as usize) - ELLIPSIS * (suffix as usize);
+    |         ----^^^^^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `-D unused-mut` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(unused_mut)]`
+
+error: could not compile `jiguang-platform` (lib) due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `jiguang-platform` (lib test) due to 1 previous error

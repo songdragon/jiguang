@@ -68,6 +68,10 @@ impl Context<'_> {
 }
 
 impl FailedRepair<'_> {
+    pub(super) fn criterion_id(&self) -> &str {
+        &self.after.criterion_id
+    }
+
     pub(super) fn unchanged(&self) -> bool {
         self.before.exit_code == self.after.exit_code
             && self.prior_assertion == self.current_assertion

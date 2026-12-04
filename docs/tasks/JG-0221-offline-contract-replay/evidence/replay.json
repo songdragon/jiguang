@@ -1,0 +1,289 @@
+{
+  "base_commit": "7f8bea1",
+  "local_candidate_changes": [
+    "crates/jiguang-core/src/context.rs",
+    "crates/jiguang-core/src/context/verification.rs",
+    "crates/jiguang-core/src/context/verification/progress.rs"
+  ],
+  "provider_requests": 0,
+  "provider_billed_tokens": 0,
+  "desktop_apps_rerun": false,
+  "wire_and_run_method": "Rehydrate event ledger and Git patch. Use actual run_task, tool selection and provider request preparation with an in-process local reply. Rerun the saved Finish verdict only for pagination. No new model output was generated.",
+  "desktop": [
+    {
+      "app": "Antigravity",
+      "case": "events",
+      "files_verified": 4,
+      "passed_checks": 6,
+      "total_checks": 6,
+      "failed_checks": [],
+      "independent_pass": true
+    },
+    {
+      "app": "Antigravity",
+      "case": "search",
+      "files_verified": 4,
+      "passed_checks": 6,
+      "total_checks": 6,
+      "failed_checks": [],
+      "independent_pass": true
+    },
+    {
+      "app": "ZCode",
+      "case": "events",
+      "files_verified": 4,
+      "passed_checks": 6,
+      "total_checks": 6,
+      "failed_checks": [],
+      "independent_pass": true
+    },
+    {
+      "app": "ZCode",
+      "case": "search",
+      "files_verified": 4,
+      "passed_checks": 4,
+      "total_checks": 6,
+      "failed_checks": [
+        "quality",
+        "regression"
+      ],
+      "independent_pass": false
+    }
+  ],
+  "search": {
+    "deepseek_earlier_checkpoint": {
+      "remaining": 5519,
+      "outcome": "needs_input",
+      "message": "Captured the next request locally.",
+      "reservation": {
+        "input": {
+          "method": "deep_seek_flash_compact_repair",
+          "tokens": 4365
+        },
+        "output_tokens": 1154
+      },
+      "step_before": 68,
+      "model_started": true,
+      "profile": "deepseek-flash-messages-v19",
+      "auto_tools": [
+        {
+          "end_line": 94,
+          "path": "crates/jiguang-cli/tests/search_preview.rs",
+          "start_line": 1,
+          "tool": "read_file"
+        },
+        {
+          "end_line": 96,
+          "path": "crates/jiguang-cli/tests/search_preview.rs",
+          "start_line": 91,
+          "tool": "read_file"
+        },
+        {
+          "end_line": 106,
+          "path": "crates/jiguang-cli/tests/search_preview.rs",
+          "start_line": 101,
+          "tool": "read_file"
+        },
+        {
+          "path": "crates/jiguang-cli/tests/search_preview.rs",
+          "query": "fn search_preview_retains_literal_on_long_lines(",
+          "tool": "search"
+        },
+        {
+          "end_line": 120,
+          "path": "crates/jiguang-cli/tests/search_preview.rs",
+          "start_line": 89,
+          "tool": "read_file"
+        },
+        {
+          "end_line": 216,
+          "path": "crates/jiguang-cli/tests/search_preview.rs",
+          "start_line": 121,
+          "tool": "read_file"
+        }
+      ],
+      "bytes": 13558,
+      "tools": [
+        "request_input",
+        "edit_file"
+      ],
+      "thinking": {
+        "type": "disabled"
+      },
+      "has_inline_accept": true,
+      "has_setup": false,
+      "has_call_shape": false,
+      "has_required_contract": false,
+      "wire_evidence": {
+        "source_anchors": [
+          "fn run(&self",
+          "fn tool_output(",
+          "fn search_preview_retains_literal_on_long_lines()",
+          "--accept"
+        ],
+        "encoded_request_sha256": "f3cfcd7ed4ab7aafe04f96c51a6b973d664e6e95e412e86d81ac03e49b9e3be7"
+      },
+      "archived_event_sha256": "52c38d6def61d8d6824232f7207038df78e319bb9100b7fcf73f7008f906a969",
+      "outcome_note": "Local stand-in intentionally returns NeedsInput after capturing the request."
+    },
+    "deepseek_actual_residual": {
+      "remaining": 1619,
+      "outcome": "budget_exhausted",
+      "message": "Token budget has 1619 remaining. Required context is estimated at 4362 input tokens and needs 1024 output tokens.",
+      "fixture_request_bytes": null,
+      "last_paid_event_sha256": "1735426f88cd99221195f992d758b874f07eb7a6118b9729e35455d7e0be843b"
+    },
+    "glm_repeated_panic": {
+      "remaining": 6615,
+      "outcome": "needs_input",
+      "fixture_request_bytes": 9625,
+      "reservation": {
+        "input": {
+          "method": "receipt_calibrated",
+          "tokens": 3839
+        },
+        "output_tokens": 2776
+      },
+      "outcome_note": "Local stand-in intentionally returns NeedsInput after capturing the request.",
+      "encoded_request_sha256": "bee65080532d8ef6de8df33235b6dac7a83986ef52f9612ecca2514de81eb547",
+      "last_paid_event_sha256": "5e424fe139895a61faee14ef53773ae5a13905e173974975baa344d3601d3a95",
+      "evidence": {
+        "implementation_path": "crates/jiguang-platform/src/tools.rs",
+        "failed_registered_check": {
+          "criterion_id": "behavior",
+          "untrusted_diagnostic": "AssertionError: {'status': 'error', 'output': 'Workspace scan worker: task 23 panicked with message \"attempt to subtract with overflow\"', 'artifacts': [], 'verification': None}"
+        },
+        "observed_rust_char_cast": {
+          "integer_cast_value": 8230,
+          "literal": "…",
+          "utf8_bytes": 3
+        },
+        "repair_feedback": "The last edit left the same panic. Recheck the failing computation before repeating the previous approach."
+      },
+      "tools": [
+        {
+          "name": "request_input",
+          "paths": null
+        },
+        {
+          "name": "edit_file",
+          "paths": [
+            "crates/jiguang-platform/src/tools.rs"
+          ]
+        }
+      ]
+    },
+    "openai_focused_closeout": {
+      "remaining": 4690,
+      "fixture_request_bytes": 7446,
+      "reservation": {
+        "input": {
+          "method": "receipt_calibrated",
+          "tokens": 4290
+        },
+        "output_tokens": 400
+      },
+      "current_workspace_fingerprint": "475233fc60f7f6dc40c9ebe9a48f71a29c30f51111a24fa38e214a0d0ccd529a",
+      "passing_checks_on_current_workspace": [
+        {
+          "criterion_id": "behavior",
+          "exit_code": 0
+        },
+        {
+          "criterion_id": "compile",
+          "exit_code": 0
+        },
+        {
+          "criterion_id": "format",
+          "exit_code": 0
+        },
+        {
+          "criterion_id": "quality",
+          "exit_code": 0
+        },
+        {
+          "criterion_id": "regression",
+          "exit_code": 0
+        }
+      ],
+      "failed_checks_before_first_recorded_edit": [
+        {
+          "criterion_id": "behavior",
+          "evidence": {
+            "exit_code": 1,
+            "workspace_fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48"
+          }
+        }
+      ],
+      "encoded_request_sha256": "5ba57affd2a9390114bbaa5613bc6ee4571f6058814746d5fe446a8061218567",
+      "scope": "Re-encoded an earlier final-review request from the archived correction. This checkpoint takes the ordinary scoped review path, with no new verdict and no formatter step."
+    }
+  },
+  "pagination": {
+    "current": {
+      "archived_event_sha256": "919aef3d83bebd1accaac2e15895c80f744e4d423984d1f52d21eb4f87abfb5b",
+      "checkpoint_seq": 80,
+      "protocol": "Responses",
+      "available_tokens": 10557,
+      "outcome": "completed",
+      "message": "The diff meets the event pagination requirements. SQLite applies the task, cursor, and optional run filters before the ordered limit, and cursors above SQLite’s signed range return no events. The CLI regression exercises both options independently and together against a real SQLite ledger, including invalid limits, unknown runs, and empty pages. The recorded behavior check failed before the first edit, and all five registered checks passed on the final diff.",
+      "wire_bytes": 18615,
+      "reservation": {
+        "input": {
+          "method": "receipt_calibrated",
+          "tokens": 6288
+        },
+        "output_tokens": 4269
+      },
+      "archived_verdict": 83,
+      "presented_pre_edit_reproduction": true,
+      "contract_review_on_wire": true,
+      "completion_candidates": [
+        {
+          "seq": 85,
+          "missing": [],
+          "snapshot": "bda989956d542d33b1869584798edf913da9438ae44726d528bc8597a3a6105d"
+        }
+      ],
+      "verified": [
+        "behavior",
+        "compile",
+        "format",
+        "quality",
+        "regression"
+      ],
+      "missing": [],
+      "wire_registered_passes": 5
+    },
+    "stale_quality": {
+      "archived_event_sha256": "919aef3d83bebd1accaac2e15895c80f744e4d423984d1f52d21eb4f87abfb5b",
+      "checkpoint_seq": 80,
+      "protocol": "Responses",
+      "available_tokens": 10557,
+      "outcome": "budget_exhausted",
+      "message": "Token budget has 10557 remaining. Required context is estimated at 14703 input tokens and needs 16 output tokens.",
+      "wire_bytes": null,
+      "reservation": null,
+      "archived_verdict": 83,
+      "presented_pre_edit_reproduction": false,
+      "contract_review_on_wire": false,
+      "completion_candidates": [],
+      "verified": [
+        "behavior",
+        "compile",
+        "format",
+        "regression"
+      ],
+      "missing": [
+        "quality"
+      ],
+      "missing_checks": [
+        {
+          "criterion_id": "quality",
+          "reason": "workspace_changed"
+        }
+      ],
+      "counterfactual": "Changed only the fingerprint of the last quality receipt. Used the same 10557-token allowance."
+    }
+  }
+}
