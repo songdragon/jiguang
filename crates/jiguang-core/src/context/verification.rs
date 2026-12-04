@@ -1043,7 +1043,7 @@ impl Context<'_> {
             && output <= 2048
             && facts["runtime_failure_excerpts_untrusted"].is_array();
         let facts = if focused_fixture {
-            PromptItem::FocusedFixtureRepair(facts.to_string())
+            PromptItem::RequiredEdit(facts.to_string())
         } else if facts["failed_registered_check"].is_object()
             || (self.profile == ProfileId::DeepSeekFlashMessagesV19
                 && (facts["implementation_path"].is_string()

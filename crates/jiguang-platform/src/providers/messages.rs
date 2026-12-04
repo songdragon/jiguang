@@ -107,7 +107,7 @@ impl Messages {
                     && request.items.iter().any(|item| {
                         matches!(
                             item,
-                            PromptItem::LocalizedRepair(_) | PromptItem::FocusedFixtureRepair(_)
+                            PromptItem::LocalizedRepair(_) | PromptItem::RequiredEdit(_)
                         )
                     }) =>
             {
@@ -252,7 +252,7 @@ impl ModelAdapter for Messages {
                 }
                 PromptItem::Feedback(feedback) => feedback.to_string(),
                 PromptItem::LocalizedRepair(facts)
-                | PromptItem::FocusedFixtureRepair(facts)
+                | PromptItem::RequiredEdit(facts)
                 | PromptItem::RepairWithReasoning(facts)
                 | PromptItem::VerifiedCloseout(facts) => facts.clone(),
                 PromptItem::AssistantReplay(_) | PromptItem::ToolCall(_) => {
@@ -362,7 +362,7 @@ impl ModelAdapter for Messages {
                 && request
                     .items
                     .iter()
-                    .any(|item| matches!(item, PromptItem::FocusedFixtureRepair(_)))
+                    .any(|item| matches!(item, PromptItem::RequiredEdit(_)))
             {
                 body["tool_choice"] = json!({"type":"any"});
             }
@@ -1031,7 +1031,7 @@ mod tests {
         request.tools = &action_with_fallback;
         assert_eq!(body(&request)["thinking"]["type"], "disabled");
         assert!(body(&request)["tool_choice"].is_null());
-        request.items = vec![PromptItem::FocusedFixtureRepair(
+        request.items = vec![PromptItem::RequiredEdit(
             "Repair this observed test.".into(),
         )];
         assert_eq!(body(&request)["thinking"]["type"], "disabled");
