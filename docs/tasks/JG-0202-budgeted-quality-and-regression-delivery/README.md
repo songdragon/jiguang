@@ -12,7 +12,8 @@
 
 - [x] 用当前补丁和实际用量复盘实现、回归、校验及终审的预算消耗，找出可以提前保留的额度。
 - [x] 用离线重放核对早期调查复用和已定位编译修复的输出预留。
-- [ ] 复用固定题目、权限与独立验收，验证源代码质量、可运行回归和真实终态。
+- [x] 复用固定题目、权限与独立验收，验证源代码质量和可运行回归，并检出两个原有反例。
+- [ ] 在原任务预算下通过终审并取得真实 `Completed`。
 
 ## 过程与取舍
 
@@ -173,3 +174,24 @@ Flash 分开了 argv 和 Fake 动作，正确取得嵌套 Task ID。独立检查
 预留降到 1,823 输入与 848 输出。离线替代回复验证了一次读取、一次编辑和五次
 登记检查都能放入原来七个工具槽。最终五项登记检查均通过，后续终审仍需要更多输入额度。
 [离线回放及区别记录](evidence/resume-repair-request.json)
+
+构建 `b2c5ffc` 从同一检查点真实续作，实耗 1,623 输入与 403 输出 token。
+Flash 用一次编辑补上实际工作区变化，修复三个 lint。五项登记检查都在最终快照
+上通过，独立检查从 4/6 提升至 **6/6**。生成回归检出原来的两个故障注入，
+覆盖首个 Run 限制和未知 Run 回退。原题分页的独立分数和故障注入表现与冻结
+桌面结果一致。评分与两个反例均使用同一个补丁 SHA-256。
+[独立评分](evidence/resume-repair-live/deepseek-events/grade.json)
+· [反例回执](evidence/resume-repair-live/mutation-results.json)
+· [冻结桌面基准](../JG-0073-blind-self-development/evidence/desktop-baseline/README.md)
+
+该分支从事件 142 继续，逻辑任务累计消耗 25,354 token，剩 646。七个工具槽
+用完时五项检查均通过。终审预检需要估算输入 10,860 与至少 128 输出，无法发送，
+吉光保留 `BudgetExhausted` 终态。按原预算完成的剩余问题在终审准备阶段。
+后续回放需要保留实际改动和当前验证证据，同时在实现阶段给终审留出额度。
+[实际账本](evidence/resume-repair-live/deepseek-events/events.jsonl)
+· [构建与余额](evidence/resume-repair-live/manifest.json)
+· [实际补丁](evidence/resume-repair-live/deepseek-events/candidate.diff)
+
+本次新增真实用量 2,026 token。格式、严格 Clippy、锁定的全工作区 299 项测试通过。
+Fake 20/20、中断恢复 4/4，误报完成 0。
+[离线验收](evidence/resume-repair-fake.json)

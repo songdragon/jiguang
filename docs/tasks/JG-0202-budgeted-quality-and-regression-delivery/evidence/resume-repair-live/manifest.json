@@ -1,0 +1,15 @@
+{
+  "source_commit": "b2c5ffcfe381ded8e51b43a8b148971557e1dcd0",
+  "binary_sha256": "465c8b0c2916986d513be8cfc77760884da52cb62ebf4af42e7a4ea0d569200a",
+  "starting_patch_sha256": "22df95da043a2b08cbb591b0f4ed06e4a651c888709267f224ed88847a8d94d8",
+  "checkpoint_after_seq": 142,
+  "remaining_budget": {
+    "max-tokens": 2672,
+    "max-steps": 25,
+    "max-tools": 7,
+    "max-input-bytes": 32000,
+    "max-output-tokens": 6000,
+    "request-timeout": 80,
+    "timeout": 450
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "first-run": {
+    "patch_sha256": "eae9f0513e995e01970f09fbb32f07da052d879848269705241afda543cdcafa",
+    "negative_probe_observed_fault": true,
+    "regression_rejects_mutant": true
+  },
+  "unknown-run": {
+    "patch_sha256": "eae9f0513e995e01970f09fbb32f07da052d879848269705241afda543cdcafa",
+    "negative_probe_observed_fault": true,
+    "regression_rejects_mutant": true
+  }
+}
