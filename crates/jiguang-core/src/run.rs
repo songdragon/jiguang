@@ -625,6 +625,7 @@ async fn drive(
             if ledger.run_attempts > 0
                 && context.failed_repair().is_none()
                 && !context.restores_truncated_prewrite()
+                && !context.has_fixture_cli_argument_error()
             {
                 return None;
             }

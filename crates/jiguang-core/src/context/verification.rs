@@ -23,6 +23,7 @@ const FIXTURE_PANIC_CONTEXT_BEFORE: usize = 28;
 const FLASH_FIXTURE_PANIC_CONTEXT_BEFORE: usize = 40;
 const FIXTURE_PANIC_CONTEXT_AFTER: usize = 10;
 const FIXTURE_PANIC_EXCERPT_BYTES: usize = 240;
+const NESTED_FIXTURE_DIAGNOSTIC_LINES: usize = 8;
 const FIXTURE_NEARBY_LINES: usize = 24;
 const MAX_WINDOWS: usize = 3;
 const MAX_SUPPORT_READS: usize = 2;
@@ -96,6 +97,12 @@ struct FixtureFailure<'a> {
 }
 
 impl<'a> FixtureFailure<'a> {
+    fn has_cli_argument_error(&self) -> bool {
+        self.failures
+            .iter()
+            .any(|(_, message)| cli_argument_error(message))
+    }
+
     fn lint_sites(&self, failures: &'a [Value]) -> Vec<(usize, &'a str)> {
         let mut sites = fixture_lint_sites(failures, self.path);
         for &(line, warning) in &self.warnings {
@@ -144,7 +151,12 @@ impl<'a> FixtureFailure<'a> {
             .then_some(windows)
     }
 
-    fn windows(&self, lints: &[(usize, &str)], context_before: usize) -> Vec<SourceWindow> {
+    fn windows(
+        &self,
+        lints: &[(usize, &str)],
+        context_before: usize,
+        caller: Option<usize>,
+    ) -> Vec<SourceWindow> {
         let mut windows = Vec::new();
         for &(line, message) in &self.failures {
             if message.contains("Fake script: No such file or directory") {
@@ -174,6 +186,20 @@ impl<'a> FixtureFailure<'a> {
             && second.end - first.end <= MAX_VERIFICATION_READ_LINES
         {
             second.start = first.end + 1;
+        }
+        if let Some(start) = caller {
+            let end = start.saturating_add(MAX_VERIFICATION_READ_LINES - 1);
+            if self.has_cli_argument_error() && windows.len() == MAX_WINDOWS {
+                // The panic is in a shared launcher. Keep the actual caller even
+                // when the launcher and lint excerpts occupy all ordinary windows.
+                windows.push(SourceWindow {
+                    path: self.path.into(),
+                    start,
+                    end,
+                });
+            } else {
+                add_window(&mut windows, self.path, start, end);
+            }
         }
         windows
     }
@@ -259,16 +285,7 @@ impl Context<'_> {
             } else {
                 FIXTURE_PANIC_CONTEXT_BEFORE
             };
-            let mut windows = fixture.windows(&lints, context_before);
-            if let Some(start) = self.fixture_caller_line(&fixture) {
-                add_window(
-                    &mut windows,
-                    fixture.path,
-                    start,
-                    start.saturating_add(MAX_VERIFICATION_READ_LINES - 1),
-                );
-            }
-            return windows;
+            return fixture.windows(&lints, context_before, self.fixture_caller_line(&fixture));
         }
         let compiler_failure = local_compiler_failure(failures, self.task);
         if self.profile == ProfileId::BaselineV1
@@ -469,11 +486,13 @@ impl Context<'_> {
 
     pub(crate) fn verification_read(&self, windows: &[SourceWindow]) -> Option<ToolCall> {
         // Keep a slot for the actual edit and enough slots for the registered checks.
-        if self.remaining_tool_calls <= self.task.acceptance_criteria.len() as u64 + 1 {
+        if windows.is_empty()
+            || self.remaining_tool_calls <= self.task.acceptance_criteria.len() as u64 + 1
+        {
             return None;
         }
         let (history, _) = self.source_history();
-        windows.iter().find_map(|window| {
+        let missing_read = windows.iter().find_map(|window| {
             let (start, mut end) = source_view::unseen_read_range(
                 history,
                 &window.path,
@@ -500,7 +519,8 @@ impl Context<'_> {
                     entry.intent.call == call && entry.result.status != ToolStatus::Skipped
                 }))
             .then_some(call)
-        })
+        });
+        missing_read.or_else(|| self.fixture_caller_search())
     }
 
     pub(crate) fn verification_support_paths(&self, windows: &[SourceWindow]) -> Vec<String> {
@@ -779,6 +799,11 @@ impl Context<'_> {
         self.profile == ProfileId::DeepSeekFlashMessagesV19 && self.failing_fixture().is_some()
     }
 
+    pub(crate) fn has_fixture_cli_argument_error(&self) -> bool {
+        self.failing_fixture()
+            .is_some_and(|fixture| fixture.has_cli_argument_error())
+    }
+
     pub(crate) fn has_resume_fixture_window(&self, failures: &[Value]) -> bool {
         self.failing_fixture().is_some_and(|fixture| {
             fixture
@@ -792,7 +817,8 @@ impl Context<'_> {
             return None;
         };
         let name = fixture.test_name?;
-        self.current_source_history()
+        let from_read = self
+            .current_source_history()
             .filter_map(source_view::observed_read)
             .filter(|(path, _, _)| *path == fixture.path)
             .find_map(|(_, _, source)| {
@@ -801,7 +827,35 @@ impl Context<'_> {
                     let line = number.parse::<usize>().ok()?;
                     (line > *panic_line && function_name(code) == Some(name)).then_some(line)
                 })
-            })
+            });
+        from_read.or_else(|| {
+            let declaration = format!("fn {name}(");
+            self.current_source_history()
+                .filter(|entry| {
+                    matches!(&entry.intent.call, ToolCall::Search { query, .. }
+                    if query == &declaration)
+                })
+                .filter_map(|entry| unique_search_declaration(entry, fixture.path))
+                .find_map(|(line, found_name)| {
+                    (found_name == name && line > *panic_line).then_some(line)
+                })
+        })
+    }
+
+    fn fixture_caller_search(&self) -> Option<ToolCall> {
+        let fixture = self.failing_fixture()?;
+        if !fixture.has_cli_argument_error() || self.fixture_caller_line(&fixture).is_some() {
+            return None;
+        }
+        let name = fixture.test_name?;
+        let call = ToolCall::Search {
+            query: format!("fn {name}("),
+            path: Some(fixture.path.into()),
+        };
+        (!self
+            .current_source_history()
+            .any(|entry| entry.intent.call == call))
+        .then_some(call)
     }
 
     pub(crate) fn versioned_verification_path<'a>(
@@ -1093,18 +1147,22 @@ impl Context<'_> {
                 facts,
             ));
         }
-        facts["search_output_shape"] = json!(
-            fixture
-                .search_result
-                .then(super::fake_cli_recipe)
-                .flatten()
-                .map(|recipe| recipe["search_result_shape"].clone())
-        );
+        let cli_argument_error = fixture.has_cli_argument_error();
+        if (fixture.search_result || (cli_argument_error && self.task.goal.contains("search tool")))
+            && let Some(recipe) = super::fake_cli_recipe()
+        {
+            facts["search_output_shape"] = recipe["search_result_shape"].clone();
+        }
+        let instructions = if cli_argument_error {
+            "Repair the registered CLI test from the nested argument error and current source. Pass the serialized JSON value directly after --accept. When the launch helper already supplies --fake-script, omit that flag in its caller. Read JSONL from status --events, match the top-level kind and pair calls and results by execution_id. Keep task assertions, fix reported lints and use one edit_file call on the shown test. The runtime reruns registered checks."
+        } else {
+            "Repair the registered integration test using the current failure output and the visible source. In one edit_file call, correct the failed assertions and reported lints in that test. Check the fixture rows and assertions together. Keep minimum and maximum bounds from the task. Preserve the verified implementation and lint policy. The runtime reruns the registered checks."
+        };
         Some(self.versioned_repair_request(
             self.verification_view(windows)?,
             output,
             tools,
-            "Repair the registered integration test using the current failure output and the visible source. In one edit_file call, correct the failed assertions and reported lints in that test. Check the fixture rows and assertions together. Keep minimum and maximum bounds from the task. Preserve the verified implementation and lint policy. The runtime reruns the registered checks.",
+            instructions,
             facts,
         ))
     }
@@ -1249,6 +1307,17 @@ fn fixture_panics<'a>(
         if message.is_empty() || panic_site(message).is_some() {
             return None;
         }
+        let message = if message.starts_with("assertion `left == right` failed:") {
+            lines
+                .clone()
+                .take(NESTED_FIXTURE_DIAGNOSTIC_LINES)
+                .map(str::trim)
+                .take_while(|row| !row.starts_with("left:") && panic_site(row).is_none())
+                .find(|row| cli_argument_error(row))
+                .unwrap_or(message)
+        } else {
+            message
+        };
         let mut end = message.len().min(FIXTURE_PANIC_EXCERPT_BYTES);
         while !message.is_char_boundary(end) {
             end -= 1;
@@ -1256,6 +1325,11 @@ fn fixture_panics<'a>(
         results.push((line, &message[..end]));
     }
     (!results.is_empty()).then_some(results)
+}
+
+fn cli_argument_error(message: &str) -> bool {
+    message.starts_with("error: unexpected argument '")
+        || (message.starts_with("error: invalid value '") && message.contains(" for '--"))
 }
 
 fn fixture_test_name(log: &str) -> Option<&str> {
@@ -1916,7 +1990,7 @@ mod tests {
             resume_site: None,
             warnings: Vec::new(),
         };
-        let windows = fixture.windows(&lints, FIXTURE_PANIC_CONTEXT_BEFORE);
+        let windows = fixture.windows(&lints, FIXTURE_PANIC_CONTEXT_BEFORE, None);
         assert!(
             windows
                 .iter()
@@ -1928,7 +2002,7 @@ mod tests {
                 .any(|window| window.start == 134 && window.end == 194)
         );
         assert_eq!(windows.len(), 2);
-        let flash_windows = fixture.windows(&[], FLASH_FIXTURE_PANIC_CONTEXT_BEFORE);
+        let flash_windows = fixture.windows(&[], FLASH_FIXTURE_PANIC_CONTEXT_BEFORE, None);
         assert_eq!(flash_windows[0].start, 83);
 
         let separated = FixtureFailure {
@@ -1939,9 +2013,45 @@ mod tests {
             resume_site: None,
             warnings: Vec::new(),
         }
-        .windows(&lints, FIXTURE_PANIC_CONTEXT_BEFORE);
+        .windows(&lints, FIXTURE_PANIC_CONTEXT_BEFORE, None);
         assert_eq!(separated.len(), 2);
         assert_eq!((separated[1].start, separated[1].end), (272, 310));
+    }
+
+    #[test]
+    fn fixture_panic_keeps_the_nested_cli_error_in_the_same_assertion() {
+        let setup =
+            "thread 'nested' panicked at tests/search.rs:52:9:\nassertion `left == right` failed:";
+        let diagnostic = "error: invalid value '/tmp/check.json' for '--accept <JSON_CHECK>': Expected an acceptance check with id, requirement and argv";
+        let log = format!("{setup}\n\n{diagnostic}\n\n  left: Some(2)\n right: Some(0)");
+        assert_eq!(
+            fixture_panics(&log, "tests/search.rs", 1).unwrap(),
+            [(52, diagnostic)]
+        );
+        let unrelated = format!("{setup}\n  left: Some(2)\n right: Some(0)\n{diagnostic}");
+        assert_eq!(
+            fixture_panics(&unrelated, "tests/search.rs", 1).unwrap(),
+            [(52, "assertion `left == right` failed:")]
+        );
+        let fixture = FixtureFailure {
+            path: "tests/search.rs",
+            failures: fixture_panics(&log, "tests/search.rs", 1).unwrap(),
+            test_name: Some("nested"),
+            search_result: false,
+            resume_site: None,
+            warnings: Vec::new(),
+        };
+        let windows = fixture.windows(&[(93, "lint"), (103, "lint")], 40, Some(121));
+        assert!(
+            windows
+                .iter()
+                .any(|window| window.contains(fixture.path, 121))
+        );
+        assert!(
+            windows
+                .iter()
+                .any(|window| window.contains(fixture.path, 103))
+        );
     }
 
     #[test]

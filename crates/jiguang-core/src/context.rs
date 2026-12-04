@@ -24,7 +24,7 @@ mod source_view;
 mod verification;
 pub use source_view::SourceView;
 pub(crate) const REGRESSION_EXAMPLE_BYTES: usize = 5 * 1024;
-const FAKE_CLI_TOOL_RESULT_FIELDS: &str = "In status --events JSONL, select the tool_started row by intent.call.tool. Match intent.execution_id on that row to execution_id on tool_finished. Read result.output on the finished row.";
+const FAKE_CLI_TOOL_RESULT_FIELDS: &str = "In status --events JSONL, filter the top-level kind field. Match tool_started by intent.call and join its intent.execution_id to execution_id on tool_finished. Assert the result status and inspect result.output.";
 const FAKE_CLI_PAGING_EVIDENCE: &str = "When testing paging by run, start one Task. Read its ID from status --json, then change a fixture file to invalidate previous evidence and resume that Task ID with the same fake script, workspace and data directory. Assert both launches succeed. Parse status --events one JSON value per line. Collect two distinct run_id values from run_started rows of that same task; task-only rows may have null run_id. Check the second Run's page against its eligible rows from the unfiltered stream. Starting a second Task cannot exercise this boundary.";
 const OBSERVED_FAKE_CLI_SETUP: &str = concat!(
     "Adapt the observed Rust fixture as a unit. Keep tempfile::tempdir(), its repo child as the Git workspace, and the sibling state directory. Reuse the working launch helper with the registered acceptance and a matching verify action. Check the launch exit status before inspecting events. ",
@@ -1289,26 +1289,21 @@ impl Context<'_> {
             } else {
                 Some(FAKE_CLI_TOOL_RESULT_FIELDS)
             };
-            let (setup, instructions) = if compact {
-                (
-                    unnumbered_fixture_setup(setup).map_or(Cow::Borrowed(setup), Cow::Owned),
-                    FLASH_FAKE_CLI_SETUP,
-                )
+            let search = self.task.goal.contains("search tool");
+            let setup = if compact || search {
+                unnumbered_fixture_setup(setup).map_or(Cow::Borrowed(setup), Cow::Owned)
             } else {
-                (Cow::Borrowed(setup), OBSERVED_FAKE_CLI_SETUP)
+                Cow::Borrowed(setup)
+            };
+            let instructions = if compact {
+                FLASH_FAKE_CLI_SETUP
+            } else {
+                OBSERVED_FAKE_CLI_SETUP
             };
             let mut example = json!({"path": path, "untrusted_setup": setup,
                                      "instructions": instructions});
-            if self.task.goal.contains("search tool")
-                && let Some(recipe) = fake_cli_recipe()
-            {
-                // Source of truth for the nested CLI invocation and Fake tool arguments.
-                example["search_invocation"] = json!({
-                    "run_args": recipe["run_args"],
-                    "script": recipe["script"],
-                    "status_events_args": recipe["output_args"],
-                    "search_result_shape": recipe["search_result_shape"],
-                });
+            if search && let Some(invocation) = search_fixture_invocation(&setup) {
+                example["search_invocation"] = invocation;
             }
             return Some((example, guidance));
         }
@@ -2099,6 +2094,40 @@ fn unnumbered_fixture_setup(setup: &str) -> Option<String> {
         .collect()
 }
 
+fn search_fixture_invocation(setup: &str) -> Option<serde_json::Value> {
+    let recipe = fake_cli_recipe()?;
+    let helper_appends_script = [
+        "fn new(initial: &str)",
+        "fn acceptance(&self, filename: &str, expected: &str) -> String",
+        "fn run(&self, arguments: &[&str], actions: &[Value], code: i32)",
+        "fn verify(id: &str) -> Value",
+        ".args(arguments)",
+        ".arg(\"--fake-script\")",
+        "turns.extend(",
+    ]
+    .iter()
+    .all(|marker| setup.contains(marker));
+    let mut invocation = json!({
+        "status_events_args": recipe["output_args"],
+        "status_event_examples": recipe["status_event_examples"],
+        "search_result_shape": recipe["search_result_shape"],
+    });
+    if helper_appends_script {
+        invocation["search_tool_action"] = recipe["script"][0].clone();
+        invocation["launch_with_observed_helper"] = json!(concat!(
+            "let initial = \"unchanged\\n\";\n",
+            "let fixture = Fixture::new(initial);\n",
+            "let acceptance = fixture.acceptance(\"expected.txt\", initial);\n",
+            "fixture.run(&[\"run\", \"Inspect the fixture\", \"--accept\", &acceptance], &[search, verify(\"behavior\")], 0);\n",
+            "Pass the inline JSON returned by acceptance directly. The helper already supplies the script flag and finish turns."
+        ));
+    } else {
+        invocation["direct_cli_run_args"] = recipe["run_args"].clone();
+        invocation["direct_cli_script"] = recipe["script"].clone();
+    }
+    Some(invocation)
+}
+
 fn named_tool_description<'a>(source: &'a str, goal: &str) -> Option<&'a str> {
     let mut matches = source.lines().filter(|row| {
         let Some((_, code)) = row.split_once(" | ") else {
@@ -2505,6 +2534,26 @@ mod tests {
                 .contains("assert result.output")
         );
         assert!(compact.to_string().len() < json!(FAKE_CLI_FIXTURE).to_string().len());
+    }
+
+    #[test]
+    fn search_invocation_matches_the_observed_helper_or_uses_the_direct_cli() {
+        let fixture = concat!(
+            "fn new(initial: &str)\n",
+            "fn acceptance(&self, filename: &str, expected: &str) -> String\n",
+            "fn run(&self, arguments: &[&str], actions: &[Value], code: i32)\n",
+            "fn verify(id: &str) -> Value\n",
+            "turns.extend(finish_turns); cli.args(arguments).arg(\"--fake-script\");\n",
+        );
+        let helper = search_fixture_invocation(fixture).unwrap();
+        let call = helper["launch_with_observed_helper"].as_str().unwrap();
+        assert!(call.contains("\"--accept\", &acceptance"));
+        assert!(!call.contains("\"--fake-script\""));
+        assert!(helper.get("direct_cli_run_args").is_none());
+        assert_eq!(helper["status_event_examples"][1]["kind"], "tool_started");
+        let direct = search_fixture_invocation(&fixture.replace(".args(arguments)", "")).unwrap();
+        assert!(direct.get("launch_with_observed_helper").is_none());
+        assert_eq!(direct["direct_cli_run_args"][2], "--fake-script");
     }
 
     #[test]
