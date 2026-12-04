@@ -1,0 +1,27 @@
+
+running 4 tests
+test limit_and_run_id_require_events ... ok
+test limit_rejects_out_of_range_values ... ok
+test default_task_selection_with_limit_is_preserved ... ok
+test run_scoped_pages_respect_cursor_limit_and_unknown_runs ... FAILED
+
+failures:
+
+---- run_scoped_pages_respect_cursor_limit_and_unknown_runs stdout ----
+
+thread 'run_scoped_pages_respect_cursor_limit_and_unknown_runs' (93559262) panicked at crates/jiguang-cli/tests/event_pages.rs:123:9:
+assertion failed: !second_run_events.is_empty()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    run_scoped_pages_respect_cursor_limit_and_unknown_runs
+
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.11s
+
+   Compiling jiguang-core v0.1.0 (/private/tmp/jg215-retry-live/first-run/workspace/crates/jiguang-core)
+   Compiling jiguang-platform v0.1.0 (/private/tmp/jg215-retry-live/first-run/workspace/crates/jiguang-platform)
+   Compiling jiguang-cli v0.1.0 (/private/tmp/jg215-retry-live/first-run/workspace/crates/jiguang-cli)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.04s
+     Running tests/event_pages.rs (/private/tmp/jg215-retry-live/deepseek-events/target/debug/deps/event_pages-9068617c984cd51f)
+error: test failed, to rerun pass `-p jiguang-cli --test event_pages`

@@ -1,0 +1,5 @@
+{
+  "patch_sha256": "3859bab454cbffb8100295cc40c0748e05cc85f8425d82199b9ee6fe5c148af2",
+  "negative_probe_observed_fault": true,
+  "regression_rejects_mutant": true
+}

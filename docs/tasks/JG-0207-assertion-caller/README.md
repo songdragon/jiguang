@@ -88,3 +88,7 @@
 [真实回执](evidence/argv-run/results.json)
 · [事件账本](evidence/argv-run/deepseek-events/events.jsonl)
 · [归档校验和](evidence/argv-run-sha256.json)
+
+[JG-0208](../JG-0208-retain-scoped-repair-feedback/README.md#真实-flash-续作) 从该轮停止点
+带着拒绝反馈续作，实际修复了参数组装。格式化后的候选独立验收 6/6，故障注入 2/2。
+原预算分支在格式化后的重复验收阶段用尽时间，真实终审仍待验证。

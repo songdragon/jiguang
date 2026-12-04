@@ -213,7 +213,7 @@
 | [JG-0205](JG-0205-flash-review-reservation/README.md) | 校准 Flash 完整改动终审的输入预留 | P0 | 进行中 | JG-0204 |
 | [JG-0206](JG-0206-compact-paging-fixture/README.md) | 简化分页回归的启动夹具 | P0 | 进行中 | JG-0205 |
 | [JG-0207](JG-0207-assertion-caller/README.md) | 将回归修复定位到实际断言调用处 | P0 | 进行中 | JG-0206 |
-| [JG-0208](JG-0208-retain-scoped-repair-feedback/README.md) | 定向修复保留编辑拒绝原因 | P0 | 进行中 | JG-0207 |
+| [JG-0208](JG-0208-retain-scoped-repair-feedback/README.md) | 定向修复保留编辑拒绝原因 | P0 | 已完成 | JG-0207 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 
