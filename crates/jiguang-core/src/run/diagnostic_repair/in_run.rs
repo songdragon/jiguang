@@ -415,7 +415,7 @@ impl Recovery {
                 .filter(|plan| plan.pending_file_missing())?
                 .pending_path()?
         };
-        regression_build::example_action(ledger.revision_history(), target)
+        regression_build::example_action(ledger.current_revision_source(), target)
     }
 
     fn can_enter(&self, ledger: &Ledger) -> bool {

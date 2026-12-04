@@ -621,13 +621,17 @@ async fn drive(
             },
             last_turn_hit_output_limit: ledger.last_turn_hit_output_limit,
             omitted_tool_exchanges: 0,
+            source_history_start: ledger.source_history_start,
             history: &ledger.history,
             assistant_replays: &ledger.assistant_replays,
             recovery_start: ledger.recovery_start,
         };
         let mut repair_view = recovery.view(&context);
         let preparation_read = || {
-            if ledger.run_attempts > 0 && context.failed_repair().is_none() {
+            if ledger.run_attempts > 0
+                && context.failed_repair().is_none()
+                && !context.restores_truncated_prewrite()
+            {
                 return None;
             }
             let windows = context.verification_windows(&context.current_failures());

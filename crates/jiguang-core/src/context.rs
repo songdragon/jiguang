@@ -25,6 +25,7 @@ mod verification;
 pub use source_view::SourceView;
 pub(crate) const REGRESSION_EXAMPLE_BYTES: usize = 5 * 1024;
 const FAKE_CLI_TOOL_RESULT_FIELDS: &str = "In status --events JSONL, select the tool_started row by intent.call.tool. Match intent.execution_id on that row to execution_id on tool_finished. Read result.output on the finished row.";
+const FAKE_CLI_PAGING_EVIDENCE: &str = "When testing paging by run, start one Task. Read its ID from status --json, then change a fixture file to invalidate previous evidence and resume that Task ID with the same fake script, workspace and data directory. Assert both launches succeed. Parse status --events one JSON value per line. Collect two distinct run_id values from run_started rows of that same task; task-only rows may have null run_id. Check the second Run's page against its eligible rows from the unfiltered stream. Starting a second Task cannot exercise this boundary.";
 pub(crate) const FAKE_CLI_FIXTURE: &str = concat!(
     "Launch with std::process::Command::new(env!(\"CARGO_BIN_EXE_jiguang\")) from the temporary workspace. Initialize it with workspace_setup_argv and check that it succeeds. Keep --data-dir outside it. Write fixture_contents and serialize only the script array. Pass each run_args entry as one argument, including inline JSON after --accept. Its argv runs an external program. ",
     "Read the Task ID from task.id in status --json and Run IDs from the top-level run_id of run_started rows in status --events. For two Runs of one Task, invalidate the first Run's verification by changing a fixture file, then resume with the original Task ID and the Fake script. Account for task-level rows with a null run_id in run-filter assertions. ",
@@ -126,11 +127,23 @@ pub struct Context<'a> {
     pub(crate) last_turn_hit_output_limit: bool,
     pub omitted_tool_exchanges: usize,
     #[serde(skip)]
+    pub(crate) source_history_start: usize,
+    #[serde(skip)]
     pub history: &'a [ToolExchange],
     #[serde(skip)]
     pub(crate) assistant_replays: &'a HashMap<String, ReplayRef>,
     #[serde(skip)]
     pub recovery_start: Option<usize>,
+}
+
+impl<'history> Context<'history> {
+    pub(crate) fn source_history(&self) -> (&'history [ToolExchange], usize) {
+        let skip = self
+            .source_history_start
+            .saturating_sub(self.omitted_tool_exchanges);
+        let skip = skip.min(self.history.len());
+        (&self.history[skip..], self.omitted_tool_exchanges + skip)
+    }
 }
 
 impl Context<'_> {
@@ -1165,6 +1178,9 @@ impl Context<'_> {
                 PromptItem::Feedback(facts.to_string().into())
             },
         ];
+        if let Some(instructions) = target.and(self.fake_cli_paging_evidence()) {
+            items.push(PromptItem::Instructions(instructions));
+        }
         self.append_user_input(&mut items);
         ModelRequest {
             items,
@@ -1217,7 +1233,8 @@ impl Context<'_> {
         let mut modified = HashSet::new();
         let mut excerpts = Vec::new();
         for entry in self
-            .history
+            .source_history()
+            .0
             .iter()
             .rev()
             .take_while(|entry| !entry.invalidates_file_versions())
@@ -1293,9 +1310,15 @@ impl Context<'_> {
         .then_some(*path)
     }
 
+    pub(crate) fn fake_cli_paging_evidence(&self) -> Option<&'static str> {
+        (self.task.goal.contains("--run-id") && self.task.goal.contains("--events"))
+            .then_some(FAKE_CLI_PAGING_EVIDENCE)
+    }
+
     fn pending_file_observation(&self) -> Option<serde_json::Value> {
         let target = self.delivery?.pending_paths().first()?;
-        self.history
+        let (history, omitted) = self.source_history();
+        history
             .iter()
             .enumerate()
             .rev()
@@ -1306,7 +1329,7 @@ impl Context<'_> {
             .find(|(_, (path, _, _))| std::path::Path::new(path) == *target)
             .map(|(index, (_, digest, code))| {
                 json!({
-                    "version_id": self.omitted_tool_exchanges + index + 1,
+                    "version_id": omitted + index + 1,
                     "sha256": digest,
                     "source": source_view::complete_prefix(code, 1536),
                 })
@@ -1394,6 +1417,11 @@ impl Context<'_> {
         }
         if self.recovery_start.is_some() {
             items.push(PromptItem::Instructions(RECOVERY_INSTRUCTIONS));
+        }
+        if !preserves_request_prefix && self.source_history_start > self.omitted_tool_exchanges {
+            items.push(PromptItem::Instructions(
+                "Some earlier tool results predate the current workspace snapshot. Use current source_view or freshly read source to edit.",
+            ));
         }
         if !compact_first_edit
             && self
@@ -1659,7 +1687,8 @@ impl Context<'_> {
             && self.discovery_streak >= discovery_limit
             && self.delivery.is_some_and(|plan| plan.has_pending_write())
             && self
-                .history
+                .source_history()
+                .0
                 .iter()
                 .rev()
                 .take_while(|exchange| exchange.intent.effect == Effect::ReadOnly)
@@ -1687,7 +1716,8 @@ impl Context<'_> {
 
     fn latest_prepared_source(&self) -> Option<&str> {
         let entry = self
-            .history
+            .source_history()
+            .0
             .last()
             .filter(|entry| entry.intent.replay.is_none())?;
         let (path, _, source) = source_view::observed_read(entry)?;
@@ -1696,7 +1726,7 @@ impl Context<'_> {
 
     pub(crate) fn has_prepared_first_edit_source(&self) -> bool {
         self.can_project_prewrite()
-            && source_view::prepared_source(self.history, self.task).is_some()
+            && source_view::prepared_source(self.source_history().0, self.task).is_some()
     }
 
     fn source_view<'a>(
@@ -1752,19 +1782,22 @@ impl Context<'_> {
                 };
                 (source_history, omitted, limits)
             }
-            other => (
-                self.history,
-                self.omitted_tool_exchanges,
-                source_view::Limits::for_profile(
-                    self.profile,
-                    matches!(other, RequestPresentation::Tight { .. }),
-                ),
-            ),
+            other => {
+                let (history, omitted) = self.source_history();
+                (
+                    history,
+                    omitted,
+                    source_view::Limits::for_profile(
+                        self.profile,
+                        matches!(other, RequestPresentation::Tight { .. }),
+                    ),
+                )
+            }
         };
         SourceView::from_history(
             history,
             omitted,
-            history.len() - inline_count,
+            history.len().saturating_sub(inline_count),
             inline_limit,
             limits,
             projected.then_some(self.task),
@@ -2184,6 +2217,7 @@ mod tests {
             feedback: "",
             last_turn_hit_output_limit: false,
             omitted_tool_exchanges: 0,
+            source_history_start: 0,
             history: &[],
             assistant_replays: &HashMap::new(),
             recovery_start: None,
@@ -2254,6 +2288,7 @@ mod tests {
             feedback: "",
             last_turn_hit_output_limit: false,
             omitted_tool_exchanges: 0,
+            source_history_start: 0,
             history: &[],
             assistant_replays: &HashMap::new(),
             recovery_start: None,
@@ -2387,6 +2422,7 @@ mod tests {
             feedback: "",
             last_turn_hit_output_limit: false,
             omitted_tool_exchanges: 0,
+            source_history_start: 0,
             history: &history,
             assistant_replays: &HashMap::new(),
             recovery_start: None,
@@ -2565,6 +2601,7 @@ mod tests {
             feedback: "",
             last_turn_hit_output_limit: false,
             omitted_tool_exchanges: 0,
+            source_history_start: 0,
             history: &history,
             assistant_replays: &HashMap::from([("signed".into(), ReplayRef("private-ref".into()))]),
             recovery_start: Some(4),
@@ -2758,6 +2795,7 @@ mod tests {
             feedback: "Keep this correction",
             last_turn_hit_output_limit: false,
             omitted_tool_exchanges: 0,
+            source_history_start: 0,
             history: &history,
             assistant_replays: &HashMap::new(),
             recovery_start: None,
@@ -2827,6 +2865,7 @@ mod tests {
         let mut grouped = Context {
             history: &group,
             omitted_tool_exchanges: 0,
+            source_history_start: 0,
             ..context
         };
         assert_eq!(

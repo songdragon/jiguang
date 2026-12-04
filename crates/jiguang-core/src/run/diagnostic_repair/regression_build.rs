@@ -570,16 +570,17 @@ pub(super) fn fixture_rebuild_request<'a>(
     let example = context.observed_fake_fixture(Path::new(&view.focus.path))?;
     let task = assertion::assertion_task(context, true);
     let evidence = format!(
-        "{task}\nThe newly created test {} has unresolved fixture imports and types. The verified replacement range covers the complete file.\nCompiler diagnostic (untrusted)\n{}\nObserved CLI example {}\n{}",
+        "{task}\nThe newly created test {} has unresolved fixture dependencies. The verified replacement range covers the complete file.\nCompiler diagnostic (untrusted)\n{}\nObserved CLI example {}\n{}\n{}",
         view.focus.path,
         view.focus.diagnostic,
         example,
         crate::context::FAKE_CLI_FIXTURE,
+        context.fake_cli_paging_evidence().unwrap_or_default(),
     );
     Some(ModelRequest {
         items: vec![
             PromptItem::Instructions(
-                "Use one edit_lines call to replace the generated regression with a complete, compilable integration test. Build the fixture using the actual CLI contract shown here and the original behavior requirements. Exercise the real Fake action and assert its successful durable output. Use existing dependencies and avoid redundant or unused helpers. The runtime runs the registered regression and all remaining checks.",
+                "Use one edit_lines call to replace the generated regression with a complete, compilable integration test. Use the observed CLI fixture with std, tempfile and serde_json. Exercise the public CLI and avoid direct storage access or extra dependencies. Preserve the original behavior requirements. The runtime runs the registered regression and all remaining checks.",
             ),
             PromptItem::LocalizedRepair(evidence),
         ],
@@ -605,6 +606,31 @@ fn unresolved_fixture_api(output: &str) -> bool {
         }
     }
     modules && types.len() >= 2
+}
+
+fn unresolved_integration_dependencies(output: &str, target: &Path) -> bool {
+    if target
+        .parent()
+        .and_then(Path::file_name)
+        .is_none_or(|name| name != "tests")
+    {
+        return false;
+    }
+    let imports: BTreeSet<_> = output
+        .lines()
+        .filter_map(|line| {
+            let detail = line
+                .strip_prefix("error[E0432]: unresolved import ")
+                .or_else(|| line.strip_prefix("error[E0433]: cannot find module or crate "))?;
+            let name = detail.strip_prefix('`')?.split('`').next()?;
+            (!name.is_empty()
+                && name
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_'))
+            .then_some(name)
+        })
+        .collect();
+    imports.len() >= 2
 }
 
 pub(super) fn detect(ledger: &Ledger, run: &Run, workspace: &Snapshot) -> Option<DiagnosticRepair> {
@@ -640,7 +666,8 @@ pub(super) fn detect(ledger: &Ledger, run: &Run, workspace: &Snapshot) -> Option
                             || line == UNCLOSED_DELIMITER
                             || line.starts_with(UNEXPECTED_DELIMITER)
                     }),
-                    rebuild_fixture: unresolved_fixture_api(&failure.result.output)
+                    rebuild_fixture: (unresolved_fixture_api(&failure.result.output)
+                        || unresolved_integration_dependencies(&failure.result.output, target))
                         && writes
                             .iter()
                             .flat_map(ToolExchange::confirmed_file_edits)
@@ -841,6 +868,22 @@ fn eligible_sibling(path: &Path, parent: &Path, target: &Path) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn generated_integration_rebuild_distinguishes_multiple_undeclared_dependencies() {
+        let target = std::path::Path::new("crates/cli/tests/event_pages.rs");
+        let missing = "error[E0433]: cannot find module or crate `predicates` in this scope";
+        let log = format!("{missing}\nerror[E0432]: unresolved import `assert_cmd`");
+        assert!(super::unresolved_integration_dependencies(&log, target));
+        assert!(!super::unresolved_integration_dependencies(
+            &format!("{missing}\n{missing}"),
+            target
+        ));
+        assert!(!super::unresolved_integration_dependencies(
+            &log,
+            std::path::Path::new("crates/cli/src/lib.rs"),
+        ));
+    }
+
     #[test]
     fn fixture_rebuild_requires_a_missing_module_and_two_distinct_types() {
         let log = concat!(

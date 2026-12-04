@@ -941,8 +941,7 @@ pub(super) fn prepare_request(
         && (matches!(first_action, Some(FirstAction::InspectVisible))
             || (bounded_prepared_edit && matches!(first_action, Some(FirstAction::Edit))));
     // Evidence comes from the full history, independently of the replay messages we can afford.
-    let source_history = context.history;
-    let omitted = context.omitted_tool_exchanges;
+    let (source_history, omitted) = context.source_history();
     let completion_source = || {
         (!preserves_request_prefix && scope.profile.uses_source_view())
             .then(|| SourceView::retained(source_history, omitted))
@@ -2036,6 +2035,7 @@ mod tests {
             feedback: "",
             last_turn_hit_output_limit: false,
             omitted_tool_exchanges: 0,
+            source_history_start: 0,
             history: &ledger.history,
             assistant_replays: &ledger.assistant_replays,
             recovery_start: None,
@@ -2192,6 +2192,7 @@ mod tests {
             feedback: "",
             last_turn_hit_output_limit: false,
             omitted_tool_exchanges: 0,
+            source_history_start: 0,
             history: &[],
             assistant_replays: &ledger.assistant_replays,
             recovery_start: None,
@@ -2416,6 +2417,7 @@ mod tests {
             feedback: "",
             last_turn_hit_output_limit: false,
             omitted_tool_exchanges: 0,
+            source_history_start: 0,
             history: &history,
             assistant_replays: &ledger.assistant_replays,
             recovery_start: None,
@@ -2558,6 +2560,7 @@ mod tests {
             feedback: "",
             last_turn_hit_output_limit: false,
             omitted_tool_exchanges: 0,
+            source_history_start: 0,
             history: &ledger.history,
             assistant_replays: &ledger.assistant_replays,
             recovery_start: None,
@@ -2735,6 +2738,7 @@ mod tests {
             feedback: "",
             last_turn_hit_output_limit: false,
             omitted_tool_exchanges: 0,
+            source_history_start: 0,
             history: &history,
             assistant_replays: &ledger.assistant_replays,
             recovery_start: None,

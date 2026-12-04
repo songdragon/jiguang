@@ -173,7 +173,7 @@ fn selected_read(
     if !ledger.task.names_path(Path::new(path)) {
         return None;
     }
-    let history = ledger.revision_history();
+    let history = ledger.current_revision_source();
     let ((start, end), restores_source) = if let Some(range) =
         unseen_read_range(history, path, *start, *end, FIRST_ACTION_READ_LINES)
     {

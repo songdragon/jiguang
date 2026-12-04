@@ -29,6 +29,7 @@ const VERIFICATION_SUPPORT_LINES: usize = 48;
 const MAX_VERIFICATION_READ_LINES: usize = 96;
 const IMPLEMENTATION_READ_LINES: usize = 80;
 const OBSERVED_CALLER_PRELUDE_LINES: usize = 48;
+const TRUNCATED_CALLER_PRELUDE_LINES: usize = 64;
 const SUPPORT_SOURCE_BYTES: usize = 2304;
 const SEARCH_SCOPE_BEFORE_DECLARATION: usize = 40;
 const SEARCH_SCOPE_AFTER_DECLARATION: usize = 55;
@@ -318,8 +319,9 @@ impl Context<'_> {
             return None;
         }
         let criterion = self.task.criterion("behavior")?;
+        let (history, _) = self.source_history();
         let (failure_index, diagnostic) =
-            self.history.iter().enumerate().find_map(|(index, entry)| {
+            history.iter().enumerate().find_map(|(index, entry)| {
                 let proof = entry.failed_verification(criterion, self.task.revision)?;
                 if proof.before != *self.workspace {
                     return None;
@@ -332,11 +334,22 @@ impl Context<'_> {
                     .find_map(|line| line.strip_prefix("AssertionError: "))?;
                 Some((index, assertion))
             })?;
-        let evidence = self.history.get(failure_index + 1..)?;
+        let evidence = history.get(failure_index + 1..)?;
         if evidence.iter().any(ToolExchange::may_change_workspace) {
             return None;
         }
-        behavior_callee(self.task, evidence, diagnostic)
+        behavior_callee(
+            self.task,
+            evidence,
+            diagnostic,
+            self.restores_truncated_prewrite(),
+        )
+    }
+
+    pub(crate) fn restores_truncated_prewrite(&self) -> bool {
+        self.profile == ProfileId::DeepSeekFlashMessagesV19
+            && self.last_turn_hit_output_limit
+            && self.prewrite_delivery_ready()
     }
 
     pub(crate) fn unwritten_implementation(&self, failures: &[Value]) -> Option<SourceWindow> {
@@ -399,21 +412,27 @@ impl Context<'_> {
         if self.remaining_tool_calls <= self.task.acceptance_criteria.len() as u64 + 1 {
             return None;
         }
+        let (history, _) = self.source_history();
         windows.iter().find_map(|window| {
-            let (start, end) = source_view::unseen_read_range(
-                self.history,
+            let (start, mut end) = source_view::unseen_read_range(
+                history,
                 &window.path,
                 window.start,
                 window.end,
                 MAX_VERIFICATION_READ_LINES,
             )?;
+            if self.restores_truncated_prewrite() {
+                let (observed, _) = source_view::recorded_coverage(history, &window.path, end);
+                if let Some(next_observed) = observed.range(start..=end).next() {
+                    end = next_observed - 1;
+                }
+            }
             let call = ToolCall::ReadFile {
                 path: window.path.clone(),
                 start_line: Some(start),
                 end_line: Some(end),
             };
-            (!self
-                .history
+            (!history
                 .iter()
                 .rev()
                 .take_while(|entry| !entry.may_change_workspace())
@@ -481,7 +500,8 @@ impl Context<'_> {
     }
 
     fn current_source_history(&self) -> impl Iterator<Item = &ToolExchange> {
-        self.history
+        self.source_history()
+            .0
             .iter()
             .rev()
             .take_while(|entry| !entry.may_change_workspace())
@@ -535,7 +555,8 @@ impl Context<'_> {
         };
         let coverage = view.coverage();
         windows.iter().all(|window| {
-            let end = source_view::recorded_coverage(self.history, &window.path, window.end).1;
+            let end =
+                source_view::recorded_coverage(self.source_history().0, &window.path, window.end).1;
             end >= window.start && coverage.contains_range(&window.path, window.start, end)
         })
     }
@@ -616,10 +637,11 @@ impl Context<'_> {
     }
 
     fn verification_view(&self, windows: &[SourceWindow]) -> Option<SourceView<'_>> {
+        let (history, omitted) = self.source_history();
         SourceView::from_history(
-            self.history,
-            self.omitted_tool_exchanges,
-            self.history.len(),
+            history,
+            omitted,
+            history.len(),
             None,
             source_view::Limits::verification(self.profile, windows),
             Some(self.task),
@@ -959,7 +981,7 @@ impl Context<'_> {
             source,
             output,
             tools,
-            "Implement the failing behavior in the indicated source file. The version_id in source_view is current for every shown range of that file. When the needed caller and definition are shown, use one edit_file now. At the top level give path and integer version_id. In edits give one object with exact old and new strings per range. Keep shared helper signatures when the excerpt does not show every caller. If necessary add a separate helper and its call in the same edit. Preserve task boundaries, tests and lint policy. Address the remaining named files and registered test in subsequent steps. Request more evidence only for a missing dependency of this edit, and name its path and range or symbol. The runtime checks the edited workspace.",
+            "Implement the failing behavior in the indicated source file. The version_id in source_view is current for every shown range of that file. When the needed caller and definition are shown, use one edit_file now. At the top level give path and integer version_id. In edits give one object with exact old and new strings per range. Keep shared helper signatures when the excerpt does not show every caller. If necessary add a separate helper and its call in the same edit. Preserve task boundaries, tests and lint policy. Address the remaining named files and registered test in subsequent steps. Use an offered read_file for a concrete missing local range. Ask the user only for an external decision or fact that prevents the edit. The runtime checks the edited workspace.",
             json!({
                 "implementation_path": path,
                 "failed_behavior_output_untrusted": behavior,
@@ -1384,6 +1406,7 @@ fn behavior_callee(
     task: &Task,
     history: &[ToolExchange],
     diagnostic: &str,
+    restore_prelude: bool,
 ) -> Option<Vec<SourceWindow>> {
     let words: BTreeSet<_> = diagnostic
         .split(|ch: char| !ch.is_alphanumeric() && ch != '_')
@@ -1449,10 +1472,15 @@ fn behavior_callee(
             .take_while(|line| observed.contains(line))
             .last()
             .unwrap_or(call);
+        let required_prelude = if restore_prelude {
+            TRUNCATED_CALLER_PRELUDE_LINES
+        } else {
+            9
+        };
         add_window(
             &mut windows,
             path,
-            observed_start.min(call.saturating_sub(9).max(1)),
+            observed_start.min(call.saturating_sub(required_prelude).max(1)),
             call.saturating_add(5),
         );
     }
@@ -1649,19 +1677,25 @@ mod tests {
                 "108 | fn preview(text: &str, limit: usize) -> String {\n",
             ),
         ];
-        let locations = behavior_callee(&task, &history, "the preview omitted the match").unwrap();
+        let locations =
+            behavior_callee(&task, &history, "the preview omitted the match", false).unwrap();
         assert!(locations[0].contains(path, 61) && locations[1].contains(path, 108));
         let caller = (20..61)
             .map(|line| format!("{line} |     let prior = text;\n"))
             .collect::<String>();
         history[0] = read("current", &(caller + "61 |     preview(text, 512)\n"));
-        let locations = behavior_callee(&task, &history, "the preview omitted the match").unwrap();
+        let locations =
+            behavior_callee(&task, &history, "the preview omitted the match", false).unwrap();
         assert_eq!(locations[0].start, 20);
         assert_eq!(locations[0].end, 66);
         assert!(locations[1].contains(path, 108));
-        assert!(behavior_callee(&task, &history, "unrelated behavior failed").is_none());
+        let retry =
+            behavior_callee(&task, &history, "the preview omitted the match", true).unwrap();
+        assert_eq!(retry[0].start, 1);
+        assert_eq!(retry[0].end, 66);
+        assert!(behavior_callee(&task, &history, "unrelated behavior failed", true).is_none());
         history[0] = read("stale", "61 |     preview(text, 512)\n");
-        assert!(behavior_callee(&task, &history, "the preview omitted the match").is_none());
+        assert!(behavior_callee(&task, &history, "the preview omitted the match", true).is_none());
     }
 
     #[test]

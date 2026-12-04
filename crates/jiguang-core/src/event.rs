@@ -211,6 +211,7 @@ pub struct Ledger {
     pub(crate) review_finding: Option<ReviewFinding>,
     pub run_tools: u64,
     run_history_start: usize,
+    pub(crate) source_history_start: usize,
     resumed_discovery_start: Option<usize>,
     revision_history_start: usize,
 }
@@ -280,6 +281,7 @@ impl Ledger {
             review_finding: None,
             run_tools: 0,
             run_history_start: 0,
+            source_history_start: 0,
             resumed_discovery_start: None,
             revision_history_start: 0,
         };
@@ -358,6 +360,14 @@ impl Ledger {
                     return Err("Run is bound to the wrong task revision.".into());
                 }
                 self.resumed_discovery_start = self.reusable_discovery_start(&run);
+                if self.run.is_some()
+                    && self
+                        .current_report()
+                        .and_then(|report| report.workspace_snapshot.as_ref())
+                        != Some(&run.baseline)
+                {
+                    self.source_history_start = self.history.len();
+                }
                 self.initial_baseline_open = self.run.is_none();
                 let same_model_context = self.run.as_ref().is_some_and(|previous| {
                     previous.task_revision == run.task_revision
@@ -654,6 +664,10 @@ impl Ledger {
 
     pub(crate) fn revision_history(&self) -> &[ToolExchange] {
         &self.history[self.revision_history_start..]
+    }
+
+    pub(crate) fn current_revision_source(&self) -> &[ToolExchange] {
+        &self.history[self.source_history_start.max(self.revision_history_start)..]
     }
 }
 
