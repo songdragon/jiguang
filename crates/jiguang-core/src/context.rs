@@ -35,12 +35,11 @@ const OBSERVED_FAKE_CLI_RESUME: &str = concat!(
     "Use a fixture change that invalidates the old evidence and still permits the criterion to pass. Make an assertion on the second Run's exact page before testing other Tasks. Compare against rows selected by that Run ID, then apply the requested cursor and limit."
 );
 const FLASH_FAKE_CLI_SETUP: &str = "Reuse the needed helpers in one focused test. Preserve checked Git initialization and CLI exit status.";
+const PAGING_FIXTURE_SETUP: &str = include_str!("context/paging_cli_setup.rs");
 const PAGING_FIXTURE_GUIDANCE: &str = concat!(
-    "Create a small integration test with a temporary Git repo and a sibling --data-dir. ",
-    "Initialize Git and check the exit status. Use one helper around CARGO_BIN_EXE_jiguang to pass each listed argv element separately and assert successful invocations. ",
-    "The Fake script only verifies and finishes. Its acceptance uses true, so no working file contents need to match an expected file. ",
-    "Write a new file inside the Git repo between run and resume to invalidate the first run's verification. Resume the same task.id with the same Fake script and data directory. ",
-    "Parse JSON Lines using serde_json. Read distinct run_id values from run_started rows. Compare a nonempty page for the second Run against the corresponding unfiltered events. ",
+    "Use the runnable Rust setup. Read task.id with status --json and discard stdout from run and resume. ",
+    "Use status --events on the same workspace and data directory to read one JSON value per line. ",
+    "Assert two distinct run_id values from run_started rows before comparing a nonempty page for the second Run with its unfiltered events. ",
     "Exercise the requested cursor, limit, and unknown Run behavior. Reuse the launch helper and the expected page calculation for related assertions."
 );
 const FLASH_FAKE_CLI_RESUME: &str = concat!(
@@ -1274,10 +1273,9 @@ impl Context<'_> {
                 && paging
                 && self.task.goal.contains("jiguang status")
                 && !self.task.goal.contains("search tool")
-                && let Some(recipe) = paging_fixture_recipe()
             {
                 return Some((
-                    json!({"observed_fixture": path, "recipe": recipe}),
+                    json!({"observed_fixture": path, "setup_example": PAGING_FIXTURE_SETUP}),
                     Some(PAGING_FIXTURE_GUIDANCE),
                 ));
             }
@@ -2054,24 +2052,6 @@ fn fake_cli_recipe() -> Option<serde_json::Value> {
     serde_json::from_str(recipe).ok()
 }
 
-fn paging_fixture_recipe() -> Option<serde_json::Value> {
-    let recipe = fake_cli_recipe()?;
-    let script: Vec<_> = recipe["script"]
-        .as_array()?
-        .iter()
-        .filter(|action| action["call"]["tool"] == "verify" || action["action"] == "finish")
-        .collect();
-    Some(json!({
-        "workspace_setup_argv": recipe["workspace_setup_argv"],
-        "script_file": recipe["script_file"],
-        "script": script,
-        "run_args": recipe["run_args"],
-        "task_status_args": recipe["task_status_args"],
-        "resume_args": recipe["resume_args"],
-        "output_args": recipe["output_args"],
-    }))
-}
-
 fn explicitly_updates_tool_description(goal: &str) -> bool {
     goal.lines()
         .map(|line| line.trim_start().trim_start_matches("- "))
@@ -2507,24 +2487,6 @@ mod tests {
                 .contains("assert result.output")
         );
         assert!(compact.to_string().len() < json!(FAKE_CLI_FIXTURE).to_string().len());
-    }
-
-    #[test]
-    fn paging_fixture_keeps_the_passing_cli_launch_and_only_required_actions() {
-        let fixture = paging_fixture_recipe().unwrap();
-        let argv = fixture["run_args"].as_array().unwrap();
-        let check: serde_json::Value =
-            serde_json::from_str(argv.last().unwrap().as_str().unwrap()).unwrap();
-        assert_eq!(check["argv"], json!(["true"]));
-        assert_eq!(
-            fixture["script"],
-            json!([
-                {"action":"tool","call":{"tool":"verify","criterion_id":check["id"]}},
-                {"action":"finish","message":"Checked the fixture."}
-            ])
-        );
-        assert_eq!(fixture["resume_args"][0], "resume");
-        assert_eq!(fixture["output_args"], json!(["status", "--events"]));
     }
 
     #[test]

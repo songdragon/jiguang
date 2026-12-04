@@ -34,3 +34,27 @@ Flash V19 在已经观察到同目录可运行的 CLI 测试夹具、且当前�
 新版请求 7,492 字节，预留 3,874 输入。两份都只开放登记路径的 `create_file`，
 保留原题、项目规则和当前通过回执。离线回放未调用模型。
 [对照](evidence/request-replay.json) · [候选请求](evidence/candidate-request.json)
+
+### 纯配方实测
+
+构建 `52b1f7e` 从事件 85 续作。首个请求实耗 1,942 输入和 2,310 输出，
+合计 4,252 token，较原第四次请求少 1,044。生成的测试将临时验收字符串借用进
+参数列表，编译报 E0716。源码还把 `run` 和 `resume` 的普通 stdout 当作 JSONL，
+没有按 `status --json` 读取任务 ID。第二次请求返还空编辑列表，未落盘。
+两次实耗共 7,963 token，独立评分 2/6，达到本次两次请求上限后停止。
+[真实结果](evidence/recipe-run/results.json)
+· [诊断账本](evidence/recipe-run/deepseek-events/events.jsonl)
+· [归档校验和](evidence/recipe-run-sha256.json)
+
+### 提供已执行的 Rust 启动示例
+
+用一段可编译的启动代码取代纯 JSON 配方。它持有验收 JSON 的字符串、
+弃用启动输出、从 `status --json` 取得任务 ID，在同一工作树写文件后续作。
+在原实现快照中按原样编入临时 Rust 测试，`status --events` 返回同一任务的
+两个不同 Run。分页过滤、游标、限制和未知 Run 的业务断言继续由模型编写。
+
+离线请求为 8,814 字节，输入预留 4,535。与控制请求相比保留同一登记路径、
+三项通过回执和全部任务约束。 [启动测试回执](evidence/smoke-summary.json)
+· [启动测试断言](evidence/smoke-test-suffix.rs)
+· [实际请求体](evidence/checked-launch-request.json)
+· [预算回放](evidence/checked-launch-replay.json)
