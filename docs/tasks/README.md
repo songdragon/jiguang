@@ -203,7 +203,7 @@
 | [JG-0195](JG-0195-regression-fixture-delivery/README.md) | 在首稿复用可运行的 CLI 测试夹具 | P0 | 进行中 | JG-0194 |
 | [JG-0196](JG-0196-repair-and-closeout/README.md) | 原余额下修复终审发现和登记回归 | P0 | 进行中 | JG-0195 |
 | [JG-0197](JG-0197-observed-closeout-and-native-repair/README.md) | 可验证的增量终审与原生修复调用 | P0 | 已完成 | JG-0196 |
-| [JG-0198](JG-0198-frozen-three-model-matrix/README.md) | 三模型同构建冷启动复验 | P0 | 进行中 | JG-0197 |
+| [JG-0198](JG-0198-frozen-three-model-matrix/README.md) | 三模型同构建冷启动复验 | P0 | 已完成 | JG-0197 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

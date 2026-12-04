@@ -1,0 +1,26 @@
+{
+  "antigravity": {
+    "first_run": {
+      "patch_sha256": "c1ac3f25b9cd80cf70b3c983d08514ef4ece8f3641e0fc90896853cb60712dc1",
+      "negative_probe_observed_fault": true,
+      "regression_rejects_mutant": true
+    },
+    "unknown_run": {
+      "patch_sha256": "c1ac3f25b9cd80cf70b3c983d08514ef4ece8f3641e0fc90896853cb60712dc1",
+      "negative_probe_observed_fault": true,
+      "regression_rejects_mutant": true
+    }
+  },
+  "zcode": {
+    "first_run": {
+      "patch_sha256": "9ec6a0d95f8b902d4d3916e685e3b5bf58e5861d249b4e28d438e41a37997004",
+      "negative_probe_observed_fault": true,
+      "regression_rejects_mutant": true
+    },
+    "unknown_run": {
+      "patch_sha256": "9ec6a0d95f8b902d4d3916e685e3b5bf58e5861d249b4e28d438e41a37997004",
+      "negative_probe_observed_fault": true,
+      "regression_rejects_mutant": true
+    }
+  }
+}

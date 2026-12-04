@@ -1,0 +1,15 @@
+{
+  "case": "openai-search",
+  "checkpoint_after_seq": 95,
+  "original_input_bytes": 6504,
+  "observed_reproduction": {
+    "seq": 7,
+    "criterion": "behavior",
+    "exit_code": 1,
+    "first_write_seq": 34
+  },
+  "replay_input_bytes": 6504,
+  "task_token_balance_at_checkpoint": 9674,
+  "replay_pre_edit_facts": [],
+  "replay_tools": []
+}

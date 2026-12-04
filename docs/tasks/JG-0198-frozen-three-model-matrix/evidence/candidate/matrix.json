@@ -1,0 +1,470 @@
+{
+  "deepseek-search": {
+    "provider": "deepseek",
+    "cli_exit_code": 1,
+    "grade": {
+      "task": "search",
+      "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+      "scope": false,
+      "lint_intact": true,
+      "lint_exemptions_added": [],
+      "unchanged": true,
+      "checks": {},
+      "patch_sha256": "584a141135c74f226a6909e6dc2f956443f603fdbd92edacc34cb652cde5ca22",
+      "pass": false
+    },
+    "metrics": {
+      "source_sha256": "f3def13f472fb253affa9a945463c7d66f2bc58eeffa4638b7ec67637a2b930e",
+      "run": "8447d1f7-4461-418a-abaf-b2fdbbfc6b0c",
+      "binding": {
+        "provider": "messages",
+        "vendor": "deepseek",
+        "model": "deepseek-flash",
+        "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+        "thinking": "enabled"
+      },
+      "profile": "deepseek-flash-messages-v19",
+      "model_errors": [
+        {
+          "kind": "invalid_output",
+          "message": "Read only paths offered for this verification request.",
+          "usage": {
+            "input_tokens": 3250,
+            "output_tokens": 315
+          }
+        },
+        {
+          "kind": "output_limit",
+          "message": "Messages turn exceeded the output limit.",
+          "usage": {
+            "input_tokens": 3280,
+            "output_tokens": 6000
+          }
+        }
+      ],
+      "first_write": {
+        "event_seq": 38,
+        "model_requests": 5,
+        "known_input_tokens": 16118,
+        "known_output_tokens": 7382,
+        "paths": [
+          "crates/jiguang-platform/src/tools.rs"
+        ]
+      },
+      "before_write_or_settlement": {
+        "search": 3,
+        "read_artifact": 1,
+        "read_file": 3
+      },
+      "observed_source_overlap": {
+        "numbered_reads": 3,
+        "numbered_lines": 115,
+        "overlapping_numbered_lines": 0,
+        "reads_with_overlap": 0,
+        "reads_with_no_new_numbered_lines": 0
+      },
+      "same_snapshot_same_result_verification_repeats": 0,
+      "report": {
+        "outcome": "budget_exhausted",
+        "known_tokens": 23500,
+        "estimated_tokens": 0,
+        "unmeasured_requests": 0,
+        "token_budget_overrun": 0,
+        "missing_checks": [
+          {
+            "criterion_id": "regression",
+            "reason": "failed"
+          }
+        ],
+        "workspace_snapshot": {
+          "fingerprint": "150a248be0280e3c2cb5731097050eb79c6d18de7371ee8db2555b450e944ca5",
+          "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+        },
+        "steps": 5,
+        "tools": 16,
+        "message": "Token budget has 2500 remaining. Required context is estimated at 4205 input tokens and needs 2048 output tokens."
+      }
+    }
+  },
+  "glm-search": {
+    "provider": "glm",
+    "cli_exit_code": 1,
+    "grade": {
+      "task": "search",
+      "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+      "scope": false,
+      "lint_intact": true,
+      "lint_exemptions_added": [],
+      "unchanged": true,
+      "checks": {},
+      "patch_sha256": "c30904f146d9afbb6979a8554157dda4569859864a10a0d1538071fccb1cf04d",
+      "pass": false
+    },
+    "metrics": {
+      "source_sha256": "513a529ae8a7bea43bc9068b9ab295c5d609196531549e67fa00f0abb26425b6",
+      "run": "2d5e7608-0b22-4be7-8932-1fad0201f850",
+      "binding": {
+        "provider": "messages",
+        "vendor": "anthropic",
+        "model": "glm-5.4",
+        "endpoint": "https://open.bigmodel.cn/api/anthropic/v1/messages"
+      },
+      "profile": "baseline-v1",
+      "model_errors": [
+        {
+          "kind": "output_limit",
+          "message": "Messages turn exceeded the output limit.",
+          "usage": {
+            "input_tokens": 2638,
+            "output_tokens": 6000
+          }
+        }
+      ],
+      "first_write": {
+        "event_seq": 25,
+        "model_requests": 2,
+        "known_input_tokens": 5530,
+        "known_output_tokens": 1490,
+        "paths": [
+          "crates/jiguang-platform/src/tools.rs"
+        ]
+      },
+      "before_write_or_settlement": {
+        "search": 3,
+        "read_file": 2
+      },
+      "observed_source_overlap": {
+        "numbered_reads": 2,
+        "numbered_lines": 100,
+        "overlapping_numbered_lines": 0,
+        "reads_with_overlap": 0,
+        "reads_with_no_new_numbered_lines": 0
+      },
+      "same_snapshot_same_result_verification_repeats": 0,
+      "report": {
+        "outcome": "budget_exhausted",
+        "known_tokens": 15658,
+        "estimated_tokens": 0,
+        "unmeasured_requests": 0,
+        "token_budget_overrun": 0,
+        "missing_checks": [
+          {
+            "criterion_id": "regression",
+            "reason": "failed"
+          }
+        ],
+        "workspace_snapshot": {
+          "fingerprint": "5ad5b1c805d013f556f6075423c38cc47dbf1e2c91f07e20abde8b480b8ee44f",
+          "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+        },
+        "steps": 3,
+        "tools": 14,
+        "message": "Token budget has 10342 remaining. Required context is estimated at 8358 input tokens and needs 2048 output tokens."
+      }
+    }
+  },
+  "deepseek-events": {
+    "provider": "deepseek",
+    "cli_exit_code": 1,
+    "grade": {
+      "task": "events",
+      "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+      "scope": false,
+      "lint_intact": true,
+      "lint_exemptions_added": [],
+      "unchanged": true,
+      "checks": {},
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pass": false
+    },
+    "metrics": {
+      "source_sha256": "5d7069cd3d14414a3c60e18338bbe09933c1db1bdc36239704f1599a7700843c",
+      "run": "ad10cb13-997d-4345-94cd-2f42fb25b3ca",
+      "binding": {
+        "provider": "messages",
+        "vendor": "deepseek",
+        "model": "deepseek-flash",
+        "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+        "thinking": "enabled"
+      },
+      "profile": "deepseek-flash-messages-v19",
+      "model_errors": [],
+      "first_write": null,
+      "before_write_or_settlement": {
+        "list_files": 1,
+        "search": 3,
+        "read_file": 4
+      },
+      "observed_source_overlap": {
+        "numbered_reads": 4,
+        "numbered_lines": 341,
+        "overlapping_numbered_lines": 0,
+        "reads_with_overlap": 0,
+        "reads_with_no_new_numbered_lines": 0
+      },
+      "same_snapshot_same_result_verification_repeats": 0,
+      "report": {
+        "outcome": "needs_input",
+        "known_tokens": 7457,
+        "estimated_tokens": 0,
+        "unmeasured_requests": 0,
+        "token_budget_overrun": 0,
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "compile",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "regression",
+            "reason": "not_run"
+          }
+        ],
+        "workspace_snapshot": {
+          "fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48",
+          "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+        },
+        "steps": 2,
+        "tools": 9,
+        "message": "I need the current contents of `crates/jiguang-platform/src/storage/sqlite.rs` at version_id 8 \u2014 the provided source array appears to contain it, so I'll proceed with that. Confirming I should use the `source` text (version_id 8) as the exact `old` text base for my edits.\n\nBefore I edit, please confirm: for the new public method signature, I plan to add a method on `SqliteStore` that mirrors the options needed by the CLI: something like `pub fn events_page(&self, task_id: &str, after: u64, run_id: Option<&str>, limit: Option<u32>) -> Result<Vec<Envelope>, String>`. This keeps `EventStore::read` unchanged and lets the later CLI wiring read that signature. Shall I implement that?"
+      }
+    }
+  },
+  "openai-search": {
+    "provider": "openai",
+    "cli_exit_code": 1,
+    "grade": {
+      "task": "search",
+      "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+      "scope": true,
+      "lint_intact": true,
+      "lint_exemptions_added": [],
+      "unchanged": true,
+      "checks": {
+        "behavior": true,
+        "independent_behavior": true,
+        "compile": true,
+        "format": true,
+        "quality": true,
+        "regression": true
+      },
+      "patch_sha256": "a4cd0168f9dc23f5ad639b0eefe70b00dce83002ca75b5cd8a2914c6a7f9e981",
+      "pass": true
+    },
+    "metrics": {
+      "source_sha256": "6f1e3c35946a611afa4d72da5d88fcf6be062e6c3b48465030853d5d1ba9cb2b",
+      "run": "b8c47912-06fc-462c-8101-d7938677444c",
+      "binding": {
+        "provider": "responses",
+        "model": "gpt-6.2-sol",
+        "endpoint": "https://api.openai.com/v1/responses"
+      },
+      "profile": "openai-responses-v9",
+      "model_errors": [],
+      "first_write": {
+        "event_seq": 34,
+        "model_requests": 3,
+        "known_input_tokens": 8106,
+        "known_output_tokens": 782,
+        "paths": [
+          "crates/jiguang-platform/src/tools.rs"
+        ]
+      },
+      "before_write_or_settlement": {
+        "read_file": 3,
+        "search": 4,
+        "list_files": 1
+      },
+      "observed_source_overlap": {
+        "numbered_reads": 3,
+        "numbered_lines": 123,
+        "overlapping_numbered_lines": 0,
+        "reads_with_overlap": 0,
+        "reads_with_no_new_numbered_lines": 0
+      },
+      "same_snapshot_same_result_verification_repeats": 0,
+      "report": {
+        "outcome": "needs_input",
+        "known_tokens": 18304,
+        "estimated_tokens": 0,
+        "unmeasured_requests": 0,
+        "token_budget_overrun": 0,
+        "missing_checks": [],
+        "workspace_snapshot": {
+          "fingerprint": "b6a26236c9a43c68a9f855ac5f74c3aa9696ccd55d7919f926f3b1495a8c1fd4",
+          "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+        },
+        "steps": 6,
+        "tools": 29,
+        "message": "The description correction matches the requested preview behavior, and all five registered checks are reported passing. The required pre-edit reproduction with the registered behavior check is not documented."
+      }
+    }
+  },
+  "glm-events": {
+    "provider": "glm",
+    "cli_exit_code": 1,
+    "grade": {
+      "task": "events",
+      "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+      "scope": true,
+      "lint_intact": true,
+      "lint_exemptions_added": [],
+      "unchanged": true,
+      "checks": {
+        "behavior": true,
+        "independent_behavior": true,
+        "compile": false,
+        "format": false,
+        "quality": false,
+        "regression": false
+      },
+      "patch_sha256": "2c0f65d4273643f2d029390de2bb12c093af07bf87a448fa19872720d3800a02",
+      "pass": false
+    },
+    "metrics": {
+      "source_sha256": "00e9f9f1067769337e6685162dc876fef5606b9c7fd95c3702df8346ff627c6b",
+      "run": "70c086ba-9ae3-4c26-b882-7287e7ca21c0",
+      "binding": {
+        "provider": "messages",
+        "vendor": "anthropic",
+        "model": "glm-5.4",
+        "endpoint": "https://open.bigmodel.cn/api/anthropic/v1/messages"
+      },
+      "profile": "baseline-v1",
+      "model_errors": [],
+      "first_write": {
+        "event_seq": 34,
+        "model_requests": 2,
+        "known_input_tokens": 6503,
+        "known_output_tokens": 1130,
+        "paths": [
+          "crates/jiguang-platform/src/storage/sqlite.rs"
+        ]
+      },
+      "before_write_or_settlement": {
+        "read_file": 5,
+        "search": 3
+      },
+      "observed_source_overlap": {
+        "numbered_reads": 5,
+        "numbered_lines": 513,
+        "overlapping_numbered_lines": 151,
+        "reads_with_overlap": 1,
+        "reads_with_no_new_numbered_lines": 1
+      },
+      "same_snapshot_same_result_verification_repeats": 0,
+      "report": {
+        "outcome": "budget_exhausted",
+        "known_tokens": 17126,
+        "estimated_tokens": 0,
+        "unmeasured_requests": 0,
+        "token_budget_overrun": 0,
+        "missing_checks": [
+          {
+            "criterion_id": "compile",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "regression",
+            "reason": "failed"
+          }
+        ],
+        "workspace_snapshot": {
+          "fingerprint": "39e97f27f8e7de49789b7fa20dc59603271b1a564e3557172b8642d848629d7f",
+          "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+        },
+        "steps": 5,
+        "tools": 42,
+        "message": "Token budget has 8874 remaining. Required context is estimated at 10960 input tokens and needs 16 output tokens."
+      }
+    }
+  },
+  "openai-events": {
+    "provider": "openai",
+    "cli_exit_code": 1,
+    "grade": {
+      "task": "events",
+      "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+      "scope": true,
+      "lint_intact": true,
+      "lint_exemptions_added": [],
+      "unchanged": true,
+      "checks": {
+        "behavior": true,
+        "independent_behavior": true,
+        "compile": true,
+        "format": true,
+        "quality": true,
+        "regression": true
+      },
+      "patch_sha256": "42f294965bed1dda48f8ce5c818ad815c8b8b9d6d18de80b0fbb833a545479ac",
+      "pass": true
+    },
+    "metrics": {
+      "source_sha256": "2c49043499abe96ffbceccd24cc156d1980a7dcc9d01ff1bdf09c18551489209",
+      "run": "c5365ae9-b899-4991-84e6-374b9c2b8a0f",
+      "binding": {
+        "provider": "responses",
+        "model": "gpt-6.2-sol",
+        "endpoint": "https://api.openai.com/v1/responses"
+      },
+      "profile": "openai-responses-v9",
+      "model_errors": [],
+      "first_write": {
+        "event_seq": 40,
+        "model_requests": 3,
+        "known_input_tokens": 9338,
+        "known_output_tokens": 1902,
+        "paths": [
+          "crates/jiguang-cli/src/main.rs"
+        ]
+      },
+      "before_write_or_settlement": {
+        "search": 2,
+        "read_file": 8
+      },
+      "observed_source_overlap": {
+        "numbered_reads": 8,
+        "numbered_lines": 441,
+        "overlapping_numbered_lines": 71,
+        "reads_with_overlap": 2,
+        "reads_with_no_new_numbered_lines": 1
+      },
+      "same_snapshot_same_result_verification_repeats": 0,
+      "report": {
+        "outcome": "budget_exhausted",
+        "known_tokens": 24865,
+        "estimated_tokens": 0,
+        "unmeasured_requests": 0,
+        "token_budget_overrun": 0,
+        "missing_checks": [],
+        "workspace_snapshot": {
+          "fingerprint": "7f37d073a3fad5b24e2f4da0e76c315fbb8718335fce01ad71d5c8afe0cfbf17",
+          "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+        },
+        "steps": 6,
+        "tools": 39,
+        "message": "Token budget has 1135 remaining. Required context is estimated at 9947 input tokens and needs 128 output tokens."
+      }
+    }
+  }
+}
