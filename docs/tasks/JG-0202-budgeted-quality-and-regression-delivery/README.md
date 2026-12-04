@@ -56,3 +56,41 @@ CLI 分派、处理函数和当前依赖签名，首次重新读取只涉及已�
 本轮两次真实运行共 19,280 token。吉光本身通过格式检查、严格 Clippy 和锁定依赖
 的全工作区 294 项测试，Fake 20/20、恢复 4/4。冻结的桌面基准已复用，候选的质量、
 回归和终审仍在进行。 [Fake 验收](evidence/fake.json)
+
+### 跨文件编译与回归续作
+
+事件 85 的同余额离线请求均可重放。压缩请求继续只开放 `inspection.rs` 编辑。
+只提供调用和编译诊断时，模型把 `limit` 误写成了 `Option<u64>`。补充实际
+存储方法的签名后，模型正确使用 `Option<u32>` 和现有分页方法。
+[无依赖签名的请求](evidence/grouped-call-request.json)
+· [有依赖签名的请求](evidence/grouped-call-dependency-request.json)
+
+| 真实续作 | 消耗 token | 证据 |
+| --- | ---: | --- |
+| 合并同一调用的两条诊断 | 7,038 | 生成选项类型，编译报告字段类型不符 |
+| 同一检查点补充依赖签名 | 7,788 | 生产代码通过编译、行为和严格质量。创建回归时写入单词占位符，登记回归失败 |
+| 用剩余 5,708 token 修复已写入的占位符 | 4,757 | 修复请求可以提交。输出在 2,532 token 处截断，工作区保留原文件 |
+| 在质量通过的事件 120 提前给出夹具契约 | 4,920 | 生成完整长度的测试文件。公开和独立行为、格式通过，回归编译失败 |
+
+[首次编译续作](evidence/grouped-call-live/results.json)
+· [补充签名续作](evidence/grouped-call-with-dependency-live/results.json)
+· [占位修复请求](evidence/regression-repair-request.json)
+· [占位修复结果](evidence/regression-repair-live/results.json)
+· [提前创建请求](evidence/regression-creation-request.json)
+· [提前创建结果](evidence/regression-creation-live/results.json)
+
+登记回归的定向修复额度与实现文件分开计算，每类保持原有次数上限，并继续执行原工具、
+验收和 token 限制。Rust 回归创建在写盘前检查空内容和单个裸标识符。吉光自身的分页
+集成测试可用内置 CLI 夹具契约。离线重放证明创建时有完整的契约、所需路径与
+3,107 输出预留。
+
+最后补丁通过原文件范围检查，独立评分 3/6。两处 E0515 来自返回临时路径的引用，
+并有一个未使用参数的警告。源码检查还发现 Git 初始化调用走了吉光的启动器，未产生
+有效的工作区证据。真实终态仍为 `BudgetExhausted`，最后余额 2,632 token。
+使用可运行的既有 Rust 夹具和提前保留回归修复预算仍是未完成事项。
+[最终补丁](evidence/regression-creation-live/deepseek-events/candidate.diff)
+· [原回归失败回执](evidence/regression-creation-live/deepseek-events/events.jsonl)
+
+这四次真实续作新增 24,503 token，未重复运行桌面应用。最后构建的 Rust 格式检查、
+严格 Clippy 和锁定依赖的全工作区 297 项测试通过。Fake 20/20、恢复 4/4。
+[Fake 验收](evidence/regression-creation-fake.json)

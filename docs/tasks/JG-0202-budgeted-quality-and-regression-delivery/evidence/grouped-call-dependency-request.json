@@ -1,0 +1,35 @@
+{
+  "after_seq": 85,
+  "remaining_tokens": 13496,
+  "input_bytes": 10053,
+  "reservation": {
+    "input": {
+      "method": "deep_seek_flash_messages",
+      "tokens": 5155
+    },
+    "output_tokens": 2048
+  },
+  "wire": {
+    "dependency": {
+      "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+      "signature": "pub fn recent_events(\n        &self,\n        task_id: &str,\n        after: u64,\n        run_id: Option<&str>,\n        limit: Option<u32>,\n    ) -> Result<Vec<Envelope>, String> {"
+    },
+    "diagnostic": "Missing type inspection::EventQuery at the current call. this function takes 7 arguments but 6 arguments were supplied\n    |\n209 |             inspection::status(\n    |             ^^^^^^^^^^^^^^^^^^\n...\n219 |                 json,\n    |                 ---- argument #5 of type `u64` is missing\n    |",
+    "has_actual_caller": true,
+    "has_target": true,
+    "max_output_tokens": 2048,
+    "path": "crates/jiguang-cli/src/inspection.rs",
+    "thinking": "disabled",
+    "tool_choice": {
+      "type": "any"
+    },
+    "tools": [
+      {
+        "name": "edit_file",
+        "paths": [
+          "crates/jiguang-cli/src/inspection.rs"
+        ]
+      }
+    ]
+  }
+}

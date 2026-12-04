@@ -1,0 +1,29 @@
+{
+  "after_seq": 129,
+  "remaining_tokens": 5708,
+  "input_bytes": 8790,
+  "reservation": {
+    "input": {
+      "method": "receipt_calibrated",
+      "tokens": 3176
+    },
+    "output_tokens": 2532
+  },
+  "wire": {
+    "diagnostic": null,
+    "has_finished_test_instruction": true,
+    "has_fixture_contract": true,
+    "max_output_tokens": 2532,
+    "path": null,
+    "thinking": "disabled",
+    "tool_choice": {
+      "type": "any"
+    },
+    "tools": [
+      {
+        "name": "edit_lines",
+        "paths": null
+      }
+    ]
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "cli_exit": 1,
+  "report": {
+    "outcome": "budget_exhausted",
+    "steps": 1,
+    "tools": 3,
+    "known_tokens": 4757,
+    "estimated_tokens": 0,
+    "unmeasured_requests": 0,
+    "token_budget_overrun": 0,
+    "workspace_diff": {
+      "id": "a1d4cf4c14cc67d51d295d26543ea8dcc1bf39a16c44fd2b868e50c527e9fdcc",
+      "bytes": 4824,
+      "truncated": false
+    },
+    "workspace_snapshot": {
+      "fingerprint": "28072e6bb49ded2f3ca0a2512af6052df261a812e4f5cf045d33c2ba1e450a7e",
+      "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+    },
+    "verified_checks": [],
+    "missing_criteria": [
+      "behavior",
+      "compile",
+      "format",
+      "quality",
+      "regression"
+    ],
+    "missing_checks": [
+      {
+        "criterion_id": "behavior",
+        "reason": "workspace_changed"
+      },
+      {
+        "criterion_id": "compile",
+        "reason": "workspace_changed"
+      },
+      {
+        "criterion_id": "format",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "workspace_changed"
+      },
+      {
+        "criterion_id": "regression",
+        "reason": "failed"
+      }
+    ],
+    "message": "Token budget has 951 remaining. Required context is estimated at 3200 input tokens and needs 951 output tokens."
+  },
+  "grade": {
+    "task": "events",
+    "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+    "scope": true,
+    "lint_intact": true,
+    "lint_exemptions_added": [],
+    "unchanged": true,
+    "checks": {
+      "behavior": true,
+      "independent_behavior": true,
+      "compile": false,
+      "format": false,
+      "quality": false,
+      "regression": false
+    },
+    "patch_sha256": "2f66973f8bacc066f3c8f918c318f713c1ca7a238524d443b39551835abb0e0e",
+    "pass": false
+  }
+}
