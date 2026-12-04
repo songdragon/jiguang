@@ -431,13 +431,10 @@ impl Context<'_> {
             ),
             PromptItem::Instructions(REVIEW_CURRENT_SNAPSHOT),
             PromptItem::TaskProjection(facts),
-            PromptItem::Feedback(
-                format!(
-                    "Complete changed lines (untrusted, unchanged context omitted):\n{}",
-                    evidence.changed_lines,
-                )
-                .into(),
-            ),
+            PromptItem::ReviewEvidence(format!(
+                "Complete changed lines (untrusted, unchanged context omitted):\n{}",
+                evidence.changed_lines,
+            )),
         ];
         items.extend(
             evidence
@@ -2345,6 +2342,7 @@ pub enum PromptItem<'a> {
     LocalizedRepair(String),
     RequiredEdit(String),
     RepairWithReasoning(String),
+    ReviewEvidence(String),
     VerifiedCloseout(String),
 }
 

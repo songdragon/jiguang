@@ -18,6 +18,7 @@ use super::protocol::{Sse, ToolBatch, connect, input_estimate, retry_after_ms, s
 pub const ANTHROPIC_ENDPOINT: &str = "https://api.anthropic.com/v1/messages";
 pub const DEEPSEEK_MESSAGES_ENDPOINT: &str = "https://api.deepseek.com/anthropic/v1/messages";
 const BIGMODEL_MESSAGES_ENDPOINT: &str = "https://open.bigmodel.cn/api/anthropic/v1/messages";
+const FLASH_TIGHT_REVIEW_OUTPUT: u64 = 3072;
 
 pub struct Messages {
     client: Client,
@@ -119,6 +120,19 @@ impl Messages {
 
     fn is_bigmodel_glm(&self) -> bool {
         self.url.as_str() == BIGMODEL_MESSAGES_ENDPOINT && self.model == "glm-5.4"
+    }
+
+    fn needs_lower_review_effort(&self, request: &ModelRequest<'_>, thinking: &str) -> bool {
+        self.deepseek_flash
+            && self.url.as_str() == DEEPSEEK_MESSAGES_ENDPOINT
+            && thinking == "enabled"
+            && request.tools.is_empty()
+            && !request.allow_tools
+            && request.max_output_tokens <= FLASH_TIGHT_REVIEW_OUTPUT
+            && request
+                .items
+                .iter()
+                .any(|item| matches!(item, PromptItem::ReviewEvidence(_)))
     }
 }
 
@@ -297,6 +311,7 @@ impl ModelAdapter for Messages {
                 PromptItem::LocalizedRepair(facts)
                 | PromptItem::RequiredEdit(facts)
                 | PromptItem::RepairWithReasoning(facts)
+                | PromptItem::ReviewEvidence(facts)
                 | PromptItem::VerifiedCloseout(facts) => facts.clone(),
                 PromptItem::AssistantReplay(_) | PromptItem::ToolCall(_) => {
                     let reference = match items.peek() {
@@ -395,6 +410,9 @@ impl ModelAdapter for Messages {
             "max_tokens": request.max_output_tokens,
             "thinking": {"type": thinking}, "stream": true,
         });
+        if self.needs_lower_review_effort(request, thinking) {
+            body["output_config"] = json!({"effort":"low"});
+        }
         if let Some(tools) = tools {
             body["tools"] = json!(tools);
             if !request.allow_tools {
@@ -1027,6 +1045,52 @@ mod tests {
             adapter.estimate_input_tokens(&encoded).unwrap().tokens,
             (encoded.len() as u64).div_ceil(2) + 128
         );
+    }
+
+    #[test]
+    fn small_official_flash_review_keeps_thinking_at_low_effort() {
+        let directory = tempfile::tempdir().unwrap();
+        let adapter = |endpoint| {
+            Messages::new(
+                MessagesVendor::DeepSeek,
+                endpoint,
+                "deepseek-flash",
+                None,
+                MessagesThinking::Enabled,
+                Some(PrivateReplayStore::open(directory.path().join("replay")).unwrap()),
+            )
+            .unwrap()
+        };
+        let flash = adapter(DEEPSEEK_MESSAGES_ENDPOINT);
+        let decode = |adapter: &Messages, request: &ModelRequest<'_>| -> Value {
+            serde_json::from_slice(&adapter.prepare(request).unwrap()).unwrap()
+        };
+        let mut request = ModelRequest {
+            items: vec![PromptItem::ReviewEvidence("Complete changed lines.".into())],
+            tools: &[],
+            max_output_tokens: 2592,
+            allow_tools: false,
+        };
+        let wire = decode(&flash, &request);
+        assert_eq!(wire["thinking"]["type"], "enabled");
+        assert_eq!(wire["output_config"]["effort"], "low");
+        assert_eq!(
+            wire["messages"][0]["content"][0]["text"],
+            "Complete changed lines."
+        );
+        assert!(
+            decode(&adapter("http://127.0.0.1/messages"), &request)
+                .get("output_config")
+                .is_none()
+        );
+        request.max_output_tokens = FLASH_TIGHT_REVIEW_OUTPUT + 1;
+        assert!(decode(&flash, &request).get("output_config").is_none());
+        request.max_output_tokens = 2592;
+        request.allow_tools = true;
+        assert!(decode(&flash, &request).get("output_config").is_none());
+        request.allow_tools = false;
+        request.items = vec![PromptItem::Feedback("Complete changed lines.".into())];
+        assert!(decode(&flash, &request).get("output_config").is_none());
     }
 
     #[test]
