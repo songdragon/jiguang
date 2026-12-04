@@ -138,6 +138,12 @@ impl<'a> Limits<'a> {
         self
     }
 
+    pub(super) fn with_fixture_budget(mut self) -> Self {
+        self.file_bytes = 8 * 1024;
+        self.total_bytes = self.total_bytes.max(self.file_bytes);
+        self
+    }
+
     pub(super) fn preserving_prepared_source(mut self) -> Self {
         self.focus = SourceFocus::PreparedEdit;
         self

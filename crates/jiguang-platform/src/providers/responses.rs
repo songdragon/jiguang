@@ -80,6 +80,7 @@ impl ModelAdapter for Responses {
                 PromptItem::Task(task) => json!({"role": "user", "content": encode(task)?}),
                 PromptItem::TaskProjection(task) => json!({"role": "user", "content": encode(task)?}),
                 PromptItem::SourceView(source) => json!({"role": "user", "content": encode(source)?}),
+                PromptItem::ExactEditSource { text, .. } => json!({"role": "user", "content": text}),
                 PromptItem::AssistantReplay(_) => return Err(ModelError::new(
                     Kind::ReplayUnavailable, "Responses cannot use this private assistant replay."
                 )),

@@ -29,6 +29,7 @@ const MAX_WINDOWS: usize = 3;
 const MAX_SUPPORT_READS: usize = 2;
 const VERIFICATION_SUPPORT_LINES: usize = 48;
 const MAX_VERIFICATION_READ_LINES: usize = 96;
+const FIXTURE_IMPORT_LINES: usize = 12;
 const IMPLEMENTATION_READ_LINES: usize = 80;
 const OBSERVED_CALLER_PRELUDE_LINES: usize = 48;
 const TRUNCATED_CALLER_PRELUDE_LINES: usize = 64;
@@ -285,12 +286,16 @@ impl Context<'_> {
             if let Some(window) = fixture.resume_window(&lints) {
                 return vec![window];
             }
+            let caller = self.fixture_caller_line(&fixture);
+            if let Some(windows) = self.fixture_launcher_windows(&fixture, &lints, caller) {
+                return windows;
+            }
             let context_before = if self.profile == ProfileId::DeepSeekFlashMessagesV19 {
                 FLASH_FIXTURE_PANIC_CONTEXT_BEFORE
             } else {
                 FIXTURE_PANIC_CONTEXT_BEFORE
             };
-            return fixture.windows(&lints, context_before, self.fixture_caller_line(&fixture));
+            return fixture.windows(&lints, context_before, caller);
         }
         let compiler_failure = local_compiler_failure(failures, self.task);
         if self.profile == ProfileId::BaselineV1
@@ -759,12 +764,20 @@ impl Context<'_> {
 
     fn verification_view(&self, windows: &[SourceWindow]) -> Option<SourceView<'_>> {
         let (history, omitted) = self.source_history();
+        let limits = source_view::Limits::verification(self.profile, windows);
+        let limits = if self.profile == ProfileId::DeepSeekFlashMessagesV19
+            && self.has_fixture_cli_argument_error()
+        {
+            limits.with_fixture_budget()
+        } else {
+            limits
+        };
         SourceView::from_history(
             history,
             omitted,
             history.len(),
             None,
-            source_view::Limits::verification(self.profile, windows),
+            limits,
             Some(self.task),
         )
     }
@@ -885,6 +898,33 @@ impl Context<'_> {
             .current_source_history()
             .any(|entry| entry.intent.call == call))
         .then_some(call)
+    }
+
+    fn fixture_launcher_windows(
+        &self,
+        fixture: &FixtureFailure<'_>,
+        lints: &[(usize, &str)],
+        caller: Option<usize>,
+    ) -> Option<Vec<SourceWindow>> {
+        if self.profile != ProfileId::DeepSeekFlashMessagesV19 || !fixture.has_cli_argument_error()
+        {
+            return None;
+        }
+        let [(panic_line, _)] = fixture.failures.as_slice() else {
+            return None;
+        };
+        let launcher = self
+            .current_source_history()
+            .filter_map(source_view::observed_read)
+            .filter(|(path, _, _)| *path == fixture.path)
+            .flat_map(|(_, _, source)| source.lines())
+            .filter_map(|row| {
+                let (number, code) = row.split_once(" | ")?;
+                let line = number.parse::<usize>().ok()?;
+                (line <= *panic_line && function_name(code).is_some()).then_some(line)
+            })
+            .max()?;
+        bounded_fixture_windows(fixture.path, launcher, caller?, lints)
     }
 
     pub(crate) fn versioned_verification_path<'a>(
@@ -1261,6 +1301,9 @@ impl Context<'_> {
         let focused_implementation = self.profile == ProfileId::DeepSeekFlashMessagesV19
             && facts["failed_behavior_output_untrusted"].is_string()
             && facts["implementation_path"].is_string();
+        let exact_fixture_source = self.profile == ProfileId::DeepSeekFlashMessagesV19
+            && facts["runtime_failure_excerpts_untrusted"].is_array()
+            && self.has_fixture_cli_argument_error();
         let facts = if focused_fixture {
             PromptItem::RequiredEdit(facts.to_string())
         } else if focused_implementation {
@@ -1279,11 +1322,15 @@ impl Context<'_> {
         } else {
             instructions
         };
-        let mut items = vec![
-            PromptItem::Instructions(instructions),
-            facts,
-            PromptItem::SourceView(source),
-        ];
+        let source = if exact_fixture_source {
+            PromptItem::ExactEditSource {
+                text: source.edit_source_text(),
+                view: source,
+            }
+        } else {
+            PromptItem::SourceView(source)
+        };
+        let mut items = vec![PromptItem::Instructions(instructions), facts, source];
         if focused_fixture && !resume {
             items.push(PromptItem::Instructions(
                 "You are Jiguang, the coding agent. Build and issue the native edit_file call using the current source below. Use request_input only for a specific fact or decision needed from the caller.",
@@ -1393,6 +1440,35 @@ fn unique_rust_location(diagnostic: &str) -> Option<(&Path, usize)> {
     (path.extension().is_some_and(|extension| extension == "rs")
         && sites.all(|site| site == (path, line)))
     .then_some((path, line))
+}
+
+fn bounded_fixture_windows(
+    path: &str,
+    launcher: usize,
+    caller: usize,
+    lints: &[(usize, &str)],
+) -> Option<Vec<SourceWindow>> {
+    let gap = caller.checked_sub(launcher)?;
+    if !(1..=MAX_VERIFICATION_READ_LINES).contains(&gap) || launcher <= 1 {
+        return None;
+    }
+    let windows = [
+        (1, FIXTURE_IMPORT_LINES.min(launcher - 1)),
+        (launcher, caller - 1),
+        (
+            caller,
+            caller.saturating_add(MAX_VERIFICATION_READ_LINES - 1),
+        ),
+    ]
+    .map(|(start, end)| SourceWindow {
+        path: path.into(),
+        start,
+        end,
+    });
+    lints
+        .iter()
+        .all(|(line, _)| windows.iter().any(|window| window.contains(path, *line)))
+        .then(|| Vec::from(windows))
 }
 
 fn fixture_test_name(log: &str) -> Option<&str> {
@@ -2115,6 +2191,18 @@ mod tests {
                 .iter()
                 .any(|window| window.contains(fixture.path, 103))
         );
+    }
+
+    #[test]
+    fn bounded_fixture_context_covers_imports_and_helpers_between_launcher_and_test() {
+        let path = "tests/search.rs";
+        let lints = [(93, "lifetime"), (103, "unused helper")];
+        let windows = bounded_fixture_windows(path, 41, 121, &lints).unwrap();
+        assert!(windows[0].contains(path, 3));
+        assert!(windows[1].contains(path, 70) && windows[1].contains(path, 91));
+        assert!(windows[2].contains(path, 191));
+        assert!(bounded_fixture_windows(path, 41, 180, &lints).is_none());
+        assert!(bounded_fixture_windows(path, 41, 121, &[(39, "uncovered lint")]).is_none());
     }
 
     #[test]

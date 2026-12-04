@@ -2373,6 +2373,11 @@ pub enum PromptItem<'a> {
     },
     Observation(PriorObservation<'a>),
     SourceView(SourceView<'a>),
+    ExactEditSource {
+        text: String,
+        #[serde(skip)]
+        view: SourceView<'a>,
+    },
     Feedback(Cow<'a, str>),
     FocusedFirstEdit(String),
     LocalizedRepair(String),

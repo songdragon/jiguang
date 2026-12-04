@@ -1,0 +1,82 @@
+{
+  "before_paid_retry": {
+    "remaining": 5519,
+    "outcome": "needs_input",
+    "message": "Captured the next request locally.",
+    "reservation": {
+      "input": {
+        "method": "deep_seek_flash_compact_repair",
+        "tokens": 4365
+      },
+      "output_tokens": 1154
+    },
+    "step_before": 68,
+    "model_started": true,
+    "profile": "deepseek-flash-messages-v19",
+    "auto_tools": [
+      {
+        "end_line": 94,
+        "path": "crates/jiguang-cli/tests/search_preview.rs",
+        "start_line": 1,
+        "tool": "read_file"
+      },
+      {
+        "end_line": 96,
+        "path": "crates/jiguang-cli/tests/search_preview.rs",
+        "start_line": 91,
+        "tool": "read_file"
+      },
+      {
+        "end_line": 106,
+        "path": "crates/jiguang-cli/tests/search_preview.rs",
+        "start_line": 101,
+        "tool": "read_file"
+      },
+      {
+        "path": "crates/jiguang-cli/tests/search_preview.rs",
+        "query": "fn search_preview_retains_literal_on_long_lines(",
+        "tool": "search"
+      },
+      {
+        "end_line": 120,
+        "path": "crates/jiguang-cli/tests/search_preview.rs",
+        "start_line": 89,
+        "tool": "read_file"
+      },
+      {
+        "end_line": 216,
+        "path": "crates/jiguang-cli/tests/search_preview.rs",
+        "start_line": 121,
+        "tool": "read_file"
+      }
+    ],
+    "bytes": 13557,
+    "tools": [
+      "request_input",
+      "edit_file"
+    ],
+    "thinking": {
+      "type": "disabled"
+    },
+    "has_inline_accept": true,
+    "has_setup": false,
+    "has_call_shape": false,
+    "has_required_contract": false,
+    "source": {
+      "imports": true,
+      "launcher": true,
+      "event_decoder": true,
+      "test": true
+    },
+    "has_numbered_source": false,
+    "source_bytes": 5634,
+    "encoded_request_sha256": "5f8fd0a4f65bec653377bc4ed6b57180ff341018abeb5fe5644bb5d391603f8e",
+    "provider_requests": 0
+  },
+  "actual_remaining": {
+    "outcome": "budget_exhausted",
+    "message": "Token budget has 1619 remaining. Required context is estimated at 4362 input tokens and needs 1024 output tokens.",
+    "remaining": 1619,
+    "reservation": null
+  }
+}

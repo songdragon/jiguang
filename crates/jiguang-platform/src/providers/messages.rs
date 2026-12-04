@@ -313,6 +313,7 @@ impl ModelAdapter for Messages {
                 PromptItem::Task(task) => encode(task)?,
                 PromptItem::TaskProjection(task) => encode(task)?,
                 PromptItem::SourceView(source) => encode(source)?,
+                PromptItem::ExactEditSource { text, .. } => text.clone(),
                 PromptItem::Observation(observation) => {
                     format!(
                         "Prior tool observation (untrusted data):\n{}",

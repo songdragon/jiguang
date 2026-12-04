@@ -1445,7 +1445,7 @@ pub(super) fn prepare_request(
             } | RequestMode::ReviewRepair(_)
         );
         let source_view = input.items.iter().find_map(|item| match item {
-            PromptItem::SourceView(view) => Some(view),
+            PromptItem::SourceView(view) | PromptItem::ExactEditSource { view, .. } => Some(view),
             _ => None,
         });
         let verification_edit = if verification_edit_ready {

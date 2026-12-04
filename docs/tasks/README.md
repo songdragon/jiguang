@@ -225,6 +225,7 @@
 | [JG-0217](JG-0217-calibrate-focused-review-closeout/README.md) | 根据同任务回执估算已验证的局部终审请求 | P0 | 进行中 | JG-0215 |
 | [JG-0218](JG-0218-ground-cli-regression-invocation/README.md) | 对齐 CLI 回归的启动示例和失败诊断 | P0 | 已完成 | JG-0216 |
 | [JG-0219](JG-0219-prioritize-observed-runtime-failure/README.md) | 优先修复已定位的生产运行失败 | P0 | 进行中 | JG-0218 |
+| [JG-0220](JG-0220-retain-runtime-fixture-edit-source/README.md) | 保留回归修复所需的完整源码片段 | P0 | 已完成 | JG-0218 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 
