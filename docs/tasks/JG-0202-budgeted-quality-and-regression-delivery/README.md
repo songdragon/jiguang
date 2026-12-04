@@ -141,3 +141,22 @@ Flash 定向创建请求移除已观察示例的连续行号，保留实际代�
 从事件 120 离线回放。请求保留原夹具源码，只开放创建原登记文件。
 输入预留 4,906，输出预留 2,646，沿用原 7,552 token 与 13 次工具额度。
 [离线证据](evidence/typed-launch-request.json)
+
+构建 `4228476` 从同一检查点实跑一次，消耗 2,562 输入与 2,318 输出 token。
+Flash 分开了 argv 和 Fake 动作，正确取得嵌套 Task ID。独立检查从 3/6 提升
+到 4/6，编译、格式、公开行为和独立行为通过。登记回归报错是运行时失败。
+测试把相同字节写回原文件，第二次启动报告当前工作区已通过验收。严格 Clippy
+还报告了一个多余的 `mut` 和两处可合并的嵌套判断。
+
+错误栈定位到夹具内第 61 行，并记录了第 151 行的实际续跑调用。恢复读读取
+第 1–103 行，遗漏了实际调用和三条 lint 的位置。余额为 2,672 token。最后尝试
+组装的请求估算需要 6,889 输入 token，真实终态仍是 `BudgetExhausted`。
+新的恢复方案需要优先使用调用栈指向的测试位置和当前 lint，保留必要的登记验证额度。
+[构建清单](evidence/typed-launch-live/manifest.json)
+· [实际输出与用量](evidence/typed-launch-live/deepseek-events/events.jsonl)
+· [生成补丁](evidence/typed-launch-live/deepseek-events/candidate.diff)
+· [独立验收](evidence/typed-launch-live/deepseek-events/judge.log)
+
+本次新增真实用量 4,880 token，桌面基准继续沿用归档。格式检查、严格 Clippy、
+锁定依赖的 298 项 Rust 测试通过。Fake 20/20、中断恢复 4/4，误报完成 0。
+[离线验收](evidence/typed-launch-fake.json)
