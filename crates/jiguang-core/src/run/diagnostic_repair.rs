@@ -1796,7 +1796,11 @@ impl RepairView<'_> {
         };
         let local_arity =
             context.profile == ProfileId::DeepSeekFlashMessagesV19 && self.repairs_arity_mismatch();
-        let dependency = local_arity
+        let grouped_arguments = matches!(
+            self.focus.cause,
+            Cause::CompilerSite(compiler_site::Kind::GroupedArguments(_))
+        );
+        let dependency = (local_arity || grouped_arguments)
             .then(|| {
                 super::early_checks::added_public_dependency(
                     context.task,
@@ -1806,9 +1810,15 @@ impl RepairView<'_> {
             })
             .flatten();
         if dependency.is_some() {
-            action.push_str(
-                " Use the exact observed dependency signature when wiring the repaired caller. Trace required defaults through the call.",
-            );
+            if grouped_arguments {
+                action.push_str(
+                    " Match the options field types to the observed dependency signature. Use the dependency for the requested behavior and pass the options through the call.",
+                );
+            } else {
+                action.push_str(
+                    " Use the exact observed dependency signature when wiring the repaired caller. Trace required defaults through the call.",
+                );
+            }
         }
         let mut task = context.task_requirements();
         if local_arity || self.repairs_paired_signature() || self.recheck_criterion().is_some() {
