@@ -248,15 +248,16 @@ impl Recovery {
             && run.budget.tools.saturating_sub(ledger.run_tools)
                 > ledger.task.acceptance_criteria.len() as u64 + 3;
         if flash && let Some(repair) = regression_build::detect(ledger, run, workspace) {
-            let example = (can_read_example && !repair.local_delimiter())
-                .then(|| {
-                    regression_build::sibling_read(
-                        &ledger.history,
-                        std::path::Path::new(&repair.path),
-                        85,
-                    )
-                })
-                .flatten();
+            let example =
+                (can_read_example && repair.needs_fixture_example() && !repair.local_delimiter())
+                    .then(|| {
+                        regression_build::sibling_read(
+                            &ledger.history,
+                            std::path::Path::new(&repair.path),
+                            85,
+                        )
+                    })
+                    .flatten();
             let entry = self.activate(ledger, run, workspace, repair)?;
             return Some(append_example(entry, example));
         }

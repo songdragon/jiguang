@@ -91,4 +91,4 @@ GPT 搜索续作实际只剩 8 个工具名额。原顺序用掉 1 次读取、1
 [Fake 评估](evidence/fake.json) · [签名前缀恢复](evidence/prefix-recovery.json)
 
 下一轮冷启动前仍需验证 Flash 回归的局部编译修复，以及 GPT 分页的低预算回归续作。
-复用本轮账本和已归档的桌面结果。
+复用本轮账本和已归档的桌面结果。[JG-0194 的续验结果](../JG-0194-bounded-repair-context/README.md)

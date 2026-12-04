@@ -423,6 +423,7 @@ impl<'a> RequestMode<'a, '_> {
             Self::Repair(view) | Self::CompactRepair(view)
                 if view.awaiting_registered_edit()
                     || view.repairs_observed_regression_helper()
+                    || view.repairs_local_regression_method()
                     || view.repairs_unresolved_names() =>
             {
                 768

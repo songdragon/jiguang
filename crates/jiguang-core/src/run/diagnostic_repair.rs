@@ -42,6 +42,7 @@ enum Cause {
         missing_helper: Option<String>,
         lexical_failure: bool,
         rebuild_fixture: bool,
+        local_method_error: bool,
     },
     SignatureLint(signature_lint::Caller),
     MinimumRustVersion,
@@ -198,7 +199,17 @@ impl DiagnosticRepair {
             }
         }
         let source = match stage {
-            Stage::Edit => self.recent_source(history),
+            Stage::Edit => self.recent_source(history).map(|(version, source)| {
+                let source = if self.local_regression_method() {
+                    assertion::numbered_window(
+                        source,
+                        self.hunk_line.saturating_sub(14)..=self.hunk_line.saturating_add(6),
+                    )
+                } else {
+                    source
+                };
+                (version, source)
+            }),
             _ => None,
         };
         let directory = self
@@ -551,7 +562,7 @@ impl DiagnosticRepair {
     }
 
     fn needs_fixture_example(&self) -> bool {
-        matches!(self.cause, Cause::RegressionBuild { .. })
+        (matches!(self.cause, Cause::RegressionBuild { .. }) && !self.local_regression_method())
             || self.rejected_cli_argument().is_some()
             || self.required_cli_argument().is_some()
             || self.fixture_setup_needs_prefix()
@@ -686,6 +697,16 @@ impl DiagnosticRepair {
 
     fn local_delimiter(&self) -> bool {
         self.delimiter_context_before().is_some()
+    }
+
+    fn local_regression_method(&self) -> bool {
+        matches!(
+            self.cause,
+            Cause::RegressionBuild {
+                local_method_error: true,
+                ..
+            }
+        )
     }
 
     fn delimiter_context_before(&self) -> Option<usize> {
@@ -1339,6 +1360,10 @@ impl RepairView<'_> {
         matches!(self.focus.cause, Cause::RegressionBuild { .. })
     }
 
+    pub(super) fn repairs_local_regression_method(&self) -> bool {
+        self.focus.local_regression_method() && self.source.is_some()
+    }
+
     pub(super) fn rebuilds_fixture(&self) -> bool {
         self.focus.rebuild_fixture() && self.line_edit.is_some()
     }
@@ -1653,6 +1678,17 @@ impl RepairView<'_> {
                 regression_build::fixture_rebuild_request(context, self, max_output_tokens)
         {
             return request;
+        }
+        if self.focus.local_regression_method()
+            && let Some((version, source)) = self.source
+        {
+            return regression_build::method_request(
+                context,
+                self,
+                version,
+                source,
+                max_output_tokens,
+            );
         }
         let span = self.focus.diagnostic.lines().count().max(3);
         let mut action = match self.stage {

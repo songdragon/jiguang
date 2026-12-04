@@ -296,6 +296,13 @@ impl<'a> SourceView<'a> {
         })
     }
 
+    pub(super) fn shows_fake_launch(&self) -> bool {
+        self.source_view.iter().any(|file| {
+            file.source.contains("CARGO_BIN_EXE_jiguang")
+                && file.source.contains("\"--fake-script\"")
+        })
+    }
+
     pub(super) fn clear_digests(&mut self) {
         for file in &mut self.source_view {
             file.expected_sha256 = None;
