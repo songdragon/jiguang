@@ -223,7 +223,7 @@
 | [JG-0215](JG-0215-repair-named-regression-in-budget/README.md) | 在原余额内修复已点名的回归覆盖 | P0 | 已完成 | JG-0213 |
 | [JG-0216](JG-0216-limit-grounded-first-edit-effort/README.md) | 已读目标源码时调整 Flash 首写推理强度 | P0 | 已完成 | JG-0214 |
 | [JG-0217](JG-0217-calibrate-focused-review-closeout/README.md) | 根据同任务回执估算已验证的局部终审请求 | P0 | 进行中 | JG-0215 |
-| [JG-0218](JG-0218-ground-cli-regression-invocation/README.md) | 对齐 CLI 回归的启动示例和失败诊断 | P0 | 进行中 | JG-0216 |
+| [JG-0218](JG-0218-ground-cli-regression-invocation/README.md) | 对齐 CLI 回归的启动示例和失败诊断 | P0 | 已完成 | JG-0216 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

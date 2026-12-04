@@ -1,0 +1,82 @@
+{
+  "glm-search": {
+    "provider": "glm",
+    "cli_exit_code": 1,
+    "grade": {
+      "task": "search",
+      "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+      "scope": false,
+      "lint_intact": true,
+      "lint_exemptions_added": [],
+      "unchanged": true,
+      "checks": {},
+      "patch_sha256": "e78f2064144dfee9a807d39e0193eafbb5806177a17022642f822b5357ff7c64",
+      "pass": false
+    },
+    "metrics": {
+      "source_sha256": "e17031ba915c03cd2867cb1194538e4c51227c9af9b7f90764332a6b7377458b",
+      "run": "a1116a8d-3905-42e0-9e6a-cb9d4d2ce55f",
+      "binding": {
+        "provider": "messages",
+        "vendor": "anthropic",
+        "model": "glm-5.4",
+        "endpoint": "https://open.bigmodel.cn/api/anthropic/v1/messages"
+      },
+      "profile": "baseline-v1",
+      "model_errors": [],
+      "first_write": {
+        "event_seq": 22,
+        "model_requests": 1,
+        "known_input_tokens": 2944,
+        "known_output_tokens": 2014,
+        "paths": [
+          "crates/jiguang-platform/src/tools.rs"
+        ]
+      },
+      "before_write_or_settlement": {
+        "search": 2,
+        "read_file": 2
+      },
+      "observed_source_overlap": {
+        "numbered_reads": 2,
+        "numbered_lines": 100,
+        "overlapping_numbered_lines": 0,
+        "reads_with_overlap": 0,
+        "reads_with_no_new_numbered_lines": 0
+      },
+      "same_snapshot_same_result_verification_repeats": 0,
+      "report": {
+        "outcome": "budget_exhausted",
+        "known_tokens": 16523,
+        "estimated_tokens": 0,
+        "unmeasured_requests": 0,
+        "token_budget_overrun": 0,
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "regression",
+            "reason": "failed"
+          }
+        ],
+        "workspace_snapshot": {
+          "fingerprint": "c275451c0cd8782e659dfdeb5924bcc9c7c7d0a54e588cb94df615dd2d016003",
+          "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+        },
+        "steps": 4,
+        "tools": 20,
+        "message": "Token budget has 9477 remaining. Required context is estimated at 10950 input tokens and needs 16 output tokens."
+      }
+    }
+  }
+}

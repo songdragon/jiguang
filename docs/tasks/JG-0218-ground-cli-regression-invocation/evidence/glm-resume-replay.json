@@ -1,0 +1,11 @@
+{
+  "glm-repair": {
+    "remaining": 9477,
+    "outcome": "budget_exhausted",
+    "message": "Token budget has 9477 remaining. Required context is estimated at 21484 input tokens and needs 2048 output tokens.",
+    "reservation": null,
+    "step_before": 69,
+    "model_started": false,
+    "profile": "baseline-v1"
+  }
+}

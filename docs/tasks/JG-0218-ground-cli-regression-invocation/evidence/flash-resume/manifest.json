@@ -1,0 +1,15 @@
+{
+  "source_commit": "3116eb6e45e18af802c34c6d5531c8d2c9398128",
+  "binary_sha256": "397a0d6e29c8192fb19d5f375b14658f67e3fab8e235027f62661d4f89c424ac",
+  "remaining_budget": {
+    "steps": 29,
+    "tools": 26,
+    "tokens": 5519,
+    "seconds": 336,
+    "request_seconds": 80,
+    "input_bytes": 32000,
+    "output_tokens": 6000
+  },
+  "source_patch_sha256": "893f4b6c8b737bf2b31b91571f1c47ec0edfa870e3833de84f20b8acefe8a9fb",
+  "checkpoint_after_seq": 69
+}
