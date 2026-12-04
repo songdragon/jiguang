@@ -35,7 +35,15 @@ const OBSERVED_FAKE_CLI_RESUME: &str = concat!(
     "Use a fixture change that invalidates the old evidence and still permits the criterion to pass. Make an assertion on the second Run's exact page before testing other Tasks. Compare against rows selected by that Run ID, then apply the requested cursor and limit."
 );
 const FLASH_FAKE_CLI_SETUP: &str = "Reuse the needed helpers in one focused test. Preserve checked Git initialization and CLI exit status.";
-const FLASH_FAKE_CLI_RESUME: &str = "Launch via Fixture::run with [\"run\", goal, \"--accept\", &acceptance], matching verify and exit 0. Read task.id, change a fixture file and use the same helper with [\"resume\", &task_id]. Require distinct run_started IDs. Compute the expected second-Run page by filtering unfiltered JSONL before applying cursor and limit.";
+const FLASH_FAKE_CLI_RESUME: &str = concat!(
+    "Use the helper with separate argv and Fake script arguments. With fixture input `initial`, use these launch calls:\n",
+    "let accept = fixture.acceptance(\"expected\", initial);\n",
+    "let status = fixture.run(&[\"run\", goal, \"--accept\", &accept], &[verify(\"behavior\")], 0);\n",
+    "let task_id = status[\"task\"][\"id\"].as_str().unwrap();\n",
+    "Write a different workspace file so the cmp criterion still passes. Then call:\n",
+    "fixture.run(&[\"resume\", task_id], &[verify(\"behavior\")], 0);\n",
+    "Read distinct run_id values from run_started rows of status --events JSONL. Task-only rows can have null run_id. Compute the expected page from the unfiltered stream."
+);
 pub(crate) const FAKE_CLI_FIXTURE: &str = concat!(
     "Create tempdir/repo as the Git workspace and use the sibling tempdir/state for --data-dir. Run workspace_setup_argv inside repo, and check that it succeeds. Start std::process::Command::new(env!(\"CARGO_BIN_EXE_jiguang\")) from repo. Write fixture_contents and serialize only the script array. Pass each run_args entry as one argument, including inline JSON after --accept. Its argv runs an external program. ",
     "Read the Task ID from task.id in status --json and Run IDs from the top-level run_id of run_started rows in status --events. For two Runs of one Task, invalidate the first Run's verification by changing a fixture file, then resume with the original Task ID and the Fake script. Account for task-level rows with a null run_id in run-filter assertions. ",
