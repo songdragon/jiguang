@@ -1,0 +1,49 @@
+{
+  "remaining_tokens": 10786,
+  "input_bytes": 9331,
+  "reservation": {
+    "input": {
+      "method": "encoded_bytes",
+      "tokens": 9459
+    },
+    "output_tokens": 1327
+  },
+  "tool": "edit_lines",
+  "parameters": {
+    "additionalProperties": false,
+    "properties": {
+      "end_line": {
+        "enum": [
+          164
+        ],
+        "type": "integer"
+      },
+      "new": {
+        "enum": [
+          "            .query_map(\n                params![task_id, after, run_id, limit.map_or(-1, i64::from)],\n                |row| row.get::<_, String>(0),\n            )"
+        ],
+        "type": "string"
+      },
+      "start_line": {
+        "enum": [
+          162
+        ],
+        "type": "integer"
+      },
+      "version_id": {
+        "enum": [
+          33
+        ],
+        "type": "integer"
+      }
+    },
+    "required": [
+      "version_id",
+      "start_line",
+      "end_line",
+      "new"
+    ],
+    "type": "object"
+  },
+  "only_observed_formatter_range": true
+}

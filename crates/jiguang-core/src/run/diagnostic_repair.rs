@@ -426,7 +426,10 @@ impl DiagnosticRepair {
     ) -> Option<LineEdit<'a>> {
         let (version, primary) = source?;
         let profile = context.profile;
-        if profile == ProfileId::DeepSeekFlashMessagesV19 && matches!(self.cause, Cause::Formatter)
+        if matches!(
+            profile,
+            ProfileId::DeepSeekFlashMessagesV19 | ProfileId::OpenAiResponsesV9
+        ) && matches!(self.cause, Cause::Formatter)
         {
             return formatter_line_edit(version, primary, &self.diagnostic);
         }
