@@ -1088,7 +1088,7 @@ impl Context<'_> {
         ModelRequest {
             items: vec![
                 PromptItem::Instructions(
-                    "Wire the task's CLI options through dispatch to the current dependency method. Send the edits together. Use exact paths, versions and old text. The runtime reruns behavior.",
+                    "Wire the task's CLI options through the declaration, dispatch and handler to the current dependency method. Use a small named options struct for related handler arguments when extending its parameter list. Define it with the handler, and pass it from the observed caller. Submit every dependent edit together so the change compiles and preserves existing defaults. Use exact paths, versions and old text. The runtime reruns behavior.",
                 ),
                 PromptItem::LocalizedRepair(facts),
             ],

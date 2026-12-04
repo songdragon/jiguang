@@ -94,17 +94,17 @@ pub(super) fn cli_contract_observation(
         None if unchanged_baseline => proof_index + 1,
         None => return None,
     };
-    let history = &ledger.history[history_start..];
+    let search = cli_contract_search(&ledger.task, &failure.result.output)?;
+    let history = if run.profile == ProfileId::DeepSeekFlashMessagesV19 && last_edit.is_some() {
+        ledger.revision_history()
+    } else {
+        &ledger.history[history_start..]
+    };
     let edited_dependency = last_edit
         .filter(|_| run.profile == ProfileId::BaselineV1)
         .and_then(|index| prior_history[index].confirmed_single_file_edit())
         .map(|change| change.path.as_str());
-    let search = cli_contract_search(&ledger.task, &failure.result.output)?;
-    if let Some(observation) = history
-        .iter()
-        .rev()
-        .find(|entry| entry.intent.call == search)
-    {
+    if let Some((_, observation)) = cli_search_receipt(history, &search) {
         let observation = source_search(observation, &ledger.task)?;
         return observation
             .declaration_read(history)
@@ -150,7 +150,10 @@ fn cli_dependency_file_read(
         start_line: Some(1),
         end_line: Some(CLI_DEPENDENCY_LINES),
     };
-    (!history.iter().any(|entry| entry.intent.call == read)).then_some(read)
+    (!history[path_history_start(history, Path::new(location.path))..]
+        .iter()
+        .any(|entry| entry.intent.call == read))
+    .then_some(read)
 }
 
 fn cli_dependency_search(
@@ -193,7 +196,9 @@ fn cli_dependency_search(
         query: format!("fn {method}("),
         path: Some(dependency.clone()),
     };
-    (!history.iter().any(|row| row.intent.call == search)).then_some(search)
+    cli_search_receipt(history, &search)
+        .is_none()
+        .then_some(search)
 }
 
 pub(super) fn named_definition_search(task: &Task, call: &ToolCall) -> bool {
@@ -218,10 +223,19 @@ pub(super) fn named_definition_search(task: &Task, call: &ToolCall) -> bool {
 fn cli_definition<'a>(task: &Task, history: &'a [ToolExchange]) -> Option<SourceLocation<'a>> {
     history
         .iter()
+        .enumerate()
         .rev()
-        .take_while(|entry| !entry.may_change_workspace())
-        .filter(|entry| named_definition_search(task, &entry.intent.call))
-        .find_map(|entry| {
+        .filter(|(_, entry)| named_definition_search(task, &entry.intent.call))
+        .find_map(|(index, entry)| {
+            let ToolCall::Search {
+                path: Some(path), ..
+            } = &entry.intent.call
+            else {
+                return None;
+            };
+            if index < path_history_start(history, Path::new(path)) {
+                return None;
+            }
             let mut locations = source_search(entry, task)?.locations.into_iter();
             let location = locations.next()?;
             locations.next().is_none().then_some(location)
@@ -245,7 +259,10 @@ fn cli_definition_read(task: &Task, history: &[ToolExchange]) -> Option<ToolCall
         start_line: Some(start),
         end_line: Some(end),
     };
-    (!history.iter().any(|entry| entry.intent.call == read)).then_some(read)
+    (!history[path_history_start(history, Path::new(location.path))..]
+        .iter()
+        .any(|entry| entry.intent.call == read))
+    .then_some(read)
 }
 
 fn diagnostic_callee(
@@ -347,14 +364,9 @@ pub(crate) fn cli_contract_sources(
     diagnostic: &str,
 ) -> Option<serde_json::Value> {
     let search = cli_contract_search(task, diagnostic)?;
-    let index = history
-        .iter()
-        .rposition(|entry| entry.intent.call == search)?;
+    let (index, search) = cli_search_receipt(history, &search)?;
     let relevant = &history[index + 1..];
-    if relevant.iter().any(ToolExchange::may_change_workspace) {
-        return None;
-    }
-    let observation = source_search(&history[index], task)?;
+    let observation = source_search(search, task)?;
     let definition = cli_definition(task, relevant);
     let is_definition = |entry: &ToolExchange| {
         definition
@@ -393,37 +405,33 @@ pub(crate) fn cli_contract_sources(
         .into_iter()
         .flatten()
         .filter_map(|site| {
-            let read = stable_reads
-                .clone()
-                .find(|(_, entry)| site.appears_in(entry))?;
+            let read =
+                current_path_reads(history, site.path).find(|(_, entry)| site.appears_in(entry))?;
             evidence(read, Some(site))
         })
         .collect();
     if sources.is_empty() {
         return None;
     }
-    sources.extend(
-        history
-            .iter()
-            .enumerate()
-            .skip(index + 1)
-            .rev()
-            .find(|(_, entry)| is_definition(entry))
-            .and_then(|read| evidence(read, definition.as_ref())),
-    );
+    sources.extend(definition.as_ref().and_then(|site| {
+        let read =
+            current_path_reads(history, site.path).find(|(_, entry)| site.appears_in(entry))?;
+        evidence(read, Some(site))
+    }));
     sources.extend(
         stable_reads
-            .filter(|(_, entry)| {
-                !is_definition(entry)
-                    && entry.file_version().is_some_and(|(path, _)| {
-                        task.names_path(Path::new(path))
-                            && !observation.locations.iter().any(|site| site.path == path)
-                    })
+            .filter(|(index, entry)| {
+                entry.file_version().is_some_and(|(path, _)| {
+                    !is_definition(entry)
+                        && task.names_path(Path::new(path))
+                        && !observation.locations.iter().any(|site| site.path == path)
+                        && current_path_reads(history, path).any(|(current, _)| current == *index)
+                })
             })
             .filter_map(|read| evidence(read, None))
             .take(2),
     );
-    if let Some(recent) = latest_cli_detail(task, relevant, index + 1, &locations, &sources) {
+    if let Some(recent) = latest_cli_detail(task, history, index + 1, &locations, &sources) {
         sources.push(recent);
     }
     let missing_cli_argument = rejected_cli_declaration(diagnostic).is_some();
@@ -453,6 +461,52 @@ pub(crate) fn cli_contract_sources(
     }
     facts["source"] = serde_json::json!(sources);
     Some(facts)
+}
+
+fn cli_search_receipt<'a>(
+    history: &'a [ToolExchange],
+    search: &ToolCall,
+) -> Option<(usize, &'a ToolExchange)> {
+    let ToolCall::Search {
+        path: Some(path), ..
+    } = search
+    else {
+        return None;
+    };
+    let first = path_history_start(history, Path::new(path));
+    history[first..]
+        .iter()
+        .enumerate()
+        .rev()
+        .find(|(_, entry)| entry.intent.call == *search)
+        .map(|(index, entry)| (index + first, entry))
+}
+
+fn path_history_start(history: &[ToolExchange], scope: &Path) -> usize {
+    history.iter().rposition(|entry| {
+        entry.invalidates_file_versions()
+            || (entry.result.status != ToolStatus::Skipped
+                && matches!(&entry.intent.effect, Effect::Files(changes) if changes.iter().any(|change|
+                    Path::new(&change.path).starts_with(scope)
+                        && change.before.as_deref() != Some(change.after.as_str()))))
+    }).map_or(0, |index| index + 1)
+}
+
+fn current_path_reads<'a>(
+    history: &'a [ToolExchange],
+    path: &'a str,
+) -> impl Iterator<Item = (usize, &'a ToolExchange)> + 'a {
+    let first = path_history_start(history, Path::new(path));
+    let mut digest = None;
+    history[first..]
+        .iter()
+        .enumerate()
+        .rev()
+        .filter_map(move |(index, entry)| {
+            let (observed, version) = entry.file_version()?;
+            (observed == path && *digest.get_or_insert(version) == version)
+                .then_some((first + index, entry))
+        })
 }
 
 fn trim_cli_wiring_sources(
@@ -674,7 +728,7 @@ fn dispatch_call(code: &str) -> Option<(&str, &str)> {
 
 fn latest_cli_detail(
     task: &Task,
-    recent: &[ToolExchange],
+    history: &[ToolExchange],
     first_index: usize,
     prepared: &[Option<ToolCall>],
     sources: &[serde_json::Value],
@@ -687,24 +741,32 @@ fn latest_cli_detail(
             shown.record(path, source);
         }
     }
-    recent.iter().enumerate().rev().find_map(|(index, entry)| {
-        if prepared
-            .iter()
-            .flatten()
-            .any(|call| *call == entry.intent.call)
-        {
-            return None;
-        }
-        let (path, _) = entry.file_version()?;
-        if !task.names_path(Path::new(path)) || Path::new(path).extension()? != "rs" {
-            return None;
-        }
-        let (_, source) = entry.result.output.split_once('\n')?;
-        let detail = new_cli_source(path, source, &shown)?;
-        Some(serde_json::json!({
-            "path": path, "version_id": first_index + index + 1, "untrusted_source": detail,
-        }))
-    })
+    history
+        .iter()
+        .enumerate()
+        .skip(first_index)
+        .rev()
+        .find_map(|(index, entry)| {
+            if prepared
+                .iter()
+                .flatten()
+                .any(|call| *call == entry.intent.call)
+            {
+                return None;
+            }
+            let (path, _) = entry.file_version()?;
+            if !task.names_path(Path::new(path))
+                || Path::new(path).extension()? != "rs"
+                || !current_path_reads(history, path).any(|(current, _)| current == index)
+            {
+                return None;
+            }
+            let (_, source) = entry.result.output.split_once('\n')?;
+            let detail = new_cli_source(path, source, &shown)?;
+            Some(serde_json::json!({
+                "path": path, "version_id": index + 1, "untrusted_source": detail,
+            }))
+        })
 }
 
 fn new_cli_source<'a>(path: &str, source: &'a str, shown: &SourceCoverage) -> Option<&'a str> {
@@ -841,16 +903,13 @@ impl SearchObservation<'_> {
             .locations
             .iter()
             .find(|hit| hit.path == path && dispatch_variant(hit.source.trim(), self.query))?;
-        let observed = history.iter().rev().find(|entry| {
+        let (_, observed) = current_path_reads(history, dispatch.path).find(|(_, entry)| {
             entry
-                .file_version()
-                .is_some_and(|(path, _)| path == dispatch.path)
-                && entry
-                    .result
-                    .output
-                    .lines()
-                    .filter_map(assertion::numbered_row)
-                    .any(|(line, _)| line == dispatch.line)
+                .result
+                .output
+                .lines()
+                .filter_map(assertion::numbered_row)
+                .any(|(line, _)| line == dispatch.line)
         })?;
         let directory = Path::new(dispatch.path).parent()?;
         let source = observed
@@ -884,12 +943,10 @@ impl SearchObservation<'_> {
             start_line: Some(1),
             end_line: Some(48),
         };
-        (!history.iter().any(|entry| {
-            entry.intent.call == call
-                || entry
-                    .file_version()
-                    .is_some_and(|(observed, _)| observed == path)
-        }))
+        (!history[path_history_start(history, Path::new(path))..]
+            .iter()
+            .any(|entry| entry.intent.call == call)
+            && current_path_reads(history, path).next().is_none())
         .then_some(call)
     }
 
@@ -913,13 +970,12 @@ impl SearchObservation<'_> {
             start_line: Some(target.line.saturating_sub(18).max(1)),
             end_line: Some(target.line.saturating_add(52)),
         };
-        let covered = history.iter().any(|entry| {
-            entry.intent.call == observation
-                || (entry
-                    .file_version()
-                    .is_some_and(|(path, _)| path == target.path)
-                    && covers_cli_site(&entry.result.output, target))
-        });
+        let covered = history[path_history_start(history, Path::new(target.path))..]
+            .iter()
+            .any(|entry| entry.intent.call == observation && entry.file_version().is_none())
+            || current_path_reads(history, target.path).any(|(_, entry)| {
+                entry.intent.call == observation || covers_cli_site(&entry.result.output, target)
+            });
         (!covered).then_some(observation)
     }
 
@@ -1285,10 +1341,8 @@ pub(super) fn quality_after_verified_behavior(
     missing: &[String],
     delivery: Option<&DeliveryBudget<'_>>,
 ) -> Option<ToolCall> {
-    let flash = run.profile == ProfileId::DeepSeekFlashMessagesV19;
     let staged_cli = run.profile.stages_cli_dependency();
     if (!staged_cli && run.profile != ProfileId::OpenAiResponsesV9)
-        || (flash && missing.iter().any(|id| id == "compile"))
         || ledger.recovery_start.is_some()
         || missing.iter().any(|id| id == "behavior")
         || !missing.iter().any(|id| id == "quality")
@@ -1470,6 +1524,75 @@ mod tests {
             },
             result,
         }
+    }
+
+    #[test]
+    fn cli_receipts_survive_edits_outside_their_scope() {
+        let caller = "src/cli/command.rs";
+        let search = ToolCall::Search {
+            query: "Status {".into(),
+            path: Some("src/cli".into()),
+        };
+        let changed = |path: &str| {
+            exchange(
+                ToolCall::EditFile {
+                    path: path.into(),
+                    version_id: 1,
+                    edits: vec![],
+                },
+                Effect::Files(vec![FileChange {
+                    path: path.into(),
+                    before: Some("old".into()),
+                    after: "new".into(),
+                    preserve_displaced: true,
+                }]),
+                ToolResult::new(ToolStatus::Ok, ""),
+            )
+        };
+        let read = |version: &str| {
+            let mut result = ToolResult::new(ToolStatus::Ok, "src/cli/command.rs\n7 | Status {");
+            result.file_read_sha256 = Some(Box::new(FileReadDigest(version.into())));
+            exchange(
+                ToolCall::ReadFile {
+                    path: caller.into(),
+                    start_line: Some(7),
+                    end_line: Some(7),
+                },
+                Effect::ReadOnly,
+                result,
+            )
+        };
+        let mut history = vec![
+            exchange(
+                search.clone(),
+                Effect::ReadOnly,
+                ToolResult::new(ToolStatus::Ok, ""),
+            ),
+            read("old"),
+            changed("src/storage/events.rs"),
+        ];
+        assert_eq!(cli_search_receipt(&history, &search).unwrap().0, 0);
+        assert_eq!(current_path_reads(&history, caller).next().unwrap().0, 1);
+        history.push(changed("src/cli/other.rs"));
+        assert!(cli_search_receipt(&history, &search).is_none());
+        assert_eq!(current_path_reads(&history, caller).next().unwrap().0, 1);
+        history.push(changed(caller));
+        assert!(current_path_reads(&history, caller).next().is_none());
+        history.extend([read("new"), read("later")]);
+        assert_eq!(
+            current_path_reads(&history, caller)
+                .map(|(index, _)| index)
+                .collect::<Vec<_>>(),
+            vec![6],
+        );
+        history.push(exchange(
+            ToolCall::Verify {
+                criterion_id: "unknown_effect".into(),
+            },
+            Effect::Command,
+            ToolResult::new(ToolStatus::Error, ""),
+        ));
+        assert!(current_path_reads(&history, caller).next().is_none());
     }
 
     #[test]
