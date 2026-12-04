@@ -94,3 +94,19 @@ CLI 分派、处理函数和当前依赖签名，首次重新读取只涉及已�
 这四次真实续作新增 24,503 token，未重复运行桌面应用。最后构建的 Rust 格式检查、
 严格 Clippy 和锁定依赖的全工作区 297 项测试通过。Fake 20/20、恢复 4/4。
 [Fake 验收](evidence/regression-creation-fake.json)
+
+### 预算收紧时保留可运行的夹具源码
+
+事件 120 的相同余额回放表明，原运行已读取 `completion_contract.rs`。
+直接保留示例时，模型请求占 10,973 字节。保守估算给输出留下 1,937 token，
+低于创建文件所需的 2,048，预算器改用抽象夹具契约。该契约未提供实际
+的路径所有权、独立 Git 进程和检查退出码的实现。
+
+Flash 定向创建请求移除已观察示例的连续行号，保留实际代码，并合并重复说明。
+同一检查点的请求保留 2,481 字节夹具源码，有初始化、脚本写入和状态读取，
+只允许创建原登记文件。请求共 9,235 字节，在原 7,552 token 余额下
+预留 4,746 输入和 2,806 输出。完整示例无法继续缩减时仍可回退到夹具契约。
+[离线请求对照](evidence/observed-fixture-request.json)
+
+在原基线工作树上执行 `cargo test -p jiguang-cli --test completion_contract --locked --offline registered_acceptance_command_can_be_corrected_to_verify_in_the_same_run`，
+示例夹具通过。新构建通过格式检查、全工作区严格 Clippy 与 298 项测试。
