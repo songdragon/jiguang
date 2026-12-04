@@ -622,14 +622,16 @@ async fn drive(
         };
         let mut repair_view = recovery.view(&context);
         let preparation_read = || {
+            let failures = context.current_failures();
             if ledger.run_attempts > 0
                 && context.failed_repair().is_none()
                 && !context.restores_truncated_prewrite()
                 && !context.has_fixture_cli_argument_error()
+                && context.located_runtime_failure(&failures).is_none()
             {
                 return None;
             }
-            let windows = context.verification_windows(&context.current_failures());
+            let windows = context.verification_windows(&failures);
             context.verification_read(&windows).or_else(|| {
                 // A final model request cannot ask for a read and still consume its result.
                 (run.budget.steps == 1)

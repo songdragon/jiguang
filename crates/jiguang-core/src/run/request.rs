@@ -377,9 +377,13 @@ impl<'a> RequestMode<'a, '_> {
             failures,
             edit_ready: true,
         } = self
-            && context.unwritten_implementation(failures).is_some()
         {
-            return InputProjection::FocusedSourceRepair;
+            if context.located_runtime_failure(failures).is_some() {
+                return InputProjection::LocatedRuntimeRepair;
+            }
+            if context.unwritten_implementation(failures).is_some() {
+                return InputProjection::FocusedSourceRepair;
+            }
         }
         if self.is_scoped_recheck()
             || self.is_responses_delivery(context)
@@ -1016,6 +1020,7 @@ pub(super) fn prepare_request(
     } else {
         Vec::new()
     };
+    let runtime_repair = context.located_runtime_failure(&current_failures);
     let verification_windows = context.verification_windows(&current_failures);
     let verification_edit = context.verification_edit_ready(&verification_windows);
     let mut verification_repair =
@@ -1047,6 +1052,11 @@ pub(super) fn prepare_request(
             review_near_limit,
             remaining_requests == 1 || context.remaining_tool_calls == 0,
         )?,
+        _ if runtime_repair.is_some()
+            && let Some(projected) = verification_repair.take() =>
+        {
+            projected
+        }
         (_, Some(view)) if view.is_assertion() && context.can_use_completion_only() => {
             RequestMode::AssertionCloseout
         }
@@ -1238,8 +1248,16 @@ pub(super) fn prepare_request(
         edit.parameters["properties"]["path"]["enum"] = serde_json::json!([path]);
         verification_tools.retain(|tool| tool.name == "request_input" && !resume_fixture);
         verification_tools.push(edit);
+    } else if let Some((_, path, _)) = runtime_repair {
+        verification_tools.retain(|tool| matches!(tool.name, "read_file" | "request_input"));
+        if let Some(read) = verification_tools
+            .iter_mut()
+            .find(|tool| tool.name == "read_file")
+        {
+            read.parameters["properties"]["path"]["enum"] = serde_json::json!([path]);
+        }
     }
-    let support_paths = if remaining_requests <= 1 {
+    let support_paths = if remaining_requests <= 1 || runtime_repair.is_some() {
         Vec::new()
     } else if let Some(repair) = review_repair {
         if repair.support_reads(context.history).next().is_some() {

@@ -253,11 +253,16 @@ impl Context<'_> {
         if let Some(windows) = self.prewrite_behavior_windows() {
             return windows;
         }
-        if let Some((_, path, line)) = self.located_implementation_failure(failures) {
+        if let Some((failure, path, line)) = self.located_implementation_failure(failures) {
+            let (before, after) = if failure["criterion_id"] == "behavior" {
+                (18, 34)
+            } else {
+                (5, 78)
+            };
             return vec![SourceWindow {
                 path: path.into(),
-                start: line.saturating_sub(5).max(1),
-                end: line.saturating_add(78),
+                start: line.saturating_sub(before).max(1),
+                end: line.saturating_add(after),
             }];
         }
         if let Some(quality) = self.closeout_quality_failure(failures) {
@@ -648,6 +653,9 @@ impl Context<'_> {
         if self.profile != ProfileId::BaselineV1 {
             return None;
         }
+        if let Some(located) = self.located_runtime_failure(failures) {
+            return Some(located);
+        }
         let [failure] = failures else {
             return None;
         };
@@ -668,6 +676,27 @@ impl Context<'_> {
             && path.extension().is_some_and(|extension| extension == "rs")
             && self.task.names_path(path)
             && self.changed_paths.iter().any(|changed| changed == name))
+        .then_some((failure, name, line))
+    }
+
+    pub(crate) fn located_runtime_failure<'a>(
+        &self,
+        failures: &'a [Value],
+    ) -> Option<(&'a Value, &'a str, usize)> {
+        if self.profile != ProfileId::BaselineV1 || self.recovery_start.is_some() {
+            return None;
+        }
+        let (failure, diagnostic) = runtime_failure_with_quality(failures)?;
+        let (path, line) = unique_rust_location(diagnostic)?;
+        let name = path.to_str()?;
+        (self.task.names_path(path)
+            && self.changed_paths.iter().any(|changed| changed == name)
+            && !self.task.acceptance_criteria.iter().any(|check| {
+                check
+                    .after_write
+                    .as_deref()
+                    .is_some_and(|registered| Path::new(registered) == path)
+            }))
         .then_some((failure, name, line))
     }
 
@@ -941,28 +970,37 @@ impl Context<'_> {
             );
         }
         if edit_ready
-            && let Some((failure, path, _)) = self.located_implementation_failure(failures)
+            && let Some((failure, path, line)) = self.located_implementation_failure(failures)
             && let Some(source) = self.verification_view(windows)
         {
-            let instructions = if self.last_turn_hit_output_limit {
+            let mut facts = json!({
+                "implementation_path": path,
+                "failed_registered_check": {
+                    "criterion_id": failure["criterion_id"],
+                    "untrusted_diagnostic": failure["untrusted_diagnostic"],
+                },
+                "remaining_checks": self.missing_criteria,
+            });
+            let instructions = if let Some((_, quality)) = runtime_failure_with_quality(failures)
+                && failure["criterion_id"] == "behavior"
+            {
+                facts["failed_registered_check"]["untrusted_diagnostic"] = json!(
+                    failure["untrusted_diagnostic"]
+                        .as_str()
+                        .and_then(runtime_panic_line)
+                        .map(|text| text.chars().take(512).collect::<String>())
+                );
+                facts["related_quality_diagnostic"] = json!({
+                    "line": line,
+                    "untrusted_excerpt": source_view::complete_prefix(quality, 320),
+                });
+                "Repair the production behavior failure before changing the regression. Use the current version and exact source in one edit_file call. Trace the panic to the faulty computation and verify the bounds and units for every relevant input. The quality report locates nearby code and may identify a separate issue. Preserve the existing checks and lint policy. The runtime reruns the registered checks."
+            } else if self.last_turn_hit_output_limit {
                 "The previous response reached the output limit. Submit one edit_file call directly with the shown version_id. Use short exact old/new fragments for the lines that need to change. Preserve the other task requirements. The runtime reruns the registered checks."
             } else {
                 "Fix the recorded implementation failure. Copy the version_id shown in source_view and the exact old text without line labels into one edit_file call. Preserve the other task requirements. The runtime reruns the registered checks."
             };
-            return self.versioned_repair_request(
-                source,
-                output,
-                tools,
-                instructions,
-                json!({
-                    "implementation_path": path,
-                    "failed_registered_check": {
-                        "criterion_id": failure["criterion_id"],
-                        "untrusted_diagnostic": failure["untrusted_diagnostic"],
-                    },
-                    "remaining_checks": self.missing_criteria,
-                }),
-            );
+            return self.versioned_repair_request(source, output, tools, instructions, facts);
         }
         if edit_ready
             && local_compiler_failure(failures, self.task).is_none()
@@ -1330,6 +1368,31 @@ fn fixture_panics<'a>(
 fn cli_argument_error(message: &str) -> bool {
     message.starts_with("error: unexpected argument '")
         || (message.starts_with("error: invalid value '") && message.contains(" for '--"))
+}
+
+fn runtime_failure_with_quality(failures: &[Value]) -> Option<(&Value, &str)> {
+    let behavior = failures
+        .iter()
+        .find(|failure| failure["criterion_id"] == "behavior")?;
+    runtime_panic_line(behavior["untrusted_diagnostic"].as_str()?)?;
+    let quality = failures
+        .iter()
+        .find(|failure| failure["criterion_id"] == "quality")?;
+    Some((behavior, quality["untrusted_diagnostic"].as_str()?))
+}
+
+fn runtime_panic_line(diagnostic: &str) -> Option<&str> {
+    diagnostic
+        .lines()
+        .find(|line| panic_site(line).is_some() || line.contains("panicked with message "))
+}
+
+fn unique_rust_location(diagnostic: &str) -> Option<(&Path, usize)> {
+    let mut sites = diagnostic.lines().filter_map(compiler_location);
+    let (path, line) = sites.next()?;
+    (path.extension().is_some_and(|extension| extension == "rs")
+        && sites.all(|site| site == (path, line)))
+    .then_some((path, line))
 }
 
 fn fixture_test_name(log: &str) -> Option<&str> {
@@ -2052,6 +2115,26 @@ mod tests {
                 .iter()
                 .any(|window| window.contains(fixture.path, 103))
         );
+    }
+
+    #[test]
+    fn runtime_panic_uses_one_observed_rust_location_without_treating_the_lint_as_the_panic() {
+        let mut failures = [
+            json!({"criterion_id": "behavior", "untrusted_diagnostic":
+                   "Workspace scan worker: task 23 panicked with message \"attempt to subtract with overflow\""}),
+            json!({"criterion_id": "quality", "untrusted_diagnostic":
+                   "error: variable does not need to be mutable\n --> src/tools.rs:684:9\n --> src/tools.rs:684:13"}),
+        ];
+        let (behavior, quality) = runtime_failure_with_quality(&failures).unwrap();
+        assert_eq!(behavior["criterion_id"], "behavior");
+        assert_eq!(
+            unique_rust_location(quality),
+            Some((Path::new("src/tools.rs"), 684))
+        );
+        assert!(unique_rust_location(&format!("{quality}\n --> src/other.rs:5:1")).is_none());
+        assert!(unique_rust_location(" --> src/tools.py:684:1").is_none());
+        failures[0]["untrusted_diagnostic"] = json!("A normal failing assertion");
+        assert!(runtime_failure_with_quality(&failures).is_none());
     }
 
     #[test]

@@ -1,0 +1,228 @@
+{
+  "panic-control": {
+    "glm-runtime-create": {
+      "remaining": 21042,
+      "outcome": "needs_input",
+      "message": "Captured the next request locally.",
+      "reservation": {
+        "input": {
+          "method": "encoded_bytes",
+          "tokens": 17484
+        },
+        "output_tokens": 3558
+      },
+      "step_before": 37,
+      "model_started": true,
+      "profile": "baseline-v1",
+      "auto_tools": [
+        {
+          "path": "crates",
+          "query": "fn search",
+          "tool": "search"
+        },
+        {
+          "end_line": 471,
+          "path": "crates/jiguang-platform/src/tools.rs",
+          "start_line": 395,
+          "tool": "read_file"
+        },
+        {
+          "path": "crates/jiguang-platform/src/tools.rs",
+          "query": "fn error(",
+          "tool": "search"
+        },
+        {
+          "end_line": 737,
+          "path": "crates/jiguang-platform/src/tools.rs",
+          "start_line": 715,
+          "tool": "read_file"
+        },
+        {
+          "end_line": 704,
+          "path": "crates/jiguang-platform/src/tools.rs",
+          "start_line": 672,
+          "tool": "read_file"
+        },
+        {
+          "end_line": 36,
+          "path": "crates/jiguang-core/src/tool_specs.rs",
+          "start_line": 1,
+          "tool": "read_file"
+        }
+      ],
+      "bytes": 17356,
+      "tools": [
+        "apply_patch",
+        "request_input"
+      ],
+      "thinking": {
+        "type": "disabled"
+      },
+      "has_inline_accept": false,
+      "has_setup": false,
+      "has_call_shape": false,
+      "has_required_contract": false,
+      "has_panic": true,
+      "has_observed_subtraction": true,
+      "has_single_production_path": false,
+      "provider_requests": 0
+    },
+    "glm-repair": {
+      "remaining": 9477,
+      "outcome": "budget_exhausted",
+      "message": "Token budget has 9477 remaining. Required context is estimated at 21486 input tokens and needs 2048 output tokens.",
+      "reservation": null,
+      "step_before": 69,
+      "model_started": false,
+      "profile": "baseline-v1",
+      "auto_tools": [
+        {
+          "path": "crates",
+          "query": "fn search",
+          "tool": "search"
+        },
+        {
+          "end_line": 471,
+          "path": "crates/jiguang-platform/src/tools.rs",
+          "start_line": 395,
+          "tool": "read_file"
+        },
+        {
+          "path": "crates/jiguang-platform/src/tools.rs",
+          "query": "fn error(",
+          "tool": "search"
+        },
+        {
+          "end_line": 737,
+          "path": "crates/jiguang-platform/src/tools.rs",
+          "start_line": 715,
+          "tool": "read_file"
+        },
+        {
+          "end_line": 36,
+          "path": "crates/jiguang-core/src/tool_specs.rs",
+          "start_line": 1,
+          "tool": "read_file"
+        }
+      ]
+    }
+  },
+  "panic-bounded": {
+    "glm-runtime-create": {
+      "remaining": 21042,
+      "outcome": "needs_input",
+      "message": "Captured the next request locally.",
+      "reservation": {
+        "input": {
+          "method": "encoded_bytes",
+          "tokens": 9514
+        },
+        "output_tokens": 6000
+      },
+      "step_before": 37,
+      "model_started": true,
+      "profile": "baseline-v1",
+      "auto_tools": [
+        {
+          "path": "crates",
+          "query": "fn search",
+          "tool": "search"
+        },
+        {
+          "end_line": 471,
+          "path": "crates/jiguang-platform/src/tools.rs",
+          "start_line": 395,
+          "tool": "read_file"
+        },
+        {
+          "path": "crates/jiguang-platform/src/tools.rs",
+          "query": "fn error(",
+          "tool": "search"
+        },
+        {
+          "end_line": 737,
+          "path": "crates/jiguang-platform/src/tools.rs",
+          "start_line": 715,
+          "tool": "read_file"
+        },
+        {
+          "end_line": 718,
+          "path": "crates/jiguang-platform/src/tools.rs",
+          "start_line": 666,
+          "tool": "read_file"
+        }
+      ],
+      "bytes": 9386,
+      "tools": [
+        "request_input",
+        "edit_file"
+      ],
+      "thinking": {
+        "type": "disabled"
+      },
+      "has_inline_accept": false,
+      "has_setup": false,
+      "has_call_shape": false,
+      "has_required_contract": false,
+      "has_panic": true,
+      "has_observed_subtraction": true,
+      "has_single_production_path": true,
+      "provider_requests": 0
+    },
+    "glm-repair": {
+      "remaining": 9477,
+      "outcome": "needs_input",
+      "message": "Captured the next request locally.",
+      "reservation": {
+        "input": {
+          "method": "receipt_calibrated",
+          "tokens": 3782
+        },
+        "output_tokens": 5695
+      },
+      "step_before": 69,
+      "model_started": true,
+      "profile": "baseline-v1",
+      "auto_tools": [
+        {
+          "path": "crates",
+          "query": "fn search",
+          "tool": "search"
+        },
+        {
+          "end_line": 471,
+          "path": "crates/jiguang-platform/src/tools.rs",
+          "start_line": 395,
+          "tool": "read_file"
+        },
+        {
+          "path": "crates/jiguang-platform/src/tools.rs",
+          "query": "fn error(",
+          "tool": "search"
+        },
+        {
+          "end_line": 737,
+          "path": "crates/jiguang-platform/src/tools.rs",
+          "start_line": 715,
+          "tool": "read_file"
+        }
+      ],
+      "bytes": 9353,
+      "tools": [
+        "request_input",
+        "edit_file"
+      ],
+      "thinking": {
+        "type": "disabled"
+      },
+      "has_inline_accept": false,
+      "has_setup": false,
+      "has_call_shape": false,
+      "has_required_contract": false,
+      "has_panic": true,
+      "has_observed_subtraction": true,
+      "has_single_production_path": true,
+      "provider_requests": 0
+    }
+  }
+}

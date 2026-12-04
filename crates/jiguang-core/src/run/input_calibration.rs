@@ -98,6 +98,7 @@ pub(super) enum InputProjection {
     FocusedReview,
     CompactFlashFirstEdit,
     FocusedSourceRepair,
+    LocatedRuntimeRepair,
 }
 
 #[derive(Default)]
@@ -233,7 +234,9 @@ impl InputCalibration {
         let concordant_pair =
             matches!(projection, InputProjection::Responses) && samples.concordant_pair(shape);
         let growth = match projection {
-            InputProjection::ResponsesSource | InputProjection::ScopedReview => {
+            InputProjection::ResponsesSource
+            | InputProjection::ScopedReview
+            | InputProjection::LocatedRuntimeRepair => {
                 samples.source_projection_growth(shape, 2)?
             }
             InputProjection::ResponsesNamed => samples.source_projection_growth(shape, 3)?,
@@ -291,7 +294,7 @@ impl InputCalibration {
             InputProjection::CompactFlashFirstEdit => return None,
             // A repair can introduce non-ASCII diagnostics absent from discovery. Charge
             // the extra bytes and any concentration introduced by dropping ASCII history.
-            InputProjection::FocusedSourceRepair => shape
+            InputProjection::FocusedSourceRepair | InputProjection::LocatedRuntimeRepair => shape
                 .non_ascii_bytes
                 .saturating_sub(samples.largest_non_ascii_bytes)
                 .saturating_add(
@@ -555,6 +558,28 @@ mod tests {
         assert!(estimate(7_613, 2_019, projection).is_none());
         assert!(estimate(10_967, 1_794, projection).is_none());
         assert!(estimate(2_000, 100, projection).is_none());
+    }
+
+    #[test]
+    fn nearby_discovery_receipts_bound_a_located_runtime_repair() {
+        let mut calibration = InputCalibration::new(true);
+        let sample = |bytes, non_ascii_bytes| InputSample {
+            bytes,
+            non_ascii_bytes,
+            scoped_edit: false,
+        };
+        let request = sample(9_400, 1_821);
+        let projection = InputProjection::LocatedRuntimeRepair;
+        calibration.record(Some(sample(13_560, 1_794)), Some(usage(3_672)), None, true);
+        assert!(calibration.estimate(request, projection).is_none());
+        calibration.record(Some(sample(15_126, 1_800)), Some(usage(4_177)), None, true);
+        let estimate = calibration.estimate(request, projection).unwrap();
+        assert!(estimate.tokens > 3_000 && estimate.tokens + 1_536 < 9_477);
+        assert!(
+            calibration
+                .estimate(sample(4_000, 1_821), projection)
+                .is_none()
+        );
     }
 
     #[test]
