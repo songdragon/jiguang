@@ -2051,16 +2051,21 @@ fn fake_cli_recipe() -> Option<serde_json::Value> {
 }
 
 fn explicitly_updates_tool_description(goal: &str) -> bool {
+    requested_tool_descriptions(goal).next().is_some()
+}
+
+pub(crate) fn requested_tool_descriptions(goal: &str) -> impl Iterator<Item = &str> {
     goal.lines()
         .map(|line| line.trim_start().trim_start_matches("- "))
         .filter_map(|line| line.strip_prefix("Update the "))
         .filter_map(|line| line.split_once(' '))
-        .any(|(tool, request)| {
-            !tool.is_empty()
+        .filter_map(|(tool, request)| {
+            (!tool.is_empty()
                 && tool
                     .bytes()
                     .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
-                && request.starts_with("tool description")
+                && request.starts_with("tool description"))
+            .then_some(tool)
         })
 }
 

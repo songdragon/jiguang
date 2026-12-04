@@ -1,7 +1,7 @@
 use std::{collections::BTreeSet, path::Path};
 
 use crate::{
-    context::SourceCoverage,
+    context::{SourceCoverage, requested_tool_descriptions, unseen_read_range},
     event::Ledger,
     ports::{Effect, Snapshot, ToolCall, ToolExchange, ToolStatus},
     profile::ProfileId,
@@ -94,6 +94,9 @@ pub(super) fn prewrite_search_action(
     if discovery.iter().any(ToolExchange::may_change_workspace) {
         return None;
     }
+    if let Some(action) = requested_tool_source(discovery, &ledger.task, delivery) {
+        return Some(action);
+    }
     if discovery.iter().any(|entry| {
         matches!(&entry.intent.call, ToolCall::ReadFile { path, .. }
             if ledger.task.names_path(Path::new(path)))
@@ -108,6 +111,87 @@ pub(super) fn prewrite_search_action(
         .iter()
         .find_map(SearchObservation::focused_read)
         .or_else(|| refine_source_search(discovery, &observations, delivery))
+}
+
+fn requested_tool_source(
+    history: &[ToolExchange],
+    task: &Task,
+    delivery: &DeliveryBudget<'_>,
+) -> Option<ToolCall> {
+    let mut tools = requested_tool_descriptions(task.goal_without_registered_commands());
+    let tool = tools.next().filter(|name| is_rust_identifier(name))?;
+    if tools.any(|other| other != tool) {
+        return None;
+    }
+    let mut declarations = history
+        .iter()
+        .filter_map(|entry| source_search(entry, task))
+        .flat_map(|observation| observation.locations)
+        .filter(|hit| hit.path.ends_with(".rs") && identifies_function(hit.source, tool));
+    if let Some(found) = declarations.next() {
+        return declarations
+            .all(|other| other.path == found.path && other.line == found.line)
+            .then(|| unread_definition(history, &found))
+            .flatten();
+    }
+    let search = ToolCall::Search {
+        query: format!("fn {tool}"),
+        path: Some(named_source_scope(task)?),
+    };
+    (delivery.can_use_discovery_slots_before_edit(2)
+        && !history.iter().any(|entry| entry.intent.call == search))
+    .then_some(search)
+}
+
+fn identifies_function(source: &str, name: &str) -> bool {
+    let Some((qualifiers, declaration)) = source.trim_start().split_once("fn ") else {
+        return false;
+    };
+    qualifiers.split_ascii_whitespace().all(|word| {
+        matches!(
+            word,
+            "pub" | "pub(crate)" | "pub(super)" | "async" | "unsafe" | "const"
+        )
+    }) && declaration
+        .strip_prefix(name)
+        .is_some_and(|tail| tail.trim_start().starts_with(['(', '<']))
+}
+
+fn named_source_scope(task: &Task) -> Option<String> {
+    let paths = task.named_files();
+    let mut paths = paths.iter().filter(|path| {
+        path.ends_with(".rs")
+            && !task
+                .acceptance_criteria
+                .iter()
+                .any(|check| check.after_write.as_ref() == Some(path))
+    });
+    let mut scope = Path::new(paths.next()?);
+    for path in paths {
+        while !Path::new(path).starts_with(scope) {
+            scope = scope.parent()?;
+        }
+    }
+    scope
+        .to_str()
+        .filter(|path| !path.is_empty())
+        .map(str::to_owned)
+}
+
+fn unread_definition(history: &[ToolExchange], found: &SourceLocation<'_>) -> Option<ToolCall> {
+    let (start, end) = unseen_read_range(
+        history,
+        found.path,
+        found.line.saturating_sub(4).max(1),
+        found.line.saturating_add(72),
+        77,
+    )?;
+    let read = ToolCall::ReadFile {
+        path: found.path.to_owned(),
+        start_line: Some(start),
+        end_line: Some(end),
+    };
+    (!history.iter().any(|entry| entry.intent.call == read)).then_some(read)
 }
 
 pub(super) fn cli_contract_observation(
@@ -2034,5 +2118,59 @@ mod tests {
                 path: Some("src/search.rs".into()),
             }),
         );
+
+        ledger.task.goal = concat!(
+            "Update the resolve tool description.\n",
+            "Only change `src/{dispatch,handlers}.rs` and `tests/regression.rs`."
+        )
+        .into();
+        ledger.history.truncate(1);
+        assert_eq!(
+            planned_read(&ledger, &run, &baseline, 12),
+            Some(ToolCall::Search {
+                query: "fn resolve".into(),
+                path: Some("src".into()),
+            }),
+        );
+        let mut unrelated = ToolResult::new(
+            ToolStatus::Ok,
+            "src/handlers.rs sha256=current\n12 | fn another_handler() {}\n",
+        );
+        unrelated.file_read_sha256 = Some(Box::new(crate::ports::FileReadDigest("current".into())));
+        ledger.history.push(exchange(
+            ToolCall::ReadFile {
+                path: "src/handlers.rs".into(),
+                start_line: Some(12),
+                end_line: Some(12),
+            },
+            Effect::ReadOnly,
+            unrelated,
+        ));
+        ledger.history.push(exchange(
+            ToolCall::Search {
+                query: "resolve".into(),
+                path: Some("src".into()),
+            },
+            Effect::ReadOnly,
+            ToolResult::new(
+                ToolStatus::Ok,
+                "Matches: 3. Limited: false.\nsrc/dispatch.rs:21:Self::resolve(input)\nsrc/handlers.rs:399:    fn resolve(input: &str) {\nsrc/handlers.rs:490:    fn resolve_alias(input: &str) {",
+            ),
+        ));
+        let read = ToolCall::ReadFile {
+            path: "src/handlers.rs".into(),
+            start_line: Some(395),
+            end_line: Some(471),
+        };
+        assert_eq!(
+            planned_read(&ledger, &run, &baseline, 12),
+            Some(read.clone())
+        );
+        ledger.history.push(exchange(
+            read,
+            Effect::ReadOnly,
+            ToolResult::new(ToolStatus::Error, "read failed"),
+        ));
+        assert_eq!(planned_read(&ledger, &run, &baseline, 12), None);
     }
 }
