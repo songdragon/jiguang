@@ -20,6 +20,7 @@ mod progress;
 
 const DIAGNOSTIC_BYTES: usize = 2048;
 const FIXTURE_PANIC_CONTEXT_BEFORE: usize = 28;
+const FLASH_FIXTURE_PANIC_CONTEXT_BEFORE: usize = 40;
 const FIXTURE_PANIC_CONTEXT_AFTER: usize = 10;
 const FIXTURE_PANIC_EXCERPT_BYTES: usize = 240;
 const FIXTURE_NEARBY_LINES: usize = 24;
@@ -93,7 +94,7 @@ struct FixtureFailure<'a> {
 }
 
 impl FixtureFailure<'_> {
-    fn windows(&self, lints: &[(usize, &str)]) -> Vec<SourceWindow> {
+    fn windows(&self, lints: &[(usize, &str)], context_before: usize) -> Vec<SourceWindow> {
         let mut windows = Vec::new();
         for &(line, message) in &self.failures {
             if message.contains("Fake script: No such file or directory") {
@@ -102,7 +103,7 @@ impl FixtureFailure<'_> {
             add_window(
                 &mut windows,
                 self.path,
-                line.saturating_sub(FIXTURE_PANIC_CONTEXT_BEFORE).max(1),
+                line.saturating_sub(context_before).max(1),
                 line.saturating_add(FIXTURE_PANIC_CONTEXT_AFTER),
             );
         }
@@ -200,7 +201,12 @@ impl Context<'_> {
         }
         if let Some(fixture) = self.failing_fixture() {
             let lints = fixture_lint_sites(failures, fixture.path);
-            let mut windows = fixture.windows(&lints);
+            let context_before = if self.profile == ProfileId::DeepSeekFlashMessagesV19 {
+                FLASH_FIXTURE_PANIC_CONTEXT_BEFORE
+            } else {
+                FIXTURE_PANIC_CONTEXT_BEFORE
+            };
+            let mut windows = fixture.windows(&lints, context_before);
             if let Some(start) = self.fixture_caller_line(&fixture) {
                 add_window(
                     &mut windows,
@@ -848,7 +854,7 @@ impl Context<'_> {
                     "quality_diagnostics": fixture_lint_sites(failures, fixture.path),
                     "remaining_checks": self.missing_criteria,
                     "search_output_shape": fixture.search_result.then_some(
-                        "Consume the durable search output. It starts with a Matches summary. Count and compare only path:line:text rows. Preserve the original row text, including whitespace."
+                        "Repair the test's parsing of the durable search output. It starts with a Matches summary. Count and compare only path:line:text rows. Preserve the original row text, including whitespace. The current test is the edit scope for this request; handle any remaining production changes after rechecking the test."
                     ),
                 }),
             );
@@ -1761,7 +1767,7 @@ mod tests {
             test_name: fixture_test_name(log),
             search_result: true,
         };
-        let windows = fixture.windows(&lints);
+        let windows = fixture.windows(&lints, FIXTURE_PANIC_CONTEXT_BEFORE);
         assert!(
             windows
                 .iter()
@@ -1773,6 +1779,8 @@ mod tests {
                 .any(|window| window.start == 134 && window.end == 194)
         );
         assert_eq!(windows.len(), 2);
+        let flash_windows = fixture.windows(&[], FLASH_FIXTURE_PANIC_CONTEXT_BEFORE);
+        assert_eq!(flash_windows[0].start, 83);
 
         let separated = FixtureFailure {
             path: "tests/search.rs",
@@ -1780,7 +1788,7 @@ mod tests {
             test_name: None,
             search_result: false,
         }
-        .windows(&lints);
+        .windows(&lints, FIXTURE_PANIC_CONTEXT_BEFORE);
         assert_eq!(separated.len(), 2);
         assert_eq!((separated[1].start, separated[1].end), (272, 310));
     }
