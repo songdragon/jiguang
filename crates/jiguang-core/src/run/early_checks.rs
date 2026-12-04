@@ -499,16 +499,7 @@ fn trim_cli_wiring_sources(
 }
 
 fn added_public_method(history: &[ToolExchange], path: &str) -> Option<serde_json::Value> {
-    let (edit_index, edit) = history
-        .iter()
-        .enumerate()
-        .rev()
-        .take_while(|(_, entry)| !entry.invalidates_file_versions())
-        .find(|(_, entry)| {
-            entry.result.status != ToolStatus::Skipped
-                && matches!(&entry.intent.effect, Effect::Files(changes) if changes.iter().any(|change|
-                    change.path == path && change.before.as_deref() != Some(change.after.as_str())))
-        })?;
+    let (edit_index, edit) = assertion::latest_file_edit(history, path)?;
     let change = edit
         .confirmed_single_file_edit()
         .filter(|change| change.path == path)?;
@@ -528,20 +519,15 @@ fn added_public_method(history: &[ToolExchange], path: &str) -> Option<serde_jso
     if declarations.next().is_some() {
         return None;
     }
-    let (index, signature) = history
-        .iter()
-        .enumerate()
-        .skip(edit_index + 1)
-        .rev()
-        .take_while(|(_, entry)| {
-            entry
-                .file_version()
-                .is_none_or(|(observed, digest)| observed != path || digest == change.after)
-        })
-        .find_map(|(index, entry)| {
-            let source = assertion::observed_source(entry, path, &change.after)?;
-            Some((index, observed_public_signature(source, declaration)?))
-        })?;
+    let after_edit = edit_index + 1;
+    let (index, signature) =
+        assertion::current_source_observations(&history[after_edit..], path, &change.after)
+            .find_map(|(index, source)| {
+                Some((
+                    index + after_edit,
+                    observed_public_signature(source, declaration)?,
+                ))
+            })?;
     Some(serde_json::json!({"path": path, "version_id": index + 1, "signature": signature}))
 }
 

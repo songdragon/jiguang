@@ -36,6 +36,7 @@ enum Cause {
     CompilerSite(compiler_site::Kind),
     BehaviorAfterEdit {
         changed_lines: usize,
+        observed_origin: bool,
     },
     RegressionBuild {
         criterion: String,
@@ -669,7 +670,7 @@ impl DiagnosticRepair {
                 (4, self.diagnostic.lines().count().clamp(6, 32))
             } else if self.missing_regression_helper().is_some() {
                 (6, 6)
-            } else if let Cause::BehaviorAfterEdit { changed_lines } = self.cause {
+            } else if let Cause::BehaviorAfterEdit { changed_lines, .. } = self.cause {
                 (21, changed_lines.saturating_add(8).max(35))
             } else if self.recheck_criterion().is_some() {
                 (21, 35)

@@ -352,6 +352,42 @@ pub(in crate::run) fn observed_source<'a>(
     (!source.ends_with("[preview truncated]")).then_some(source)
 }
 
+pub(in crate::run) fn latest_file_edit<'a>(
+    history: &'a [ToolExchange],
+    path: &str,
+) -> Option<(usize, &'a ToolExchange)> {
+    history
+        .iter()
+        .enumerate()
+        .rev()
+        .take_while(|(_, entry)| !entry.invalidates_file_versions())
+        .find(|(_, entry)| {
+            entry.result.status != ToolStatus::Skipped
+                && matches!(&entry.intent.effect, Effect::Files(changes) if changes.iter().any(|change|
+                    change.path == path && change.before.as_deref() != Some(change.after.as_str())))
+        })
+}
+
+pub(in crate::run) fn current_source_observations<'a>(
+    history: &'a [ToolExchange],
+    path: &'a str,
+    digest: &'a str,
+) -> impl Iterator<Item = (usize, &'a str)> + 'a {
+    history
+        .iter()
+        .enumerate()
+        .rev()
+        .take_while(move |(_, entry)| {
+            !entry.invalidates_file_versions()
+                && entry
+                    .file_version()
+                    .is_none_or(|(observed, version)| observed != path || version == digest)
+        })
+        .filter_map(move |(index, entry)| {
+            observed_source(entry, path, digest).map(|source| (index, source))
+        })
+}
+
 fn positive_number(text: &str) -> Option<usize> {
     text.parse().ok().filter(|number| *number > 0)
 }

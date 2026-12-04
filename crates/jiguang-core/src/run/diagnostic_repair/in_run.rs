@@ -105,11 +105,25 @@ impl Recovery {
         run: &Run,
         workspace: &Snapshot,
     ) -> Option<RecoveryEntry> {
-        if !self.can_enter(ledger)
-            || run.budget.tools.saturating_sub(ledger.run_tools)
-                <= ledger.task.acceptance_criteria.len() as u64 + 2
-        {
+        if !self.can_enter(ledger) {
             return None;
+        }
+        let remaining_tools = run.budget.tools.saturating_sub(ledger.run_tools);
+        if remaining_tools <= ledger.task.acceptance_criteria.len() as u64 + 2 {
+            // Keep enough tools to read, edit and recheck an independently identified failure.
+            if run.profile != ProfileId::DeepSeekFlashMessagesV19 || remaining_tools < 3 {
+                return None;
+            }
+            let repair = behavior::after_edit(ledger, run, workspace).filter(|repair| {
+                matches!(
+                    repair.cause,
+                    super::Cause::BehaviorAfterEdit {
+                        observed_origin: true,
+                        ..
+                    }
+                )
+            })?;
+            return self.activate(ledger, run, workspace, repair);
         }
         let repair = match run.profile {
             ProfileId::DeepSeekFlashMessagesV19 => {
