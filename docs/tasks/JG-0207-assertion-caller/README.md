@@ -79,3 +79,12 @@
 `edit_lines`，保留调用点作为只读上下文。请求为 6,074 字节。
 [带编辑范围的请求](evidence/argv-request.json)
 · [预算回放](evidence/argv-replay.json)
+
+构建 `4e24070` 在同一检查点复验。三次请求分别为 6,074、6,074 和 6,205
+字节。两次替换的新旧文本相同，工具拒绝写入。另一次回复的读取参数无效。
+候选补丁与起始补丁的逐文件变更一致。独立验收 3/6，默认任务页长断言仍失败。
+本次实耗 5,189 token。退出时剩 5,795 token，触发的是本次分支的三次模型
+请求上限。有效编辑仍是进入最终审查的前提。
+[真实回执](evidence/argv-run/results.json)
+· [事件账本](evidence/argv-run/deepseek-events/events.jsonl)
+· [归档校验和](evidence/argv-run-sha256.json)
