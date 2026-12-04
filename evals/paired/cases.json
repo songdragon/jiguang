@@ -1,0 +1,17 @@
+{
+  "suite": "paired-v1",
+  "budget": {"max_steps": 32, "max_tools": 46, "max_tokens": 26000, "max_input_bytes": 32000, "max_output_tokens": 6000, "timeout": 450, "request_timeout": 90},
+  "order_seed": "jiguang-jg-0222-paired-v1",
+  "sources": {
+    "jiguang": {"commit": "1acd9a9ef0f0c32526053b47aea7769317defe79", "tree": "60a79a01901c78313ab350bc02b392d282cd4a48"},
+    "baize": {"commit": "083523aa9ba8252a4a48939e28d2c4f3cb3dcc22", "tree": "08e714abf64d205881ee048c2fbc3420fe55edaf"}
+  },
+  "cases": [
+    {"id":"jg-balanced-paths", "source":"jiguang", "kind":"bug", "package":"jiguang-core", "paths":["crates/jiguang-core/src/task.rs"]},
+    {"id":"jg-oldest-tasks", "source":"jiguang", "kind":"feature", "package":"jiguang-cli", "paths":["crates/jiguang-cli/src/main.rs", "crates/jiguang-cli/src/commands.rs", "crates/jiguang-cli/src/inspection.rs", "crates/jiguang-cli/src/render.rs", "crates/jiguang-platform/src/storage/sqlite.rs", "crates/jiguang-cli/tests/task_listing.rs"]},
+    {"id":"jg-fake-script-decoder", "source":"jiguang", "kind":"refactor", "package":"jiguang-platform", "paths":["crates/jiguang-platform/src/providers/fake.rs", "crates/jiguang-platform/src/providers/fake/script.rs"]},
+    {"id":"bz-porcelain-paths", "source":"baize", "kind":"bug", "package":"baize-workspace", "paths":["crates/baize-workspace/src/lib.rs"]},
+    {"id":"bz-compact-status", "source":"baize", "kind":"feature", "package":"baize-cli", "paths":["crates/baize-cli/src/main.rs", "crates/baize-cli/tests/status.rs"]},
+    {"id":"bz-diff-parser-module", "source":"baize", "kind":"refactor", "package":"baize-workspace", "paths":["crates/baize-workspace/src/lib.rs", "crates/baize-workspace/src/diff.rs"]}
+  ]
+}

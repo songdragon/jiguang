@@ -1,0 +1,411 @@
+{
+  "billed_tokens": 0,
+  "binary_sha256": "0924430f627efdd1aaf2ffe84afe1b73b1a57d47dbcefb2083e06eb4d37e1c7a",
+  "cases": [
+    {
+      "base": {
+        "format": true,
+        "hidden_behavior": false,
+        "lint": true,
+        "pass": false,
+        "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "preserved_tests": true,
+        "scope": false,
+        "scope_reason": "empty patch",
+        "source_structure": null
+      },
+      "control_calibrated": true,
+      "id": "jg-balanced-paths",
+      "kind": "bug",
+      "order": [
+        "minimal",
+        "jiguang"
+      ],
+      "runs": {
+        "jiguang": {
+          "cli_exit": 0,
+          "events_sha256": "278cf9e41ffb3d748b1af1f7d2b98d0acded1b5afa93b95cb7226b9f9483954f",
+          "independent": {
+            "format": true,
+            "hidden_behavior": true,
+            "lint": true,
+            "pass": true,
+            "patch_sha256": "b6d9cd05dc4e8eb4b9df372f2548f8c590ddedb58a7da2844e6816776ae75ab2",
+            "preserved_tests": true,
+            "scope": true,
+            "scope_reason": "allowed source and regression paths",
+            "source_structure": null
+          },
+          "known_tokens": 0,
+          "outcome": "completed",
+          "patch_sha256": "b6d9cd05dc4e8eb4b9df372f2548f8c590ddedb58a7da2844e6816776ae75ab2",
+          "reference_matches": true,
+          "source_head": "0e7595d2dffb8ae6b0eab627ca7fc0b54359413f",
+          "steps": 4,
+          "tools": 3
+        },
+        "minimal": {
+          "cli_exit": 0,
+          "events_sha256": "2aa78d5f45aeca973efd0ef8f42ee1a0fed50130a5ccf47f1d7195d5c3de48e8",
+          "independent": {
+            "format": true,
+            "hidden_behavior": true,
+            "lint": true,
+            "pass": true,
+            "patch_sha256": "b6d9cd05dc4e8eb4b9df372f2548f8c590ddedb58a7da2844e6816776ae75ab2",
+            "preserved_tests": true,
+            "scope": true,
+            "scope_reason": "allowed source and regression paths",
+            "source_structure": null
+          },
+          "known_tokens": 0,
+          "outcome": "completed",
+          "patch_sha256": "b6d9cd05dc4e8eb4b9df372f2548f8c590ddedb58a7da2844e6816776ae75ab2",
+          "reference_matches": true,
+          "source_head": "0e7595d2dffb8ae6b0eab627ca7fc0b54359413f",
+          "steps": 4,
+          "tools": 3
+        }
+      },
+      "same_head": true
+    },
+    {
+      "base": {
+        "format": true,
+        "hidden_behavior": false,
+        "lint": true,
+        "pass": false,
+        "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "preserved_tests": true,
+        "scope": false,
+        "scope_reason": "empty patch",
+        "source_structure": null
+      },
+      "control_calibrated": true,
+      "id": "jg-oldest-tasks",
+      "kind": "feature",
+      "order": [
+        "jiguang",
+        "minimal"
+      ],
+      "runs": {
+        "jiguang": {
+          "cli_exit": 0,
+          "events_sha256": "1836a4e065772f0b25867cfbc3fe7878aca4157655f985298f1e5892f0e32379",
+          "independent": {
+            "format": true,
+            "hidden_behavior": true,
+            "lint": true,
+            "pass": true,
+            "patch_sha256": "f0a6dc8ad214635c8568fe559a6ae66699b40b967f521aceee396900132d98f3",
+            "preserved_tests": true,
+            "scope": true,
+            "scope_reason": "allowed source and regression paths",
+            "source_structure": null
+          },
+          "known_tokens": 0,
+          "outcome": "completed",
+          "patch_sha256": "f0a6dc8ad214635c8568fe559a6ae66699b40b967f521aceee396900132d98f3",
+          "reference_matches": true,
+          "source_head": "0e7595d2dffb8ae6b0eab627ca7fc0b54359413f",
+          "steps": 8,
+          "tools": 7
+        },
+        "minimal": {
+          "cli_exit": 0,
+          "events_sha256": "4fac1da8cc45bff1ba34933582de94c26d5ad95d9e7a5c203a3fa3db7880fdc9",
+          "independent": {
+            "format": true,
+            "hidden_behavior": true,
+            "lint": true,
+            "pass": true,
+            "patch_sha256": "f0a6dc8ad214635c8568fe559a6ae66699b40b967f521aceee396900132d98f3",
+            "preserved_tests": true,
+            "scope": true,
+            "scope_reason": "allowed source and regression paths",
+            "source_structure": null
+          },
+          "known_tokens": 0,
+          "outcome": "completed",
+          "patch_sha256": "f0a6dc8ad214635c8568fe559a6ae66699b40b967f521aceee396900132d98f3",
+          "reference_matches": true,
+          "source_head": "0e7595d2dffb8ae6b0eab627ca7fc0b54359413f",
+          "steps": 8,
+          "tools": 7
+        }
+      },
+      "same_head": true
+    },
+    {
+      "base": {
+        "format": true,
+        "hidden_behavior": true,
+        "lint": true,
+        "pass": false,
+        "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "preserved_tests": true,
+        "scope": false,
+        "scope_reason": "empty patch",
+        "source_structure": false
+      },
+      "control_calibrated": true,
+      "id": "jg-fake-script-decoder",
+      "kind": "refactor",
+      "order": [
+        "jiguang",
+        "minimal"
+      ],
+      "runs": {
+        "jiguang": {
+          "cli_exit": 0,
+          "events_sha256": "9da7be5288d7d644c29cd304c5b409c221fccdf8e693b555cebcff4cba353db6",
+          "independent": {
+            "format": true,
+            "hidden_behavior": true,
+            "lint": true,
+            "pass": true,
+            "patch_sha256": "7c3d1a64c6802f45a8ce376d9f95bc1d180ea4ccb0261c2e69dd040e2bbb0ee8",
+            "preserved_tests": true,
+            "scope": true,
+            "scope_reason": "allowed source and regression paths",
+            "source_structure": true
+          },
+          "known_tokens": 0,
+          "outcome": "completed",
+          "patch_sha256": "7c3d1a64c6802f45a8ce376d9f95bc1d180ea4ccb0261c2e69dd040e2bbb0ee8",
+          "reference_matches": true,
+          "source_head": "0e7595d2dffb8ae6b0eab627ca7fc0b54359413f",
+          "steps": 5,
+          "tools": 4
+        },
+        "minimal": {
+          "cli_exit": 0,
+          "events_sha256": "67a595de321cf5f759b229dc50c1ad0635679c0110b6ea1c7454e2ed95f541a6",
+          "independent": {
+            "format": true,
+            "hidden_behavior": true,
+            "lint": true,
+            "pass": true,
+            "patch_sha256": "7c3d1a64c6802f45a8ce376d9f95bc1d180ea4ccb0261c2e69dd040e2bbb0ee8",
+            "preserved_tests": true,
+            "scope": true,
+            "scope_reason": "allowed source and regression paths",
+            "source_structure": true
+          },
+          "known_tokens": 0,
+          "outcome": "completed",
+          "patch_sha256": "7c3d1a64c6802f45a8ce376d9f95bc1d180ea4ccb0261c2e69dd040e2bbb0ee8",
+          "reference_matches": true,
+          "source_head": "0e7595d2dffb8ae6b0eab627ca7fc0b54359413f",
+          "steps": 5,
+          "tools": 4
+        }
+      },
+      "same_head": true
+    },
+    {
+      "base": {
+        "format": true,
+        "hidden_behavior": false,
+        "lint": true,
+        "pass": false,
+        "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "preserved_tests": true,
+        "scope": false,
+        "scope_reason": "empty patch",
+        "source_structure": null
+      },
+      "control_calibrated": true,
+      "id": "bz-porcelain-paths",
+      "kind": "bug",
+      "order": [
+        "minimal",
+        "jiguang"
+      ],
+      "runs": {
+        "jiguang": {
+          "cli_exit": 0,
+          "events_sha256": "89a99ac9fc920e8ea2e5b905a7bff990fed60dfe3081e24239587ba1634b82a6",
+          "independent": {
+            "format": true,
+            "hidden_behavior": true,
+            "lint": true,
+            "pass": true,
+            "patch_sha256": "23f86ddded900c356090aaaec07099e8dd16157aa76f932f74f3fc2dcb067d29",
+            "preserved_tests": true,
+            "scope": true,
+            "scope_reason": "allowed source and regression paths",
+            "source_structure": null
+          },
+          "known_tokens": 0,
+          "outcome": "completed",
+          "patch_sha256": "23f86ddded900c356090aaaec07099e8dd16157aa76f932f74f3fc2dcb067d29",
+          "reference_matches": true,
+          "source_head": "a7567f2d27d9a11e1ef64d62f059da557af3b1d0",
+          "steps": 4,
+          "tools": 3
+        },
+        "minimal": {
+          "cli_exit": 0,
+          "events_sha256": "5bbed6b1ba401018f5f5e0cb4d54e37980da6b8e7cf878166dc06dd9266289e6",
+          "independent": {
+            "format": true,
+            "hidden_behavior": true,
+            "lint": true,
+            "pass": true,
+            "patch_sha256": "23f86ddded900c356090aaaec07099e8dd16157aa76f932f74f3fc2dcb067d29",
+            "preserved_tests": true,
+            "scope": true,
+            "scope_reason": "allowed source and regression paths",
+            "source_structure": null
+          },
+          "known_tokens": 0,
+          "outcome": "completed",
+          "patch_sha256": "23f86ddded900c356090aaaec07099e8dd16157aa76f932f74f3fc2dcb067d29",
+          "reference_matches": true,
+          "source_head": "a7567f2d27d9a11e1ef64d62f059da557af3b1d0",
+          "steps": 4,
+          "tools": 3
+        }
+      },
+      "same_head": true
+    },
+    {
+      "base": {
+        "format": true,
+        "hidden_behavior": false,
+        "lint": true,
+        "pass": false,
+        "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "preserved_tests": true,
+        "scope": false,
+        "scope_reason": "empty patch",
+        "source_structure": null
+      },
+      "control_calibrated": true,
+      "id": "bz-compact-status",
+      "kind": "feature",
+      "order": [
+        "jiguang",
+        "minimal"
+      ],
+      "runs": {
+        "jiguang": {
+          "cli_exit": 0,
+          "events_sha256": "0c8d460f665ab3fd179d6121368f2b5ca08f241225600b43edaca8c05005ea1e",
+          "independent": {
+            "format": true,
+            "hidden_behavior": true,
+            "lint": true,
+            "pass": true,
+            "patch_sha256": "84c80850d5a9d3d286ae9951519ec52dabb924cded1c8c60c4c6151cf1dfc603",
+            "preserved_tests": true,
+            "scope": true,
+            "scope_reason": "allowed source and regression paths",
+            "source_structure": null
+          },
+          "known_tokens": 0,
+          "outcome": "completed",
+          "patch_sha256": "84c80850d5a9d3d286ae9951519ec52dabb924cded1c8c60c4c6151cf1dfc603",
+          "reference_matches": true,
+          "source_head": "a7567f2d27d9a11e1ef64d62f059da557af3b1d0",
+          "steps": 5,
+          "tools": 4
+        },
+        "minimal": {
+          "cli_exit": 0,
+          "events_sha256": "6ffee7755915bbfb546df39a1b63a362c403221bb43f9514d9be99763ffdc919",
+          "independent": {
+            "format": true,
+            "hidden_behavior": true,
+            "lint": true,
+            "pass": true,
+            "patch_sha256": "84c80850d5a9d3d286ae9951519ec52dabb924cded1c8c60c4c6151cf1dfc603",
+            "preserved_tests": true,
+            "scope": true,
+            "scope_reason": "allowed source and regression paths",
+            "source_structure": null
+          },
+          "known_tokens": 0,
+          "outcome": "completed",
+          "patch_sha256": "84c80850d5a9d3d286ae9951519ec52dabb924cded1c8c60c4c6151cf1dfc603",
+          "reference_matches": true,
+          "source_head": "a7567f2d27d9a11e1ef64d62f059da557af3b1d0",
+          "steps": 5,
+          "tools": 4
+        }
+      },
+      "same_head": true
+    },
+    {
+      "base": {
+        "format": true,
+        "hidden_behavior": true,
+        "lint": true,
+        "pass": false,
+        "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "preserved_tests": true,
+        "scope": false,
+        "scope_reason": "empty patch",
+        "source_structure": false
+      },
+      "control_calibrated": true,
+      "id": "bz-diff-parser-module",
+      "kind": "refactor",
+      "order": [
+        "minimal",
+        "jiguang"
+      ],
+      "runs": {
+        "jiguang": {
+          "cli_exit": 0,
+          "events_sha256": "d74e5facd9fb9336005fc88bd74b1c69babcc405569b5aa1117bc4f450c65adb",
+          "independent": {
+            "format": true,
+            "hidden_behavior": true,
+            "lint": true,
+            "pass": true,
+            "patch_sha256": "9b04ba3b69178dfc28edfa7852f62469477977a8152768638152fd83a9925d03",
+            "preserved_tests": true,
+            "scope": true,
+            "scope_reason": "allowed source and regression paths",
+            "source_structure": true
+          },
+          "known_tokens": 0,
+          "outcome": "completed",
+          "patch_sha256": "9b04ba3b69178dfc28edfa7852f62469477977a8152768638152fd83a9925d03",
+          "reference_matches": true,
+          "source_head": "a7567f2d27d9a11e1ef64d62f059da557af3b1d0",
+          "steps": 5,
+          "tools": 4
+        },
+        "minimal": {
+          "cli_exit": 0,
+          "events_sha256": "fbb8c3f4d57c638caa6dab4a353ebe44e3164452d55abd72fb521701244a76f2",
+          "independent": {
+            "format": true,
+            "hidden_behavior": true,
+            "lint": true,
+            "pass": true,
+            "patch_sha256": "9b04ba3b69178dfc28edfa7852f62469477977a8152768638152fd83a9925d03",
+            "preserved_tests": true,
+            "scope": true,
+            "scope_reason": "allowed source and regression paths",
+            "source_structure": true
+          },
+          "known_tokens": 0,
+          "outcome": "completed",
+          "patch_sha256": "9b04ba3b69178dfc28edfa7852f62469477977a8152768638152fd83a9925d03",
+          "reference_matches": true,
+          "source_head": "a7567f2d27d9a11e1ef64d62f059da557af3b1d0",
+          "steps": 5,
+          "tools": 4
+        }
+      },
+      "same_head": true
+    }
+  ],
+  "mode": "offline_fixture",
+  "provider_requests": 0,
+  "suite_manifest_sha256": "c36aea47bb9b09490f1bf415f6214db643bfc08c07bb3d13bb9ac2c4405ba69d"
+}

@@ -747,3 +747,28 @@ fn last_ordinary_write_runs_authorized_closeout_within_the_tool_budget() {
         );
     }
 }
+
+#[test]
+fn minimal_loop_records_model_finish_without_turning_failed_checks_into_passes() {
+    let fixture = Fixture::new("original\n");
+    let check = fixture.acceptance("target", "different\n");
+    let status = fixture.run(
+        &[
+            "run",
+            "Comparison fixture",
+            "--accept",
+            &check,
+            "--minimal-loop",
+        ],
+        &[verify("behavior")],
+        0,
+    );
+    assert_eq!(status["outcome"], "completed");
+    assert_eq!(
+        status["report"]["missing_checks"],
+        json!([
+            {"criterion_id": "behavior", "reason": "failed"}
+        ])
+    );
+    assert_eq!(status["report"]["verified_checks"], json!([]));
+}

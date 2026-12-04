@@ -1,0 +1,63 @@
+{
+  "cases": [
+    {
+      "cargo_lock_sha256": "be8a6131ca26d3cbfe49fcd805584b2c062340afb796ed969062816e56ef6e05",
+      "case_id": "jg-balanced-paths",
+      "fake_sha256": "d4e0d6c6b53052ffe97bd0a9ebc42b0e2ea1a89e2f01022e8a26f219dcfb799e",
+      "prompt_sha256": "fd9162a1be70c40956239346decff23b1b732c83bae2bba088f92ba0d9646828",
+      "reference_sha256": "b6d9cd05dc4e8eb4b9df372f2548f8c590ddedb58a7da2844e6816776ae75ab2"
+    },
+    {
+      "cargo_lock_sha256": "be8a6131ca26d3cbfe49fcd805584b2c062340afb796ed969062816e56ef6e05",
+      "case_id": "jg-oldest-tasks",
+      "fake_sha256": "9aa66c09e0a20e29ea559824321cf941754e612bdd7b43f1ee17a2a355faffcc",
+      "prompt_sha256": "e707996e10a41f7100bbb630bf2b029904d0f78b055dffb2ec4a1e3198890bf9",
+      "reference_sha256": "f0a6dc8ad214635c8568fe559a6ae66699b40b967f521aceee396900132d98f3"
+    },
+    {
+      "cargo_lock_sha256": "be8a6131ca26d3cbfe49fcd805584b2c062340afb796ed969062816e56ef6e05",
+      "case_id": "jg-fake-script-decoder",
+      "fake_sha256": "d67e6a42fede868c73ffec3b865813a43f14d49438f5dbac3357921c603a27f6",
+      "prompt_sha256": "e51b74192d56b53819ae81676bed249c1bc66407ca56e1a887f9cef11cd6d34a",
+      "reference_sha256": "7c3d1a64c6802f45a8ce376d9f95bc1d180ea4ccb0261c2e69dd040e2bbb0ee8"
+    },
+    {
+      "cargo_lock_sha256": "34eb90aa63f982756cdcceb6de0769a5196e8be1d270ffd876c4fb31e8f7cbd8",
+      "case_id": "bz-porcelain-paths",
+      "fake_sha256": "b8075346813c5b056666d777d7d16ac2e0a7a1594c44fc615e8b0ac72c66cbe1",
+      "prompt_sha256": "7368a55a484c2676f1faca9afd241422bb2f0e07b3792311c5857b48dc9385fd",
+      "reference_sha256": "23f86ddded900c356090aaaec07099e8dd16157aa76f932f74f3fc2dcb067d29"
+    },
+    {
+      "cargo_lock_sha256": "34eb90aa63f982756cdcceb6de0769a5196e8be1d270ffd876c4fb31e8f7cbd8",
+      "case_id": "bz-compact-status",
+      "fake_sha256": "4046419d83db7d6bbb534c09a48591cd8a2a92a22d490e2f627cc2078440f12a",
+      "prompt_sha256": "48e5e8d5e231da025ce3598ee7736c66c1d5f3932288475385f44944c200d6db",
+      "reference_sha256": "84c80850d5a9d3d286ae9951519ec52dabb924cded1c8c60c4c6151cf1dfc603"
+    },
+    {
+      "cargo_lock_sha256": "34eb90aa63f982756cdcceb6de0769a5196e8be1d270ffd876c4fb31e8f7cbd8",
+      "case_id": "bz-diff-parser-module",
+      "fake_sha256": "b4d4f0aae7a2f4bab4fd3004d54d15b5f4a6122626476260d366f3c7de91a265",
+      "prompt_sha256": "1a943a1a48e76b74554ccd67275c177dd069fb21b0f4d58d01ff47a7ed29836b",
+      "reference_sha256": "9b04ba3b69178dfc28edfa7852f62469477977a8152768638152fd83a9925d03"
+    }
+  ],
+  "cases_spec_sha256": "4b59fab34bccc52dc3008b56f13d8269ff22b7593422b5f2352bfd6c27d58ac5",
+  "private_judge_sha256": "7fb728f5639b95bfbe7e3a3815a7bb4057c6eb3abd88561d7f7b374c8b7b4e72",
+  "runner_files": {
+    "judge.py": "aa5d6478cac6d7f344cb209c64ad9a0034179f34e14226d8dcb687dda04b423f",
+    "run.py": "386d7b5c8d57c0b5508c9f4b96396f0fe8ea1e2fc96f1b0315555ac3424f7e22",
+    "shared.py": "a005d3b0210039dec16bcd06791e7c7e4851865aecbdcc728f0c2ba609f3a5f0"
+  },
+  "runtime": {
+    "cargo": "cargo 1.95.0 (f2d3ce0bd 2026-03-21)",
+    "clippy": "clippy 0.1.95 (59807616e1 2026-04-14)",
+    "git": "git version 2.54.0 (Apple Git-157)",
+    "os": "Darwin 27.2.0 arm64",
+    "python": "Python 3.14.8",
+    "rustc": "rustc 1.95.0 (59807616e 2026-04-14)\nbinary: rustc\ncommit-hash: 59807616e1fa2540724bfbac14d7976d7e4a3860\ncommit-date: 2026-04-14\nhost: aarch64-apple-darwin\nrelease: 1.95.0\nLLVM version: 22.1.2",
+    "rustfmt": "rustfmt 1.9.0-stable (59807616e1 2026-04-14)"
+  },
+  "suite": "paired-v1"
+}

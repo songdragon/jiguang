@@ -13,7 +13,9 @@ use jiguang_core::{
     model::{MessagesThinking, MessagesVendor, ModelAdapter, ModelBinding, ModelTurn},
     ports::{Effect, ToolCall, ToolExchange, ToolExecutor, ToolStatus, WorkControl, WorkStop},
     profile::ProfileId,
-    run::{Budget, Run, RunControl, RunOutcome, RunReport, RunSettings, run_task},
+    run::{
+        Budget, Run, RunControl, RunLoop, RunOutcome, RunReport, RunSettings, run_task_with_loop,
+    },
     task::{AcceptanceCriterion, Task},
 };
 use jiguang_platform::{
@@ -82,12 +84,16 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
             allow_command,
             format_on_closeout,
             review_before_completion,
+            minimal_loop,
             max_runs,
             model,
             budget,
         } => {
             if goal.trim().is_empty() {
                 return Err("Provide a coding task goal.".into());
+            }
+            if minimal_loop && max_runs != 1 {
+                return Err("--minimal-loop requires exactly one run.".into());
             }
             let _lock = acquire(&workspace)?;
             let task = Task {
@@ -108,6 +114,11 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
             };
             let mut ledger = Ledger::create(&mut store, task, Some(settings.clone()))?;
             let run = NewRun {
+                run_loop: if minimal_loop {
+                    RunLoop::Minimal
+                } else {
+                    RunLoop::Jiguang
+                },
                 settings,
                 user_input: String::new(),
                 grants: Vec::new(),
@@ -162,6 +173,7 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
                 None
             };
             let run = NewRun {
+                run_loop: RunLoop::Jiguang,
                 settings: RunSettings {
                     model,
                     profile,
@@ -471,6 +483,7 @@ fn model_key(env_name: Option<&str>) -> Result<Option<String>, String> {
 }
 
 struct NewRun {
+    run_loop: RunLoop,
     settings: RunSettings,
     user_input: String,
     grants: Vec<Vec<String>>,
@@ -492,6 +505,7 @@ async fn execute_runs(
     for remaining in (1..max_runs).rev() {
         let history_start = ledger.history.len();
         let next = NewRun {
+            run_loop: options.run_loop,
             settings: options.settings.clone(),
             user_input: options.user_input.clone(),
             grants: std::mem::take(&mut options.grants),
@@ -653,7 +667,16 @@ async fn execute(
                 Some(model) => model,
                 None => ScriptedModel::load(Path::new(script))?,
             };
-            drive(ledger, store, run, &mut adapter, &mut tools, &work).await?
+            drive(
+                ledger,
+                store,
+                run,
+                &mut adapter,
+                &mut tools,
+                &work,
+                options.run_loop,
+            )
+            .await?
         }
         ModelBinding::Responses {
             model,
@@ -671,7 +694,16 @@ async fn execute(
             } else {
                 Responses::new(endpoint, model, key)?
             };
-            drive(ledger, store, run, &mut adapter, &mut tools, &work).await?
+            drive(
+                ledger,
+                store,
+                run,
+                &mut adapter,
+                &mut tools,
+                &work,
+                options.run_loop,
+            )
+            .await?
         }
         ModelBinding::Messages {
             vendor,
@@ -689,7 +721,16 @@ async fn execute(
                 )?)
             };
             let mut adapter = Messages::new(*vendor, endpoint, model, key, *thinking, replay)?;
-            drive(ledger, store, run, &mut adapter, &mut tools, &work).await?
+            drive(
+                ledger,
+                store,
+                run,
+                &mut adapter,
+                &mut tools,
+                &work,
+                options.run_loop,
+            )
+            .await?
         }
     };
     render::report(&report, &artifacts);
@@ -711,9 +752,10 @@ async fn drive(
     model: &mut impl ModelAdapter,
     tools: &mut WorkspaceTools<'_>,
     work: &WorkControl,
+    run_loop: RunLoop,
 ) -> Result<RunReport, String> {
     let interactive = io::stderr().is_terminal();
-    let result = run_task(
+    let result = run_task_with_loop(
         ledger,
         store,
         run,
@@ -728,6 +770,7 @@ async fn drive(
                 }
             },
         },
+        run_loop,
     )
     .await;
     if interactive {
@@ -840,6 +883,7 @@ async fn demo(
         ScriptedModel::new(script)
     });
     let run = NewRun {
+        run_loop: RunLoop::Jiguang,
         settings: RunSettings {
             model: binding,
             profile,

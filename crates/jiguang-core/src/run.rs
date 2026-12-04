@@ -31,6 +31,7 @@ pub(crate) use early_checks::{CLI_DEPENDENCY_LINES, cli_contract_sources};
 mod failure;
 mod file_version;
 pub(crate) mod input_calibration;
+mod minimal;
 mod request;
 
 use contract_review::{ContractReview, ReviewRepair};
@@ -143,6 +144,14 @@ pub struct RunControl<'a, EventObserver, TextObserver> {
     pub on_text: TextObserver,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum RunLoop {
+    #[default]
+    Jiguang,
+    /// Fresh-task comparison baseline. Completion is the model's own verdict.
+    Minimal,
+}
+
 fn validate_requested_regression(
     ledger: &Ledger,
     run: &Run,
@@ -173,11 +182,32 @@ fn validate_requested_regression(
 pub async fn run_task(
     ledger: &mut Ledger,
     store: &mut impl EventStore,
+    run: Run,
+    model: &mut impl ModelAdapter,
+    tools: &mut impl ToolExecutor,
+    control: RunControl<'_, impl FnMut(&Envelope), impl FnMut(&str)>,
+) -> Result<RunReport, String> {
+    run_task_with_loop(ledger, store, run, model, tools, control, RunLoop::Jiguang).await
+}
+
+pub async fn run_task_with_loop(
+    ledger: &mut Ledger,
+    store: &mut impl EventStore,
     mut run: Run,
     model: &mut impl ModelAdapter,
     tools: &mut impl ToolExecutor,
     mut control: RunControl<'_, impl FnMut(&Envelope), impl FnMut(&str)>,
+    run_loop: RunLoop,
 ) -> Result<RunReport, String> {
+    if run_loop == RunLoop::Minimal
+        && (ledger.run.is_some()
+            || run.review_before_completion
+            || run.format_on_closeout.is_some())
+    {
+        return Err(
+            "The minimal loop needs a fresh task with no automatic closeout or review.".into(),
+        );
+    }
     if run.task_revision != ledger.task.revision {
         return Err("Run must use the current task revision.".into());
     }
@@ -222,8 +252,12 @@ pub async fn run_task(
         Event::RunStarted { run: run.clone() },
         &mut control.on_event,
     )?;
-    let (mut outcome, mut message) =
-        drive(ledger, store, &run, model, tools, &mut control, &work).await?;
+    let (mut outcome, mut message) = match run_loop {
+        RunLoop::Jiguang => drive(ledger, store, &run, model, tools, &mut control, &work).await?,
+        RunLoop::Minimal => {
+            minimal::drive(ledger, store, &run, model, tools, &mut control, &work).await?
+        }
+    };
     let diff = if work.check().is_ok() {
         tools.changes(&work).await
     } else {
@@ -233,7 +267,8 @@ pub async fn run_task(
     if work.check().is_ok() {
         match tools.snapshot(&work).await {
             Ok(current) => {
-                if outcome == RunOutcome::Completed
+                if run_loop == RunLoop::Jiguang
+                    && outcome == RunOutcome::Completed
                     && !completion::missing(&ledger.task, &ledger.history, &current).is_empty()
                 {
                     outcome = RunOutcome::Blocked;
@@ -354,6 +389,7 @@ async fn drive(
     let mut progress = ToolProgress {
         history_start: ledger.history.len(),
         repeats: 0,
+        run_loop: RunLoop::Jiguang,
     };
     let mut feedback = String::new();
     let mut completion_retries = 0;
@@ -1632,6 +1668,7 @@ fn skip_remainder(
 struct ToolProgress {
     history_start: usize,
     repeats: usize,
+    run_loop: RunLoop,
 }
 
 fn stopped(work: &WorkControl) -> Option<(BatchStop, RunOutcome, &'static str)> {
@@ -1757,7 +1794,8 @@ async fn execute_batch(
             let outcome = stopped(work).map_or(RunOutcome::Blocked, |(_, outcome, _)| outcome);
             return Ok(Some((outcome, output)));
         }
-        let repeated = status != ToolStatus::Skipped
+        let repeated = progress.run_loop == RunLoop::Jiguang
+            && status != ToolStatus::Skipped
             && ledger.history[progress.history_start..]
                 .iter()
                 .rev()
@@ -1799,7 +1837,10 @@ async fn execute_batch(
             skip_remainder(ledger, store, observe, reason)?;
             return Ok(Some((outcome, message)));
         }
-        if status == ToolStatus::Error && !early_checks::continue_baseline_discovery(ledger, run) {
+        if status == ToolStatus::Error
+            && (progress.run_loop == RunLoop::Minimal
+                || !early_checks::continue_baseline_discovery(ledger, run))
+        {
             // The model can inspect the error before proposing the remaining operations again.
             skip_remainder(ledger, store, observe, BatchStop::ToolFailed)?;
         }

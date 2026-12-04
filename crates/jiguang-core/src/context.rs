@@ -2346,7 +2346,7 @@ fn present_result<'a>(
     Cow::Owned(compacted)
 }
 
-fn same_batch(left: &ToolExchange, right: &ToolExchange) -> bool {
+pub(crate) fn same_batch(left: &ToolExchange, right: &ToolExchange) -> bool {
     left.intent.batch_id.is_some() && left.intent.batch_id == right.intent.batch_id
 }
 
@@ -2389,6 +2389,12 @@ pub enum PromptItem<'a> {
 pub struct PriorObservation<'a> {
     exchange: &'a ToolExchange,
     result: Cow<'a, ToolResult>,
+}
+
+impl<'a> PriorObservation<'a> {
+    pub(crate) fn from_result(exchange: &'a ToolExchange, result: Cow<'a, ToolResult>) -> Self {
+        Self { exchange, result }
+    }
 }
 
 impl Serialize for PriorObservation<'_> {

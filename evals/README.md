@@ -28,6 +28,10 @@ python3 evals/task_list_check.py --baseline /path/to/older/jiguang \
 
 `--build` 使用锁定的离线依赖构建当前 CLI。测试基线与结果见 [JG-0024](../docs/tasks/JG-0024-task-list/README.md)。
 
+## 同模型配对评估
+
+[最小循环与六题配对评估](paired/README.md) 记录六道冻结的真实仓库任务、离线运行器和独立补丁评分。
+
 ## 真实模型基线
 
 `live.py` 运行普通 Rust CLI，调用所选官方 API。默认跑单文件修复、用失败检查复现后修复、跨文件配置三题。每次提供新的 `--out` 目录，退出后可查看 argv、Task/Run 状态、事件、diff、工具产物和外部检查结果。工作区仅包含合成夹具。Python 检查器限制夹具代码使用的语法和能力，外部验收还使用不同输入。

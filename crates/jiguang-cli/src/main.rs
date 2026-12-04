@@ -47,6 +47,9 @@ enum Action {
         /// Ask the model to review the working-tree diff and task contract before completion.
         #[arg(long)]
         review_before_completion: bool,
+        /// Use the raw-history comparison loop for this single fresh run.
+        #[arg(long, conflicts_with_all = ["review_before_completion", "format_on_closeout"])]
+        minimal_loop: bool,
         /// Bound the number of runs in this invocation, including budget continuations.
         #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u8).range(1..=20))]
         max_runs: u8,
