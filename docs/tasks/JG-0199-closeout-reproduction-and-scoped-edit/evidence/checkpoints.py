@@ -52,7 +52,7 @@ def seed(name, case, runtime):
     return initial
 
 
-def run(binary, name, case, runtime):
+def run(binary, name, case, runtime, steps):
     initial = seed(name, case, runtime)
     run = initial[1]["run"]
     budget = run["budget"]
@@ -66,11 +66,13 @@ def run(binary, name, case, runtime):
         "request-timeout": budget["request_seconds"],
         "timeout": budget["seconds"],
     }
+    if steps is not None:
+        remaining["max-steps"] = min(remaining["max-steps"], steps)
     options = ["--max-runs", "1", "--review-before-completion",
                "--format-on-closeout", run["format_on_closeout"]]
     for flag, value in remaining.items():
         options.extend(["--" + flag, str(value)])
-    for command in run["granted_commands"]:
+    for command in initial[0]["task"]["allowed_commands"] + run["granted_commands"]:
         options.extend(["--allow-command", json.dumps(command)])
     workspace = case / "workspace"
     location = ["--workspace", workspace, "--data-dir", case / "state"]
@@ -85,6 +87,7 @@ def run(binary, name, case, runtime):
     assert full[:len(initial)] == initial
     events = full[len(initial):]
     (case / "events.jsonl").write_text("".join(json.dumps(row) + "\n" for row in events))
+    assert events and events[-1]["kind"] == "run_settled", f"Resume failed: {case / 'run.log'}"
     bench = review.replay.checkpoint.prior.BENCH
     with (case / "judge.log").open("w") as log:
         subprocess.run([sys.executable, "-I", bench / "grade.py", "judge", "--case", case],
@@ -105,8 +108,13 @@ def main():
     for name in ("binary", "out", "runtime"):
         parser.add_argument("--" + name, type=lambda value: Path(value).resolve(), required=True)
     parser.add_argument("--source-commit", required=True)
+    parser.add_argument("--case", action="append", choices=CHECKPOINTS)
+    parser.add_argument("--steps", type=int)
     args = parser.parse_args()
-    for _, _, key in CHECKPOINTS.values():
+    if args.steps is not None and args.steps < 1:
+        parser.error("--steps must be positive")
+    names = list(dict.fromkeys(args.case or CHECKPOINTS))
+    for _, _, key in (CHECKPOINTS[name] for name in names):
         if not os.environ.get(key):
             parser.error(f"Missing {key}")
     args.out.mkdir(mode=0o700)
@@ -114,8 +122,8 @@ def main():
     manifest = {"source_commit": args.source_commit, "binary_sha256": sha256(binary.read_bytes()).hexdigest()}
     (args.out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     with ThreadPoolExecutor(max_workers=2) as pool:
-        jobs = {name: pool.submit(run, binary, name, args.out / name, args.runtime)
-                for name in CHECKPOINTS}
+        jobs = {name: pool.submit(run, binary, name, args.out / name, args.runtime, args.steps)
+                for name in names}
         outcomes = {name: job.result() for name, job in jobs.items()}
     (args.out / "results.json").write_text(json.dumps(outcomes, indent=2) + "\n")
 
