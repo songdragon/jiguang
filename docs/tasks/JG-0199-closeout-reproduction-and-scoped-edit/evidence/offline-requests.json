@@ -1,0 +1,39 @@
+{
+  "openai-search": {
+    "original_request_bytes": 6504,
+    "pre_edit_failure_facts": [
+      [
+        {
+          "criterion_id": "behavior",
+          "evidence": {
+            "exit_code": 1,
+            "workspace_fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48"
+          }
+        }
+      ]
+    ],
+    "thinking": null,
+    "tool_choice": null,
+    "tools": []
+  },
+  "deepseek-events": {
+    "original_request_bytes": 15487,
+    "pre_edit_failure_facts": [],
+    "thinking": "disabled",
+    "tool_choice": {
+      "type": "any"
+    },
+    "tools": [
+      {
+        "name": "request_input",
+        "paths": null
+      },
+      {
+        "name": "edit_file",
+        "paths": [
+          "crates/jiguang-platform/src/storage/sqlite.rs"
+        ]
+      }
+    ]
+  }
+}

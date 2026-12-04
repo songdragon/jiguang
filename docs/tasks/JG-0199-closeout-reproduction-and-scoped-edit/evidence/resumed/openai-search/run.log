@@ -1,0 +1,23 @@
+Task: eed336cb-87b3-4088-83b9-9eb20807419c
+Run: f7fd9bcd-5036-41a9-aac1-7b98891d8bbf
+Model profile: openai-responses-v9
+Model request 1 (6738 bytes, contract review)
+Run outcome: Completed
+The description correction matches the requested preview behavior and preserves the search schema. The behavior check failed before editing, and all five registered criteria are reported as verified.
+Model requests: 1 | Tools: 0 | Known tokens: 1714
+Verified behavior: ["/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", "-I", "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", "behavior", "--case", "/private/tmp/jg199-live2/openai-search"]
+  stdout: /private/tmp/jg199-live2/openai-search/state/e67cd46a2bb4a5b04fb76f760fd931386e99bb12a4282cec705e2528d1d0abd3/eed336cb-87b3-4088-83b9-9eb20807419c/artifacts/1719133aaa8c13da822c7b5ee402bff4fd39609b26c0fadd0c179068c8e1f246
+  stderr: /private/tmp/jg199-live2/openai-search/state/e67cd46a2bb4a5b04fb76f760fd931386e99bb12a4282cec705e2528d1d0abd3/eed336cb-87b3-4088-83b9-9eb20807419c/artifacts/c7aeb66bf1c2bd0daadd1cbadc9e95864bb4ac762f694024b5d53a38f94f0f5a
+Verified compile: ["/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", "-I", "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", "compile", "--case", "/private/tmp/jg199-live2/openai-search"]
+  stdout: /private/tmp/jg199-live2/openai-search/state/e67cd46a2bb4a5b04fb76f760fd931386e99bb12a4282cec705e2528d1d0abd3/eed336cb-87b3-4088-83b9-9eb20807419c/artifacts/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  stderr: /private/tmp/jg199-live2/openai-search/state/e67cd46a2bb4a5b04fb76f760fd931386e99bb12a4282cec705e2528d1d0abd3/eed336cb-87b3-4088-83b9-9eb20807419c/artifacts/a0447f8f1c532187d6cac4613e44f6dc7473999e0e4b2b39ef263b8756951299
+Verified format: ["/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", "-I", "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", "format", "--case", "/private/tmp/jg199-live2/openai-search"]
+  stdout: /private/tmp/jg199-live2/openai-search/state/e67cd46a2bb4a5b04fb76f760fd931386e99bb12a4282cec705e2528d1d0abd3/eed336cb-87b3-4088-83b9-9eb20807419c/artifacts/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  stderr: /private/tmp/jg199-live2/openai-search/state/e67cd46a2bb4a5b04fb76f760fd931386e99bb12a4282cec705e2528d1d0abd3/eed336cb-87b3-4088-83b9-9eb20807419c/artifacts/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+Verified quality: ["/Users/songdragon/.pyenv/versions/3.14.8/bin/python3", "-I", "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", "quality", "--case", "/private/tmp/jg199-live2/openai-search"]
+  stdout: /private/tmp/jg199-live2/openai-search/state/e67cd46a2bb4a5b04fb76f760fd931386e99bb12a4282cec705e2528d1d0abd3/eed336cb-87b3-4088-83b9-9eb20807419c/artifacts/80cc95dc19d8b549107798ff8d98ff0edf1e34b0d3b5e7b1d43423fb35bcaa74
+  stderr: /private/tmp/jg199-live2/openai-search/state/e67cd46a2bb4a5b04fb76f760fd931386e99bb12a4282cec705e2528d1d0abd3/eed336cb-87b3-4088-83b9-9eb20807419c/artifacts/7dc19c1447a6de77bd52588f4f452c9e66335764d7b174c4665e7671323d590a
+Verified regression: ["cargo", "test", "-p", "jiguang-cli", "--test", "search_preview", "--locked", "--offline", "--target-dir", "/private/tmp/jg199-live2/openai-search/target"]
+  stdout: /private/tmp/jg199-live2/openai-search/state/e67cd46a2bb4a5b04fb76f760fd931386e99bb12a4282cec705e2528d1d0abd3/eed336cb-87b3-4088-83b9-9eb20807419c/artifacts/2b62a7bc936fa012b7d621f9417f5d61d3da592f4873bf4814c0c02079c09f55
+  stderr: /private/tmp/jg199-live2/openai-search/state/e67cd46a2bb4a5b04fb76f760fd931386e99bb12a4282cec705e2528d1d0abd3/eed336cb-87b3-4088-83b9-9eb20807419c/artifacts/e80c6387fd14041bc32b36a5b5c7270bfdd2c891b7a57ea4838190c10ea3c486
+Workspace diff: /private/tmp/jg199-live2/openai-search/state/e67cd46a2bb4a5b04fb76f760fd931386e99bb12a4282cec705e2528d1d0abd3/eed336cb-87b3-4088-83b9-9eb20807419c/artifacts/3bf0f65cbbd88eacf3c11a9da711606fb77ad68f029a3ddc609dbba394dc967b

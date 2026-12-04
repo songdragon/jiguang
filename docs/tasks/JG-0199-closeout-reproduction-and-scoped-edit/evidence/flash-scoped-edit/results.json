@@ -1,0 +1,75 @@
+{
+  "deepseek-events": {
+    "after_seq": 30,
+    "remaining_budget": {
+      "max-tokens": 23001,
+      "max-tools": 37,
+      "max-steps": 1,
+      "max-input-bytes": 32000,
+      "max-output-tokens": 6000,
+      "request-timeout": 80,
+      "timeout": 450
+    },
+    "exit_code": 1,
+    "report": {
+      "outcome": "budget_exhausted",
+      "steps": 1,
+      "tools": 2,
+      "known_tokens": 4693,
+      "estimated_tokens": 0,
+      "unmeasured_requests": 0,
+      "token_budget_overrun": 0,
+      "workspace_diff": {
+        "id": "802aa0bbf05f3bd3ace3913d936a5760375e9473cbdaed67c06c4c2f68d2087d",
+        "bytes": 1415,
+        "truncated": false
+      },
+      "workspace_snapshot": {
+        "fingerprint": "05e586686a7b11e10356fb592ddd73cc9cd71749f8209a59a177d258b5adfe45",
+        "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+      },
+      "verified_checks": [],
+      "missing_criteria": [
+        "behavior",
+        "compile",
+        "format",
+        "quality",
+        "regression"
+      ],
+      "missing_checks": [
+        {
+          "criterion_id": "behavior",
+          "reason": "failed"
+        },
+        {
+          "criterion_id": "compile",
+          "reason": "not_run"
+        },
+        {
+          "criterion_id": "format",
+          "reason": "not_run"
+        },
+        {
+          "criterion_id": "quality",
+          "reason": "not_run"
+        },
+        {
+          "criterion_id": "regression",
+          "reason": "not_run"
+        }
+      ],
+      "message": "Model request limit reached (1/1). 18308 task-budget tokens remain."
+    },
+    "grade": {
+      "task": "events",
+      "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+      "scope": false,
+      "lint_intact": true,
+      "lint_exemptions_added": [],
+      "unchanged": true,
+      "checks": {},
+      "patch_sha256": "44d99145d9e13c25c1c649f1aa05ae9b401451ce117ba068bd417b7b26803339",
+      "pass": false
+    }
+  }
+}
