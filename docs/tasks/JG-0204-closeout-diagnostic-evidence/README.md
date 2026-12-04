@@ -15,7 +15,8 @@
 - [x] 支持对已确认的 GPT 格式诊断做精确行编辑，固定版本、区间和替换内容。
 - [x] Flash 定向回放区分 `cmp` 的内容差异与读取错误。只提供相关夹具片段，
   允许对已观察到的连续源码做有边界的修复。
-- [ ] GPT 在原余额内取得真实终审和独立验收。
+- [x] GPT 在原余额内取得真实终审和独立验收。
+- [ ] GPT 的分页回归同时拦截只返回首个 Run 和未知 Run 泄漏两项反例。
 - [ ] Flash 在原预算内重验回归修复到真实终审。
 
 ## 验证与结果
@@ -105,8 +106,58 @@ schema 中带引号或换行的字符串字面量。新版的多行文本经消�
 
 同构建 Flash 实耗 1,577 输入与 122 输出 token。返回的范围编辑不改变文件，
 运行时在落盘前拒绝，独立验收为 3/6。新版保留第 153–157 行的编辑范围，
-另附助手如何写入两个 `cmp` 输入的只读代码，要求给出有实际变化的替换。
+另附辅助函数如何写入两个 `cmp` 输入的只读代码，要求给出有实际变化的替换。
 新版离线请求从 5,752 增为 6,330 字节。
 [真实回执](evidence/jg210-flash-caller/results.json)
 · [新版线协议](evidence/flash-read-only-operands-wire.json)
 · [实测归档校验和](evidence/strict-schema-archive-sha256.json)
+
+### 同一修复构建的真实结果
+
+两模型均使用 `9cfbeae`。沿用各自原题、原工作树检查点、登记权限和独立评分。
+GPT 的历史冷启动用量加本次续作共 21,613 token，Flash 的额度扣除了同检查点
+上一轮无变化编辑的 1,699 token。
+
+| 模型 | 本次实报 | 独立验收 | 终态 |
+| --- | ---: | ---: | --- |
+| GPT-6.2 Sol，格式修复加终审 | 6,399 | 6/6 | `Completed`，五项登记验收同快照通过 |
+| DeepSeek Flash，夹具修复 | 1,829 | 4/6 | `BudgetExhausted`，达到一次请求上限，剩 6,993 token |
+
+GPT 的格式请求为 4,050 字节，实耗 1,127 token。终审实耗 5,272 token。自动化
+故障注入发现，它的新增回归能拦截“只返回首个 Run”，但漏检“未知 Run 返回
+其他事件”。独立行为探针在同一注入补丁上识别出两处故障，因此应把漏检作为
+下一次终审的明确发现。
+[GPT 终态及验证](evidence/jg210-gpt-literal/results.json)
+· [首 Run 反例](evidence/jg210-gpt-literal/first-run.json)
+· [未知 Run 反例](evidence/jg210-gpt-literal/unknown-run.json)
+
+Flash 在 6,332 字节的请求中仅编辑了夹具调用处。编译、回归、公开行为和独立
+行为通过，新增回归拦截两个已知反例。还需修复 `clippy::manual_clamp` 与格式。
+在同一快照离线回放，质量请求带有实际 Clippy 建议与版本化源码。原余额内可
+预留 4,774 输入及 2,219 输出 token。
+[Flash 真实回执](evidence/jg210-flash-operands/results.json)
+· [首 Run 反例](evidence/jg210-flash-operands/first-run.json)
+· [未知 Run 反例](evidence/jg210-flash-operands/unknown-run.json)
+· [质量请求回放](evidence/flash-quality-replay.json)
+
+### Flash 在原余额内通过全部独立验收
+
+沿用 `9cfbeae` 和上次写入后的工作树，继续使用原余额 6,993 token 与八次工具。
+模型实耗 2,630 输入与 126 输出，按诊断修复了 `manual_clamp`。运行时执行原已授权
+的单文件 Rustfmt，然后在同一快照通过五项登记验收。原独立评分为 6/6，
+新增测试在最终补丁上仍拦截两项故障注入。
+整条预算链累计 21,763 token，剩 4,237。只读终审的输入预留为 11,162、最低输出
+128，未发出这条请求，终态仍为 `BudgetExhausted`。
+[真实结果](evidence/jg210-flash-quality/results.json)
+· [状态与验收回执](evidence/jg210-flash-quality/deepseek-events/events.jsonl)
+· [首 Run 反例](evidence/jg210-flash-quality/first-run.json)
+· [未知 Run 反例](evidence/jg210-flash-quality/unknown-run.json)
+
+两款模型的续作补丁均达到冻结桌面基准的分页 6/6。GPT 的未知 Run 反例、Flash 的
+真实终审，以及同一候选从干净树完成两题的结果，继续作为超越基准的验收缺口。
+桌面输入、输出和成绩从原归档复用。
+[桌面固定基准](../JG-0073-blind-self-development/evidence/desktop-baseline/README.md)
+
+格式、严格 Clippy、304 项 Rust 测试、20/20 Fake、4/4 写后恢复通过，误报完成为 0。
+[离线结果](evidence/strict-schema-fake.json)
+· [本轮实测及故障注入校验和](evidence/literal-and-operands-archive-sha256.json)

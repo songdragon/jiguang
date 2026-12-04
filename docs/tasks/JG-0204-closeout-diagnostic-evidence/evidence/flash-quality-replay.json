@@ -1,0 +1,133 @@
+{
+  "flash-earned": {
+    "first_candidate": {
+      "input_bytes": 9291,
+      "repeated_read_receipts": 0
+    },
+    "fixture_request_bytes": 9291,
+    "message": "Captured the next request locally.",
+    "model_error_messages": [],
+    "outcome": "needs_input",
+    "remaining": 6993,
+    "reservation": {
+      "input": {
+        "method": "deep_seek_flash_messages",
+        "tokens": 4774
+      },
+      "output_tokens": 2219
+    },
+    "wire_facts": {
+      "allows_unwired_public_method": false,
+      "cli_ready": false,
+      "complete_diff_bytes": null,
+      "has_baseline_assertion_tail": false,
+      "has_changed_arity_caller": false,
+      "has_cli_tool_result_fields": false,
+      "has_current_edit_version_guidance": true,
+      "has_current_failure": false,
+      "has_edit_parameter_feedback": false,
+      "has_fixture_helpers": false,
+      "has_project_instructions": true,
+      "has_read_only_dependency_caller": false,
+      "has_scoped_result_assertion": false,
+      "has_separate_helper_guidance": false,
+      "has_shared_arity_repair": false,
+      "has_tool_description_anchor": false,
+      "has_two_run_fixture_contract": false,
+      "has_unchanged_tool_docs": false,
+      "has_verify_fixture": false,
+      "has_wiring_anchors": false,
+      "implementation_path": null,
+      "includes_local_compatibility_guidance": false,
+      "includes_new_method_body_guidance": false,
+      "numbered_edit_scope": null,
+      "repeated_read_receipts": 0,
+      "requires_new_method_calls": false,
+      "source": [
+        {
+          "line_coverage": [
+            199,
+            200,
+            201,
+            202,
+            203,
+            204,
+            205,
+            206,
+            207,
+            208,
+            209,
+            210,
+            211,
+            212,
+            213,
+            214,
+            215,
+            216,
+            217,
+            218,
+            219,
+            220,
+            221,
+            222,
+            223,
+            224,
+            225,
+            226,
+            227
+          ],
+          "path": "crates/jiguang-cli/tests/event_pages.rs",
+          "shows_caller": false,
+          "shows_cli_argument": false,
+          "shows_definition": false,
+          "shows_storage_boundary": false,
+          "shows_storage_declaration": false,
+          "shows_store_read": false,
+          "version_id": 37
+        }
+      ],
+      "thinking": "disabled",
+      "tools": [
+        {
+          "name": "request_input",
+          "paths": null
+        },
+        {
+          "name": "edit_file",
+          "paths": null
+        }
+      ],
+      "verified_check_count": null
+    },
+    "requests": [
+      {
+        "bytes": 9291,
+        "input_standard": 4774,
+        "items": [
+          "other",
+          "other",
+          "other"
+        ],
+        "requested_output": 6000,
+        "tools": [
+          "request_input",
+          "edit_file"
+        ]
+      },
+      {
+        "bytes": 9291,
+        "input_standard": 4774,
+        "items": [
+          "other",
+          "other",
+          "other"
+        ],
+        "requested_output": 2219,
+        "tools": [
+          "request_input",
+          "edit_file"
+        ]
+      }
+    ]
+  }
+}
