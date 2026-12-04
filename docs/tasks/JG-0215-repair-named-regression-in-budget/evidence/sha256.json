@@ -1,0 +1,13 @@
+{
+  "candidate.diff": "467c91e67ca5798cc25a6b5a6b856af124a39d110cd471e8d3fc9fb6cf7b71a4",
+  "events.jsonl": "94c94db17dd1bf9fc4983917385e2e552818dcc1a95ecd556d257fda0e9b0db6",
+  "grade.json": "da8b650f2062a01e043f468592e905fbcdc4611dc421a0aab0c86b845388c19e",
+  "judge.log": "327d1775470a50bb408f65309826035461a8a674de87ed88ad60f1bc8f5d97ab",
+  "manifest.json": "51b305c4446f8b70deb99533305dee95fb654bb0a7b5a87f596acade154afbbc",
+  "mutations.json": "f3718e4e7f2e14e2bf9281699eded73f0c3428a177c10e2d6166d288df3183c5",
+  "offline.json": "718753fa3560007aae8fad4f1e466f584e65e8933bb407b49133698105315ba9",
+  "recovery.json": "fb1686edd15fb0746dcaf362da37c797aaf69009cbf179127aed4cffd713aa5e",
+  "replay.json": "779a078e5e3c4f9cc859b75b2b56a7cdf678d8f0bfcbb6bbfb8efc7d121b7efd",
+  "run.log": "92021c302b2c6ca781a7addd3022e331b0115513507bd42af660d5f5d2fef39a",
+  "scope.json": "76d5be9a8cfed2cec446182d7f27ddb7909ed4763e158010d026117df55c7b6f"
+}

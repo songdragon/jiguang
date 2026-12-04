@@ -220,7 +220,7 @@
 | [JG-0212](JG-0212-tight-review-effort/README.md) | 按输出额度设置 Flash 只读终审推理强度 | P0 | 已完成 | JG-0211 |
 | [JG-0213](JG-0213-frozen-three-model-recheck/README.md) | 当前构建的三模型两题冷启动对照 | P0 | 已完成 | JG-0212 |
 | [JG-0214](JG-0214-ground-requested-tool-source/README.md) | 首次编辑前定位明确提到的工具实现 | P0 | 已完成 | JG-0213 |
-| [JG-0215](JG-0215-repair-named-regression-in-budget/README.md) | 在原余额内修复已点名的回归覆盖 | P0 | 进行中 | JG-0213 |
+| [JG-0215](JG-0215-repair-named-regression-in-budget/README.md) | 在原余额内修复已点名的回归覆盖 | P0 | 已完成 | JG-0213 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

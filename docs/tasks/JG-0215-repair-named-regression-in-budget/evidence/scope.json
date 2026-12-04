@@ -1,0 +1,9 @@
+{
+  "changed_sections": [
+    "crates/jiguang-cli/tests/search_preview.rs"
+  ],
+  "identical_sections": {
+    "crates/jiguang-core/src/tool_specs.rs": "6fbc36f45fbfca239ea26fb51fc1066dddcf997e5c18332512e0677216294463",
+    "crates/jiguang-platform/src/tools.rs": "d5be2553d78bd8600fd26e44df6f300f96b2dce95e296fc61ae03db3e4f73cf6"
+  }
+}
