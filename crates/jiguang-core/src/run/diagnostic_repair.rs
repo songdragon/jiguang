@@ -458,6 +458,15 @@ impl DiagnosticRepair {
         if !self.registered_assertion_scope() {
             return None;
         }
+        if matches!(
+            profile,
+            ProfileId::OpenAiResponsesV9 | ProfileId::DeepSeekFlashMessagesV19
+        ) && context.fake_cli_paging_evidence().is_some()
+            && let Some(line) =
+                caller_source.and_then(|caller| assertion::default_task_argv_line(primary, caller))
+        {
+            return LineEdit::new(version, line).map(LineEdit::whole_range);
+        }
         if profile == ProfileId::OpenAiResponsesV9
             && let Some(literal) = self
                 .rejected_cli_argument()

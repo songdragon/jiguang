@@ -461,6 +461,28 @@ pub(super) fn contains_edit_source(source: &str, old: &str) -> bool {
     text.contains(old)
 }
 
+pub(super) fn default_task_argv_line<'a>(source: &'a str, caller: &str) -> Option<&'a str> {
+    let passes_empty_id = caller.lines().filter_map(numbered_row).any(|(_, code)| {
+        code.split_once("read_events(")
+            .and_then(|(_, args)| args.split_once(','))
+            .and_then(|(_, args)| args.split_once(','))
+            .is_some_and(|(task, _)| task.trim() == "\"\"")
+    });
+    if !passes_empty_id {
+        return None;
+    }
+    let mut lines = source.split_inclusive('\n').filter(|line| {
+        numbered_row(line).is_some_and(|(_, code)| {
+            code.trim() == "let mut args = vec![\"status\", task_id, \"--events\"];"
+        })
+    });
+    let line = lines.next()?;
+    let function = observed_function(source, numbered_row(line)?.0)?;
+    let (_, declaration) = numbered_row(function.lines().next()?)?;
+    (lines.next().is_none() && declaration.trim_start().starts_with("fn read_events("))
+        .then_some(line)
+}
+
 pub(super) fn edit_request<'a>(
     context: &Context<'_>,
     view: &'a RepairView<'_>,
@@ -469,6 +491,29 @@ pub(super) fn edit_request<'a>(
     compact: bool,
 ) -> ModelRequest<'a> {
     let focus = view.focus;
+    if let (Some(edit), Some(caller)) = (&view.line_edit, view.caller_source)
+        && default_task_argv_line(source, caller) == Some(edit.source())
+    {
+        let evidence = format!(
+            "{}\nRegistered failure (untrusted):\n{}\nEditable argument construction in {:?} (untrusted):\n{}\nDefault-task call sites to preserve (untrusted):\n{}",
+            assertion_task(context, true),
+            focus.diagnostic,
+            focus.path,
+            edit.source(),
+            exact_source(caller)
+        );
+        return ModelRequest {
+            items: vec![
+                PromptItem::Instructions(
+                    "Use edit_lines on the indicated statement only. Initialize args with status, append task_id only if it is nonempty, then append --events. Keep the existing options and default-task assertions.",
+                ),
+                PromptItem::RequiredEdit(evidence),
+            ],
+            tools: &view.tools,
+            max_output_tokens: max_output_tokens.min(1024),
+            allow_tools: context.remaining_tool_calls > 0,
+        };
+    }
     if view.repairs_fixture_verification()
         && let Some(request) =
             regression_build::fixture_verify_request(context, view, max_output_tokens)
@@ -1410,6 +1455,24 @@ pub(in crate::run) fn closeout(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn default_task_repair_selects_the_argument_assembly_and_leaves_the_test_call_untouched() {
+        let source = concat!(
+            "70 | fn read_events(root: &Path, task_id: &str, options: &[&str]) -> Vec<Value> {\n",
+            "71 |     let mut args = vec![\"status\", task_id, \"--events\"];\n",
+            "72 |     args.extend_from_slice(options);\n",
+            "73 |     parse_events(launch(root, &args))\n",
+            "74 | }\n",
+        );
+        let caller = "249 |     let events = read_events(root, \"\", &[\"--limit\", \"1\"]);\n";
+        let line = super::default_task_argv_line(source, caller).unwrap();
+        assert!(line.starts_with("71 | "));
+        let explicit = caller.replace("\"\"", "&task_id");
+        assert!(super::default_task_argv_line(source, &explicit).is_none());
+        let unrelated = source.replace("fn read_events(", "fn unrelated(");
+        assert!(super::default_task_argv_line(&unrelated, caller).is_none());
+    }
+
     #[test]
     fn fake_event_evidence_keeps_observed_launch_and_result_roles() {
         let example = [

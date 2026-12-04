@@ -61,3 +61,21 @@
 
 306 项 Rust 测试、严格 Clippy 和格式检查通过。Fake 20/20、写后恢复 4/4，
 误报完成为 0。 [离线验证](evidence/guarded-fake.json)
+
+### 保留默认任务的覆盖
+
+构建 `a959642` 复用事件 98 的原余额。版本约束消除了之前的版本错误，
+前三次请求依次产生空编辑、无变化的替换，以及把默认任务调用改成显式 ID。
+最后一次编辑绕开了第一个默认任务断言，另一个默认任务断言仍失败。
+实报新增 5,807 token，余额 5,177，独立评分 3/6。
+[真实回执](evidence/guarded-run/results.json)
+· [事件账本](evidence/guarded-run/deepseek-events/events.jsonl)
+· [归档校验和](evidence/guarded-run-sha256.json)
+
+当失败调用已显式传入空 ID，且同一文件的 `read_events` 辅助函数还无条件将
+该值放入 `status --events` 的参数列表时，只开放参数构造处的确切源码行。
+模型应在辅助函数中省略空 ID，两个默认任务断言及显式任务调用继续原样执行。
+没有观察到这组条件时，仍使用已有的断言修复流程。回放只开放第 72 行的
+`edit_lines`，保留调用点作为只读上下文。请求为 6,074 字节。
+[带编辑范围的请求](evidence/argv-request.json)
+· [预算回放](evidence/argv-replay.json)
