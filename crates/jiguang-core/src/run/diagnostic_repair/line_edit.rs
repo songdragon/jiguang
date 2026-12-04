@@ -206,12 +206,14 @@ impl<'a> LineEdit<'a> {
             .filter_map(numbered_row)
             .map(|(_, code)| code)
             .collect();
-        let mut replacement = std::mem::take(new);
+        let mut replacement = new.clone();
         if self.whole_range {
-            let needs_ending = !replacement.is_empty() && !replacement.ends_with('\n');
-            if needs_ending {
-                replacement.push_str(line_ending(&old));
-            }
+            preserve_line_ending(&mut replacement, new, &old);
+        }
+        if replacement == old {
+            return Err(
+                "The new text reproduces the original range. Supply replacement code that changes the displayed lines.",
+            );
         }
         *call = ToolCall::EditFile {
             path: path.into(),
@@ -421,6 +423,30 @@ mod tests {
         assert!(
             matches!(replace, ToolCall::EditFile { edits, .. } if edits[0].new.ends_with('\n'))
         );
+    }
+
+    #[test]
+    fn rejects_reproducing_the_same_range_after_preserving_the_line_ending() {
+        let scope = LineEdit::new(3, "40 |     original();\r\n")
+            .unwrap()
+            .whole_range();
+        for text in ["    original();", "    original();\r\n"] {
+            let mut call = edit(3, 40, 40, text);
+            let original = call.clone();
+            assert_eq!(
+                scope.resolve(&mut call, "tests/check.rs"),
+                Err(
+                    "The new text reproduces the original range. Supply replacement code that changes the displayed lines."
+                )
+            );
+            assert_eq!(call, original);
+        }
+        let mut change = edit(3, 40, 40, "    replacement();");
+        scope.resolve(&mut change, "tests/check.rs").unwrap();
+        assert!(matches!(
+            change,
+            ToolCall::EditFile { edits, .. } if edits[0].new == "    replacement();\r\n"
+        ));
     }
 
     #[test]
