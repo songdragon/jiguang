@@ -360,6 +360,9 @@ impl<'a> RequestMode<'a, '_> {
         if self.is_tool_description_review(context) {
             return InputProjection::ResponsesNamed;
         }
+        if self.is_focused_responses_closeout(context) {
+            return InputProjection::FocusedReview;
+        }
         if self.is_responses_diff_review(context) {
             // Full review carries more source than a scoped edit.
             return InputProjection::ScopedReview;
@@ -716,7 +719,10 @@ impl<'a> RequestMode<'a, '_> {
         }
         // A complete patch shares the local source and project policy with metered edits.
         // Use those receipts for this decision without recording it as another edit sample.
-        if self.is_responses_diff_review(context) || matches!(self, Self::ReviewRepair(_)) {
+        if self.is_responses_diff_review(context)
+            || self.is_focused_responses_closeout(context)
+            || matches!(self, Self::ReviewRepair(_))
+        {
             return calibration.measure_scoped_edit(bytes);
         }
         if matches!(
@@ -747,6 +753,11 @@ impl<'a> RequestMode<'a, '_> {
     fn is_responses_diff_review(self, context: &Context<'_>) -> bool {
         context.profile == ProfileId::OpenAiResponsesV9
             && matches!(self, Self::ReviewDecision { .. } | Self::RetainedReview(..))
+    }
+
+    fn is_focused_responses_closeout(self, context: &Context<'_>) -> bool {
+        context.profile == ProfileId::OpenAiResponsesV9
+            && matches!(self, Self::ReviewCloseout(_, delta) if delta["prior_review_finding"].is_string())
     }
 
     fn is_tool_description_review(self, context: &Context<'_>) -> bool {
@@ -1547,7 +1558,7 @@ pub(super) fn prepare_request(
                 .flatten();
             let projection =
                 if focused_review_repair && context.profile == ProfileId::OpenAiResponsesV9 {
-                    InputProjection::FocusedReviewRepair
+                    InputProjection::FocusedReview
                 } else {
                     mode.input_projection(context, first_action, input.method)
                 };

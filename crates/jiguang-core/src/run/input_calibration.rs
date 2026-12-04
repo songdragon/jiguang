@@ -95,7 +95,7 @@ pub(super) enum InputProjection {
     ScopedRequest,
     ScopedEdit,
     ScopedReview,
-    FocusedReviewRepair,
+    FocusedReview,
     CompactFlashFirstEdit,
     FocusedSourceRepair,
 }
@@ -224,7 +224,7 @@ impl InputCalibration {
     ) -> Option<InputTokenEstimate> {
         let receipts = self.0.as_ref()?;
         let (samples, minimum) = match projection {
-            InputProjection::FocusedReviewRepair => (&receipts.scoped_edit, 1),
+            InputProjection::FocusedReview => (&receipts.scoped_edit, 1),
             InputProjection::ScopedEdit | InputProjection::ScopedReview => {
                 (&receipts.scoped_edit, 2)
             }
@@ -237,7 +237,7 @@ impl InputCalibration {
                 samples.source_projection_growth(shape, 2)?
             }
             InputProjection::ResponsesNamed => samples.source_projection_growth(shape, 3)?,
-            InputProjection::FocusedReviewRepair => {
+            InputProjection::FocusedReview => {
                 // One receipt is useful only for a comparable, smaller scoped request.
                 let non_ascii_limit =
                     samples.largest_non_ascii_bytes + samples.largest_non_ascii_bytes / 8;
@@ -277,7 +277,7 @@ impl InputCalibration {
                 .non_ascii_bytes
                 .saturating_sub(samples.largest_non_ascii_bytes),
             // Keep a full additional allowance for multilingual policy and evidence.
-            InputProjection::FocusedReviewRepair => shape.non_ascii_bytes,
+            InputProjection::FocusedReview => shape.non_ascii_bytes,
             // A compact projection can remove ASCII while retaining the same multilingual
             // instructions. Reserve separately for the increased share seen in this body.
             InputProjection::CompactFlashFirstEdit
@@ -528,7 +528,7 @@ mod tests {
     }
 
     #[test]
-    fn one_scoped_receipt_admits_a_narrower_review_repair_with_margin() {
+    fn one_scoped_receipt_admits_a_narrower_review_turn_with_margin() {
         let mut calibration = InputCalibration::new(true);
         let sample = InputSample {
             bytes: 10_966,
@@ -546,9 +546,11 @@ mod tests {
                 projection,
             )
         };
-        let projection = InputProjection::FocusedReviewRepair;
+        let projection = InputProjection::FocusedReview;
         let estimated = estimate(7_613, 1_809, projection).unwrap();
         assert!(estimated.tokens > 2_600 && estimated.tokens + 512 < 6_917);
+        let closeout = estimate(7_145, 1_821, projection).unwrap();
+        assert!(closeout.tokens > 2_600 && closeout.tokens + 128 < 4_690);
         assert!(estimate(7_613, 1_794, InputProjection::ScopedEdit).is_none());
         assert!(estimate(7_613, 2_019, projection).is_none());
         assert!(estimate(10_967, 1_794, projection).is_none());
