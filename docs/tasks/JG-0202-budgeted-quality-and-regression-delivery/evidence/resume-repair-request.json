@@ -1,0 +1,76 @@
+{
+  "prior": {
+    "checkpoint_after_seq": 142,
+    "original_tools_remaining": 7,
+    "remaining_tokens": 2672,
+    "request_bytes": null,
+    "reservation": null,
+    "wire": null,
+    "admission": "Token budget has 2672 remaining. Required context is estimated at 6884 input tokens and needs 16 output tokens."
+  },
+  "targeted_read_only": {
+    "checkpoint_after_seq": 142,
+    "original_tools_remaining": 7,
+    "remaining_tokens": 2672,
+    "request_bytes": null,
+    "reservation": null,
+    "wire": null,
+    "admission": "Token budget has 2672 remaining. Required context is estimated at 3035 input tokens and needs 768 output tokens."
+  },
+  "compact_scope": {
+    "checkpoint_after_seq": 142,
+    "original_tools_remaining": 7,
+    "remaining_tokens": 2672,
+    "request_bytes": 5424,
+    "reservation": {
+      "input": {
+        "method": "deep_seek_flash_compact_repair",
+        "tokens": 1823
+      },
+      "output_tokens": 848
+    },
+    "wire": {
+      "max_output_tokens": 848,
+      "observed_diagnostic": true,
+      "observed_quality_site": true,
+      "observed_resume_call": true,
+      "path": "crates/jiguang-cli/tests/event_pages.rs",
+      "thinking": "disabled",
+      "tool_choice": {
+        "type": "any"
+      },
+      "tools": [
+        {
+          "name": "edit_file",
+          "paths": [
+            "crates/jiguang-cli/tests/event_pages.rs"
+          ]
+        }
+      ]
+    },
+    "visible_ranges": [
+      [
+        111,
+        120
+      ],
+      [
+        143,
+        162
+      ]
+    ],
+    "project_instructions_retained": true
+  },
+  "synthetic_edit_replay": {
+    "policy": "tool reply supplied by the local harness, with no model quota",
+    "tools_used": 7,
+    "verified_checks": [
+      "behavior",
+      "compile",
+      "format",
+      "quality",
+      "regression"
+    ],
+    "outcome": "budget_exhausted",
+    "message": "Token budget has 2670 remaining. Required context is estimated at 10737 input tokens and needs 128 output tokens."
+  }
+}

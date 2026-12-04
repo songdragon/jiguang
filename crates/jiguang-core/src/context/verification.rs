@@ -9,7 +9,7 @@ use crate::{
     model::ToolRequest,
     ports::{Effect, ToolCall, ToolExchange, ToolResult, ToolStatus},
     profile::ProfileId,
-    run::{compiler_location, panic_site},
+    run::{RESUME_ALREADY_VERIFIED, compiler_location, panic_site, verified_resume_caller},
     task::Task,
     tool_specs::ToolSpec,
 };
@@ -91,9 +91,59 @@ struct FixtureFailure<'a> {
     failures: Vec<(usize, &'a str)>,
     test_name: Option<&'a str>,
     search_result: bool,
+    resume_site: Option<usize>,
+    warnings: Vec<(usize, &'a str)>,
 }
 
-impl FixtureFailure<'_> {
+impl<'a> FixtureFailure<'a> {
+    fn lint_sites(&self, failures: &'a [Value]) -> Vec<(usize, &'a str)> {
+        let mut sites = fixture_lint_sites(failures, self.path);
+        for &(line, warning) in &self.warnings {
+            if sites.iter().all(|(observed, _)| *observed != line) {
+                sites.push((line, warning));
+            }
+        }
+        sites
+    }
+
+    fn resume_window(&self, lints: &[(usize, &str)]) -> Option<SourceWindow> {
+        let windows = self.resume_ranges(lints)?;
+        let start = windows.iter().map(|window| window.start).min()?;
+        let end = windows.iter().map(|window| window.end).max()?;
+        (end - start < MAX_VERIFICATION_READ_LINES).then(|| SourceWindow {
+            path: self.path.into(),
+            start,
+            end,
+        })
+    }
+
+    fn resume_ranges(&self, lints: &[(usize, &str)]) -> Option<Vec<SourceWindow>> {
+        let caller = self.resume_site?;
+        let mut windows = Vec::new();
+        add_window(
+            &mut windows,
+            self.path,
+            caller.saturating_sub(8).max(1),
+            caller.saturating_add(4),
+        );
+        for &(line, _) in lints {
+            add_window(
+                &mut windows,
+                self.path,
+                line.saturating_sub(3).max(1),
+                line.saturating_add(5),
+            );
+        }
+        lints
+            .iter()
+            .all(|(line, _)| {
+                windows
+                    .iter()
+                    .any(|window| window.contains(self.path, *line))
+            })
+            .then_some(windows)
+    }
+
     fn windows(&self, lints: &[(usize, &str)], context_before: usize) -> Vec<SourceWindow> {
         let mut windows = Vec::new();
         for &(line, message) in &self.failures {
@@ -200,7 +250,10 @@ impl Context<'_> {
             return repair_window.into_iter().collect();
         }
         if let Some(fixture) = self.failing_fixture() {
-            let lints = fixture_lint_sites(failures, fixture.path);
+            let lints = fixture.lint_sites(failures);
+            if let Some(window) = fixture.resume_window(&lints) {
+                return vec![window];
+            }
             let context_before = if self.profile == ProfileId::DeepSeekFlashMessagesV19 {
                 FLASH_FIXTURE_PANIC_CONTEXT_BEFORE
             } else {
@@ -613,8 +666,17 @@ impl Context<'_> {
     }
 
     pub(crate) fn verification_edit_output_floor(&self, failures: &[Value]) -> u64 {
-        if self.has_focused_flash_fixture_repair() {
-            return 1024;
+        if self.profile == ProfileId::DeepSeekFlashMessagesV19
+            && let Some(fixture) = self.failing_fixture()
+        {
+            return if fixture
+                .resume_window(&fixture.lint_sites(failures))
+                .is_some()
+            {
+                768
+            } else {
+                1024
+            };
         }
         if self.closeout_quality_failure(failures).is_some() {
             return 1024;
@@ -697,16 +759,32 @@ impl Context<'_> {
         let proof = entry.failed_verification(check, self.task.revision)?;
         (proof.before == *self.workspace).then_some(())?;
         let log = &entry.result.output;
+        let resume_site = (self.profile == ProfileId::DeepSeekFlashMessagesV19)
+            .then(|| verified_resume_caller(log, path))
+            .flatten();
+        let warnings = resume_site
+            .map(|_| fixture_diagnostic_sites(log, path, "warning: ").collect())
+            .unwrap_or_default();
         Some(FixtureFailure {
             path,
             failures: fixture_panics(log, path, max_panics)?,
             test_name: fixture_test_name(log),
             search_result: self.task.goal.contains("search tool") && log.contains("Matches: "),
+            resume_site,
+            warnings,
         })
     }
 
     pub(crate) fn has_focused_flash_fixture_repair(&self) -> bool {
         self.profile == ProfileId::DeepSeekFlashMessagesV19 && self.failing_fixture().is_some()
+    }
+
+    pub(crate) fn has_resume_fixture_window(&self, failures: &[Value]) -> bool {
+        self.failing_fixture().is_some_and(|fixture| {
+            fixture
+                .resume_window(&fixture.lint_sites(failures))
+                .is_some()
+        })
     }
 
     fn fixture_caller_line(&self, fixture: &FixtureFailure<'_>) -> Option<usize> {
@@ -840,25 +918,9 @@ impl Context<'_> {
             return self.implementation_repair_request(path, source, output, tools);
         }
         if edit_ready
-            && let Some(fixture) = self.failing_fixture()
-            && let Some(source) = self.verification_view(windows)
+            && let Some(request) = self.fixture_repair_request(failures, output, tools, windows)
         {
-            return self.versioned_repair_request(
-                source,
-                output,
-                tools,
-                "Repair the registered integration test using the current failure output and the visible source. In one edit_file call, correct the failed assertions and reported lints in that test. Check the fixture rows and assertions together. Keep minimum and maximum bounds from the task. Preserve the verified implementation and lint policy. The runtime reruns the registered checks.",
-                json!({
-                    "regression_path": fixture.path,
-                    "runtime_failure_excerpts_untrusted": fixture.failures,
-                    "quality_diagnostics": fixture_lint_sites(failures, fixture.path),
-                    "remaining_checks": self.missing_criteria,
-                    "search_output_shape": fixture.search_result
-                        .then(super::fake_cli_recipe)
-                        .flatten()
-                        .map(|recipe| recipe["search_result_shape"].clone()),
-                }),
-            );
+            return request;
         }
         if edit_ready
             && let Some(path) = self.versioned_verification_path(failures, windows)
@@ -995,6 +1057,58 @@ impl Context<'_> {
         }
     }
 
+    fn fixture_repair_request<'a>(
+        &'a self,
+        failures: &[Value],
+        output: u64,
+        tools: &'a [ToolSpec],
+        windows: &[SourceWindow],
+    ) -> Option<ModelRequest<'a>> {
+        let fixture = self.failing_fixture()?;
+        let lints = fixture.lint_sites(failures);
+        let mut facts = json!({
+            "regression_path": fixture.path,
+            "runtime_failure_excerpts_untrusted": fixture.failures,
+            "quality_diagnostics": lints,
+            "remaining_checks": self.missing_criteria,
+        });
+        if let [window] = windows
+            && fixture.resume_window(&lints).is_some_and(|range| {
+                window.path == range.path && window.start == range.start && window.end == range.end
+            })
+            && let Some(ranges) = fixture.resume_ranges(&lints)
+        {
+            facts["resume_failure"] = json!({
+                "call_line": fixture.resume_site, "untrusted_diagnostic": RESUME_ALREADY_VERIFIED,
+            });
+            facts
+                .as_object_mut()?
+                .remove("runtime_failure_excerpts_untrusted");
+            facts.as_object_mut()?.remove("remaining_checks");
+            return Some(self.versioned_repair_request(
+                self.verification_view(&ranges)?,
+                output,
+                tools,
+                "In one edit_file call, make the second launch observe workspace drift while the criterion still passes and fix the reported lints. Keep assertions, formatting, and lint policy.",
+                facts,
+            ));
+        }
+        facts["search_output_shape"] = json!(
+            fixture
+                .search_result
+                .then(super::fake_cli_recipe)
+                .flatten()
+                .map(|recipe| recipe["search_result_shape"].clone())
+        );
+        Some(self.versioned_repair_request(
+            self.verification_view(windows)?,
+            output,
+            tools,
+            "Repair the registered integration test using the current failure output and the visible source. In one edit_file call, correct the failed assertions and reported lints in that test. Check the fixture rows and assertions together. Keep minimum and maximum bounds from the task. Preserve the verified implementation and lint policy. The runtime reruns the registered checks.",
+            facts,
+        ))
+    }
+
     fn implementation_repair_request<'a>(
         &'a self,
         path: &str,
@@ -1032,16 +1146,22 @@ impl Context<'_> {
         mut facts: Value,
     ) -> ModelRequest<'a> {
         source.clear_digests();
-        let mut task = self.task_requirements();
-        task["goal"] = json!(self.task.goal_without_registered_commands());
-        facts["task"] = task;
+        let resume = facts["resume_failure"].is_object();
+        if resume {
+            facts["task_constraints"] = json!(self.task.constraints);
+        } else {
+            let mut task = self.task_requirements();
+            task["goal"] = json!(self.task.goal_without_registered_commands());
+            facts["task"] = task;
+        }
         facts["project_instructions"] = json!(self.project_instructions);
         facts["user_input"] = json!(self.user_input);
         let tests_cli_tool_events =
-            facts["regression_path"].is_string() && source.tests_cli_events();
-        let focused_fixture = self.profile == ProfileId::DeepSeekFlashMessagesV19
-            && output <= 2048
-            && facts["runtime_failure_excerpts_untrusted"].is_array();
+            !resume && facts["regression_path"].is_string() && source.tests_cli_events();
+        let focused_fixture = resume
+            || (self.profile == ProfileId::DeepSeekFlashMessagesV19
+                && output <= 2048
+                && facts["runtime_failure_excerpts_untrusted"].is_array());
         let facts = if focused_fixture {
             PromptItem::RequiredEdit(facts.to_string())
         } else if facts["failed_registered_check"].is_object()
@@ -1058,7 +1178,7 @@ impl Context<'_> {
             facts,
             PromptItem::SourceView(source),
         ];
-        if focused_fixture {
+        if focused_fixture && !resume {
             items.push(PromptItem::Instructions(
                 "You are Jiguang, the coding agent. Build and issue the native edit_file call using the current source below. Use request_input only for a specific fact or decision needed from the caller.",
             ));
@@ -1142,17 +1262,24 @@ fn fixture_lint_sites<'a>(failures: &'a [Value], path: &str) -> Vec<(usize, &'a 
     else {
         return Vec::new();
     };
+    fixture_diagnostic_sites(log, path, "error: ").collect()
+}
+
+fn fixture_diagnostic_sites<'a, 'b>(
+    log: &'a str,
+    path: &'b str,
+    prefix: &'b str,
+) -> impl Iterator<Item = (usize, &'a str)> + use<'a, 'b> {
     log.lines()
         .zip(log.lines().skip(1))
-        .filter_map(|(error, site)| {
+        .filter_map(move |(diagnostic, site)| {
             let (file, line) = compiler_location(site)?;
-            let note = error
-                .strip_prefix("error: ")
+            let note = diagnostic
+                .strip_prefix(prefix)
                 .filter(|note| note.len() <= 240)?;
             (file == Path::new(path)).then_some((line, note))
         })
         .take(2)
-        .collect()
 }
 
 fn narrow_regression_type_mismatch(task: &Task, failure: &Value) -> Option<SourceWindow> {
@@ -1776,6 +1903,8 @@ mod tests {
             failures,
             test_name: fixture_test_name(log),
             search_result: true,
+            resume_site: None,
+            warnings: Vec::new(),
         };
         let windows = fixture.windows(&lints, FIXTURE_PANIC_CONTEXT_BEFORE);
         assert!(
@@ -1797,10 +1926,54 @@ mod tests {
             failures: vec![(123, "first failure"), (300, "second failure")],
             test_name: None,
             search_result: false,
+            resume_site: None,
+            warnings: Vec::new(),
         }
         .windows(&lints, FIXTURE_PANIC_CONTEXT_BEFORE);
         assert_eq!(separated.len(), 2);
         assert_eq!((separated[1].start, separated[1].end), (272, 310));
+    }
+
+    #[test]
+    fn resume_fixture_window_covers_the_caller_and_lints_on_the_same_file() {
+        let path = "crates/cli/tests/events.rs";
+        let log = format!(
+            "thread 'paging' panicked at {path}:61:9:\nassertion `left == right` failed:\n\
+             jiguang: {RESUME_ALREADY_VERIFIED}\nleft: Some(2)\nright: Some(0)\n\
+             stack backtrace:\n   4: events::Fixture::run\n             at ./tests/events.rs:61:9\n\
+             5: events::paging\n             at ./tests/events.rs:151:13\n\
+             warning: variable does not need to be mutable\n --> {path}:157:9\n"
+        );
+        assert!(verified_resume_caller(&log, "tests/foreign.rs").is_none());
+        let no_cause = log.replace(RESUME_ALREADY_VERIFIED, "another error");
+        assert!(verified_resume_caller(&no_cause, path).is_none());
+        let fixture = FixtureFailure {
+            path,
+            failures: fixture_panics(&log, path, 1).unwrap(),
+            test_name: fixture_test_name(&log),
+            search_result: false,
+            resume_site: verified_resume_caller(&log, path),
+            warnings: fixture_diagnostic_sites(&log, path, "warning: ").collect(),
+        };
+        let quality = [json!({"criterion_id":"quality", "untrusted_diagnostic":
+            format!("error: this `if` statement can be collapsed\n --> {path}:114:9\n")
+        })];
+        let lints = fixture.lint_sites(&quality);
+        assert_eq!(
+            lints,
+            [
+                (114, "this `if` statement can be collapsed"),
+                (157, "variable does not need to be mutable")
+            ]
+        );
+        let window = fixture.resume_window(&lints).unwrap();
+        assert_eq!((window.start, window.end), (111, 162));
+        assert!(window.contains(path, 151) && !window.contains(path, 61));
+        assert!(
+            fixture
+                .resume_window(&[(20, "a distant warning")])
+                .is_none()
+        );
     }
 
     #[test]

@@ -16,6 +16,8 @@ pub(super) const FAKE_SCRIPT_EXHAUSTED: &str =
     "Model error: The fake model script ran out of turns.";
 pub(super) const FAKE_SCRIPT_FORMAT_ERROR: &str =
     "Fake script: data did not match any variant of untagged enum ScriptEntry";
+pub(crate) const RESUME_ALREADY_VERIFIED: &str =
+    "This task already has passing checks on the current workspace.";
 
 pub(super) struct Assertion {
     pub path: String,
@@ -419,6 +421,30 @@ fn panic_location(line: &str) -> Option<&str> {
 
 pub(crate) fn panic_site(line: &str) -> Option<(&Path, usize)> {
     source_location(panic_location(line)?.strip_suffix(':')?)
+}
+
+pub(crate) fn verified_resume_caller(log: &str, registered: &str) -> Option<usize> {
+    let mut lines = log.lines();
+    let location = lines.find_map(panic_location)?;
+    let (path, assertion_line) = source_location(location.strip_suffix(':')?)?;
+    let assertion = lines.next()?.trim();
+    if path != Path::new(registered)
+        || !assertion.starts_with("assertion `left == right` failed")
+        || has_distinct_panic(lines.clone(), location, assertion)
+    {
+        return None;
+    }
+    let diagnosed = lines
+        .by_ref()
+        .take_while(|line| line.trim() != "stack backtrace:")
+        .any(|line| line.trim().strip_prefix("jiguang: ") == Some(RESUME_ALREADY_VERIFIED));
+    if !diagnosed {
+        return None;
+    }
+    let backtrace = lines.skip_while(|line| line.trim() != "stack backtrace:");
+    same_file_call_sites(backtrace.skip(1), path, assertion_line)
+        .first()
+        .copied()
 }
 
 pub(super) fn contains_edit_source(source: &str, old: &str) -> bool {

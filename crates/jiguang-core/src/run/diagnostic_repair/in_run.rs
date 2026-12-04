@@ -72,6 +72,9 @@ impl Recovery {
         let repair = self
             .current_registered_assertion(ledger, run, workspace)
             .or_else(|| self.current_assertion(ledger, run, workspace))?;
+        if prefers_resume_verification(ledger, run, &repair) {
+            return None;
+        }
         self.activate(ledger, run, workspace, repair)
     }
 
@@ -277,6 +280,9 @@ impl Recovery {
             return Some(append_example(entry, example));
         }
         let repair = self.current_registered_assertion(ledger, run, workspace)?;
+        if prefers_resume_verification(ledger, run, &repair) {
+            return None;
+        }
         if flash && (repair.fake_script_format_failed() || repair.nested_fixture_check_failed()) {
             return self.prepare_fake_script(ledger, run, workspace, repair, can_read_example);
         }
@@ -584,6 +590,16 @@ impl Recovery {
         self.focus
             .take_if(|focus| focus.repair.recheck_criterion().is_some());
     }
+}
+
+fn prefers_resume_verification(ledger: &Ledger, run: &Run, repair: &DiagnosticRepair) -> bool {
+    run.profile == ProfileId::DeepSeekFlashMessagesV19
+        && repair.registered_assertion_scope()
+        && super::assertion::verified_resume_caller(
+            &ledger.history[repair.proof_index].result.output,
+            &repair.path,
+        )
+        .is_some()
 }
 
 fn append_example(entry: RecoveryEntry, example: Option<ToolCall>) -> RecoveryEntry {

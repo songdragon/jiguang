@@ -22,7 +22,7 @@ mod missing_function;
 mod regression_build;
 mod signature_lint;
 
-pub(crate) use assertion::panic_site;
+pub(crate) use assertion::{RESUME_ALREADY_VERIFIED, panic_site, verified_resume_caller};
 pub(super) use in_run::{Recovery, RecoveryEntry};
 use line_edit::LineEdit;
 

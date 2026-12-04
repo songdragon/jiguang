@@ -1214,8 +1214,13 @@ pub(super) fn prepare_request(
         .collect();
     if let Some(path) = versioned_verification {
         let mut edit = crate::tool_specs::versioned_edit_tool();
+        let resume_fixture = context.has_resume_fixture_window(&current_failures);
+        if resume_fixture {
+            edit.description =
+                "Apply exact non-overlapping replacements at the displayed version_id.";
+        }
         edit.parameters["properties"]["path"]["enum"] = serde_json::json!([path]);
-        verification_tools.retain(|tool| tool.name == "request_input");
+        verification_tools.retain(|tool| tool.name == "request_input" && !resume_fixture);
         verification_tools.push(edit);
     }
     let support_paths = if remaining_requests <= 1 {

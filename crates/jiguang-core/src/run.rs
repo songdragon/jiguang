@@ -23,7 +23,9 @@ mod closeout_format;
 pub(crate) mod contract_review;
 pub(crate) mod delivery;
 mod diagnostic_repair;
-pub(crate) use diagnostic_repair::{compiler_location, panic_site};
+pub(crate) use diagnostic_repair::{
+    RESUME_ALREADY_VERIFIED, compiler_location, panic_site, verified_resume_caller,
+};
 mod early_checks;
 pub(crate) use early_checks::{CLI_DEPENDENCY_LINES, cli_contract_sources};
 mod failure;
