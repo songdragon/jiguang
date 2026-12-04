@@ -389,6 +389,26 @@ impl ContractReview {
         })
     }
 
+    pub(super) fn can_review_all_changed_lines(&self) -> bool {
+        if self.unmodified_named_path.is_some() || self.changed_ranges.is_empty() {
+            return false;
+        }
+        let covered: BTreeSet<_> = self
+            .changed_ranges
+            .iter()
+            .map(|(path, _)| path.as_str())
+            .collect();
+        complete_status_paths(&self.diff).is_some_and(|paths| paths == covered)
+    }
+
+    pub(super) fn complete_changed_lines(&self) -> Option<RetainedReviewEvidence> {
+        self.can_review_all_changed_lines().then_some(())?;
+        Some(RetainedReviewEvidence {
+            changed_lines: changed_lines_for_review(&self.diff)?,
+            references: Vec::new(),
+        })
+    }
+
     pub(super) fn inspect_unmodified_named_path(
         &self,
         history: &[ToolExchange],
@@ -1014,6 +1034,41 @@ mod tests {
         assert!(!review.has_complete_text_diff());
         review.diff = diff.replacen(" M src/api.rs", "R  old.rs -> src/api.rs", 1);
         assert!(!review.has_complete_text_diff());
+    }
+
+    #[test]
+    fn compact_verdict_keeps_all_changed_lines_and_requires_every_file() {
+        let diff = concat!(
+            " M src/api.rs\n?? tests/api.rs\n\n",
+            "diff --git a/src/api.rs b/src/api.rs\n+++ b/src/api.rs\n",
+            "@@ -1,2 +1,2 @@\n same();\n-old();\n+new();\n",
+            "diff --git a/tests/api.rs b/tests/api.rs\n+++ b/tests/api.rs\n",
+            "@@ -0,0 +1 @@\n+assert!(api());\n",
+        );
+        let mut review = ContractReview {
+            snapshot: Snapshot {
+                fingerprint: "snapshot".into(),
+                head: None,
+            },
+            diff: diff.into(),
+            history_start: 0,
+            changed_ranges: changed_ranges(diff),
+            unmodified_named_path: None,
+            verified_review_delta: None,
+            prior_finding: None,
+            support_scopes: Vec::new(),
+        };
+        let evidence = review.complete_changed_lines().unwrap();
+        assert!(evidence.references.is_empty());
+        assert!(evidence.changed_lines.contains("-old();\n+new();\n"));
+        assert!(evidence.changed_lines.contains("+assert!(api());"));
+        assert!(!evidence.changed_lines.contains("same();"));
+
+        review.unmodified_named_path = Some("src/contract.rs".into());
+        assert!(review.complete_changed_lines().is_none());
+        review.unmodified_named_path = None;
+        review.changed_ranges.pop();
+        assert!(review.complete_changed_lines().is_none());
     }
 
     #[test]

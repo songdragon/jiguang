@@ -195,3 +195,5 @@ Flash 用一次编辑补上实际工作区变化，修复三个 lint。五项登
 本次新增真实用量 2,026 token。格式、严格 Clippy、锁定的全工作区 299 项测试通过。
 Fake 20/20、中断恢复 4/4，误报完成 0。
 [离线验收](evidence/resume-repair-fake.json)
+
+[JG-0203](../JG-0203-budgeted-complete-review/README.md) 接续终审请求压缩和预算预留。

@@ -1,0 +1,708 @@
+{
+  "control_commit": "a0298ee",
+  "simulation": "frozen ledger and patch, local responses only, no provider requests",
+  "models": {
+    "flash": {
+      "patch_sha256": "eae9f0513e995e01970f09fbb32f07da052d879848269705241afda543cdcafa",
+      "complete_changed_lines": 348,
+      "current_verification_receipts": 5,
+      "pre_edit_failed_check": "behavior",
+      "control_earned": {
+        "balance": 646,
+        "minimum_input": 10863,
+        "minimum_output": 128,
+        "request_candidates": [
+          {
+            "bytes": 32804,
+            "input_standard": 16530,
+            "items": [
+              "other",
+              "task",
+              "feedback",
+              "feedback",
+              "observation",
+              "observation",
+              "observation"
+            ],
+            "requested_output": 646,
+            "tools": [
+              "read_file",
+              "write_file",
+              "request_input",
+              "edit_file"
+            ]
+          },
+          {
+            "bytes": 26630,
+            "input_standard": 13443,
+            "items": [
+              "other",
+              "task",
+              "feedback",
+              "feedback",
+              "observation",
+              "observation",
+              "observation"
+            ],
+            "requested_output": 646,
+            "tools": [
+              "read_file",
+              "write_file",
+              "request_input",
+              "edit_file"
+            ]
+          },
+          {
+            "bytes": 23438,
+            "input_standard": 11847,
+            "items": [
+              "other",
+              "task",
+              "feedback",
+              "feedback",
+              "observation",
+              "observation",
+              "observation"
+            ],
+            "requested_output": 646,
+            "tools": [
+              "read_file",
+              "write_file",
+              "request_input",
+              "edit_file"
+            ]
+          },
+          {
+            "bytes": 21787,
+            "input_standard": 11022,
+            "items": [
+              "other",
+              "task",
+              "feedback",
+              "feedback",
+              "observation",
+              "observation",
+              "observation"
+            ],
+            "requested_output": 646,
+            "tools": [
+              "read_file",
+              "write_file",
+              "request_input",
+              "edit_file"
+            ]
+          },
+          {
+            "bytes": 21305,
+            "input_standard": 10781,
+            "items": [
+              "other",
+              "task",
+              "feedback",
+              "feedback",
+              "observation",
+              "observation",
+              "observation"
+            ],
+            "requested_output": 646,
+            "tools": [
+              "read_file",
+              "write_file",
+              "request_input",
+              "edit_file"
+            ]
+          },
+          {
+            "bytes": 19136,
+            "input_standard": 9696,
+            "items": [
+              "other",
+              "task",
+              "feedback",
+              "feedback",
+              "observation",
+              "observation",
+              "observation"
+            ],
+            "requested_output": 646,
+            "tools": [
+              "read_file",
+              "write_file",
+              "request_input",
+              "edit_file"
+            ]
+          },
+          {
+            "bytes": 18062,
+            "input_standard": 9159,
+            "items": [
+              "other",
+              "task",
+              "feedback",
+              "feedback",
+              "observation",
+              "observation",
+              "observation"
+            ],
+            "requested_output": 646,
+            "tools": [
+              "read_file",
+              "write_file",
+              "request_input",
+              "edit_file"
+            ]
+          },
+          {
+            "bytes": 21469,
+            "input_standard": 10863,
+            "items": [
+              "other",
+              "other",
+              "task",
+              "feedback"
+            ],
+            "requested_output": 646,
+            "tools": []
+          }
+        ]
+      },
+      "candidate_earned": {
+        "balance": 646,
+        "minimum_input": 10366,
+        "minimum_output": 128,
+        "request_candidates": [
+          {
+            "bytes": 21461,
+            "input_standard": 10859,
+            "items": [
+              "other",
+              "other",
+              "task",
+              "feedback"
+            ],
+            "requested_output": 646,
+            "tools": []
+          },
+          {
+            "bytes": 20475,
+            "input_standard": 10366,
+            "items": [
+              "other",
+              "other",
+              "task",
+              "feedback"
+            ],
+            "requested_output": 646,
+            "tools": []
+          }
+        ]
+      },
+      "control_isolated_verdict": {
+        "balance": 10600,
+        "minimum_input": 10868,
+        "minimum_output": 128,
+        "request_candidates": [
+          {
+            "bytes": 21480,
+            "input_standard": 10868,
+            "items": [
+              "other",
+              "other",
+              "task",
+              "feedback"
+            ],
+            "requested_output": 6000,
+            "tools": []
+          }
+        ]
+      },
+      "candidate_isolated_verdict": {
+        "balance": 10600,
+        "outcome": "needs_input",
+        "request_bytes": 20485,
+        "reservation": {
+          "input": {
+            "method": "deep_seek_flash_messages",
+            "tokens": 10371
+          },
+          "output_tokens": 229
+        },
+        "tools": [],
+        "request_candidates": [
+          {
+            "bytes": 21472,
+            "input_standard": 10864,
+            "items": [
+              "other",
+              "other",
+              "task",
+              "feedback"
+            ],
+            "requested_output": 6000,
+            "tools": []
+          },
+          {
+            "bytes": 20486,
+            "input_standard": 10371,
+            "items": [
+              "other",
+              "other",
+              "task",
+              "feedback"
+            ],
+            "requested_output": 6000,
+            "tools": []
+          },
+          {
+            "bytes": 20485,
+            "input_standard": 10371,
+            "items": [
+              "other",
+              "other",
+              "task",
+              "feedback"
+            ],
+            "requested_output": 229,
+            "tools": []
+          }
+        ]
+      }
+    },
+    "gpt": {
+      "patch_sha256": "42f294965bed1dda48f8ce5c818ad815c8b8b9d6d18de80b0fbb833a545479ac",
+      "complete_changed_lines": 290,
+      "current_verification_receipts": 5,
+      "pre_edit_failed_check": "behavior",
+      "control_earned": {
+        "balance": 1135,
+        "minimum_input": 9958,
+        "minimum_output": 128,
+        "request_candidates": [
+          {
+            "bytes": 23606,
+            "input_standard": 23734,
+            "items": [
+              "other",
+              "task",
+              "feedback",
+              "feedback",
+              "observation"
+            ],
+            "requested_output": 1135,
+            "tools": [
+              "write_file",
+              "request_input",
+              "edit_file"
+            ]
+          },
+          {
+            "bytes": 23651,
+            "input_standard": 23779,
+            "items": [
+              "other",
+              "task",
+              "feedback",
+              "feedback",
+              "observation"
+            ],
+            "requested_output": 1135,
+            "tools": [
+              "read_file",
+              "request_input",
+              "edit_file"
+            ]
+          },
+          {
+            "bytes": 18998,
+            "input_standard": 19126,
+            "items": [
+              "other",
+              "task",
+              "feedback",
+              "feedback",
+              "observation"
+            ],
+            "requested_output": 1135,
+            "tools": [
+              "read_file",
+              "request_input",
+              "edit_file"
+            ]
+          },
+          {
+            "bytes": 15828,
+            "input_standard": 15956,
+            "items": [
+              "other",
+              "task",
+              "feedback",
+              "feedback",
+              "observation"
+            ],
+            "requested_output": 1135,
+            "tools": [
+              "read_file",
+              "request_input",
+              "edit_file"
+            ]
+          },
+          {
+            "bytes": 14224,
+            "input_standard": 14352,
+            "items": [
+              "other",
+              "task",
+              "feedback",
+              "feedback",
+              "observation"
+            ],
+            "requested_output": 1135,
+            "tools": [
+              "read_file",
+              "request_input",
+              "edit_file"
+            ]
+          },
+          {
+            "bytes": 13658,
+            "input_standard": 13786,
+            "items": [
+              "other",
+              "task",
+              "feedback",
+              "feedback",
+              "observation"
+            ],
+            "requested_output": 1135,
+            "tools": [
+              "read_file",
+              "request_input",
+              "edit_file"
+            ]
+          },
+          {
+            "bytes": 11363,
+            "input_standard": 11491,
+            "items": [
+              "other",
+              "task",
+              "feedback",
+              "feedback",
+              "observation"
+            ],
+            "requested_output": 1135,
+            "tools": [
+              "read_file",
+              "request_input",
+              "edit_file"
+            ]
+          },
+          {
+            "bytes": 10237,
+            "input_standard": 10365,
+            "items": [
+              "other",
+              "task",
+              "feedback",
+              "feedback",
+              "observation"
+            ],
+            "requested_output": 1135,
+            "tools": [
+              "read_file",
+              "request_input",
+              "edit_file"
+            ]
+          },
+          {
+            "bytes": 7641,
+            "input_standard": 7769,
+            "items": [
+              "other",
+              "other",
+              "feedback",
+              "feedback",
+              "task"
+            ],
+            "requested_output": 1135,
+            "tools": []
+          },
+          {
+            "bytes": 20228,
+            "input_standard": 20356,
+            "items": [
+              "other",
+              "other",
+              "task",
+              "feedback"
+            ],
+            "requested_output": 1135,
+            "tools": []
+          },
+          {
+            "bytes": 9830,
+            "input_standard": 9958,
+            "items": [
+              "other",
+              "other",
+              "task",
+              "feedback"
+            ],
+            "requested_output": 1135,
+            "tools": []
+          }
+        ]
+      },
+      "candidate_earned": {
+        "balance": 1135,
+        "minimum_input": 7012,
+        "minimum_output": 128,
+        "request_candidates": [
+          {
+            "bytes": 23858,
+            "input_standard": 23986,
+            "items": [
+              "other",
+              "task",
+              "feedback",
+              "feedback",
+              "observation"
+            ],
+            "requested_output": 1135,
+            "tools": [
+              "write_file",
+              "request_input",
+              "edit_file"
+            ]
+          },
+          {
+            "bytes": 23903,
+            "input_standard": 24031,
+            "items": [
+              "other",
+              "task",
+              "feedback",
+              "feedback",
+              "observation"
+            ],
+            "requested_output": 1135,
+            "tools": [
+              "read_file",
+              "request_input",
+              "edit_file"
+            ]
+          },
+          {
+            "bytes": 19250,
+            "input_standard": 19378,
+            "items": [
+              "other",
+              "task",
+              "feedback",
+              "feedback",
+              "observation"
+            ],
+            "requested_output": 1135,
+            "tools": [
+              "read_file",
+              "request_input",
+              "edit_file"
+            ]
+          },
+          {
+            "bytes": 16080,
+            "input_standard": 16208,
+            "items": [
+              "other",
+              "task",
+              "feedback",
+              "feedback",
+              "observation"
+            ],
+            "requested_output": 1135,
+            "tools": [
+              "read_file",
+              "request_input",
+              "edit_file"
+            ]
+          },
+          {
+            "bytes": 14476,
+            "input_standard": 14604,
+            "items": [
+              "other",
+              "task",
+              "feedback",
+              "feedback",
+              "observation"
+            ],
+            "requested_output": 1135,
+            "tools": [
+              "read_file",
+              "request_input",
+              "edit_file"
+            ]
+          },
+          {
+            "bytes": 13910,
+            "input_standard": 14038,
+            "items": [
+              "other",
+              "task",
+              "feedback",
+              "feedback",
+              "observation"
+            ],
+            "requested_output": 1135,
+            "tools": [
+              "read_file",
+              "request_input",
+              "edit_file"
+            ]
+          },
+          {
+            "bytes": 11615,
+            "input_standard": 11743,
+            "items": [
+              "other",
+              "task",
+              "feedback",
+              "feedback",
+              "observation"
+            ],
+            "requested_output": 1135,
+            "tools": [
+              "read_file",
+              "request_input",
+              "edit_file"
+            ]
+          },
+          {
+            "bytes": 10489,
+            "input_standard": 10617,
+            "items": [
+              "other",
+              "task",
+              "feedback",
+              "feedback",
+              "observation"
+            ],
+            "requested_output": 1135,
+            "tools": [
+              "read_file",
+              "request_input",
+              "edit_file"
+            ]
+          },
+          {
+            "bytes": 7633,
+            "input_standard": 7761,
+            "items": [
+              "other",
+              "other",
+              "feedback",
+              "feedback",
+              "task"
+            ],
+            "requested_output": 1135,
+            "tools": []
+          },
+          {
+            "bytes": 20220,
+            "input_standard": 20348,
+            "items": [
+              "other",
+              "other",
+              "task",
+              "feedback"
+            ],
+            "requested_output": 1135,
+            "tools": []
+          },
+          {
+            "bytes": 19238,
+            "input_standard": 19366,
+            "items": [
+              "other",
+              "other",
+              "task",
+              "feedback"
+            ],
+            "requested_output": 1135,
+            "tools": []
+          }
+        ]
+      },
+      "control_isolated_verdict": {
+        "balance": 7900,
+        "minimum_input": 8334,
+        "minimum_output": 128,
+        "request_candidates": [
+          {
+            "bytes": 20238,
+            "input_standard": 20366,
+            "items": [
+              "other",
+              "other",
+              "task",
+              "feedback"
+            ],
+            "requested_output": 6000,
+            "tools": []
+          }
+        ]
+      },
+      "candidate_isolated_verdict": {
+        "balance": 7900,
+        "outcome": "needs_input",
+        "request_bytes": 19247,
+        "reservation": {
+          "input": {
+            "method": "receipt_calibrated",
+            "tokens": 7024
+          },
+          "output_tokens": 874
+        },
+        "tools": [],
+        "request_candidates": [
+          {
+            "bytes": 20230,
+            "input_standard": 20358,
+            "items": [
+              "other",
+              "other",
+              "task",
+              "feedback"
+            ],
+            "requested_output": 6000,
+            "tools": []
+          },
+          {
+            "bytes": 19248,
+            "input_standard": 19376,
+            "items": [
+              "other",
+              "other",
+              "task",
+              "feedback"
+            ],
+            "requested_output": 6000,
+            "tools": []
+          },
+          {
+            "bytes": 19247,
+            "input_standard": 19375,
+            "items": [
+              "other",
+              "other",
+              "task",
+              "feedback"
+            ],
+            "requested_output": 874,
+            "tools": []
+          }
+        ]
+      }
+    }
+  }
+}

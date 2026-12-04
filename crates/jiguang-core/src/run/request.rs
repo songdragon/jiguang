@@ -296,7 +296,7 @@ enum RequestMode<'a, 'r> {
     RetainedReview(&'a ContractReview, &'a RetainedReviewEvidence),
     ReviewDecision {
         review: &'a ContractReview,
-        full_diff: bool,
+        include_context: bool,
     },
     ReviewAssertion(&'a RegressionAssertion<'r>),
     ReviewRepair(&'a ReviewRepair<'r>),
@@ -313,7 +313,7 @@ impl<'a> RequestMode<'a, '_> {
     fn initial_contract_review(
         review: &'a ContractReview,
         near_limit: bool,
-        last_request: bool,
+        decision_only: bool,
     ) -> Result<Self, (RunOutcome, String)> {
         if near_limit
             && review.unmodified_named_path.is_none()
@@ -323,11 +323,11 @@ impl<'a> RequestMode<'a, '_> {
         {
             return Ok(Self::ReviewCloseout(review, delta));
         }
-        if last_request && review.unmodified_named_path.is_none() {
+        if decision_only && review.unmodified_named_path.is_none() {
             if review.has_complete_text_diff() {
                 return Ok(Self::ReviewDecision {
                     review,
-                    full_diff: true,
+                    include_context: true,
                 });
             }
             let (diff, _) = review.diff_preview(usize::MAX);
@@ -360,7 +360,7 @@ impl<'a> RequestMode<'a, '_> {
         if self.is_tool_description_review(context) {
             return InputProjection::ResponsesNamed;
         }
-        if self.is_metered_full_review(context) {
+        if self.is_responses_diff_review(context) {
             // Full review carries more source than a scoped edit.
             return InputProjection::ScopedReview;
         }
@@ -507,12 +507,7 @@ impl<'a> RequestMode<'a, '_> {
         })
     }
 
-    fn reduce(
-        self,
-        context: &mut Context<'_>,
-        preserves_prefix: bool,
-        allow_partial_review: bool,
-    ) -> Option<Self> {
+    fn reduce(self, context: &mut Context<'_>, preserves_prefix: bool) -> Option<Self> {
         match self {
             Self::Full { .. } if !preserves_prefix && context.shorten() => Some(self),
             Self::Full { .. } if context.can_use_completion_only() => Some(Self::Completion),
@@ -564,10 +559,11 @@ impl<'a> RequestMode<'a, '_> {
                             .map(|delta| Self::ReviewCloseout(review, delta))
                     })
                     .or_else(|| {
-                        let full_diff = review.has_complete_text_diff();
-                        (review.unmodified_named_path.is_none()
-                            && (full_diff || compact && context.has_review_hunk(review)))
-                        .then_some(Self::ReviewDecision { review, full_diff })
+                        (review.unmodified_named_path.is_none() && review.has_complete_text_diff())
+                            .then_some(Self::ReviewDecision {
+                                review,
+                                include_context: true,
+                            })
                     })
             }
             Self::ReviewCloseout(review, _)
@@ -575,18 +571,16 @@ impl<'a> RequestMode<'a, '_> {
             {
                 Some(Self::ReviewDecision {
                     review,
-                    full_diff: true,
+                    include_context: true,
                 })
             }
             Self::ReviewDecision {
                 review,
-                full_diff: true,
-            } if allow_partial_review && context.has_review_hunk(review) => {
-                Some(Self::ReviewDecision {
-                    review,
-                    full_diff: false,
-                })
-            }
+                include_context: true,
+            } if review.can_review_all_changed_lines() => Some(Self::ReviewDecision {
+                review,
+                include_context: false,
+            }),
             _ => None,
         }
     }
@@ -646,7 +640,7 @@ impl<'a> RequestMode<'a, '_> {
             && matches!(
                 self,
                 Self::ReviewDecision {
-                    full_diff: true,
+                    include_context: true,
                     ..
                 }
             )
@@ -708,8 +702,17 @@ impl<'a> RequestMode<'a, '_> {
         }
         // A complete patch shares the local source and project policy with metered edits.
         // Use those receipts for this decision without recording it as another edit sample.
-        if self.is_metered_full_review(context) || matches!(self, Self::ReviewRepair(_)) {
+        if self.is_responses_diff_review(context) || matches!(self, Self::ReviewRepair(_)) {
             return calibration.measure_scoped_edit(bytes);
+        }
+        if matches!(
+            self,
+            Self::ReviewDecision {
+                include_context: false,
+                ..
+            }
+        ) {
+            return calibration.measure(bytes);
         }
         if context.can_use_completion_only() {
             return None;
@@ -727,15 +730,9 @@ impl<'a> RequestMode<'a, '_> {
         None
     }
 
-    fn is_metered_full_review(self, context: &Context<'_>) -> bool {
+    fn is_responses_diff_review(self, context: &Context<'_>) -> bool {
         context.profile == ProfileId::OpenAiResponsesV9
-            && matches!(
-                self,
-                Self::ReviewDecision {
-                    full_diff: true,
-                    ..
-                } | Self::RetainedReview(..)
-            )
+            && matches!(self, Self::ReviewDecision { .. } | Self::RetainedReview(..))
     }
 
     fn is_tool_description_review(self, context: &Context<'_>) -> bool {
@@ -767,13 +764,7 @@ impl<'a> RequestMode<'a, '_> {
 
     fn discovery_receipt_projection(self, context: &Context<'_>) -> Option<InputProjection> {
         if context.profile == ProfileId::OpenAiResponsesV9
-            && matches!(
-                self,
-                Self::ReviewDecision {
-                    full_diff: true,
-                    ..
-                } | Self::ReviewRepair(_)
-            )
+            && matches!(self, Self::ReviewDecision { .. } | Self::ReviewRepair(_))
         {
             return Some(InputProjection::ResponsesSource);
         }
@@ -1029,7 +1020,7 @@ pub(super) fn prepare_request(
         (Some(review), _) => RequestMode::initial_contract_review(
             review,
             review_near_limit,
-            remaining_requests == 1,
+            remaining_requests == 1 || context.remaining_tool_calls == 0,
         )?,
         (_, Some(view)) if view.is_assertion() && context.can_use_completion_only() => {
             RequestMode::AssertionCloseout
@@ -1315,18 +1306,29 @@ pub(super) fn prepare_request(
             RequestMode::RetainedReview(review, evidence) => {
                 context.retained_review_request(review, evidence, output_tokens)
             }
-            RequestMode::ReviewDecision { review, full_diff } => context.contract_review_request(
+            RequestMode::ReviewDecision {
                 review,
-                if full_diff {
-                    usize::MAX
-                } else {
-                    MIN_DIFF_PREVIEW_BYTES
-                },
+                include_context: true,
+            } => context.contract_review_request(
+                review,
+                usize::MAX,
                 MIN_SOURCE_PREVIEW_BYTES,
                 output_tokens,
                 &[],
                 true,
             ),
+            RequestMode::ReviewDecision {
+                review,
+                include_context: false,
+            } => {
+                let evidence = review.complete_changed_lines().ok_or_else(|| {
+                    (
+                        RunOutcome::NeedsInput,
+                        "The final review could not retain every changed file.".into(),
+                    )
+                })?;
+                context.retained_review_request(review, &evidence, output_tokens)
+            }
             RequestMode::AssertionCloseout => {
                 super::diagnostic_repair::assertion::closeout(context, output_tokens)
             }
@@ -1385,10 +1387,7 @@ pub(super) fn prepare_request(
         let completion_only = mode.completion_only();
         let review_decision = matches!(
             mode,
-            RequestMode::ReviewDecision {
-                full_diff: true,
-                ..
-            } | RequestMode::RetainedReview(..)
+            RequestMode::ReviewDecision { .. } | RequestMode::RetainedReview(..)
         ) && context.profile.uses_version_id();
         let verification_edit_ready = matches!(
             mode,
@@ -1661,7 +1660,7 @@ pub(super) fn prepare_request(
                     full_after_verification.take()
                 }
             })
-            .or_else(|| mode.reduce(context, preserves_prefix, remaining_requests > 1))
+            .or_else(|| mode.reduce(context, preserves_prefix))
             .or(repair_fallback)
             .ok_or_else(|| limit.outcome(context, remaining_tokens))?;
         output_tokens = preferred_output;
