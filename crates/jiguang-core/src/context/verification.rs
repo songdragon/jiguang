@@ -1035,7 +1035,8 @@ impl Context<'_> {
         let facts = if facts["failed_registered_check"].is_object()
             || (self.profile == ProfileId::DeepSeekFlashMessagesV19
                 && (facts["implementation_path"].is_string()
-                    || facts["quality_failure"].is_object()))
+                    || facts["quality_failure"].is_object()
+                    || (output <= 2048 && facts["runtime_failure_excerpts_untrusted"].is_array())))
         {
             PromptItem::LocalizedRepair(facts.to_string())
         } else {

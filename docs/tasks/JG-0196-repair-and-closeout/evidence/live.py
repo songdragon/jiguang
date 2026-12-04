@@ -73,8 +73,11 @@ def main():
     parser.add_argument("--source-commit", required=True)
     parser.add_argument("--flash-private", type=lambda value: Path(value).resolve(),
                         required=True, action="append")
+    parser.add_argument("--case", choices=("gpt-events", "flash-search"), action="append")
     args = parser.parse_args()
-    for key in ("DEEPSEEK_API_KEY", "OPENAI_API_KEY"):
+    cases = set(args.case or ["gpt-events", "flash-search"])
+    keys = {"gpt-events": "OPENAI_API_KEY", "flash-search": "DEEPSEEK_API_KEY"}
+    for key in (keys[case] for case in cases):
         if not os.environ.get(key):
             parser.error(f"{key} is required")
     args.out.mkdir(mode=0o700)
@@ -88,12 +91,12 @@ def main():
     flash = {"root": args.flash_case, "tapes": [args.flash_case / "seed.jsonl", args.flash_case / "events.jsonl"],
              "patch": PRIOR / "exact-invocation/deepseek-search/candidate.diff"}
     with ThreadPoolExecutor(max_workers=2) as pool:
-        futures = {
-            "gpt-events": pool.submit(trial, binary, args.out / "gpt-events", "openai", "events",
-                                     gpt, args.gpt_case, (), 4074),
-            "flash-search": pool.submit(trial, binary, args.out / "flash-search", "deepseek", "search",
-                                        flash, args.flash_case, args.flash_private, 5312),
+        trials = {
+            "gpt-events": ("openai", "events", gpt, args.gpt_case, (), 4074),
+            "flash-search": ("deepseek", "search", flash, args.flash_case, args.flash_private, 5312),
         }
+        futures = {name: pool.submit(trial, binary, args.out / name, *details)
+                   for name, details in trials.items() if name in cases}
         results = {name: future.result() for name, future in futures.items()}
     (args.out / "results.json").write_text(json.dumps(results, indent=2) + "\n")
 
