@@ -1,0 +1,213 @@
+{
+  "baseline": {
+    "gpt-events": {
+      "remaining": 4074,
+      "message": "Token budget has 4074 remaining. Required context is estimated at 5365 input tokens and needs 1024 output tokens.",
+      "reservation": null,
+      "executed_reads": [
+        {
+          "end_line": null,
+          "path": "crates/jiguang-cli/tests/event_pages.rs",
+          "start_line": null,
+          "tool": "read_file"
+        }
+      ]
+    },
+    "flash-search": {
+      "remaining": 5312,
+      "message": "Token budget has 5312 remaining. Required context is estimated at 11270 input tokens and needs 2048 output tokens.",
+      "reservation": null,
+      "executed_reads": [
+        {
+          "end_line": 152,
+          "path": "crates/jiguang-cli/tests/search_preview.rs",
+          "start_line": 120,
+          "tool": "read_file"
+        },
+        {
+          "end_line": 36,
+          "path": "crates/jiguang-core/src/tool_specs.rs",
+          "start_line": 1,
+          "tool": "read_file"
+        }
+      ]
+    }
+  },
+  "bounded": {
+    "gpt-events": {
+      "remaining": 4074,
+      "message": "Captured the next request locally.",
+      "reservation": {
+        "input": {
+          "method": "receipt_calibrated",
+          "tokens": 3477
+        },
+        "output_tokens": 597
+      },
+      "executed_reads": [
+        {
+          "end_line": 400,
+          "path": "crates/jiguang-cli/tests/event_pages.rs",
+          "start_line": null,
+          "tool": "read_file"
+        }
+      ],
+      "observed": {
+        "has_gpt_finding": true,
+        "has_events_method": false,
+        "has_paged_test": true,
+        "has_fake_recipe": false,
+        "has_flash_summary_diagnostic": false
+      },
+      "wire_bytes": 10057,
+      "scope": "current single test body"
+    },
+    "flash-search": {
+      "remaining": 5312,
+      "message": "Captured the next request locally.",
+      "reservation": {
+        "input": {
+          "method": "deep_seek_flash_compact_repair",
+          "tokens": 3596
+        },
+        "output_tokens": 1716
+      },
+      "executed_reads": [
+        {
+          "end_line": 184,
+          "path": "crates/jiguang-cli/tests/search_preview.rs",
+          "start_line": 108,
+          "tool": "read_file"
+        }
+      ],
+      "observed": {
+        "has_gpt_finding": false,
+        "has_events_method": false,
+        "has_paged_test": false,
+        "has_fake_recipe": false,
+        "has_flash_summary_diagnostic": true
+      },
+      "wire_bytes": 11097,
+      "thinking": "enabled",
+      "has_complete_result_helper": false
+    }
+  },
+  "direct": {
+    "gpt-events": {
+      "remaining": 4074,
+      "message": "Captured the next request locally.",
+      "reservation": {
+        "input": {
+          "method": "receipt_calibrated",
+          "tokens": 3479
+        },
+        "output_tokens": 595
+      },
+      "executed_reads": [
+        {
+          "end_line": 400,
+          "path": "crates/jiguang-cli/tests/event_pages.rs",
+          "start_line": null,
+          "tool": "read_file"
+        }
+      ],
+      "observed": {
+        "has_gpt_finding": true,
+        "has_events_method": false,
+        "has_paged_test": true,
+        "has_fake_recipe": false,
+        "has_flash_summary_diagnostic": false
+      },
+      "wire_bytes": 10063,
+      "scope": "current single test body"
+    },
+    "flash-search": {
+      "remaining": 5312,
+      "message": "Captured the next request locally.",
+      "reservation": {
+        "input": {
+          "method": "deep_seek_flash_compact_repair",
+          "tokens": 3598
+        },
+        "output_tokens": 1714
+      },
+      "executed_reads": [
+        {
+          "end_line": 184,
+          "path": "crates/jiguang-cli/tests/search_preview.rs",
+          "start_line": 108,
+          "tool": "read_file"
+        }
+      ],
+      "observed": {
+        "has_gpt_finding": false,
+        "has_events_method": false,
+        "has_paged_test": false,
+        "has_fake_recipe": false,
+        "has_flash_summary_diagnostic": true
+      },
+      "wire_bytes": 11104,
+      "thinking": "disabled",
+      "has_complete_result_helper": false
+    }
+  },
+  "helper": {
+    "gpt-events": {
+      "remaining": 4074,
+      "message": "Captured the next request locally.",
+      "reservation": {
+        "input": {
+          "method": "receipt_calibrated",
+          "tokens": 3479
+        },
+        "output_tokens": 594
+      },
+      "executed_reads": [
+        {
+          "end_line": 400,
+          "path": "crates/jiguang-cli/tests/event_pages.rs",
+          "start_line": null,
+          "tool": "read_file"
+        }
+      ],
+      "observed": {
+        "has_gpt_finding": true,
+        "has_events_method": false,
+        "has_paged_test": true,
+        "has_fake_recipe": false,
+        "has_flash_summary_diagnostic": false
+      },
+      "wire_bytes": 10065,
+      "scope": "current single test body"
+    },
+    "flash-search": {
+      "remaining": 5312,
+      "message": "Captured the next request locally.",
+      "reservation": {
+        "input": {
+          "method": "deep_seek_flash_compact_repair",
+          "tokens": 3856
+        },
+        "output_tokens": 1456
+      },
+      "executed_reads": [
+        {
+          "end_line": 184,
+          "path": "crates/jiguang-cli/tests/search_preview.rs",
+          "start_line": 96,
+          "tool": "read_file"
+        }
+      ],
+      "observed": {
+        "has_gpt_finding": false,
+        "has_events_method": false,
+        "has_paged_test": false,
+        "has_fake_recipe": false,
+        "has_flash_summary_diagnostic": true
+      },
+      "wire_bytes": 11929,
+      "thinking": "disabled",
+      "has_complete_result_helper": true
+    }
+  }
+}

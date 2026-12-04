@@ -82,3 +82,5 @@ Flash 的两个私有回放引用分布在原矩阵和前次续作的两个本�
 
 285 项 Rust 测试、格式检查和严格 Clippy 通过。20 项 Fake 任务和
 4 项中断恢复通过。[Fake 评估](evidence/fake.json)
+
+[JG-0196 的终审修复与回归续验](../JG-0196-repair-and-closeout/README.md)
