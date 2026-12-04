@@ -1,0 +1,150 @@
+{
+  "after_seq": 137,
+  "probe": {
+    "first_candidate": {
+      "input_bytes": 9594,
+      "repeated_read_receipts": 0
+    },
+    "fixture_request_bytes": 9594,
+    "message": "Captured the next request locally.",
+    "model_error_messages": [],
+    "outcome": "needs_input",
+    "remaining": 6475,
+    "reservation": {
+      "input": {
+        "method": "receipt_calibrated",
+        "tokens": 3444
+      },
+      "output_tokens": 3031
+    },
+    "wire_facts": {
+      "allows_unwired_public_method": false,
+      "cli_ready": false,
+      "complete_diff_bytes": null,
+      "has_baseline_assertion_tail": false,
+      "has_changed_arity_caller": false,
+      "has_cli_tool_result_fields": false,
+      "has_current_edit_version_guidance": false,
+      "has_current_failure": false,
+      "has_edit_parameter_feedback": false,
+      "has_fixture_helpers": false,
+      "has_project_instructions": true,
+      "has_read_only_dependency_caller": false,
+      "has_scoped_result_assertion": false,
+      "has_separate_helper_guidance": false,
+      "has_shared_arity_repair": false,
+      "has_tool_description_anchor": false,
+      "has_two_run_fixture_contract": false,
+      "has_unchanged_tool_docs": false,
+      "has_verify_fixture": false,
+      "has_wiring_anchors": false,
+      "implementation_path": null,
+      "includes_local_compatibility_guidance": false,
+      "includes_new_method_body_guidance": false,
+      "numbered_edit_scope": null,
+      "repeated_read_receipts": 0,
+      "requires_new_method_calls": false,
+      "source": [
+        {
+          "line_coverage": [
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34,
+            35,
+            36,
+            37,
+            38,
+            39,
+            40,
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+            59,
+            60,
+            61,
+            62,
+            63,
+            64,
+            65,
+            66,
+            67,
+            68,
+            69,
+            70,
+            71,
+            72,
+            73,
+            74,
+            75,
+            76,
+            77,
+            78,
+            79,
+            80,
+            81,
+            82,
+            83,
+            84,
+            85
+          ],
+          "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+          "shows_caller": false,
+          "shows_cli_argument": false,
+          "shows_definition": false,
+          "shows_storage_boundary": false,
+          "shows_storage_declaration": false,
+          "shows_store_read": false,
+          "version_id": 40
+        }
+      ],
+      "thinking": "disabled",
+      "tools": [
+        {
+          "name": "edit_file",
+          "paths": [
+            "crates/jiguang-platform/src/storage/sqlite.rs"
+          ]
+        }
+      ],
+      "verified_check_count": null
+    }
+  },
+  "observed": {
+    "diagnostic": "AssertionError: (2, 'jiguang: Task storage: datatype mismatch\\n')",
+    "has_binding": true,
+    "max_output_tokens": 3031,
+    "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+    "tools": [
+      {
+        "name": "edit_file",
+        "paths": [
+          "crates/jiguang-platform/src/storage/sqlite.rs"
+        ]
+      }
+    ]
+  }
+}

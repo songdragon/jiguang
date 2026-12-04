@@ -1,0 +1,12 @@
+{
+  "patch_sha256": "13755601b595c419fe0273ef1349077900ecf3b205d17f3cbaf618f4793275d0",
+  "note": "Individual diagnostics. The original required-file gate remains unchanged.",
+  "checks": {
+    "behavior": true,
+    "independent_behavior": true,
+    "compile": true,
+    "format": true,
+    "quality": false,
+    "regression": false
+  }
+}

@@ -1,0 +1,108 @@
+diff --git a/crates/jiguang-cli/src/commands.rs b/crates/jiguang-cli/src/commands.rs
+index a506d27..478cb7e 100644
+--- a/crates/jiguang-cli/src/commands.rs
++++ b/crates/jiguang-cli/src/commands.rs
+@@ -200,11 +200,16 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
+         Action::Status {
+             task,
+             events,
++            run_id,
++            limit,
+             after,
+             json,
+         } => {
+             let id = task_id(&store, task)?;
+-            inspection::status(&store, &workspace, id, events, after, json, work).await?;
++            inspection::status(
++                &store, &workspace, id, events, run_id, limit, after, json, work,
++            )
++            .await?;
+             Ok(None)
+         }
+         Action::Tasks { limit, json, query } => {
+diff --git a/crates/jiguang-cli/src/inspection.rs b/crates/jiguang-cli/src/inspection.rs
+index e7bd37b..73d5050 100644
+--- a/crates/jiguang-cli/src/inspection.rs
++++ b/crates/jiguang-cli/src/inspection.rs
+@@ -12,12 +12,19 @@ pub(crate) async fn status(
+     workspace: &Workspace,
+     id: String,
+     events: bool,
++    run_id: Option<String>,
++    limit: Option<u32>,
+     after: u64,
+     json: bool,
+     work: &WorkControl,
+ ) -> Result<(), String> {
+     if events {
+-        for event in store.read(&id, after)? {
++        let events = if after > i64::MAX as u64 {
++            Vec::new()
++        } else {
++            store.recent_events(&id, after, run_id.as_deref(), limit)?
++        };
++        for event in events {
+             println!(
+                 "{}",
+                 serde_json::to_string(&event).map_err(|error| error.to_string())?
+diff --git a/crates/jiguang-cli/src/main.rs b/crates/jiguang-cli/src/main.rs
+index 5af67dc..bfcb154 100644
+--- a/crates/jiguang-cli/src/main.rs
++++ b/crates/jiguang-cli/src/main.rs
+@@ -70,6 +70,17 @@ enum Action {
+         /// Return events following this sequence number.
+         #[arg(long, requires = "events", default_value_t = 0)]
+         after: u64,
++        /// Return only events attributed to this run.
++        #[arg(long, requires = "events", value_name = "RUN")]
++        run_id: Option<String>,
++        /// Return at most this many events.
++        #[arg(
++            long,
++            requires = "events",
++            value_name = "N",
++            value_parser = clap::value_parser!(u32).range(1..=500)
++        )]
++        limit: Option<u32>,
+         #[arg(long, conflicts_with = "events")]
+         json: bool,
+     },
+diff --git a/crates/jiguang-platform/src/storage/sqlite.rs b/crates/jiguang-platform/src/storage/sqlite.rs
+index 77d6d8c..004ee9f 100644
+--- a/crates/jiguang-platform/src/storage/sqlite.rs
++++ b/crates/jiguang-platform/src/storage/sqlite.rs
+@@ -41,6 +41,34 @@ impl SqliteStore {
+             .ok_or_else(|| "This workspace has no tasks.".into())
+     }
+ 
++    pub fn recent_events(
++        &self,
++        task_id: &str,
++        after: u64,
++        run_id: Option<&str>,
++        limit: Option<u32>,
++    ) -> Result<Vec<Envelope>, String> {
++        let after = i64::try_from(after).unwrap_or(i64::MAX);
++        let mut stmt = self
++            .0
++            .prepare(
++                "SELECT envelope FROM events
++                 WHERE task_id = ?1 AND seq > ?2
++                   AND (?3 IS NULL OR json_extract(envelope, '$.run_id') = CAST(?3 AS TEXT))
++                 ORDER BY seq
++                 LIMIT ?4",
++            )
++            .map_err(db_error)?;
++        let rows = stmt
++            .query_map(
++                params![task_id, after, run_id, limit.map(i64::from)],
++                |row| row.get::<_, String>(0),
++            )
++            .map_err(db_error)?;
++        rows.map(|row| serde_json::from_str(&row.map_err(db_error)?).map_err(db_error))
++            .collect()
++    }
++
+     pub fn recent_tasks(
+         &self,
+         limit: u32,

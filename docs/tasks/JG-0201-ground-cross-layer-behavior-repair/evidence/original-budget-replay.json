@@ -1,0 +1,17 @@
+{
+  "after_seq": 137,
+  "probe": {
+    "first_candidate": {
+      "input_bytes": 13255,
+      "repeated_read_receipts": 0
+    },
+    "fixture_request_bytes": null,
+    "message": "Token budget has 6475 remaining. Required context is estimated at 6374 input tokens and needs 2048 output tokens.",
+    "model_error_messages": [],
+    "outcome": "budget_exhausted",
+    "remaining": 6475,
+    "reservation": null,
+    "wire_facts": null
+  },
+  "observed": null
+}
