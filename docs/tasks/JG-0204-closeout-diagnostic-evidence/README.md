@@ -48,3 +48,45 @@ token 余额和登记权限。 [原任务恢复证据](evidence/flash-comparison
 新版通过格式检查、严格 Clippy、锁定依赖的 302 项 Rust 测试。Fake 20/20，
 中断恢复 4/4，误报完成 0。
 [离线验证](evidence/fake.json)
+
+### 编号格式与夹具定向实测
+
+同一构建 `a4593aa`，沿用各自检查点的补丁、原验收和剩余任务额度。
+GPT 首先读取 SQLite 格式差异，随后 Responses 流返回失败，没有用量回执。
+运行时保守结算该请求预留的 10,786 token，其中输入估算 9,439、输出上限 1,347。
+终态为 `Failed`，工作树未写入，独立验收仍为 5/6。现有响应无法确定供应商失败原因。
+[GPT 原始回执](evidence/jg209-gpt-numbered/results.json)
+· [事件账本](evidence/jg209-gpt-numbered/openai-events/events.jsonl)
+
+Flash 从事件 93 开始，只允许一次模型请求。实际用量为 1,940 输入和 117 输出。
+模型让两份输入内容一致，同时改动了夹具辅助函数。后者引用了作用域外的
+`expected`，登记检查报 E0425，独立验收为 2/6。终态为单次请求上限引起的
+`BudgetExhausted`，原任务仍有 8,464 token。
+[Flash 原始回执](evidence/jg209-flash-comparison/results.json)
+· [事件账本](evidence/jg209-flash-comparison/deepseek-events/events.jsonl)
+· [两次实测归档的校验和](evidence/closeout-archive-sha256.json)
+
+### 缩小请求与编辑权限
+
+GPT 的定向请求只提供编号源码、项目指令和用户约束，工具参数固定源版本、行区间
+和替换文本。OpenAI Responses 显式选择此工具，关闭并行调用。离线回放的请求为
+3,953 字节，预留 4,081 输入与 1,024 输出，实测旧请求为 9,311 字节。
+流错误保留事件类别、安全错误码和符合格式的请求 ID，供下一次复验定位。
+[精简请求](evidence/gpt-compact-format-wire.json)
+· [Responses 工具选择参数](https://developers.openai.com/api/reference/resources/responses/methods/create)
+
+Flash 从同一事件离线回放，只公开第 153–157 行的夹具输入和验收参数。同一范围
+也在执行前校验，跨出该范围的辅助函数编辑会被拒绝。新请求为 5,750 字节，原
+定向实测请求为 7,189 字节，输出上限保持 1,024 token。
+[精简请求及工具范围](evidence/flash-caller-only-wire.json)
+
+人工在隔离工作树只改输入内容时，独立验收为 4/6，剩余失败为格式和
+`clippy::manual_clamp`。进一步改为 `clamp(1, 3)` 并对测试文件运行 Rustfmt 后，
+同套验收为 6/6。这两个补丁仅用于定位还需完成的工作，模型修复与真实终审仍待复验。
+[仅修输入的评分](evidence/flash-content-only-judge.json)
+· [隔离诊断补丁](evidence/flash-synthetic-full.diff)
+· [完整评分](evidence/flash-synthetic-full-judge.json)
+
+吉光当前构建通过格式检查、严格 Clippy 和 304 项锁定依赖的 Rust 测试。
+Fake 20/20，写后中断恢复 4/4，误报完成 0。精简请求和人工隔离诊断均为离线验证。
+[本轮 Fake 结果](evidence/closeout-fake.json)

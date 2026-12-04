@@ -1,0 +1,20 @@
+{
+  "jg209-gpt-numbered": {
+    "manifest.json": "ca98226ce34bf5fe134cf67162692f32c6f62118ce3b53799636d379657f0d79",
+    "results.json": "d1d0367a2faea4c14ad573473d48c1858bd10302d4b7ee3f9a09d95e7ffda838",
+    "openai-events/events.jsonl": "00a29ec882ee497bb74751e7734eda427aac15f0e7616114a6f5b30cf10de1c6",
+    "openai-events/grade.json": "7aa218bd918f9c2da43d8c5746a19232fe55f873e9075348f74f525d5fc652b7",
+    "openai-events/candidate.diff": "d7b142ad4485a9a693a47e26ffb36347434cc99931c06261b59cd23f84b84e50",
+    "openai-events/run.log": "dff03f21a1e18eb2ca8a79bf02d2fe168029b3443a4e3c4d9dcc9bdc932457e4",
+    "openai-events/judge.log": "37e16d63f735cf7f45bb668a0ed2cb87f110fab7479a5430a34675046a46ad2f"
+  },
+  "jg209-flash-comparison": {
+    "manifest.json": "2a7d06953921feb74662052c682fa7f1e7b4f78039b8e019d2f427e2fb3de2eb",
+    "results.json": "60736b4b70a487129fd4d89dae94b0d6775d09450752f1bb65a5e9bb6aa387a1",
+    "deepseek-events/events.jsonl": "796b4f5368294e5d77407d1e07d489c7902ee30e2338f99fb2427a008dac8d54",
+    "deepseek-events/grade.json": "408f81dbbcbf6c118092e992e55b1260d83aed5d0b7610088f482b1545cf0765",
+    "deepseek-events/candidate.diff": "8b2f12d2636c8b5f9dd9adeab0b84c99d05f0b704a04dafbc68ed83426ec339b",
+    "deepseek-events/run.log": "c3845651968f4b301488e98500d22400bf84c65bf336ae577a9abb830d8c2dfb",
+    "deepseek-events/judge.log": "ca166ca0e33acfdda0563dceb50ce199ade503f285aeec10669ac6f4dcd4ada4"
+  }
+}

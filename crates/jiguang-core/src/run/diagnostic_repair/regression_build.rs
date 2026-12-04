@@ -98,9 +98,9 @@ impl<'a> ScriptEdit<'a> {
         path: &str,
         version: usize,
         source: &'a str,
-        fixture_failure: Option<&str>,
+        fixture_failure: Option<(&str, Option<usize>)>,
     ) -> Option<Self> {
-        let comparison = fixture_failure.and_then(comparison_failure);
+        let comparison = fixture_failure.and_then(|(failure, _)| comparison_failure(failure));
         if !matches!(comparison, Some(ComparisonFailure::Different { .. }))
             && !fully_observed(context, version, source)
         {
@@ -110,16 +110,21 @@ impl<'a> ScriptEdit<'a> {
         if fixture_failure.is_none() {
             observed_script_tools(source, contract?)?;
         }
-        let shown = match comparison {
+        let (scope, shown) = match comparison {
             Some(ComparisonFailure::Different { .. }) => {
-                let excerpt = comparison_source(source);
-                (!excerpt.is_empty()).then_some(excerpt)?
+                let excerpt = comparison_source(source, fixture_failure?.1)?;
+                (LineEdit::new(version, excerpt)?, excerpt.to_owned())
             }
-            _ if fixture_failure.is_some() => fixture_excerpt(source),
-            _ => script_excerpt(source, true),
+            _ if fixture_failure.is_some() => {
+                (LineEdit::new(version, source)?, fixture_excerpt(source))
+            }
+            _ => (
+                LineEdit::new(version, source)?,
+                script_excerpt(source, true),
+            ),
         };
         Some(Self {
-            scope: LineEdit::new(version, source)?,
+            scope,
             shown,
             contract,
         })
@@ -263,19 +268,32 @@ fn comparison_failure(failure: &str) -> Option<ComparisonFailure> {
     }
 }
 
-fn comparison_source(source: &str) -> String {
-    let sites: Vec<_> = source
+fn comparison_source(source: &str, caller_line: Option<usize>) -> Option<&str> {
+    let mut pairs = source
         .lines()
         .filter_map(assertion::numbered_row)
         .filter_map(|(line, row)| {
-            ["Fixture::new(", ".acceptance(", "fs::write(", "\"cmp\""]
-                .iter()
-                .any(|marker| row.contains(marker))
-                .then_some(line)
-        })
-        .take(12)
-        .collect();
-    assertion::excerpt_around_sites(source, &sites, 2, 2, true)
+            let (binding, _) = row
+                .trim_start()
+                .strip_prefix("let ")?
+                .split_once(" = Fixture::new(")?;
+            let acceptance = format!(" = {binding}.acceptance(");
+            let (end, _) = source
+                .lines()
+                .filter_map(assertion::numbered_row)
+                .filter(|(site, _)| *site > line && *site - line <= 12)
+                .find(|(_, code)| {
+                    code.trim_start().starts_with("let ") && code.contains(&acceptance)
+                })?;
+            caller_line
+                .is_none_or(|caller| caller > end && caller - end <= 16)
+                .then_some((line, end))
+        });
+    let (first, end) = pairs.next()?;
+    pairs
+        .next()
+        .is_none()
+        .then(|| assertion::numbered_window(source, first.saturating_sub(1).max(1)..=end))
 }
 
 fn literal_write_target(row: &str) -> Option<&str> {
@@ -1071,10 +1089,34 @@ mod tests {
         ));
         assert!(comparison_failure(&log.replace("cmp", "other")).is_none());
         assert!(comparison_failure(&log.replace("app.py", "-s")).is_none());
-        let source = "1 | fn first_run() {\n2 |     let initial = \"old\";\n3 |     let fixture = Fixture::new(initial);\n4 |     let expected = \"new\";\n5 |     fixture.acceptance(\"expected\", expected);\n6 | }\n7 | \n8 | fn unrelated() {}";
-        let selected = comparison_source(source);
+        let source = "1 | fn first_run() {\n2 |     let initial = \"old\";\n3 |     let fixture = Fixture::new(initial);\n4 |     let expected = \"new\";\n5 |     let check = fixture.acceptance(\"expected\", expected);\n6 |     fixture.run(check);\n7 | }\n8 | fn unrelated() {}";
+        let selected = comparison_source(source, Some(6)).unwrap();
         assert!(selected.contains("let initial") && selected.contains("let expected"));
-        assert!(!selected.contains("fn unrelated"));
+        assert!(selected.starts_with("2 | ") && selected.ends_with("expected);\n"));
+        assert!(!selected.contains("fixture.run") && !selected.contains("fn first_run"));
+        assert!(comparison_source(source, Some(25)).is_none());
+
+        let repair = ScriptEdit {
+            scope: LineEdit::new(8, selected).unwrap(),
+            shown: selected.to_owned(),
+            contract: None,
+        };
+        let edit = |line, new: &str| ToolCall::EditLineRanges {
+            version_id: 8,
+            edits: vec![crate::ports::LineReplacement {
+                start_line: line,
+                end_line: line,
+                new: new.to_owned(),
+            }],
+        };
+        assert!(repair.resolve(&mut edit(6, ""), "test.rs").is_err());
+        let mut call = edit(2, r#"    let initial = "new";"#);
+        repair.resolve(&mut call, "test.rs").unwrap();
+        assert!(matches!(
+            call,
+            ToolCall::EditFile { path, version_id: 8, edits }
+                if path == "test.rs" && edits[0].new.contains(r#"let initial = "new";"#)
+        ));
     }
 
     use super::*;

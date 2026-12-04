@@ -124,7 +124,22 @@ impl ModelAdapter for Responses {
         match self.provider {
             Provider::OpenAi => {
                 if !tools.is_empty() {
-                    request["parallel_tool_calls"] = json!(true);
+                    let required_tool = match prepared.tools {
+                        [tool]
+                            if prepared.allow_tools
+                                && prepared
+                                    .items
+                                    .iter()
+                                    .any(|item| matches!(item, PromptItem::RequiredEdit(_))) =>
+                        {
+                            Some(tool.name)
+                        }
+                        _ => None,
+                    };
+                    request["parallel_tool_calls"] = json!(required_tool.is_none());
+                    if let Some(name) = required_tool {
+                        request["tool_choice"] = json!({"type": "function", "name": name});
+                    }
                 }
                 request["store"] = json!(false);
             }
@@ -185,9 +200,20 @@ impl ModelAdapter for Responses {
             .with_retry_after_ms(retry_after));
         }
 
+        let request_id = response
+            .headers()
+            .get("x-request-id")
+            .and_then(|value| value.to_str().ok())
+            .filter(|value| valid_request_id(value))
+            .map(str::to_owned);
         let mut stream = Stream::default();
         while let Some(chunk) = response.chunk().await.map_err(network_error)? {
-            if let Some(result) = stream.push(&chunk, on_text)? {
+            if let Some(result) = stream.push(&chunk, on_text).map_err(|mut error| {
+                if let Some(id) = &request_id {
+                    error.message.push_str(&format!(" Request ID {id}."));
+                }
+                error
+            })? {
                 return Ok(result);
             }
         }
@@ -196,6 +222,16 @@ impl ModelAdapter for Responses {
             "Responses stream ended without a terminal event.",
         ))
     }
+}
+
+fn valid_request_id(value: &str) -> bool {
+    value.strip_prefix("req_").is_some_and(|suffix| {
+        !suffix.is_empty()
+            && suffix.len() <= 80
+            && suffix
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+    })
 }
 
 #[derive(Default)]
@@ -270,13 +306,13 @@ fn handle_event(
                 format!("Responses turn incomplete ({}).", sanitize_code(reason)),
             ));
         }
-        Some("response.failed" | "error") => {
+        Some(kind @ ("response.failed" | "error")) => {
             let code = response
                 .pointer("/error/code")
-                .or_else(|| event.get("code"))
                 .and_then(Value::as_str)
+                .or_else(|| event.get("code").and_then(Value::as_str))
                 .unwrap_or("unknown");
-            let kind = if context_error(code) {
+            let error_kind = if context_error(code) {
                 Kind::ContextLimit
             } else if matches!(
                 code,
@@ -287,8 +323,11 @@ fn handle_event(
                 Kind::Permanent
             };
             return Err(fail(
-                kind,
-                format!("Responses stream failed ({}).", sanitize_code(code)),
+                error_kind,
+                format!(
+                    "Responses stream failed in {kind} ({}).",
+                    sanitize_code(code)
+                ),
             ));
         }
         _ => {}
@@ -384,7 +423,38 @@ fn network_error(error: reqwest::Error) -> ModelError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jiguang_core::{model::ToolRequest, ports::ToolCall};
+    use jiguang_core::{model::ToolRequest, ports::ToolCall, tool_specs::ToolSpec};
+
+    #[test]
+    fn required_single_edit_uses_the_named_tool_choice() {
+        let responses = Responses::new(OPENAI_ENDPOINT, "gpt-6.2-sol", None).unwrap();
+        let tools = [ToolSpec {
+            name: "edit_lines",
+            description: "Edit the indicated range.",
+            parameters: json!({"type":"object","properties":{},"additionalProperties":false}),
+        }];
+        let mut request = ModelRequest {
+            items: vec![PromptItem::RequiredEdit("One exact edit.".into())],
+            tools: &tools,
+            max_output_tokens: 1024,
+            allow_tools: true,
+        };
+        let prepare = |request: &ModelRequest<'_>| -> Value {
+            serde_json::from_slice(&responses.prepare(request).unwrap()).unwrap()
+        };
+        let named = prepare(&request);
+        assert_eq!(
+            named["tool_choice"],
+            json!({"type":"function","name":"edit_lines"})
+        );
+        assert_eq!(named["parallel_tool_calls"], false);
+
+        request.allow_tools = false;
+        assert_eq!(prepare(&request)["tool_choice"], "none");
+        request.allow_tools = true;
+        request.items = vec![PromptItem::LocalizedRepair("Choose a repair.".into())];
+        assert!(prepare(&request).get("tool_choice").is_none());
+    }
 
     #[test]
     fn calibration_is_scoped_to_the_official_gpt_sol_binding() {
@@ -485,6 +555,37 @@ mod tests {
             assert_eq!(error.kind, Kind::InvalidOutput);
             assert_eq!(error.usage.unwrap().total(), 36);
         }
+    }
+
+    #[test]
+    fn stream_failures_keep_the_event_type_and_safe_code() {
+        let event = json!({
+            "type": "error",
+            "response": {"error":{"code":null}},
+            "code": "server_error",
+            "message": "private diagnostic",
+        });
+        let Err(failure) = handle_event(&event, &mut |_| {}) else {
+            panic!("Expected a failed stream");
+        };
+        assert_eq!(failure.kind, Kind::Retryable);
+        assert_eq!(
+            failure.message,
+            "Responses stream failed in error (server_error)."
+        );
+        assert!(failure.usage.is_none());
+        let terminal = json!({"type":"response.failed","response":{"error":null}});
+        let Err(failure) = handle_event(&terminal, &mut |_| {}) else {
+            panic!("Expected an uncoded failure");
+        };
+        assert_eq!(failure.kind, Kind::Permanent);
+        assert_eq!(
+            failure.message,
+            "Responses stream failed in response.failed (unknown)."
+        );
+        assert!(valid_request_id("req_72c1"));
+        assert!(!valid_request_id("req_untrusted text"));
+        assert!(!valid_request_id("sk-not-an-id"));
     }
 
     #[test]
