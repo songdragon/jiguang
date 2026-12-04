@@ -1,0 +1,18 @@
+{
+  "app": "ZCode",
+  "method": "Inspected the project context menu and workspace path, selected 删除项目, then checked the top of the project list after both removals.",
+  "projects": [
+    {
+      "name": "JG-0073 search",
+      "workspace": "/private/tmp/jiguang-blind.R1XFE9/first-zcode-search/workspace",
+      "registration_removed": true
+    },
+    {
+      "name": "JG-0073 events",
+      "workspace": "/private/tmp/jiguang-blind.R1XFE9/first-zcode-events/workspace",
+      "registration_removed": true
+    }
+  ],
+  "scope": "Two previously archived JG-0073 benchmark projects.",
+  "original_archives_changed": false
+}

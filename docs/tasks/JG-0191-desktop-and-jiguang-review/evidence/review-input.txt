@@ -1,0 +1,5 @@
+请以代码评审者身份只读核对吉光 a54e398 的下一项 harness 改进。沿用原来的搜索/分页桌面基准，不重跑题，不改工作区文件。本轮把下面同一题交给 Antigravity、ZCode 和吉光。
+
+已核验事实。JG-0189 长行搜索三模型冷启动预算均为 26000 token。DeepSeek Flash 在首写前触及单次输出上限，随后要求原先已读取却在送模时裁掉的调用上方源码。保留调用前文后，用原余额中的 3839 token 真正首次写入，通过行为、编译和严格质量；还缺工具说明和登记测试，原余额剩 3062。GPT-6.2 Sol 写了实现与测试草稿，行为通过，测试报 This workspace has no tasks。JG-0190 沿用原任务预算修复预检后，第一次送模搜索同目录的 Fake CLI 用法，第二次有回复，但运行时只留下 Use edit_file for the target shown in the focused repair request. 未保存被拒绝的原工具参数，因此不能断定是哪一种调用。GLM 修复名称遮蔽并通过编译，下一步失败是把 status --events 的 JSONL 当成单个 JSON 值。
+
+请结合实际代码和账本，选一个最值得先做的、可回放验证的变化，优先有机会同时提升 Flash 与 GPT。核对 crates/jiguang-core/src/run/delivery.rs、run/request.rs、run/diagnostic_repair.rs 或相关上下文组装。反馈请写清四点：实际证据及仍未知的事实；建议改哪段逻辑；怎样保留文件版本、工作区边界及合法补读；用哪些现有失败快照和独立验收证明改善。最多 350 汉字，直接回复，不运行真实模型测试。可读 docs/tasks/JG-0189-frozen-search-rerun/README.md 和 docs/tasks/JG-0190-regression-repair-reservations/README.md。

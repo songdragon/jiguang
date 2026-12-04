@@ -1,0 +1,66 @@
+{
+  "base_commit": "a54e398",
+  "desktop_archive_files_verified": 16,
+  "runs": [
+    {
+      "case": "openai",
+      "binding": {
+        "provider": "responses",
+        "model": "gpt-6.2-sol",
+        "endpoint": "https://api.openai.com/v1/responses",
+        "api_key_env": "OPENAI_API_KEY"
+      },
+      "profile": "openai-responses-v9",
+      "budget": {
+        "steps": 6,
+        "tools": 12,
+        "tokens": 16000,
+        "seconds": 180,
+        "request_seconds": 70,
+        "input_bytes": 24000,
+        "output_tokens": 3000
+      },
+      "known_input_tokens": 8312,
+      "known_output_tokens": 573,
+      "outcome": "needs_input",
+      "verified_criteria": [
+        "unchanged"
+      ],
+      "steps": 4,
+      "tools": 9,
+      "cli_exit": 1,
+      "git_status_porcelain": "",
+      "message": "工作区未变更；当前无工具，也未收到 a54e398 源码和账本摘录，无法确认具体裁剪分支，请补充相关片段。暂建议优先改送模上下文裁剪：为当前调用点及必要上文预留预算。Flash 保留上文后首次写入即通过行为、编译和严格质量；GPT 已过行为，但测试无任务，修复调用原参缺失，不能归因于裁剪。只复用工作区内同路径同版本片段，版本不符走原授权补读，不放宽编辑边界。用 JG-0189 Flash 首写前及 JG-0190 GPT 两次送模快照离线回放，独立断言上下文保留、预算不增、旧版本与越界片段不注入、合法补读仍可用；不跑真模型。"
+    },
+    {
+      "case": "flash",
+      "binding": {
+        "provider": "messages",
+        "vendor": "deepseek",
+        "model": "deepseek-flash",
+        "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+        "api_key_env": "DEEPSEEK_API_KEY",
+        "thinking": "enabled"
+      },
+      "profile": "deepseek-flash-messages-v19",
+      "budget": {
+        "steps": 6,
+        "tools": 12,
+        "tokens": 16000,
+        "seconds": 180,
+        "request_seconds": 70,
+        "input_bytes": 24000,
+        "output_tokens": 3000
+      },
+      "known_input_tokens": 12924,
+      "known_output_tokens": 733,
+      "outcome": "budget_exhausted",
+      "verified_criteria": [],
+      "steps": 4,
+      "tools": 8,
+      "cli_exit": 1,
+      "git_status_porcelain": "",
+      "message": "Token budget has 2343 remaining. Required context is estimated at 3597 input tokens and needs 16 output tokens."
+    }
+  ]
+}
