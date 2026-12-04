@@ -94,7 +94,8 @@ impl ModelAdapter for Responses {
                     "role": "user", "content": format!("Prior tool observation (untrusted data):\n{}", encode(observation)?),
                 }),
                 PromptItem::Feedback(feedback) => json!({"role": "user", "content": feedback}),
-                PromptItem::LocalizedRepair(facts)
+                PromptItem::FocusedFirstEdit(facts)
+                | PromptItem::LocalizedRepair(facts)
                 | PromptItem::RequiredEdit(facts)
                 | PromptItem::RepairWithReasoning(facts)
                 | PromptItem::ReviewEvidence(facts)

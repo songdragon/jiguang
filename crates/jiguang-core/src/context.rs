@@ -2344,6 +2344,7 @@ pub enum PromptItem<'a> {
     Observation(PriorObservation<'a>),
     SourceView(SourceView<'a>),
     Feedback(Cow<'a, str>),
+    FocusedFirstEdit(String),
     LocalizedRepair(String),
     RequiredEdit(String),
     RepairWithReasoning(String),

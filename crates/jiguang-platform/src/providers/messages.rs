@@ -19,6 +19,7 @@ pub const ANTHROPIC_ENDPOINT: &str = "https://api.anthropic.com/v1/messages";
 pub const DEEPSEEK_MESSAGES_ENDPOINT: &str = "https://api.deepseek.com/anthropic/v1/messages";
 const BIGMODEL_MESSAGES_ENDPOINT: &str = "https://open.bigmodel.cn/api/anthropic/v1/messages";
 const FLASH_TIGHT_REVIEW_OUTPUT: u64 = 3072;
+const FLASH_TIGHT_FIRST_EDIT_OUTPUT: u64 = 6000;
 
 pub struct Messages {
     client: Client,
@@ -108,7 +109,9 @@ impl Messages {
                     && request.items.iter().any(|item| {
                         matches!(
                             item,
-                            PromptItem::LocalizedRepair(_) | PromptItem::RequiredEdit(_)
+                            PromptItem::FocusedFirstEdit(_)
+                                | PromptItem::LocalizedRepair(_)
+                                | PromptItem::RequiredEdit(_)
                         )
                     }) =>
             {
@@ -122,12 +125,21 @@ impl Messages {
         self.url.as_str() == BIGMODEL_MESSAGES_ENDPOINT && self.model == "glm-5.4"
     }
 
-    fn needs_lower_review_effort(&self, request: &ModelRequest<'_>, thinking: &str) -> bool {
-        self.deepseek_flash
-            && self.url.as_str() == DEEPSEEK_MESSAGES_ENDPOINT
-            && thinking == "enabled"
-            && request.tools.is_empty()
-            && !request.allow_tools
+    fn uses_low_effort(&self, request: &ModelRequest<'_>, thinking: &str) -> bool {
+        if !self.deepseek_flash
+            || self.url.as_str() != DEEPSEEK_MESSAGES_ENDPOINT
+            || thinking != "enabled"
+        {
+            return false;
+        }
+        if request.allow_tools {
+            return request.max_output_tokens <= FLASH_TIGHT_FIRST_EDIT_OUTPUT
+                && request
+                    .items
+                    .iter()
+                    .any(|item| matches!(item, PromptItem::FocusedFirstEdit(_)));
+        }
+        request.tools.is_empty()
             && request.max_output_tokens <= FLASH_TIGHT_REVIEW_OUTPUT
             && request
                 .items
@@ -308,7 +320,8 @@ impl ModelAdapter for Messages {
                     )
                 }
                 PromptItem::Feedback(feedback) => feedback.to_string(),
-                PromptItem::LocalizedRepair(facts)
+                PromptItem::FocusedFirstEdit(facts)
+                | PromptItem::LocalizedRepair(facts)
                 | PromptItem::RequiredEdit(facts)
                 | PromptItem::RepairWithReasoning(facts)
                 | PromptItem::ReviewEvidence(facts)
@@ -410,7 +423,7 @@ impl ModelAdapter for Messages {
             "max_tokens": request.max_output_tokens,
             "thinking": {"type": thinking}, "stream": true,
         });
-        if self.needs_lower_review_effort(request, thinking) {
+        if self.uses_low_effort(request, thinking) {
             body["output_config"] = json!({"effort":"low"});
         }
         if let Some(tools) = tools {
@@ -1091,6 +1104,51 @@ mod tests {
         request.allow_tools = false;
         request.items = vec![PromptItem::Feedback("Complete changed lines.".into())];
         assert!(decode(&flash, &request).get("output_config").is_none());
+    }
+
+    #[test]
+    fn tight_grounded_flash_first_edit_uses_low_effort_and_keeps_reads_available() {
+        let directory = tempfile::tempdir().unwrap();
+        let adapter = |endpoint| {
+            Messages::new(
+                MessagesVendor::DeepSeek,
+                endpoint,
+                "deepseek-flash",
+                None,
+                MessagesThinking::Enabled,
+                Some(PrivateReplayStore::open(directory.path().join("replay")).unwrap()),
+            )
+            .unwrap()
+        };
+        let flash = adapter(DEEPSEEK_MESSAGES_ENDPOINT);
+        let tools = ["edit_file", "read_file"].map(|name| ToolSpec {
+            name,
+            description: "Perform one scoped action",
+            parameters: json!({"type":"object"}),
+        });
+        let mut request = ModelRequest {
+            items: vec![PromptItem::FocusedFirstEdit(
+                "Current versioned source.".into(),
+            )],
+            tools: &tools,
+            max_output_tokens: 6000,
+            allow_tools: true,
+        };
+        let encode = |adapter: &Messages, request: &ModelRequest<'_>| -> Value {
+            serde_json::from_slice(&adapter.prepare(request).unwrap()).unwrap()
+        };
+        let body = encode(&flash, &request);
+        assert_eq!(body["thinking"]["type"], "enabled");
+        assert_eq!(body["output_config"]["effort"], "low");
+        assert_eq!(body["tools"][1]["name"], "read_file");
+        assert!(encode(&adapter("http://127.0.0.1/messages"), &request)["output_config"].is_null());
+        request.max_output_tokens = 6001;
+        assert!(encode(&flash, &request)["output_config"].is_null());
+        request.max_output_tokens = 6000;
+        request.items = vec![PromptItem::Feedback(
+            "Source still needs inspection.".into(),
+        )];
+        assert!(encode(&flash, &request)["output_config"].is_null());
     }
 
     #[test]
