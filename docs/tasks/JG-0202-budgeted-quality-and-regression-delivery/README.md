@@ -110,3 +110,22 @@ Flash 定向创建请求移除已观察示例的连续行号，保留实际代�
 
 在原基线工作树上执行 `cargo test -p jiguang-cli --test completion_contract --locked --offline registered_acceptance_command_can_be_corrected_to_verify_in_the_same_run`，
 示例夹具通过。新构建通过格式检查、全工作区严格 Clippy 与 298 项测试。
+
+构建 `bc4e223` 在同一事件 120 续跑一次，沿用 7,552 token 和 13 次工具额度。
+模型消耗 2,487 输入与 2,452 输出 token，写入后运行了授权的 formatter 和登记回归。
+生成的代码沿用了持有路径的字段和独立的 Git 初始化。登记回归仍报 E0308，
+验收 JSON 字符串与 Fake `verify` 动作被混入同一向量。源码还错误读取了
+顶层 ID，测试尚未执行到这些断言。下一请求需要预留 3,406 输入与 1,024 输出，
+实际剩余 2,613 token，终态 `BudgetExhausted`。公开行为、独立行为、格式通过，
+独立总分仍是 3/6。该结果说明示例源码进入了实际请求，完整回归交付仍未通过。
+[构建清单](evidence/observed-fixture-live/manifest.json)
+· [实跑账本](evidence/observed-fixture-live/deepseek-events/events.jsonl)
+· [生成补丁](evidence/observed-fixture-live/deepseek-events/candidate.diff)
+· [独立验收](evidence/observed-fixture-live/deepseek-events/judge.log)
+
+后续回放应核对可执行调用示例和返回字段。已观察到的构造函数说明了如何启动 CLI，
+还需要保留调用方怎样分开传递 argv 与 Fake 动作，并从实际响应中获取 Task 和 Run ID。
+回归失败后优先保留失败位置和相关调用约定，为一次定向修复预留输入及输出。
+桌面结果沿用冻结基准。本轮新增真实用量 4,939 token，离线 Fake 20/20、
+中断恢复 4/4，误报完成 0。
+[验收结果](evidence/observed-fixture-fake.json)
