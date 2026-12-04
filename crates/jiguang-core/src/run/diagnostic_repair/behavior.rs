@@ -45,7 +45,12 @@ pub(super) fn after_edit(
         .find(|line| !line.is_empty())
         .unwrap_or(tail);
     let origin = observed_error_origin(&ledger.task, history, terminal_error).ok()?;
-    let (edit, diagnostic) = origin.map_or((last_edit, tail), |index| (index, terminal_error));
+    let edit = origin.unwrap_or(last_edit);
+    let diagnostic = if origin.is_some() {
+        compact_failure(tail, terminal_error)
+    } else {
+        tail.to_owned()
+    };
     let change = history[edit].confirmed_single_file_edit()?;
     if !ledger.task.names_path(Path::new(&change.path)) {
         return None;
@@ -54,13 +59,28 @@ pub(super) fn after_edit(
     Some(DiagnosticRepair {
         path: change.path.clone(),
         hunk_line: line,
-        diagnostic: diagnostic.to_owned(),
+        diagnostic,
         proof_index,
         cause: Cause::BehaviorAfterEdit {
             changed_lines,
             observed_origin: origin.is_some(),
         },
     })
+}
+
+fn compact_failure(tail: &str, terminal_error: &str) -> String {
+    let mut frames = tail
+        .lines()
+        .zip(tail.lines().skip(1))
+        .filter_map(|(frame, code)| {
+            let frame = frame.trim_start().strip_prefix("File \"")?;
+            let (_, function) = frame.rsplit_once(", in ")?;
+            let code = code.strip_prefix("    ")?.trim();
+            (!code.is_empty()).then_some(format!("{function}: {code}"))
+        })
+        .collect::<Vec<_>>();
+    frames.push(terminal_error.to_owned());
+    frames.join("\n")
 }
 
 fn compiled_after_edit(ledger: &Ledger, run: &Run, workspace: &Snapshot, last_edit: usize) -> bool {
@@ -236,5 +256,20 @@ mod tests {
         assert_eq!(observed_error_origin(&task, &history, error), Ok(Some(2)));
         history.push(read(dispatch, "other", "// no longer current"));
         assert_eq!(observed_error_origin(&task, &history, error), Ok(None));
+    }
+
+    #[test]
+    fn compact_diagnostic_preserves_the_observed_failing_invocation() {
+        let error = "AssertionError: app: Account storage: conversion error";
+        let trace = format!(
+            "  File \"/tmp/check.py\", line 8, in test_defaults\n    rows = run_query()\n  File \"/tmp/check.py\", line 4, in run_query\n    assert response.success\n{error}\n"
+        );
+        assert_eq!(
+            compact_failure(&trace, error),
+            format!(
+                "test_defaults: rows = run_query()\nrun_query: assert response.success\n{error}"
+            )
+        );
+        assert_eq!(compact_failure(error, error), error);
     }
 }
