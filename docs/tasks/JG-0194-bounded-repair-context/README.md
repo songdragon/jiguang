@@ -55,3 +55,4 @@ Flash 在同一登记回归的当前快照上只有一处明确的 `E0599` 方�
 下一轮优先在生成 Fake CLI 夹具时落实工作区和状态目录同级，并保留嵌套 CLI 的实际失败原因。
 GPT 分页仍需要在较早的回归生成阶段锁定同一 Task 双 Run，或者在送出复核请求前留足可用额度。
 沿用[已归档桌面基准](../JG-0073-blind-self-development/evidence/desktop-baseline/README.md)。
+[JG-0195 的首稿续验](../JG-0195-regression-fixture-delivery/README.md)

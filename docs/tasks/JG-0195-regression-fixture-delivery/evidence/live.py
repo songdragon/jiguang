@@ -67,13 +67,17 @@ def trial(binary, case, name, private_replay):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("binary", "out", "private-replay"):
+    for name in ("binary", "out"):
         parser.add_argument("--" + name, type=lambda value: Path(value).resolve(), required=True)
+    parser.add_argument("--private-replay", type=lambda value: Path(value).resolve(),
+                        action="append", default=[])
     parser.add_argument("--source-commit", required=True)
     parser.add_argument("--case", choices=CASES, action="append")
     args = parser.parse_args()
     names = args.case or list(CASES)
     assert len(set(names)) == len(names)
+    if "deepseek-search" in names and not args.private_replay:
+        parser.error("Flash checkpoint replay requires the original private replay stores")
     for case in names:
         key = f"{CASES[case][0].upper()}_API_KEY"
         if not os.environ.get(key):

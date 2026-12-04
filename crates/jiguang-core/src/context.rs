@@ -1187,6 +1187,7 @@ impl Context<'_> {
                     "run_args": recipe["run_args"],
                     "script": recipe["script"],
                     "status_events_args": recipe["output_args"],
+                    "search_result_shape": recipe["search_result_shape"],
                 });
             }
             return Some((example, guidance));

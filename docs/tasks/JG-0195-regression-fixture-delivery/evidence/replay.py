@@ -56,7 +56,8 @@ def seed(case, vendor, task, endpoint, private_replay=None):
     probe.install(case, head + [{**rows[-1], "seq": endpoint + 1, "report": report}])
     if private_replay is not None:
         task_state = next((case / "state").iterdir()) / head[0]["task_id"]
-        copytree(private_replay, task_state / "private-model-replay")
+        for store in private_replay:
+            copytree(store, task_state / "private-model-replay", dirs_exist_ok=True)
     return head[0]["task"], started["run"], report
 
 

@@ -704,7 +704,7 @@ impl<'a> RequestMode<'a, '_> {
         if context.can_use_completion_only() {
             return None;
         }
-        if self.is_scoped_edit(context) {
+        if self.is_scoped_edit(context) || self.records_regression_creation_receipt(context) {
             return calibration.measure_scoped_edit(bytes);
         }
         if matches!(self, Self::Full { .. } | Self::VerificationRepair { .. })
@@ -784,6 +784,7 @@ impl<'a> RequestMode<'a, '_> {
     fn retains_calibration_sample(self, context: &Context<'_>) -> bool {
         matches!(self, Self::Full { .. })
             || (self.is_scoped_edit(context) && !self.is_baseline_review_repair(context))
+            || self.records_regression_creation_receipt(context)
             // Verification discovery can retain ordinary receipts. A restricted edit
             // uses that cohort without training it with a different tool set.
             || (matches!(context.profile, ProfileId::BaselineV1 | ProfileId::OpenAiResponsesV9)
@@ -797,6 +798,12 @@ impl<'a> RequestMode<'a, '_> {
     fn is_responses_delivery(self, context: &Context<'_>) -> bool {
         context.profile == ProfileId::OpenAiResponsesV9
             && matches!(self, Self::CompactDelivery { .. })
+    }
+
+    fn records_regression_creation_receipt(self, context: &Context<'_>) -> bool {
+        // The focused creation carries the repository policy and source for the
+        // registered test. Keep the metered input for review of the resulting diff.
+        self.is_responses_delivery(context) && context.pending_file_missing()
     }
 
     fn is_compact_baseline_delivery(self, context: &Context<'_>) -> bool {
@@ -2241,6 +2248,24 @@ mod tests {
         assert!(projected.contains("src/lib.rs"));
         assert!(projected.contains("Fix the code"));
         assert!(!projected.contains("run_command"));
+        let calibration = InputCalibration::new(true);
+        let mut missing_file =
+            crate::run::delivery::DeliveryBudget::plan(&ledger, &missing, 7).unwrap();
+        missing_file.observe_pending_file(|_| true);
+        let responses = Context {
+            profile: ProfileId::OpenAiResponsesV9,
+            delivery: Some(&missing_file),
+            ..context
+        };
+        let sample = compact
+            .calibration_shape(&responses, false, &calibration, projected.as_bytes())
+            .unwrap();
+        assert!(sample.scoped_edit && compact.retains_calibration_sample(&responses));
+        let existing = Context {
+            delivery: Some(&delivery),
+            ..responses
+        };
+        assert!(!compact.retains_calibration_sample(&existing));
         let mut observed = ToolResult::new(
             ToolStatus::Ok,
             "src/runtime.rs sha256=digest\n40 | stderr is intentional\n",
