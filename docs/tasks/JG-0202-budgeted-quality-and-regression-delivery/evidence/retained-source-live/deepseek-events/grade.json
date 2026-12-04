@@ -1,0 +1,11 @@
+{
+  "task": "events",
+  "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+  "scope": false,
+  "lint_intact": true,
+  "lint_exemptions_added": [],
+  "unchanged": true,
+  "checks": {},
+  "patch_sha256": "125e5525c3f3cba336ad9ed2d6b0480145f7831a604a76005515181d5a52394d",
+  "pass": false
+}

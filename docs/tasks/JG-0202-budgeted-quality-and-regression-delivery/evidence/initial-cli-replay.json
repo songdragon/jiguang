@@ -1,0 +1,44 @@
+{
+  "after_seq": 41,
+  "tools_before_model": [
+    {
+      "tool": "verify",
+      "criterion_id": "compile"
+    },
+    {
+      "tool": "search",
+      "query": "fn read(",
+      "path": "crates/jiguang-platform/src/storage/sqlite.rs"
+    },
+    {
+      "tool": "read_file",
+      "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+      "start_line": 161,
+      "end_line": 204
+    },
+    {
+      "tool": "read_file",
+      "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+      "start_line": 23,
+      "end_line": 85
+    }
+  ],
+  "wire": {
+    "has_dispatch": true,
+    "has_grouped_options_guidance": true,
+    "has_handler": true,
+    "matches_current_dependency": true,
+    "tools": [
+      {
+        "name": "edit_file",
+        "paths": [
+          "crates/jiguang-cli/src/commands.rs",
+          "crates/jiguang-cli/src/inspection.rs",
+          "crates/jiguang-cli/src/main.rs"
+        ]
+      }
+    ]
+  },
+  "input_bytes": 7111,
+  "remaining_tokens": 18308
+}
