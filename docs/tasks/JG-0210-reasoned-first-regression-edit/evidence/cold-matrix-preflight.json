@@ -1,0 +1,160 @@
+{
+  "openai-search": {
+    "provider": "openai",
+    "config": [
+      "--provider",
+      "openai",
+      "--model",
+      "gpt-6.2-sol",
+      "--profile",
+      "openai-responses-v9"
+    ],
+    "limits": {
+      "max-runs": 1,
+      "max-steps": 32,
+      "max-tools": 46,
+      "max-tokens": 26000,
+      "max-input-bytes": 32000,
+      "max-output-tokens": 6000,
+      "timeout": 450,
+      "request-timeout": 80
+    },
+    "same_prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+    "registered_checks": 5
+  },
+  "deepseek-search": {
+    "provider": "deepseek",
+    "config": [
+      "--provider",
+      "deepseek",
+      "--model",
+      "deepseek-flash",
+      "--protocol",
+      "messages",
+      "--thinking",
+      "enabled",
+      "--profile",
+      "deepseek-flash-messages-v19"
+    ],
+    "limits": {
+      "max-runs": 1,
+      "max-steps": 32,
+      "max-tools": 46,
+      "max-tokens": 26000,
+      "max-input-bytes": 32000,
+      "max-output-tokens": 6000,
+      "timeout": 450,
+      "request-timeout": 80
+    },
+    "same_prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+    "registered_checks": 5
+  },
+  "glm-search": {
+    "provider": "glm",
+    "config": [
+      "--provider",
+      "anthropic",
+      "--model",
+      "glm-5.4",
+      "--protocol",
+      "messages",
+      "--endpoint",
+      "https://open.bigmodel.cn/api/anthropic/v1/messages",
+      "--api-key-env",
+      "GLM_API_KEY",
+      "--profile",
+      "baseline"
+    ],
+    "limits": {
+      "max-runs": 1,
+      "max-steps": 32,
+      "max-tools": 46,
+      "max-tokens": 26000,
+      "max-input-bytes": 32000,
+      "max-output-tokens": 6000,
+      "timeout": 450,
+      "request-timeout": 80
+    },
+    "same_prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+    "registered_checks": 5
+  },
+  "openai-events": {
+    "provider": "openai",
+    "config": [
+      "--provider",
+      "openai",
+      "--model",
+      "gpt-6.2-sol",
+      "--profile",
+      "openai-responses-v9"
+    ],
+    "limits": {
+      "max-runs": 1,
+      "max-steps": 32,
+      "max-tools": 46,
+      "max-tokens": 26000,
+      "max-input-bytes": 32000,
+      "max-output-tokens": 6000,
+      "timeout": 450,
+      "request-timeout": 80
+    },
+    "same_prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+    "registered_checks": 5
+  },
+  "deepseek-events": {
+    "provider": "deepseek",
+    "config": [
+      "--provider",
+      "deepseek",
+      "--model",
+      "deepseek-flash",
+      "--protocol",
+      "messages",
+      "--thinking",
+      "enabled",
+      "--profile",
+      "deepseek-flash-messages-v19"
+    ],
+    "limits": {
+      "max-runs": 1,
+      "max-steps": 32,
+      "max-tools": 46,
+      "max-tokens": 26000,
+      "max-input-bytes": 32000,
+      "max-output-tokens": 6000,
+      "timeout": 450,
+      "request-timeout": 80
+    },
+    "same_prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+    "registered_checks": 5
+  },
+  "glm-events": {
+    "provider": "glm",
+    "config": [
+      "--provider",
+      "anthropic",
+      "--model",
+      "glm-5.4",
+      "--protocol",
+      "messages",
+      "--endpoint",
+      "https://open.bigmodel.cn/api/anthropic/v1/messages",
+      "--api-key-env",
+      "GLM_API_KEY",
+      "--profile",
+      "baseline"
+    ],
+    "limits": {
+      "max-runs": 1,
+      "max-steps": 32,
+      "max-tools": 46,
+      "max-tokens": 26000,
+      "max-input-bytes": 32000,
+      "max-output-tokens": 6000,
+      "timeout": 450,
+      "request-timeout": 80
+    },
+    "same_prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+    "registered_checks": 5
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "wire_sample": "JG-0209 reconstructed same final snapshot at local review checkpoint",
+  "sample_transport_bytes": 20729,
+  "sample_decoded_text_bytes": 19702,
+  "sample_decoded_text_non_ascii_bytes": 1791,
+  "sample_thinking": "enabled",
+  "sample_tokenized_json": 6147,
+  "sample_tokenized_decoded_text": 5336,
+  "sample_formula_decoded_with_fixed_margin": 7293,
+  "live_transport_bytes": 20716,
+  "live_reserved_input": 7648,
+  "live_reserved_output": 1529,
+  "live_input": 5362,
+  "live_output": 1529
+}
