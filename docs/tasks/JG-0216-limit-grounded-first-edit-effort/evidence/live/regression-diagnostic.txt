@@ -1,0 +1,37 @@
+
+running 1 test
+test search_preview_retains_literal_on_long_lines ... FAILED
+
+failures:
+
+---- search_preview_retains_literal_on_long_lines stdout ----
+
+thread 'search_preview_retains_literal_on_long_lines' (95018259) panicked at crates/jiguang-cli/tests/search_preview.rs:52:9:
+assertion `left == right` failed: 
+error: invalid value '/var/folders/hw/1b6z_yy91_d5gcr77lb2s_3h0000gn/T/.tmpGwccbI/behavior.json' for '--accept <JSON_CHECK>': Expected an acceptance check with id, requirement and argv: expected value at line 1 column 1
+
+For more information, try '--help'.
+
+  left: Some(2)
+ right: Some(0)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    search_preview_retains_literal_on_long_lines
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.47s
+
+   Compiling jiguang-cli v0.1.0 (/private/tmp/jg224-search-live/deepseek-search/workspace/crates/jiguang-cli)
+warning: function `assert_preview` is never used
+   --> crates/jiguang-cli/tests/search_preview.rs:103:4
+    |
+103 | fn assert_preview(text: &str, literal: &str) {
+    |    ^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `jiguang-cli` (test "search_preview") generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.24s
+     Running tests/search_preview.rs (/private/tmp/jg224-search-live/deepseek-search/target/debug/deps/search_preview-d9bafaec8ee032c8)
+error: test failed, to rerun pass `-p jiguang-cli --test search_preview`

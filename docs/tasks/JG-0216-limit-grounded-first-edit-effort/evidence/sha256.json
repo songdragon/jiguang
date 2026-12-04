@@ -1,0 +1,16 @@
+{
+  "live/candidate.diff": "893f4b6c8b737bf2b31b91571f1c47ec0edfa870e3833de84f20b8acefe8a9fb",
+  "live/events.jsonl": "52c38d6def61d8d6824232f7207038df78e319bb9100b7fcf73f7008f906a969",
+  "live/grade.json": "e973fdad09b179a87dc2a4b02f5edc3861cc06a0b487705f6c07124072784db1",
+  "live/judge.log": "e973fdad09b179a87dc2a4b02f5edc3861cc06a0b487705f6c07124072784db1",
+  "live/manifest.json": "b8e021fbb59bb3fcbc93ffaa7306e1d9f094982aad29cb07a9bea8783f428c2c",
+  "live/matrix.json": "130ee845e9fa2db1f970f088809408a82a425bafe7071a583236b7b9cc2d6c35",
+  "live/quality-diagnostic.txt": "eac5ed5cd4bc7d8a539349ac8d6eb802e2beb8e41b16d96c5eb769bb134b3bd3",
+  "live/registered-criteria.json": "87104542795edc300aa3f8548e737cf0160c11d1476ad8873796c5bbbe43d7ba",
+  "live/regression-diagnostic.txt": "b97a1ca71cda3b01e4971d95869a22e5310cb9bfc2f1a1b3ad2d3912723abbe4",
+  "live/run.log": "03bf1520ce55ce920cdc7d84d298018ffd454d6eeed87678d3b254ece02509d5",
+  "live/task.txt": "1305946591ae6cfd02a8a25004b9a0c3627e72479724cc2b9c9c4aac90c9c660",
+  "offline.json": "b7f3093bf7472c57ca57a8cca9c2a8d61298ef232f89818f7d2e3540a6b1e14d",
+  "recovery.json": "091f3ad556569247ef11a7c83e4d3d9cbe1971e42c832c248f8b27a7a66b0d78",
+  "wire.json": "20b245280aa557bf3abdc85c77be30f5bf85e9f9b0d123b9ca890a0c9c870ae0"
+}
