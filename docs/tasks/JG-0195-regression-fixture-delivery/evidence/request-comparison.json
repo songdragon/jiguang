@@ -1,0 +1,179 @@
+{
+  "baseline": {
+    "deepseek-search": {
+      "remaining": 9878,
+      "first_candidate": {
+        "input_bytes": 9191,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": 9191,
+      "reservation": {
+        "input": {
+          "method": "deep_seek_flash_messages",
+          "tokens": 4724
+        },
+        "output_tokens": 5154
+      },
+      "executed_reads": [],
+      "fixture_facts": {
+        "separate_state": true,
+        "status_jsonl": false,
+        "nested_run_exit_assertion": false,
+        "second_run": false,
+        "run_filter_cross_task_guard": false,
+        "cli_protocol_recipe": true,
+        "tested_rust_fixture": false,
+        "optional_run_id": true
+      }
+    },
+    "openai-events": {
+      "remaining": 15200,
+      "first_candidate": {
+        "input_bytes": 12091,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": 12091,
+      "reservation": {
+        "input": {
+          "method": "encoded_bytes",
+          "tokens": 12219
+        },
+        "output_tokens": 2981
+      },
+      "executed_reads": [],
+      "fixture_facts": {
+        "separate_state": false,
+        "status_jsonl": true,
+        "nested_run_exit_assertion": true,
+        "second_run": true,
+        "run_filter_cross_task_guard": true,
+        "cli_protocol_recipe": false,
+        "tested_rust_fixture": false,
+        "optional_run_id": true
+      }
+    },
+    "deepseek-events": {
+      "remaining": 13712,
+      "first_candidate": {
+        "input_bytes": 9760,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": 9760,
+      "reservation": {
+        "input": {
+          "method": "deep_seek_flash_messages",
+          "tokens": 5008
+        },
+        "output_tokens": 6000
+      },
+      "executed_reads": [
+        {
+          "end_line": 120,
+          "path": "crates/jiguang-cli/tests/completion_contract.rs",
+          "start_line": 1,
+          "tool": "read_file"
+        }
+      ],
+      "fixture_facts": {
+        "separate_state": true,
+        "status_jsonl": true,
+        "nested_run_exit_assertion": true,
+        "second_run": true,
+        "run_filter_cross_task_guard": true,
+        "cli_protocol_recipe": true,
+        "tested_rust_fixture": false,
+        "optional_run_id": true
+      }
+    }
+  },
+  "candidate": {
+    "deepseek-search": {
+      "remaining": 9878,
+      "first_candidate": {
+        "input_bytes": 10101,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": 10101,
+      "reservation": {
+        "input": {
+          "method": "deep_seek_flash_messages",
+          "tokens": 5179
+        },
+        "output_tokens": 4699
+      },
+      "executed_reads": [],
+      "fixture_facts": {
+        "separate_state": true,
+        "status_jsonl": true,
+        "nested_run_exit_assertion": true,
+        "second_run": false,
+        "run_filter_cross_task_guard": false,
+        "cli_protocol_recipe": false,
+        "tested_rust_fixture": true,
+        "observed_resume_helper": false,
+        "optional_run_id": false
+      }
+    },
+    "openai-events": {
+      "remaining": 15200,
+      "first_candidate": {
+        "input_bytes": 10960,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": 10960,
+      "reservation": {
+        "input": {
+          "method": "encoded_bytes",
+          "tokens": 11088
+        },
+        "output_tokens": 4112
+      },
+      "executed_reads": [],
+      "fixture_facts": {
+        "separate_state": true,
+        "status_jsonl": true,
+        "nested_run_exit_assertion": true,
+        "second_run": true,
+        "run_filter_cross_task_guard": true,
+        "cli_protocol_recipe": false,
+        "tested_rust_fixture": true,
+        "observed_resume_helper": true,
+        "optional_run_id": true
+      }
+    },
+    "deepseek-events": {
+      "remaining": 13712,
+      "first_candidate": {
+        "input_bytes": 10940,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": 10940,
+      "reservation": {
+        "input": {
+          "method": "deep_seek_flash_messages",
+          "tokens": 5598
+        },
+        "output_tokens": 6000
+      },
+      "executed_reads": [
+        {
+          "end_line": 120,
+          "path": "crates/jiguang-cli/tests/completion_contract.rs",
+          "start_line": 1,
+          "tool": "read_file"
+        }
+      ],
+      "fixture_facts": {
+        "separate_state": true,
+        "status_jsonl": true,
+        "nested_run_exit_assertion": true,
+        "second_run": true,
+        "run_filter_cross_task_guard": true,
+        "cli_protocol_recipe": false,
+        "tested_rust_fixture": true,
+        "observed_resume_helper": true,
+        "optional_run_id": true
+      }
+    }
+  }
+}
