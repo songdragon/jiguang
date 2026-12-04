@@ -57,5 +57,5 @@ Flash 分页续作两次把源码原样作为单行替换交回。工具拒绝�
 · [未知 Run 注入](evidence/retry-run/unknown-run.json)
 · [归档校验和](evidence/retry-run-sha256.json)
 
-对这次失败，格式检查只耗时 811 毫秒。需要在已授权单文件格式化的定向交付中
-先确认格式，把耗时回归保留给最终快照，并在相同预算和权限下回放验收顺序。
+对这次失败，格式检查只耗时 811 毫秒。[JG-0209](../JG-0209-check-format-before-regression/README.md)
+用同一模型编辑和原余额回放，先确认格式，在一次回归后取得最终快照的全部登记证据。

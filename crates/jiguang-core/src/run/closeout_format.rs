@@ -49,6 +49,28 @@ pub(super) async fn verify_edit(
         .as_ref()
         .filter(|_| single_pass.contains(&available))
         .map(|(_, argv)| argv);
+    if let Some((position, argv)) =
+        early_format_check(&checks, command.as_ref(), regression_gate, available)
+    {
+        queue_runtime_tool(
+            ledger,
+            store,
+            checks[position].clone(),
+            &mut control.on_event,
+        )?;
+        if let Some(outcome) =
+            execute_batch(ledger, store, tools, run, control, work, progress).await?
+        {
+            return Ok(Some(outcome));
+        }
+        match format_check_result(ledger, run, &checks[position]) {
+            Some(ToolStatus::Error) => next_formatter = Some(argv),
+            Some(ToolStatus::Ok) => {
+                checks.remove(position);
+            }
+            _ => {}
+        }
+    }
     let format_first = next_formatter.is_some();
     let mut attempted = false;
     let mut formatted = false;
@@ -104,6 +126,43 @@ pub(super) async fn verify_edit(
         }
         next_formatter = Some(argv);
     }
+}
+
+fn early_format_check<'a>(
+    checks: &[ToolCall],
+    formatter: Option<&'a (String, Vec<String>)>,
+    regression_gate: bool,
+    available: u64,
+) -> Option<(usize, &'a Vec<String>)> {
+    let (criterion, argv) = formatter?;
+    // With only one pass affordable, the existing path already formats first.
+    if !regression_gate || available <= 2 * checks.len() as u64 {
+        return None;
+    }
+    let position = checks.iter().skip(1).position(
+        |check| matches!(check, ToolCall::Verify { criterion_id } if criterion_id == criterion),
+    )?;
+    Some((position + 1, argv))
+}
+
+fn format_check_result(ledger: &Ledger, run: &Run, call: &ToolCall) -> Option<ToolStatus> {
+    let ToolCall::Verify { criterion_id } = call else {
+        return None;
+    };
+    let result = ledger.history.last()?;
+    let criterion = ledger.task.criterion(criterion_id)?;
+    if result
+        .failed_verification(criterion, run.task_revision)
+        .is_some()
+    {
+        return Some(ToolStatus::Error);
+    }
+    let proof = result.result.verification_evidence.as_deref()?;
+    (result.result.status == ToolStatus::Ok
+        && !completion::gaps(&ledger.task, &ledger.history, &proof.before)
+            .iter()
+            .any(|gap| gap.criterion_id == *criterion_id))
+    .then_some(ToolStatus::Ok)
 }
 
 fn regression_stops_checks(ledger: &Ledger, index: usize, regression_gate: bool) -> bool {
@@ -365,4 +424,26 @@ fn verified_closeout(
         observe,
     )?;
     Ok(Some((RunOutcome::Completed, candidate)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn probes_a_distinct_registered_format_check_before_a_gated_regression() {
+        let checks = ["regression", "behavior", "format"].map(|id| ToolCall::Verify {
+            criterion_id: id.into(),
+        });
+        let formatter = ("format".into(), vec!["authorized command".into()]);
+        let (position, command) = early_format_check(&checks, Some(&formatter), true, 7).unwrap();
+        assert_eq!(position, 2);
+        assert_eq!(command, &formatter.1);
+
+        let regression_as_format = ("regression".into(), formatter.1.clone());
+        assert!(early_format_check(&checks, Some(&regression_as_format), true, 7).is_none());
+        assert!(early_format_check(&checks, Some(&formatter), true, 6).is_none());
+        assert!(early_format_check(&checks, Some(&formatter), false, 7).is_none());
+        assert!(early_format_check(&checks, None, true, 7).is_none());
+    }
 }

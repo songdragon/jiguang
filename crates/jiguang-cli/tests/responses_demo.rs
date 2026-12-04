@@ -519,6 +519,12 @@ fn passing_focused_edit_needs_neither_formatting_nor_another_model_turn() {
 }
 
 #[test]
+fn registered_format_check_precedes_the_regression_and_is_reused_if_it_passes() {
+    assert_compact_delivery(FormatCloseout::ProbeNeedsFormatting);
+    assert_compact_delivery(FormatCloseout::ProbeAlreadyFormatted);
+}
+
+#[test]
 fn registered_format_closeout_requires_scope_passing_behavior_and_tool_slots() {
     for case in [
         FormatCloseout::WrongFile,
@@ -536,6 +542,8 @@ enum FormatCloseout {
     TightBudget,
     AuthorizedOnResume,
     AlreadyFormatted,
+    ProbeNeedsFormatting,
+    ProbeAlreadyFormatted,
     WrongFile,
     OtherFailure,
     ToolLimit,
@@ -544,6 +552,14 @@ enum FormatCloseout {
 fn assert_compact_delivery(format: FormatCloseout) {
     const SOURCE: &str = "fn regression(){let n=1;}\n";
     const FORMATTED: &str = "fn regression() {\n    let n = 1;\n}\n";
+    let probes_format = matches!(
+        format,
+        FormatCloseout::ProbeNeedsFormatting | FormatCloseout::ProbeAlreadyFormatted
+    );
+    let already_formatted = matches!(
+        format,
+        FormatCloseout::AlreadyFormatted | FormatCloseout::ProbeAlreadyFormatted
+    );
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().join("repo");
     fs::create_dir_all(root.join("tests")).unwrap();
@@ -598,11 +614,7 @@ fn assert_compact_delivery(format: FormatCloseout) {
     let endpoint = format!("http://{}/responses", listener.local_addr().unwrap());
     let server = thread::spawn(move || {
         let deadline = Instant::now() + Duration::from_secs(15);
-        let contents = if format == FormatCloseout::AlreadyFormatted {
-            FORMATTED
-        } else {
-            SOURCE
-        };
+        let contents = if already_formatted { FORMATTED } else { SOURCE };
         for target in ["other.txt", "tests/regression.rs"] {
             let mut stream = accept_until(&listener, deadline);
             let (request, request_bytes) = read_request(&stream);
@@ -633,7 +645,11 @@ fn assert_compact_delivery(format: FormatCloseout) {
         "--model",
         "fixture",
         "--profile",
-        "openai-responses-v2",
+        if probes_format {
+            "openai-responses-v7"
+        } else {
+            "openai-responses-v2"
+        },
         "--endpoint",
         &endpoint,
         "--api-key-env",
@@ -680,7 +696,11 @@ fn assert_compact_delivery(format: FormatCloseout) {
     server.join().unwrap();
     let completed = matches!(
         format,
-        FormatCloseout::Authorized | FormatCloseout::TightBudget | FormatCloseout::AlreadyFormatted
+        FormatCloseout::Authorized
+            | FormatCloseout::TightBudget
+            | FormatCloseout::AlreadyFormatted
+            | FormatCloseout::ProbeNeedsFormatting
+            | FormatCloseout::ProbeAlreadyFormatted
     );
     assert_eq!(
         output.status.code(),
@@ -705,7 +725,9 @@ fn assert_compact_delivery(format: FormatCloseout) {
     let expected_checks = match format {
         FormatCloseout::Authorized
         | FormatCloseout::TightBudget
-        | FormatCloseout::AlreadyFormatted => 3,
+        | FormatCloseout::AlreadyFormatted
+        | FormatCloseout::ProbeNeedsFormatting
+        | FormatCloseout::ProbeAlreadyFormatted => 3,
         FormatCloseout::OtherFailure => 1,
         _ => 2,
     };
@@ -716,13 +738,49 @@ fn assert_compact_delivery(format: FormatCloseout) {
         assert_eq!(check["evidence"]["exit_code"], 0);
         assert_eq!(&check["evidence"]["after"], snapshot);
     }
-    if format == FormatCloseout::AlreadyFormatted {
+    if already_formatted {
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(!stderr.contains("Tool: run_command"), "{stderr}");
     }
     if format == FormatCloseout::TightBudget {
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(stderr.find("Tool: run_command").unwrap() < stderr.find("Tool: verify").unwrap());
+    }
+    if probes_format {
+        let output = cli().args(["status", "--events"]).output().unwrap();
+        let events: Vec<Value> = String::from_utf8(output.stdout)
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        let actions: Vec<_> = events
+            .iter()
+            .rev()
+            .take_while(|event| event["kind"] != "run_started")
+            .filter(|event| event["kind"] == "tool_started")
+            .map(|event| &event["intent"]["call"])
+            .filter_map(|call| {
+                call["criterion_id"]
+                    .as_str()
+                    .or_else(|| call["tool"].as_str())
+            })
+            .collect();
+        let checks: Vec<_> = actions.into_iter().rev().collect();
+        if already_formatted {
+            assert_eq!(checks, ["write_file", "format", "regression", "behavior"]);
+        } else {
+            assert_eq!(
+                checks,
+                [
+                    "write_file",
+                    "format",
+                    "run_command",
+                    "regression",
+                    "behavior",
+                    "format"
+                ]
+            );
+        }
     }
     assert_eq!(
         fs::read_to_string(root.join("tests/regression.rs")).unwrap(),
