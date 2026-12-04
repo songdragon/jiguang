@@ -201,6 +201,7 @@
 | [JG-0193](JG-0193-action-and-regression-quality/README.md) | 首写恢复与回归检出质量 | P0 | 进行中 | JG-0192 |
 | [JG-0194](JG-0194-bounded-repair-context/README.md) | 低额度的定位修复与独立复核上下文 | P0 | 进行中 | JG-0193 |
 | [JG-0195](JG-0195-regression-fixture-delivery/README.md) | 在首稿复用可运行的 CLI 测试夹具 | P0 | 进行中 | JG-0194 |
+| [JG-0196](JG-0196-repair-and-closeout/README.md) | 原余额下修复终审发现和登记回归 | P0 | 进行中 | JG-0195 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

@@ -89,6 +89,7 @@ struct FixtureFailure<'a> {
     path: &'a str,
     failures: Vec<(usize, &'a str)>,
     test_name: Option<&'a str>,
+    search_result: bool,
 }
 
 impl FixtureFailure<'_> {
@@ -606,6 +607,9 @@ impl Context<'_> {
     }
 
     pub(crate) fn verification_edit_output_floor(&self, failures: &[Value]) -> u64 {
+        if self.has_focused_flash_fixture_repair() {
+            return 1024;
+        }
         if self.closeout_quality_failure(failures).is_some() {
             return 1024;
         }
@@ -649,12 +653,27 @@ impl Context<'_> {
     }
 
     fn failing_fixture(&self) -> Option<FixtureFailure<'_>> {
-        if self.profile != ProfileId::BaselineV1
-            || self
-                .missing_criteria
-                .iter()
-                .any(|id| matches!(id.as_str(), "behavior" | "compile"))
-        {
+        let max_panics = match self.profile {
+            ProfileId::BaselineV1
+                if !self
+                    .missing_criteria
+                    .iter()
+                    .any(|id| matches!(id.as_str(), "behavior" | "compile")) =>
+            {
+                2
+            }
+            ProfileId::DeepSeekFlashMessagesV19
+                if !self.observed_checks.iter().any(|check| {
+                    check.matches_workspace
+                        && check.exit_code != 0
+                        && matches!(check.criterion_id, "behavior" | "compile")
+                }) =>
+            {
+                3
+            }
+            _ => 0,
+        };
+        if max_panics == 0 {
             return None;
         }
         let mut checks = self.task.acceptance_criteria.iter().filter(|check| {
@@ -674,9 +693,14 @@ impl Context<'_> {
         let log = &entry.result.output;
         Some(FixtureFailure {
             path,
-            failures: fixture_panics(log, path)?,
+            failures: fixture_panics(log, path, max_panics)?,
             test_name: fixture_test_name(log),
+            search_result: self.task.goal.contains("search tool") && log.contains("Matches: "),
         })
+    }
+
+    pub(crate) fn has_focused_flash_fixture_repair(&self) -> bool {
+        self.profile == ProfileId::DeepSeekFlashMessagesV19 && self.failing_fixture().is_some()
     }
 
     fn fixture_caller_line(&self, fixture: &FixtureFailure<'_>) -> Option<usize> {
@@ -704,20 +728,18 @@ impl Context<'_> {
         if let Some(path) = self.implementation_edit_path(failures, windows) {
             return Some(path);
         }
-        if self.profile != ProfileId::BaselineV1 {
-            return None;
-        }
         let path = windows.first()?.path.as_str();
         if windows.iter().any(|window| window.path != path) {
             return None;
         }
-        (self.regression_compiler_failure(failures, path).is_some()
-            || self
-                .located_implementation_failure(failures)
-                .is_some_and(|(_, diagnosed, _)| diagnosed == path)
-            || self
-                .failing_fixture()
-                .is_some_and(|fixture| fixture.path == path))
+        (self
+            .failing_fixture()
+            .is_some_and(|fixture| fixture.path == path)
+            || (self.profile == ProfileId::BaselineV1
+                && (self.regression_compiler_failure(failures, path).is_some()
+                    || self
+                        .located_implementation_failure(failures)
+                        .is_some_and(|(_, diagnosed, _)| diagnosed == path))))
         .then_some(path)
     }
 
@@ -825,6 +847,9 @@ impl Context<'_> {
                     "runtime_failure_excerpts_untrusted": fixture.failures,
                     "quality_diagnostics": fixture_lint_sites(failures, fixture.path),
                     "remaining_checks": self.missing_criteria,
+                    "search_output_shape": fixture.search_result.then_some(
+                        "Consume the durable search output. It starts with a Matches summary. Count and compare only path:line:text rows. Preserve the original row text, including whitespace."
+                    ),
                 }),
             );
         }
@@ -1059,12 +1084,16 @@ fn repair_guidance<'a>(same_assertion: bool) -> PromptItem<'a> {
     ))
 }
 
-fn fixture_panics<'a>(log: &'a str, registered: &str) -> Option<Vec<(usize, &'a str)>> {
+fn fixture_panics<'a>(
+    log: &'a str,
+    registered: &str,
+    limit: usize,
+) -> Option<Vec<(usize, &'a str)>> {
     let mut results = Vec::new();
     let mut lines = log.lines();
     while let Some((path, line)) = lines.find_map(panic_site) {
         if path != Path::new(registered)
-            || results.len() == 2
+            || results.len() == limit
             || results.iter().any(|(seen, _)| *seen == line)
         {
             return None;
@@ -1701,7 +1730,7 @@ mod tests {
     #[test]
     fn verified_fixture_windows_include_both_panics_and_same_file_lints() {
         let log = "thread 'large' (12) panicked at tests/search.rs:184:5:\noutput lost the match\n\nthread 'small' (13) panicked at tests/search.rs:123:5:\nMatches: 4.\n";
-        let failures = fixture_panics(log, "tests/search.rs").unwrap();
+        let failures = fixture_panics(log, "tests/search.rs", 2).unwrap();
         assert_eq!(fixture_test_name(log), Some("large"));
         assert_eq!(
             failures,
@@ -1711,7 +1740,15 @@ mod tests {
             "small' (13) panicked at tests/search.rs",
             "small' (13) panicked at tests/foreign.rs",
         );
-        assert!(fixture_panics(&foreign, "tests/search.rs").is_none());
+        assert!(fixture_panics(&foreign, "tests/search.rs", 2).is_none());
+        let third = format!(
+            "{log}thread 'middle' (14) panicked at tests/search.rs:156:5:\nfailed output assertion\n"
+        );
+        assert!(fixture_panics(&third, "tests/search.rs", 2).is_none());
+        assert_eq!(
+            fixture_panics(&third, "tests/search.rs", 3).unwrap().len(),
+            3
+        );
         let failure = json!({"criterion_id": "quality", "untrusted_diagnostic":
             "error: needless lifetime\n --> tests/search.rs:92:4\nerror: unrelated\n --> src/lib.rs:10:5\n"});
         let evidence = [failure];
@@ -1721,6 +1758,7 @@ mod tests {
             path: "tests/search.rs",
             failures,
             test_name: fixture_test_name(log),
+            search_result: true,
         };
         let windows = fixture.windows(&lints);
         assert!(
@@ -1739,6 +1777,7 @@ mod tests {
             path: "tests/search.rs",
             failures: vec![(123, "first failure"), (300, "second failure")],
             test_name: None,
+            search_result: false,
         }
         .windows(&lints);
         assert_eq!(separated.len(), 2);

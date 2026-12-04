@@ -186,10 +186,7 @@ impl ReviewRepair<'_> {
         ToolCall::ReadFile {
             path: self.path.into(),
             start_line: None,
-            end_line: self
-                .finding
-                .externally_reported
-                .then_some(SCOPED_TEST_READ_LINES),
+            end_line: Some(SCOPED_TEST_READ_LINES),
         }
     }
 

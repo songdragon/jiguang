@@ -668,6 +668,8 @@ impl<'a> RequestMode<'a, '_> {
         }
         if standard.tokens > available_input
             && (matches!(self, Self::CompactRepair(view) if view.uses_compact_flash_evidence(context))
+                || matches!(self, Self::VerificationRepair { edit_ready: true, .. }
+                    if context.has_focused_flash_fixture_repair())
                 || matches!(self, Self::CliContract(facts) if facts["wire_completed_dependency"] == true))
         {
             return Some(
@@ -1236,7 +1238,7 @@ pub(super) fn prepare_request(
         .flat_map(|repair| repair.support_reads(context.history).take(2))
         .filter_map(|(index, entry)| SourceView::from_read(index, entry))
         .collect();
-    let review_source = review_repair
+    let mut review_source = review_repair
         .map(|repair| {
             repair
                 .observation(context.history)
@@ -1247,6 +1249,10 @@ pub(super) fn prepare_request(
                 ))
         })
         .transpose()?;
+    let mut narrow_review_source = review_source
+        .as_ref()
+        .and_then(SourceView::single_rust_test);
+    let mut focused_review_repair = false;
     loop {
         let input = match mode {
             RequestMode::Full {
@@ -1314,6 +1320,13 @@ pub(super) fn prepare_request(
             RequestMode::ReviewAssertion(finding) => {
                 context.regression_assertion_request(finding, output_tokens, &review_tools)
             }
+            RequestMode::ReviewRepair(repair) if focused_review_repair => context
+                .focused_review_repair_request(
+                    repair.finding,
+                    review_source.as_ref().expect("prepared review source"),
+                    &review_tools,
+                    output_tokens,
+                ),
             RequestMode::ReviewRepair(repair) => context.review_repair_request(
                 repair.finding,
                 review_source.as_ref().expect("prepared review source"),
@@ -1461,7 +1474,12 @@ pub(super) fn prepare_request(
                 cap: input_bytes,
             }
         } else {
-            let minimum_output = mode.minimum_output(output_budget_for_mode, context, first_edit);
+            let minimum_output = if focused_review_repair {
+                // This request offers a bounded edit with the current test and no inspection.
+                output_budget_for_mode.clamp(1, 512)
+            } else {
+                mode.minimum_output(output_budget_for_mode, context, first_edit)
+            };
             let available_input = remaining_tokens.saturating_sub(minimum_output);
             let preferred_input = remaining_tokens.saturating_sub(output_budget_for_mode);
             let Some(input) = mode.estimate_input(
@@ -1605,6 +1623,15 @@ pub(super) fn prepare_request(
                 minimum_output,
             }
         };
+        if matches!(mode, RequestMode::ReviewRepair(_))
+            && let Some(focused) = narrow_review_source.take()
+        {
+            review_source = Some(focused);
+            focused_review_repair = true;
+            offer_support_read = false;
+            output_tokens = preferred_output;
+            continue;
+        }
         let assertion_fallback = matches!(mode, RequestMode::Full { .. })
             && matches!(limit, RequestLimit::Tokens { .. });
         let repair_fallback = repair

@@ -290,6 +290,35 @@ impl<'a> SourceView<'a> {
             .join("\n\n")
     }
 
+    pub(crate) fn single_rust_test(&self) -> Option<Self> {
+        let [file] = self.source_view.as_slice() else {
+            return None;
+        };
+        file.path.ends_with(".rs").then_some(())?;
+        let mut tests = file.source.match_indices(" | #[test]\n");
+        let (marker, _) = tests.next()?;
+        if tests.next().is_some() {
+            return None;
+        }
+        let start = file.source[..marker].rfind('\n')? + 1;
+        let test = &file.source[start..];
+        let body = contiguous_source(test);
+        let [body] = body.as_slice() else { return None };
+        let mut lines = body.lines().skip(1);
+        if !lines.next()?.starts_with("fn ") {
+            return None;
+        }
+        lines.find(|row| *row == "}")?;
+        lines.all(|row| row.trim().is_empty()).then(|| Self {
+            source_view: vec![ObservedSource {
+                path: file.path,
+                version_id: file.version_id,
+                expected_sha256: file.expected_sha256,
+                source: test.into(),
+            }],
+        })
+    }
+
     pub(super) fn tests_cli_events(&self) -> bool {
         self.source_view.iter().any(|file| {
             file.source.contains("CARGO_BIN_EXE_jiguang") && file.source.contains("--events")
@@ -788,6 +817,41 @@ mod tests {
     use crate::ports::{
         FileChange, FileEdit, FileReadDigest, TextReplacement, ToolIntent, ToolResult,
     };
+
+    #[test]
+    fn narrowed_test_keeps_the_current_version_and_rejects_edits_outside_its_body() {
+        let make_view = |source: &str| SourceView {
+            source_view: vec![ObservedSource {
+                path: "tests/tool.rs",
+                version_id: 8,
+                expected_sha256: None,
+                source: source.into(),
+            }],
+        };
+        let prefix = "1 | fn fixture() {}\n2 | #[test]\n3 | fn example() {\n4 |     fixture();\n";
+        let full = make_view(&format!("{prefix}5 | }}\n"));
+        let focused = full.single_rust_test().unwrap();
+        let scope = focused.verification_edits();
+        let edit = |version, old: &str| ToolCall::EditFile {
+            path: "tests/tool.rs".into(),
+            version_id: version,
+            edits: vec![TextReplacement {
+                old: old.into(),
+                new: "assert!(true);".into(),
+            }],
+        };
+        assert!(scope.validate(&edit(8, "    fixture();")).is_ok());
+        assert!(scope.validate(&edit(7, "    fixture();")).is_err());
+        assert!(scope.validate(&edit(8, "fn fixture() {}")).is_err());
+        assert!(make_view(prefix).single_rust_test().is_none());
+        assert!(
+            make_view(&format!(
+                "{prefix}5 | }}\n6 | #[test]\n7 | fn other() {{}}\n"
+            ))
+            .single_rust_test()
+            .is_none()
+        );
+    }
 
     #[test]
     fn verification_edits_require_matching_preconditions_and_continuous_visible_text() {
