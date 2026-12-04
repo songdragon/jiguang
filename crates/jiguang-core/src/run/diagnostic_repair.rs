@@ -1768,6 +1768,20 @@ impl RepairView<'_> {
         };
         let local_arity =
             context.profile == ProfileId::DeepSeekFlashMessagesV19 && self.repairs_arity_mismatch();
+        let dependency = local_arity
+            .then(|| {
+                super::early_checks::added_public_dependency(
+                    context.task,
+                    context.source_history().0,
+                    &self.focus.path,
+                )
+            })
+            .flatten();
+        if dependency.is_some() {
+            action.push_str(
+                " Use the exact observed dependency signature when wiring the repaired caller. Trace required defaults through the call.",
+            );
+        }
         let mut task = context.task_requirements();
         if local_arity || self.repairs_paired_signature() || self.recheck_criterion().is_some() {
             task["goal"] = json!(context.task.goal_without_registered_commands());
@@ -1804,6 +1818,7 @@ impl RepairView<'_> {
             "previous_impl_declaration": self.focus.compiler_signature().filter(|_| matches!(self.stage, Stage::Edit)).map(|signature| &signature.before),
             "source_observation": source,
             "related_source_observation": related_source,
+            "observed_added_dependency": dependency,
             "module_insertion_source": self.module_source,
             "integration_example": sibling_example,
             "observed_fake_fixture": fake_fixture.map(|path| json!({"path":path,"contract":crate::context::FAKE_CLI_FIXTURE})),

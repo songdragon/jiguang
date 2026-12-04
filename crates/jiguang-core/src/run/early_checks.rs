@@ -440,7 +440,7 @@ pub(crate) fn cli_contract_sources(
     let dependency = definition.filter(|_| missing_cli_argument && ready);
     let dependency_method = dependency
         .as_ref()
-        .and_then(|site| added_public_method(history, stable_start, site.path));
+        .and_then(|site| added_public_method(history, site.path));
     let mut facts = serde_json::json!({
         "failure": diagnostic, "ready_to_edit": ready,
         "missing_cli_argument": missing_cli_argument,
@@ -498,16 +498,20 @@ fn trim_cli_wiring_sources(
     }
 }
 
-fn added_public_method(
-    history: &[ToolExchange],
-    stable_start: usize,
-    path: &str,
-) -> Option<serde_json::Value> {
-    let edit = history.get(stable_start.checked_sub(1)?)?;
-    let change = edit.confirmed_single_file_edit()?;
-    if change.path != path {
-        return None;
-    }
+fn added_public_method(history: &[ToolExchange], path: &str) -> Option<serde_json::Value> {
+    let (edit_index, edit) = history
+        .iter()
+        .enumerate()
+        .rev()
+        .take_while(|(_, entry)| !entry.invalidates_file_versions())
+        .find(|(_, entry)| {
+            entry.result.status != ToolStatus::Skipped
+                && matches!(&entry.intent.effect, Effect::Files(changes) if changes.iter().any(|change|
+                    change.path == path && change.before.as_deref() != Some(change.after.as_str())))
+        })?;
+    let change = edit
+        .confirmed_single_file_edit()
+        .filter(|change| change.path == path)?;
     let replacements: Vec<_> = match &edit.intent.call {
         ToolCall::EditFile { edits, .. } => {
             edits.iter().map(|edit| (&edit.old, &edit.new)).collect()
@@ -527,13 +531,32 @@ fn added_public_method(
     let (index, signature) = history
         .iter()
         .enumerate()
-        .skip(stable_start)
+        .skip(edit_index + 1)
         .rev()
         .find_map(|(index, entry)| {
             let source = assertion::observed_source(entry, path, &change.after)?;
             Some((index, observed_public_signature(source, declaration)?))
         })?;
     Some(serde_json::json!({"path": path, "version_id": index + 1, "signature": signature}))
+}
+
+pub(super) fn added_public_dependency(
+    task: &Task,
+    history: &[ToolExchange],
+    caller: &str,
+) -> Option<serde_json::Value> {
+    let mut methods = task
+        .named_files()
+        .into_iter()
+        .filter(|path| path != caller)
+        .filter_map(|path| added_public_method(history, &path));
+    let method = methods.next()?;
+    methods.next().is_none().then(|| {
+        serde_json::json!({
+            "path": method["path"],
+            "signature": method["signature"],
+        })
+    })
 }
 
 fn observed_public_signature(source: &str, declaration: &str) -> Option<String> {
@@ -1327,7 +1350,10 @@ mod tests {
     use crate::{
         event::{Envelope, Event},
         model::ModelBinding,
-        ports::{ToolIntent, ToolResult, VerificationEvidence},
+        ports::{
+            FileChange, FileReadDigest, TextReplacement, ToolIntent, ToolResult,
+            VerificationEvidence,
+        },
     };
 
     const HEADER: &str =
@@ -1453,6 +1479,87 @@ mod tests {
             },
             result,
         }
+    }
+
+    #[test]
+    fn added_dependency_survives_caller_edits_but_requires_current_source() {
+        let storage = "src/storage.rs";
+        let caller = "src/caller.rs";
+        let signature = "pub fn page(&self) -> Vec<Event> {";
+        let task = Task {
+            id: "task".into(),
+            revision: 1,
+            goal: "Implement pagination in `src/storage.rs` and `src/caller.rs`.".into(),
+            constraints: vec![],
+            acceptance_criteria: vec![],
+            allowed_commands: vec![],
+        };
+        let write = |path: &str, before: &str, after: &str, new: &str| {
+            exchange(
+                ToolCall::EditFile {
+                    path: path.into(),
+                    version_id: 1,
+                    edits: vec![TextReplacement {
+                        old: "anchor".into(),
+                        new: new.into(),
+                    }],
+                },
+                Effect::Files(vec![FileChange {
+                    path: path.into(),
+                    before: Some(before.into()),
+                    after: after.into(),
+                    preserve_displaced: true,
+                }]),
+                ToolResult::new(ToolStatus::Ok, ""),
+            )
+        };
+        let read = |digest: &str| {
+            let mut result =
+                ToolResult::new(ToolStatus::Ok, format!("{storage}\n7 | {signature}\n"));
+            result.file_read_sha256 = Some(Box::new(FileReadDigest(digest.into())));
+            exchange(
+                ToolCall::ReadFile {
+                    path: storage.into(),
+                    start_line: Some(7),
+                    end_line: Some(10),
+                },
+                Effect::ReadOnly,
+                result,
+            )
+        };
+        let dependency = write(storage, "old", "new", signature);
+        let caller_edit = write(caller, "v1", "v2", "some call");
+        assert_eq!(
+            added_public_dependency(
+                &task,
+                &[dependency.clone(), read("new"), caller_edit.clone()],
+                caller
+            ),
+            Some(serde_json::json!({"path": storage, "signature": signature})),
+        );
+        assert!(
+            added_public_dependency(
+                &task,
+                &[dependency.clone(), caller_edit, read("old")],
+                caller
+            )
+            .is_none()
+        );
+        let updated = write(storage, "new", "other", "replacement");
+        assert!(
+            added_public_dependency(&task, &[dependency.clone(), read("new"), updated], caller)
+                .is_none()
+        );
+        let command = exchange(
+            ToolCall::Verify {
+                criterion_id: "unconfirmed".into(),
+            },
+            Effect::Command,
+            ToolResult::new(ToolStatus::Error, ""),
+        );
+        assert!(
+            added_public_dependency(&task, &[dependency, read("new"), command], caller).is_none()
+        );
     }
 
     #[test]
