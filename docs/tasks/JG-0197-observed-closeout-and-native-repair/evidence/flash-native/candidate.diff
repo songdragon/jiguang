@@ -1,0 +1,260 @@
+diff --git a/crates/jiguang-platform/src/tools.rs b/crates/jiguang-platform/src/tools.rs
+index 8fc3f22..25e955f 100644
+--- a/crates/jiguang-platform/src/tools.rs
++++ b/crates/jiguang-platform/src/tools.rs
+@@ -441,7 +441,7 @@ impl WorkspaceTools<'_> {
+                     "{}:{}:{}",
+                     path.display(),
+                     index + 1,
+-                    preview(line, 512)
++                    match_preview(line, query)
+                 );
+                 hits += 1;
+                 if hits == 200 {
+@@ -665,6 +665,50 @@ fn preview(text: &str, limit: usize) -> String {
+     format!("{}\n[preview truncated]", &text[..end])
+ }
+ 
++const MATCH_PREVIEW_LIMIT: usize = 512;
++
++fn match_preview(line: &str, query: &str) -> String {
++    if line.len() <= MATCH_PREVIEW_LIMIT {
++        return line.to_owned();
++    }
++    let Some(start) = line.find(query) else {
++        return preview(line, MATCH_PREVIEW_LIMIT);
++    };
++    let ellipsis = '…'.len_utf8();
++    let window = MATCH_PREVIEW_LIMIT - 2 * ellipsis;
++    if query.len() > window {
++        let mut end = start + window;
++        while !line.is_char_boundary(end) {
++            end -= 1;
++        }
++        let suffix = if end < line.len() { "…" } else { "" };
++        let prefix_max = MATCH_PREVIEW_LIMIT - ellipsis - suffix.len();
++        let mut begin = end.saturating_sub(prefix_max);
++        while !line.is_char_boundary(begin) {
++            begin += 1;
++        }
++        let marker = if begin > 0 { "…" } else { "" };
++        return format!("{marker}{}{suffix}", &line[begin..end]);
++    }
++    let mut begin = start;
++    while start - begin < window - query.len() {
++        let Some(next) = line[..begin].char_indices().next_back().map(|(i, _)| i) else {
++            break;
++        };
++        begin = next;
++    }
++    let mut end = start + query.len();
++    while end < line.len() && end - begin + query.len() <= window {
++        let Some(ch) = line[end..].chars().next() else {
++            break;
++        };
++        end += ch.len_utf8();
++    }
++    let prefix = if begin > 0 { "…" } else { "" };
++    let suffix = if end < line.len() { "…" } else { "" };
++    format!("{prefix}{}{suffix}", &line[begin..end])
++}
++
+ fn ok(output: impl Into<String>) -> ToolResult {
+     ToolResult::new(ToolStatus::Ok, output)
+ }
+diff --git a/crates/jiguang-cli/tests/search_preview.rs b/crates/jiguang-cli/tests/search_preview.rs
+new file mode 100644
+index 0000000..4e412ca
+--- /dev/null
++++ b/crates/jiguang-cli/tests/search_preview.rs
+@@ -0,0 +1,190 @@
++use std::{fs, path::PathBuf, process::Command};
++
++use serde_json::{Value, json};
++
++struct Fixture {
++    directory: tempfile::TempDir,
++    workspace: PathBuf,
++    script: PathBuf,
++}
++
++impl Fixture {
++    fn new() -> Self {
++        let directory = tempfile::tempdir().unwrap();
++        let workspace = directory.path().join("repo");
++        fs::create_dir(&workspace).unwrap();
++        assert!(
++            Command::new("git")
++                .args(["init", "-q"])
++                .current_dir(&workspace)
++                .status()
++                .unwrap()
++                .success()
++        );
++        let script = directory.path().join("fake-search.json");
++        Self {
++            directory,
++            workspace,
++            script,
++        }
++    }
++
++    fn cli(&self) -> Command {
++        let mut cli = Command::new(env!("CARGO_BIN_EXE_jiguang"));
++        cli.arg("--workspace")
++            .arg(&self.workspace)
++            .arg("--data-dir")
++            .arg(self.directory.path().join("state"));
++        cli
++    }
++
++    fn launch(&self, actions: &[Value]) -> Value {
++        fs::write(&self.script, serde_json::to_vec(actions).unwrap()).unwrap();
++        let acceptance = json!({
++            "id": "behavior",
++            "requirement": "Run the fixture check",
++            "argv": ["true"]
++        })
++        .to_string();
++        let p = self
++            .cli()
++            .args(["run", "Inspect the fixture"])
++            .arg("--fake-script")
++            .arg(&self.script)
++            .arg("--accept")
++            .arg(&acceptance)
++            .output()
++            .unwrap();
++        assert!(
++            p.status.success(),
++            "{}\n{}",
++            String::from_utf8_lossy(&p.stdout),
++            String::from_utf8_lossy(&p.stderr)
++        );
++        self.status()
++    }
++
++    fn status(&self) -> Value {
++        let p = self.cli().args(["status", "--json"]).output().unwrap();
++        assert!(p.status.success(), "{}", String::from_utf8_lossy(&p.stderr));
++        serde_json::from_slice(&p.stdout).unwrap()
++    }
++
++    fn events(&self) -> Vec<Value> {
++        let p = self
++            .cli()
++            .args(["status", "--events"])
++            .output()
++            .unwrap();
++        assert!(p.status.success(), "{}", String::from_utf8_lossy(&p.stderr));
++        String::from_utf8_lossy(&p.stdout)
++            .lines()
++            .filter(|line| !line.trim().is_empty())
++            .map(|line| serde_json::from_str(line).unwrap())
++            .collect()
++    }
++}
++
++fn verify(id: &str) -> Value {
++    json!({"action":"tool","call":{"tool":"verify","criterion_id":id}})
++}
++
++fn search(query: &str) -> Value {
++    json!({"action":"tool","call":{"tool":"search","query":query,"path":"sample.txt"}})
++}
++
++/// Find the durable output of the finished search call whose started intent
++/// used the provided query.
++fn search_output(events: &[Value], query: &str) -> String {
++    let execution_id = events
++        .iter()
++        .find(|event| {
++            event["kind"] == "tool_started"
++                && event["intent"]["call"]["tool"] == "search"
++                && event["intent"]["call"]["query"] == query
++        })
++        .map(|event| event["intent"]["execution_id"].clone())
++        .expect("search started event");
++    events
++        .iter()
++        .find(|event| {
++            event["kind"] == "tool_finished"
++                && event["execution_id"] == execution_id
++        })
++        .map(|event| event["result"]["output"].as_str().unwrap().to_owned())
++        .expect("search finished event")
++}
++
++/// Count and compare only the `path:line:text` rows, preserving their text.
++fn match_rows(output: &str) -> Vec<&str> {
++    output
++        .lines()
++        .filter(|line| {
++            line.split_once(':')
++                .and_then(|(_, rest)| rest.split_once(':'))
++                .is_some_and(|(number, _)| number.parse::<u64>().is_ok())
++        })
++        .collect()
++}
++
++#[test]
++fn long_matching_lines_keep_the_literal_visible() {
++    let fixture = Fixture::new();
++
++    let prefix = "a".repeat(600);
++    let suffix = "z".repeat(600);
++    let literal = "needle";
++    fs::write(
++        fixture.workspace.join("sample.txt"),
++        format!("{prefix}{literal}{suffix}\n"),
++    )
++    .unwrap();
++
++    let status = fixture.launch(&[search(literal), verify("behavior"), json!({"action":"finish","message":"Checked the fixture."})]);
++    assert_eq!(status["task"]["id"].as_str().map(str::len).unwrap_or(0) > 0, true);
++
++    let output = search_output(&fixture.events(), literal);
++    let lines = match_rows(&output);
++    assert_eq!(lines.len(), 1, "one line of output: {output}");
++    let line = lines[0];
++    assert!(line.starts_with("sample.txt:1:"), "path and line: {line}");
++    let preview = line.trim_start_matches("sample.txt:1:");
++    assert!(
++        preview.contains(literal),
++        "literal must stay visible: {preview}"
++    );
++    assert!(preview.len() <= 512, "preview is at most 512 bytes: {preview:?}");
++    assert!(preview.starts_with('…'), "prefix omitted: {preview:?}");
++    assert!(preview.ends_with('…'), "suffix omitted: {preview:?}");
++}
++
++#[test]
++fn short_lines_are_unchanged() {
++    let fixture = Fixture::new();
++    fs::write(fixture.workspace.join("sample.txt"), "a needle here\n").unwrap();
++
++    fixture.launch(&[search("needle"), verify("behavior"), json!({"action":"finish","message":"Checked the fixture."})]);
++
++    let output = search_output(&fixture.events(), "needle");
++    let lines = match_rows(&output);
++    assert_eq!(lines, ["sample.txt:1:a needle here"]);
++}
++
++#[test]
++fn literal_longer_than_the_preview_keeps_its_start() {
++    let fixture = Fixture::new();
++    let literal = "L".repeat(400);
++    let line = format!("{}{}{}\n", "p".repeat(100), literal, "s".repeat(900));
++    fs::write(fixture.workspace.join("sample.txt"), line).unwrap();
++
++    fixture.launch(&[search(&literal), verify("behavior"), json!({"action":"finish","message":"Checked the fixture."})]);
++
++    let output = search_output(&fixture.events(), &literal);
++    let line = match_rows(&output).into_iter().next().expect("output line");
++    let preview = line.trim_start_matches("sample.txt:1:");
++    assert!(preview.len() <= 512, "preview is at most 512 bytes: {preview:?}");
++    let head: String = preview.chars().take_while(|c| *c == 'L').collect();
++    assert!(head.len() >= 128, "at least the first 128 bytes: {preview:?}");
++    assert!(preview.starts_with('L'), "first literal bytes shown: {preview:?}");
++    assert!(preview.ends_with('…'), "suffix omitted: {preview:?}");
++}
