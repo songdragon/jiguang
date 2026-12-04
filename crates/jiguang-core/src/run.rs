@@ -1172,6 +1172,7 @@ fn recover_pending(
                 execution_id,
                 result,
                 reconciled: true,
+                unchanged_workspace_after_review_format: None,
             },
             observe,
         )?;
@@ -1711,6 +1712,12 @@ async fn execute_batch(
             },
             observe,
         )?;
+        let format_before =
+            if prepared.is_ok() && closeout_format::tracks_review_formatter(ledger, run, &intent) {
+                tools.snapshot(work).await.ok()
+            } else {
+                None
+            };
         let result = match (stopped(work), prepared) {
             (Some((reason, _, _)), _) => ToolResult::new(ToolStatus::Skipped, reason.observation()),
             (None, Ok(_)) => {
@@ -1726,6 +1733,18 @@ async fn execute_batch(
                 }
             }
             (None, Err(error)) => error,
+        };
+        let unchanged_workspace_after_review_format = match format_before {
+            Some(before)
+                if result.status == ToolStatus::Ok
+                    && tools
+                        .snapshot(work)
+                        .await
+                        .is_ok_and(|after| after == before) =>
+            {
+                Some(before)
+            }
+            _ => None,
         };
         let status = result.status;
         let output = result.output.clone();
@@ -1758,6 +1777,7 @@ async fn execute_batch(
                 execution_id: intent.execution_id,
                 result,
                 reconciled: false,
+                unchanged_workspace_after_review_format,
             },
             observe,
         )?;

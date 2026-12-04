@@ -265,6 +265,28 @@ fn authorized_formatter(ledger: &Ledger, run: &Run) -> Option<(String, Vec<Strin
     Some((criterion.clone(), argv.to_vec()))
 }
 
+pub(super) fn tracks_review_formatter(
+    ledger: &Ledger,
+    run: &Run,
+    intent: &crate::ports::ToolIntent,
+) -> bool {
+    let Some(index) = ledger
+        .last_review_edit
+        .filter(|_| run.review_before_completion)
+    else {
+        return false;
+    };
+    let ToolCall::RunCommand { argv } = &intent.call else {
+        return false;
+    };
+    ledger
+        .history
+        .get(index)
+        .and_then(crate::ports::ToolExchange::confirmed_single_file_edit)
+        .is_some_and(|edit| is_single_file_rustfmt(argv, &edit.path))
+        && authorized_formatter(ledger, run).is_some_and(|(_, allowed)| allowed == *argv)
+}
+
 fn formatter_for_path<'a>(ledger: &'a Ledger, run: &'a Run, path: &str) -> Option<&'a [String]> {
     run.granted_commands
         .iter()

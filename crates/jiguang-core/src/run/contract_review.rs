@@ -709,7 +709,16 @@ fn verified_review_delta(
     diff: &str,
 ) -> Option<serde_json::Value> {
     let index = ledger.last_review_edit?;
-    if index + 1 != history_start {
+    let unchanged_format = index + 2 == history_start
+        && ledger
+            .review_finding
+            .as_ref()
+            .is_some_and(|finding| finding.edited && !finding.externally_reported)
+        && ledger
+            .unchanged_review_format
+            .as_ref()
+            .is_some_and(|(format_index, after)| *format_index == index + 1 && after == snapshot);
+    if index + 1 != history_start && !unchanged_format {
         return None;
     }
     let edit = ledger.history.get(index)?;
@@ -725,6 +734,9 @@ fn verified_review_delta(
     let delta = match &edit.intent.call {
         ToolCall::EditFile { path, edits, .. } => {
             let mut delta = serde_json::json!({"path": path, "edits": edits});
+            if unchanged_format {
+                delta["format_verified_unchanged"] = serde_json::json!(true);
+            }
             if let Some(source) = edits
                 .last()
                 .and_then(|edit| following_checked_source(diff, path, &edit.new))
@@ -871,6 +883,110 @@ fn intersect_observation<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn review_delta_survives_only_a_formatter_attested_at_the_checked_snapshot() {
+        use crate::{
+            event::Envelope,
+            ports::{
+                Effect, TextReplacement, ToolIntent, ToolResult, ToolStatus, VerificationEvidence,
+            },
+        };
+        let task = Task {
+            id: "review".into(),
+            revision: 1,
+            goal: "Repair the registered regression.".into(),
+            constraints: vec![],
+            acceptance_criteria: vec![],
+            allowed_commands: vec![],
+        };
+        let snapshot = Snapshot {
+            fingerprint: "formatted".into(),
+            head: None,
+        };
+        let mut ledger = Ledger::replay(vec![Envelope {
+            schema_version: 1,
+            task_id: task.id.clone(),
+            seq: 1,
+            at_ms: 0,
+            run_id: None,
+            event: Event::TaskCreated {
+                task,
+                initial_run_settings: None,
+            },
+        }])
+        .unwrap();
+        let observed = |call, effect| ToolExchange {
+            intent: ToolIntent {
+                execution_id: "tool".into(),
+                batch_id: None,
+                call,
+                effect,
+                replay: None,
+            },
+            result: ToolResult::new(ToolStatus::Ok, "observed"),
+        };
+        let path = "tests/check.rs";
+        ledger.history = vec![
+            observed(
+                ToolCall::EditFile {
+                    path: path.into(),
+                    version_id: 1,
+                    edits: vec![TextReplacement {
+                        old: "old".into(),
+                        new: "new".into(),
+                    }],
+                },
+                Effect::Files(vec![]),
+            ),
+            observed(
+                ToolCall::RunCommand {
+                    argv: vec!["rustfmt".into(), path.into()],
+                },
+                Effect::Command,
+            ),
+            observed(
+                ToolCall::Verify {
+                    criterion_id: "regression".into(),
+                },
+                Effect::Command,
+            ),
+        ];
+        ledger.history[2].result.verification_evidence = Some(Box::new(VerificationEvidence {
+            task_revision: 1,
+            criterion_id: "regression".into(),
+            argv: vec!["test".into()],
+            exit_code: Some(0),
+            before: snapshot.clone(),
+            after: Some(snapshot.clone()),
+            no_tests_executed: false,
+            legacy: false,
+        }));
+        ledger.last_review_edit = Some(0);
+        ledger.review_finding = Some(ReviewFinding {
+            snapshot: snapshot.clone(),
+            criterion_id: "regression".into(),
+            message: "Exercise the missing boundary.".into(),
+            history_start: 0,
+            edited: true,
+            externally_reported: false,
+        });
+        assert!(verified_review_delta(&ledger, &snapshot, 2, "").is_none());
+        ledger.unchanged_review_format = Some((
+            1,
+            Snapshot {
+                fingerprint: "older".into(),
+                head: None,
+            },
+        ));
+        assert!(verified_review_delta(&ledger, &snapshot, 2, "").is_none());
+        ledger.unchanged_review_format = Some((1, snapshot.clone()));
+        let delta = verified_review_delta(&ledger, &snapshot, 2, "").unwrap();
+        assert_eq!(delta["format_verified_unchanged"], true);
+        assert_eq!(delta["edits"][0]["new"], "new");
+        ledger.review_finding.as_mut().unwrap().externally_reported = true;
+        assert!(verified_review_delta(&ledger, &snapshot, 2, "").is_none());
+    }
 
     #[test]
     fn full_review_requires_an_untruncated_diff_and_readable_status() {

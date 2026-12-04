@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     completion::MissingCheck,
     model::{InputSample, ModelError, ReplayRef, TokenReservation, Usage},
-    ports::{PlannedTool, Snapshot, ToolExchange, ToolIntent, ToolResult, ToolStatus},
+    ports::{PlannedTool, Snapshot, ToolCall, ToolExchange, ToolIntent, ToolResult, ToolStatus},
     profile::ProfileId,
     run::{
         Run, RunOutcome, RunReport, RunSettings,
@@ -72,6 +72,8 @@ pub enum Event {
         execution_id: String,
         result: ToolResult,
         reconciled: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        unchanged_workspace_after_review_format: Option<Snapshot>,
     },
     CompletionEvaluated {
         snapshot: Snapshot,
@@ -208,6 +210,7 @@ pub struct Ledger {
     resume_guidance: ResumeGuidance,
     in_contract_review: bool,
     pub(crate) last_review_edit: Option<usize>,
+    pub(crate) unchanged_review_format: Option<(usize, Snapshot)>,
     pub(crate) review_finding: Option<ReviewFinding>,
     pub run_tools: u64,
     run_history_start: usize,
@@ -278,6 +281,7 @@ impl Ledger {
             resume_guidance: ResumeGuidance::default(),
             in_contract_review: false,
             last_review_edit: None,
+            unchanged_review_format: None,
             review_finding: None,
             run_tools: 0,
             run_history_start: 0,
@@ -353,6 +357,7 @@ impl Ledger {
                 self.task = task;
                 self.revision_history_start = self.history.len();
                 self.last_review_edit = None;
+                self.unchanged_review_format = None;
                 self.review_finding = None;
             }
             Event::RunStarted { run } => {
@@ -508,9 +513,28 @@ impl Ledger {
                 execution_id,
                 result,
                 reconciled,
+                unchanged_workspace_after_review_format,
             } => {
                 self.finish_tool(execution_id, result, reconciled)?;
                 self.record_review_edit(reconciled);
+                if let Some(snapshot) = unchanged_workspace_after_review_format {
+                    let Some(last) = self.history.last() else {
+                        return Err(
+                            "An unchanged formatter snapshot requires a finished tool.".into()
+                        );
+                    };
+                    if reconciled
+                        || last.result.status != ToolStatus::Ok
+                        || !matches!(&last.intent.call, ToolCall::RunCommand { argv }
+                            if argv.first().is_some_and(|program| program == "rustfmt"))
+                    {
+                        return Err(
+                            "An unchanged formatter snapshot requires a successful rustfmt run."
+                                .into(),
+                        );
+                    }
+                    self.unchanged_review_format = Some((self.history.len() - 1, snapshot));
+                }
                 self.remember_baseline_failure(envelope.seq, envelope.run_id.as_deref());
             }
             Event::RunSettled { report } => {

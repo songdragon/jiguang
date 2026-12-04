@@ -104,10 +104,12 @@ impl Messages {
                         tool.name,
                         "edit_file" | EDIT_LINES_TOOL | EDIT_LINE_RANGES_TOOL | CREATE_FILE_TOOL
                     )
-                    && request
-                        .items
-                        .iter()
-                        .any(|item| matches!(item, PromptItem::LocalizedRepair(_))) =>
+                    && request.items.iter().any(|item| {
+                        matches!(
+                            item,
+                            PromptItem::LocalizedRepair(_) | PromptItem::FocusedFixtureRepair(_)
+                        )
+                    }) =>
             {
                 MessagesThinking::Disabled
             }
@@ -250,6 +252,7 @@ impl ModelAdapter for Messages {
                 }
                 PromptItem::Feedback(feedback) => feedback.to_string(),
                 PromptItem::LocalizedRepair(facts)
+                | PromptItem::FocusedFixtureRepair(facts)
                 | PromptItem::RepairWithReasoning(facts)
                 | PromptItem::VerifiedCloseout(facts) => facts.clone(),
                 PromptItem::AssistantReplay(_) | PromptItem::ToolCall(_) => {
@@ -353,6 +356,15 @@ impl ModelAdapter for Messages {
             body["tools"] = json!(tools);
             if !request.allow_tools {
                 body["tool_choice"] = json!({"type":"none"});
+            } else if self.deepseek_flash
+                && self.url.as_str() == DEEPSEEK_MESSAGES_ENDPOINT
+                && thinking == "disabled"
+                && request
+                    .items
+                    .iter()
+                    .any(|item| matches!(item, PromptItem::FocusedFixtureRepair(_)))
+            {
+                body["tool_choice"] = json!({"type":"any"});
             }
         }
         serde_json::to_vec(&body).map_err(encode_error)
@@ -1018,8 +1030,18 @@ mod tests {
         ];
         request.tools = &action_with_fallback;
         assert_eq!(body(&request)["thinking"]["type"], "disabled");
+        assert!(body(&request)["tool_choice"].is_null());
+        request.items = vec![PromptItem::FocusedFixtureRepair(
+            "Repair this observed test.".into(),
+        )];
+        assert_eq!(body(&request)["thinking"]["type"], "disabled");
+        assert_eq!(body(&request)["tool_choice"], json!({"type":"any"}));
+        request.allow_tools = false;
+        assert_eq!(body(&request)["tool_choice"], json!({"type":"none"}));
+        request.allow_tools = true;
         request.tools = &tools;
         assert_eq!(body(&request)["thinking"]["type"], "enabled");
+        assert!(body(&request)["tool_choice"].is_null());
         request.tools = &tools[..1];
         request.items = vec![PromptItem::RepairWithReasoning(
             "Repair connected fixture setup.".into(),

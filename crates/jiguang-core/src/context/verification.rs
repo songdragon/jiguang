@@ -1038,11 +1038,15 @@ impl Context<'_> {
         facts["user_input"] = json!(self.user_input);
         let tests_cli_tool_events =
             facts["regression_path"].is_string() && source.tests_cli_events();
-        let facts = if facts["failed_registered_check"].is_object()
+        let focused_fixture = self.profile == ProfileId::DeepSeekFlashMessagesV19
+            && output <= 2048
+            && facts["runtime_failure_excerpts_untrusted"].is_array();
+        let facts = if focused_fixture {
+            PromptItem::FocusedFixtureRepair(facts.to_string())
+        } else if facts["failed_registered_check"].is_object()
             || (self.profile == ProfileId::DeepSeekFlashMessagesV19
                 && (facts["implementation_path"].is_string()
-                    || facts["quality_failure"].is_object()
-                    || (output <= 2048 && facts["runtime_failure_excerpts_untrusted"].is_array())))
+                    || facts["quality_failure"].is_object()))
         {
             PromptItem::LocalizedRepair(facts.to_string())
         } else {
@@ -1053,6 +1057,11 @@ impl Context<'_> {
             facts,
             PromptItem::SourceView(source),
         ];
+        if focused_fixture {
+            items.push(PromptItem::Instructions(
+                "You are Jiguang, the coding agent. Build and issue the native edit_file call using the current source below. Use request_input only for a specific fact or decision needed from the caller.",
+            ));
+        }
         if tests_cli_tool_events {
             items.push(PromptItem::Instructions(super::FAKE_CLI_TOOL_RESULT_FIELDS));
         }

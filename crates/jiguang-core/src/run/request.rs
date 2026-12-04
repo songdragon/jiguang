@@ -315,6 +315,14 @@ impl<'a> RequestMode<'a, '_> {
         near_limit: bool,
         last_request: bool,
     ) -> Result<Self, (RunOutcome, String)> {
+        if near_limit
+            && review.unmodified_named_path.is_none()
+            && review.has_complete_text_diff()
+            && let Some(delta) = &review.verified_review_delta
+            && delta["format_verified_unchanged"] == true
+        {
+            return Ok(Self::ReviewCloseout(review, delta));
+        }
         if last_request && review.unmodified_named_path.is_none() {
             if review.has_complete_text_diff() {
                 return Ok(Self::ReviewDecision {
@@ -2376,6 +2384,7 @@ mod tests {
                 execution_id,
                 result: exchange.result,
                 reconciled: false,
+                unchanged_workspace_after_review_format: None,
             },
         );
     }
