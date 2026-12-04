@@ -62,3 +62,21 @@ DeepSeek Flash 当时实耗 2,999 token，GPT-6.2 Sol 实耗 2,463 token。
 原始 CLI 参数错误。历史用量是首个动作的实际收费，整题的差值以冷启动复验为准。
 格式检查、严格 Clippy 和锁定依赖的 301 项测试通过。
 [首请求回放](evidence/baseline-before-model.json)
+
+### 同构建冷启动复验
+
+构建 `a8727ba` 复用原分页题面、权限、检查和每题 26,000 token 上限。
+两条账本均在首次模型请求前记录真实的基线行为失败。
+
+| 模型 | 请求数 | 实报 token | 独立检查 | 终态 |
+| --- | ---: | ---: | ---: | --- |
+| GPT-6.2 Sol | 3 | 15,214 | 5/6，仅格式失败 | `BudgetExhausted` |
+| DeepSeek Flash | 6 | 22,686 | 2/6，公开及独立行为通过 | `BudgetExhausted` |
+
+GPT 在最终快照完成四项登记验收。严格格式仍要求更改 SQLite 查询的排版，余额
+10,786。Flash 的新增回归先出现夹具内容不一致，修复阶段错误地引入了未定义的
+路径辅助函数，最终编译和回归失败。两次冷启动合计 37,900 token。
+桌面成绩沿用归档。 [冻结构建](evidence/cold-events/manifest.json)
+· [两模型的独立检查与用量](evidence/cold-events/matrix.json)
+
+[JG-0204](../JG-0204-closeout-diagnostic-evidence/README.md) 跟踪两处新发现的失败。

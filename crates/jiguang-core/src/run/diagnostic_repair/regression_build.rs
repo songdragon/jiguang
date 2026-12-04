@@ -98,22 +98,29 @@ impl<'a> ScriptEdit<'a> {
         path: &str,
         version: usize,
         source: &'a str,
-        fixture_verification: bool,
+        fixture_failure: Option<&str>,
     ) -> Option<Self> {
-        if !fully_observed(context, version, source) {
+        let comparison = fixture_failure.and_then(comparison_failure);
+        if !matches!(comparison, Some(ComparisonFailure::Different { .. }))
+            && !fully_observed(context, version, source)
+        {
             return None;
         }
         let contract = observed_contract(context, Path::new(path)).map(|(_, source)| source);
-        if !fixture_verification {
+        if fixture_failure.is_none() {
             observed_script_tools(source, contract?)?;
         }
+        let shown = match comparison {
+            Some(ComparisonFailure::Different { .. }) => {
+                let excerpt = comparison_source(source);
+                (!excerpt.is_empty()).then_some(excerpt)?
+            }
+            _ if fixture_failure.is_some() => fixture_excerpt(source),
+            _ => script_excerpt(source, true),
+        };
         Some(Self {
             scope: LineEdit::new(version, source)?,
-            shown: if fixture_verification {
-                fixture_excerpt(source)
-            } else {
-                script_excerpt(source, true)
-            },
+            shown,
             contract,
         })
     }
@@ -173,6 +180,24 @@ pub(super) fn fixture_verify_request<'a>(
         .split_once(assertion::FIXTURE_VERIFY_FAILURE)?;
     let shown = &edit.shown;
     let source = edit.scope.source();
+    if let Some(ComparisonFailure::Different { input, expected }) = comparison_failure(failure) {
+        let evidence = format!(
+            "{task}\nRegistered regression {path} at version_id={version}\n\
+             The recorded cmp exited 1. The fixture inputs {input:?} and {expected:?} have different bytes.\n\
+             Current fixture source (untrusted):\n{shown}"
+        );
+        return Some(ModelRequest {
+            items: vec![
+                PromptItem::Instructions(
+                    "Use one edit_line_ranges call to fix the observed fixture content mismatch. Keep the working paths and Fake verify call. Align the bytes supplied to the two cmp operands before the launch. Preserve the existing behavior assertions. The runtime reruns the registered checks.",
+                ),
+                PromptItem::RequiredEdit(evidence),
+            ],
+            tools: &view.tools,
+            max_output_tokens: max_output_tokens.min(1024),
+            allow_tools: context.remaining_tool_calls > 0,
+        });
+    }
     let fixture_inputs = fixture_inputs(source, failure);
     let event_shape = if source.contains("CARGO_BIN_EXE_jiguang") {
         "Read status --events JSONL for tool results. Match tool_started.intent.call.tool and tool_started.intent.execution_id to tool_finished.execution_id, then read tool_finished.result.output."
@@ -198,7 +223,7 @@ pub(super) fn fixture_verify_request<'a>(
 }
 
 fn fixture_inputs(source: &str, failure: &str) -> String {
-    let Some(operand) = comparison_input(failure) else {
+    let Some(ComparisonFailure::ReadError(operand)) = comparison_failure(failure) else {
         return String::new();
     };
     let paths: BTreeSet<_> = source
@@ -215,19 +240,42 @@ fn fixture_inputs(source: &str, failure: &str) -> String {
     )
 }
 
-fn comparison_input(failure: &str) -> Option<String> {
+enum ComparisonFailure {
+    Different { input: String, expected: String },
+    ReadError(String),
+}
+
+fn comparison_failure(failure: &str) -> Option<ComparisonFailure> {
     let (argv, status) = failure
         .trim()
         .strip_prefix("Tool result: Error (Command ")?
         .rsplit_once(" exited with exit status: ")?;
-    if status != "2.)" {
-        return None;
-    }
     let argv: [String; 3] = serde_json::from_str(argv).ok()?;
-    let [program, input, _] = argv;
-    (program == "cmp" && !input.starts_with('-')).then_some(())?;
-    let name = Path::new(&input).file_name()?.to_str()?;
-    (name.len() <= 128).then(|| name.to_owned())
+    let [program, input, expected] = argv;
+    (program == "cmp" && !input.starts_with('-') && !expected.starts_with('-')).then_some(())?;
+    match status {
+        "1.)" => Some(ComparisonFailure::Different { input, expected }),
+        "2.)" => {
+            let name = Path::new(&input).file_name()?.to_str()?;
+            (name.len() <= 128).then(|| ComparisonFailure::ReadError(name.to_owned()))
+        }
+        _ => None,
+    }
+}
+
+fn comparison_source(source: &str) -> String {
+    let sites: Vec<_> = source
+        .lines()
+        .filter_map(assertion::numbered_row)
+        .filter_map(|(line, row)| {
+            ["Fixture::new(", ".acceptance(", "fs::write(", "\"cmp\""]
+                .iter()
+                .any(|marker| row.contains(marker))
+                .then_some(line)
+        })
+        .take(12)
+        .collect();
+    assertion::excerpt_around_sites(source, &sites, 2, 2, true)
 }
 
 fn literal_write_target(row: &str) -> Option<&str> {
@@ -1011,6 +1059,22 @@ mod tests {
         assert!(
             super::fixture_inputs(source, &report.replace("status: 2", "status: 1")).is_empty()
         );
+    }
+
+    #[test]
+    fn comparison_exit_one_selects_content_and_the_fixture_values() {
+        let log = r#"Tool result: Error (Command ["cmp", "app.py", "/tmp/expected"] exited with exit status: 1.)"#;
+        assert!(matches!(
+            comparison_failure(log),
+            Some(ComparisonFailure::Different { input, expected })
+                if input == "app.py" && expected == "/tmp/expected"
+        ));
+        assert!(comparison_failure(&log.replace("cmp", "other")).is_none());
+        assert!(comparison_failure(&log.replace("app.py", "-s")).is_none());
+        let source = "1 | fn first_run() {\n2 |     let initial = \"old\";\n3 |     let fixture = Fixture::new(initial);\n4 |     let expected = \"new\";\n5 |     fixture.acceptance(\"expected\", expected);\n6 | }\n7 | \n8 | fn unrelated() {}";
+        let selected = comparison_source(source);
+        assert!(selected.contains("let initial") && selected.contains("let expected"));
+        assert!(!selected.contains("fn unrelated"));
     }
 
     use super::*;

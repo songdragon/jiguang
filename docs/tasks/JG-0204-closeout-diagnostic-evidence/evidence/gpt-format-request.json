@@ -1,0 +1,16 @@
+{
+  "remaining_tokens": 10786,
+  "input_bytes": 9656,
+  "reservation": {
+    "input": {
+      "method": "encoded_bytes",
+      "tokens": 9784
+    },
+    "output_tokens": 1002
+  },
+  "tools": [
+    "verify",
+    "edit_file"
+  ],
+  "has_observed_formatter_hunk": true
+}

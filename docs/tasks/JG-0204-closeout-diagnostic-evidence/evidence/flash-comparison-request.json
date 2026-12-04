@@ -1,0 +1,24 @@
+{
+  "checkpoint_after_seq": 93,
+  "remaining_tokens": 10521,
+  "before_first_repair_bytes": 12784,
+  "before_reservation": {
+    "input": {
+      "tokens": 4504,
+      "method": "receipt_calibrated"
+    },
+    "output_tokens": 6000
+  },
+  "candidate_bytes": 7175,
+  "candidate_reservation": {
+    "input": {
+      "method": "deep_seek_flash_messages",
+      "tokens": 3716
+    },
+    "output_tokens": 1024
+  },
+  "uses_native_edit": true,
+  "shows_both_fixture_values": true,
+  "omits_unrelated_event_reader": true,
+  "frozen_fixture_sha256": "febaf384cfa735ee77857e052de5a35a3b5a59ce60c9dd4a57f132b068c438be"
+}

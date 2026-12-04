@@ -276,9 +276,15 @@ impl DiagnosticRepair {
         let line_edit = self
             .line_edit(source, caller_source, context)
             .or_else(|| self.regression_helper_edit(context, source));
-        let fixture_verification = context.profile == ProfileId::DeepSeekFlashMessagesV19
-            && self.nested_fixture_check_failed();
-        let script_edit = (self.fake_script_format_failed() || fixture_verification)
+        let fixture_failure = (context.profile == ProfileId::DeepSeekFlashMessagesV19
+            && self.nested_fixture_check_failed())
+        .then(|| {
+            self.diagnostic
+                .split_once(assertion::FIXTURE_VERIFY_FAILURE)
+        })
+        .flatten()
+        .map(|(_, failure)| failure);
+        let script_edit = (self.fake_script_format_failed() || fixture_failure.is_some())
             .then(|| {
                 let (version, source) = source?;
                 regression_build::ScriptEdit::new(
@@ -286,7 +292,7 @@ impl DiagnosticRepair {
                     &self.path,
                     version,
                     source,
-                    fixture_verification,
+                    fixture_failure,
                 )
             })
             .flatten();

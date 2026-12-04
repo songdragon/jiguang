@@ -85,8 +85,10 @@ impl Recovery {
         workspace: &Snapshot,
     ) -> Option<ToolCall> {
         let focus = self.focus.as_ref()?;
-        if run.profile != ProfileId::DeepSeekFlashMessagesV19
-            || !self.can_enter(ledger)
+        if !matches!(
+            run.profile,
+            ProfileId::DeepSeekFlashMessagesV19 | ProfileId::OpenAiResponsesV9
+        ) || !self.can_enter(ledger)
             || !matches!(focus.repair.cause, super::Cause::Formatter)
             || run.budget.tools.saturating_sub(ledger.run_tools)
                 <= ledger.task.acceptance_criteria.len() as u64 + 1

@@ -1,0 +1,177 @@
+{
+  "deepseek-events": {
+    "provider": "deepseek",
+    "cli_exit_code": 1,
+    "grade": {
+      "task": "events",
+      "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+      "scope": true,
+      "lint_intact": true,
+      "lint_exemptions_added": [],
+      "unchanged": true,
+      "checks": {
+        "behavior": true,
+        "independent_behavior": true,
+        "compile": false,
+        "format": false,
+        "quality": false,
+        "regression": false
+      },
+      "patch_sha256": "cc127dbb29ee7c50c305c2b89a034edeaa0983de7079ffc91f9af05486ca4c86",
+      "pass": false
+    },
+    "metrics": {
+      "source_sha256": "dea1d320021fe1b0d8a23d19001765f1327a298b408d195ebbabd571d8f58f6c",
+      "run": "44d211d6-b446-44a6-bed9-17b1b30de1d9",
+      "binding": {
+        "provider": "messages",
+        "vendor": "deepseek",
+        "model": "deepseek-flash",
+        "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+        "thinking": "enabled"
+      },
+      "profile": "deepseek-flash-messages-v19",
+      "model_errors": [
+        {
+          "kind": "invalid_output",
+          "message": "The edits array is empty. Supply at least one object with exact old source and its new replacement.",
+          "usage": {
+            "input_tokens": 3332,
+            "output_tokens": 98
+          }
+        }
+      ],
+      "first_write": {
+        "event_seq": 31,
+        "model_requests": 1,
+        "known_input_tokens": 4253,
+        "known_output_tokens": 511,
+        "paths": [
+          "crates/jiguang-platform/src/storage/sqlite.rs"
+        ]
+      },
+      "before_write_or_settlement": {
+        "search": 3,
+        "read_file": 4
+      },
+      "observed_source_overlap": {
+        "numbered_reads": 4,
+        "numbered_lines": 341,
+        "overlapping_numbered_lines": 0,
+        "reads_with_overlap": 0,
+        "reads_with_no_new_numbered_lines": 0
+      },
+      "same_snapshot_same_result_verification_repeats": 0,
+      "report": {
+        "outcome": "budget_exhausted",
+        "known_tokens": 22686,
+        "estimated_tokens": 0,
+        "unmeasured_requests": 0,
+        "token_budget_overrun": 0,
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "workspace_changed"
+          },
+          {
+            "criterion_id": "compile",
+            "reason": "workspace_changed"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "workspace_changed"
+          },
+          {
+            "criterion_id": "regression",
+            "reason": "failed"
+          }
+        ],
+        "workspace_snapshot": {
+          "fingerprint": "1d8bfa6fc36bd7232ef4f1465bc95f9e2430b039041014fe1238ec876fe8adb8",
+          "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+        },
+        "steps": 6,
+        "tools": 33,
+        "message": "Token budget has 3314 remaining. Required context is estimated at 3795 input tokens and needs 1024 output tokens."
+      }
+    }
+  },
+  "openai-events": {
+    "provider": "openai",
+    "cli_exit_code": 1,
+    "grade": {
+      "task": "events",
+      "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+      "scope": true,
+      "lint_intact": true,
+      "lint_exemptions_added": [],
+      "unchanged": true,
+      "checks": {
+        "behavior": true,
+        "independent_behavior": true,
+        "compile": true,
+        "format": false,
+        "quality": true,
+        "regression": true
+      },
+      "patch_sha256": "d7b142ad4485a9a693a47e26ffb36347434cc99931c06261b59cd23f84b84e50",
+      "pass": false
+    },
+    "metrics": {
+      "source_sha256": "3d892016d3fc32ac99591435f5eecc301944ba1b41bfe9a2830e87f4ab51f9a4",
+      "run": "62eda43b-c3c9-4d37-95cb-e7c7440071e9",
+      "binding": {
+        "provider": "responses",
+        "model": "gpt-6.2-sol",
+        "endpoint": "https://api.openai.com/v1/responses"
+      },
+      "profile": "openai-responses-v9",
+      "model_errors": [],
+      "first_write": {
+        "event_seq": 40,
+        "model_requests": 2,
+        "known_input_tokens": 7421,
+        "known_output_tokens": 1802,
+        "paths": [
+          "crates/jiguang-cli/src/main.rs"
+        ]
+      },
+      "before_write_or_settlement": {
+        "search": 2,
+        "read_file": 9
+      },
+      "observed_source_overlap": {
+        "numbered_reads": 9,
+        "numbered_lines": 536,
+        "overlapping_numbered_lines": 143,
+        "reads_with_overlap": 3,
+        "reads_with_no_new_numbered_lines": 0
+      },
+      "same_snapshot_same_result_verification_repeats": 0,
+      "report": {
+        "outcome": "budget_exhausted",
+        "known_tokens": 15214,
+        "estimated_tokens": 0,
+        "unmeasured_requests": 0,
+        "token_budget_overrun": 0,
+        "missing_checks": [
+          {
+            "criterion_id": "format",
+            "reason": "failed"
+          }
+        ],
+        "workspace_snapshot": {
+          "fingerprint": "a8e1e9ab93a8a1c3783cfd4ace884b2d80136a80290949e0b1581e34b71acd4c",
+          "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+        },
+        "steps": 3,
+        "tools": 32,
+        "message": "Token budget has 10786 remaining. Required context is estimated at 14685 input tokens and needs 16 output tokens."
+      }
+    }
+  }
+}
