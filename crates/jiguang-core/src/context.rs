@@ -1177,11 +1177,19 @@ impl Context<'_> {
             } else {
                 Some(FAKE_CLI_TOOL_RESULT_FIELDS)
             };
-            return Some((
-                json!({"path": path, "untrusted_setup": setup,
-                                 "instructions": OBSERVED_FAKE_CLI_SETUP}),
-                guidance,
-            ));
+            let mut example = json!({"path": path, "untrusted_setup": setup,
+                                     "instructions": OBSERVED_FAKE_CLI_SETUP});
+            if self.task.goal.contains("search tool")
+                && let Some(recipe) = fake_cli_recipe()
+            {
+                // Source of truth for the nested CLI invocation and Fake tool arguments.
+                example["search_invocation"] = json!({
+                    "run_args": recipe["run_args"],
+                    "script": recipe["script"],
+                    "status_events_args": recipe["output_args"],
+                });
+            }
+            return Some((example, guidance));
         }
         if use_fixture_contract && let Some(path) = self.observed_fake_fixture(target) {
             let contract = example_limit
@@ -1865,15 +1873,19 @@ impl Context<'_> {
 }
 
 fn compact_fake_cli_fixture() -> Option<serde_json::Value> {
-    let (_, recipe) = FAKE_CLI_FIXTURE.split_once('\n')?;
     Some(json!({
         "instructions": concat!(
             "Run from the initialized workspace. Keep --data-dir outside it. Write only the script array. Pass each argv entry as one argument. ",
             "Check the launch exit status. Read task.id with status --json. Read status --events as one JSON value per line and get run_id from run_started rows. Change a fixture file to invalidate verification before resuming that Task. ",
             "For tool regressions, match tool_started.intent.execution_id to tool_finished.execution_id and assert result.output. Choose fixture data that exposes the original defect."
         ),
-        "recipe": serde_json::from_str::<serde_json::Value>(recipe).ok()?,
+        "recipe": fake_cli_recipe()?,
     }))
+}
+
+fn fake_cli_recipe() -> Option<serde_json::Value> {
+    let (_, recipe) = FAKE_CLI_FIXTURE.split_once('\n')?;
+    serde_json::from_str(recipe).ok()
 }
 
 fn fake_cli_setup_prefix(source: &str) -> Option<&str> {

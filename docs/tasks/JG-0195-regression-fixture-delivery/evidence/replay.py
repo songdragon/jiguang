@@ -78,6 +78,7 @@ def run_case(binary, out, provider, task, endpoint):
             tested_rust_fixture="untrusted_setup" in text and "Adapt the observed Rust fixture as a unit" in text,
             observed_resume_helper="Use the shown fixture's run helper twice" in text,
             optional_run_id="null run_id" in text,
+            exact_search_call="search_invocation" in text and "status_events_args" in text,
         )
     return result
 
