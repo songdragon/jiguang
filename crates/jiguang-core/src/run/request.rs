@@ -1267,9 +1267,14 @@ pub(super) fn prepare_request(
                 ))
         })
         .transpose()?;
-    let mut narrow_review_source = review_source
-        .as_ref()
-        .and_then(SourceView::single_rust_test);
+    let mut narrow_review_source =
+        review_source
+            .as_ref()
+            .zip(review_repair)
+            .and_then(|(view, repair)| {
+                view.named_rust_test(&repair.finding.message)
+                    .or_else(|| view.single_rust_test())
+            });
     let mut focused_review_repair = false;
     loop {
         let input = match mode {
@@ -1540,7 +1545,12 @@ pub(super) fn prepare_request(
                     mode.calibration_shape(context, preserves_request_prefix, calibration, &bytes)
                 })
                 .flatten();
-            let projection = mode.input_projection(context, first_action, input.method);
+            let projection =
+                if focused_review_repair && context.profile == ProfileId::OpenAiResponsesV9 {
+                    InputProjection::FocusedReviewRepair
+                } else {
+                    mode.input_projection(context, first_action, input.method)
+                };
             let follow_up = |input: u64| input.saturating_add(minimum_output).saturating_add(768);
             let desired_output =
                 if checking_support_read && matches!(mode, RequestMode::ReviewRepair(_)) {

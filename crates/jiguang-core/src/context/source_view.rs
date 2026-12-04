@@ -301,7 +301,47 @@ impl<'a> SourceView<'a> {
             return None;
         }
         let start = file.source[..marker].rfind('\n')? + 1;
-        let test = &file.source[start..];
+        Self::from_complete_test(file, &file.source[start..])
+    }
+
+    pub(crate) fn named_rust_test(&self, finding: &str) -> Option<Self> {
+        let [file] = self.source_view.as_slice() else {
+            return None;
+        };
+        file.path.ends_with(".rs").then_some(())?;
+        let mut tests = file
+            .source
+            .match_indices(" | #[test]\n")
+            .filter_map(|(at, _)| {
+                let start = file.source[..at].rfind('\n').map_or(0, |index| index + 1);
+                let test = &file.source[start..];
+                let mut lines = test.split_inclusive('\n');
+                let attribute = lines.next()?;
+                let declaration = lines.next()?;
+                let (_, code) = declaration.split_once(" | ")?;
+                let (name, _) = code.strip_prefix("fn ")?.split_once('(')?;
+                finding
+                    .contains(&format!("`{name}`"))
+                    .then_some((test, attribute.len() + declaration.len()))
+            });
+        let (test, body_start) = tests.next()?;
+        if tests.next().is_some() {
+            return None;
+        }
+        let (end, _) = test[body_start..]
+            .split_inclusive('\n')
+            .scan(body_start, |end, line| {
+                *end += line.len();
+                Some((*end, line))
+            })
+            .find(|(_, row)| {
+                row.split_once(" | ")
+                    .is_some_and(|(_, code)| code.trim_end() == "}")
+            })?;
+        Self::from_complete_test(file, &test[..end])
+    }
+
+    fn from_complete_test(file: &ObservedSource<'a>, test: &str) -> Option<Self> {
         let body = contiguous_source(test);
         let [body] = body.as_slice() else { return None };
         let mut lines = body.lines().skip(1);
@@ -851,6 +891,51 @@ mod tests {
             .single_rust_test()
             .is_none()
         );
+    }
+
+    #[test]
+    fn named_review_focus_keeps_only_the_complete_requested_test() {
+        let view = SourceView {
+            source_view: vec![ObservedSource {
+                path: "tests/regression.rs",
+                version_id: 17,
+                expected_sha256: Some("current-digest"),
+                source: concat!(
+                    "9 | #[test]\n",
+                    "10 | fn first_match() {\n",
+                    "11 |     check_first();\n",
+                    "12 | }\n",
+                    "13 | \n",
+                    "14 | #[test]\n",
+                    "15 | fn long_match() {\n",
+                    "16 |     check_long();\n",
+                    "17 | }\n",
+                    "18 | #[test]\n",
+                    "19 | fn incomplete() {\n",
+                )
+                .into(),
+            }],
+        };
+        let focused = view
+            .named_rust_test("Extend `first_match` to use two occurrences.")
+            .unwrap();
+        assert_eq!(focused.source_view[0].version_id, 17);
+        assert_eq!(
+            focused.source_view[0].expected_sha256,
+            Some("current-digest")
+        );
+        assert_eq!(
+            focused.source_view[0].source,
+            "9 | #[test]\n10 | fn first_match() {\n11 |     check_first();\n12 | }\n"
+        );
+        for finding in [
+            "`first_match` and `long_match`",
+            "`incomplete`",
+            "unknown test",
+            "`first_match",
+        ] {
+            assert!(view.named_rust_test(finding).is_none());
+        }
     }
 
     #[test]

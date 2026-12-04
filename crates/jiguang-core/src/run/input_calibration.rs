@@ -95,6 +95,7 @@ pub(super) enum InputProjection {
     ScopedRequest,
     ScopedEdit,
     ScopedReview,
+    FocusedReviewRepair,
     CompactFlashFirstEdit,
     FocusedSourceRepair,
 }
@@ -222,13 +223,12 @@ impl InputCalibration {
         projection: InputProjection,
     ) -> Option<InputTokenEstimate> {
         let receipts = self.0.as_ref()?;
-        let (samples, minimum) = if matches!(
-            projection,
-            InputProjection::ScopedEdit | InputProjection::ScopedReview
-        ) {
-            (&receipts.scoped_edit, 2)
-        } else {
-            (&receipts.regular, MIN_SAMPLES)
+        let (samples, minimum) = match projection {
+            InputProjection::FocusedReviewRepair => (&receipts.scoped_edit, 1),
+            InputProjection::ScopedEdit | InputProjection::ScopedReview => {
+                (&receipts.scoped_edit, 2)
+            }
+            _ => (&receipts.regular, MIN_SAMPLES),
         };
         let concordant_pair =
             matches!(projection, InputProjection::Responses) && samples.concordant_pair(shape);
@@ -237,6 +237,18 @@ impl InputCalibration {
                 samples.source_projection_growth(shape, 2)?
             }
             InputProjection::ResponsesNamed => samples.source_projection_growth(shape, 3)?,
+            InputProjection::FocusedReviewRepair => {
+                // One receipt is useful only for a comparable, smaller scoped request.
+                let non_ascii_limit =
+                    samples.largest_non_ascii_bytes + samples.largest_non_ascii_bytes / 8;
+                if !samples.comparable_size(shape, minimum)
+                    || shape.bytes > samples.largest_bytes
+                    || shape.non_ascii_bytes > non_ascii_limit
+                {
+                    return None;
+                }
+                0
+            }
             _ if samples.comparable_size(shape, minimum) || concordant_pair => 0,
             InputProjection::BaselineDiscovery | InputProjection::ScopedRequest => {
                 samples.discovery_pair_growth(shape)?
@@ -264,6 +276,8 @@ impl InputCalibration {
             | InputProjection::ResponsesNamed => shape
                 .non_ascii_bytes
                 .saturating_sub(samples.largest_non_ascii_bytes),
+            // Keep a full additional allowance for multilingual policy and evidence.
+            InputProjection::FocusedReviewRepair => shape.non_ascii_bytes,
             // A compact projection can remove ASCII while retaining the same multilingual
             // instructions. Reserve separately for the increased share seen in this body.
             InputProjection::CompactFlashFirstEdit
@@ -511,6 +525,34 @@ mod tests {
         assert!(above_limit >= ordinary_limit + 1000);
         assert!(estimate(21_000, InputProjection::ScopedEdit).is_none());
         assert!(estimate(24_001, InputProjection::ScopedReview).is_none());
+    }
+
+    #[test]
+    fn one_scoped_receipt_admits_a_narrower_review_repair_with_margin() {
+        let mut calibration = InputCalibration::new(true);
+        let sample = InputSample {
+            bytes: 10_966,
+            non_ascii_bytes: 1_794,
+            scoped_edit: true,
+        };
+        calibration.record(Some(sample), Some(usage(2_600)), None, true);
+        let estimate = |bytes, non_ascii_bytes, projection| {
+            calibration.estimate(
+                InputSample {
+                    bytes,
+                    non_ascii_bytes,
+                    ..sample
+                },
+                projection,
+            )
+        };
+        let projection = InputProjection::FocusedReviewRepair;
+        let estimated = estimate(7_613, 1_809, projection).unwrap();
+        assert!(estimated.tokens > 2_600 && estimated.tokens + 512 < 6_917);
+        assert!(estimate(7_613, 1_794, InputProjection::ScopedEdit).is_none());
+        assert!(estimate(7_613, 2_019, projection).is_none());
+        assert!(estimate(10_967, 1_794, projection).is_none());
+        assert!(estimate(2_000, 100, projection).is_none());
     }
 
     #[test]

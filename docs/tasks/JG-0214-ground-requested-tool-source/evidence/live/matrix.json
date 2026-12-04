@@ -1,0 +1,170 @@
+{
+  "deepseek-search": {
+    "provider": "deepseek",
+    "cli_exit_code": 1,
+    "grade": {
+      "task": "search",
+      "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+      "scope": false,
+      "lint_intact": true,
+      "lint_exemptions_added": [],
+      "unchanged": true,
+      "checks": {},
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pass": false
+    },
+    "metrics": {
+      "source_sha256": "acd67633afaab2dbe7e5c1f5e70e71bb4f3d8302e324b066c346b87c9cb6d394",
+      "run": "c5087fe1-66bd-4cc5-a611-44ced40b82ff",
+      "binding": {
+        "provider": "messages",
+        "vendor": "deepseek",
+        "model": "deepseek-flash",
+        "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+        "thinking": "enabled"
+      },
+      "profile": "deepseek-flash-messages-v19",
+      "model_errors": [
+        {
+          "kind": "output_limit",
+          "message": "Messages turn exceeded the output limit.",
+          "usage": {
+            "input_tokens": 3251,
+            "output_tokens": 6000
+          }
+        },
+        {
+          "kind": "output_limit",
+          "message": "Messages turn exceeded the output limit.",
+          "usage": {
+            "input_tokens": 3410,
+            "output_tokens": 6000
+          }
+        }
+      ],
+      "first_write": null,
+      "before_write_or_settlement": {
+        "search": 2,
+        "read_file": 3
+      },
+      "observed_source_overlap": {
+        "numbered_reads": 3,
+        "numbered_lines": 115,
+        "overlapping_numbered_lines": 0,
+        "reads_with_overlap": 0,
+        "reads_with_no_new_numbered_lines": 0
+      },
+      "same_snapshot_same_result_verification_repeats": 0,
+      "report": {
+        "outcome": "budget_exhausted",
+        "known_tokens": 18661,
+        "estimated_tokens": 0,
+        "unmeasured_requests": 0,
+        "token_budget_overrun": 0,
+        "missing_checks": [
+          {
+            "criterion_id": "behavior",
+            "reason": "failed"
+          },
+          {
+            "criterion_id": "compile",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "format",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "quality",
+            "reason": "not_run"
+          },
+          {
+            "criterion_id": "regression",
+            "reason": "not_run"
+          }
+        ],
+        "workspace_snapshot": {
+          "fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48",
+          "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+        },
+        "steps": 2,
+        "tools": 6,
+        "message": "Token budget has 7339 remaining. Required context is estimated at 6337 input tokens and needs 2048 output tokens."
+      }
+    }
+  },
+  "glm-search": {
+    "provider": "glm",
+    "cli_exit_code": 1,
+    "grade": {
+      "task": "search",
+      "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+      "scope": false,
+      "lint_intact": true,
+      "lint_exemptions_added": [],
+      "unchanged": true,
+      "checks": {},
+      "patch_sha256": "48ad26ac6a4d2c674b8be4e675c2556ffbdd8f986a11a58299f7aaa42ae952fe",
+      "pass": false
+    },
+    "metrics": {
+      "source_sha256": "ddf5ad3aa569fcf57bf90cb3d8b77555510798b07cfa11899d90a704e6366257",
+      "run": "6de54baa-b57e-4df6-a29c-33ffb157ec37",
+      "binding": {
+        "provider": "messages",
+        "vendor": "anthropic",
+        "model": "glm-5.4",
+        "endpoint": "https://open.bigmodel.cn/api/anthropic/v1/messages"
+      },
+      "profile": "baseline-v1",
+      "model_errors": [
+        {
+          "kind": "timeout",
+          "message": "Model request timed out.",
+          "usage": null
+        }
+      ],
+      "first_write": {
+        "event_seq": 22,
+        "model_requests": 1,
+        "known_input_tokens": 2942,
+        "known_output_tokens": 1345,
+        "paths": [
+          "crates/jiguang-platform/src/tools.rs"
+        ]
+      },
+      "before_write_or_settlement": {
+        "search": 2,
+        "read_file": 2
+      },
+      "observed_source_overlap": {
+        "numbered_reads": 2,
+        "numbered_lines": 100,
+        "overlapping_numbered_lines": 0,
+        "reads_with_overlap": 0,
+        "reads_with_no_new_numbered_lines": 0
+      },
+      "same_snapshot_same_result_verification_repeats": 0,
+      "report": {
+        "outcome": "budget_exhausted",
+        "known_tokens": 4287,
+        "estimated_tokens": 17062,
+        "unmeasured_requests": 1,
+        "token_budget_overrun": 0,
+        "missing_checks": [
+          {
+            "criterion_id": "regression",
+            "reason": "failed"
+          }
+        ],
+        "workspace_snapshot": {
+          "fingerprint": "e4981d8c44e3e4185cd75d4367139dd26690dfbee0d9547732ad78a910470e63",
+          "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+        },
+        "steps": 2,
+        "tools": 13,
+        "message": "Token budget has 4651 remaining. Required context is estimated at 8347 input tokens and needs 2048 output tokens."
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "starting_patch_sha256": "3946f6dd888bd7ff58aaf7d4a013c0266645bb4d14254d374026af20711f455b",
+  "control": {
+    "outcome": "budget_exhausted",
+    "steps": 0,
+    "known_tokens": 0,
+    "message": "Token budget has 6917 remaining. Required context is estimated at 13230 input tokens and needs 1024 output tokens."
+  },
+  "candidate": {
+    "provider_requests": 0,
+    "remaining_tokens": 6917,
+    "wire_bytes": 7613,
+    "wire_sha256": "cd41587c20761469d3dac5a3fd6134b43e7906e79eb3bbced2c6d0d3b4b94990",
+    "tools": [
+      "edit_file",
+      "request_input"
+    ],
+    "contains_named_test": true,
+    "contains_unrelated_helper": false,
+    "contains_unrelated_test": false,
+    "reservation": {
+      "input": {
+        "method": "receipt_calibrated",
+        "tokens": 4327
+      },
+      "output_tokens": 2590
+    }
+  }
+}
