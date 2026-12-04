@@ -1,0 +1,103 @@
+{
+  "cli_exit": 1,
+  "report": {
+    "outcome": "budget_exhausted",
+    "steps": 2,
+    "tools": 9,
+    "known_tokens": 5808,
+    "estimated_tokens": 0,
+    "unmeasured_requests": 0,
+    "token_budget_overrun": 0,
+    "workspace_diff": {
+      "id": "61e7f8046ce03475eed30b56f0adb8cbbf5ec038279b21bfa7841b4ce1665699",
+      "bytes": 4065,
+      "truncated": false
+    },
+    "workspace_snapshot": {
+      "fingerprint": "be563a0e4ba52edd59d6cf5cc0fdcc599af6ce9ec963c3e2bce37baf3d569045",
+      "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+    },
+    "verified_checks": [
+      {
+        "criterion_id": "compile",
+        "argv": [
+          "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+          "-I",
+          "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+          "compile",
+          "--case",
+          "/private/tmp/jg200-arity-verified/deepseek-events"
+        ],
+        "artifacts": [
+          {
+            "id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "bytes": 0,
+            "truncated": false
+          },
+          {
+            "id": "5d7140cb34921b3b78bb320310053e2fe9afbe7da5ffe1039881c831161b53ee",
+            "bytes": 185,
+            "truncated": false
+          }
+        ],
+        "evidence": {
+          "task_revision": 1,
+          "criterion_id": "compile",
+          "argv": [
+            "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+            "-I",
+            "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+            "compile",
+            "--case",
+            "/private/tmp/jg200-arity-verified/deepseek-events"
+          ],
+          "exit_code": 0,
+          "before": {
+            "fingerprint": "be563a0e4ba52edd59d6cf5cc0fdcc599af6ce9ec963c3e2bce37baf3d569045",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "after": {
+            "fingerprint": "be563a0e4ba52edd59d6cf5cc0fdcc599af6ce9ec963c3e2bce37baf3d569045",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          }
+        }
+      }
+    ],
+    "missing_criteria": [
+      "behavior",
+      "format",
+      "quality",
+      "regression"
+    ],
+    "missing_checks": [
+      {
+        "criterion_id": "behavior",
+        "reason": "failed"
+      },
+      {
+        "criterion_id": "format",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "regression",
+        "reason": "not_run"
+      }
+    ],
+    "message": "Token budget has 6475 remaining. Required context is estimated at 6376 input tokens and needs 2048 output tokens."
+  },
+  "grade": {
+    "task": "events",
+    "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+    "scope": false,
+    "lint_intact": true,
+    "lint_exemptions_added": [],
+    "unchanged": true,
+    "checks": {},
+    "patch_sha256": "f694106b61689d0c396e54f98807f6e51cd0e6ac0fdd6a4458829c253cc78c7a",
+    "pass": false
+  }
+}

@@ -533,6 +533,11 @@ fn added_public_method(history: &[ToolExchange], path: &str) -> Option<serde_jso
         .enumerate()
         .skip(edit_index + 1)
         .rev()
+        .take_while(|(_, entry)| {
+            entry
+                .file_version()
+                .is_none_or(|(observed, digest)| observed != path || digest == change.after)
+        })
         .find_map(|(index, entry)| {
             let source = assertion::observed_source(entry, path, &change.after)?;
             Some((index, observed_public_signature(source, declaration)?))
@@ -1541,6 +1546,14 @@ mod tests {
             added_public_dependency(
                 &task,
                 &[dependency.clone(), caller_edit, read("old")],
+                caller
+            )
+            .is_none()
+        );
+        assert!(
+            added_public_dependency(
+                &task,
+                &[dependency.clone(), read("new"), read("changed-externally")],
                 caller
             )
             .is_none()

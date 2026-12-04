@@ -1,0 +1,17 @@
+{
+  "after_seq": 103,
+  "input_bytes": 9191,
+  "remaining_task_tokens": 12283,
+  "observed_added_dependency": {
+    "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+    "signature": "pub fn recent_events(\n        &self,\n        task_id: &str,\n        after: u64,\n        run_id: Option<&str>,\n        limit: Option<u32>,\n    ) -> Result<Vec<Envelope>, String> {"
+  },
+  "tools": [
+    {
+      "name": "edit_file",
+      "paths": [
+        "crates/jiguang-cli/src/inspection.rs"
+      ]
+    }
+  ]
+}
