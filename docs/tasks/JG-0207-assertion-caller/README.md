@@ -40,3 +40,24 @@
 · [独立评分](evidence/synthetic-diagnostic/grade.json)
 · [首 Run 反例](evidence/synthetic-diagnostic/first-run.json)
 · [未知 Run 反例](evidence/synthetic-diagnostic/unknown-run.json)
+
+### 定向修复实测
+
+构建 `7ce0818` 走同一事件 98 的预算分支。第一个修复请求为 6,446
+字节，实耗 1,854 token，模型用了不正确的版本 ID，运行时在写入前拒绝。
+第二次请求实耗 1,967 token，落盘的替换只增加了换行，回归仍报同一个页长
+不匹配。新增总用量 3,821 token，六项独立检查通过三项。达到两次请求上限，
+该预算分支剩 7,163 token。
+[真实回执](evidence/focused-run/results.json)
+· [事件账本](evidence/focused-run/deepseek-events/events.jsonl)
+· [归档校验和](evidence/focused-run-sha256.json)
+
+后续将已观测的版本 ID 放入登记修复工具的整数枚举，同时保留执行端校验。
+分页修复提示说明省略任务参数的语义，并要求改动实际参与失败断言的行为。
+离线请求为 6,664 字节，预留 3,460 输入和 1,536 输出，原样保留失败调用。
+最新保护尚待真实模型复验。
+[带版本约束的请求](evidence/guarded-request.json)
+· [回放](evidence/guarded-replay.json)
+
+306 项 Rust 测试、严格 Clippy 和格式检查通过。Fake 20/20、写后恢复 4/4，
+误报完成为 0。 [离线验证](evidence/guarded-fake.json)

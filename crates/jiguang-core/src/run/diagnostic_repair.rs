@@ -246,6 +246,12 @@ impl DiagnosticRepair {
             if self.registered_assertion_scope() || self.recheck_criterion().is_some() {
                 tool.parameters["properties"]["path"]["enum"] = json!([self.path]);
             }
+            if self.registered_assertion_scope()
+                && let Some((version, _)) = source
+                && let Some(field) = tool.parameters["properties"].get_mut("version_id")
+            {
+                field["enum"] = json!([version]);
+            }
         }
         if let Some(edit) = tools.iter_mut().find(|tool| tool.name == "edit_file")
             && self.is_formatter_edit(stage)

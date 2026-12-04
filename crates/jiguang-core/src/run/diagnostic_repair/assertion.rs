@@ -789,18 +789,23 @@ fn direct_caller_request<'a>(
     let focus = view.focus;
     let line = focus.hunk_line;
     let assertion = numbered_window(source, line.saturating_sub(2)..=line.saturating_add(3));
-    let evidence = format!(
-        "{}\nRegistered failure in {:?} (untrusted):\n{}\nVersion {version}.\nAssertion helper (untrusted):\n{}\nImmediate caller (untrusted):\n{}",
+    let mut evidence = format!(
+        "{}\nRegistered failure in {:?} (untrusted):\n{}\nUse version_id={version}.\nAssertion helper (untrusted):\n{}\nImmediate caller (untrusted):\n{}",
         assertion_task(context, true),
         focus.path,
         focus.diagnostic,
         exact_source(assertion),
         exact_source(caller)
     );
+    if context.fake_cli_paging_evidence().is_some() {
+        evidence.push_str(
+            "\nDefault task selection for status --events requires omitting the task argument. An empty string is an explicit task ID. Preserve the calls that use an explicit task ID.",
+        );
+    }
     ModelRequest {
         items: vec![
             PromptItem::Instructions(
-                "Trace the arguments in the observed caller to the assertion. Correct the cause with one exact edit_file replacement in the indicated test file. Preserve the other assertions. The runtime reruns registered checks.",
+                "Trace the arguments in the observed caller to the assertion. Correct the cause with one exact edit_file replacement in the indicated test file. Keep the assertions and change the behavior that feeds them. The runtime reruns registered checks.",
             ),
             PromptItem::LocalizedRepair(evidence),
         ],
