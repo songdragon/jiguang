@@ -1382,7 +1382,9 @@ impl RepairView<'_> {
     }
 
     pub(super) fn rebuilds_fixture(&self) -> bool {
-        self.focus.rebuild_fixture() && self.line_edit.is_some()
+        self.line_edit.as_ref().is_some_and(|edit| {
+            self.focus.rebuild_fixture() || self.focus.is_incomplete_single_line_test(edit.source())
+        })
     }
 
     pub(super) fn can_compact_regression_build(&self) -> bool {

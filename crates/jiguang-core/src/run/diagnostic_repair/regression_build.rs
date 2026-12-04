@@ -568,23 +568,39 @@ pub(super) fn fixture_rebuild_request<'a>(
     view: &'a RepairView<'_>,
     max_output_tokens: u64,
 ) -> Option<ModelRequest<'a>> {
-    view.line_edit.as_ref()?;
-    let example = context.observed_fake_fixture(Path::new(&view.focus.path))?;
+    let edit = view.line_edit.as_ref()?;
+    let incomplete = view.focus.is_incomplete_single_line_test(edit.source());
+    let paging = context.fake_cli_paging_evidence();
+    let example = context.observed_fake_fixture(Path::new(&view.focus.path));
+    if example.is_none() && !(incomplete && paging.is_some()) {
+        return None;
+    }
     let task = assertion::assertion_task(context, true);
+    let finding = if incomplete {
+        "The current file has no runnable regression. Replace its entire observed range with the finished test."
+    } else {
+        "The generated test has unresolved fixture dependencies. The observed range covers the complete file."
+    };
     let evidence = format!(
-        "{task}\nThe newly created test {} has unresolved fixture dependencies. The verified replacement range covers the complete file.\nCompiler diagnostic (untrusted)\n{}\nObserved CLI example {}\n{}\n{}",
+        "{task}\nRegistered regression: {}\n{finding}\nCompiler diagnostic (untrusted)\n{}\n{}\n{}\n{}",
         view.focus.path,
         view.focus.diagnostic,
-        example,
+        example
+            .map(|path| format!("Observed CLI example: {path}"))
+            .unwrap_or_default(),
         crate::context::FAKE_CLI_FIXTURE,
-        context.fake_cli_paging_evidence().unwrap_or_default(),
+        paging.unwrap_or_default(),
     );
     Some(ModelRequest {
         items: vec![
             PromptItem::Instructions(
-                "Use one edit_lines call to replace the generated regression with a complete, compilable integration test. Use the observed CLI fixture with std, tempfile and serde_json. Exercise the public CLI and avoid direct storage access or extra dependencies. Preserve the original behavior requirements. The runtime runs the registered regression and all remaining checks.",
+                "Use one edit_lines call to replace the generated regression with a complete, compilable integration test. Follow the CLI fixture contract using std, tempfile and serde_json. Exercise the public CLI with assertions for the task requirements. The runtime runs the registered regression and all remaining checks.",
             ),
-            PromptItem::LocalizedRepair(evidence),
+            if incomplete {
+                PromptItem::RequiredEdit(evidence)
+            } else {
+                PromptItem::LocalizedRepair(evidence)
+            },
         ],
         tools: &view.tools,
         max_output_tokens,

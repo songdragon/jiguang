@@ -346,12 +346,15 @@ impl<'a> DeliveryBudget<'a> {
             return match calls {
                 [request]
                     if matches!(&request.call,
-                    ToolCall::WriteFile { path, expected_sha256: None, .. }
-                    if Some(Path::new(path)) == self.pending_path()) =>
+                    ToolCall::WriteFile { path, expected_sha256: None, contents }
+                    if Some(Path::new(path)) == self.pending_path()
+                        && !rust_regression_placeholder(Path::new(path), contents)) =>
                 {
                     Ok(())
                 }
-                _ => Err("Use create_file with the exact registered path and complete contents."),
+                _ => Err(
+                    "Use create_file with the exact registered path and a complete, runnable test.",
+                ),
             };
         }
         let path = match calls {
@@ -387,6 +390,14 @@ impl<'a> DeliveryBudget<'a> {
             .saturating_sub(self.reserved)
             .clamp(1, MAX_TOOL_BATCH as u64)
     }
+}
+
+fn rust_regression_placeholder(path: &Path, contents: &str) -> bool {
+    path.extension().is_some_and(|extension| extension == "rs")
+        && contents
+            .trim()
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
 }
 
 pub(super) fn is_discovery(call: &ToolCall) -> bool {
@@ -473,6 +484,34 @@ pub(super) fn omit_visible_reads(
 mod tests {
     use super::*;
     use crate::model::ModelTurn;
+
+    #[test]
+    fn compact_rust_delivery_rejects_bare_identifiers_before_writing() {
+        let path = Path::new("tests/regression.rs");
+        let budget = DeliveryBudget {
+            pending_paths: [path].into(),
+            remaining_tools: 7,
+            reserved: 6,
+            pending_file_missing: true,
+        };
+        let validate = |contents: &str| {
+            budget.validate_compact_batch(&[ToolRequest {
+                call: ToolCall::WriteFile {
+                    path: path.to_string_lossy().into_owned(),
+                    expected_sha256: None,
+                    contents: contents.into(),
+                },
+                provider_call: None,
+            }])
+        };
+        assert!(validate("placeholder").is_err());
+        assert!(validate(" \n ").is_err());
+        assert!(validate("#[test]\nfn exercises_the_fix() { assert!(observed()); }").is_ok());
+        assert!(!rust_regression_placeholder(
+            Path::new("inputs.txt"),
+            "word"
+        ));
+    }
 
     #[test]
     fn visible_read_filter_keeps_missing_ranges_and_after_write_reads() {

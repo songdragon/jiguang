@@ -251,7 +251,8 @@ impl Recovery {
             _ => false,
         };
         if !eligible
-            || !self.can_enter(ledger)
+            || !self.enabled
+            || !self.has_phase_capacity(ledger, true)
             || run.budget.tools.saturating_sub(ledger.run_tools)
                 <= ledger.task.acceptance_criteria.len() as u64 + 1
         {
@@ -438,7 +439,25 @@ impl Recovery {
     }
 
     fn has_repair_capacity(&self, ledger: &Ledger) -> bool {
-        ledger.recovery_start.is_none() && self.attempted_sites.len() < MAX_FOCUSED_EDITS
+        self.has_phase_capacity(ledger, false)
+    }
+
+    fn has_phase_capacity(&self, ledger: &Ledger, registered_test: bool) -> bool {
+        ledger.recovery_start.is_none()
+            && self
+                .attempted_sites
+                .iter()
+                .filter(|(path, _, _)| {
+                    ledger
+                        .task
+                        .acceptance_criteria
+                        .iter()
+                        .any(|check| check.after_write.as_deref() == Some(path.as_str()))
+                        == registered_test
+                })
+                .take(MAX_FOCUSED_EDITS)
+                .count()
+                < MAX_FOCUSED_EDITS
     }
 
     fn activate(
@@ -448,6 +467,14 @@ impl Recovery {
         workspace: &Snapshot,
         repair: DiagnosticRepair,
     ) -> Option<RecoveryEntry> {
+        let registered_test = ledger
+            .task
+            .acceptance_criteria
+            .iter()
+            .any(|check| check.after_write.as_deref() == Some(repair.path.as_str()));
+        if !self.has_phase_capacity(ledger, registered_test) {
+            return None;
+        }
         let allow_changed_diagnostic = run.profile == ProfileId::OpenAiResponsesV9
             || matches!(repair.cause, super::Cause::BehaviorAfterEdit { .. })
             || repair.diagnostic == regression_build::ZERO_TESTS_DIAGNOSTIC;
@@ -567,5 +594,64 @@ fn append_example(entry: RecoveryEntry, example: Option<ToolCall>) -> RecoveryEn
         }
         (RecoveryEntry::WithSource, Some(example)) => RecoveryEntry::Read(vec![example]),
         (entry, _) => entry,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        event::{Envelope, Event},
+        task::{AcceptanceCriterion, Task},
+    };
+
+    #[test]
+    fn source_repairs_do_not_consume_the_registered_regression_capacity() {
+        let target = "tests/regression.rs";
+        let task = Task {
+            id: "task".into(),
+            revision: 1,
+            goal: "Deliver the change and its regression.".into(),
+            constraints: vec![],
+            allowed_commands: vec![],
+            acceptance_criteria: vec![AcceptanceCriterion {
+                id: "test".into(),
+                requirement: "Run the regression.".into(),
+                argv: vec!["test".into()],
+                after_write: Some(target.into()),
+            }],
+        };
+        let ledger = Ledger::replay(vec![Envelope {
+            schema_version: 1,
+            seq: 1,
+            at_ms: 0,
+            task_id: task.id.clone(),
+            run_id: None,
+            event: Event::TaskCreated {
+                task,
+                initial_run_settings: None,
+            },
+        }])
+        .unwrap();
+        let mut recovery = Recovery {
+            history_start: 0,
+            enabled: true,
+            signature_lint: true,
+            focus: None,
+            attempted_sites: vec![
+                ("src/cli.rs".into(), 3, "compiler error".into()),
+                ("src/store.rs".into(), 8, "behavior failure".into()),
+            ],
+        };
+        assert!(!recovery.has_repair_capacity(&ledger));
+        assert!(recovery.has_phase_capacity(&ledger, true));
+        recovery
+            .attempted_sites
+            .push((target.into(), 1, "parse error".into()));
+        assert!(recovery.has_phase_capacity(&ledger, true));
+        recovery
+            .attempted_sites
+            .push((target.into(), 9, "assertion error".into()));
+        assert!(!recovery.has_phase_capacity(&ledger, true));
     }
 }
