@@ -1,0 +1,1 @@
+Independent fault injection: the current regression passed when run filtering worked only for the first Run of a Task. Its second launch starts a new Task. Repair only the registered regression. Resume the same Task into a distinct second Run and assert the second Run's filtered page against its expected durable events.

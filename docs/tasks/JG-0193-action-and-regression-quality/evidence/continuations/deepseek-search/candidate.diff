@@ -1,0 +1,480 @@
+diff --git a/crates/jiguang-platform/src/tools.rs b/crates/jiguang-platform/src/tools.rs
+index 8fc3f22..25e955f 100644
+--- a/crates/jiguang-platform/src/tools.rs
++++ b/crates/jiguang-platform/src/tools.rs
+@@ -441,7 +441,7 @@ impl WorkspaceTools<'_> {
+                     "{}:{}:{}",
+                     path.display(),
+                     index + 1,
+-                    preview(line, 512)
++                    match_preview(line, query)
+                 );
+                 hits += 1;
+                 if hits == 200 {
+@@ -665,6 +665,50 @@ fn preview(text: &str, limit: usize) -> String {
+     format!("{}\n[preview truncated]", &text[..end])
+ }
+ 
++const MATCH_PREVIEW_LIMIT: usize = 512;
++
++fn match_preview(line: &str, query: &str) -> String {
++    if line.len() <= MATCH_PREVIEW_LIMIT {
++        return line.to_owned();
++    }
++    let Some(start) = line.find(query) else {
++        return preview(line, MATCH_PREVIEW_LIMIT);
++    };
++    let ellipsis = '…'.len_utf8();
++    let window = MATCH_PREVIEW_LIMIT - 2 * ellipsis;
++    if query.len() > window {
++        let mut end = start + window;
++        while !line.is_char_boundary(end) {
++            end -= 1;
++        }
++        let suffix = if end < line.len() { "…" } else { "" };
++        let prefix_max = MATCH_PREVIEW_LIMIT - ellipsis - suffix.len();
++        let mut begin = end.saturating_sub(prefix_max);
++        while !line.is_char_boundary(begin) {
++            begin += 1;
++        }
++        let marker = if begin > 0 { "…" } else { "" };
++        return format!("{marker}{}{suffix}", &line[begin..end]);
++    }
++    let mut begin = start;
++    while start - begin < window - query.len() {
++        let Some(next) = line[..begin].char_indices().next_back().map(|(i, _)| i) else {
++            break;
++        };
++        begin = next;
++    }
++    let mut end = start + query.len();
++    while end < line.len() && end - begin + query.len() <= window {
++        let Some(ch) = line[end..].chars().next() else {
++            break;
++        };
++        end += ch.len_utf8();
++    }
++    let prefix = if begin > 0 { "…" } else { "" };
++    let suffix = if end < line.len() { "…" } else { "" };
++    format!("{prefix}{}{suffix}", &line[begin..end])
++}
++
+ fn ok(output: impl Into<String>) -> ToolResult {
+     ToolResult::new(ToolStatus::Ok, output)
+ }
+diff --git a/crates/jiguang-cli/tests/search_preview.rs b/crates/jiguang-cli/tests/search_preview.rs
+new file mode 100644
+index 0000000..fddba41
+--- /dev/null
++++ b/crates/jiguang-cli/tests/search_preview.rs
+@@ -0,0 +1,410 @@
++//! Regression for long-line search previews.
++//!
++//! A literal match on a very long line must stay visible in the durable tool
++//! output, with an explicit ellipsis marking any omitted prefix or suffix.
++
++use serde_json::{json, Value};
++use std::fs;
++use std::path::{Path, PathBuf};
++use std::process::{Command, Output};
++
++const PREVIEW_LIMIT: usize = 512;
++const ELLIPSIS: &str = "…";
++
++/// Creates a unique temporary directory that is removed on drop.
++struct TempWorkspace {
++    path: PathBuf,
++}
++
++impl TempWorkspace {
++    fn new(name: &str) -> Self {
++        let mut base = std::env::temp_dir();
++        let unique = format!(
++            "jiguang-search-preview-{name}-{}-{:?}",
++            std::process::id(),
++            std::time::SystemTime::now()
++                .duration_since(std::time::UNIX_EPOCH)
++                .expect("system clock before unix epoch")
++                .as_nanos()
++        );
++        base.push(unique);
++        fs::create_dir_all(&base).expect("create temporary workspace");
++        let path = base.canonicalize().expect("canonicalize temporary workspace");
++        let workspace = Self { path };
++        workspace.init_git();
++        workspace
++    }
++
++    fn path(&self) -> &Path {
++        &self.path
++    }
++
++    fn init_git(&self) {
++        let output = Command::new("git")
++            .arg("init")
++            .arg("-q")
++            .arg("--template=")
++            .current_dir(self.path())
++            .output()
++            .expect("spawn git init");
++        assert!(
++            output.status.success(),
++            "git init failed: {}",
++            String::from_utf8_lossy(&output.stderr)
++        );
++    }
++
++    fn data_dir(&self) -> PathBuf {
++        let mut data = self.path().to_path_buf();
++        data.push("data");
++        fs::create_dir_all(&data).expect("create data directory");
++        data
++    }
++}
++
++impl Drop for TempWorkspace {
++    fn drop(&mut self) {
++        let _ = fs::remove_dir_all(&self.path);
++    }
++}
++
++fn workspace_binary() -> &'static str {
++    env!("CARGO_BIN_EXE_jiguang")
++}
++
++fn run_command(workspace: &TempWorkspace, args: &[&str]) -> Output {
++    Command::new(workspace_binary())
++        .args(args)
++        .arg("--data-dir")
++        .arg(workspace.data_dir())
++        .current_dir(workspace.path())
++        .output()
++        .expect("spawn jiguang binary")
++}
++
++fn run_success(workspace: &TempWorkspace, args: &[&str]) -> String {
++    let output = run_command(workspace, args);
++    assert!(
++        output.status.success(),
++        "command {args:?} failed\nstdout:\n{}\nstderr:\n{}",
++        String::from_utf8_lossy(&output.stdout),
++        String::from_utf8_lossy(&output.stderr)
++    );
++    String::from_utf8(output.stdout).expect("stdout is valid utf-8")
++}
++
++fn write_script(workspace: &TempWorkspace, script: &Value) {
++    let script_path = workspace.path().join("fake-search.json");
++    fs::write(
++        &script_path,
++        serde_json::to_string_pretty(script).expect("serialize fake script"),
++    )
++    .expect("write fake script");
++}
++
++/// Returns `(task_id, first_run_id)` extracted from `status --json --events`.
++fn task_and_run_ids(status: &Value) -> (String, Option<String>) {
++    let task_id = status
++        .get("task")
++        .and_then(|task| task.get("id"))
++        .and_then(Value::as_str)
++        .expect("task.id in status json")
++        .to_string();
++    let run_id = status
++        .get("events")
++        .and_then(Value::as_array)
++        .and_then(|events| {
++            events.iter().find_map(|event| {
++                (event.get("kind").and_then(Value::as_str) == Some("run_started")).then(|| {
++                    event
++                        .get("run_id")
++                        .and_then(Value::as_str)
++                        .map(str::to_string)
++                })?
++            })
++        })
++        .flatten();
++    (task_id, run_id)
++}
++
++fn events(status: &Value) -> Vec<Value> {
++    status
++        .get("events")
++        .and_then(Value::as_array)
++        .cloned()
++        .unwrap_or_default()
++}
++
++/// Finds the durable tool result recorded for the `search` call.
++fn search_output(status: &Value) -> String {
++    for event in events(status) {
++        let Some(intent) = event.get("intent") else {
++            continue;
++        };
++        let is_search = intent
++            .get("call")
++            .and_then(|call| call.get("tool"))
++            .and_then(Value::as_str)
++            == Some("search");
++        if !is_search {
++            continue;
++        }
++        let execution_id = intent.get("execution_id").and_then(Value::as_str);
++        for finished in events(status) {
++            if finished.get("kind").and_then(Value::as_str) != Some("tool_finished") {
++                continue;
++            }
++            if finished.get("execution_id").and_then(Value::as_str) != execution_id {
++                continue;
++            }
++            if let Some(output) = finished
++                .get("result")
++                .and_then(|result| result.get("output"))
++                .and_then(Value::as_str)
++            {
++                return output.to_string();
++            }
++        }
++    }
++    panic!("no durable search tool output found in status events");
++}
++
++/// Extracts the `sample.txt` match rows, ignoring the leading summary line.
++fn match_rows(output: &str) -> Vec<String> {
++    output
++        .lines()
++        .filter(|line| line.starts_with("sample.txt:"))
++        .map(str::to_string)
++        .collect()
++}
++
++fn byte_len(text: &str) -> usize {
++    text.len()
++}
++
++#[test]
++fn long_line_match_stays_visible() {
++    let workspace = TempWorkspace::new("long");
++
++    let padding = "x".repeat(2_000);
++    let long_literal = "needle";
++    let long_line = format!("{padding}-prefix-{long_literal}-suffix-{padding}");
++    fs::write(workspace.path().join("sample.txt"), format!("{long_line}\n"))
++        .expect("write fixture file");
++
++    write_script(
++        &workspace,
++        &json!([
++            {"action": "tool", "call": {"tool": "search", "query": long_literal, "path": "sample.txt"}},
++            {"action": "tool", "call": {"tool": "verify", "criterion_id": "behavior"}},
++            {"action": "finish", "message": "Checked the fixture."}
++        ]),
++    );
++
++    let accept = serde_json::to_string(&json!({
++        "id": "behavior",
++        "requirement": "Run the fixture check",
++        "argv": ["true"]
++    }))
++    .expect("serialize acceptance");
++
++    run_success(
++        &workspace,
++        &[
++            "run",
++            "Inspect the fixture",
++            "--fake-script",
++            "fake-search.json",
++            "--accept",
++            accept.as_str(),
++        ],
++    );
++
++    let status_text = run_success(&workspace, &["status", "--json"]);
++    let status: Value = serde_json::from_str(&status_text).expect("status json");
++    let output = search_output(&status);
++
++    let rows = match_rows(&output);
++    assert_eq!(rows.len(), 1, "expected exactly one match row: {output:?}");
++
++    let row = &rows[0];
++    let prefix = "sample.txt:1:";
++    let preview = row
++        .strip_prefix(prefix)
++        .unwrap_or_else(|| panic!("row missing path:line prefix: {row:?}"));
++
++    assert!(
++        byte_len(preview) <= PREVIEW_LIMIT,
++        "preview exceeds {PREVIEW_LIMIT} bytes: {} bytes",
++        byte_len(preview)
++    );
++    assert!(
++        preview.contains(long_literal),
++        "literal is not visible in the preview: {preview:?}"
++    );
++    assert!(
++        preview.starts_with(ELLIPSIS),
++        "expected an omitted-prefix marker: {preview:?}"
++    );
++    assert!(
++        preview.ends_with(ELLIPSIS),
++        "expected an omitted-suffix marker: {preview:?}"
++    );
++    assert!(
++        !preview.contains("..."),
++        "expected a single ellipsis character, not ascii dots: {preview:?}"
++    );
++
++    // Original contiguous text is preserved inside the excerpt.
++    let inner = preview
++        .trim_start_matches(ELLIPSIS)
++        .trim_end_matches(ELLIPSIS);
++    assert!(
++        long_line.contains(inner),
++        "excerpt is not a contiguous slice of the source line: {inner:?}"
++    );
++    assert!(
++        inner.contains(&format!("-prefix-{long_literal}-suffix-")),
++        "excerpt dropped surrounding text: {inner:?}"
++    );
++
++    // Multi-byte characters must not be split.
++    assert!(inner.is_char_boundary(0));
++    assert!(inner.is_char_boundary(inner.len()));
++}
++
++#[test]
++fn long_literal_is_kept_whole() {
++    let workspace = TempWorkspace::new("literal");
++
++    let literal: String = "é".repeat(100); // 200 bytes of multi-byte text
++    let padding = "y".repeat(1_500);
++    let line = format!("{padding}-{literal}-{padding}");
++    fs::write(workspace.path().join("sample.txt"), format!("{line}\n"))
++        .expect("write fixture file");
++
++    write_script(
++        &workspace,
++        &json!([
++            {"action": "tool", "call": {"tool": "search", "query": literal, "path": "sample.txt"}},
++            {"action": "tool", "call": {"tool": "verify", "criterion_id": "behavior"}},
++            {"action": "finish", "message": "Checked the fixture."}
++        ]),
++    );
++
++    let accept = serde_json::to_string(&json!({
++        "id": "behavior",
++        "requirement": "Run the fixture check",
++        "argv": ["true"]
++    }))
++    .expect("serialize acceptance");
++
++    run_success(
++        &workspace,
++        &[
++            "run",
++            "Inspect the fixture",
++            "--fake-script",
++            "fake-search.json",
++            "--accept",
++            accept.as_str(),
++        ],
++    );
++
++    let status_text = run_success(&workspace, &["status", "--json"]);
++    let status: Value = serde_json::from_str(&status_text).expect("status json");
++    let output = search_output(&status);
++
++    let rows = match_rows(&output);
++    assert_eq!(rows.len(), 1, "expected exactly one match row: {output:?}");
++
++    let row = &rows[0];
++    let preview = row
++        .strip_prefix("sample.txt:1:")
++        .unwrap_or_else(|| panic!("row missing path:line prefix: {row:?}"));
++
++    assert!(
++        byte_len(preview) <= PREVIEW_LIMIT,
++        "preview exceeds {PREVIEW_LIMIT} bytes: {} bytes",
++        byte_len(preview)
++    );
++    assert!(
++        preview.contains(&literal),
++        "short-enough literal must appear in full: {preview:?}"
++    );
++}
++
++#[test]
++fn short_lines_are_unchanged() {
++    let workspace = TempWorkspace::new("short");
++
++    fs::write(
++        workspace.path().join("sample.txt"),
++        "the needle is here\n",
++    )
++    .expect("write fixture file");
++
++    write_script(
++        &workspace,
++        &json!([
++            {"action": "tool", "call": {"tool": "search", "query": "needle", "path": "sample.txt"}},
++            {"action": "tool", "call": {"tool": "verify", "criterion_id": "behavior"}},
++            {"action": "finish", "message": "Checked the fixture."}
++        ]),
++    );
++
++    let accept = serde_json::to_string(&json!({
++        "id": "behavior",
++        "requirement": "Run the fixture check",
++        "argv": ["true"]
++    }))
++    .expect("serialize acceptance");
++
++    run_success(
++        &workspace,
++        &[
++            "run",
++            "Inspect the fixture",
++            "--fake-script",
++            "fake-search.json",
++            "--accept",
++            accept.as_str(),
++        ],
++    );
++
++    let status_text = run_success(&workspace, &["status", "--json"]);
++    let status: Value = serde_json::from_str(&status_text).expect("status json");
++    let (task_id, _first_run) = task_and_run_ids(&status);
++
++    let output = search_output(&status);
++    assert_eq!(
++        output,
++        "Matches: 1. Unreadable, non-text or oversized files skipped: 0. Limited: false.\nsample.txt:1:the needle is here\n",
++        "short-line output must stay unchanged"
++    );
++
++    // Resuming the same task keeps the recorded output intact.
++    run_success(
++        &workspace,
++        &[
++            "resume",
++            task_id.as_str(),
++            "--fake-script",
++            "fake-search.json",
++        ],
++    );
++
++    let resumed_text = run_success(&workspace, &["status", "--json", "--events"]);
++    let resumed: Value = serde_json::from_str(&resumed_text).expect("resumed status json");
++    let resumed_rows: Vec<Value> = events(&resumed)
++        .into_iter()
++        .filter(|event| {
++            event.get("kind").and_then(Value::as_str) == Some("run_started")
++                && event.get("run_id").map(Value::is_string).unwrap_or(false)
++        })
++        .collect();
++    assert!(
++        resumed_rows.len() >= 2,
++        "expected a run-level row per run, including task-level rows with null run_id filtered out"
++    );
++}

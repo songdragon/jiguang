@@ -42,8 +42,38 @@ pub(super) async fn verify_edit(
     let mut checks = registered_checks(ledger);
     let regression_gate = prioritize_regression(ledger, run, &mut checks);
     let command = authorized_formatter(ledger, run);
+    let available = run.budget.tools.saturating_sub(ledger.run_tools);
+    let checks_per_pass = checks.len() as u64;
+    let single_pass = checks_per_pass.saturating_add(1)..=checks_per_pass.saturating_mul(2);
+    let mut next_formatter = command
+        .as_ref()
+        .filter(|_| single_pass.contains(&available))
+        .map(|(_, argv)| argv);
+    let format_first = next_formatter.is_some();
+    let mut attempted = false;
     let mut formatted = false;
     loop {
+        if let Some(argv) = next_formatter.take() {
+            queue_runtime_tool(
+                ledger,
+                store,
+                ToolCall::RunCommand { argv: argv.clone() },
+                &mut control.on_event,
+            )?;
+            if let Some(outcome) =
+                execute_batch(ledger, store, tools, run, control, work, progress).await?
+            {
+                return Ok(Some(outcome));
+            }
+            attempted = true;
+            formatted = ledger
+                .history
+                .last()
+                .is_some_and(|entry| entry.result.status == ToolStatus::Ok);
+            if !formatted && !format_first {
+                return Ok(None);
+            }
+        }
         // Independent batches ensure one failing check cannot skip the other checks.
         for (index, check) in checks.iter().enumerate() {
             queue_runtime_tool(ledger, store, check.clone(), &mut control.on_event)?;
@@ -52,13 +82,7 @@ pub(super) async fn verify_edit(
             {
                 return Ok(Some(outcome));
             }
-            if index == 0
-                && regression_gate
-                && !ledger
-                    .history
-                    .last()
-                    .is_some_and(|entry| entry.result.status == ToolStatus::Ok)
-            {
+            if regression_stops_checks(ledger, index, regression_gate) {
                 return Ok(None);
             }
         }
@@ -75,29 +99,20 @@ pub(super) async fn verify_edit(
         {
             return Ok(Some(outcome));
         }
-        if formatted || !only_format_failed(ledger, run, &snapshot, criterion) {
+        if attempted || !only_format_failed(ledger, run, &snapshot, criterion) {
             return Ok(None);
         }
-        queue_runtime_tool(
-            ledger,
-            store,
-            ToolCall::RunCommand { argv: argv.clone() },
-            &mut control.on_event,
-        )?;
-        if let Some(outcome) =
-            execute_batch(ledger, store, tools, run, control, work, progress).await?
-        {
-            return Ok(Some(outcome));
-        }
-        if !ledger
+        next_formatter = Some(argv);
+    }
+}
+
+fn regression_stops_checks(ledger: &Ledger, index: usize, regression_gate: bool) -> bool {
+    index == 0
+        && regression_gate
+        && ledger
             .history
             .last()
-            .is_some_and(|entry| entry.result.status == ToolStatus::Ok)
-        {
-            return Ok(None);
-        }
-        formatted = true;
-    }
+            .is_none_or(|entry| entry.result.status != ToolStatus::Ok)
 }
 
 fn prioritize_regression(ledger: &Ledger, run: &Run, checks: &mut [ToolCall]) -> bool {

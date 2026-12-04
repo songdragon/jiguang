@@ -41,7 +41,7 @@ enum Action {
         /// Permit an additional exact command for the task.
         #[arg(long, value_name = "JSON_ARGV", value_parser = parse_argv)]
         allow_command: Vec<CommandArgs>,
-        /// At focused closeout, run an authorized single-file rustfmt when only this check fails.
+        /// Use an authorized single-file rustfmt during focused closeout of this check.
         #[arg(long, requires = "allow_command", value_name = "CHECK_ID")]
         format_on_closeout: Option<String>,
         /// Ask the model to review the working-tree diff and task contract before completion.
@@ -90,7 +90,7 @@ enum Action {
         /// Approve an exact command for this run.
         #[arg(long, value_name = "JSON_ARGV", value_parser = parse_argv)]
         allow_command: Vec<CommandArgs>,
-        /// At focused closeout, run an authorized single-file rustfmt when only this check fails.
+        /// Use an authorized single-file rustfmt during focused closeout of this check.
         #[arg(long, requires = "allow_command", value_name = "CHECK_ID")]
         format_on_closeout: Option<String>,
         /// Review the working-tree diff before completion, including an already checked task.

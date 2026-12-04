@@ -505,6 +505,7 @@ fn seed_registered_regression_sized(example: &str, large_source: bool) -> tempfi
 #[test]
 fn registered_format_closeout_rechecks_everything_without_another_model_turn() {
     assert_compact_delivery(FormatCloseout::Authorized);
+    assert_compact_delivery(FormatCloseout::TightBudget);
 }
 
 #[test]
@@ -532,6 +533,7 @@ fn registered_format_closeout_requires_scope_passing_behavior_and_tool_slots() {
 enum FormatCloseout {
     Unconfigured,
     Authorized,
+    TightBudget,
     AuthorizedOnResume,
     AlreadyFormatted,
     WrongFile,
@@ -666,6 +668,9 @@ fn assert_compact_delivery(format: FormatCloseout) {
         ]);
     }
     if format == FormatCloseout::ToolLimit {
+        resume.args(["--max-tools", "4"]);
+    }
+    if format == FormatCloseout::TightBudget {
         resume.args(["--max-tools", "7"]);
     }
     let output = resume
@@ -675,7 +680,7 @@ fn assert_compact_delivery(format: FormatCloseout) {
     server.join().unwrap();
     let completed = matches!(
         format,
-        FormatCloseout::Authorized | FormatCloseout::AlreadyFormatted
+        FormatCloseout::Authorized | FormatCloseout::TightBudget | FormatCloseout::AlreadyFormatted
     );
     assert_eq!(
         output.status.code(),
@@ -698,7 +703,9 @@ fn assert_compact_delivery(format: FormatCloseout) {
     assert_eq!(status["report"]["known_tokens"], 6000);
     let checks = status["report"]["verified_checks"].as_array().unwrap();
     let expected_checks = match format {
-        FormatCloseout::Authorized | FormatCloseout::AlreadyFormatted => 3,
+        FormatCloseout::Authorized
+        | FormatCloseout::TightBudget
+        | FormatCloseout::AlreadyFormatted => 3,
         FormatCloseout::OtherFailure => 1,
         _ => 2,
     };
@@ -712,6 +719,10 @@ fn assert_compact_delivery(format: FormatCloseout) {
     if format == FormatCloseout::AlreadyFormatted {
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(!stderr.contains("Tool: run_command"), "{stderr}");
+    }
+    if format == FormatCloseout::TightBudget {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(stderr.find("Tool: run_command").unwrap() < stderr.find("Tool: verify").unwrap());
     }
     assert_eq!(
         fs::read_to_string(root.join("tests/regression.rs")).unwrap(),

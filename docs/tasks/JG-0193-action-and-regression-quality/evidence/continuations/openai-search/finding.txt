@@ -1,0 +1,1 @@
+Independent fault injection: the current regression passed when the tool added one space on short lines, selected the last rather than first occurrence, or exceeded 512 bytes for a long literal. Repair only the registered regression. Exercise all three observable boundaries against the real CLI's recorded search result.

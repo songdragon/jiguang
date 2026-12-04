@@ -1,0 +1,342 @@
+{
+  "executed_reads": [
+    {
+      "end_line": 400,
+      "path": "crates/jiguang-cli/tests/search_preview.rs",
+      "start_line": null,
+      "tool": "read_file"
+    }
+  ],
+  "first_candidate": {
+    "input_bytes": 13356,
+    "repeated_read_receipts": 0
+  },
+  "fixture_request_bytes": 13356,
+  "message": "Model request limit reached (1/1). 1264 task-budget tokens remain.",
+  "model_error_messages": [],
+  "outcome": "budget_exhausted",
+  "remaining": 5846,
+  "report": {
+    "estimated_tokens": 0,
+    "known_tokens": 4582,
+    "message": "Model request limit reached (1/1). 1264 task-budget tokens remain.",
+    "missing_checks": [],
+    "missing_criteria": [],
+    "outcome": "budget_exhausted",
+    "steps": 1,
+    "token_budget_overrun": 0,
+    "tools": 8,
+    "unmeasured_requests": 0,
+    "verified_checks": [
+      {
+        "argv": [
+          "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+          "-I",
+          "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+          "behavior",
+          "--case",
+          "/private/tmp/jg193-format-proof/gpt-format"
+        ],
+        "artifacts": [
+          {
+            "bytes": 31,
+            "id": "1719133aaa8c13da822c7b5ee402bff4fd39609b26c0fadd0c179068c8e1f246",
+            "truncated": false
+          },
+          {
+            "bytes": 72,
+            "id": "99f71393b9903dca098310bb446022a4bdee195ea9996f351a787195555210a6",
+            "truncated": false
+          }
+        ],
+        "criterion_id": "behavior",
+        "evidence": {
+          "after": {
+            "fingerprint": "36b158ff320fa29142068de5ef49c210e875cac26199a42bc73a6aedb184ebdf",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "argv": [
+            "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+            "-I",
+            "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+            "behavior",
+            "--case",
+            "/private/tmp/jg193-format-proof/gpt-format"
+          ],
+          "before": {
+            "fingerprint": "36b158ff320fa29142068de5ef49c210e875cac26199a42bc73a6aedb184ebdf",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "criterion_id": "behavior",
+          "exit_code": 0,
+          "task_revision": 1
+        }
+      },
+      {
+        "argv": [
+          "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+          "-I",
+          "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+          "compile",
+          "--case",
+          "/private/tmp/jg193-format-proof/gpt-format"
+        ],
+        "artifacts": [
+          {
+            "bytes": 0,
+            "id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "truncated": false
+          },
+          {
+            "bytes": 4081,
+            "id": "f74df2fd82a5cd9e85f3ed55f1ac48d8bf3432272e3bf7437cf7694401945e54",
+            "truncated": false
+          }
+        ],
+        "criterion_id": "compile",
+        "evidence": {
+          "after": {
+            "fingerprint": "36b158ff320fa29142068de5ef49c210e875cac26199a42bc73a6aedb184ebdf",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "argv": [
+            "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+            "-I",
+            "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+            "compile",
+            "--case",
+            "/private/tmp/jg193-format-proof/gpt-format"
+          ],
+          "before": {
+            "fingerprint": "36b158ff320fa29142068de5ef49c210e875cac26199a42bc73a6aedb184ebdf",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "criterion_id": "compile",
+          "exit_code": 0,
+          "task_revision": 1
+        }
+      },
+      {
+        "argv": [
+          "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+          "-I",
+          "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+          "format",
+          "--case",
+          "/private/tmp/jg193-format-proof/gpt-format"
+        ],
+        "artifacts": [
+          {
+            "bytes": 0,
+            "id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "truncated": false
+          },
+          {
+            "bytes": 0,
+            "id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "truncated": false
+          }
+        ],
+        "criterion_id": "format",
+        "evidence": {
+          "after": {
+            "fingerprint": "36b158ff320fa29142068de5ef49c210e875cac26199a42bc73a6aedb184ebdf",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "argv": [
+            "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+            "-I",
+            "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+            "format",
+            "--case",
+            "/private/tmp/jg193-format-proof/gpt-format"
+          ],
+          "before": {
+            "fingerprint": "36b158ff320fa29142068de5ef49c210e875cac26199a42bc73a6aedb184ebdf",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "criterion_id": "format",
+          "exit_code": 0,
+          "task_revision": 1
+        }
+      },
+      {
+        "argv": [
+          "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+          "-I",
+          "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+          "quality",
+          "--case",
+          "/private/tmp/jg193-format-proof/gpt-format"
+        ],
+        "artifacts": [
+          {
+            "bytes": 11100,
+            "id": "ac9604673da18b0d2cf18378682621435e69d5616be4fa24879fad6029289d83",
+            "truncated": false
+          },
+          {
+            "bytes": 2170,
+            "id": "7d427eef859512556040b80a329aa0e2fbfa83fdf8bca177383d2c593e9a9f42",
+            "truncated": false
+          }
+        ],
+        "criterion_id": "quality",
+        "evidence": {
+          "after": {
+            "fingerprint": "36b158ff320fa29142068de5ef49c210e875cac26199a42bc73a6aedb184ebdf",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "argv": [
+            "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+            "-I",
+            "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+            "quality",
+            "--case",
+            "/private/tmp/jg193-format-proof/gpt-format"
+          ],
+          "before": {
+            "fingerprint": "36b158ff320fa29142068de5ef49c210e875cac26199a42bc73a6aedb184ebdf",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "criterion_id": "quality",
+          "exit_code": 0,
+          "task_revision": 1
+        }
+      },
+      {
+        "argv": [
+          "cargo",
+          "test",
+          "-p",
+          "jiguang-cli",
+          "--test",
+          "search_preview",
+          "--locked",
+          "--offline",
+          "--target-dir",
+          "/private/tmp/jg193-format-proof/gpt-format/target"
+        ],
+        "artifacts": [
+          {
+            "bytes": 183,
+            "id": "32f5b92798c266d5674a074ac17be98174be6e48a0a00760f9b8d0c5332c0458",
+            "truncated": false
+          },
+          {
+            "bytes": 4841,
+            "id": "967826187c3aee82b209780d2fa530767ee246b813dbc50b589eb6a9f4046641",
+            "truncated": false
+          }
+        ],
+        "criterion_id": "regression",
+        "evidence": {
+          "after": {
+            "fingerprint": "36b158ff320fa29142068de5ef49c210e875cac26199a42bc73a6aedb184ebdf",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "argv": [
+            "cargo",
+            "test",
+            "-p",
+            "jiguang-cli",
+            "--test",
+            "search_preview",
+            "--locked",
+            "--offline",
+            "--target-dir",
+            "/private/tmp/jg193-format-proof/gpt-format/target"
+          ],
+          "before": {
+            "fingerprint": "36b158ff320fa29142068de5ef49c210e875cac26199a42bc73a6aedb184ebdf",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "criterion_id": "regression",
+          "exit_code": 0,
+          "task_revision": 1
+        }
+      }
+    ],
+    "workspace_diff": {
+      "bytes": 9784,
+      "id": "8381cd73e139cafc98db03f342152ad6e4da21776663ccc71bf7ac8b7488b438",
+      "truncated": false
+    },
+    "workspace_snapshot": {
+      "fingerprint": "36b158ff320fa29142068de5ef49c210e875cac26199a42bc73a6aedb184ebdf",
+      "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+    }
+  },
+  "reservation": {
+    "input": {
+      "method": "receipt_calibrated",
+      "tokens": 3994
+    },
+    "output_tokens": 1852
+  },
+  "wire_facts": {
+    "allows_unwired_public_method": false,
+    "cli_ready": false,
+    "complete_diff_bytes": null,
+    "has_baseline_assertion_tail": false,
+    "has_changed_arity_caller": false,
+    "has_cli_tool_result_fields": true,
+    "has_current_edit_version_guidance": false,
+    "has_current_failure": false,
+    "has_edit_parameter_feedback": false,
+    "has_external_decision_guidance": false,
+    "has_fixture_helpers": false,
+    "has_historical_source_notice": false,
+    "has_observed_fixture_dependencies": false,
+    "has_project_instructions": true,
+    "has_read_only_dependency_caller": false,
+    "has_same_task_paging": false,
+    "has_scoped_result_assertion": true,
+    "has_separate_helper_guidance": false,
+    "has_shared_arity_repair": false,
+    "has_tool_description_anchor": false,
+    "has_two_run_fixture_contract": true,
+    "has_unchanged_tool_docs": false,
+    "has_verify_fixture": false,
+    "has_wiring_anchors": false,
+    "implementation_path": null,
+    "includes_local_compatibility_guidance": false,
+    "includes_new_method_body_guidance": false,
+    "numbered_edit_scope": null,
+    "repeated_read_receipts": 0,
+    "requires_new_method_calls": false,
+    "source": [],
+    "thinking": null,
+    "tools": [
+      {
+        "name": "edit_file",
+        "paths": [
+          "crates/jiguang-cli/tests/search_preview.rs"
+        ]
+      },
+      {
+        "name": "request_input",
+        "paths": null
+      }
+    ],
+    "verified_check_count": null
+  },
+  "independent_grade": {
+    "task": "search",
+    "prompt_sha256": "d5b5cbd86c8b9e11318952f75d7465ec76152d677692767b000dee846c6d4a7d",
+    "scope": true,
+    "lint_intact": true,
+    "lint_exemptions_added": [],
+    "unchanged": true,
+    "checks": {
+      "behavior": true,
+      "independent_behavior": true,
+      "compile": true,
+      "format": true,
+      "quality": true,
+      "regression": true
+    },
+    "patch_sha256": "6a2780e496b055f4a76904518e5973f7c5b8fea6854727bb18bd52388ac34d2a",
+    "pass": true
+  }
+}

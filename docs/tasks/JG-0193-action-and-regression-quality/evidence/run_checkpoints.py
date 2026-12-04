@@ -57,6 +57,10 @@ def trial(binary, root, provider, task):
     options = ["--max-steps", str(initial_steps), "--max-tools", str(initial_tools),
                "--max-tokens", str(initial_tokens), "--max-runs", "1",
                "--review-before-completion", "--format-on-closeout", "format"]
+    initial = list(map(json.loads, (case / "seed.jsonl").read_text().splitlines()))
+    previous = next(row["run"] for row in reversed(initial) if row["kind"] == "run_started")
+    for command in initial[0]["task"]["allowed_commands"] + previous["granted_commands"]:
+        options.extend(["--allow-command", json.dumps(command)])
     for argument, key in (("max-output-tokens", "output_tokens"),
                           ("max-input-bytes", "input_bytes"),
                           ("request-timeout", "request_seconds"),
@@ -72,10 +76,13 @@ def trial(binary, root, provider, task):
                              env=env, stdout=log, stderr=subprocess.STDOUT, check=False)
     with (case / "events.jsonl").open("w") as stream:
         subprocess.run([binary, "status", *args, "--events"], stdout=stream, check=True)
-    initial = list(map(json.loads, (case / "seed.jsonl").read_text().splitlines()))
     recorded = list(map(json.loads, (case / "events.jsonl").read_text().splitlines()))
     assert recorded[:len(initial)] == initial
-    resumed, = (row["run"] for row in recorded[len(initial):] if row["kind"] == "run_started")
+    starts = [row["run"] for row in recorded[len(initial):] if row["kind"] == "run_started"]
+    if not starts:
+        return {"allowance": initial_tokens, "cli_exit": run.returncode,
+                "start_error": (case / "run.log").read_text()[:1000]}
+    resumed, = starts
     print(f"{case.name} reached a terminal outcome", flush=True)
     with (case / "judge.log").open("w") as log:
         graded = subprocess.run([sys.executable, "-I", BENCH / "grade.py", "judge", "--case", case],

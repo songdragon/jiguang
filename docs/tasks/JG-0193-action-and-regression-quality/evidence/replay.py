@@ -47,11 +47,29 @@ def build_fixture(out):
         (
             '            "model_error_messages": error_messages,',
             '            "model_error_messages": error_messages,\n'
+            '            "report": report,\n'
             '            "executed_reads": rows.iter().filter_map(|row| match &row.event {\n'
             '                Event::ToolStarted { intent } if matches!(intent.call, '
             'jiguang_core::ports::ToolCall::ReadFile { .. }) => Some(&intent.call),\n'
             '                _ => None,\n'
             '            }).collect::<Vec<_>>(),',
+        ),
+        (
+            '    match run.model.clone() {',
+            '    if let Some(path) = env::var_os("JIGUANG_PROBE_RUN") {\n'
+            '        run = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();\n'
+            '    }\n'
+            '    match run.model.clone() {',
+        ),
+        (
+            '            usage: Some(Usage {\n'
+            '                input_tokens: 1,\n'
+            '                output_tokens: 1,\n'
+            '            }),',
+            '            usage: Some(env::var_os("JIGUANG_PROBE_USAGE").map_or(\n'
+            '                Usage { input_tokens: 1, output_tokens: 1 },\n'
+            '                |path| serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap(),\n'
+            '            )),',
         ),
     )
     for old, new in changes:
@@ -121,11 +139,45 @@ def capture(binary, out, task, external_change=False):
     return json.loads(subprocess.check_output([binary, out, "1"], text=True, timeout=120, env=env))
 
 
+def replay_gpt_format(binary, out, actual):
+    original = BASE / "candidate/openai-search"
+    review.replay.checkpoint.prior.bench.prepare("search", out)
+    subprocess.run(["git", "apply", original / "candidate.diff"], cwd=out / "workspace", check=True)
+    old = Path((actual / "recorded-root.txt").read_text().strip())
+    text = (actual / "events.jsonl").read_text().replace(str(old), str(out))
+    events = list(map(json.loads, text.splitlines()))
+    original_end = next(i for i, row in enumerate(events) if row["kind"] == "run_settled") + 1
+    tape = out / "seed.jsonl"
+    tape.write_text("".join(json.dumps(row) + "\n" for row in events[:original_end]))
+    review.replay.checkpoint.install_cli_checkpoint(out, tape)
+    attempt = events[original_end:]
+    run = attempt[0]["run"]
+    assert run["budget"]["tokens"] == 5846 and run["budget"]["tools"] == 8
+    run["budget"]["steps"] = 1
+    edits = [row["intent"]["call"] for row in attempt
+             if row.get("intent", {}).get("call", {}).get("tool") == "edit_file"]
+    edit, = edits
+    receipt, = (row["usage"] for row in attempt if row["kind"] == "model_finished")
+    env = os.environ.copy()
+    for key, data in (("JIGUANG_PROBE_RUN", run), ("JIGUANG_REPLAY_EDIT", edit),
+                      ("JIGUANG_PROBE_USAGE", receipt)):
+        path = out / f"{key.lower()}.json"
+        path.write_text(json.dumps(data) + "\n")
+        env[key] = str(path)
+    result = json.loads(subprocess.check_output([binary, out, "1"], text=True, timeout=150, env=env))
+    grader = review.replay.checkpoint.prior.BENCH / "grade.py"
+    subprocess.run([sys.executable, "-I", grader, "judge", "--case", out],
+                   stdout=subprocess.DEVNULL, check=False)
+    result["independent_grade"] = json.loads((out / "grade.json").read_text())
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("out", "target", "sources"):
         parser.add_argument(f"--{key}", type=lambda value: Path(value).resolve(),
                             required=key != "sources")
+    parser.add_argument("--gpt-format", type=lambda value: Path(value).resolve())
     args = parser.parse_args()
     args.out.mkdir()
     binary = review.replay.build(args.sources or ROOT, args.out / "harness", args.target,
@@ -135,6 +187,8 @@ def main():
         "search-external-change": capture(binary, args.out / "changed", "search", external_change=True),
         "paging-first-missing-dependency": capture(binary, args.out / "events", "events"),
     }
+    if args.gpt_format:
+        results["gpt-format"] = replay_gpt_format(binary, args.out / "gpt-format", args.gpt_format)
     (args.out / "replay.json").write_text(json.dumps(results, indent=2) + "\n")
 
 
