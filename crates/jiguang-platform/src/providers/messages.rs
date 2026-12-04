@@ -135,6 +135,35 @@ struct PrefixReplay {
     assistant: Vec<Value>,
 }
 
+fn decoded_review_tokens(prepared: &[u8]) -> Option<u64> {
+    let wire: Value = serde_json::from_slice(prepared).ok()?;
+    if wire.get("tools").is_some() || wire.get("tool_choice").is_some() {
+        return None;
+    }
+    let [user] = wire["messages"].as_array()?.as_slice() else {
+        return None;
+    };
+    if user["role"] != "user" {
+        return None;
+    }
+    let text_units = |text: &str| {
+        text.bytes()
+            .map(|byte| if byte.is_ascii() { 3_u64 } else { 5 })
+            .sum::<u64>()
+    };
+    let system_units = text_units(wire["system"].as_str()?);
+    let blocks = user["content"].as_array()?;
+    let total = blocks.iter().try_fold(system_units, |units, block| {
+        if block["type"] != "text" {
+            return None;
+        }
+        Some(units.saturating_add(text_units(block["text"].as_str()?)))
+    })?;
+    // Count decoded text and leave room for the endpoint's message framing.
+    let framing = 256 + 32 * blocks.len() as u64;
+    Some(total.div_ceil(10).saturating_add(framing))
+}
+
 impl ModelAdapter for Messages {
     fn client_id(&self) -> &'static str {
         "jiguang-messages-v1"
@@ -172,7 +201,13 @@ impl ModelAdapter for Messages {
             self.input_estimate_method,
             InputEstimateMethod::DeepSeekFlashMessages
         )
-        .then(|| input_estimate(prepared, InputEstimateMethod::DeepSeekFlashCompactReview))
+        .then(|| {
+            let method = InputEstimateMethod::DeepSeekFlashCompactReview;
+            let encoded = input_estimate(prepared, method);
+            decoded_review_tokens(prepared)
+                .filter(|tokens| *tokens < encoded.tokens)
+                .map_or(encoded, |tokens| InputTokenEstimate { tokens, method })
+        })
     }
 
     fn prepare(&self, request: &ModelRequest<'_>) -> Result<Vec<u8>, ModelError> {
@@ -1195,6 +1230,54 @@ mod tests {
         assert_eq!(multilingual.tokens, 141);
         assert!(estimate(endpoint, "deepseek-v4-pro", ascii).is_none());
         assert!(estimate("http://127.0.0.1/messages", "deepseek-flash", ascii).is_none());
+    }
+
+    #[test]
+    fn compact_review_charges_decoded_text_and_keeps_a_protocol_margin() {
+        let wire = json!({
+            "system": "Review against the original task.",
+            "messages": [{"role": "user", "content": [
+                {"type": "text", "text": "let value = \"example\";\n".repeat(100)},
+                {"type": "text", "text": "验收证据".repeat(50)}
+            ]}]
+        });
+        let compact = serde_json::to_vec(&wire).unwrap();
+        let padded = serde_json::to_vec_pretty(&wire).unwrap();
+        let adapter = Messages::new(
+            MessagesVendor::DeepSeek,
+            DEEPSEEK_MESSAGES_ENDPOINT,
+            "deepseek-flash",
+            None,
+            MessagesThinking::Disabled,
+            None,
+        )
+        .unwrap();
+        let method = InputEstimateMethod::DeepSeekFlashCompactReview;
+        let expected = decoded_review_tokens(&compact).unwrap();
+        let ascii: u64 = "Review against the original task.".len() as u64
+            + 100 * "let value = \"example\";\n".len() as u64;
+        let other = 50 * "验收证据".len() as u64;
+        assert_eq!(expected, (3 * ascii + 5 * other).div_ceil(10) + 320);
+        assert!(expected < input_estimate(&compact, method).tokens);
+        for prepared in [&compact, &padded] {
+            let estimate = adapter.estimate_compact_review_input(prepared).unwrap();
+            assert_eq!(estimate.tokens, expected);
+            assert!(matches!(
+                estimate.method,
+                InputEstimateMethod::DeepSeekFlashCompactReview
+            ));
+        }
+        let mut interactive = wire;
+        interactive["tools"] = json!([{"name": "read_file"}]);
+        let interactive = serde_json::to_vec(&interactive).unwrap();
+        assert_eq!(decoded_review_tokens(&interactive), None);
+        assert_eq!(
+            adapter
+                .estimate_compact_review_input(&interactive)
+                .unwrap()
+                .tokens,
+            input_estimate(&interactive, method).tokens
+        );
     }
 
     #[test]

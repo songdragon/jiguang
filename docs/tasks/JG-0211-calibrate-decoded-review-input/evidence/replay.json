@@ -1,0 +1,348 @@
+{
+  "first_candidate": {
+    "input_bytes": 21683,
+    "repeated_read_receipts": 0
+  },
+  "fixture_request_bytes": 20717,
+  "message": "Captured the next request locally.",
+  "model_error_messages": [],
+  "outcome": "needs_input",
+  "remaining": 9177,
+  "report": {
+    "estimated_tokens": 0,
+    "known_tokens": 2,
+    "message": "Captured the next request locally.",
+    "missing_checks": [],
+    "missing_criteria": [],
+    "outcome": "needs_input",
+    "steps": 1,
+    "token_budget_overrun": 0,
+    "tools": 0,
+    "unmeasured_requests": 0,
+    "verified_checks": [
+      {
+        "argv": [
+          "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+          "-I",
+          "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+          "behavior",
+          "--case",
+          "/private/tmp/jg218-review-offline/deepseek-events"
+        ],
+        "artifacts": [
+          {
+            "bytes": 31,
+            "id": "699ecdd8d1d7880b86c2c1b147d8940432f8931ceb157956b77e68d50363ad89",
+            "truncated": false
+          },
+          {
+            "bytes": 72,
+            "id": "99f71393b9903dca098310bb446022a4bdee195ea9996f351a787195555210a6",
+            "truncated": false
+          }
+        ],
+        "criterion_id": "behavior",
+        "evidence": {
+          "after": {
+            "fingerprint": "0034a81f988366fd7b250b0925f437cb05c8301673613620e515df414c25bbe5",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "argv": [
+            "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+            "-I",
+            "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+            "behavior",
+            "--case",
+            "/private/tmp/jg218-review-offline/deepseek-events"
+          ],
+          "before": {
+            "fingerprint": "0034a81f988366fd7b250b0925f437cb05c8301673613620e515df414c25bbe5",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "criterion_id": "behavior",
+          "exit_code": 0,
+          "task_revision": 1
+        }
+      },
+      {
+        "argv": [
+          "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+          "-I",
+          "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+          "compile",
+          "--case",
+          "/private/tmp/jg218-review-offline/deepseek-events"
+        ],
+        "artifacts": [
+          {
+            "bytes": 0,
+            "id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "truncated": false
+          },
+          {
+            "bytes": 4099,
+            "id": "c1c3a8dea700d29653f1d3b64bb2f9a9d24411fe3d77a78a53c647aaad10e3ec",
+            "truncated": false
+          }
+        ],
+        "criterion_id": "compile",
+        "evidence": {
+          "after": {
+            "fingerprint": "0034a81f988366fd7b250b0925f437cb05c8301673613620e515df414c25bbe5",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "argv": [
+            "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+            "-I",
+            "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+            "compile",
+            "--case",
+            "/private/tmp/jg218-review-offline/deepseek-events"
+          ],
+          "before": {
+            "fingerprint": "0034a81f988366fd7b250b0925f437cb05c8301673613620e515df414c25bbe5",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "criterion_id": "compile",
+          "exit_code": 0,
+          "task_revision": 1
+        }
+      },
+      {
+        "argv": [
+          "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+          "-I",
+          "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+          "format",
+          "--case",
+          "/private/tmp/jg218-review-offline/deepseek-events"
+        ],
+        "artifacts": [
+          {
+            "bytes": 0,
+            "id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "truncated": false
+          },
+          {
+            "bytes": 0,
+            "id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "truncated": false
+          }
+        ],
+        "criterion_id": "format",
+        "evidence": {
+          "after": {
+            "fingerprint": "0034a81f988366fd7b250b0925f437cb05c8301673613620e515df414c25bbe5",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "argv": [
+            "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+            "-I",
+            "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+            "format",
+            "--case",
+            "/private/tmp/jg218-review-offline/deepseek-events"
+          ],
+          "before": {
+            "fingerprint": "0034a81f988366fd7b250b0925f437cb05c8301673613620e515df414c25bbe5",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "criterion_id": "format",
+          "exit_code": 0,
+          "task_revision": 1
+        }
+      },
+      {
+        "argv": [
+          "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+          "-I",
+          "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+          "quality",
+          "--case",
+          "/private/tmp/jg218-review-offline/deepseek-events"
+        ],
+        "artifacts": [
+          {
+            "bytes": 11247,
+            "id": "df3d33ead81128f4096999dcfcd9bdc6ae04fee0103019cacbd8dcebc7e02824",
+            "truncated": false
+          },
+          {
+            "bytes": 2248,
+            "id": "67e830b02de08687f2c31aa25131b2bbb8168b696d966456e0d093a0bdd64fb5",
+            "truncated": false
+          }
+        ],
+        "criterion_id": "quality",
+        "evidence": {
+          "after": {
+            "fingerprint": "0034a81f988366fd7b250b0925f437cb05c8301673613620e515df414c25bbe5",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "argv": [
+            "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+            "-I",
+            "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py",
+            "quality",
+            "--case",
+            "/private/tmp/jg218-review-offline/deepseek-events"
+          ],
+          "before": {
+            "fingerprint": "0034a81f988366fd7b250b0925f437cb05c8301673613620e515df414c25bbe5",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "criterion_id": "quality",
+          "exit_code": 0,
+          "task_revision": 1
+        }
+      },
+      {
+        "argv": [
+          "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+          "-I",
+          "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0089-stable-regression-repair/evidence/check_order_regression.py",
+          "--case",
+          "/private/tmp/jg218-review-offline/deepseek-events"
+        ],
+        "artifacts": [
+          {
+            "bytes": 47,
+            "id": "7171c006aee46c688e2335773356b16d6899786d7e675f00117dabc1b8cbf17d",
+            "truncated": false
+          },
+          {
+            "bytes": 0,
+            "id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "truncated": false
+          }
+        ],
+        "criterion_id": "regression",
+        "evidence": {
+          "after": {
+            "fingerprint": "0034a81f988366fd7b250b0925f437cb05c8301673613620e515df414c25bbe5",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "argv": [
+            "/Users/songdragon/.pyenv/versions/3.14.8/bin/python3",
+            "-I",
+            "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0089-stable-regression-repair/evidence/check_order_regression.py",
+            "--case",
+            "/private/tmp/jg218-review-offline/deepseek-events"
+          ],
+          "before": {
+            "fingerprint": "0034a81f988366fd7b250b0925f437cb05c8301673613620e515df414c25bbe5",
+            "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+          },
+          "criterion_id": "regression",
+          "exit_code": 0,
+          "task_revision": 1
+        }
+      }
+    ],
+    "workspace_diff": {
+      "bytes": 14252,
+      "id": "843c1d0afe8804f0371f0ff664e38d3b0f0aae5da70747afc9dc080285b02e8e",
+      "truncated": false
+    },
+    "workspace_snapshot": {
+      "fingerprint": "0034a81f988366fd7b250b0925f437cb05c8301673613620e515df414c25bbe5",
+      "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+    }
+  },
+  "reservation": {
+    "input": {
+      "method": "deep_seek_flash_compact_review",
+      "tokens": 6585
+    },
+    "output_tokens": 2592
+  },
+  "wire_facts": {
+    "allows_unwired_public_method": false,
+    "cli_ready": false,
+    "complete_diff_bytes": null,
+    "has_baseline_assertion_tail": false,
+    "has_changed_arity_caller": false,
+    "has_cli_tool_result_fields": false,
+    "has_current_edit_version_guidance": false,
+    "has_current_failure": false,
+    "has_edit_parameter_feedback": false,
+    "has_fixture_helpers": false,
+    "has_project_instructions": true,
+    "has_read_only_dependency_caller": false,
+    "has_scoped_result_assertion": false,
+    "has_separate_helper_guidance": false,
+    "has_shared_arity_repair": false,
+    "has_tool_description_anchor": false,
+    "has_two_run_fixture_contract": false,
+    "has_unchanged_tool_docs": false,
+    "has_verify_fixture": false,
+    "has_wiring_anchors": false,
+    "implementation_path": null,
+    "includes_local_compatibility_guidance": false,
+    "includes_new_method_body_guidance": false,
+    "numbered_edit_scope": null,
+    "repeated_read_receipts": 0,
+    "requires_new_method_calls": false,
+    "source": [],
+    "thinking": "enabled",
+    "tools": [],
+    "verified_check_count": 5
+  },
+  "wire_candidates": [
+    {
+      "bytes": 21683,
+      "input_standard": 10970,
+      "items": [
+        "other",
+        "other",
+        "task",
+        "feedback"
+      ],
+      "requested_output": 6000,
+      "tools": []
+    },
+    {
+      "bytes": 20717,
+      "input_standard": 10487,
+      "items": [
+        "other",
+        "other",
+        "task",
+        "feedback"
+      ],
+      "requested_output": 6000,
+      "tools": []
+    },
+    {
+      "bytes": 20717,
+      "input_standard": 10487,
+      "items": [
+        "other",
+        "other",
+        "task",
+        "feedback"
+      ],
+      "requested_output": 2592,
+      "tools": []
+    }
+  ],
+  "request": {
+    "at_ms": 1796365684929,
+    "attempt": 1,
+    "completion_only": true,
+    "contract_review": true,
+    "input_bytes": 20717,
+    "kind": "model_started",
+    "run_id": "offline-review-decoded-budget",
+    "schema_version": 1,
+    "seq": 138,
+    "task_id": "1efbc5f0-511a-4da2-a4a8-02801d58a319",
+    "token_reservation": {
+      "input": {
+        "method": "deep_seek_flash_compact_review",
+        "tokens": 6585
+      },
+      "output_tokens": 2592
+    }
+  }
+}
