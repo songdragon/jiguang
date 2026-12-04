@@ -761,7 +761,8 @@ impl Context<'_> {
             "goal": self.task.goal_without_registered_commands(),
             "constraints": self.task.constraints,
             "changed_paths": self.changed_paths,
-            "verified_criteria": self.task.acceptance_criteria.iter().map(|check| &check.id).collect::<Vec<_>>(),
+            "current_workspace_fingerprint": self.workspace.fingerprint,
+            "passing_checks_on_current_workspace": self.review_check_evidence(),
         });
         let mut items = vec![
             PromptItem::Instructions(
@@ -2468,6 +2469,18 @@ mod tests {
             let request = context.review_closeout_request(&delta, 2048);
             assert!(!request.allow_tools);
             assert_eq!(request.max_output_tokens, 1536);
+            if !formatted {
+                assert!(
+                    matches!(request.items.get(1), Some(PromptItem::VerifiedCloseout(evidence))
+                        if serde_json::from_str::<serde_json::Value>(evidence).is_ok_and(|facts| {
+                            facts["current_workspace_fingerprint"] == "passing-workspace"
+                                && facts["passing_checks_on_current_workspace"] == json!([
+                                    {"criterion_id": "behavior", "exit_code": 0}
+                                ])
+                        })
+                    )
+                );
+            }
             assert!(
                 matches!(request.items.last(), Some(PromptItem::TaskProjection(facts))
                     if facts["failed_checks_before_first_recorded_edit"] == json!([{

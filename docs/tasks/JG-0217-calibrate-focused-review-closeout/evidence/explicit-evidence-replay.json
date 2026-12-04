@@ -1,0 +1,29 @@
+{
+  "bytes": 7440,
+  "request_sha256": "947369c9131c978b84f72b0a701b183a0fe645b96d11a5ccef40871d309000d6",
+  "reservation": {
+    "input": {
+      "method": "receipt_calibrated",
+      "tokens": 4288
+    },
+    "output_tokens": 402
+  },
+  "provider_requests": 0,
+  "workspace_fingerprint": "475233fc60f7f6dc40c9ebe9a48f71a29c30f51111a24fa38e214a0d0ccd529a",
+  "passing_checks": {
+    "behavior": 0,
+    "compile": 0,
+    "format": 0,
+    "quality": 0,
+    "regression": 0
+  },
+  "historical_evidence": [
+    {
+      "criterion_id": "behavior",
+      "evidence": {
+        "exit_code": 1,
+        "workspace_fingerprint": "0ed9d874a9677d2baf35d3cf033359a818e4f7e7a9d3b82ce8471b23360b7b48"
+      }
+    }
+  ]
+}
