@@ -62,14 +62,15 @@ def capture(binary, directory, vendor, end, private_replay):
     return facts
 
 
-def capture_repair(binary, directory, steps):
-    replay.checkpoint.prior.bench.prepare("search", directory)
-    subprocess.run(["git", "apply", GPT_REPAIR / "candidate.diff"],
-                   cwd=directory / "workspace", check=True)
-    old_workspace = Path((GPT_REPAIR / "task.txt").read_text().splitlines()[0]
+def capture_coding(binary, directory, archived, task, steps):
+    replay.checkpoint.prior.bench.prepare(task, directory)
+    patch = archived / "candidate.diff"
+    if patch.stat().st_size:
+        subprocess.run(["git", "apply", patch], cwd=directory / "workspace", check=True)
+    old_workspace = Path((archived / "task.txt").read_text().splitlines()[0]
                          .split()[-1].removesuffix("."))
-    events = (GPT_REPAIR / "events.jsonl").read_text().replace(str(old_workspace.parent),
-                                                               str(directory))
+    events = (archived / "events.jsonl").read_text().replace(str(old_workspace.parent),
+                                                           str(directory))
     tape = directory / "seed.jsonl"
     tape.write_text(events)
     replay.checkpoint.install_cli_checkpoint(directory, tape)
@@ -86,7 +87,14 @@ def main():
     fixture = args.out / "capture.rs"
     template = (CHECKPOINT / "prepare_request.rs").read_text()
     marker = '        "has_verify_fixture": items.clone().any(|text| {'
+    reply = "            None => ModelTurn::NeedsInput {"
     assert template.count(marker) == 1
+    assert template.count(reply) == 1
+    template = template.replace(reply, """            None if self.wire_facts.as_ref().is_some_and(|facts|
+                facts["tools"].as_array().is_some_and(Vec::is_empty)) => ModelTurn::Finish {
+                    message: json!({"outcome": "needs_input", "message": "Captured the next request locally."}).to_string(),
+                },
+""" + reply)
     fixture.write_text(template.replace(
         marker,
         '        "has_missing_fake_acceptance_hint": items.clone().any(|text| '
@@ -105,7 +113,12 @@ def main():
         reports[label] = capture(binary, args.out / label, vendor, end, private)
     for steps in (1, 2):
         label = f"openai-registered-repair-{steps}-requests"
-        reports[label] = capture_repair(binary, args.out / label, steps)
+        reports[label] = capture_coding(binary, args.out / label, GPT_REPAIR, "search", steps)
+    current = Path(__file__).resolve().parent / "candidate/openai-search"
+    if current.is_dir():
+        for steps in (1, 26):
+            label = f"openai-verified-search-{steps}-requests"
+            reports[label] = capture_coding(binary, args.out / label, current, "search", steps)
     (args.out / "replay.json").write_text(json.dumps(reports, indent=2) + "\n")
 
 

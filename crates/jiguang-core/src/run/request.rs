@@ -292,7 +292,7 @@ enum RequestMode<'a, 'r> {
     Completion,
     VerifiedCloseout,
     AssertionCloseout,
-    ReviewCloseout(&'a serde_json::Value),
+    ReviewCloseout(&'a ContractReview, &'a serde_json::Value),
     RetainedReview(&'a ContractReview, &'a RetainedReviewEvidence),
     ReviewDecision {
         review: &'a ContractReview,
@@ -463,7 +463,7 @@ impl<'a> RequestMode<'a, '_> {
             Self::Completion
                 | Self::VerifiedCloseout
                 | Self::AssertionCloseout
-                | Self::ReviewCloseout(_)
+                | Self::ReviewCloseout(..)
                 | Self::ReviewDecision { .. }
                 | Self::RetainedReview(..)
         )
@@ -552,7 +552,7 @@ impl<'a> RequestMode<'a, '_> {
                         review
                             .verified_review_delta
                             .as_ref()
-                            .map(Self::ReviewCloseout)
+                            .map(|delta| Self::ReviewCloseout(review, delta))
                     })
                     .or_else(|| {
                         let full_diff = review.has_complete_text_diff();
@@ -560,6 +560,14 @@ impl<'a> RequestMode<'a, '_> {
                             && (full_diff || compact && context.has_review_hunk(review)))
                         .then_some(Self::ReviewDecision { review, full_diff })
                     })
+            }
+            Self::ReviewCloseout(review, _)
+                if review.unmodified_named_path.is_none() && review.has_complete_text_diff() =>
+            {
+                Some(Self::ReviewDecision {
+                    review,
+                    full_diff: true,
+                })
             }
             Self::ReviewDecision {
                 review,
@@ -634,7 +642,7 @@ impl<'a> RequestMode<'a, '_> {
                 }
             )
             && standard.tokens > preferred_input;
-        if (matches!(self, Self::ReviewCloseout(_)) || retrying_full_review)
+        if (matches!(self, Self::ReviewCloseout(..)) || retrying_full_review)
             && model.supports_receipt_calibration()
             && let Some(estimate) = review_usage
                 .estimate_closeout(bytes)
@@ -1275,7 +1283,7 @@ pub(super) fn prepare_request(
             RequestMode::VerifiedCloseout => {
                 context.minimal_completion_request(output_tokens, completion_source())
             }
-            RequestMode::ReviewCloseout(delta) => {
+            RequestMode::ReviewCloseout(_, delta) => {
                 context.review_closeout_request(delta, output_tokens)
             }
             RequestMode::RetainedReview(review, evidence) => {

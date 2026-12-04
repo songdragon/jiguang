@@ -20,7 +20,7 @@ JG-0191 的同题运行把两处失败落到了实际账本。GPT 在工作树�
 - [x] 重放 JG-0190 的聚焦回归修复。在有目标版本与编辑证据的情况下，按至少还需一次
   修复请求的成本处理可选检索。新增拒绝信息需要可区分工具类型、范围和版本校验失败，
   并保持原有的路径、工作区及签名前缀约束。
-- [ ] 以同一份候选构建和同一套独立验收跑 GPT-6.2 Sol、DeepSeek Flash 及 GLM-5.4。
+- [x] 以同一份候选构建和同一套独立验收跑 GPT-6.2 Sol、DeepSeek Flash 及 GLM-5.4。
   用现有的搜索和分页桌面档案评分，记录完整交付、回归质量、实际用量和停止原因。
 
 ## 过程与取舍
@@ -59,3 +59,43 @@ JG-0191 的同题运行把两处失败落到了实际账本。GPT 在工作树�
 同一 CLI 构建使用原版搜索、分页输入及独立评分。各模型每题 26,000 任务 token，工具和
 时间额度按原归档设置。原桌面答复和补丁直接复用。只有完整通过独立检查的候选才进入故障注入评分。
 [运行器](evidence/run_matrix.py)
+
+## 实测结果
+
+冻结构建来自 `6c50183`，三种模型各两题、各一次冷启动。累计实报 119,619 token。
+[构建和归档摘要](evidence/candidate/manifest.json) · [独立评分和运行统计](evidence/candidate/matrix.json)
+
+| 模型 | 长行搜索 | 事件分页 | 实报 token |
+| --- | --- | --- | ---: |
+| GPT-6.2 Sol | 补丁独立 6/6，终审预检耗尽额度，故障注入 0/3 | 补丁独立 6/6，终审预检耗尽额度，故障注入 0/1 | 43,886 |
+| DeepSeek Flash | 首写前一次输出触顶，之后请求用户确认本地源码，无补丁 | 公开和保留行为通过，缺可运行的回归，独立 2/6 | 38,340 |
+| GLM-5.4 | 反复读取相同结果、无补丁，在独立范围门槛停止 | 有部分改动，缺规定文件，在独立范围门槛停止 | 37,393 |
+
+GPT 搜索这次交付了说明和可运行回归，独立评分比 JG-0189 的搜索样本提高。检查通过后，修订
+版的回归仍漏掉原基准的短行空格、首次匹配和长字面量字节上限。分页回归把两次执行建在不同
+Task，未检出只对同一 Task 首个 Run 生效的筛选错误。两份外部补丁可验收，吉光各自的终态
+仍是 `BudgetExhausted`。 [搜索补丁](evidence/candidate/openai-search/candidate.diff)
+· [分页补丁](evidence/candidate/openai-events/candidate.diff) · [搜索故障注入](evidence/search-mutation.json)
+· [分页故障注入](evidence/paging-mutation.json) · [分页注入程序](evidence/paging_mutation.py)
+
+Flash 搜索的第二个请求实耗 9,244 token，其中输出触及 6,000。该位置离线重放的下一条请求
+包含 `tools.rs` 的同版本 396–470、655–674 行，只允许编辑和请求外部输入。Flash 实测仍
+要求用户确认已发的 396–462 行，并询问 380–400 行。分页从独立行为通过进展到回归落盘，
+之后依次暴露 `predicates`、`assert_cmd`、`rusqlite` 均未在该测试 crate 声明。
+[搜索停止账本](evidence/candidate/deepseek-search/events.jsonl) · [输出截断后的重放](evidence/flash-truncated-actual-replay.json)
+· [分页账本](evidence/candidate/deepseek-events/events.jsonl)
+
+以原余额重放四条主要终态。GPT 搜索余 5,846 时，显式只剩一次请求可以发送含完整 diff 和
+五项验收证据的决策请求。保留原剩余请求数时，预检停在较贵的局部修复终审。
+GPT 分页、Flash 分页和 GLM 分页均仍不足以发送下一条。 [终态重放](evidence/terminal-replays.json)
+
+补充修正让超预算的局部修复终审改试完整 diff 决策。只有完整文本 diff 可用、且无待核对的命名
+文件时才允许切换。用同一个搜索终态、26 次剩余请求和 5,846 原余额重放，原本未送模，修正后
+预留 4,569 输入和 1,277 输出，发送了 8,212 字节的完整 diff 与五项检查结论，保持无工具。
+本地回放只验证请求和反馈协议。 [完整 diff 兜底重放](evidence/verified-search-closeout-replay.json)
+
+已复用 Antigravity、ZCode 的原补丁、答复和独立证据。Antigravity 两题独立均为 6/6，
+并检出上述搜索三类和分页一类故障。当前候选在这组对照上仍有差距。
+[原桌面基准](../JG-0073-blind-self-development/evidence/desktop-baseline/README.md)
+· [分页故障反例](../JG-0179-complete-cold-matrix/README.md)
+· [后续交付验证](../JG-0193-action-and-regression-quality/README.md)

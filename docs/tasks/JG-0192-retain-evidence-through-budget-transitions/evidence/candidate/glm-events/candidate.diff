@@ -1,0 +1,60 @@
+diff --git a/crates/jiguang-platform/src/storage/sqlite.rs b/crates/jiguang-platform/src/storage/sqlite.rs
+index 77d6d8c..4369292 100644
+--- a/crates/jiguang-platform/src/storage/sqlite.rs
++++ b/crates/jiguang-platform/src/storage/sqlite.rs
+@@ -133,6 +133,55 @@ impl EventStore for SqliteStore {
+         Ok(envelope)
+     }
+ 
++    /// Reads at most `limit` events for `task_id` with `seq > after` in
++    /// ascending sequence order, optionally filtered to `run_id`.
++    pub fn read_events_page(
++        &self,
++        task_id: &str,
++        after: u64,
++        run_id: Option<&str>,
++        limit: Option<u64>,
++    ) -> Result<Vec<Envelope>, String> {
++        if after > i64::MAX as u64 {
++            return Ok(Vec::new());
++        }
++        let mut sql = String::from(
++            "SELECT envelope FROM events WHERE task_id = ?1 AND seq > ?2",
++        );
++        if run_id.is_some() {
++            sql.push_str(" AND json_extract(envelope, '$.run_id') = ?3");
++        }
++        sql.push_str(" ORDER BY seq");
++        if limit.is_some() {
++            sql.push_str(" LIMIT ?4");
++        }
++        let mut query = self.0.prepare(&sql).map_err(db_error)?;
++        let rows = match (run_id, limit) {
++            (Some(run_id), Some(limit)) => query
++                .query_map(params![task_id, after, run_id, limit], |row| {
++                    row.get::<_, String>(0)
++                })
++                .map_err(db_error)?,
++            (Some(run_id), None) => query
++                .query_map(params![task_id, after, run_id], |row| {
++                    row.get::<_, String>(0)
++                })
++                .map_err(db_error)?,
++            (None, Some(limit)) => query
++                .query_map(params![task_id, after, limit], |row| {
++                    row.get::<_, String>(0)
++                })
++                .map_err(db_error)?,
++            (None, None) => {
++                query
++                    .query_map(params![task_id, after], |row| row.get::<_, String>(0))
++                    .map_err(db_error)?
++            }
++        };
++        rows.map(|row| serde_json::from_str(&row.map_err(db_error)?).map_err(db_error))
++            .collect()
++    }
++
+     fn read(&self, task_id: &str, after: u64) -> Result<Vec<Envelope>, String> {
+         let mut query = self
+             .0
