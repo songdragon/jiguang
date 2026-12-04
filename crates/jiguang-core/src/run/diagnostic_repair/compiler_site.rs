@@ -12,6 +12,7 @@ pub(super) const MODULE_PREFIX_LINES: usize = 32;
 pub(super) enum Kind {
     MissingFields,
     ArityMismatch { changed_call: Option<ChangedCall> },
+    GroupedArguments(GroupedCall),
     ArgumentTypeMismatch,
     MissingMethod { receiver: String },
     UnresolvedNames { last_line: usize },
@@ -20,6 +21,39 @@ pub(super) enum Kind {
 pub(super) struct ChangedCall {
     pub(super) line: usize,
     pub(super) new_text: Option<String>,
+}
+
+pub(super) struct GroupedCall {
+    caller: String,
+    call_line: usize,
+    type_line: usize,
+    invocation: String,
+    type_literal: String,
+}
+
+impl GroupedCall {
+    pub(super) fn read(&self) -> ToolCall {
+        ToolCall::ReadFile {
+            path: self.caller.clone(),
+            start_line: Some(self.call_line.saturating_sub(2).max(1)),
+            end_line: Some(self.type_line.saturating_add(12)),
+        }
+    }
+
+    pub(super) fn observed_source<'a>(&self, history: &'a [ToolExchange]) -> Option<&'a str> {
+        history.iter().rev().find_map(|entry| {
+            let source = source_at(entry, &self.caller, self.call_line, None)?;
+            let observes = |location, expected: &str| {
+                source
+                    .lines()
+                    .filter_map(numbered_row)
+                    .any(|(line, code)| line == location && code.trim_start().starts_with(expected))
+            };
+            (observes(self.call_line, &self.invocation)
+                && observes(self.type_line, &self.type_literal))
+            .then_some(source)
+        })
+    }
 }
 
 impl Kind {
@@ -38,6 +72,9 @@ impl Kind {
             }
             Self::ArityMismatch { .. } => {
                 "Reconcile the reported callers and the function definition while delivering the task's required behavior. Preserve shared callers and their behavior. When restoring a shared signature, give the changed caller a working implementation of its required behavior in the same edit. Use one edit_file call with exact observed source. The runtime reruns the registered compile check after the edit."
+            }
+            Self::GroupedArguments(_) => {
+                "The caller has already grouped its options. Define the missing options type and adapt the function in the indicated file to accept and use it. Match every field and the argument order shown in the current caller, which is read-only evidence. Preserve existing behavior and the task's defaults. Use one edit_file call with exact observed source. The runtime reruns compile."
             }
             Self::ArgumentTypeMismatch => {
                 "Reconcile the argument type with the call shown in the diagnostic. Trace the argument through the implementation against the original contract, including where validation, selection and ordering are stated. Repair type and resulting behavior in the target file. Use one edit_file call with exact observed source. The runtime reruns the registered compile check after the edit."
@@ -67,6 +104,11 @@ pub(super) fn from_failure(
 ) -> Option<DiagnosticRepair> {
     let mut lines = output.lines();
     let description = lines.find(|line| line.starts_with("error[E"))?;
+    if matches!(description.get(..12), Some("error[E0422]" | "error[E0061]"))
+        && let Some(repair) = grouped_call_repair(task, proof_index, output, history_before_check)
+    {
+        return Some(repair);
+    }
     if description.starts_with("error[E0425]: cannot find ") {
         return unresolved_names(task, proof_index, output, history_before_check);
     }
@@ -122,6 +164,63 @@ pub(super) fn from_failure(
         diagnostic,
         proof_index,
         cause: Cause::CompilerSite(kind),
+    })
+}
+
+fn grouped_call_repair(
+    task: &Task,
+    proof_index: usize,
+    output: &str,
+    history: &[ToolExchange],
+) -> Option<DiagnosticRepair> {
+    let mut blocks = output.split_once("error[")?.1.split("\nerror[");
+    let first = blocks.next()?;
+    let second = blocks.next()?;
+    if blocks.next().is_some() {
+        return None;
+    }
+    let (missing, arity) = if first.starts_with("E0422]: ") {
+        (first, second)
+    } else {
+        (second, first)
+    };
+    let mut missing = missing.lines();
+    let missing_type = missing
+        .next()?
+        .strip_prefix("E0422]: cannot find struct, variant or union type `")?;
+    let (name, module) = missing_type.split_once("` in module `")?;
+    let module = module.strip_suffix('`')?;
+    let (caller, type_line) = compiler_location(missing.next()?)?;
+    let mut arity_rows = arity.lines();
+    let description = arity_rows.next()?.strip_prefix("E0061]: ")?;
+    let (call_path, call_line) = compiler_location(arity_rows.next()?)?;
+    let (definition, line, diagnostic) = reported_definition(description, arity_rows)?;
+    if !is_rust_name(name)
+        || !is_rust_name(module)
+        || definition.file_stem()?.to_str()? != module
+        || caller != call_path
+        || caller == definition
+        || !(call_line..=call_line.saturating_add(16)).contains(&type_line)
+        || !task.names_path(caller)
+        || !task.names_path(definition)
+        || !super::super::early_checks::wrote_path(history, caller)
+    {
+        return None;
+    }
+    let function = reported_arity_function(arity, line)?;
+    let caller = GroupedCall {
+        caller: caller.to_str()?.into(),
+        call_line,
+        type_line,
+        invocation: format!("{module}::{function}("),
+        type_literal: format!("{module}::{name} {{"),
+    };
+    Some(DiagnosticRepair {
+        path: definition.to_str()?.into(),
+        hunk_line: line,
+        diagnostic: format!("Missing type {module}::{name} at the current call. {diagnostic}"),
+        proof_index,
+        cause: Cause::CompilerSite(Kind::GroupedArguments(caller)),
     })
 }
 
@@ -235,7 +334,7 @@ fn reported_arity_function(output: &str, line: usize) -> Option<&str> {
     let (_, declaration) = definition
         .lines()
         .take(5)
-        .filter_map(numbered_row)
+        .filter_map(|row| numbered_row(row.trim_start()))
         .find(|(number, _)| *number == line)?;
     let (_, declaration) = declaration.split_once("fn ")?;
     let (name, _) = declaration.split_once('(')?;
@@ -764,6 +863,64 @@ mod tests {
         assert!(arity_definition(&unrelated, header, caller).is_none());
         let outside = combined.replace("src/tool.rs:63", "src/other.rs:63");
         assert!(arity_definition(&outside, header, caller).is_none());
+    }
+
+    #[test]
+    fn groups_missing_options_type_and_arity_only_for_the_same_call() {
+        use crate::ports::{Effect, FileChange, ToolIntent, ToolResult};
+
+        let task = Task {
+            id: "task".into(),
+            revision: 1,
+            goal: "Update `src/commands.rs` and `src/handler.rs`.".into(),
+            constraints: vec![],
+            acceptance_criteria: vec![],
+            allowed_commands: vec![],
+        };
+        let history = [ToolExchange {
+            intent: ToolIntent {
+                execution_id: "caller-edit".into(),
+                batch_id: None,
+                call: ToolCall::EditFile {
+                    path: "src/commands.rs".into(),
+                    version_id: 1,
+                    edits: vec![],
+                },
+                effect: Effect::Files(vec![FileChange {
+                    path: "src/commands.rs".into(),
+                    before: Some("before".into()),
+                    after: "after".into(),
+                    preserve_displaced: true,
+                }]),
+                replay: None,
+            },
+            result: ToolResult::new(ToolStatus::Ok, ""),
+        }];
+        let output = concat!(
+            "error[E0422]: cannot find struct, variant or union type `Options` in module `handler`\n",
+            "  --> src/commands.rs:23:11\n",
+            "error[E0061]: wrong number of arguments\n",
+            "  --> src/commands.rs:20:5\n",
+            "note: function defined here\n",
+            "  --> src/handler.rs:10:12\n",
+            " 10 | pub fn run(\n",
+        );
+        let repair = from_failure(&task, 1, output, &history).unwrap();
+        let Cause::CompilerSite(Kind::GroupedArguments(caller)) = repair.cause else {
+            panic!("Expected a grouped argument repair.");
+        };
+        assert_eq!(repair.path, "src/handler.rs");
+        assert_eq!(caller.invocation, "handler::run(");
+        assert_eq!(caller.type_literal, "handler::Options {");
+        for mismatch in [
+            output.replace("commands.rs:23", "commands.rs:55"),
+            output.replace("module `handler`", "module `other`"),
+            output.replace("commands.rs:23", "other.rs:23"),
+            format!("{output}\nerror[E0599]: unrelated diagnostic"),
+        ] {
+            assert!(from_failure(&task, 1, &mismatch, &history).is_none());
+        }
+        assert!(from_failure(&task, 1, output, &[]).is_none());
     }
 
     #[test]

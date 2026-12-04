@@ -49,6 +49,10 @@ CLI 分派、处理函数和当前依赖签名，首次重新读取只涉及已�
 · [真实输出](evidence/bounded-binding-live/results.json)
 · [编译回执](evidence/bounded-binding-live/deepseek-events/events.jsonl)
 
+后续续作将同一调用位置的缺失类型和参数数量错误合并。编译器指向的模块、调用
+和选项类型均从当前源码核实后，修复才收束到定义文件。原调用作为只读证据，
+在定义文件中补齐与该调用匹配的类型和方法。编译器填充的行号空格按其诊断格式解析。
+
 本轮两次真实运行共 19,280 token。吉光本身通过格式检查、严格 Clippy 和锁定依赖
 的全工作区 294 项测试，Fake 20/20、恢复 4/4。冻结的桌面基准已复用，候选的质量、
 回归和终审仍在进行。 [Fake 验收](evidence/fake.json)

@@ -265,6 +265,13 @@ impl DiagnosticRepair {
             _ => None,
         };
         let caller_source = self.caller_source(history);
+        if matches!(
+            self.cause,
+            Cause::CompilerSite(compiler_site::Kind::GroupedArguments(_))
+        ) && caller_source.is_none()
+        {
+            return None;
+        }
         let module_source = source.and_then(|(version, _)| self.module_source(history, version));
         let line_edit = self
             .line_edit(source, caller_source, context)
@@ -753,6 +760,9 @@ impl DiagnosticRepair {
     }
 
     fn caller_source<'a>(&self, history: &'a [ToolExchange]) -> Option<&'a str> {
+        if let Cause::CompilerSite(compiler_site::Kind::GroupedArguments(caller)) = &self.cause {
+            return caller.observed_source(history);
+        }
         if let Cause::CompilerSite(compiler_site::Kind::ArityMismatch {
             changed_call: Some(site),
         }) = &self.cause
@@ -811,6 +821,12 @@ impl DiagnosticRepair {
     }
 
     fn read_supplemental_site(&self, history: &[ToolExchange]) -> Option<ToolCall> {
+        if let Cause::CompilerSite(compiler_site::Kind::GroupedArguments(caller)) = &self.cause {
+            return caller
+                .observed_source(history)
+                .is_none()
+                .then(|| caller.read());
+        }
         if self.supports_module_insertion() {
             return self
                 .recent_source(history)
@@ -1575,9 +1591,8 @@ impl RepairView<'_> {
                 || self
                     .module_source
                     .is_some_and(|source| assertion::contains_edit_source(source, &edit.old))
-                || self
-                    .caller_source
-                    .is_some_and(|source| assertion::contains_edit_source(source, &edit.old))
+                || (!matches!(self.focus.cause, Cause::CompilerSite(compiler_site::Kind::GroupedArguments(_)))
+                    && self.caller_source.is_some_and(|source| assertion::contains_edit_source(source, &edit.old)))
                 || self
                     .fixture_source
                     .is_some_and(|source| assertion::contains_edit_source(source, &edit.old))
@@ -1738,7 +1753,9 @@ impl RepairView<'_> {
             && matches!(self.stage, Stage::Edit)
             && matches!(
                 self.focus.cause,
-                Cause::CompilerSite(compiler_site::Kind::MissingFields)
+                Cause::CompilerSite(
+                    compiler_site::Kind::MissingFields | compiler_site::Kind::GroupedArguments(_)
+                )
             );
         let paired_edit = self.repairs_paired_signature();
         let display_source = |source: &str| {
@@ -1759,9 +1776,13 @@ impl RepairView<'_> {
             })
         });
         let related_source = match (&self.focus.cause, self.source) {
-            (Cause::CompilerSite(compiler_site::Kind::ArityMismatch { .. }), _) => {
-                self.caller_source
-            }
+            (
+                Cause::CompilerSite(
+                    compiler_site::Kind::ArityMismatch { .. }
+                    | compiler_site::Kind::GroupedArguments(_),
+                ),
+                _,
+            ) => self.caller_source,
             (
                 Cause::CompilerSite(compiler_site::Kind::MissingMethod { .. }),
                 Some((version, _)),
