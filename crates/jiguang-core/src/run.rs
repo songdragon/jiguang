@@ -625,7 +625,7 @@ async fn drive(
             assistant_replays: &ledger.assistant_replays,
             recovery_start: ledger.recovery_start,
         };
-        let repair_view = recovery.view(&context);
+        let mut repair_view = recovery.view(&context);
         let preparation_read = || {
             if ledger.run_attempts > 0 && context.failed_repair().is_none() {
                 return None;
@@ -656,6 +656,7 @@ async fn drive(
             bytes: request,
             completion_only,
             repair_only,
+            repair_inspection,
             compact_delivery,
             cli_contract,
             cli_edit_ready,
@@ -715,6 +716,12 @@ async fn drive(
                 }
             }
         };
+        if repair_only
+            && !repair_inspection
+            && let Some(view) = &mut repair_view
+        {
+            view.remove_sibling_inspection();
+        }
         let dispatch_focused_checks = repair_only
             && repair_view
                 .as_ref()

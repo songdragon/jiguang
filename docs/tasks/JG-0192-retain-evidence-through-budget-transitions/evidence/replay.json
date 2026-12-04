@@ -1,0 +1,695 @@
+{
+  "before": {
+    "openai-closeout": {
+      "first_candidate": {
+        "input_bytes": 40074,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": 5590,
+      "message": "Model request limit reached (1/1). 8858 task-budget tokens remain.",
+      "model_error_messages": [
+        "A completion-only request cannot execute tools."
+      ],
+      "outcome": "budget_exhausted",
+      "remaining": 8860,
+      "reservation": {
+        "input": {
+          "method": "encoded_bytes",
+          "tokens": 5718
+        },
+        "output_tokens": 3000
+      },
+      "wire_facts": {
+        "allows_unwired_public_method": false,
+        "cli_ready": false,
+        "complete_diff_bytes": null,
+        "has_baseline_assertion_tail": false,
+        "has_changed_arity_caller": false,
+        "has_cli_tool_result_fields": false,
+        "has_current_edit_version_guidance": false,
+        "has_current_failure": false,
+        "has_edit_parameter_feedback": false,
+        "has_fixture_helpers": false,
+        "has_project_instructions": true,
+        "has_read_only_dependency_caller": false,
+        "has_scoped_result_assertion": false,
+        "has_separate_helper_guidance": false,
+        "has_shared_arity_repair": false,
+        "has_tool_description_anchor": false,
+        "has_two_run_fixture_contract": false,
+        "has_unchanged_tool_docs": false,
+        "has_verify_fixture": false,
+        "has_wiring_anchors": false,
+        "implementation_path": null,
+        "includes_local_compatibility_guidance": false,
+        "includes_new_method_body_guidance": false,
+        "numbered_edit_scope": null,
+        "repeated_read_receipts": 0,
+        "requires_new_method_calls": false,
+        "source": [],
+        "thinking": null,
+        "tools": [],
+        "verified_check_count": null
+      }
+    },
+    "flash-first-trim": {
+      "first_candidate": {
+        "input_bytes": 23307,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": 9593,
+      "message": "Captured the next request locally.",
+      "model_error_messages": [],
+      "outcome": "needs_input",
+      "remaining": 8142,
+      "reservation": {
+        "input": {
+          "method": "deep_seek_flash_messages",
+          "tokens": 4925
+        },
+        "output_tokens": 3000
+      },
+      "wire_facts": {
+        "allows_unwired_public_method": false,
+        "cli_ready": false,
+        "complete_diff_bytes": null,
+        "has_baseline_assertion_tail": false,
+        "has_changed_arity_caller": false,
+        "has_cli_tool_result_fields": false,
+        "has_current_edit_version_guidance": false,
+        "has_current_failure": false,
+        "has_edit_parameter_feedback": false,
+        "has_fixture_helpers": false,
+        "has_project_instructions": true,
+        "has_read_only_dependency_caller": false,
+        "has_scoped_result_assertion": false,
+        "has_separate_helper_guidance": false,
+        "has_shared_arity_repair": false,
+        "has_tool_description_anchor": false,
+        "has_two_run_fixture_contract": false,
+        "has_unchanged_tool_docs": false,
+        "has_verify_fixture": false,
+        "has_wiring_anchors": false,
+        "implementation_path": null,
+        "includes_local_compatibility_guidance": false,
+        "includes_new_method_body_guidance": false,
+        "numbered_edit_scope": null,
+        "repeated_read_receipts": 0,
+        "requires_new_method_calls": false,
+        "source": [],
+        "thinking": "enabled",
+        "tools": [
+          {
+            "name": "list_files",
+            "paths": null
+          },
+          {
+            "name": "read_file",
+            "paths": null
+          },
+          {
+            "name": "read_artifact",
+            "paths": null
+          },
+          {
+            "name": "search",
+            "paths": null
+          },
+          {
+            "name": "write_file",
+            "paths": null
+          },
+          {
+            "name": "verify",
+            "paths": null
+          },
+          {
+            "name": "request_input",
+            "paths": null
+          },
+          {
+            "name": "edit_file",
+            "paths": null
+          }
+        ],
+        "verified_check_count": null
+      }
+    },
+    "flash-terminal-budget": {
+      "first_candidate": {
+        "input_bytes": 20592,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": null,
+      "message": "Token budget has 2343 remaining. Required context is estimated at 3597 input tokens and needs 16 output tokens.",
+      "model_error_messages": [],
+      "outcome": "budget_exhausted",
+      "remaining": 2343,
+      "reservation": null,
+      "wire_facts": null
+    },
+    "openai-registered-repair-1-requests": {
+      "first_candidate": {
+        "input_bytes": 15430,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": 15430,
+      "message": "Captured the next request locally.",
+      "model_error_messages": [],
+      "outcome": "needs_input",
+      "remaining": 8525,
+      "reservation": {
+        "input": {
+          "method": "receipt_calibrated",
+          "tokens": 4596
+        },
+        "output_tokens": 3929
+      },
+      "wire_facts": {
+        "allows_unwired_public_method": false,
+        "cli_ready": false,
+        "complete_diff_bytes": null,
+        "has_baseline_assertion_tail": false,
+        "has_changed_arity_caller": false,
+        "has_cli_tool_result_fields": false,
+        "has_current_edit_version_guidance": false,
+        "has_current_failure": false,
+        "has_edit_parameter_feedback": false,
+        "has_fixture_helpers": false,
+        "has_project_instructions": false,
+        "has_read_only_dependency_caller": false,
+        "has_scoped_result_assertion": false,
+        "has_separate_helper_guidance": false,
+        "has_shared_arity_repair": false,
+        "has_tool_description_anchor": false,
+        "has_two_run_fixture_contract": false,
+        "has_unchanged_tool_docs": false,
+        "has_verify_fixture": false,
+        "has_wiring_anchors": false,
+        "implementation_path": null,
+        "includes_local_compatibility_guidance": false,
+        "includes_new_method_body_guidance": false,
+        "numbered_edit_scope": null,
+        "repeated_read_receipts": 0,
+        "requires_new_method_calls": false,
+        "source": [],
+        "thinking": null,
+        "tools": [
+          {
+            "name": "read_file",
+            "paths": null
+          },
+          {
+            "name": "search",
+            "paths": [
+              "crates/jiguang-cli/tests"
+            ]
+          },
+          {
+            "name": "edit_file",
+            "paths": [
+              "crates/jiguang-cli/tests/search_preview.rs"
+            ]
+          }
+        ],
+        "verified_check_count": null
+      }
+    },
+    "openai-registered-repair-2-requests": {
+      "first_candidate": {
+        "input_bytes": 15430,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": 15430,
+      "message": "Captured the next request locally.",
+      "model_error_messages": [],
+      "outcome": "needs_input",
+      "remaining": 8525,
+      "reservation": {
+        "input": {
+          "method": "receipt_calibrated",
+          "tokens": 4596
+        },
+        "output_tokens": 3929
+      },
+      "wire_facts": {
+        "allows_unwired_public_method": false,
+        "cli_ready": false,
+        "complete_diff_bytes": null,
+        "has_baseline_assertion_tail": false,
+        "has_changed_arity_caller": false,
+        "has_cli_tool_result_fields": false,
+        "has_current_edit_version_guidance": false,
+        "has_current_failure": false,
+        "has_edit_parameter_feedback": false,
+        "has_fixture_helpers": false,
+        "has_project_instructions": false,
+        "has_read_only_dependency_caller": false,
+        "has_scoped_result_assertion": false,
+        "has_separate_helper_guidance": false,
+        "has_shared_arity_repair": false,
+        "has_tool_description_anchor": false,
+        "has_two_run_fixture_contract": false,
+        "has_unchanged_tool_docs": false,
+        "has_verify_fixture": false,
+        "has_wiring_anchors": false,
+        "implementation_path": null,
+        "includes_local_compatibility_guidance": false,
+        "includes_new_method_body_guidance": false,
+        "numbered_edit_scope": null,
+        "repeated_read_receipts": 0,
+        "requires_new_method_calls": false,
+        "source": [],
+        "thinking": null,
+        "tools": [
+          {
+            "name": "read_file",
+            "paths": null
+          },
+          {
+            "name": "search",
+            "paths": [
+              "crates/jiguang-cli/tests"
+            ]
+          },
+          {
+            "name": "edit_file",
+            "paths": [
+              "crates/jiguang-cli/tests/search_preview.rs"
+            ]
+          }
+        ],
+        "verified_check_count": null
+      }
+    }
+  },
+  "after": {
+    "openai-closeout": {
+      "first_candidate": {
+        "input_bytes": 40074,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": 8040,
+      "message": "Model request limit reached (1/1). 8858 task-budget tokens remain.",
+      "model_error_messages": [
+        "A completion-only request cannot execute tools."
+      ],
+      "outcome": "budget_exhausted",
+      "remaining": 8860,
+      "reservation": {
+        "input": {
+          "method": "encoded_bytes",
+          "tokens": 8168
+        },
+        "output_tokens": 691
+      },
+      "wire_facts": {
+        "allows_unwired_public_method": false,
+        "cli_ready": false,
+        "complete_diff_bytes": null,
+        "has_baseline_assertion_tail": false,
+        "has_changed_arity_caller": false,
+        "has_cli_tool_result_fields": false,
+        "has_current_edit_version_guidance": false,
+        "has_current_failure": false,
+        "has_edit_parameter_feedback": false,
+        "has_fixture_helpers": false,
+        "has_missing_fake_acceptance_hint": false,
+        "has_project_instructions": true,
+        "has_read_only_dependency_caller": false,
+        "has_scoped_result_assertion": false,
+        "has_separate_helper_guidance": false,
+        "has_shared_arity_repair": false,
+        "has_tool_description_anchor": false,
+        "has_two_run_fixture_contract": false,
+        "has_unchanged_tool_docs": false,
+        "has_verify_fixture": false,
+        "has_wiring_anchors": false,
+        "implementation_path": null,
+        "includes_local_compatibility_guidance": false,
+        "includes_new_method_body_guidance": false,
+        "numbered_edit_scope": null,
+        "repeated_read_receipts": 0,
+        "requires_new_method_calls": false,
+        "source": [
+          {
+            "line_coverage": [
+              1419,
+              1432,
+              1433,
+              1434,
+              1435,
+              1436,
+              1437,
+              1438,
+              1439,
+              1440,
+              1441,
+              1442,
+              1443,
+              1444,
+              1445,
+              1446,
+              1447,
+              1448,
+              1449,
+              1450
+            ],
+            "path": "crates/jiguang-core/src/run/diagnostic_repair.rs",
+            "shows_caller": false,
+            "shows_cli_argument": false,
+            "shows_definition": false,
+            "shows_storage_boundary": false,
+            "shows_storage_declaration": false,
+            "shows_store_read": false,
+            "version_id": 7
+          },
+          {
+            "line_coverage": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39
+            ],
+            "path": "crates/jiguang-core/src/run/delivery.rs",
+            "shows_caller": false,
+            "shows_cli_argument": false,
+            "shows_definition": false,
+            "shows_storage_boundary": false,
+            "shows_storage_declaration": false,
+            "shows_store_read": false,
+            "version_id": 6
+          }
+        ],
+        "thinking": null,
+        "tools": [],
+        "verified_check_count": null
+      }
+    },
+    "flash-first-trim": {
+      "first_candidate": {
+        "input_bytes": 23307,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": 12127,
+      "message": "Captured the next request locally.",
+      "model_error_messages": [],
+      "outcome": "needs_input",
+      "remaining": 8142,
+      "reservation": {
+        "input": {
+          "method": "deep_seek_flash_messages",
+          "tokens": 6192
+        },
+        "output_tokens": 1950
+      },
+      "wire_facts": {
+        "allows_unwired_public_method": false,
+        "cli_ready": false,
+        "complete_diff_bytes": null,
+        "has_baseline_assertion_tail": false,
+        "has_changed_arity_caller": false,
+        "has_cli_tool_result_fields": false,
+        "has_current_edit_version_guidance": false,
+        "has_current_failure": false,
+        "has_edit_parameter_feedback": false,
+        "has_fixture_helpers": false,
+        "has_missing_fake_acceptance_hint": false,
+        "has_project_instructions": true,
+        "has_read_only_dependency_caller": false,
+        "has_scoped_result_assertion": false,
+        "has_separate_helper_guidance": false,
+        "has_shared_arity_repair": false,
+        "has_tool_description_anchor": false,
+        "has_two_run_fixture_contract": false,
+        "has_unchanged_tool_docs": false,
+        "has_verify_fixture": false,
+        "has_wiring_anchors": false,
+        "implementation_path": null,
+        "includes_local_compatibility_guidance": false,
+        "includes_new_method_body_guidance": false,
+        "numbered_edit_scope": null,
+        "repeated_read_receipts": 0,
+        "requires_new_method_calls": false,
+        "source": [
+          {
+            "line_coverage": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              16,
+              18,
+              19,
+              20,
+              25,
+              27
+            ],
+            "path": "docs/tasks/JG-0190-regression-repair-reservations/README.md",
+            "shows_caller": false,
+            "shows_cli_argument": false,
+            "shows_definition": false,
+            "shows_storage_boundary": false,
+            "shows_storage_declaration": false,
+            "shows_store_read": false,
+            "version_id": 3
+          },
+          {
+            "line_coverage": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              12,
+              14
+            ],
+            "path": "docs/tasks/JG-0189-frozen-search-rerun/README.md",
+            "shows_caller": false,
+            "shows_cli_argument": false,
+            "shows_definition": false,
+            "shows_storage_boundary": false,
+            "shows_storage_declaration": false,
+            "shows_store_read": false,
+            "version_id": 2
+          }
+        ],
+        "thinking": "enabled",
+        "tools": [
+          {
+            "name": "list_files",
+            "paths": null
+          },
+          {
+            "name": "read_file",
+            "paths": null
+          },
+          {
+            "name": "read_artifact",
+            "paths": null
+          },
+          {
+            "name": "search",
+            "paths": null
+          },
+          {
+            "name": "write_file",
+            "paths": null
+          },
+          {
+            "name": "verify",
+            "paths": null
+          },
+          {
+            "name": "request_input",
+            "paths": null
+          },
+          {
+            "name": "edit_file",
+            "paths": null
+          }
+        ],
+        "verified_check_count": null
+      }
+    },
+    "flash-terminal-budget": {
+      "first_candidate": {
+        "input_bytes": 20592,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": null,
+      "message": "Token budget has 2343 remaining. Required context is estimated at 4454 input tokens and needs 16 output tokens.",
+      "model_error_messages": [],
+      "outcome": "budget_exhausted",
+      "remaining": 2343,
+      "reservation": null,
+      "wire_facts": null
+    },
+    "openai-registered-repair-1-requests": {
+      "first_candidate": {
+        "input_bytes": 15141,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": 15141,
+      "message": "Captured the next request locally.",
+      "model_error_messages": [],
+      "outcome": "needs_input",
+      "remaining": 8525,
+      "reservation": {
+        "input": {
+          "method": "receipt_calibrated",
+          "tokens": 4515
+        },
+        "output_tokens": 4010
+      },
+      "wire_facts": {
+        "allows_unwired_public_method": false,
+        "cli_ready": false,
+        "complete_diff_bytes": null,
+        "has_baseline_assertion_tail": false,
+        "has_changed_arity_caller": false,
+        "has_cli_tool_result_fields": false,
+        "has_current_edit_version_guidance": false,
+        "has_current_failure": false,
+        "has_edit_parameter_feedback": false,
+        "has_fixture_helpers": false,
+        "has_missing_fake_acceptance_hint": true,
+        "has_project_instructions": false,
+        "has_read_only_dependency_caller": false,
+        "has_scoped_result_assertion": false,
+        "has_separate_helper_guidance": false,
+        "has_shared_arity_repair": false,
+        "has_tool_description_anchor": false,
+        "has_two_run_fixture_contract": false,
+        "has_unchanged_tool_docs": false,
+        "has_verify_fixture": false,
+        "has_wiring_anchors": false,
+        "implementation_path": null,
+        "includes_local_compatibility_guidance": false,
+        "includes_new_method_body_guidance": false,
+        "numbered_edit_scope": null,
+        "repeated_read_receipts": 0,
+        "requires_new_method_calls": false,
+        "source": [],
+        "thinking": null,
+        "tools": [
+          {
+            "name": "edit_file",
+            "paths": [
+              "crates/jiguang-cli/tests/search_preview.rs"
+            ]
+          }
+        ],
+        "verified_check_count": null
+      }
+    },
+    "openai-registered-repair-2-requests": {
+      "first_candidate": {
+        "input_bytes": 15891,
+        "repeated_read_receipts": 0
+      },
+      "fixture_request_bytes": 15141,
+      "message": "Captured the next request locally.",
+      "model_error_messages": [],
+      "outcome": "needs_input",
+      "remaining": 8525,
+      "reservation": {
+        "input": {
+          "method": "receipt_calibrated",
+          "tokens": 4515
+        },
+        "output_tokens": 4010
+      },
+      "wire_facts": {
+        "allows_unwired_public_method": false,
+        "cli_ready": false,
+        "complete_diff_bytes": null,
+        "has_baseline_assertion_tail": false,
+        "has_changed_arity_caller": false,
+        "has_cli_tool_result_fields": false,
+        "has_current_edit_version_guidance": false,
+        "has_current_failure": false,
+        "has_edit_parameter_feedback": false,
+        "has_fixture_helpers": false,
+        "has_missing_fake_acceptance_hint": true,
+        "has_project_instructions": false,
+        "has_read_only_dependency_caller": false,
+        "has_scoped_result_assertion": false,
+        "has_separate_helper_guidance": false,
+        "has_shared_arity_repair": false,
+        "has_tool_description_anchor": false,
+        "has_two_run_fixture_contract": false,
+        "has_unchanged_tool_docs": false,
+        "has_verify_fixture": false,
+        "has_wiring_anchors": false,
+        "implementation_path": null,
+        "includes_local_compatibility_guidance": false,
+        "includes_new_method_body_guidance": false,
+        "numbered_edit_scope": null,
+        "repeated_read_receipts": 0,
+        "requires_new_method_calls": false,
+        "source": [],
+        "thinking": null,
+        "tools": [
+          {
+            "name": "edit_file",
+            "paths": [
+              "crates/jiguang-cli/tests/search_preview.rs"
+            ]
+          }
+        ],
+        "verified_check_count": null
+      }
+    }
+  }
+}

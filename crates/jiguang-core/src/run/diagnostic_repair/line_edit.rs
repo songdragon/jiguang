@@ -13,6 +13,7 @@ use super::assertion::numbered_row;
 
 const MAX_LINE_EDITS: usize = 8;
 
+#[derive(Clone)]
 pub(super) struct LineEdit<'a> {
     version: usize,
     first: usize,

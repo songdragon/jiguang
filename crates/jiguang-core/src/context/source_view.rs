@@ -17,12 +17,18 @@ const MAX_FILES: usize = 8;
 const INLINE_BYTES: usize = 8 * 1024;
 const SHORT_SOURCE_BYTES: usize = 2560;
 
+enum SourceFocus {
+    None,
+    PreparedEdit,
+    SearchMatch,
+}
+
 pub(super) struct Limits<'a> {
     file_bytes: usize,
     total_bytes: usize,
     prioritize_short_source: bool,
     prioritize_latest_read: bool,
-    preserve_prepared_source: bool,
+    focus: SourceFocus,
     show_digest: bool,
     named_files_only: bool,
     windows: &'a [SourceWindow],
@@ -46,7 +52,7 @@ impl<'a> Limits<'a> {
                     | ProfileId::DeepSeekFlashMessagesV19
             ),
             prioritize_latest_read: false,
-            preserve_prepared_source: false,
+            focus: SourceFocus::None,
             show_digest: false,
             named_files_only: false,
             windows: &[],
@@ -103,7 +109,7 @@ impl<'a> Limits<'a> {
             total_bytes: total_kib * 1024,
             prioritize_short_source: false,
             prioritize_latest_read: false,
-            preserve_prepared_source: false,
+            focus: SourceFocus::None,
             show_digest: false,
             named_files_only: false,
             windows: &[],
@@ -133,7 +139,7 @@ impl<'a> Limits<'a> {
     }
 
     pub(super) fn preserving_prepared_source(mut self) -> Self {
-        self.preserve_prepared_source = true;
+        self.focus = SourceFocus::PreparedEdit;
         self
     }
 }
@@ -245,6 +251,18 @@ impl SourceCoverage {
 }
 
 impl<'a> SourceView<'a> {
+    pub(crate) fn retained(history: &'a [ToolExchange], omitted: usize) -> Option<Self> {
+        let limits = Limits {
+            file_bytes: 1024,
+            total_bytes: 2048,
+            focus: SourceFocus::SearchMatch,
+            ..Limits::for_profile(ProfileId::BaselineV1, false)
+        };
+        let mut view = Self::from_history(history, omitted, history.len(), None, limits, None)?;
+        view.source_view.retain(|file| !file.source.is_empty());
+        (!view.source_view.is_empty()).then_some(view)
+    }
+
     pub(crate) fn from_read(index: usize, entry: &'a ToolExchange) -> Option<Self> {
         let (path, _, source) = observed_read(entry)?;
         (!source.is_empty()).then(|| Self {
@@ -321,9 +339,13 @@ impl<'a> SourceView<'a> {
         limits: Limits<'_>,
         prioritized_task: Option<&Task>,
     ) -> Option<Self> {
-        let prepared = prioritized_task
-            .filter(|_| limits.preserve_prepared_source)
-            .and_then(|task| prepared_source(history, task));
+        let prepared = match limits.focus {
+            SourceFocus::None => None,
+            SourceFocus::PreparedEdit => {
+                prioritized_task.and_then(|task| prepared_source(history, task))
+            }
+            SourceFocus::SearchMatch => retained_search_match(history),
+        };
         let mut positions = HashMap::new();
         let mut files: Vec<FileLines<'_>> = Vec::new();
         let mut entry = |files: &mut Vec<FileLines<'a>>, path: &'a str, version| {
@@ -339,6 +361,9 @@ impl<'a> SourceView<'a> {
             })
         };
         for (index_of_exchange, exchange) in history.iter().enumerate().rev() {
+            if exchange.invalidates_file_versions() {
+                break;
+            }
             let version_id = omitted + index_of_exchange + 1;
             if let Some((path, digest, source)) = observed_read(exchange) {
                 // The most recent observation or file effect establishes the version.
@@ -366,16 +391,6 @@ impl<'a> SourceView<'a> {
                 for change in changes {
                     entry(&mut files, &change.path, None);
                 }
-            } else if exchange.intent.effect == Effect::Command
-                && exchange.result.status != ToolStatus::Skipped
-                && exchange
-                    .result
-                    .verification_evidence
-                    .as_ref()
-                    .is_none_or(|evidence| evidence.after.as_ref() != Some(&evidence.before))
-            {
-                // A command without matching before/after snapshots may have changed any file.
-                break;
             }
         }
 
@@ -386,7 +401,7 @@ impl<'a> SourceView<'a> {
             file.retain_prepared_neighborhood(source, limits.file_bytes);
             Some(path)
         });
-        if let Some(task) = prioritized_task {
+        if prioritized_task.is_some() || pinned.is_some() {
             let targeted = pinned.or_else(|| {
                 limits
                     .prioritize_latest_read
@@ -403,7 +418,7 @@ impl<'a> SourceView<'a> {
             files.sort_by_key(|file| {
                 (
                     Some(file.path) != targeted,
-                    !task.names_path(Path::new(file.path)),
+                    !prioritized_task.is_some_and(|task| task.names_path(Path::new(file.path))),
                     limits.prioritize_short_source
                         && !(1..=SHORT_SOURCE_BYTES).contains(&file.bytes),
                 )
@@ -442,6 +457,37 @@ impl<'a> SourceView<'a> {
             .collect();
         (!source_view.is_empty()).then_some(Self { source_view })
     }
+}
+
+fn retained_search_match(history: &[ToolExchange]) -> Option<(&str, &str, &str)> {
+    let current = history
+        .iter()
+        .rev()
+        .take_while(|entry| !entry.invalidates_file_versions());
+    let searches: Vec<_> = current
+        .clone()
+        .filter_map(|entry| match &entry.intent.call {
+            ToolCall::Search { query, path }
+                if entry.result.status == ToolStatus::Ok && !query.is_empty() =>
+            {
+                Some((query.as_str(), path.as_deref()))
+            }
+            _ => None,
+        })
+        .take(4)
+        .collect();
+    current
+        .filter_map(observed_read)
+        .take(MAX_FILES)
+        .find_map(|(path, digest, source)| {
+            let line = searches.iter().find_map(|(query, scope)| {
+                scope
+                    .is_none_or(|scope| Path::new(path).starts_with(scope))
+                    .then(|| source.lines().find(|line| line.contains(query)))
+                    .flatten()
+            })?;
+            Some((path, digest, line))
+        })
 }
 
 impl<'a> FileLines<'a> {
@@ -874,6 +920,39 @@ mod tests {
     }
 
     #[test]
+    fn retained_view_keeps_a_search_match_as_current_versioned_source() {
+        let path = "src/file.rs";
+        let search = exchange(
+            ToolCall::Search {
+                query: "matched diagnostic".into(),
+                path: Some("src".into()),
+            },
+            Effect::ReadOnly,
+            "src/file.rs:41:matched diagnostic",
+        );
+        let mut source: String = (1..=40)
+            .map(|row| format!("{row} | {}\n", "earlier source ".repeat(6)))
+            .collect();
+        source.push_str("41 | matched diagnostic\n42 | current context\n");
+        let mut history = vec![search, read(path, "before", &source)];
+        let view = SourceView::retained(&history, 5).unwrap();
+        assert_eq!(view.source_view[0].version_id, 7);
+        assert!(view.coverage().contains_range(path, 41, 42));
+        assert!(!view.coverage().contains(path, 1));
+
+        history.push(read(path, "after", "1 | current file contents\n"));
+        let updated = SourceView::retained(&history, 5).unwrap();
+        assert_eq!(updated.source_view[0].version_id, 8);
+        assert!(updated.coverage().contains(path, 1));
+        assert!(!updated.coverage().contains(path, 41));
+
+        let mut uncertain = read(path, "after", "");
+        uncertain.result.status = ToolStatus::Uncertain;
+        history.push(uncertain);
+        assert!(SourceView::retained(&history, 5).is_none());
+    }
+
+    #[test]
     fn unseen_read_distinguishes_eof_from_a_clipped_tool_preview() {
         let path = "src/code.rs";
         let eof = read(
@@ -968,7 +1047,7 @@ mod tests {
                 total_bytes: 22,
                 prioritize_short_source: false,
                 prioritize_latest_read: false,
-                preserve_prepared_source: false,
+                focus: SourceFocus::None,
                 show_digest: false,
                 named_files_only: false,
                 windows: &[],

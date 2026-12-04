@@ -83,6 +83,7 @@ pub(super) fn observed_contract<'a>(
     Some((path, source))
 }
 
+#[derive(Clone)]
 pub(super) struct ScriptEdit<'a> {
     scope: LineEdit<'a>,
     shown: String,

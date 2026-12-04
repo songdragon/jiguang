@@ -207,6 +207,7 @@ pub(super) struct PreparedRequest {
     pub(super) bytes: Vec<u8>,
     pub(super) completion_only: bool,
     pub(super) repair_only: bool,
+    pub(super) repair_inspection: bool,
     pub(super) compact_delivery: bool,
     pub(super) cli_contract: bool,
     pub(super) cli_edit_ready: bool,
@@ -487,7 +488,7 @@ impl<'a> RequestMode<'a, '_> {
                 tighten_source_view: false
             }
         ) && !preserves_prefix
-            && (context.profile.focuses_flash_discovery()
+            && (context.profile.uses_source_view()
                 || context.can_project_prewrite()
                 || context.needs_output_for_pending_write())
             && !context.can_use_completion_only()
@@ -804,6 +805,26 @@ impl<'a> RequestMode<'a, '_> {
     }
 }
 
+impl<'a, 'r> RequestMode<'a, 'r> {
+    fn repair_view(self) -> Option<&'a RepairView<'r>> {
+        match self {
+            Self::Repair(view) | Self::CompactRepair(view) => Some(view),
+            _ => None,
+        }
+    }
+
+    fn without_repair_inspection(self, edit: Option<&'a RepairView<'r>>) -> Option<Self> {
+        self.repair_view()?
+            .offers_sibling_inspection()
+            .then_some(())?;
+        let edit = edit?;
+        Some(match self {
+            Self::CompactRepair(_) => Self::CompactRepair(edit),
+            _ => Self::Repair(edit),
+        })
+    }
+}
+
 fn cli_source_coverage(facts: &serde_json::Value) -> SourceCoverage {
     let mut coverage = SourceCoverage::default();
     let sources = facts["current_behavior_and_cli_source"]["source"]
@@ -843,6 +864,12 @@ pub(super) fn prepare_request(
     } = limits;
     let preferred_output = output_budget.min(remaining_tokens);
     let preserves_request_prefix = model.preserves_request_prefix();
+    let repair_without_inspection = repair.and_then(RepairView::without_sibling_inspection);
+    let repair = if remaining_requests <= 1 {
+        repair_without_inspection.as_ref().or(repair)
+    } else {
+        repair
+    };
     let first_edit = !preserves_request_prefix && context.can_focus_first_edit();
     let bounded_prepared_edit = context.profile == ProfileId::DeepSeekFlashMessagesV19
         && context.has_prepared_first_edit_source();
@@ -908,6 +935,11 @@ pub(super) fn prepare_request(
     // Evidence comes from the full history, independently of the replay messages we can afford.
     let source_history = context.history;
     let omitted = context.omitted_tool_exchanges;
+    let completion_source = || {
+        (!preserves_request_prefix && scope.profile.uses_source_view())
+            .then(|| SourceView::retained(source_history, omitted))
+            .flatten()
+    };
     let edit_presentation = |expanded_source| RequestPresentation::FirstEdit {
         source_history,
         omitted,
@@ -1207,7 +1239,10 @@ pub(super) fn prepare_request(
             } => {
                 let presentation = match (first_edit, tighten_source_view) {
                     (true, tight) => edit_presentation(expand_first_edit && !tight),
-                    (_, true) => RequestPresentation::Tight,
+                    (_, true) => RequestPresentation::Tight {
+                        source_history,
+                        omitted,
+                    },
                     _ => RequestPresentation::Standard,
                 };
                 context.request(scope, output_tokens, preserves_request_prefix, presentation)
@@ -1234,8 +1269,12 @@ pub(super) fn prepare_request(
             ),
             RequestMode::Repair(repair) => repair.request(context, output_tokens, false),
             RequestMode::CompactRepair(repair) => repair.request(context, output_tokens, true),
-            RequestMode::Completion => context.completion_request(output_tokens),
-            RequestMode::VerifiedCloseout => context.minimal_completion_request(output_tokens),
+            RequestMode::Completion => {
+                context.completion_request(output_tokens, completion_source())
+            }
+            RequestMode::VerifiedCloseout => {
+                context.minimal_completion_request(output_tokens, completion_source())
+            }
             RequestMode::ReviewCloseout(delta) => {
                 context.review_closeout_request(delta, output_tokens)
             }
@@ -1345,7 +1384,10 @@ pub(super) fn prepare_request(
         } else {
             None
         };
-        let repair_only = matches!(mode, RequestMode::Repair(_) | RequestMode::CompactRepair(_));
+        let repair_only = mode.repair_view().is_some();
+        let repair_inspection = mode
+            .repair_view()
+            .is_some_and(RepairView::offers_sibling_inspection);
         let compact_delivery = matches!(mode, RequestMode::CompactDelivery { .. });
         let cli_contract = matches!(mode, RequestMode::CliContract(_));
         let compact_named_review = matches!(mode, RequestMode::CompactNamedReview(_));
@@ -1395,6 +1437,10 @@ pub(super) fn prepare_request(
                 offer_support_read = false;
                 continue;
             }
+            if let Some(edit) = mode.without_repair_inspection(repair_without_inspection.as_ref()) {
+                mode = edit;
+                continue;
+            }
             RequestLimit::Bytes {
                 preserves_prefix,
                 cap: input_bytes,
@@ -1415,6 +1461,7 @@ pub(super) fn prepare_request(
                     bytes,
                     completion_only,
                     repair_only,
+                    repair_inspection,
                     compact_delivery,
                     cli_contract,
                     cli_edit_ready: cli_contract && cli_edit_ready,
@@ -1483,6 +1530,15 @@ pub(super) fn prepare_request(
                 offer_support_read = false;
                 continue;
             }
+            // An optional discovery turn must leave another input reservation and
+            // enough output to edit. The target file and version are already observed.
+            if affordable_output < follow_up(input.tokens)
+                && let Some(edit) =
+                    mode.without_repair_inspection(repair_without_inspection.as_ref())
+            {
+                mode = edit;
+                continue;
+            }
             if output_budget_for_mode > affordable_output
                 && let Some(smaller) = mode
                     .for_more_output(context, preserves_prefix)
@@ -1512,6 +1568,7 @@ pub(super) fn prepare_request(
                     bytes,
                     completion_only,
                     repair_only,
+                    repair_inspection,
                     compact_delivery,
                     cli_contract,
                     cli_edit_ready: cli_contract && cli_edit_ready,
@@ -2365,7 +2422,15 @@ mod tests {
             .prepare(&context.request(scope, 512, false, RequestPresentation::Standard))
             .unwrap();
         let compact = WireFixture
-            .prepare(&context.request(scope, 512, false, RequestPresentation::Tight))
+            .prepare(&context.request(
+                scope,
+                512,
+                false,
+                RequestPresentation::Tight {
+                    source_history: &history,
+                    omitted: 0,
+                },
+            ))
             .unwrap();
         assert!(full.len() > compact.len() + 512);
         let available = compact.len() as u64 + 512;

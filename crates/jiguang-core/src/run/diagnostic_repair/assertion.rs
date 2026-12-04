@@ -510,6 +510,13 @@ pub(super) fn edit_request<'a>(
     if let Some(argument) = focus.required_cli_argument() {
         evidence.push_str(&format!("The CLI reports missing required argument {argument:?}. Copy the working launch and acceptance setup as a unit, including any verification turn required by the fake script. Keep the requested behavior assertions.\n"));
     }
+    if focus.registered_assertion_scope()
+        && fake_launch_without_acceptance(diagnostic, source, *line)
+    {
+        evidence.push_str(
+            "The failing status command found no task. The observed Fake run lacks explicit acceptance. Register an acceptance check with --verify '[\"true\"]' (criterion_id check-1), or pass a serialized --accept object with id, requirement, and argv. Run that criterion in the Fake script before finish. Assert the run exit status before reading status --events, which emits one JSON value per line. Preserve the recorded search or other behavior assertions.\n",
+        );
+    }
     if last_edit_was_unchanged(context.history, path, version) {
         evidence.push_str("The previous edit changed no bytes. The read version still applies. Edit the diagnostic target using a different replacement.\n");
     }
@@ -663,7 +670,13 @@ pub(super) fn edit_request<'a>(
     if !narrow {
         evidence.push_str(&checks.join(", "));
     }
-    if (rejected.is_some() || missing_model) && !context.feedback.is_empty() {
+    if !context.feedback.is_empty()
+        && (rejected.is_some()
+            || missing_model
+            || context
+                .feedback
+                .starts_with("Previous model attempt failed:"))
+    {
         evidence.push_str("\nPrevious attempt diagnostic (untrusted):\n");
         evidence.extend(context.feedback.chars().take(640));
     }
@@ -682,6 +695,17 @@ pub(super) fn edit_request<'a>(
         max_output_tokens,
         allow_tools: context.remaining_tool_calls > 0,
     }
+}
+
+fn fake_launch_without_acceptance(diagnostic: &str, source: &str, line: usize) -> bool {
+    if !diagnostic.contains("This workspace has no tasks.")
+        || source.contains("\"--accept\"")
+        || source.contains("\"--verify\"")
+    {
+        return false;
+    }
+    let invocation = numbered_window(source, line.saturating_sub(36)..=line.saturating_sub(1));
+    has_fixture_run(invocation) && invocation.contains("\"--fake-script\"")
 }
 
 fn fixture_edit_request<'a>(
@@ -1304,6 +1328,34 @@ mod tests {
         assert!(super::invalid_fixture_accept(diagnostic));
         assert!(!super::invalid_fixture_accept(
             &diagnostic.replace("--accept", "--verify")
+        ));
+    }
+
+    #[test]
+    fn missing_task_only_suggests_acceptance_for_an_observed_fake_launch() {
+        let source = r#"1 | let run = cli().args(["run", "Search", "--fake-script"]).arg(script).output().unwrap();
+2 | let status = cli().args(["status", "--events"]).output().unwrap();
+3 | assert!(status.status.success());
+"#;
+        let diagnostic = "jiguang: This workspace has no tasks.";
+        assert!(super::fake_launch_without_acceptance(diagnostic, source, 3));
+        assert!(!super::fake_launch_without_acceptance(
+            "Test failed",
+            source,
+            3
+        ));
+        assert!(!super::fake_launch_without_acceptance(
+            diagnostic,
+            &source.replace("\"--fake-script\"", "\"--model\""),
+            3,
+        ));
+        assert!(!super::fake_launch_without_acceptance(
+            diagnostic,
+            &source.replace(
+                "\"--fake-script\"",
+                "\"--accept\", acceptance, \"--fake-script\""
+            ),
+            3,
         ));
     }
 

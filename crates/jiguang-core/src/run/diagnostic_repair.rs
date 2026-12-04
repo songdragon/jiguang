@@ -385,7 +385,9 @@ impl DiagnosticRepair {
         }
         let used = history
             .iter()
-            .filter(|entry| sibling_inspection(&entry.intent.call, directory, &self.path))
+            .filter(|entry| {
+                validate_sibling_inspection(&entry.intent.call, Some(directory), &self.path).is_ok()
+            })
             .take(2)
             .count();
         (used < 2).then_some(directory)
@@ -1213,6 +1215,7 @@ impl Stage {
     }
 }
 
+#[derive(Clone)]
 pub(super) struct RepairView<'a> {
     focus: &'a DiagnosticRepair,
     stage: Stage,
@@ -1228,30 +1231,66 @@ pub(super) struct RepairView<'a> {
     paired_source: Option<(&'a str, (usize, &'a str))>,
 }
 
-fn sibling_inspection(call: &ToolCall, directory: &Path, target: &str) -> bool {
+fn validate_sibling_inspection(
+    call: &ToolCall,
+    directory: Option<&Path>,
+    target: &str,
+) -> Result<(), &'static str> {
     match call {
-        ToolCall::Search {
-            path: Some(path), ..
-        } => Path::new(path) == directory,
+        ToolCall::Search { path, .. } => {
+            let directory = directory.ok_or("search is not offered for this focused edit.")?;
+            (path.as_deref().map(Path::new) == Some(directory))
+                .then_some(())
+                .ok_or("search must use exactly the offered test directory.")
+        }
         ToolCall::ReadFile {
             path,
-            start_line: Some(start),
-            end_line: Some(end),
+            start_line,
+            end_line,
         } => {
+            let directory = directory.ok_or("read_file is not offered for this focused edit.")?;
             let file = Path::new(path);
-            path != target
-                && file.parent() == Some(directory)
-                && file.extension().is_some_and(|ext| ext == "rs")
-                && *start > 0
-                && end
-                    .checked_sub(*start)
-                    .is_some_and(|distance| distance < 72)
+            if file == Path::new(target)
+                || file.parent() != Some(directory)
+                || file.extension().is_none_or(|ext| ext != "rs")
+            {
+                return Err("read_file must use a sibling Rust test in the offered directory.");
+            }
+            match (start_line, end_line) {
+                (Some(start), Some(end))
+                    if *start != 0
+                        && end
+                            .checked_sub(*start)
+                            .is_some_and(|distance| distance < 72) =>
+                {
+                    Ok(())
+                }
+                _ => Err("read_file needs explicit inclusive bounds of 1 to 72 lines."),
+            }
         }
-        _ => false,
+        _ => Err("Use edit_file for the target shown in the focused repair request."),
     }
 }
 
 impl RepairView<'_> {
+    pub(super) fn offers_sibling_inspection(&self) -> bool {
+        self.inspection_directory.is_some()
+    }
+
+    pub(super) fn without_sibling_inspection(&self) -> Option<Self> {
+        self.inspection_directory?;
+        let mut view = self.clone();
+        view.remove_sibling_inspection();
+        Some(view)
+    }
+
+    pub(super) fn remove_sibling_inspection(&mut self) {
+        if self.inspection_directory.take().is_some() {
+            self.tools
+                .retain(|tool| !matches!(tool.name, "read_file" | "search"));
+        }
+    }
+
     pub(super) fn is_assertion(&self) -> bool {
         self.focus.is_assertion()
     }
@@ -1363,12 +1402,14 @@ impl RepairView<'_> {
                     "Focused repair needs one edit_file call. Put the replacements in its edits list.",
                 );
             };
-            if self.inspection_directory.is_some_and(|directory| {
-                sibling_inspection(&edit.call, directory, &self.focus.path)
-            }) {
-                return Ok(());
-            }
-            return self.validate_observed_edit(&edit.call);
+            return match &edit.call {
+                ToolCall::ReadFile { .. } | ToolCall::Search { .. } => validate_sibling_inspection(
+                    &edit.call,
+                    self.inspection_directory,
+                    &self.focus.path,
+                ),
+                _ => self.validate_observed_edit(&edit.call),
+            };
         }
         calls
             .iter()
@@ -1437,12 +1478,32 @@ impl RepairView<'_> {
     }
 
     fn validate_observed_edit(&self, call: &ToolCall) -> Result<(), &'static str> {
-        let ToolCall::EditFile { edits, .. } = call else {
+        let ToolCall::EditFile {
+            path,
+            version_id,
+            edits,
+        } = call
+        else {
             return Err("Use edit_file for the target shown in the focused repair request.");
         };
-        let Some((_, source)) = self.source.filter(|_| self.permits(call)) else {
-            return Err("Copy the exact path and version_id shown in the focused repair request.");
+        if *path != self.focus.path {
+            return Err(
+                "edit_file must use the exact target path shown in the focused repair request.",
+            );
+        }
+        let Some((version, source)) = self
+            .source
+            .filter(|_| self.focus.offers(self.stage, "edit_file"))
+        else {
+            return Err(
+                "edit_file needs an observed source version in the focused repair request.",
+            );
         };
+        if *version_id != version {
+            return Err(
+                "edit_file must use the current version_id shown in the focused repair request.",
+            );
+        }
         if edits.is_empty() {
             return Err(
                 "The edits array is empty. Supply at least one object with exact old source and its new replacement.",
@@ -2275,7 +2336,7 @@ mod tests {
         assert!(
             view.validate_batch(&[wrong_version])
                 .unwrap_err()
-                .contains("exact path and version_id")
+                .contains("current version_id")
         );
         let source = view.source.unwrap().1;
         assert!(assertion::contains_edit_source(
@@ -2297,6 +2358,47 @@ mod tests {
         read.result.output =
             "src/lib.rs sha256=new\n42 |        panic!(\"different failure\");\n".into();
         assert!(assertion::source_at(&read, PATH, "new", 42, false, false).is_none());
+    }
+
+    #[test]
+    fn focused_repair_explains_rejected_sibling_reads_and_searches() {
+        let directory = Some(Path::new("tests"));
+        let target = "tests/target.rs";
+        let read = |path: &str, end_line| ToolCall::ReadFile {
+            path: path.into(),
+            start_line: Some(10),
+            end_line,
+        };
+        assert!(
+            validate_sibling_inspection(&read("tests/near.rs", Some(81)), directory, target)
+                .is_ok()
+        );
+        for end in [None, Some(9), Some(82)] {
+            assert_eq!(
+                validate_sibling_inspection(&read("tests/near.rs", end), directory, target),
+                Err("read_file needs explicit inclusive bounds of 1 to 72 lines."),
+            );
+        }
+        for path in [
+            target,
+            "tests/./target.rs",
+            "tests/example.txt",
+            "../tests/near.rs",
+        ] {
+            assert_eq!(
+                validate_sibling_inspection(&read(path, Some(11)), directory, target),
+                Err("read_file must use a sibling Rust test in the offered directory."),
+            );
+        }
+        let search = ToolCall::Search {
+            query: "example".into(),
+            path: Some("tests".into()),
+        };
+        assert!(validate_sibling_inspection(&search, directory, target).is_ok());
+        assert_eq!(
+            validate_sibling_inspection(&search, None, target),
+            Err("search is not offered for this focused edit."),
+        );
     }
 
     #[test]
