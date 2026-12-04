@@ -456,59 +456,51 @@ async fn drive(
         {
             plan.observe_pending_file(|path| tools.file_is_missing(path, work));
         }
-        let delivery_action =
-            early_checks::compile_after_failed_behavior(ledger, run, &workspace, &missing)
-                .or_else(|| {
-                    (!model.preserves_request_prefix())
-                        .then(|| {
-                            early_checks::cli_contract_observation(
-                                ledger,
-                                run,
-                                &workspace,
-                                delivery.as_ref(),
-                            )
-                        })
-                        .flatten()
-                })
-                .or_else(|| {
-                    early_checks::behavior_after_preflight(ledger, run, &workspace, &missing)
-                })
-                .or_else(|| {
-                    early_checks::quality_after_test_failure(ledger, run, &workspace, &missing)
-                })
-                .or_else(|| {
-                    early_checks::quality_after_verified_behavior(
+        let delivery_action = early_checks::requested_baseline_check(
+            ledger,
+            run,
+            &workspace,
+            remaining_tools,
+            delivery.as_ref(),
+        )
+        .or_else(|| early_checks::compile_after_failed_behavior(ledger, run, &workspace, &missing))
+        .or_else(|| {
+            (!model.preserves_request_prefix())
+                .then(|| {
+                    early_checks::cli_contract_observation(
                         ledger,
                         run,
+                        &workspace,
+                        delivery.as_ref(),
+                    )
+                })
+                .flatten()
+        })
+        .or_else(|| early_checks::behavior_after_preflight(ledger, run, &workspace, &missing))
+        .or_else(|| early_checks::quality_after_test_failure(ledger, run, &workspace, &missing))
+        .or_else(|| {
+            early_checks::quality_after_verified_behavior(ledger, run, &missing, delivery.as_ref())
+        })
+        .or_else(|| {
+            near_delivery
+                .then(|| {
+                    early_checks::delivery_recheck(
+                        ledger,
+                        run,
+                        &workspace,
                         &missing,
                         delivery.as_ref(),
                     )
                 })
-                .or_else(|| {
-                    near_delivery
-                        .then(|| {
-                            early_checks::delivery_recheck(
-                                ledger,
-                                run,
-                                &workspace,
-                                &missing,
-                                delivery.as_ref(),
-                            )
-                        })
-                        .flatten()
+                .flatten()
+        })
+        .or_else(|| {
+            (!model.preserves_request_prefix())
+                .then(|| {
+                    early_checks::prewrite_search_action(ledger, run, &workspace, delivery.as_ref())
                 })
-                .or_else(|| {
-                    (!model.preserves_request_prefix())
-                        .then(|| {
-                            early_checks::prewrite_search_action(
-                                ledger,
-                                run,
-                                &workspace,
-                                delivery.as_ref(),
-                            )
-                        })
-                        .flatten()
-                });
+                .flatten()
+        });
         let runtime_actions = if let Some(repair) = &review_repair {
             repair
                 .observation(&ledger.history)

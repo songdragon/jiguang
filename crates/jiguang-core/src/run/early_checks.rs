@@ -14,6 +14,47 @@ use super::{
     diagnostic_repair::{assertion, compiler_site, current_failure},
 };
 
+pub(super) fn requested_baseline_check(
+    ledger: &Ledger,
+    run: &Run,
+    workspace: &Snapshot,
+    remaining_tools: u64,
+    delivery: Option<&DeliveryBudget<'_>>,
+) -> Option<ToolCall> {
+    if run.resumed_from.is_some()
+        || ledger.run_attempts != 0
+        || !ledger.revision_history().is_empty()
+        || ledger.recovery_start.is_some()
+        || workspace != &run.baseline
+        || remaining_tools <= ledger.task.acceptance_criteria.len() as u64 + 1
+        || delivery.is_some_and(|plan| !plan.can_inspect_before_edit())
+    {
+        return None;
+    }
+    requested_baseline_criterion(&ledger.task).map(|check| ToolCall::Verify {
+        criterion_id: check.id.clone(),
+    })
+}
+
+fn requested_baseline_criterion(task: &Task) -> Option<&AcceptanceCriterion> {
+    let goal = task
+        .goal_without_registered_commands()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    let mut requests = goal.split(". ").filter_map(|sentence| {
+        let phrase = sentence
+            .strip_prefix("Reproduce with the registered ")
+            .or_else(|| sentence.strip_prefix("Run the registered "))?;
+        let (id, after) = phrase.split_once(" check before editing")?;
+        (after.is_empty() || after.starts_with([',', '.', ';']))
+            .then(|| task.criterion(id.trim_matches('`')))
+            .flatten()
+    });
+    let requested = requests.next()?;
+    (requests.next().is_none() && requested.after_write.is_none()).then_some(requested)
+}
+
 pub(super) fn continue_baseline_discovery(ledger: &Ledger, run: &Run) -> bool {
     let Some(entry) = ledger.history.last() else {
         return false;
@@ -1403,6 +1444,40 @@ mod tests {
 
     const HEADER: &str =
         "Matches: 1. Unreadable, non-text or oversized files skipped: 0. Limited: false.\n";
+
+    #[test]
+    fn baseline_preflight_requires_one_explicit_registered_check() {
+        let check = AcceptanceCriterion {
+            id: "behavior".into(),
+            requirement: "Exercise the current behavior.".into(),
+            argv: vec!["fixture".into()],
+            after_write: None,
+        };
+        let mut task = Task {
+            id: "task".into(),
+            revision: 1,
+            goal: "Retain the existing interface. Reproduce with the\nregistered behavior check before editing, then repair.".into(),
+            constraints: vec![],
+            acceptance_criteria: vec![check.clone()],
+            allowed_commands: vec![],
+        };
+        assert_eq!(requested_baseline_criterion(&task), Some(&check));
+        task.goal = "Run the registered `behavior` check before editing.".into();
+        assert_eq!(requested_baseline_criterion(&task), Some(&check));
+        for ignored in [
+            "Do not run the registered behavior check before editing.",
+            "Run the behavior check before editing.",
+            "Run the registered missing check before editing.",
+            "Run the registered behavior check before editing if available.",
+            "Run the registered behavior check before editing. Reproduce with the registered behavior check before editing.",
+        ] {
+            task.goal = ignored.into();
+            assert_eq!(requested_baseline_criterion(&task), None, "{ignored}");
+        }
+        task.goal = "Run the registered behavior check before editing.".into();
+        task.acceptance_criteria[0].after_write = Some("tests/behavior.rs".into());
+        assert_eq!(requested_baseline_criterion(&task), None);
+    }
 
     #[test]
     fn diagnostic_selects_only_one_bare_callee_from_observed_code() {

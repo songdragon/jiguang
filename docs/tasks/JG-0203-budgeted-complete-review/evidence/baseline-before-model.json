@@ -1,0 +1,190 @@
+{
+  "control_commit": "3dc7f96",
+  "mode": "offline first-request capture on original clean base",
+  "models": {
+    "flash": {
+      "control": {
+        "archived_first_request": {
+          "seq": 3,
+          "usage": {
+            "input_tokens": 2911,
+            "output_tokens": 88
+          }
+        },
+        "pre_model_actions": [],
+        "recorded_baseline_verification": null,
+        "first_request": {
+          "remaining": 26000,
+          "fixture_request_bytes": 10813,
+          "reservation": {
+            "input": {
+              "method": "deep_seek_flash_messages",
+              "tokens": 5535
+            },
+            "output_tokens": 6000
+          }
+        },
+        "failure_is_in_prompt": false,
+        "source_present": false,
+        "unchanged_workspace": true
+      },
+      "candidate": {
+        "archived_first_request": {
+          "seq": 3,
+          "usage": {
+            "input_tokens": 2911,
+            "output_tokens": 88
+          }
+        },
+        "pre_model_actions": [
+          {
+            "tool": "verify",
+            "criterion_id": "behavior"
+          },
+          {
+            "tool": "search",
+            "query": "Status {",
+            "path": "crates/jiguang-cli/src"
+          },
+          {
+            "tool": "read_file",
+            "path": "crates/jiguang-cli/src/main.rs",
+            "start_line": 47,
+            "end_line": 117
+          },
+          {
+            "tool": "read_file",
+            "path": "crates/jiguang-cli/src/commands.rs",
+            "start_line": 182,
+            "end_line": 252
+          },
+          {
+            "tool": "read_file",
+            "path": "crates/jiguang-cli/src/inspection.rs",
+            "start_line": 1,
+            "end_line": 48
+          },
+          {
+            "tool": "search",
+            "query": "fn read(",
+            "path": "crates/jiguang-platform/src/storage/sqlite.rs"
+          },
+          {
+            "tool": "read_file",
+            "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+            "start_line": 1,
+            "end_line": 180
+          },
+          {
+            "tool": "search",
+            "query": "fn events(",
+            "path": "crates/jiguang-platform/src/storage/sqlite.rs"
+          }
+        ],
+        "recorded_baseline_verification": {
+          "exit_code": 1,
+          "same_baseline": true
+        },
+        "first_request": {
+          "remaining": 26000,
+          "fixture_request_bytes": 15620,
+          "reservation": {
+            "input": {
+              "method": "deep_seek_flash_messages",
+              "tokens": 7938
+            },
+            "output_tokens": 6000
+          }
+        },
+        "failure_is_in_prompt": true,
+        "source_present": false,
+        "unchanged_workspace": true
+      },
+      "historical_verification_only_turn_total": 2999
+    },
+    "gpt": {
+      "control": {
+        "archived_first_request": {
+          "seq": 3,
+          "usage": {
+            "input_tokens": 2445,
+            "output_tokens": 18
+          }
+        },
+        "pre_model_actions": [],
+        "recorded_baseline_verification": null,
+        "first_request": {
+          "remaining": 26000,
+          "fixture_request_bytes": 11419,
+          "reservation": {
+            "input": {
+              "method": "encoded_bytes",
+              "tokens": 11547
+            },
+            "output_tokens": 6000
+          }
+        },
+        "failure_is_in_prompt": false,
+        "source_present": false,
+        "unchanged_workspace": true
+      },
+      "candidate": {
+        "archived_first_request": {
+          "seq": 3,
+          "usage": {
+            "input_tokens": 2445,
+            "output_tokens": 18
+          }
+        },
+        "pre_model_actions": [
+          {
+            "tool": "verify",
+            "criterion_id": "behavior"
+          },
+          {
+            "tool": "search",
+            "query": "Status {",
+            "path": "crates/jiguang-cli/src"
+          },
+          {
+            "tool": "read_file",
+            "path": "crates/jiguang-cli/src/main.rs",
+            "start_line": 47,
+            "end_line": 117
+          },
+          {
+            "tool": "read_file",
+            "path": "crates/jiguang-cli/src/commands.rs",
+            "start_line": 182,
+            "end_line": 252
+          },
+          {
+            "tool": "read_file",
+            "path": "crates/jiguang-cli/src/inspection.rs",
+            "start_line": 1,
+            "end_line": 48
+          }
+        ],
+        "recorded_baseline_verification": {
+          "exit_code": 1,
+          "same_baseline": true
+        },
+        "first_request": {
+          "remaining": 26000,
+          "fixture_request_bytes": 12787,
+          "reservation": {
+            "input": {
+              "method": "encoded_bytes",
+              "tokens": 12915
+            },
+            "output_tokens": 6000
+          }
+        },
+        "failure_is_in_prompt": true,
+        "source_present": true,
+        "unchanged_workspace": true
+      },
+      "historical_verification_only_turn_total": 2463
+    }
+  }
+}
