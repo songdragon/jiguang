@@ -21,7 +21,7 @@ token 生成登记回归。模型借用了另一个集成测试的 `cmp` 夹具�
 
 ## 过程与取舍
 
-Flash V19 在已经观察到同目录可运行的 CLI 测试夹具、且当前任务需要分页回归时，
+首版试验在 Flash V19 已观察到同目录可运行的 CLI 测试夹具、且需要分页回归时，
 使用现有 Fake recipe 的 Git 初始化、启动参数、验收动作和状态读取。只保留
 `verify` 和 `finish` 两项 Fake 动作。内层启动条件使用已知可通过的
 `true`，期间修改工作区、续作同一任务、读取真实事件并执行断言。外层提交
@@ -58,3 +58,36 @@ Flash V19 在已经观察到同目录可运行的 CLI 测试夹具、且当前�
 · [启动测试断言](evidence/smoke-test-suffix.rs)
 · [实际请求体](evidence/checked-launch-request.json)
 · [预算回放](evidence/checked-launch-replay.json)
+
+### 启动示例实测与事件字段
+
+构建 `90381b6` 从同一事件 85 续作。首个请求实耗 2,376 输入和 2,175
+输出 token，合计 4,551，较原冷启动的回归创建少 745。生成的测试通过编译，
+正确读取任务 ID 并续作，但随后以 `type` 过滤事件，无法识别 `kind` 为
+`run_started` 的记录。Clippy 另外指出两处 `manual_clamp`。第二次请求
+实耗 4,669 token，只执行了源码和产物读取。独立评分 3/6，达到两次请求上限
+后仍有 6,597 token。两版实测合计新增 17,183 token。
+[真实回执](evidence/checked-launch-run/results.json)
+· [运行账本](evidence/checked-launch-run/deepseek-events/events.jsonl)
+· [归档校验和](evidence/checked-launch-run-sha256.json)
+
+新版将 `read_events` 和 `started_run_ids` 纳入示例，用实际 `kind` 判定
+两个不同 Run，并建议对固定夹具使用小的正整数页长。原样执行了该示例，确认
+可读取完整事件和第二个 Run 的非空页。离线请求 9,479 字节，保留原题面、
+三项通过回执和唯一写入路径。
+[运行回执](evidence/event-schema-smoke.json)
+· [测试断言](evidence/event-schema-smoke-suffix.rs)
+· [请求回放](evidence/event-schema-replay.json)
+· [协议请求](evidence/event-schema-request.json)
+
+在隔离副本人工只修正事件字段和页长取值，并执行登记的单文件 Rustfmt。
+同一评分为 6/6，新增回归拦截首 Run 与未知 Run 两项故障注入。该结果用于
+定位剩余问题，实际模型结果仍以 `90381b6` 的 3/6 回执为准。新版事件示例的
+真实生成与终审仍待复验。
+[诊断补丁](evidence/synthetic-diagnostic/candidate.diff)
+· [独立评分](evidence/synthetic-diagnostic/grade.json)
+· [首 Run 反例](evidence/synthetic-diagnostic/first-run.json)
+· [未知 Run 反例](evidence/synthetic-diagnostic/unknown-run.json)
+
+305 项 Rust 测试、严格 Clippy、格式检查、Fake 20/20 和 4/4 写后恢复通过，
+误报完成为 0。 [离线回执](evidence/event-schema-fake.json)

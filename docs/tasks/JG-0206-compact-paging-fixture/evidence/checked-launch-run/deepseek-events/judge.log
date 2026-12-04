@@ -1,0 +1,1215 @@
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.09s
+    Checking jiguang-core v0.1.0 (/private/tmp/jg212-launch-live/deepseek-events/workspace/crates/jiguang-core)
+    Checking jiguang-platform v0.1.0 (/private/tmp/jg212-launch-live/deepseek-events/workspace/crates/jiguang-platform)
+    Checking jiguang-cli v0.1.0 (/private/tmp/jg212-launch-live/deepseek-events/workspace/crates/jiguang-cli)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.27s
+Diff in /private/tmp/jg212-launch-live/deepseek-events/workspace/crates/jiguang-cli/tests/event_pages.rs:75:
+             }
+         }
+     }
+-    assert_eq!(run_ids.len(), 2, "expected two distinct run ids: {events:#?}");
++    assert_eq!(
++        run_ids.len(),
++        2,
++        "expected two distinct run ids: {events:#?}"
++    );
+     let first = run_ids[0].clone();
+     let second = run_ids[1].clone();
+     assert_ne!(first, second);
+Diff in /private/tmp/jg212-launch-live/deepseek-events/workspace/crates/jiguang-cli/tests/event_pages.rs:124:
+         previous = seq(event);
+     }
+     assert!(unfiltered.iter().any(|e| e["run_id"] == first_run.as_str()));
+-    assert!(unfiltered.iter().any(|e| e["run_id"] == second_run.as_str()));
++    assert!(
++        unfiltered
++            .iter()
++            .any(|e| e["run_id"] == second_run.as_str())
++    );
+ 
+     let limit = unfiltered.len().min(3).max(1);
+     let expected = expected_page(&unfiltered, 0, Some(limit));
+Diff in /private/tmp/jg212-launch-live/deepseek-events/workspace/crates/jiguang-cli/tests/event_pages.rs:155:
+     let next = read_events(
+         root,
+         &task_id,
+-        &["--run-id", &second_run, "--after", &cursor_arg, "--limit", &limit_arg],
++        &[
++            "--run-id",
++            &second_run,
++            "--after",
++            &cursor_arg,
++            "--limit",
++            &limit_arg,
++        ],
+     );
+     assert_eq!(next, expected_page, "cursor + limit page mismatch");
+     for event in &next {
+Diff in /private/tmp/jg212-launch-live/deepseek-events/workspace/crates/jiguang-cli/tests/event_pages.rs:183:
+ 
+     let unknown = format!("run_{}", "0".repeat(32));
+     let unknown_page = read_events(root, &task_id, &["--run-id", &unknown]);
+-    assert!(unknown_page.is_empty(), "unknown run should produce no output");
+-    let unknown_stdout = launch(root, &["status", &task_id, "--events", "--run-id", &unknown]);
++    assert!(
++        unknown_page.is_empty(),
++        "unknown run should produce no output"
++    );
++    let unknown_stdout = launch(
++        root,
++        &["status", &task_id, "--events", "--run-id", &unknown],
++    );
+     assert!(unknown_stdout.trim().is_empty());
+ }
+ 
+Diff in /private/tmp/jg212-launch-live/deepseek-events/workspace/crates/jiguang-cli/tests/event_pages.rs:203:
+             .arg(root.join("state"))
+             .output()
+             .unwrap();
+-        assert!(
+-            !output.status.success(),
+-            "--limit {bad} should be rejected"
+-        );
++        assert!(!output.status.success(), "--limit {bad} should be rejected");
+     }
+ 
+     for extra in [["--limit", "1"], ["--run-id", "anything"]] {
+Traceback (most recent call last):
+  File "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/grade.py", line 80, in attempt
+    function()
+    ~~~~~~~~^^
+  File "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/grade.py", line 139, in <lambda>
+    results[name] = attempt(lambda: check(name, case, task))
+                                    ~~~~~^^^^^^^^^^^^^^^^^^
+  File "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", line 128, in check
+    command(["cargo", "fmt", "--all", "--", "--check"], repo)
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+subprocess.CalledProcessError: Command '['cargo', 'fmt', '--all', '--', '--check']' returned non-zero exit status 1.
+    Checking jiguang-cli v0.1.0 (/private/tmp/jg212-launch-live/deepseek-events/workspace/crates/jiguang-cli)
+error: clamp-like pattern without using clamp function
+   --> crates/jiguang-cli/tests/event_pages.rs:129:17
+    |
+129 |     let limit = unfiltered.len().min(3).max(1);
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: replace with clamp: `unfiltered.len().clamp(1, 3)`
+    |
+    = note: clamp will panic if max < min
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#manual_clamp
+    = note: `-D clippy::manual-clamp` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::manual_clamp)]`
+
+error: clamp-like pattern without using clamp function
+   --> crates/jiguang-cli/tests/event_pages.rs:151:21
+    |
+151 |     let run_limit = page.len().min(2).max(1);
+    |                     ^^^^^^^^^^^^^^^^^^^^^^^^ help: replace with clamp: `page.len().clamp(1, 2)`
+    |
+    = note: clamp will panic if max < min
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#manual_clamp
+
+error: could not compile `jiguang-cli` (test "event_pages") due to 2 previous errors
+Traceback (most recent call last):
+  File "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/grade.py", line 80, in attempt
+    function()
+    ~~~~~~~~^^
+  File "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/grade.py", line 139, in <lambda>
+    results[name] = attempt(lambda: check(name, case, task))
+                                    ~~~~~^^^^^^^^^^^^^^^^^^
+  File "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/public_checks.py", line 131, in check
+    command(["cargo", "clippy", *common, "--all-targets", "--", "-D", "warnings"], repo)
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+subprocess.CalledProcessError: Command '['cargo', 'clippy', '--workspace', '--locked', '--offline', '--target-dir', PosixPath('/private/tmp/jg212-launch-live/deepseek-events/target'), '--all-targets', '--', '-D', 'warnings']' returned non-zero exit status 101.
+
+running 2 tests
+test pages_are_bounded_and_run_specific ... FAILED
+test limit_bounds_and_guard_events ... FAILED
+
+failures:
+
+---- pages_are_bounded_and_run_specific stdout ----
+
+thread 'pages_are_bounded_and_run_specific' (92726173) panicked at crates/jiguang-cli/tests/event_pages.rs:78:5:
+assertion `left == right` failed: expected two distinct run ids: [
+    Object {
+        "at_ms": Number(1796362429345),
+        "initial_run_settings": Object {
+            "budget": Object {
+                "input_bytes": Number(96000),
+                "output_tokens": Number(8192),
+                "request_seconds": Number(90),
+                "seconds": Number(600),
+                "steps": Number(30),
+                "tokens": Number(200000),
+                "tools": Number(24),
+            },
+            "model": Object {
+                "provider": String("fake"),
+                "script": String("/private/var/folders/hw/1b6z_yy91_d5gcr77lb2s_3h0000gn/T/.tmpO5TXaC/fake.json"),
+            },
+            "profile": String("baseline-v1"),
+        },
+        "kind": String("task_created"),
+        "run_id": Null,
+        "schema_version": Number(1),
+        "seq": Number(1),
+        "task": Object {
+            "acceptance_criteria": Array [
+                Object {
+                    "argv": Array [
+                        String("true"),
+                    ],
+                    "id": String("behavior"),
+                    "requirement": String("Set up the fixture"),
+                },
+            ],
+            "allowed_commands": Array [],
+            "constraints": Array [],
+            "goal": String("Collect events"),
+            "id": String("673ecf6e-7617-40ef-98bf-4df613e7f457"),
+            "revision": Number(1),
+        },
+        "task_id": String("673ecf6e-7617-40ef-98bf-4df613e7f457"),
+    },
+    Object {
+        "at_ms": Number(1796362429532),
+        "kind": String("run_started"),
+        "run": Object {
+            "acknowledge_uncertain": Bool(false),
+            "baseline": Object {
+                "fingerprint": String("374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb"),
+                "head": Null,
+            },
+            "baseline_diff": Object {
+                "bytes": Number(1),
+                "id": String("01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"),
+                "truncated": Bool(false),
+            },
+            "budget": Object {
+                "input_bytes": Number(96000),
+                "output_tokens": Number(8192),
+                "request_seconds": Number(90),
+                "seconds": Number(600),
+                "steps": Number(30),
+                "tokens": Number(200000),
+                "tools": Number(24),
+            },
+            "client": String("jiguang-fake-v1"),
+            "granted_commands": Array [],
+            "id": String("85f40db8-5a92-4e4c-836c-4299bd82dc77"),
+            "model": Object {
+                "provider": String("fake"),
+                "script": String("/private/var/folders/hw/1b6z_yy91_d5gcr77lb2s_3h0000gn/T/.tmpO5TXaC/fake.json"),
+            },
+            "profile": String("baseline-v1"),
+            "resumed_from": Null,
+            "task_revision": Number(1),
+            "user_input": String(""),
+        },
+        "run_id": String("85f40db8-5a92-4e4c-836c-4299bd82dc77"),
+        "schema_version": Number(1),
+        "seq": Number(2),
+        "task_id": String("673ecf6e-7617-40ef-98bf-4df613e7f457"),
+    },
+    Object {
+        "at_ms": Number(1796362429570),
+        "attempt": Number(1),
+        "input_bytes": Number(4318),
+        "kind": String("model_started"),
+        "run_id": String("85f40db8-5a92-4e4c-836c-4299bd82dc77"),
+        "schema_version": Number(1),
+        "seq": Number(3),
+        "task_id": String("673ecf6e-7617-40ef-98bf-4df613e7f457"),
+    },
+    Object {
+        "at_ms": Number(1796362429570),
+        "error": Null,
+        "kind": String("model_finished"),
+        "run_id": String("85f40db8-5a92-4e4c-836c-4299bd82dc77"),
+        "schema_version": Number(1),
+        "seq": Number(4),
+        "task_id": String("673ecf6e-7617-40ef-98bf-4df613e7f457"),
+        "usage": Null,
+    },
+    Object {
+        "at_ms": Number(1796362429570),
+        "batch_id": String("4a1a7e2a-be2f-42dd-8564-d5f860eb4897"),
+        "calls": Array [
+            Object {
+                "call": Object {
+                    "criterion_id": String("behavior"),
+                    "tool": String("verify"),
+                },
+                "execution_id": String("b6d7604f-127c-4138-affb-bebc6b5aeed9"),
+            },
+        ],
+        "kind": String("tool_batch_accepted"),
+        "run_id": String("85f40db8-5a92-4e4c-836c-4299bd82dc77"),
+        "schema_version": Number(1),
+        "seq": Number(5),
+        "task_id": String("673ecf6e-7617-40ef-98bf-4df613e7f457"),
+    },
+    Object {
+        "at_ms": Number(1796362429570),
+        "intent": Object {
+            "batch_id": String("4a1a7e2a-be2f-42dd-8564-d5f860eb4897"),
+            "call": Object {
+                "criterion_id": String("behavior"),
+                "tool": String("verify"),
+            },
+            "effect": String("command"),
+            "execution_id": String("b6d7604f-127c-4138-affb-bebc6b5aeed9"),
+        },
+        "kind": String("tool_started"),
+        "run_id": String("85f40db8-5a92-4e4c-836c-4299bd82dc77"),
+        "schema_version": Number(1),
+        "seq": Number(6),
+        "task_id": String("673ecf6e-7617-40ef-98bf-4df613e7f457"),
+    },
+    Object {
+        "at_ms": Number(1796362429629),
+        "execution_id": String("b6d7604f-127c-4138-affb-bebc6b5aeed9"),
+        "kind": String("tool_finished"),
+        "reconciled": Bool(false),
+        "result": Object {
+            "artifacts": Array [
+                Object {
+                    "bytes": Number(0),
+                    "id": String("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+                    "truncated": Bool(false),
+                },
+                Object {
+                    "bytes": Number(0),
+                    "id": String("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+                    "truncated": Bool(false),
+                },
+            ],
+            "output": String("Command [\"true\"] exited with exit status: 0.\nstdout:\n\nstderr:\n"),
+            "status": String("ok"),
+            "verification": Null,
+            "verification_evidence": Object {
+                "after": Object {
+                    "fingerprint": String("374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb"),
+                    "head": Null,
+                },
+                "argv": Array [
+                    String("true"),
+                ],
+                "before": Object {
+                    "fingerprint": String("374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb"),
+                    "head": Null,
+                },
+                "criterion_id": String("behavior"),
+                "exit_code": Number(0),
+                "task_revision": Number(1),
+            },
+        },
+        "run_id": String("85f40db8-5a92-4e4c-836c-4299bd82dc77"),
+        "schema_version": Number(1),
+        "seq": Number(7),
+        "task_id": String("673ecf6e-7617-40ef-98bf-4df613e7f457"),
+    },
+    Object {
+        "at_ms": Number(1796362429656),
+        "attempt": Number(2),
+        "input_bytes": Number(5349),
+        "kind": String("model_started"),
+        "run_id": String("85f40db8-5a92-4e4c-836c-4299bd82dc77"),
+        "schema_version": Number(1),
+        "seq": Number(8),
+        "task_id": String("673ecf6e-7617-40ef-98bf-4df613e7f457"),
+    },
+    Object {
+        "at_ms": Number(1796362429656),
+        "error": Null,
+        "kind": String("model_finished"),
+        "run_id": String("85f40db8-5a92-4e4c-836c-4299bd82dc77"),
+        "schema_version": Number(1),
+        "seq": Number(9),
+        "task_id": String("673ecf6e-7617-40ef-98bf-4df613e7f457"),
+        "usage": Null,
+    },
+    Object {
+        "at_ms": Number(1796362429677),
+        "candidate": String("Checked the fixture."),
+        "kind": String("completion_evaluated"),
+        "missing": Array [],
+        "missing_checks": Array [],
+        "run_id": String("85f40db8-5a92-4e4c-836c-4299bd82dc77"),
+        "schema_version": Number(1),
+        "seq": Number(10),
+        "snapshot": Object {
+            "fingerprint": String("374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb"),
+            "head": Null,
+        },
+        "task_id": String("673ecf6e-7617-40ef-98bf-4df613e7f457"),
+    },
+    Object {
+        "at_ms": Number(1796362429828),
+        "kind": String("run_settled"),
+        "report": Object {
+            "estimated_tokens": Number(0),
+            "known_tokens": Number(0),
+            "message": String("Checked the fixture."),
+            "missing_checks": Array [],
+            "missing_criteria": Array [],
+            "outcome": String("completed"),
+            "steps": Number(2),
+            "token_budget_overrun": Number(0),
+            "tools": Number(1),
+            "unmeasured_requests": Number(2),
+            "verified_checks": Array [
+                Object {
+                    "argv": Array [
+                        String("true"),
+                    ],
+                    "artifacts": Array [
+                        Object {
+                            "bytes": Number(0),
+                            "id": String("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+                            "truncated": Bool(false),
+                        },
+                        Object {
+                            "bytes": Number(0),
+                            "id": String("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+                            "truncated": Bool(false),
+                        },
+                    ],
+                    "criterion_id": String("behavior"),
+                    "evidence": Object {
+                        "after": Object {
+                            "fingerprint": String("374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb"),
+                            "head": Null,
+                        },
+                        "argv": Array [
+                            String("true"),
+                        ],
+                        "before": Object {
+                            "fingerprint": String("374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb"),
+                            "head": Null,
+                        },
+                        "criterion_id": String("behavior"),
+                        "exit_code": Number(0),
+                        "task_revision": Number(1),
+                    },
+                },
+            ],
+            "workspace_diff": Object {
+                "bytes": Number(1),
+                "id": String("01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"),
+                "truncated": Bool(false),
+            },
+            "workspace_snapshot": Object {
+                "fingerprint": String("374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb"),
+                "head": Null,
+            },
+        },
+        "run_id": String("85f40db8-5a92-4e4c-836c-4299bd82dc77"),
+        "schema_version": Number(1),
+        "seq": Number(11),
+        "task_id": String("673ecf6e-7617-40ef-98bf-4df613e7f457"),
+    },
+    Object {
+        "at_ms": Number(1796362430078),
+        "kind": String("run_started"),
+        "run": Object {
+            "acknowledge_uncertain": Bool(false),
+            "baseline": Object {
+                "fingerprint": String("93f909a3eb3f9d8540a642a49ac3d6520393fbffde1437ada2f1ea4db937552c"),
+                "head": Null,
+            },
+            "baseline_diff": Object {
+                "bytes": Number(156),
+                "id": String("24527f56b3b1aeac484144c0df2bd77611d8098e71a71706f3fbe934ce03e3c5"),
+                "truncated": Bool(false),
+            },
+            "budget": Object {
+                "input_bytes": Number(96000),
+                "output_tokens": Number(8192),
+                "request_seconds": Number(90),
+                "seconds": Number(600),
+                "steps": Number(30),
+                "tokens": Number(200000),
+                "tools": Number(24),
+            },
+            "client": String("jiguang-fake-v1"),
+            "granted_commands": Array [],
+            "id": String("276a5644-15e1-4fae-a085-df98c7f43590"),
+            "model": Object {
+                "provider": String("fake"),
+                "script": String("/private/var/folders/hw/1b6z_yy91_d5gcr77lb2s_3h0000gn/T/.tmpO5TXaC/fake.json"),
+            },
+            "profile": String("baseline-v1"),
+            "resumed_from": String("85f40db8-5a92-4e4c-836c-4299bd82dc77"),
+            "task_revision": Number(1),
+            "user_input": String(""),
+        },
+        "run_id": String("276a5644-15e1-4fae-a085-df98c7f43590"),
+        "schema_version": Number(1),
+        "seq": Number(12),
+        "task_id": String("673ecf6e-7617-40ef-98bf-4df613e7f457"),
+    },
+    Object {
+        "at_ms": Number(1796362430116),
+        "attempt": Number(1),
+        "input_bytes": Number(5071),
+        "kind": String("model_started"),
+        "run_id": String("276a5644-15e1-4fae-a085-df98c7f43590"),
+        "schema_version": Number(1),
+        "seq": Number(13),
+        "task_id": String("673ecf6e-7617-40ef-98bf-4df613e7f457"),
+    },
+    Object {
+        "at_ms": Number(1796362430116),
+        "error": Null,
+        "kind": String("model_finished"),
+        "run_id": String("276a5644-15e1-4fae-a085-df98c7f43590"),
+        "schema_version": Number(1),
+        "seq": Number(14),
+        "task_id": String("673ecf6e-7617-40ef-98bf-4df613e7f457"),
+        "usage": Null,
+    },
+    Object {
+        "at_ms": Number(1796362430116),
+        "batch_id": String("097be68c-cbe7-4f55-812b-42bb015097f8"),
+        "calls": Array [
+            Object {
+                "call": Object {
+                    "criterion_id": String("behavior"),
+                    "tool": String("verify"),
+                },
+                "execution_id": String("d65229be-85e0-4513-8ad7-d9f4a85b5d0f"),
+            },
+        ],
+        "kind": String("tool_batch_accepted"),
+        "run_id": String("276a5644-15e1-4fae-a085-df98c7f43590"),
+        "schema_version": Number(1),
+        "seq": Number(15),
+        "task_id": String("673ecf6e-7617-40ef-98bf-4df613e7f457"),
+    },
+    Object {
+        "at_ms": Number(1796362430116),
+        "intent": Object {
+            "batch_id": String("097be68c-cbe7-4f55-812b-42bb015097f8"),
+            "call": Object {
+                "criterion_id": String("behavior"),
+                "tool": String("verify"),
+            },
+            "effect": String("command"),
+            "execution_id": String("d65229be-85e0-4513-8ad7-d9f4a85b5d0f"),
+        },
+        "kind": String("tool_started"),
+        "run_id": String("276a5644-15e1-4fae-a085-df98c7f43590"),
+        "schema_version": Number(1),
+        "seq": Number(16),
+        "task_id": String("673ecf6e-7617-40ef-98bf-4df613e7f457"),
+    },
+    Object {
+        "at_ms": Number(1796362430195),
+        "execution_id": String("d65229be-85e0-4513-8ad7-d9f4a85b5d0f"),
+        "kind": String("tool_finished"),
+        "reconciled": Bool(false),
+        "result": Object {
+            "artifacts": Array [
+                Object {
+                    "bytes": Number(0),
+                    "id": String("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+                    "truncated": Bool(false),
+                },
+                Object {
+                    "bytes": Number(0),
+                    "id": String("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+                    "truncated": Bool(false),
+                },
+            ],
+            "output": String("Command [\"true\"] exited with exit status: 0.\nstdout:\n\nstderr:\n"),
+            "status": String("ok"),
+            "verification": Null,
+            "verification_evidence": Object {
+                "after": Object {
+                    "fingerprint": String("93f909a3eb3f9d8540a642a49ac3d6520393fbffde1437ada2f1ea4db937552c"),
+                    "head": Null,
+                },
+                "argv": Array [
+                    String("true"),
+                ],
+                "before": Object {
+                    "fingerprint": String("93f909a3eb3f9d8540a642a49ac3d6520393fbffde1437ada2f1ea4db937552c"),
+                    "head": Null,
+                },
+                "criterion_id": String("behavior"),
+                "exit_code": Number(0),
+                "task_revision": Number(1),
+            },
+        },
+        "run_id": String("276a5644-15e1-4fae-a085-df98c7f43590"),
+        "schema_version": Number(1),
+        "seq": Number(17),
+        "task_id": String("673ecf6e-7617-40ef-98bf-4df613e7f457"),
+    },
+    Object {
+        "at_ms": Number(1796362430223),
+        "attempt": Number(2),
+        "input_bytes": Number(6102),
+        "kind": String("model_started"),
+        "run_id": String("276a5644-15e1-4fae-a085-df98c7f43590"),
+        "schema_version": Number(1),
+        "seq": Number(18),
+        "task_id": String("673ecf6e-7617-40ef-98bf-4df613e7f457"),
+    },
+    Object {
+        "at_ms": Number(1796362430224),
+        "error": Null,
+        "kind": String("model_finished"),
+        "run_id": String("276a5644-15e1-4fae-a085-df98c7f43590"),
+        "schema_version": Number(1),
+        "seq": Number(19),
+        "task_id": String("673ecf6e-7617-40ef-98bf-4df613e7f457"),
+        "usage": Null,
+    },
+    Object {
+        "at_ms": Number(1796362430253),
+        "candidate": String("Checked the fixture."),
+        "kind": String("completion_evaluated"),
+        "missing": Array [],
+        "missing_checks": Array [],
+        "run_id": String("276a5644-15e1-4fae-a085-df98c7f43590"),
+        "schema_version": Number(1),
+        "seq": Number(20),
+        "snapshot": Object {
+            "fingerprint": String("93f909a3eb3f9d8540a642a49ac3d6520393fbffde1437ada2f1ea4db937552c"),
+            "head": Null,
+        },
+        "task_id": String("673ecf6e-7617-40ef-98bf-4df613e7f457"),
+    },
+    Object {
+        "at_ms": Number(1796362430426),
+        "kind": String("run_settled"),
+        "report": Object {
+            "estimated_tokens": Number(0),
+            "known_tokens": Number(0),
+            "message": String("Checked the fixture."),
+            "missing_checks": Array [],
+            "missing_criteria": Array [],
+            "outcome": String("completed"),
+            "steps": Number(2),
+            "token_budget_overrun": Number(0),
+            "tools": Number(1),
+            "unmeasured_requests": Number(2),
+            "verified_checks": Array [
+                Object {
+                    "argv": Array [
+                        String("true"),
+                    ],
+                    "artifacts": Array [
+                        Object {
+                            "bytes": Number(0),
+                            "id": String("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+                            "truncated": Bool(false),
+                        },
+                        Object {
+                            "bytes": Number(0),
+                            "id": String("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+                            "truncated": Bool(false),
+                        },
+                    ],
+                    "criterion_id": String("behavior"),
+                    "evidence": Object {
+                        "after": Object {
+                            "fingerprint": String("93f909a3eb3f9d8540a642a49ac3d6520393fbffde1437ada2f1ea4db937552c"),
+                            "head": Null,
+                        },
+                        "argv": Array [
+                            String("true"),
+                        ],
+                        "before": Object {
+                            "fingerprint": String("93f909a3eb3f9d8540a642a49ac3d6520393fbffde1437ada2f1ea4db937552c"),
+                            "head": Null,
+                        },
+                        "criterion_id": String("behavior"),
+                        "exit_code": Number(0),
+                        "task_revision": Number(1),
+                    },
+                },
+            ],
+            "workspace_diff": Object {
+                "bytes": Number(156),
+                "id": String("24527f56b3b1aeac484144c0df2bd77611d8098e71a71706f3fbe934ce03e3c5"),
+                "truncated": Bool(false),
+            },
+            "workspace_snapshot": Object {
+                "fingerprint": String("93f909a3eb3f9d8540a642a49ac3d6520393fbffde1437ada2f1ea4db937552c"),
+                "head": Null,
+            },
+        },
+        "run_id": String("276a5644-15e1-4fae-a085-df98c7f43590"),
+        "schema_version": Number(1),
+        "seq": Number(21),
+        "task_id": String("673ecf6e-7617-40ef-98bf-4df613e7f457"),
+    },
+]
+  left: 0
+ right: 2
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- limit_bounds_and_guard_events stdout ----
+
+thread 'limit_bounds_and_guard_events' (92726172) panicked at crates/jiguang-cli/tests/event_pages.rs:78:5:
+assertion `left == right` failed: expected two distinct run ids: [
+    Object {
+        "at_ms": Number(1796362429345),
+        "initial_run_settings": Object {
+            "budget": Object {
+                "input_bytes": Number(96000),
+                "output_tokens": Number(8192),
+                "request_seconds": Number(90),
+                "seconds": Number(600),
+                "steps": Number(30),
+                "tokens": Number(200000),
+                "tools": Number(24),
+            },
+            "model": Object {
+                "provider": String("fake"),
+                "script": String("/private/var/folders/hw/1b6z_yy91_d5gcr77lb2s_3h0000gn/T/.tmpK3TRgh/fake.json"),
+            },
+            "profile": String("baseline-v1"),
+        },
+        "kind": String("task_created"),
+        "run_id": Null,
+        "schema_version": Number(1),
+        "seq": Number(1),
+        "task": Object {
+            "acceptance_criteria": Array [
+                Object {
+                    "argv": Array [
+                        String("true"),
+                    ],
+                    "id": String("behavior"),
+                    "requirement": String("Set up the fixture"),
+                },
+            ],
+            "allowed_commands": Array [],
+            "constraints": Array [],
+            "goal": String("Collect events"),
+            "id": String("c59cc1b6-05b6-41f6-a2b5-71444383abf8"),
+            "revision": Number(1),
+        },
+        "task_id": String("c59cc1b6-05b6-41f6-a2b5-71444383abf8"),
+    },
+    Object {
+        "at_ms": Number(1796362429527),
+        "kind": String("run_started"),
+        "run": Object {
+            "acknowledge_uncertain": Bool(false),
+            "baseline": Object {
+                "fingerprint": String("374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb"),
+                "head": Null,
+            },
+            "baseline_diff": Object {
+                "bytes": Number(1),
+                "id": String("01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"),
+                "truncated": Bool(false),
+            },
+            "budget": Object {
+                "input_bytes": Number(96000),
+                "output_tokens": Number(8192),
+                "request_seconds": Number(90),
+                "seconds": Number(600),
+                "steps": Number(30),
+                "tokens": Number(200000),
+                "tools": Number(24),
+            },
+            "client": String("jiguang-fake-v1"),
+            "granted_commands": Array [],
+            "id": String("cb3ca654-4dda-4faf-a9c9-e2d576bf41c4"),
+            "model": Object {
+                "provider": String("fake"),
+                "script": String("/private/var/folders/hw/1b6z_yy91_d5gcr77lb2s_3h0000gn/T/.tmpK3TRgh/fake.json"),
+            },
+            "profile": String("baseline-v1"),
+            "resumed_from": Null,
+            "task_revision": Number(1),
+            "user_input": String(""),
+        },
+        "run_id": String("cb3ca654-4dda-4faf-a9c9-e2d576bf41c4"),
+        "schema_version": Number(1),
+        "seq": Number(2),
+        "task_id": String("c59cc1b6-05b6-41f6-a2b5-71444383abf8"),
+    },
+    Object {
+        "at_ms": Number(1796362429559),
+        "attempt": Number(1),
+        "input_bytes": Number(4318),
+        "kind": String("model_started"),
+        "run_id": String("cb3ca654-4dda-4faf-a9c9-e2d576bf41c4"),
+        "schema_version": Number(1),
+        "seq": Number(3),
+        "task_id": String("c59cc1b6-05b6-41f6-a2b5-71444383abf8"),
+    },
+    Object {
+        "at_ms": Number(1796362429559),
+        "error": Null,
+        "kind": String("model_finished"),
+        "run_id": String("cb3ca654-4dda-4faf-a9c9-e2d576bf41c4"),
+        "schema_version": Number(1),
+        "seq": Number(4),
+        "task_id": String("c59cc1b6-05b6-41f6-a2b5-71444383abf8"),
+        "usage": Null,
+    },
+    Object {
+        "at_ms": Number(1796362429560),
+        "batch_id": String("94c9228a-730b-41a0-af20-661f80842e9a"),
+        "calls": Array [
+            Object {
+                "call": Object {
+                    "criterion_id": String("behavior"),
+                    "tool": String("verify"),
+                },
+                "execution_id": String("281ab006-c727-4320-a26d-bea225da7743"),
+            },
+        ],
+        "kind": String("tool_batch_accepted"),
+        "run_id": String("cb3ca654-4dda-4faf-a9c9-e2d576bf41c4"),
+        "schema_version": Number(1),
+        "seq": Number(5),
+        "task_id": String("c59cc1b6-05b6-41f6-a2b5-71444383abf8"),
+    },
+    Object {
+        "at_ms": Number(1796362429560),
+        "intent": Object {
+            "batch_id": String("94c9228a-730b-41a0-af20-661f80842e9a"),
+            "call": Object {
+                "criterion_id": String("behavior"),
+                "tool": String("verify"),
+            },
+            "effect": String("command"),
+            "execution_id": String("281ab006-c727-4320-a26d-bea225da7743"),
+        },
+        "kind": String("tool_started"),
+        "run_id": String("cb3ca654-4dda-4faf-a9c9-e2d576bf41c4"),
+        "schema_version": Number(1),
+        "seq": Number(6),
+        "task_id": String("c59cc1b6-05b6-41f6-a2b5-71444383abf8"),
+    },
+    Object {
+        "at_ms": Number(1796362429622),
+        "execution_id": String("281ab006-c727-4320-a26d-bea225da7743"),
+        "kind": String("tool_finished"),
+        "reconciled": Bool(false),
+        "result": Object {
+            "artifacts": Array [
+                Object {
+                    "bytes": Number(0),
+                    "id": String("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+                    "truncated": Bool(false),
+                },
+                Object {
+                    "bytes": Number(0),
+                    "id": String("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+                    "truncated": Bool(false),
+                },
+            ],
+            "output": String("Command [\"true\"] exited with exit status: 0.\nstdout:\n\nstderr:\n"),
+            "status": String("ok"),
+            "verification": Null,
+            "verification_evidence": Object {
+                "after": Object {
+                    "fingerprint": String("374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb"),
+                    "head": Null,
+                },
+                "argv": Array [
+                    String("true"),
+                ],
+                "before": Object {
+                    "fingerprint": String("374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb"),
+                    "head": Null,
+                },
+                "criterion_id": String("behavior"),
+                "exit_code": Number(0),
+                "task_revision": Number(1),
+            },
+        },
+        "run_id": String("cb3ca654-4dda-4faf-a9c9-e2d576bf41c4"),
+        "schema_version": Number(1),
+        "seq": Number(7),
+        "task_id": String("c59cc1b6-05b6-41f6-a2b5-71444383abf8"),
+    },
+    Object {
+        "at_ms": Number(1796362429649),
+        "attempt": Number(2),
+        "input_bytes": Number(5349),
+        "kind": String("model_started"),
+        "run_id": String("cb3ca654-4dda-4faf-a9c9-e2d576bf41c4"),
+        "schema_version": Number(1),
+        "seq": Number(8),
+        "task_id": String("c59cc1b6-05b6-41f6-a2b5-71444383abf8"),
+    },
+    Object {
+        "at_ms": Number(1796362429649),
+        "error": Null,
+        "kind": String("model_finished"),
+        "run_id": String("cb3ca654-4dda-4faf-a9c9-e2d576bf41c4"),
+        "schema_version": Number(1),
+        "seq": Number(9),
+        "task_id": String("c59cc1b6-05b6-41f6-a2b5-71444383abf8"),
+        "usage": Null,
+    },
+    Object {
+        "at_ms": Number(1796362429672),
+        "candidate": String("Checked the fixture."),
+        "kind": String("completion_evaluated"),
+        "missing": Array [],
+        "missing_checks": Array [],
+        "run_id": String("cb3ca654-4dda-4faf-a9c9-e2d576bf41c4"),
+        "schema_version": Number(1),
+        "seq": Number(10),
+        "snapshot": Object {
+            "fingerprint": String("374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb"),
+            "head": Null,
+        },
+        "task_id": String("c59cc1b6-05b6-41f6-a2b5-71444383abf8"),
+    },
+    Object {
+        "at_ms": Number(1796362429826),
+        "kind": String("run_settled"),
+        "report": Object {
+            "estimated_tokens": Number(0),
+            "known_tokens": Number(0),
+            "message": String("Checked the fixture."),
+            "missing_checks": Array [],
+            "missing_criteria": Array [],
+            "outcome": String("completed"),
+            "steps": Number(2),
+            "token_budget_overrun": Number(0),
+            "tools": Number(1),
+            "unmeasured_requests": Number(2),
+            "verified_checks": Array [
+                Object {
+                    "argv": Array [
+                        String("true"),
+                    ],
+                    "artifacts": Array [
+                        Object {
+                            "bytes": Number(0),
+                            "id": String("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+                            "truncated": Bool(false),
+                        },
+                        Object {
+                            "bytes": Number(0),
+                            "id": String("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+                            "truncated": Bool(false),
+                        },
+                    ],
+                    "criterion_id": String("behavior"),
+                    "evidence": Object {
+                        "after": Object {
+                            "fingerprint": String("374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb"),
+                            "head": Null,
+                        },
+                        "argv": Array [
+                            String("true"),
+                        ],
+                        "before": Object {
+                            "fingerprint": String("374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb"),
+                            "head": Null,
+                        },
+                        "criterion_id": String("behavior"),
+                        "exit_code": Number(0),
+                        "task_revision": Number(1),
+                    },
+                },
+            ],
+            "workspace_diff": Object {
+                "bytes": Number(1),
+                "id": String("01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"),
+                "truncated": Bool(false),
+            },
+            "workspace_snapshot": Object {
+                "fingerprint": String("374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb"),
+                "head": Null,
+            },
+        },
+        "run_id": String("cb3ca654-4dda-4faf-a9c9-e2d576bf41c4"),
+        "schema_version": Number(1),
+        "seq": Number(11),
+        "task_id": String("c59cc1b6-05b6-41f6-a2b5-71444383abf8"),
+    },
+    Object {
+        "at_ms": Number(1796362430086),
+        "kind": String("run_started"),
+        "run": Object {
+            "acknowledge_uncertain": Bool(false),
+            "baseline": Object {
+                "fingerprint": String("93f909a3eb3f9d8540a642a49ac3d6520393fbffde1437ada2f1ea4db937552c"),
+                "head": Null,
+            },
+            "baseline_diff": Object {
+                "bytes": Number(156),
+                "id": String("24527f56b3b1aeac484144c0df2bd77611d8098e71a71706f3fbe934ce03e3c5"),
+                "truncated": Bool(false),
+            },
+            "budget": Object {
+                "input_bytes": Number(96000),
+                "output_tokens": Number(8192),
+                "request_seconds": Number(90),
+                "seconds": Number(600),
+                "steps": Number(30),
+                "tokens": Number(200000),
+                "tools": Number(24),
+            },
+            "client": String("jiguang-fake-v1"),
+            "granted_commands": Array [],
+            "id": String("4b519417-4a64-454d-87a1-18daeb30daad"),
+            "model": Object {
+                "provider": String("fake"),
+                "script": String("/private/var/folders/hw/1b6z_yy91_d5gcr77lb2s_3h0000gn/T/.tmpK3TRgh/fake.json"),
+            },
+            "profile": String("baseline-v1"),
+            "resumed_from": String("cb3ca654-4dda-4faf-a9c9-e2d576bf41c4"),
+            "task_revision": Number(1),
+            "user_input": String(""),
+        },
+        "run_id": String("4b519417-4a64-454d-87a1-18daeb30daad"),
+        "schema_version": Number(1),
+        "seq": Number(12),
+        "task_id": String("c59cc1b6-05b6-41f6-a2b5-71444383abf8"),
+    },
+    Object {
+        "at_ms": Number(1796362430140),
+        "attempt": Number(1),
+        "input_bytes": Number(5071),
+        "kind": String("model_started"),
+        "run_id": String("4b519417-4a64-454d-87a1-18daeb30daad"),
+        "schema_version": Number(1),
+        "seq": Number(13),
+        "task_id": String("c59cc1b6-05b6-41f6-a2b5-71444383abf8"),
+    },
+    Object {
+        "at_ms": Number(1796362430141),
+        "error": Null,
+        "kind": String("model_finished"),
+        "run_id": String("4b519417-4a64-454d-87a1-18daeb30daad"),
+        "schema_version": Number(1),
+        "seq": Number(14),
+        "task_id": String("c59cc1b6-05b6-41f6-a2b5-71444383abf8"),
+        "usage": Null,
+    },
+    Object {
+        "at_ms": Number(1796362430141),
+        "batch_id": String("03ba200c-e082-4684-806a-009d5e077e9e"),
+        "calls": Array [
+            Object {
+                "call": Object {
+                    "criterion_id": String("behavior"),
+                    "tool": String("verify"),
+                },
+                "execution_id": String("46e79279-9204-4abd-8ff3-dbdfe6938f3a"),
+            },
+        ],
+        "kind": String("tool_batch_accepted"),
+        "run_id": String("4b519417-4a64-454d-87a1-18daeb30daad"),
+        "schema_version": Number(1),
+        "seq": Number(15),
+        "task_id": String("c59cc1b6-05b6-41f6-a2b5-71444383abf8"),
+    },
+    Object {
+        "at_ms": Number(1796362430141),
+        "intent": Object {
+            "batch_id": String("03ba200c-e082-4684-806a-009d5e077e9e"),
+            "call": Object {
+                "criterion_id": String("behavior"),
+                "tool": String("verify"),
+            },
+            "effect": String("command"),
+            "execution_id": String("46e79279-9204-4abd-8ff3-dbdfe6938f3a"),
+        },
+        "kind": String("tool_started"),
+        "run_id": String("4b519417-4a64-454d-87a1-18daeb30daad"),
+        "schema_version": Number(1),
+        "seq": Number(16),
+        "task_id": String("c59cc1b6-05b6-41f6-a2b5-71444383abf8"),
+    },
+    Object {
+        "at_ms": Number(1796362430207),
+        "execution_id": String("46e79279-9204-4abd-8ff3-dbdfe6938f3a"),
+        "kind": String("tool_finished"),
+        "reconciled": Bool(false),
+        "result": Object {
+            "artifacts": Array [
+                Object {
+                    "bytes": Number(0),
+                    "id": String("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+                    "truncated": Bool(false),
+                },
+                Object {
+                    "bytes": Number(0),
+                    "id": String("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+                    "truncated": Bool(false),
+                },
+            ],
+            "output": String("Command [\"true\"] exited with exit status: 0.\nstdout:\n\nstderr:\n"),
+            "status": String("ok"),
+            "verification": Null,
+            "verification_evidence": Object {
+                "after": Object {
+                    "fingerprint": String("93f909a3eb3f9d8540a642a49ac3d6520393fbffde1437ada2f1ea4db937552c"),
+                    "head": Null,
+                },
+                "argv": Array [
+                    String("true"),
+                ],
+                "before": Object {
+                    "fingerprint": String("93f909a3eb3f9d8540a642a49ac3d6520393fbffde1437ada2f1ea4db937552c"),
+                    "head": Null,
+                },
+                "criterion_id": String("behavior"),
+                "exit_code": Number(0),
+                "task_revision": Number(1),
+            },
+        },
+        "run_id": String("4b519417-4a64-454d-87a1-18daeb30daad"),
+        "schema_version": Number(1),
+        "seq": Number(17),
+        "task_id": String("c59cc1b6-05b6-41f6-a2b5-71444383abf8"),
+    },
+    Object {
+        "at_ms": Number(1796362430235),
+        "attempt": Number(2),
+        "input_bytes": Number(6102),
+        "kind": String("model_started"),
+        "run_id": String("4b519417-4a64-454d-87a1-18daeb30daad"),
+        "schema_version": Number(1),
+        "seq": Number(18),
+        "task_id": String("c59cc1b6-05b6-41f6-a2b5-71444383abf8"),
+    },
+    Object {
+        "at_ms": Number(1796362430236),
+        "error": Null,
+        "kind": String("model_finished"),
+        "run_id": String("4b519417-4a64-454d-87a1-18daeb30daad"),
+        "schema_version": Number(1),
+        "seq": Number(19),
+        "task_id": String("c59cc1b6-05b6-41f6-a2b5-71444383abf8"),
+        "usage": Null,
+    },
+    Object {
+        "at_ms": Number(1796362430263),
+        "candidate": String("Checked the fixture."),
+        "kind": String("completion_evaluated"),
+        "missing": Array [],
+        "missing_checks": Array [],
+        "run_id": String("4b519417-4a64-454d-87a1-18daeb30daad"),
+        "schema_version": Number(1),
+        "seq": Number(20),
+        "snapshot": Object {
+            "fingerprint": String("93f909a3eb3f9d8540a642a49ac3d6520393fbffde1437ada2f1ea4db937552c"),
+            "head": Null,
+        },
+        "task_id": String("c59cc1b6-05b6-41f6-a2b5-71444383abf8"),
+    },
+    Object {
+        "at_ms": Number(1796362430436),
+        "kind": String("run_settled"),
+        "report": Object {
+            "estimated_tokens": Number(0),
+            "known_tokens": Number(0),
+            "message": String("Checked the fixture."),
+            "missing_checks": Array [],
+            "missing_criteria": Array [],
+            "outcome": String("completed"),
+            "steps": Number(2),
+            "token_budget_overrun": Number(0),
+            "tools": Number(1),
+            "unmeasured_requests": Number(2),
+            "verified_checks": Array [
+                Object {
+                    "argv": Array [
+                        String("true"),
+                    ],
+                    "artifacts": Array [
+                        Object {
+                            "bytes": Number(0),
+                            "id": String("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+                            "truncated": Bool(false),
+                        },
+                        Object {
+                            "bytes": Number(0),
+                            "id": String("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+                            "truncated": Bool(false),
+                        },
+                    ],
+                    "criterion_id": String("behavior"),
+                    "evidence": Object {
+                        "after": Object {
+                            "fingerprint": String("93f909a3eb3f9d8540a642a49ac3d6520393fbffde1437ada2f1ea4db937552c"),
+                            "head": Null,
+                        },
+                        "argv": Array [
+                            String("true"),
+                        ],
+                        "before": Object {
+                            "fingerprint": String("93f909a3eb3f9d8540a642a49ac3d6520393fbffde1437ada2f1ea4db937552c"),
+                            "head": Null,
+                        },
+                        "criterion_id": String("behavior"),
+                        "exit_code": Number(0),
+                        "task_revision": Number(1),
+                    },
+                },
+            ],
+            "workspace_diff": Object {
+                "bytes": Number(156),
+                "id": String("24527f56b3b1aeac484144c0df2bd77611d8098e71a71706f3fbe934ce03e3c5"),
+                "truncated": Bool(false),
+            },
+            "workspace_snapshot": Object {
+                "fingerprint": String("93f909a3eb3f9d8540a642a49ac3d6520393fbffde1437ada2f1ea4db937552c"),
+                "head": Null,
+            },
+        },
+        "run_id": String("4b519417-4a64-454d-87a1-18daeb30daad"),
+        "schema_version": Number(1),
+        "seq": Number(21),
+        "task_id": String("c59cc1b6-05b6-41f6-a2b5-71444383abf8"),
+    },
+]
+  left: 0
+ right: 2
+
+
+failures:
+    limit_bounds_and_guard_events
+    pages_are_bounded_and_run_specific
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.50s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.09s
+     Running tests/event_pages.rs (/private/tmp/jg212-launch-live/deepseek-events/target/debug/deps/event_pages-9068617c984cd51f)
+error: test failed, to rerun pass `-p jiguang-cli --test event_pages`
+Traceback (most recent call last):
+  File "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/grade.py", line 80, in attempt
+    function()
+    ~~~~~~~~^^
+  File "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/grade.py", line 140, in <lambda>
+    results["regression"] = attempt(lambda: regression(case, task))
+                                            ~~~~~~~~~~^^^^^^^^^^^^
+  File "/Users/songdragon/projects/dragon/agents/coding/jiguang/docs/tasks/JG-0073-blind-self-development/evidence/grade.py", line 146, in regression
+    output = command(["cargo", "test", "-p", "jiguang-cli", "--test", target,
+                      *cargo_args(case)], case / "workspace")
+subprocess.CalledProcessError: Command '['cargo', 'test', '-p', 'jiguang-cli', '--test', 'event_pages', '--locked', '--offline', '--target-dir', PosixPath('/private/tmp/jg212-launch-live/deepseek-events/target')]' returned non-zero exit status 101.
+{
+  "task": "events",
+  "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+  "scope": true,
+  "lint_intact": true,
+  "lint_exemptions_added": [],
+  "unchanged": true,
+  "checks": {
+    "behavior": true,
+    "independent_behavior": true,
+    "compile": true,
+    "format": false,
+    "quality": false,
+    "regression": false
+  },
+  "patch_sha256": "f7d99b7ff7f4f0bc4da762dac315ffbce48084dbb8687f2ea6e3008d96d4479e",
+  "pass": false
+}

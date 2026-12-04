@@ -38,9 +38,9 @@ const FLASH_FAKE_CLI_SETUP: &str = "Reuse the needed helpers in one focused test
 const PAGING_FIXTURE_SETUP: &str = include_str!("context/paging_cli_setup.rs");
 const PAGING_FIXTURE_GUIDANCE: &str = concat!(
     "Use the runnable Rust setup. Read task.id with status --json and discard stdout from run and resume. ",
-    "Use status --events on the same workspace and data directory to read one JSON value per line. ",
-    "Assert two distinct run_id values from run_started rows before comparing a nonempty page for the second Run with its unfiltered events. ",
-    "Exercise the requested cursor, limit, and unknown Run behavior. Reuse the launch helper and the expected page calculation for related assertions."
+    "Use the read_events and started_run_ids helpers. The durable event discriminator is kind. ",
+    "Assert two distinct Run IDs before comparing a nonempty page for the second Run with its unfiltered events. ",
+    "Exercise cursor, limit, and unknown Run behavior. Use small fixed positive limits for this known fixture and share the expected page calculation."
 );
 const FLASH_FAKE_CLI_RESUME: &str = concat!(
     "Use the helper with separate argv and Fake script arguments. With fixture input `initial`, use these launch calls:\n",

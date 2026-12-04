@@ -63,3 +63,25 @@ fn start_paging_fixture() -> (tempfile::TempDir, String) {
     launch(root.path(), &["resume", &task_id, "--fake-script", script]);
     (root, task_id)
 }
+
+fn read_events(root: &Path, task_id: &str, options: &[&str]) -> Vec<Value> {
+    let mut args = vec!["status", task_id, "--events"];
+    args.extend_from_slice(options);
+    launch(root, &args)
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect()
+}
+
+fn started_run_ids(events: &[Value]) -> Vec<&str> {
+    let mut run_ids = Vec::new();
+    for event in events {
+        if event["kind"] == "run_started" {
+            let id = event["run_id"].as_str().unwrap();
+            if !run_ids.contains(&id) {
+                run_ids.push(id);
+            }
+        }
+    }
+    run_ids
+}
