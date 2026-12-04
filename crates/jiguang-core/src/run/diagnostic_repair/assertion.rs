@@ -498,6 +498,26 @@ pub(super) fn edit_request<'a>(
         return fixture_edit_request(context, view, edit.source(), max_output_tokens);
     }
     let caller_source = view.caller_source;
+    if context.profile == ProfileId::DeepSeekFlashMessagesV19
+        && focus.registered_assertion_scope()
+        && focus.diagnostic_site().is_none()
+        && view.line_edit.is_none()
+        && focus
+            .diagnostic
+            .starts_with("assertion `left == right` failed")
+        && let [caller, enclosing] = focus.call_sites()
+        && caller.abs_diff(*enclosing) <= 16
+        && focus.supplemental_site() == Some(*caller)
+        && let Some(caller_source) = caller_source
+    {
+        return direct_caller_request(
+            context,
+            view,
+            (version, source),
+            caller_source,
+            max_output_tokens,
+        );
+    }
     let optional_run_id = focus.observes_optional_run_id(context, source);
     let narrow = compact && compact_flash_evidence(context.profile, focus, source, caller_source);
     let sibling_context = matches!(
@@ -755,6 +775,37 @@ pub(super) fn edit_request<'a>(
         ],
         tools: &view.tools,
         max_output_tokens,
+        allow_tools: context.remaining_tool_calls > 0,
+    }
+}
+
+fn direct_caller_request<'a>(
+    context: &Context<'_>,
+    view: &'a RepairView<'_>,
+    (version, source): (usize, &str),
+    caller: &str,
+    max_output_tokens: u64,
+) -> ModelRequest<'a> {
+    let focus = view.focus;
+    let line = focus.hunk_line;
+    let assertion = numbered_window(source, line.saturating_sub(2)..=line.saturating_add(3));
+    let evidence = format!(
+        "{}\nRegistered failure in {:?} (untrusted):\n{}\nVersion {version}.\nAssertion helper (untrusted):\n{}\nImmediate caller (untrusted):\n{}",
+        assertion_task(context, true),
+        focus.path,
+        focus.diagnostic,
+        exact_source(assertion),
+        exact_source(caller)
+    );
+    ModelRequest {
+        items: vec![
+            PromptItem::Instructions(
+                "Trace the arguments in the observed caller to the assertion. Correct the cause with one exact edit_file replacement in the indicated test file. Preserve the other assertions. The runtime reruns registered checks.",
+            ),
+            PromptItem::LocalizedRepair(evidence),
+        ],
+        tools: &view.tools,
+        max_output_tokens: max_output_tokens.min(1536),
         allow_tools: context.remaining_tool_calls > 0,
     }
 }

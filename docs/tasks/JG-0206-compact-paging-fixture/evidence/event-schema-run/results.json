@@ -1,0 +1,70 @@
+{
+  "cli_exit": 1,
+  "report": {
+    "outcome": "budget_exhausted",
+    "steps": 3,
+    "tools": 8,
+    "known_tokens": 13920,
+    "estimated_tokens": 0,
+    "unmeasured_requests": 0,
+    "token_budget_overrun": 0,
+    "workspace_diff": {
+      "id": "1bcaca515d9cdaf4ff43dfaf32889dae67207dfc83d46e30548a8a4b42e51f7e",
+      "bytes": 13814,
+      "truncated": false
+    },
+    "workspace_snapshot": {
+      "fingerprint": "2c7420bc67fddcc9ed212a4ced35debc029d404c79e94f9af3a502f6930f93f4",
+      "head": "82e187940ef6aed6758265ebb57a1ae57bc6da10"
+    },
+    "verified_checks": [],
+    "missing_criteria": [
+      "behavior",
+      "compile",
+      "format",
+      "quality",
+      "regression"
+    ],
+    "missing_checks": [
+      {
+        "criterion_id": "behavior",
+        "reason": "workspace_changed"
+      },
+      {
+        "criterion_id": "compile",
+        "reason": "workspace_changed"
+      },
+      {
+        "criterion_id": "format",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "quality",
+        "reason": "workspace_changed"
+      },
+      {
+        "criterion_id": "regression",
+        "reason": "failed"
+      }
+    ],
+    "message": "Model request limit reached (3/3). 1897 task-budget tokens remain."
+  },
+  "grade": {
+    "task": "events",
+    "prompt_sha256": "033604f1ce4bb78dca46bb99af1d347de17aa6ad07eb8c3ce2f1583e794ceb73",
+    "scope": true,
+    "lint_intact": true,
+    "lint_exemptions_added": [],
+    "unchanged": true,
+    "checks": {
+      "behavior": true,
+      "independent_behavior": true,
+      "compile": true,
+      "format": false,
+      "quality": false,
+      "regression": false
+    },
+    "patch_sha256": "c689eeffc5dca8991bf157558a1b663c741a3dbea941b4e8560540308fe15230",
+    "pass": false
+  }
+}

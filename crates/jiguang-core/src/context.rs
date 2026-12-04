@@ -39,6 +39,7 @@ const PAGING_FIXTURE_SETUP: &str = include_str!("context/paging_cli_setup.rs");
 const PAGING_FIXTURE_GUIDANCE: &str = concat!(
     "Use the runnable Rust setup. Read task.id with status --json and discard stdout from run and resume. ",
     "Use the read_events and started_run_ids helpers. The durable event discriminator is kind. ",
+    "Pass Some(task_id) for an explicit task and None to test default selection, so no positional argument is sent. ",
     "Assert two distinct Run IDs before comparing a nonempty page for the second Run with its unfiltered events. ",
     "Exercise cursor, limit, and unknown Run behavior. Use small fixed positive limits for this known fixture and share the expected page calculation."
 );

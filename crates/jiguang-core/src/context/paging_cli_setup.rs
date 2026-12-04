@@ -64,8 +64,10 @@ fn start_paging_fixture() -> (tempfile::TempDir, String) {
     (root, task_id)
 }
 
-fn read_events(root: &Path, task_id: &str, options: &[&str]) -> Vec<Value> {
-    let mut args = vec!["status", task_id, "--events"];
+fn read_events(root: &Path, task_id: Option<&str>, options: &[&str]) -> Vec<Value> {
+    let mut args = vec!["status"];
+    args.extend(task_id);
+    args.push("--events");
     args.extend_from_slice(options);
     launch(root, &args)
         .lines()

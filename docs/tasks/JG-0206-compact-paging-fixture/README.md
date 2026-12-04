@@ -91,3 +91,17 @@ token 生成登记回归。模型借用了另一个集成测试的 `cmp` 夹具�
 
 305 项 Rust 测试、严格 Clippy、格式检查、Fake 20/20 和 4/4 写后恢复通过，
 误报完成为 0。 [离线回执](evidence/event-schema-fake.json)
+
+### 事件示例实测
+
+构建 `904ed77` 从事件 85 续作。首个请求耗 4,833 token，写入的回归编译通过，
+四个内层测试中有三个通过。默认任务测试把空字符串作为任务参数，CLI 因此按
+显式 ID 查找。接下来两次请求分别耗 4,382 和 4,705 token。第一次提交无效编辑，
+第二次改写了命令启动辅助函数，默认任务断言仍失败。合计实报 13,920 token，
+独立评分仍为 3/6。达到三次请求上限时，原预算剩 1,897 token。
+
+[真实回执](evidence/event-schema-run/results.json)
+· [运行账本](evidence/event-schema-run/deepseek-events/events.jsonl)
+· [归档校验和](evidence/event-schema-run-sha256.json)
+
+[JG-0207](../JG-0207-assertion-caller/README.md) 跟踪默认任务参数和断言调用处的定向修复。

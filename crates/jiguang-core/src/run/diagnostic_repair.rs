@@ -762,10 +762,20 @@ impl DiagnosticRepair {
         }
         let assertion_window =
             self.hunk_line.saturating_sub(31)..=self.hunk_line.saturating_add(42);
-        self.call_sites()
+        let mut distant = self
+            .call_sites()
             .iter()
             .copied()
-            .rfind(|site| !assertion_window.contains(site))
+            .filter(|site| !assertion_window.contains(site));
+        let caller = distant.next()?;
+        let outer = distant.next_back().unwrap_or(caller);
+        // Nearby frames often mark the assertion call and its enclosing test.
+        // Anchor the read at the call so the failing inputs are visible.
+        Some(if caller.abs_diff(outer) <= 16 {
+            caller
+        } else {
+            outer
+        })
     }
 
     fn caller_source<'a>(&self, history: &'a [ToolExchange]) -> Option<&'a str> {
@@ -2358,6 +2368,41 @@ mod tests {
                 path: PATH.into(),
                 start_line: Some(93),
                 end_line: Some(109),
+            })
+        );
+    }
+
+    #[test]
+    fn nearby_outer_frame_does_not_hide_the_direct_assertion_caller() {
+        let focus = DiagnosticRepair {
+            path: PATH.into(),
+            hunk_line: 94,
+            diagnostic: "page length mismatch".into(),
+            proof_index: 0,
+            cause: Cause::Assertion {
+                digest: "current".into(),
+                registered: true,
+                full_observation: false,
+                call_sites: vec![249, 244],
+                diagnostic_site: None,
+            },
+        };
+        let mut prefix = exchange(
+            ToolCall::ReadFile {
+                path: PATH.into(),
+                start_line: Some(228),
+                end_line: Some(247),
+            },
+            Effect::ReadOnly,
+        );
+        prefix.result.output = "src/lib.rs sha256=current\n244 | fn default_page() {\n247 |     let page = read_events(root, Some(\"\"), &[]);\n".into();
+        prefix.result.file_read_sha256 = Some(Box::new(FileReadDigest("current".into())));
+        assert_eq!(
+            focus.read_supplemental_site(&[prefix]),
+            Some(ToolCall::ReadFile {
+                path: PATH.into(),
+                start_line: Some(233),
+                end_line: Some(252),
             })
         );
     }

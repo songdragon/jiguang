@@ -1,0 +1,8 @@
+{
+  "fixture_sha256": "d9326ce069f5c769c685f491526ca300b088270e55a314adcbfb91d6a3f8bdcb",
+  "fixture_reused_without_edits": true,
+  "passed": [
+    "explicit_and_default_task_reads_agree"
+  ],
+  "real_model_calls": 0
+}
