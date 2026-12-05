@@ -5,12 +5,16 @@ use tokio::time::{Instant, sleep, timeout};
 
 use crate::{
     completion,
-    context::{Context, SourceCoverage, VerificationActions, successful_discovery},
+    context::{
+        Context, SourceCoverage, VerificationActions,
+        checkpoint::{CheckpointReason, ContextCheckpoint},
+        successful_discovery,
+    },
     event::{BatchStop, Envelope, Event, EventStore, Ledger},
     model::ModelTurn,
     model::{
-        CallReplay, MAX_TOOL_BATCH, ModelAdapter, ModelBinding, ModelError, ModelErrorKind,
-        ModelReply, ReplayScope, ToolRequest,
+        CachePrefixTrace, CallReplay, MAX_TOOL_BATCH, ModelAdapter, ModelBinding, ModelError,
+        ModelErrorKind, ModelReply, ReplayScope, ToolRequest,
     },
     ports::{
         Artifact, Effect, PlannedTool, Snapshot, ToolCall, ToolExecutor, ToolIntent, ToolResult,
@@ -38,11 +42,16 @@ use contract_review::{ContractReview, ReviewRepair};
 use diagnostic_repair::{Recovery, RecoveryEntry};
 use failure::{FailureAction, decide_model_failure, retry_delay};
 use file_version::bind_file_version;
-use input_calibration::ScopedRetryInput;
+use input_calibration::MeteredWire;
 use request::{CliDependencyEdit, PreparedRequest, RequestLimits};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Budget {
+    /// Absent in legacy run records, which retain their original per-Run accounting.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_policy: Option<crate::model_policy::ModelContextPolicy>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub task_tokens: Option<u64>,
     pub steps: u64,
     pub tools: u64,
     pub tokens: u64,
@@ -55,6 +64,8 @@ pub struct Budget {
 impl Default for Budget {
     fn default() -> Self {
         Self {
+            model_policy: None,
+            task_tokens: None,
             steps: 30,
             tools: 24,
             tokens: 200_000,
@@ -63,6 +74,77 @@ impl Default for Budget {
             input_bytes: 96_000,
             output_tokens: 8_192,
         }
+    }
+}
+
+impl Budget {
+    pub fn for_model(binding: &ModelBinding) -> Self {
+        if matches!(binding, ModelBinding::Fake { .. }) {
+            return Self::default();
+        }
+        let model_policy = crate::model_policy::ModelContextPolicy::resolve(binding);
+        let output_tokens = model_policy
+            .window
+            .and_then(|window| window.output_tokens)
+            .unwrap_or_else(|| Self::default().output_tokens);
+        Self {
+            model_policy: Some(model_policy),
+            output_tokens,
+            steps: u64::MAX,
+            tools: u64::MAX,
+            seconds: 14_400,
+            request_seconds: 600,
+            input_bytes: 16 * 1024 * 1024,
+            ..Self::default()
+        }
+    }
+
+    fn window(&self) -> Option<crate::model_policy::ModelWindow> {
+        self.model_policy.as_ref().and_then(|policy| policy.window)
+    }
+
+    fn uses_window_history(&self) -> bool {
+        self.model_policy.as_ref().is_some_and(|policy| {
+            policy.window.is_some()
+                || policy.selection == crate::model_policy::PolicyMatch::NearestCompatible
+        })
+    }
+
+    fn token_limit(&self) -> u64 {
+        if self.model_policy.is_some() {
+            self.task_tokens.unwrap_or(u64::MAX)
+        } else {
+            self.tokens
+        }
+    }
+
+    fn consumed(&self, ledger: &Ledger) -> u64 {
+        if self.model_policy.is_some() {
+            ledger.task_accounted_tokens()
+        } else {
+            ledger.accounted_tokens()
+        }
+    }
+
+    fn remaining(&self, ledger: &Ledger) -> u64 {
+        self.token_limit().saturating_sub(self.consumed(ledger))
+    }
+
+    fn initial_output(&self) -> u64 {
+        let preferred = if self.model_policy.is_some() {
+            16_384
+        } else {
+            u64::MAX
+        };
+        self.max_output().min(preferred)
+    }
+
+    fn max_output(&self) -> u64 {
+        self.output_tokens.min(
+            self.window()
+                .and_then(|window| window.output_tokens)
+                .unwrap_or(u64::MAX),
+        )
     }
 }
 
@@ -336,7 +418,9 @@ fn report(
         estimated_tokens: ledger.estimated_tokens(),
         unmeasured_requests: ledger.unmeasured_requests(),
         token_budget_overrun: ledger.run.as_ref().map_or(0, |run| {
-            ledger.accounted_tokens().saturating_sub(run.budget.tokens)
+            run.budget
+                .consumed(ledger)
+                .saturating_sub(run.budget.token_limit())
         }),
         workspace_diff: None,
         workspace_snapshot: snapshot.cloned(),
@@ -395,9 +479,12 @@ async fn drive(
     let mut completion_retries = 0;
     let mut retry_count = 0;
     let mut scoped_retry_input = None;
+    let mut opening_input = None;
     let mut first_edit_reads = 0_u8;
     let mut restored_source = SourceCoverage::default();
     let mut input_bytes = run.budget.input_bytes;
+    let mut output_budget = run.budget.initial_output();
+    let mut previous_prefix = Vec::new();
     let mut try_resumed_closeout = run.format_on_closeout.is_some();
     let scope = ReplayScope {
         binding: &run.model,
@@ -415,7 +502,7 @@ async fn drive(
         if cancel.is_cancelled() {
             return Ok((RunOutcome::Cancelled, "Run cancelled.".into()));
         }
-        let remaining_tokens = run.budget.tokens.saturating_sub(ledger.accounted_tokens());
+        let remaining_tokens = run.budget.remaining(ledger);
         if Instant::now() >= deadline {
             return Ok((
                 RunOutcome::BudgetExhausted,
@@ -689,7 +776,20 @@ async fn drive(
             }
             continue;
         }
+        let checkpoint_through = (run.budget.uses_window_history()
+            && !model.preserves_request_prefix()
+            && context.recovery_start.is_none()
+            && !context.can_focus_first_edit()
+            && ledger.pending.is_none()
+            && ledger.pending_batch.is_none())
+        .then(|| {
+            ledger
+                .context_checkpoint
+                .as_ref()
+                .map_or(0, |item| item.through_exchange)
+        });
         let PreparedRequest {
+            checkpoint_through,
             bytes: request,
             completion_only,
             repair_only,
@@ -714,9 +814,17 @@ async fn drive(
             model,
             RequestLimits {
                 input_bytes,
+                window: run.budget.window(),
+                checkpoint_through,
+                native_history_start: ledger
+                    .context_checkpoint
+                    .as_ref()
+                    .map_or(0, |item| item.native_history_start),
+                context_retry: input_bytes < run.budget.input_bytes,
                 remaining_tokens,
-                output_budget: run.budget.output_tokens,
+                output_budget,
                 calibration: &ledger.input_calibration,
+                opening_input: opening_input.as_ref(),
                 scoped_retry_input: scoped_retry_input.as_ref(),
                 review_usage: &ledger.review_usage,
                 first_edit_reads,
@@ -753,6 +861,26 @@ async fn drive(
                 }
             }
         };
+        if let Some(through_exchange) = checkpoint_through {
+            let checkpoint = ContextCheckpoint {
+                task_revision: ledger.task.revision,
+                event_cursor: ledger.version,
+                through_exchange,
+                native_history_start: ledger.history.len(),
+                workspace: workspace.clone(),
+                reason: if input_bytes < run.budget.input_bytes {
+                    CheckpointReason::ProviderContextLimit
+                } else {
+                    CheckpointReason::ModelWindow
+                },
+            };
+            ledger.record(
+                store,
+                Event::ContextCheckpointed { checkpoint },
+                &mut control.on_event,
+            )?;
+            continue;
+        }
         if repair_only
             && !repair_inspection
             && let Some(view) = &mut repair_view
@@ -779,12 +907,27 @@ async fn drive(
             && attempts < run.budget.steps
             && model.supports_receipt_calibration())
         .then(|| request.clone());
+        let opening_wire = (context.is_opening_discovery()
+            && !model.preserves_request_prefix()
+            && model.supports_receipt_calibration()
+            && token_reservation.is_some_and(|reservation| {
+                matches!(
+                    reservation.input.method,
+                    crate::model::InputEstimateMethod::EncodedBytes
+                        | crate::model::InputEstimateMethod::ReceiptCalibrated
+                )
+            }))
+        .then(|| request.clone());
         let request_bytes = request.len();
         let start = store.append(
             &ledger.task.id,
             ledger.version,
             Some(&run.id),
             &Event::ModelStarted {
+                cache_prefix: CachePrefixTrace::compare(
+                    &mut previous_prefix,
+                    model.cache_prefix_fingerprints(&request),
+                ),
                 attempt: attempts,
                 input_bytes: request_bytes,
                 completion_only,
@@ -871,7 +1014,12 @@ async fn drive(
             Ok((reply, _)) => (reply.usage, None),
             Err(error) => (error.usage, Some(error.clone())),
         };
-        scoped_retry_input = ScopedRetryInput::from_rejection(
+        opening_input = MeteredWire::from_opening(
+            opening_wire.filter(|_| result.is_ok()),
+            usage,
+            token_reservation,
+        );
+        scoped_retry_input = MeteredWire::from_rejection(
             scoped_wire,
             error.as_ref().filter(|_| decoded_reply),
             token_reservation,
@@ -882,29 +1030,39 @@ async fn drive(
         ledger.record(
             store,
             Event::ModelFinished {
+                cache_usage: model.take_request_cache_usage(),
                 usage,
                 error,
                 input_sample: calibration_sample.filter(|_| metered_response && usage.is_some()),
             },
             &mut control.on_event,
         )?;
-        let accounted_tokens = ledger.accounted_tokens();
-        if accounted_tokens > run.budget.tokens {
+        let accounted_tokens = run.budget.consumed(ledger);
+        if accounted_tokens > run.budget.token_limit() {
             return Ok((
                 RunOutcome::BudgetExhausted,
                 format!(
                     "Reported usage exceeded the token budget by {}.",
-                    accounted_tokens - run.budget.tokens
+                    accounted_tokens - run.budget.token_limit()
                 ),
             ));
         }
         let (turn, assistant_replay, restores_source) = match result {
             Ok((reply, restores_source)) => {
                 retry_count = 0;
+                output_budget = run.budget.initial_output();
                 (reply.turn, reply.assistant_replay, restores_source)
             }
             Err(error) => {
                 let provider_delay = error.retry_after_ms;
+                if error.hit_output_limit() {
+                    let sent_output =
+                        token_reservation.map_or(output_budget, |reserved| reserved.output_tokens);
+                    output_budget = sent_output
+                        .saturating_mul(2)
+                        .max(output_budget)
+                        .min(run.budget.max_output());
+                }
                 match decide_model_failure(
                     error,
                     input_bytes,
@@ -930,7 +1088,7 @@ async fn drive(
                             model_budget_stop(
                                 &run.budget,
                                 ledger.run_attempts,
-                                run.budget.tokens - accounted_tokens,
+                                run.budget.token_limit() - accounted_tokens,
                             )
                             .is_none(),
                         ) {
@@ -1030,7 +1188,7 @@ async fn drive(
             }
             turn => {
                 // A full reservation without a receipt cannot prove this batch is affordable.
-                if usage.is_none() && run.budget.tokens - accounted_tokens < 16 {
+                if usage.is_none() && run.budget.token_limit() - accounted_tokens < 16 {
                     return Ok((
                         RunOutcome::BudgetExhausted,
                         "The model did not report usage and its reservation exhausted the token budget."

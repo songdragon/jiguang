@@ -4,7 +4,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     completion::MissingCheck,
-    model::{InputSample, ModelError, ReplayRef, TokenReservation, Usage},
+    context::{checkpoint::ContextCheckpoint, same_batch},
+    model::{
+        CachePrefixTrace, CacheUsage, InputSample, ModelError, ReplayRef, TokenReservation, Usage,
+    },
     ports::{PlannedTool, Snapshot, ToolCall, ToolExchange, ToolIntent, ToolResult, ToolStatus},
     profile::ProfileId,
     run::{
@@ -31,11 +34,16 @@ pub enum Event {
     RunStarted {
         run: Run,
     },
+    ContextCheckpointed {
+        checkpoint: ContextCheckpoint,
+    },
     ModelStarted {
         attempt: u64,
         input_bytes: usize,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         completion_only: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cache_prefix: Option<CachePrefixTrace>,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         contract_review: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -43,6 +51,8 @@ pub enum Event {
     },
     ModelFinished {
         usage: Option<Usage>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cache_usage: Option<CacheUsage>,
         error: Option<ModelError>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         input_sample: Option<InputSample>,
@@ -194,12 +204,14 @@ pub struct Ledger {
     pub recovery_observation: Option<ToolResult>,
     pub pending_batch: Option<PendingBatch>,
     pub history: Vec<ToolExchange>,
+    pub(crate) context_checkpoint: Option<ContextCheckpoint>,
     pub(crate) baseline_failures: HashMap<String, BaselineFailure>,
     initial_baseline_open: bool,
     pub(crate) assistant_replays: HashMap<String, ReplayRef>,
     pub(crate) recovery_start: Option<usize>,
     pub run_attempts: u64,
     pub run_tokens: u64,
+    previous_accounted_tokens: u64,
     run_estimated_tokens: u64,
     run_unmeasured_requests: u64,
     pending_reservation: Option<TokenReservation>,
@@ -265,12 +277,14 @@ impl Ledger {
             recovery_observation: None,
             pending_batch: None,
             history: Vec::new(),
+            context_checkpoint: None,
             baseline_failures: HashMap::new(),
             initial_baseline_open: false,
             assistant_replays: HashMap::new(),
             recovery_start: None,
             run_attempts: 0,
             run_tokens: 0,
+            previous_accounted_tokens: 0,
             run_estimated_tokens: 0,
             run_unmeasured_requests: 0,
             pending_reservation: None,
@@ -324,6 +338,34 @@ impl Ledger {
         self.run_tokens.saturating_add(self.estimated_tokens())
     }
 
+    pub(crate) fn task_accounted_tokens(&self) -> u64 {
+        self.previous_accounted_tokens
+            .saturating_add(self.accounted_tokens())
+    }
+
+    fn validate_context_checkpoint(&self, checkpoint: &ContextCheckpoint) -> Result<(), String> {
+        let through = checkpoint.through_exchange;
+        let previous = self
+            .context_checkpoint
+            .as_ref()
+            .map_or(0, |item| item.through_exchange);
+        if checkpoint.event_cursor != self.version
+            || checkpoint.task_revision != self.task.revision
+            || self.run.is_none()
+            || self.pending.is_some()
+            || self.pending_batch.is_some()
+            || self.pending_reservation.is_some()
+            || self.recovery_start.is_some()
+            || through <= previous
+            || through >= self.history.len()
+            || checkpoint.native_history_start != self.history.len()
+            || same_batch(&self.history[through - 1], &self.history[through])
+        {
+            return Err("Context checkpoint must advance to a settled tool batch boundary.".into());
+        }
+        Ok(())
+    }
+
     pub fn record(
         &mut self,
         store: &mut impl EventStore,
@@ -336,6 +378,10 @@ impl Ledger {
                 None
             }
             Event::RunStarted { run } => Some(run.id.as_str()),
+            Event::ContextCheckpointed { checkpoint } => {
+                self.validate_context_checkpoint(checkpoint)?;
+                self.run.as_ref().map(|run| run.id.as_str())
+            }
             _ => self.run.as_ref().map(|run| run.id.as_str()),
         };
         let envelope = store.append(&self.task.id, self.version, run_id, &event)?;
@@ -356,6 +402,7 @@ impl Ledger {
                 self.validate_revision(&task)?;
                 self.task = task;
                 self.revision_history_start = self.history.len();
+                self.context_checkpoint = None;
                 self.last_review_edit = None;
                 self.unchanged_review_format = None;
                 self.review_finding = None;
@@ -400,6 +447,9 @@ impl Ledger {
                         externally_reported: true,
                     });
                 }
+                self.previous_accounted_tokens = self
+                    .previous_accounted_tokens
+                    .saturating_add(self.accounted_tokens());
                 self.run = Some(run);
                 self.report = None;
                 self.run_attempts = 0;
@@ -410,6 +460,10 @@ impl Ledger {
                 self.in_contract_review = false;
                 self.run_tools = 0;
                 self.run_history_start = self.history.len();
+            }
+            Event::ContextCheckpointed { checkpoint } => {
+                self.validate_context_checkpoint(&checkpoint)?;
+                self.context_checkpoint = Some(checkpoint);
             }
             Event::ModelStarted {
                 attempt,
@@ -429,6 +483,7 @@ impl Ledger {
                 usage,
                 error,
                 input_sample,
+                ..
             } => {
                 let reservation = self.pending_reservation.take();
                 self.input_calibration.record(

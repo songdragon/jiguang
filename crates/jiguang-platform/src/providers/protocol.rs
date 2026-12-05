@@ -78,7 +78,9 @@ mod retry_after_tests {
 pub(super) fn input_estimate(prepared: &[u8], method: InputEstimateMethod) -> InputTokenEstimate {
     let bytes = prepared.len() as u64;
     let tokens = match method {
-        InputEstimateMethod::EncodedBytes | InputEstimateMethod::ReceiptCalibrated => bytes,
+        InputEstimateMethod::EncodedBytes
+        | InputEstimateMethod::ReceiptCalibrated
+        | InputEstimateMethod::RenderedInput => bytes,
         // Observed Messages workloads used at most 0.322 tokens per encoded byte.
         InputEstimateMethod::DeepSeekV4ProMessages | InputEstimateMethod::DeepSeekFlashMessages => {
             bytes.div_ceil(2)
@@ -99,6 +101,90 @@ pub(super) fn input_estimate(prepared: &[u8], method: InputEstimateMethod) -> In
         tokens: tokens.saturating_add(128),
         method,
     }
+}
+
+/// A local estimate of rendered text and framing. JSON transport escaping and
+/// output controls do not consume the same input space as messages and schemas.
+pub(super) fn estimate_rendered_input(prepared: &[u8], sections: &[&str]) -> InputTokenEstimate {
+    let Ok(body) = serde_json::from_slice::<Value>(prepared) else {
+        return input_estimate(prepared, InputEstimateMethod::EncodedBytes);
+    };
+    let tokens = sections
+        .iter()
+        .map(|key| content_tokens(&body[*key]))
+        .sum::<u64>();
+    InputTokenEstimate {
+        tokens: tokens + tokens.div_ceil(16) + 256,
+        method: InputEstimateMethod::RenderedInput,
+    }
+}
+
+/// Diagnose local changes to the model-facing input without persisting its contents.
+pub(super) fn prefix_fingerprints(
+    prepared: &[u8],
+    leading: &[&str],
+    history: &str,
+    trailing: &[&str],
+) -> Vec<String> {
+    use crate::storage::artifacts::sha256;
+
+    let Ok(body) = serde_json::from_slice::<Value>(prepared) else {
+        return Vec::new();
+    };
+    let mut fingerprint = String::new();
+    leading
+        .iter()
+        .map(|key| &body[*key])
+        .chain(body[history].as_array().into_iter().flatten())
+        .chain(trailing.iter().filter_map(|key| {
+            body.get(*key)
+                .filter(|item| !item.is_null() && item.as_str() != Some(""))
+        }))
+        .map(|block| {
+            let mut bytes = fingerprint.as_bytes().to_vec();
+            bytes.extend(block.to_string().into_bytes());
+            fingerprint = sha256(&bytes);
+            fingerprint.clone()
+        })
+        .collect()
+}
+
+fn content_tokens(value: &Value) -> u64 {
+    match value {
+        Value::String(text) => text_tokens(text),
+        Value::Array(items) => items.iter().map(content_tokens).sum::<u64>() + 8,
+        Value::Object(fields) => {
+            fields
+                .iter()
+                .map(|(key, value)| text_tokens(key) + 2 + content_tokens(value))
+                .sum::<u64>()
+                + 8
+        }
+        Value::Null => 0,
+        other => text_tokens(&other.to_string()),
+    }
+}
+
+fn text_tokens(text: &str) -> u64 {
+    // Price punctuation independently and allow byte-heavy Unicode to cost more than one token.
+    let mut tokens = 0;
+    let mut run = 0u64;
+    for character in text.chars() {
+        if character.is_ascii_alphanumeric() {
+            run += 1;
+        } else {
+            tokens += run.div_ceil(3);
+            run = 0;
+            tokens += match character {
+                '\n' => 1,
+                ' ' | '\t' => 0,
+                character => (character.len_utf8() as u64).div_ceil(2),
+            };
+        }
+    }
+    tokens
+        + run.div_ceil(3)
+        + (text.bytes().filter(|b| matches!(b, b' ' | b'\t')).count() as u64).div_ceil(4)
 }
 
 pub(super) fn connect(

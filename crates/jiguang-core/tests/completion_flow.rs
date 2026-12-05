@@ -18,6 +18,8 @@ use jiguang_core::{
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
+#[path = "completion_flow/context_window.rs"]
+mod context_window;
 #[path = "completion_flow/early_checks.rs"]
 mod early_checks;
 #[path = "completion_flow/model_failures.rs"]

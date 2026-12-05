@@ -20,6 +20,8 @@ use crate::{
     tool_specs::ToolSpec,
 };
 
+pub mod checkpoint;
+mod discovery;
 mod source_view;
 mod verification;
 pub use source_view::SourceView;
@@ -2362,6 +2364,7 @@ pub struct ModelRequest<'a> {
 #[serde(tag = "kind", content = "value", rename_all = "snake_case")]
 pub enum PromptItem<'a> {
     Instructions(&'a str),
+    StableInstructions(&'a str),
     Task(&'a Context<'a>),
     TaskProjection(serde_json::Value),
     AssistantReplay(&'a ReplayRef),

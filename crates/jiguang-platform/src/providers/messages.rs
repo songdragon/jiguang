@@ -1,8 +1,9 @@
 use jiguang_core::{
     context::{ModelRequest, PromptItem},
     model::{
-        InputEstimateMethod, InputTokenEstimate, MAX_TOOL_BATCH, MessagesThinking, MessagesVendor,
-        ModelAdapter, ModelError, ModelErrorKind as Kind, ModelReply, ModelTurn, Usage,
+        CacheUsage, InputEstimateMethod, InputTokenEstimate, MAX_TOOL_BATCH, MessagesThinking,
+        MessagesVendor, ModelAdapter, ModelError, ModelErrorKind as Kind, ModelReply, ModelTurn,
+        Usage,
     },
     ports::ToolStatus,
     tool_specs::{CREATE_FILE_TOOL, EDIT_LINE_RANGES_TOOL, EDIT_LINES_TOOL},
@@ -16,8 +17,8 @@ use crate::storage::replay::PrivateReplayStore;
 use super::protocol::{Sse, ToolBatch, connect, input_estimate, retry_after_ms, sanitize_code};
 
 pub const ANTHROPIC_ENDPOINT: &str = "https://api.anthropic.com/v1/messages";
-pub const DEEPSEEK_MESSAGES_ENDPOINT: &str = "https://api.deepseek.com/anthropic/v1/messages";
-const BIGMODEL_MESSAGES_ENDPOINT: &str = "https://open.bigmodel.cn/api/anthropic/v1/messages";
+use jiguang_core::model_policy::BIGMODEL_MESSAGES_ENDPOINT;
+pub use jiguang_core::model_policy::DEEPSEEK_MESSAGES_ENDPOINT;
 const FLASH_TIGHT_REVIEW_OUTPUT: u64 = 3072;
 const FLASH_TIGHT_FIRST_EDIT_OUTPUT: u64 = 6000;
 
@@ -31,6 +32,7 @@ pub struct Messages {
     prefix_bound: bool,
     replay: Option<PrivateReplayStore>,
     input_estimate_method: InputEstimateMethod,
+    cache_usage: Option<CacheUsage>,
 }
 
 impl Messages {
@@ -79,6 +81,7 @@ impl Messages {
             prefix_bound,
             replay,
             input_estimate_method,
+            cache_usage: None,
         })
     }
 
@@ -191,6 +194,10 @@ fn decoded_review_tokens(prepared: &[u8]) -> Option<u64> {
 }
 
 impl ModelAdapter for Messages {
+    fn take_request_cache_usage(&mut self) -> Option<CacheUsage> {
+        self.cache_usage.take()
+    }
+
     fn client_id(&self) -> &'static str {
         "jiguang-messages-v1"
     }
@@ -205,6 +212,19 @@ impl ModelAdapter for Messages {
 
     fn estimate_input_tokens(&self, prepared: &[u8]) -> Option<InputTokenEstimate> {
         Some(input_estimate(prepared, self.input_estimate_method))
+    }
+
+    fn estimate_window_input(&self, prepared: &[u8]) -> InputTokenEstimate {
+        super::protocol::estimate_rendered_input(prepared, &["system", "messages", "tools"])
+    }
+
+    fn cache_prefix_fingerprints(&self, prepared: &[u8]) -> Vec<String> {
+        super::protocol::prefix_fingerprints(
+            prepared,
+            &["model", "tools", "system", "thinking", "output_config"],
+            "messages",
+            &[],
+        )
     }
 
     fn supports_receipt_calibration(&self) -> bool {
@@ -241,7 +261,9 @@ impl ModelAdapter for Messages {
             .items
             .iter()
             .filter_map(|item| match item {
-                PromptItem::Instructions(text) => Some(*text),
+                PromptItem::Instructions(text) | PromptItem::StableInstructions(text) => {
+                    Some(*text)
+                }
                 _ => None,
             })
             .collect::<Vec<_>>()
@@ -306,7 +328,7 @@ impl ModelAdapter for Messages {
         let mut items = request.items[first_item..].iter().peekable();
         while let Some(item) = items.peek() {
             let text = match item {
-                PromptItem::Instructions(_) => {
+                PromptItem::Instructions(_) | PromptItem::StableInstructions(_) => {
                     items.next();
                     continue;
                 }
@@ -459,6 +481,7 @@ impl ModelAdapter for Messages {
         } else {
             None
         };
+        self.cache_usage = None;
         let mut request = self
             .client
             .post(self.url.clone())
@@ -526,11 +549,16 @@ impl ModelAdapter for Messages {
             .await
             .map_err(|err| stream.network_error(err))?
         {
-            if let Some(parsed) = sse.push(&chunk, "Messages", |data| {
+            let parsed = sse.push(&chunk, "Messages", |data| {
                 let event = serde_json::from_slice(data)
                     .map_err(|_| stream.invalid("Invalid Messages SSE JSON."))?;
                 stream.event(event, on_text)
-            })? {
+            });
+            if stream.settled_usage.is_some() {
+                self.cache_usage =
+                    CacheUsage::reported(stream.tokens.cache_read, stream.tokens.cache_write);
+            }
+            if let Some(parsed) = parsed? {
                 let mut reply = ModelReply {
                     turn: parsed.turn,
                     usage: stream.settled_usage,

@@ -44,24 +44,23 @@ pub(super) async fn drive(
         if let Some((_, outcome, reason)) = stopped(work) {
             return Ok((outcome, reason.into()));
         }
-        let remaining = run.budget.tokens.saturating_sub(ledger.accounted_tokens());
+        let remaining = run.budget.remaining(ledger);
         if let Some(reason) = model_budget_stop(&run.budget, ledger.run_attempts, remaining) {
             return Ok((RunOutcome::BudgetExhausted, reason));
         }
         let request = ModelRequest {
             items: history_items(ledger, scope, instructions.as_deref()),
             tools: &specs,
-            max_output_tokens: run.budget.output_tokens.min(remaining),
+            max_output_tokens: run.budget.initial_output().min(remaining),
             allow_tools: ledger.run_tools < run.budget.tools,
         };
-        let (bytes, reservation) = match prepare(model, request, remaining, run.budget.input_bytes)
-        {
+        let (bytes, reservation) = match prepare(model, request, remaining, &run.budget) {
             Ok(prepared) => prepared,
             Err(end) => return Ok(end),
         };
         let size = bytes.len();
         let reply = ask(ledger, store, model, bytes, reservation, work, run, control).await?;
-        if ledger.accounted_tokens() > run.budget.tokens {
+        if run.budget.consumed(ledger) > run.budget.token_limit() {
             return Ok((
                 RunOutcome::BudgetExhausted,
                 "Reported usage exceeded the token budget.".into(),
@@ -83,7 +82,7 @@ pub(super) async fn drive(
             ModelTurn::Tool(call) => vec![call],
             ModelTurn::ToolBatch { calls } => calls,
         };
-        if reply.usage.is_none() && run.budget.tokens - ledger.accounted_tokens() < MIN_OUTPUT {
+        if reply.usage.is_none() && run.budget.remaining(ledger) < MIN_OUTPUT {
             return Ok((
                 RunOutcome::BudgetExhausted,
                 "Unmeasured request exhausted the token budget.".into(),
@@ -183,8 +182,10 @@ fn prepare(
     model: &impl ModelAdapter,
     mut request: ModelRequest<'_>,
     remaining: u64,
-    max_bytes: usize,
+    budget: &Budget,
 ) -> Result<(Vec<u8>, Option<TokenReservation>), TurnResult> {
+    let max_bytes = budget.input_bytes;
+    let window = budget.window();
     loop {
         let bytes = model
             .prepare(&request)
@@ -198,10 +199,24 @@ fn prepare(
                 ),
             ));
         }
-        let Some(input) = model.estimate_input_tokens(&bytes) else {
+        let estimate = window
+            .map(|_| model.estimate_window_input(&bytes))
+            .or_else(|| model.estimate_input_tokens(&bytes));
+        let Some(input) = estimate else {
             return Ok((bytes, None));
         };
-        let affordable = remaining.saturating_sub(input.tokens);
+        let window_room = window.map_or(u64::MAX, |window| window.output_room(input.tokens));
+        if let Some(window) = window.filter(|_| window_room < MIN_OUTPUT) {
+            return Err((
+                RunOutcome::Blocked,
+                format!(
+                    "model_context_window: {}. Full conversation estimates {} input tokens.",
+                    window.described_limit(),
+                    input.tokens
+                ),
+            ));
+        }
+        let affordable = remaining.saturating_sub(input.tokens).min(window_room);
         if affordable < MIN_OUTPUT {
             return Err((
                 RunOutcome::BudgetExhausted,
@@ -238,6 +253,7 @@ async fn ask(
     ledger.record(
         store,
         Event::ModelStarted {
+            cache_prefix: None,
             attempt: ledger.run_attempts + 1,
             input_bytes: bytes.len(),
             token_reservation: reservation,
@@ -281,6 +297,7 @@ async fn ask(
     ledger.record(
         store,
         Event::ModelFinished {
+            cache_usage: model.take_request_cache_usage(),
             usage,
             error,
             input_sample: None,
@@ -450,7 +467,11 @@ mod tests {
             max_output_tokens: 40,
             allow_tools: false,
         };
-        let (bytes, reservation) = prepare(&Metered, request(), 99, 250).unwrap();
+        let budget = Budget {
+            input_bytes: 250,
+            ..Budget::default()
+        };
+        let (bytes, reservation) = prepare(&Metered, request(), 99, &budget).unwrap();
         assert_eq!(reservation.unwrap().output_tokens, 18);
         assert!(
             std::str::from_utf8(&bytes)
@@ -458,11 +479,21 @@ mod tests {
                 .contains("original diagnostic")
         );
         assert_eq!(
-            prepare(&Metered, request(), 96, 250).unwrap_err().0,
+            prepare(&Metered, request(), 96, &budget).unwrap_err().0,
             RunOutcome::BudgetExhausted
         );
         assert_eq!(
-            prepare(&Metered, request(), 200, 1).unwrap_err().0,
+            prepare(
+                &Metered,
+                request(),
+                200,
+                &Budget {
+                    input_bytes: 1,
+                    ..budget
+                }
+            )
+            .unwrap_err()
+            .0,
             RunOutcome::BudgetExhausted
         );
     }

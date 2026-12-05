@@ -107,10 +107,11 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
             let profile_choice = model.profile;
             let model = model.binding(None)?;
             let profile = resolve_profile(profile_choice, &model, None)?;
+            let budget = budget.apply(Budget::for_model(&model), &model);
             let settings = RunSettings {
                 model,
                 profile,
-                budget: budget.apply(Budget::default()),
+                budget,
             };
             let mut ledger = Ledger::create(&mut store, task, Some(settings.clone()))?;
             let run = NewRun {
@@ -151,7 +152,21 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
             let profile_choice = model.profile;
             let model = model.binding(previous.as_ref().map(|settings| &settings.model))?;
             let profile = resolve_profile(profile_choice, &model, previous.as_ref())?;
-            let budget = budget.apply(previous.map(|settings| settings.budget).unwrap_or_default());
+            let base = match previous {
+                Some(settings)
+                    if settings.model == model || settings.budget.model_policy.is_none() =>
+                {
+                    settings.budget
+                }
+                Some(settings) => Budget {
+                    model_policy: Some(jiguang_core::model_policy::ModelContextPolicy::resolve(
+                        &model,
+                    )),
+                    ..settings.budget
+                },
+                None => Budget::for_model(&model),
+            };
+            let budget = budget.apply(base, &model);
             let mut user_input = ledger
                 .run
                 .as_ref()
@@ -382,10 +397,22 @@ impl ModelOptions {
 }
 
 impl BudgetOptions {
-    fn apply(self, mut budget: Budget) -> Budget {
+    fn apply(self, mut budget: Budget, binding: &ModelBinding) -> Budget {
+        if let Some(tokens) = self.context_window_tokens {
+            let policy = budget.model_policy.take().unwrap_or_else(|| {
+                jiguang_core::model_policy::ModelContextPolicy::resolve(binding)
+            });
+            budget.model_policy = Some(policy.with_configured_window(tokens));
+        }
+        if let Some(tokens) = self.max_tokens {
+            if budget.model_policy.is_some() {
+                budget.task_tokens = Some(tokens);
+            } else {
+                budget.tokens = tokens;
+            }
+        }
         budget.steps = self.max_steps.unwrap_or(budget.steps);
         budget.tools = self.max_tools.unwrap_or(budget.tools);
-        budget.tokens = self.max_tokens.unwrap_or(budget.tokens);
         budget.seconds = self.timeout.unwrap_or(budget.seconds);
         budget.request_seconds = self.request_timeout.unwrap_or(budget.request_seconds);
         budget.input_bytes = self
@@ -692,7 +719,18 @@ async fn execute(
             let mut adapter = if matches!(run.model, ModelBinding::DeepSeek { .. }) {
                 Responses::for_deepseek(endpoint, model, key)?
             } else {
-                Responses::new(endpoint, model, key)?
+                let adapter = Responses::new(endpoint, model, key)?;
+                let use_replay = run.budget.model_policy.as_ref().is_some_and(|policy| {
+                    policy.strategy == jiguang_core::model_policy::ContextStrategy::OpenAiSolV1
+                        && policy.selection == jiguang_core::model_policy::PolicyMatch::Exact
+                });
+                if use_replay {
+                    adapter.with_replay(PrivateReplayStore::open(
+                        task_state.join("private-model-replay"),
+                    )?)
+                } else {
+                    adapter
+                }
             };
             drive(
                 ledger,
@@ -882,12 +920,13 @@ async fn demo(
         }));
         ScriptedModel::new(script)
     });
+    let budget = budget.apply(Budget::for_model(&binding), &binding);
     let run = NewRun {
         run_loop: RunLoop::Jiguang,
         settings: RunSettings {
             model: binding,
             profile,
-            budget: budget.apply(Budget::default()),
+            budget,
         },
         user_input: String::new(),
         grants: Vec::new(),

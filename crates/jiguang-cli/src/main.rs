@@ -269,10 +269,13 @@ struct BudgetOptions {
     timeout: Option<u64>,
     #[arg(long, value_parser = clap::value_parser!(u64).range(1..=86_400))]
     request_timeout: Option<u64>,
-    #[arg(long, value_parser = clap::value_parser!(u64).range(1..=4_000_000))]
+    #[arg(long, value_parser = clap::value_parser!(u64).range(1..=16_777_216))]
     max_input_bytes: Option<u64>,
-    #[arg(long, value_parser = clap::value_parser!(u64).range(16..=128_000))]
+    #[arg(long, value_parser = clap::value_parser!(u64).range(16..=393_216))]
     max_output_tokens: Option<u64>,
+    /// Declare an unknown endpoint's window, or narrow a known window for replay.
+    #[arg(long, value_parser = clap::value_parser!(u64).range(1_024..=4_000_000))]
+    context_window_tokens: Option<u64>,
 }
 
 #[derive(Clone)]

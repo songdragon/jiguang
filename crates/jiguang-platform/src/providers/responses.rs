@@ -1,16 +1,18 @@
 use jiguang_core::{
     context::{ModelRequest, PromptItem},
     model::{
-        InputEstimateMethod, InputTokenEstimate, ModelAdapter, ModelError, ModelErrorKind as Kind,
-        ModelReply, ModelTurn, Usage,
+        CacheUsage, InputEstimateMethod, InputTokenEstimate, ModelAdapter, ModelError,
+        ModelErrorKind as Kind, ModelReply, ModelTurn, Usage,
     },
 };
 use reqwest::{Client, StatusCode, Url};
 use serde_json::{Value, json};
 
+use crate::storage::replay::PrivateReplayStore;
+
 use super::protocol::{Sse, ToolBatch, connect, input_estimate, retry_after_ms, sanitize_code};
 
-pub const OPENAI_ENDPOINT: &str = "https://api.openai.com/v1/responses";
+pub use jiguang_core::model_policy::OPENAI_ENDPOINT;
 pub const DEEPSEEK_ENDPOINT: &str = "https://api.deepseek.com/responses";
 
 #[derive(Clone, Copy)]
@@ -25,11 +27,18 @@ pub struct Responses {
     url: Url,
     model: String,
     key: Option<String>,
+    replay: Option<PrivateReplayStore>,
+    cache_usage: Option<CacheUsage>,
 }
 
 impl Responses {
     pub fn new(endpoint: &str, model: &str, key: Option<String>) -> Result<Self, String> {
         Self::connect(Provider::OpenAi, endpoint, model, key)
+    }
+
+    pub fn with_replay(mut self, replay: PrivateReplayStore) -> Self {
+        self.replay = Some(replay);
+        self
     }
 
     pub fn for_deepseek(endpoint: &str, model: &str, key: Option<String>) -> Result<Self, String> {
@@ -49,17 +58,45 @@ impl Responses {
             url,
             model: model.into(),
             key,
+            replay: None,
+            cache_usage: None,
         })
     }
 }
 
 impl ModelAdapter for Responses {
+    fn take_request_cache_usage(&mut self) -> Option<CacheUsage> {
+        self.cache_usage.take()
+    }
+
+    fn replay_version(&self) -> u32 {
+        if self.replay.is_some() { 2 } else { 1 }
+    }
+
     fn client_id(&self) -> &'static str {
         "jiguang-responses-v1"
     }
 
     fn estimate_input_tokens(&self, prepared: &[u8]) -> Option<InputTokenEstimate> {
         Some(input_estimate(prepared, InputEstimateMethod::EncodedBytes))
+    }
+
+    fn estimate_window_input(&self, prepared: &[u8]) -> InputTokenEstimate {
+        super::protocol::estimate_rendered_input(prepared, &["instructions", "input", "tools"])
+    }
+
+    fn cache_prefix_fingerprints(&self, prepared: &[u8]) -> Vec<String> {
+        let tools = ["model", "tools", "reasoning"];
+        if self.url.as_str() == OPENAI_ENDPOINT && self.model == "gpt-6.2-sol" {
+            super::protocol::prefix_fingerprints(prepared, &tools, "input", &["instructions"])
+        } else {
+            super::protocol::prefix_fingerprints(
+                prepared,
+                &["model", "tools", "reasoning", "instructions"],
+                "input",
+                &[],
+            )
+        }
     }
 
     fn supports_receipt_calibration(&self) -> bool {
@@ -71,9 +108,21 @@ impl ModelAdapter for Responses {
     fn prepare(&self, prepared: &ModelRequest<'_>) -> Result<Vec<u8>, ModelError> {
         let mut instructions = Vec::new();
         let mut input = Vec::new();
+        let mut replayed_calls = std::collections::VecDeque::new();
         for item in &prepared.items {
             input.push(match item {
                 PromptItem::Instructions(text) => {
+                    instructions.push(*text);
+                    continue;
+                }
+                PromptItem::StableInstructions(text)
+                    if matches!(self.provider, Provider::OpenAi)
+                        && self.url.as_str() == OPENAI_ENDPOINT
+                        && self.model == "gpt-6.2-sol" =>
+                {
+                    json!({"role": "developer", "content": text})
+                }
+                PromptItem::StableInstructions(text) => {
                     instructions.push(*text);
                     continue;
                 }
@@ -81,13 +130,28 @@ impl ModelAdapter for Responses {
                 PromptItem::TaskProjection(task) => json!({"role": "user", "content": encode(task)?}),
                 PromptItem::SourceView(source) => json!({"role": "user", "content": encode(source)?}),
                 PromptItem::ExactEditSource { text, .. } => json!({"role": "user", "content": text}),
-                PromptItem::AssistantReplay(_) => return Err(ModelError::new(
-                    Kind::ReplayUnavailable, "Responses cannot use this private assistant replay."
-                )),
-                PromptItem::ToolCall(call) => json!({
-                    "type": "function_call", "call_id": call.call_id,
-                    "name": call.name, "arguments": call.arguments,
-                }),
+                PromptItem::AssistantReplay(reference) => {
+                    let replay = self.replay.as_ref().ok_or_else(|| {
+                        replay_error("Responses cannot use this private assistant replay.")
+                    })?;
+                    let output: Vec<Value> = replay.load(reference).map_err(replay_error)?;
+                    replayed_calls.extend(output.iter().filter(|item| item["type"] == "function_call")
+                        .filter_map(|item| item["call_id"].as_str().map(str::to_owned)));
+                    input.extend(output);
+                    continue;
+                }
+                PromptItem::ToolCall(call) => {
+                    if let Some(id) = replayed_calls.pop_front() {
+                        if id != call.call_id {
+                            return Err(replay_error("Responses replay tool call IDs differ from the committed batch."));
+                        }
+                        continue;
+                    }
+                    json!({
+                        "type": "function_call", "call_id": call.call_id,
+                        "name": call.name, "arguments": call.arguments,
+                    })
+                }
                 PromptItem::ToolResult { call_id, result } => json!({
                     "type": "function_call_output", "call_id": call_id, "output": encode(result)?,
                 }),
@@ -102,6 +166,11 @@ impl ModelAdapter for Responses {
                 | PromptItem::ReviewEvidence(facts)
                 | PromptItem::VerifiedCloseout(facts) => json!({"role": "user", "content": facts}),
             });
+        }
+        if !replayed_calls.is_empty() {
+            return Err(replay_error(
+                "Responses private replay has tool calls without corresponding committed calls.",
+            ));
         }
         let strict = matches!(self.provider, Provider::OpenAi);
         let tools: Vec<_> = prepared
@@ -161,6 +230,7 @@ impl ModelAdapter for Responses {
         prepared: Vec<u8>,
         on_text: &mut impl FnMut(&str),
     ) -> Result<ModelReply, ModelError> {
+        self.cache_usage = None;
         let mut request = self
             .client
             .post(self.url.clone())
@@ -214,13 +284,39 @@ impl ModelAdapter for Responses {
             .map(str::to_owned);
         let mut stream = Stream::default();
         while let Some(chunk) = response.chunk().await.map_err(network_error)? {
-            if let Some(result) = stream.push(&chunk, on_text).map_err(|mut error| {
-                if let Some(id) = &request_id {
-                    error.message.push_str(&format!(" Request ID {id}."));
+            let parsed = stream.push(&chunk, on_text);
+            self.cache_usage = stream.cache_usage;
+            match parsed {
+                Ok(Some(mut result)) => {
+                    if let Some(store) = &self.replay
+                        && matches!(
+                            result.turn,
+                            ModelTurn::Tool(_) | ModelTurn::ToolBatch { .. }
+                        )
+                        && let Some(output) = stream.output.take()
+                    {
+                        let store = store.clone();
+                        let reference = tokio::task::spawn_blocking(move || store.save(&output))
+                            .await
+                            .map_err(|_| "Private replay write did not finish.".to_owned())
+                            .and_then(|saved| saved)
+                            .map_err(|message| ModelError {
+                                kind: Kind::ReplayUnavailable,
+                                message,
+                                usage: result.usage,
+                                retry_after_ms: None,
+                            })?;
+                        result.assistant_replay = Some(reference);
+                    }
+                    return Ok(result);
                 }
-                error
-            })? {
-                return Ok(result);
+                Ok(None) => {}
+                Err(mut error) => {
+                    if let Some(id) = &request_id {
+                        error.message.push_str(&format!(" Request ID {id}."));
+                    }
+                    return Err(error);
+                }
             }
         }
         Err(ModelError::new(
@@ -241,7 +337,11 @@ fn valid_request_id(value: &str) -> bool {
 }
 
 #[derive(Default)]
-struct Stream(Sse);
+struct Stream {
+    sse: Sse,
+    output: Option<Vec<Value>>,
+    cache_usage: Option<CacheUsage>,
+}
 
 impl Stream {
     fn push(
@@ -249,13 +349,24 @@ impl Stream {
         chunk: &[u8],
         on_text: &mut impl FnMut(&str),
     ) -> Result<Option<ModelReply>, ModelError> {
-        self.0.push(chunk, "Responses", |data| {
+        self.sse.push(chunk, "Responses", |data| {
             if data == b"[DONE]" {
                 return Ok(None);
             }
-            let event = serde_json::from_slice(data)
+            let event: Value = serde_json::from_slice(data)
                 .map_err(|_| ModelError::new(Kind::InvalidOutput, "Invalid Responses SSE JSON."))?;
-            handle_event(&event, on_text)
+            let response: &Value = &event["response"];
+            if let Some(details) = response.pointer("/usage/input_tokens_details") {
+                self.cache_usage = CacheUsage::reported(
+                    details["cached_tokens"].as_u64(),
+                    details["cache_write_tokens"].as_u64(),
+                );
+            }
+            let parsed = handle_event(&event, on_text)?;
+            if parsed.is_some() {
+                self.output = response["output"].as_array().cloned();
+            }
+            Ok(parsed)
         })
     }
 }
@@ -397,6 +508,10 @@ fn normalize(response: &Value) -> Result<ModelTurn, String> {
     })
 }
 
+fn replay_error(message: impl Into<String>) -> ModelError {
+    ModelError::new(Kind::ReplayUnavailable, message)
+}
+
 fn context_error(code: &str) -> bool {
     matches!(
         code,
@@ -534,6 +649,85 @@ mod tests {
             matches!(calls.as_slice(), [ToolRequest {call: ToolCall::WriteFile {contents, ..},
             provider_call: Some(call)}] if contents == "改" && call.call_id == "call_1")
         );
+    }
+
+    #[test]
+    fn sol_preserves_the_stable_developer_prefix_and_replays_reasoning_with_its_original_call() {
+        use jiguang_core::{
+            model::ProviderCall,
+            ports::{ToolResult, ToolStatus},
+        };
+
+        let state = tempfile::tempdir().unwrap();
+        let store = PrivateReplayStore::open(state.path().join("private")).unwrap();
+        let raw = vec![
+            json!({"type": "reasoning", "id": "rs_1", "summary": [], "encrypted_content": "opaque"}),
+            write_call(r#"{"path":"a.rs","contents":"ok","expected_sha256":null}"#),
+        ];
+        let reference = store.save(&raw).unwrap();
+        let adapter = Responses::new(OPENAI_ENDPOINT, "gpt-6.2-sol", None)
+            .unwrap()
+            .with_replay(store);
+        let mut call = ProviderCall {
+            call_id: "call_1".into(),
+            name: "write_file".into(),
+            arguments: raw[1]["arguments"].as_str().unwrap().into(),
+        };
+        let result = ToolResult::new(ToolStatus::Ok, "written");
+        let encode = |with_history, call: &ProviderCall| {
+            let mut items = vec![PromptItem::StableInstructions("Reusable rules")];
+            if with_history {
+                items.extend([
+                    PromptItem::AssistantReplay(&reference),
+                    PromptItem::ToolCall(call),
+                    PromptItem::ToolResult {
+                        call_id: &call.call_id,
+                        result: std::borrow::Cow::Borrowed(&result),
+                    },
+                ]);
+            }
+            let request = ModelRequest {
+                items,
+                tools: &[],
+                max_output_tokens: 512,
+                allow_tools: true,
+            };
+            adapter
+                .prepare(&request)
+                .map(|bytes| serde_json::from_slice::<Value>(&bytes).unwrap())
+        };
+        let first = encode(false, &call).unwrap();
+        let continued = encode(true, &call).unwrap();
+        assert_eq!(
+            first["input"][0],
+            json!({"role":"developer","content":"Reusable rules"})
+        );
+        assert_eq!(continued["input"][0], first["input"][0]);
+        assert_eq!(continued["input"][1], raw[0]);
+        assert_eq!(continued["input"][2], raw[1]);
+        assert_eq!(continued["input"][3]["call_id"], raw[1]["call_id"]);
+        assert_eq!(continued["input"].as_array().unwrap().len(), 4);
+        call.call_id = "other_call".into();
+        assert_eq!(
+            encode(true, &call).unwrap_err().kind,
+            Kind::ReplayUnavailable
+        );
+    }
+
+    #[test]
+    fn usage_preserves_cache_categories_without_double_counting_input() {
+        let event = json!({"type": "response.completed", "response": {
+            "status": "completed", "output": [{"type":"message","content":[{"type":"output_text","text":"done"}]}],
+            "usage": {"input_tokens": 2048, "output_tokens": 16, "input_tokens_details": {
+                "cached_tokens": 1024, "cache_write_tokens": 768
+            }}
+        }});
+        let wire = format!("data: {event}\n\n");
+        let mut stream = Stream::default();
+        let reply = stream.push(wire.as_bytes(), &mut |_| {}).unwrap().unwrap();
+        assert_eq!(reply.usage.unwrap().total(), 2064);
+        assert_eq!(stream.cache_usage.unwrap().read_tokens, Some(1024));
+        assert_eq!(stream.cache_usage.unwrap().written_tokens, Some(768));
     }
 
     #[test]

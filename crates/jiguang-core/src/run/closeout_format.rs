@@ -25,7 +25,7 @@ pub(super) fn verify_after_batch(
                 && model_budget_stop(
                     &run.budget,
                     ledger.run_attempts,
-                    run.budget.tokens.saturating_sub(ledger.accounted_tokens()),
+                    run.budget.remaining(ledger),
                 )
                 .is_some()))
 }

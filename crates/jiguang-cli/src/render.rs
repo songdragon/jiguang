@@ -44,6 +44,29 @@ pub(crate) fn event(event: &Envelope) {
         Event::RunStarted { run } => {
             eprintln!("Run: {}", run.id);
             eprintln!("Model profile: {}", run.profile.label());
+            if let Some(policy) = &run.budget.model_policy {
+                eprintln!(
+                    "Context strategy: {:?} ({:?})",
+                    policy.strategy, policy.selection
+                );
+                match run.budget.task_tokens {
+                    Some(tokens) => eprintln!("Task token limit: {tokens}"),
+                    None => eprintln!("Task token limit: unset"),
+                }
+                if let Some(window) = policy.window {
+                    eprintln!("Model context window: {} tokens", window.context_tokens);
+                } else {
+                    eprintln!(
+                        "Model context window unknown; configure --context-window-tokens if known."
+                    );
+                }
+            }
+        }
+        Event::ContextCheckpointed { checkpoint } => {
+            eprintln!(
+                "Context checkpoint through tool result {} ({:?})",
+                checkpoint.through_exchange, checkpoint.reason
+            );
         }
         Event::ModelStarted {
             attempt,

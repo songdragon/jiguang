@@ -1,0 +1,214 @@
+{
+  "method": "Re-encode two archived tool batches and usage receipts using official endpoint adapters inside a network-denied process. A scripted response stops on the third request.",
+  "provider_api_calls": 0,
+  "limits": "Existing model prompts and tool fixtures with long-task defaults; no new model output, throughput, or cache-hit measurement.",
+  "replays": [
+    {
+      "model": "gpt-6.2-sol",
+      "case": "jg-balanced-paths",
+      "original_ledger_sha256": "8618d58d168958353c42ec3c7e4766e6cbde4b74eddf23c43cde1ee6bb2e2767",
+      "historical_first_requests": [
+        {
+          "request_bytes": 8120,
+          "estimated_input_tokens": 8248,
+          "output_reservation": 6000,
+          "common_prefix_blocks": null,
+          "first_changed_local_prefix_block": null
+        },
+        {
+          "request_bytes": 23424,
+          "estimated_input_tokens": 23552,
+          "output_reservation": 584,
+          "common_prefix_blocks": null,
+          "first_changed_local_prefix_block": null
+        },
+        {
+          "request_bytes": 8120,
+          "estimated_input_tokens": 8248,
+          "output_reservation": 6000,
+          "common_prefix_blocks": null,
+          "first_changed_local_prefix_block": null
+        }
+      ],
+      "replayed_requests": [
+        {
+          "request_bytes": 7635,
+          "estimated_input_tokens": 4607,
+          "output_reservation": 16384,
+          "common_prefix_blocks": null,
+          "first_changed_local_prefix_block": null
+        },
+        {
+          "request_bytes": 22940,
+          "estimated_input_tokens": 13967,
+          "output_reservation": 16384,
+          "common_prefix_blocks": 5,
+          "first_changed_local_prefix_block": null
+        },
+        {
+          "request_bytes": 33290,
+          "estimated_input_tokens": 20175,
+          "output_reservation": 16384,
+          "common_prefix_blocks": 9,
+          "first_changed_local_prefix_block": null
+        }
+      ],
+      "native_call_result_pairs_on_third_request": 5,
+      "stop": "needs_input"
+    },
+    {
+      "model": "gpt-6.2-sol",
+      "case": "bz-compact-status",
+      "original_ledger_sha256": "a2b32a2dbdd73ad4684659bc5e3b9c0ccd9bdcfe90e5cbec58646879fa737cc8",
+      "historical_first_requests": [
+        {
+          "request_bytes": 20775,
+          "estimated_input_tokens": 20903,
+          "output_reservation": 5097,
+          "common_prefix_blocks": null,
+          "first_changed_local_prefix_block": null
+        },
+        {
+          "request_bytes": 20774,
+          "estimated_input_tokens": 20902,
+          "output_reservation": 339,
+          "common_prefix_blocks": null,
+          "first_changed_local_prefix_block": null
+        }
+      ],
+      "replayed_requests": [
+        {
+          "request_bytes": 20290,
+          "estimated_input_tokens": 10104,
+          "output_reservation": 16384,
+          "common_prefix_blocks": null,
+          "first_changed_local_prefix_block": null
+        },
+        {
+          "request_bytes": 21040,
+          "estimated_input_tokens": 10484,
+          "output_reservation": 16384,
+          "common_prefix_blocks": 5,
+          "first_changed_local_prefix_block": null
+        },
+        {
+          "request_bytes": 21790,
+          "estimated_input_tokens": 10864,
+          "output_reservation": 16384,
+          "common_prefix_blocks": 7,
+          "first_changed_local_prefix_block": null
+        }
+      ],
+      "native_call_result_pairs_on_third_request": 2,
+      "stop": "needs_input"
+    },
+    {
+      "model": "glm-5.4",
+      "case": "bz-compact-status",
+      "original_ledger_sha256": "4249a33e56785e92698637a812fdc00194bf59d58ab183c3b8a7c62ba6a9259a",
+      "historical_first_requests": [
+        {
+          "request_bytes": 20532,
+          "estimated_input_tokens": 20660,
+          "output_reservation": 5340,
+          "common_prefix_blocks": null,
+          "first_changed_local_prefix_block": null
+        },
+        {
+          "request_bytes": 20531,
+          "estimated_input_tokens": 20659,
+          "output_reservation": 257,
+          "common_prefix_blocks": null,
+          "first_changed_local_prefix_block": null
+        }
+      ],
+      "replayed_requests": [
+        {
+          "request_bytes": 20013,
+          "estimated_input_tokens": 10006,
+          "output_reservation": 16384,
+          "common_prefix_blocks": null,
+          "first_changed_local_prefix_block": null
+        },
+        {
+          "request_bytes": 20797,
+          "estimated_input_tokens": 10438,
+          "output_reservation": 16384,
+          "common_prefix_blocks": 6,
+          "first_changed_local_prefix_block": null
+        },
+        {
+          "request_bytes": 21581,
+          "estimated_input_tokens": 10871,
+          "output_reservation": 16384,
+          "common_prefix_blocks": 8,
+          "first_changed_local_prefix_block": null
+        }
+      ],
+      "native_call_result_pairs_on_third_request": 2,
+      "stop": "needs_input"
+    },
+    {
+      "model": "deepseek-flash",
+      "case": "bz-porcelain-paths",
+      "original_ledger_sha256": "12359d0f6a8f025087f4436116eac3053fcdea1aa804e96f19c14b13e68078b0",
+      "historical_first_requests": [
+        {
+          "request_bytes": 21002,
+          "estimated_input_tokens": 10629,
+          "output_reservation": 6000,
+          "common_prefix_blocks": null,
+          "first_changed_local_prefix_block": null
+        },
+        {
+          "request_bytes": 21002,
+          "estimated_input_tokens": 10629,
+          "output_reservation": 6000,
+          "common_prefix_blocks": null,
+          "first_changed_local_prefix_block": null
+        },
+        {
+          "request_bytes": 21002,
+          "estimated_input_tokens": 10629,
+          "output_reservation": 4182,
+          "common_prefix_blocks": null,
+          "first_changed_local_prefix_block": null
+        }
+      ],
+      "replayed_requests": [
+        {
+          "request_bytes": 20483,
+          "estimated_input_tokens": 10206,
+          "output_reservation": 16384,
+          "common_prefix_blocks": null,
+          "first_changed_local_prefix_block": null
+        },
+        {
+          "request_bytes": 40033,
+          "estimated_input_tokens": 20302,
+          "output_reservation": 16384,
+          "common_prefix_blocks": 6,
+          "first_changed_local_prefix_block": null
+        },
+        {
+          "request_bytes": 41275,
+          "estimated_input_tokens": 20960,
+          "output_reservation": 16384,
+          "common_prefix_blocks": 8,
+          "first_changed_local_prefix_block": null
+        }
+      ],
+      "native_call_result_pairs_on_third_request": 4,
+      "stop": "needs_input"
+    }
+  ],
+  "offline_fake": {
+    "provider": "fake",
+    "cases": 20,
+    "actual_completions": 20,
+    "reported_completions": 20,
+    "false_completions": 0,
+    "interruption_cases": 4,
+    "recoveries": 4
+  }
+}

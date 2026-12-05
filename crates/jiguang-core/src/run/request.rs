@@ -204,6 +204,7 @@ fn first_failure<'a>(
 }
 
 pub(super) struct PreparedRequest {
+    pub(super) checkpoint_through: Option<usize>,
     pub(super) bytes: Vec<u8>,
     pub(super) completion_only: bool,
     pub(super) repair_only: bool,
@@ -228,18 +229,34 @@ pub(super) enum CliDependencyEdit {
 
 pub(super) struct RequestLimits<'a> {
     pub(super) input_bytes: usize,
+    pub(super) window: Option<crate::model_policy::ModelWindow>,
+    pub(super) checkpoint_through: Option<usize>,
+    pub(super) native_history_start: usize,
+    pub(super) context_retry: bool,
     pub(super) remaining_tokens: u64,
     pub(super) output_budget: u64,
     pub(super) calibration: &'a InputCalibration,
-    pub(super) scoped_retry_input: Option<&'a super::input_calibration::ScopedRetryInput>,
+    pub(super) opening_input: Option<&'a super::input_calibration::MeteredWire>,
+    pub(super) scoped_retry_input: Option<&'a super::input_calibration::MeteredWire>,
     pub(super) review_usage: &'a ReviewUsage,
     pub(super) first_edit_reads: u8,
     pub(super) remaining_requests: u64,
 }
 
 enum RequestLimit {
-    Bytes { preserves_prefix: bool, cap: usize },
-    Tokens { estimated: u64, minimum_output: u64 },
+    Bytes {
+        preserves_prefix: bool,
+        cap: usize,
+    },
+    Tokens {
+        estimated: u64,
+        minimum_output: u64,
+    },
+    Window {
+        window: crate::model_policy::ModelWindow,
+        estimated: u64,
+        minimum_output: u64,
+    },
 }
 
 impl RequestLimit {
@@ -261,6 +278,17 @@ impl RequestLimit {
                     format!("input_byte_limit ({cap} bytes): {message}"),
                 )
             }
+            Self::Window {
+                window,
+                estimated,
+                minimum_output,
+            } => (
+                RunOutcome::Blocked,
+                format!(
+                    "model_context_window: {}. Required context is estimated at {estimated} input tokens and needs {minimum_output} output tokens.",
+                    window.described_limit()
+                ),
+            ),
             Self::Tokens {
                 estimated,
                 minimum_output,
@@ -430,6 +458,9 @@ impl<'a> RequestMode<'a, '_> {
             {
                 2048
             }
+            Self::Full {
+                tighten_source_view: true,
+            } if context.opening_has_named_source() => 512,
             Self::Repair(view) | Self::CompactRepair(view) if view.rebuilds_fixture() => 2048,
             // A paired lint repair has both current sources and accepts only two scoped edits.
             Self::Repair(view) | Self::CompactRepair(view) if view.repairs_paired_signature() => {
@@ -506,6 +537,7 @@ impl<'a> RequestMode<'a, '_> {
         ) && !preserves_prefix
             && (context.profile.uses_source_view()
                 || context.can_project_prewrite()
+                || context.can_compact_opening_discovery()
                 || context.needs_output_for_pending_write())
             && !context.can_use_completion_only()
             && !context.history.is_empty())
@@ -516,6 +548,9 @@ impl<'a> RequestMode<'a, '_> {
 
     fn reduce(self, context: &mut Context<'_>, preserves_prefix: bool) -> Option<Self> {
         match self {
+            Self::Full {
+                tighten_source_view: true,
+            } if !preserves_prefix && context.can_compact_opening_discovery() => None,
             Self::Full { .. } if !preserves_prefix && context.shorten() => Some(self),
             Self::Full { .. } if context.can_use_completion_only() => Some(Self::Completion),
             Self::Completion => Some(Self::VerifiedCloseout),
@@ -889,6 +924,10 @@ fn cli_source_coverage(facts: &serde_json::Value) -> SourceCoverage {
     coverage
 }
 
+fn next_checkpoint(context: &Context<'_>, through: Option<usize>) -> Option<usize> {
+    crate::context::checkpoint::checkpoint_cut(context.history, through?)
+}
+
 pub(super) fn prepare_request(
     context: &mut Context<'_>,
     repair: Option<&RepairView<'_>>,
@@ -900,14 +939,20 @@ pub(super) fn prepare_request(
 ) -> Result<PreparedRequest, (RunOutcome, String)> {
     let RequestLimits {
         input_bytes,
+        window,
+        checkpoint_through,
+        native_history_start,
+        context_retry,
         remaining_tokens,
         output_budget,
         calibration,
+        opening_input,
         scoped_retry_input,
         review_usage,
         first_edit_reads,
         remaining_requests,
     } = limits;
+    let mut through = checkpoint_through;
     let preferred_output = output_budget.min(remaining_tokens);
     let preserves_request_prefix = model.preserves_request_prefix();
     let repair_without_inspection = repair.and_then(RepairView::without_sibling_inspection);
@@ -1076,7 +1121,8 @@ pub(super) fn prepare_request(
         }
         _ => {
             let full = RequestMode::Full {
-                tighten_source_view: first_edit && !expand_first_edit,
+                tighten_source_view: (first_edit && !expand_first_edit)
+                    || (!preserves_request_prefix && context.repeats_opening_discovery()),
             };
             let checks_need_repair = !context.changed_paths.is_empty()
                 && current_failures.len() == context.missing_criteria.len()
@@ -1306,7 +1352,29 @@ pub(super) fn prepare_request(
             });
     let mut focused_review_repair = false;
     loop {
+        let uses_window_history = matches!(mode, RequestMode::Full { .. }) && through.is_some();
         let input = match mode {
+            RequestMode::Full { .. } if uses_window_history => {
+                let native_from = if through == checkpoint_through {
+                    native_history_start
+                } else {
+                    context.history.len()
+                };
+                context.window_request(
+                    scope,
+                    output_tokens,
+                    through.unwrap_or_default(),
+                    native_from,
+                )
+            }
+            RequestMode::Full {
+                tighten_source_view: true,
+            } if !first_edit
+                && !preserves_request_prefix
+                && context.can_compact_opening_discovery() =>
+            {
+                context.opening_discovery_request(output_tokens)
+            }
             RequestMode::Full {
                 tighten_source_view,
             } => {
@@ -1529,6 +1597,14 @@ pub(super) fn prepare_request(
                 mode = edit;
                 continue;
             }
+            if uses_window_history
+                && context_retry
+                && let Some(cut) = next_checkpoint(context, through)
+            {
+                through = Some(cut);
+                output_tokens = preferred_output;
+                continue;
+            }
             RequestLimit::Bytes {
                 preserves_prefix,
                 cap: input_bytes,
@@ -1542,15 +1618,25 @@ pub(super) fn prepare_request(
             };
             let available_input = remaining_tokens.saturating_sub(minimum_output);
             let preferred_input = remaining_tokens.saturating_sub(output_budget_for_mode);
-            let Some(input) = mode.estimate_input(
-                context,
-                model,
-                &bytes,
-                available_input,
-                preferred_input,
-                review_usage,
-            ) else {
+            let legacy_estimate = || {
+                mode.estimate_input(
+                    context,
+                    model,
+                    &bytes,
+                    available_input,
+                    preferred_input,
+                    review_usage,
+                )
+            };
+            let estimated = if window.is_some() {
+                Some(model.estimate_window_input(&bytes))
+            } else {
+                legacy_estimate()
+            };
+            let Some(input) = estimated else {
                 return Ok(PreparedRequest {
+                    checkpoint_through: through
+                        .filter(|_| uses_window_history && through != checkpoint_through),
                     bytes,
                     completion_only,
                     repair_only,
@@ -1622,7 +1708,27 @@ pub(super) fn prepare_request(
                 .and_then(|retry| retry.estimate(&bytes))
                 .filter(|estimate| estimate.tokens < input.tokens)
                 .unwrap_or(input);
-            let affordable_output = remaining_tokens.saturating_sub(input.tokens);
+            let input = opening_input
+                .filter(|_| {
+                    matches!(mode, RequestMode::Full { .. })
+                        && context.is_opening_discovery()
+                        && input.tokens.saturating_add(desired_output) > remaining_tokens
+                })
+                .and_then(|prior| prior.estimate_opening(&bytes))
+                .filter(|estimate| estimate.tokens < input.tokens)
+                .unwrap_or(input);
+            let task_room = remaining_tokens.saturating_sub(input.tokens);
+            let window_room = window.map_or(u64::MAX, |window| window.output_room(input.tokens));
+            let affordable_output = task_room.min(window_room);
+            if uses_window_history
+                && window_room < output_budget_for_mode
+                && window_room < task_room
+                && let Some(cut) = next_checkpoint(context, through)
+            {
+                through = Some(cut);
+                output_tokens = preferred_output;
+                continue;
+            }
             // A read consumes this input and needs another input reservation plus an edit.
             if checking_support_read && affordable_output < follow_up(input.tokens) {
                 offer_support_read = false;
@@ -1637,7 +1743,8 @@ pub(super) fn prepare_request(
                 mode = edit;
                 continue;
             }
-            if output_budget_for_mode > affordable_output
+            if !uses_window_history
+                && output_budget_for_mode > affordable_output
                 && let Some(smaller) = mode
                     .for_more_output(context, preserves_prefix)
                     .or_else(|| {
@@ -1663,6 +1770,8 @@ pub(super) fn prepare_request(
                     continue;
                 }
                 return Ok(PreparedRequest {
+                    checkpoint_through: through
+                        .filter(|_| uses_window_history && through != checkpoint_through),
                     bytes,
                     completion_only,
                     repair_only,
@@ -1683,9 +1792,17 @@ pub(super) fn prepare_request(
                     calibration_sample: shape.filter(|_| mode.retains_calibration_sample(context)),
                 });
             }
-            RequestLimit::Tokens {
-                estimated: input.tokens,
-                minimum_output,
+            if let Some(window) = window.filter(|_| window_room < minimum_output) {
+                RequestLimit::Window {
+                    window,
+                    estimated: input.tokens,
+                    minimum_output,
+                }
+            } else {
+                RequestLimit::Tokens {
+                    estimated: input.tokens,
+                    minimum_output,
+                }
             }
         };
         if matches!(mode, RequestMode::ReviewRepair(_))
@@ -1696,6 +1813,9 @@ pub(super) fn prepare_request(
             offer_support_read = false;
             output_tokens = preferred_output;
             continue;
+        }
+        if uses_window_history {
+            return Err(limit.outcome(context, remaining_tokens));
         }
         let assertion_fallback = matches!(mode, RequestMode::Full { .. })
             && matches!(limit, RequestLimit::Tokens { .. });
@@ -2572,9 +2692,14 @@ mod tests {
             &WireFixture,
             RequestLimits {
                 input_bytes: usize::MAX,
+                window: None,
+                checkpoint_through: None,
+                native_history_start: 0,
+                context_retry: false,
                 remaining_tokens: available,
                 output_budget: 512,
                 calibration: &InputCalibration::new(false),
+                opening_input: None,
                 scoped_retry_input: None,
                 review_usage: &ReviewUsage::default(),
                 first_edit_reads: 0,
@@ -2593,6 +2718,134 @@ mod tests {
         assert!(encoded.contains("latest tool result"));
         assert!(!encoded.contains("old broad discovery"));
         assert!(!encoded.contains("100 |"));
+    }
+
+    #[test]
+    fn tight_opening_preserves_source_and_search_instead_of_restarting_discovery() {
+        let (mut ledger, mut run, _) = baseline_fixture();
+        run.profile = ProfileId::BaselineV1;
+        ledger.task.goal = "Fix `src/edit.rs` and add a regression.".into();
+        let read = |path: &str, source: &str| {
+            let mut result =
+                ToolResult::new(ToolStatus::Ok, format!("{path} sha256=digest\n{source}"));
+            result.file_read_sha256 = Some(Box::new(FileReadDigest("digest".into())));
+            ToolExchange {
+                intent: ToolIntent {
+                    execution_id: path.into(),
+                    batch_id: Some(path.into()),
+                    effect: Effect::ReadOnly,
+                    call: ToolCall::ReadFile {
+                        path: path.into(),
+                        start_line: None,
+                        end_line: None,
+                    },
+                    replay: None,
+                },
+                result,
+            }
+        };
+        let guide = (1..250)
+            .map(|n| format!("{n} | old task index {}\n", "a".repeat(85)))
+            .collect::<String>();
+        let search = ToolExchange {
+            intent: ToolIntent {
+                execution_id: "search".into(),
+                batch_id: Some("search".into()),
+                effect: Effect::ReadOnly,
+                call: ToolCall::Search {
+                    query: "target_symbol".into(),
+                    path: None,
+                },
+                replay: None,
+            },
+            result: ToolResult::new(ToolStatus::Ok, "Relevant match src/edit.rs:36"),
+        };
+        let history = [
+            read("docs/tasks/README.md", &guide),
+            read("src/edit.rs", "36 | fn target() {}\n"),
+            search.clone(),
+            search,
+        ];
+        let scope = ReplayScope {
+            binding: &run.model,
+            version: 1,
+            profile: run.profile,
+            client: WireFixture.client_id(),
+        };
+        let mut context = Context {
+            task: &ledger.task,
+            project_instructions: Some("Keep the existing project API."),
+            baseline: &run.baseline,
+            workspace: &run.baseline,
+            changed_paths: &[],
+            missing_criteria: &["behavior".into()],
+            observed_checks: &[],
+            historical_baseline_failures: &[],
+            remaining_tool_calls: 12,
+            remaining_tokens: 8_000,
+            delivery: None,
+            pending_creation: None,
+            discovery_streak: 0,
+            granted_commands: &[],
+            user_input: "",
+            trailing_user_input: "",
+            profile: run.profile,
+            tools: &run.profile.tools(false),
+            feedback: "",
+            last_turn_hit_output_limit: false,
+            omitted_tool_exchanges: 0,
+            source_history_start: 0,
+            history: &history,
+            assistant_replays: &ledger.assistant_replays,
+            recovery_start: None,
+        };
+        let calibration = InputCalibration::new(false);
+        let review_usage = ReviewUsage::default();
+        let settings = |input_bytes| RequestLimits {
+            input_bytes,
+            window: None,
+            checkpoint_through: None,
+            native_history_start: 0,
+            context_retry: false,
+            remaining_tokens: 8_000,
+            output_budget: 1_024,
+            calibration: &calibration,
+            opening_input: None,
+            scoped_retry_input: None,
+            review_usage: &review_usage,
+            first_edit_reads: 0,
+            remaining_requests: 2,
+        };
+        let request = prepare_request(
+            &mut context,
+            None,
+            None,
+            None,
+            scope,
+            &WireFixture,
+            settings(7_000),
+        )
+        .unwrap();
+        let encoded = String::from_utf8(request.bytes).unwrap();
+        assert!(encoded.contains("36 | fn target()"));
+        assert!(encoded.contains("expected_sha256"));
+        assert!(encoded.contains("Keep the existing project API."));
+        assert!(encoded.contains("Relevant match src/edit.rs:36"));
+        assert_eq!(encoded.matches("target_symbol").count(), 1);
+        assert!(!encoded.contains("old task index"));
+        assert_eq!(context.omitted_tool_exchanges, 0);
+        assert!(request.token_reservation.unwrap().output_tokens >= 512);
+        let cannot_fit = prepare_request(
+            &mut context,
+            None,
+            None,
+            None,
+            scope,
+            &WireFixture,
+            settings(encoded.len() - 30),
+        );
+        assert!(cannot_fit.is_err(), "Do not fall back to a fresh prompt");
+        assert_eq!(context.omitted_tool_exchanges, 0);
     }
 
     #[test]
@@ -2704,9 +2957,14 @@ mod tests {
             &WireFixture,
             RequestLimits {
                 input_bytes: 32_000,
+                window: None,
+                checkpoint_through: None,
+                native_history_start: 0,
+                context_retry: false,
                 remaining_tokens: 8_175,
                 output_budget: 6_000,
                 calibration: &InputCalibration::new(false),
+                opening_input: None,
                 scoped_retry_input: None,
                 review_usage: &ReviewUsage::default(),
                 first_edit_reads: 0,
@@ -2731,9 +2989,14 @@ mod tests {
             &WireFixture,
             RequestLimits {
                 input_bytes: 32_000,
+                window: None,
+                checkpoint_through: None,
+                native_history_start: 0,
+                context_retry: false,
                 remaining_tokens: 8_175,
                 output_budget: 6_000,
                 calibration: &InputCalibration::new(false),
+                opening_input: None,
                 scoped_retry_input: None,
                 review_usage: &ReviewUsage::default(),
                 first_edit_reads: 2,
@@ -2881,9 +3144,14 @@ mod tests {
             &WireFixture,
             RequestLimits {
                 input_bytes: 12_000,
+                window: None,
+                checkpoint_through: None,
+                native_history_start: 0,
+                context_retry: false,
                 remaining_tokens: 18_000,
                 output_budget: 6000,
                 calibration: &InputCalibration::new(false),
+                opening_input: None,
                 scoped_retry_input: None,
                 review_usage: &ReviewUsage::default(),
                 first_edit_reads: 0,

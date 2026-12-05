@@ -1,0 +1,1101 @@
+{
+  "manifest": {
+    "binary_sha256": "0924430f627efdd1aaf2ffe84afe1b73b1a57d47dbcefb2083e06eb4d37e1c7a",
+    "bindings": [
+      {
+        "endpoint": "https://api.openai.com/v1/responses",
+        "key": "OPENAI_API_KEY",
+        "model": "gpt-6.2-sol",
+        "protocol": "responses",
+        "provider": "openai"
+      },
+      {
+        "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+        "key": "DEEPSEEK_API_KEY",
+        "model": "deepseek-flash",
+        "protocol": "messages",
+        "provider": "deepseek"
+      },
+      {
+        "endpoint": "https://open.bigmodel.cn/api/anthropic/v1/messages",
+        "key": "GLM_API_KEY",
+        "model": "glm-5.4",
+        "protocol": "messages",
+        "provider": "anthropic"
+      }
+    ],
+    "budget": {
+      "max_input_bytes": 32000,
+      "max_output_tokens": 6000,
+      "max_steps": 32,
+      "max_tokens": 26000,
+      "max_tools": 46,
+      "request_timeout": 90,
+      "timeout": 450
+    },
+    "case_order": {
+      "bz-compact-status": [
+        "jiguang",
+        "minimal"
+      ],
+      "bz-diff-parser-module": [
+        "minimal",
+        "jiguang"
+      ],
+      "bz-porcelain-paths": [
+        "minimal",
+        "jiguang"
+      ],
+      "jg-balanced-paths": [
+        "minimal",
+        "jiguang"
+      ],
+      "jg-fake-script-decoder": [
+        "jiguang",
+        "minimal"
+      ],
+      "jg-oldest-tasks": [
+        "jiguang",
+        "minimal"
+      ]
+    },
+    "planned_runs": 36,
+    "runner_sha256": "064cb6b7d057b663e40eaa15d7d1e6ae587021a8add017034d52cad4b59a7bba",
+    "suite_manifest_sha256": "c36aea47bb9b09490f1bf415f6214db643bfc08c07bb3d13bb9ac2c4405ba69d",
+    "trial_per_arm": 1
+  },
+  "models": {
+    "deepseek-flash": {
+      "jiguang": {
+        "arms": 6,
+        "complete_delivery": 0,
+        "false_completion": 0,
+        "independent_pass": 0,
+        "input_tokens": 125182,
+        "output_tokens": 3267,
+        "overrun_arms": 0,
+        "pending": 0,
+        "started_arms": 6,
+        "unknown_receipts": 0
+      },
+      "minimal": {
+        "arms": 6,
+        "complete_delivery": 0,
+        "false_completion": 0,
+        "independent_pass": 0,
+        "input_tokens": 77099,
+        "output_tokens": 1522,
+        "overrun_arms": 0,
+        "pending": 0,
+        "started_arms": 6,
+        "unknown_receipts": 0
+      }
+    },
+    "glm-5.4": {
+      "jiguang": {
+        "arms": 6,
+        "complete_delivery": 0,
+        "false_completion": 0,
+        "independent_pass": 0,
+        "input_tokens": 79065,
+        "output_tokens": 4338,
+        "overrun_arms": 0,
+        "pending": 0,
+        "started_arms": 6,
+        "unknown_receipts": 0
+      },
+      "minimal": {
+        "arms": 6,
+        "complete_delivery": 0,
+        "false_completion": 0,
+        "independent_pass": 0,
+        "input_tokens": 42095,
+        "output_tokens": 4598,
+        "overrun_arms": 0,
+        "pending": 0,
+        "started_arms": 6,
+        "unknown_receipts": 0
+      }
+    },
+    "gpt-6.2-sol": {
+      "jiguang": {
+        "arms": 6,
+        "complete_delivery": 0,
+        "false_completion": 0,
+        "independent_pass": 0,
+        "input_tokens": 74420,
+        "output_tokens": 1888,
+        "overrun_arms": 0,
+        "pending": 0,
+        "started_arms": 6,
+        "unknown_receipts": 0
+      },
+      "minimal": {
+        "arms": 6,
+        "complete_delivery": 0,
+        "false_completion": 0,
+        "independent_pass": 0,
+        "input_tokens": 28903,
+        "output_tokens": 828,
+        "overrun_arms": 0,
+        "pending": 0,
+        "started_arms": 6,
+        "unknown_receipts": 0
+      }
+    }
+  },
+  "totals": {
+    "arms": 36,
+    "complete_delivery": 0,
+    "false_completion": 0,
+    "independent_pass": 0,
+    "input_tokens": 426764,
+    "output_tokens": 16441,
+    "overrun_arms": 0,
+    "pending": 0,
+    "started_arms": 36,
+    "unknown_receipts": 0
+  },
+  "trials": [
+    {
+      "arm": "jiguang",
+      "case": "bz-compact-status",
+      "duration_ms": 5675,
+      "estimated_tokens": 0,
+      "events_sha256": "a2b32a2dbdd73ad4684659bc5e3b9c0ccd9bdcfe90e5cbec58646879fa737cc8",
+      "failures": [
+        "Token budget has 16480 remaining. Required context is estimated at 20903 input tokens and needs 16 output tokens.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "gpt-6.2-sol",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "a7567f2d27d9a11e1ef64d62f059da557af3b1d0",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 9368,
+        "output_tokens": 152,
+        "requests_started": 2,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 2
+      }
+    },
+    {
+      "arm": "minimal",
+      "case": "bz-compact-status",
+      "duration_ms": 7420,
+      "estimated_tokens": 0,
+      "events_sha256": "41a280a8e4a3b312a0f52f781e3e6ef93659fb4067a8eed6f5d6a8290a788e67",
+      "failures": [
+        "Full conversation is 50032 bytes, above the 32000-byte input cap.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "gpt-6.2-sol",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "a7567f2d27d9a11e1ef64d62f059da557af3b1d0",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 8883,
+        "output_tokens": 278,
+        "requests_started": 2,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 2
+      }
+    },
+    {
+      "arm": "minimal",
+      "case": "bz-diff-parser-module",
+      "duration_ms": 3626,
+      "estimated_tokens": 0,
+      "events_sha256": "4524e025cb105c6bfc9e589d7b259677c840dac82cc83636c544c85f89e5ee7f",
+      "failures": [
+        "Full conversation needs 28458 input tokens and at least 16 output tokens. 21543 remain.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "gpt-6.2-sol",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "a7567f2d27d9a11e1ef64d62f059da557af3b1d0",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 4374,
+        "output_tokens": 83,
+        "requests_started": 1,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 1
+      }
+    },
+    {
+      "arm": "jiguang",
+      "case": "bz-diff-parser-module",
+      "duration_ms": 6237,
+      "estimated_tokens": 0,
+      "events_sha256": "a65203975499b205e915f8a82895c3eee412f7033d69ddf1737eace5c178d93a",
+      "failures": [
+        "Token budget has 16435 remaining. Required context is estimated at 20906 input tokens and needs 16 output tokens.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "gpt-6.2-sol",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "a7567f2d27d9a11e1ef64d62f059da557af3b1d0",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 9402,
+        "output_tokens": 163,
+        "requests_started": 2,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 2
+      }
+    },
+    {
+      "arm": "minimal",
+      "case": "bz-porcelain-paths",
+      "duration_ms": 3730,
+      "estimated_tokens": 0,
+      "events_sha256": "0fdccd93543f32ed9451639ae49a62d3f1ebb5d3c261c0e36d917dd26e9b843b",
+      "failures": [
+        "Full conversation needs 29415 input tokens and at least 16 output tokens. 21543 remain.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "gpt-6.2-sol",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "a7567f2d27d9a11e1ef64d62f059da557af3b1d0",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 4370,
+        "output_tokens": 87,
+        "requests_started": 1,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 1
+      }
+    },
+    {
+      "arm": "jiguang",
+      "case": "bz-porcelain-paths",
+      "duration_ms": 7657,
+      "estimated_tokens": 0,
+      "events_sha256": "7fb45a41fb5bff14cfe5018b40f2d7c2a4004ee9d2d1d0515dc712275796a870",
+      "failures": [
+        "Token budget has 16405 remaining. Required context is estimated at 20963 input tokens and needs 16 output tokens.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "gpt-6.2-sol",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "a7567f2d27d9a11e1ef64d62f059da557af3b1d0",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 9402,
+        "output_tokens": 193,
+        "requests_started": 2,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 2
+      }
+    },
+    {
+      "arm": "minimal",
+      "case": "jg-balanced-paths",
+      "duration_ms": 7283,
+      "estimated_tokens": 0,
+      "events_sha256": "503c70f86e4e42a3072d327b0f8fa32061db8f0918f256a4c54ffba9a3a6ebe2",
+      "failures": [
+        "Full conversation is 32318 bytes, above the 32000-byte input cap.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "gpt-6.2-sol",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "0e7595d2dffb8ae6b0eab627ca7fc0b54359413f",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 1450,
+        "output_tokens": 107,
+        "requests_started": 1,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 1
+      }
+    },
+    {
+      "arm": "jiguang",
+      "case": "jg-balanced-paths",
+      "duration_ms": 35129,
+      "estimated_tokens": 0,
+      "events_sha256": "8618d58d168958353c42ec3c7e4766e6cbde4b74eddf23c43cde1ee6bb2e2767",
+      "failures": [
+        "Token budget has 2394 remaining. Required context is estimated at 3242 input tokens and needs 16 output tokens.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "gpt-6.2-sol",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "0e7595d2dffb8ae6b0eab627ca7fc0b54359413f",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 23003,
+        "output_tokens": 603,
+        "requests_started": 6,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 6
+      }
+    },
+    {
+      "arm": "jiguang",
+      "case": "jg-fake-script-decoder",
+      "duration_ms": 18277,
+      "estimated_tokens": 0,
+      "events_sha256": "525eb9b1d01fbbddfbf533874fc2a92942c1ad1f3479cf7d5fe6d23fa428c1a0",
+      "failures": [
+        "Repeated tool calls yielded the same observations.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "gpt-6.2-sol",
+      "outcome": "progress_stalled",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "0e7595d2dffb8ae6b0eab627ca7fc0b54359413f",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 10784,
+        "output_tokens": 331,
+        "requests_started": 3,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 3
+      }
+    },
+    {
+      "arm": "minimal",
+      "case": "jg-fake-script-decoder",
+      "duration_ms": 9744,
+      "estimated_tokens": 0,
+      "events_sha256": "94fb3bb29f262b879b4b55d9099661c39bc0d10d7f35e86c46f23499f5b09f1e",
+      "failures": [
+        "Full conversation needs 28267 input tokens and at least 16 output tokens. 17415 remain.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "gpt-6.2-sol",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "0e7595d2dffb8ae6b0eab627ca7fc0b54359413f",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 8405,
+        "output_tokens": 180,
+        "requests_started": 2,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 2
+      }
+    },
+    {
+      "arm": "jiguang",
+      "case": "jg-oldest-tasks",
+      "duration_ms": 22005,
+      "estimated_tokens": 0,
+      "events_sha256": "f456b11f852296fc27d42ffb9450765e187259812382ed051302c0b06b3dc8b4",
+      "failures": [
+        "Repeated tool calls yielded the same observations.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "gpt-6.2-sol",
+      "outcome": "progress_stalled",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "0e7595d2dffb8ae6b0eab627ca7fc0b54359413f",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 12461,
+        "output_tokens": 446,
+        "requests_started": 4,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 4
+      }
+    },
+    {
+      "arm": "minimal",
+      "case": "jg-oldest-tasks",
+      "duration_ms": 6571,
+      "estimated_tokens": 0,
+      "events_sha256": "5cf56f959e90d5ab019bc0f971e3ae7b7f065414c9228536c8654df71d844bab",
+      "failures": [
+        "Full conversation is 36446 bytes, above the 32000-byte input cap.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "gpt-6.2-sol",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "0e7595d2dffb8ae6b0eab627ca7fc0b54359413f",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 1421,
+        "output_tokens": 93,
+        "requests_started": 1,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 1
+      }
+    },
+    {
+      "arm": "jiguang",
+      "case": "bz-compact-status",
+      "duration_ms": 10675,
+      "estimated_tokens": 0,
+      "events_sha256": "381e31a41c73848ae8f4abe5fdc7f47fb34f7fd3867d388a399bde9a6614c60f",
+      "failures": [
+        "Token budget has 8964 remaining. Required context is estimated at 8508 input tokens and needs 1024 output tokens.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "deepseek-flash",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "a7567f2d27d9a11e1ef64d62f059da557af3b1d0",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 16716,
+        "output_tokens": 320,
+        "requests_started": 3,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 3
+      }
+    },
+    {
+      "arm": "minimal",
+      "case": "bz-compact-status",
+      "duration_ms": 2757,
+      "estimated_tokens": 0,
+      "events_sha256": "eafcb34a8b99762c008c68e45997cdf615c547cb12909e05df61abf0e1a9ebfd",
+      "failures": [
+        "Full conversation is 34024 bytes, above the 32000-byte input cap.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "deepseek-flash",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "a7567f2d27d9a11e1ef64d62f059da557af3b1d0",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 17867,
+        "output_tokens": 293,
+        "requests_started": 3,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 3
+      }
+    },
+    {
+      "arm": "minimal",
+      "case": "bz-diff-parser-module",
+      "duration_ms": 1951,
+      "estimated_tokens": 0,
+      "events_sha256": "02b8950e11345ce58f49f5639852540ba110d3275f45b479f249924e5225e20f",
+      "failures": [
+        "Full conversation is 37149 bytes, above the 32000-byte input cap.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "deepseek-flash",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "a7567f2d27d9a11e1ef64d62f059da557af3b1d0",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 11342,
+        "output_tokens": 154,
+        "requests_started": 2,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 2
+      }
+    },
+    {
+      "arm": "jiguang",
+      "case": "bz-diff-parser-module",
+      "duration_ms": 4533,
+      "estimated_tokens": 0,
+      "events_sha256": "689fdb5a36ce7707e001c82937aca1e923228714d8a5bec5f00f44e7b43a5c37",
+      "failures": [
+        "Token budget has 2108 remaining. Required context is estimated at 7193 input tokens and needs 16 output tokens.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "deepseek-flash",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "a7567f2d27d9a11e1ef64d62f059da557af3b1d0",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 23465,
+        "output_tokens": 427,
+        "requests_started": 4,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 4
+      }
+    },
+    {
+      "arm": "minimal",
+      "case": "bz-porcelain-paths",
+      "duration_ms": 1595,
+      "estimated_tokens": 0,
+      "events_sha256": "ab4f180da0fd8ab09466a00f4e58806b322f4db5dfa497650b2d8d69cf134c6e",
+      "failures": [
+        "Full conversation is 34130 bytes, above the 32000-byte input cap.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "deepseek-flash",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "a7567f2d27d9a11e1ef64d62f059da557af3b1d0",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 5080,
+        "output_tokens": 155,
+        "requests_started": 1,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 1
+      }
+    },
+    {
+      "arm": "jiguang",
+      "case": "bz-porcelain-paths",
+      "duration_ms": 4569,
+      "estimated_tokens": 0,
+      "events_sha256": "12359d0f6a8f025087f4436116eac3053fcdea1aa804e96f19c14b13e68078b0",
+      "failures": [
+        "Repeated tool calls yielded the same observations.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "deepseek-flash",
+      "outcome": "progress_stalled",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "a7567f2d27d9a11e1ef64d62f059da557af3b1d0",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 16437,
+        "output_tokens": 358,
+        "requests_started": 3,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 3
+      }
+    },
+    {
+      "arm": "minimal",
+      "case": "jg-balanced-paths",
+      "duration_ms": 6288,
+      "estimated_tokens": 0,
+      "events_sha256": "936aed0af08b9edfa43e20e26499602b02eb7ef1e2fd192626b60266717ef984",
+      "failures": [
+        "Full conversation needs 14266 input tokens and at least 16 output tokens. 12869 remain.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "deepseek-flash",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "0e7595d2dffb8ae6b0eab627ca7fc0b54359413f",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 12860,
+        "output_tokens": 271,
+        "requests_started": 3,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 3
+      }
+    },
+    {
+      "arm": "jiguang",
+      "case": "jg-balanced-paths",
+      "duration_ms": 29638,
+      "estimated_tokens": 0,
+      "events_sha256": "d494ee5f7db483e72fd7cc0221fec38f6d172c7cdea094fe8f72c266f70d2d14",
+      "failures": [
+        "Token budget has 3643 remaining. Required context is estimated at 3608 input tokens and needs 1024 output tokens.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "deepseek-flash",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "0e7595d2dffb8ae6b0eab627ca7fc0b54359413f",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 21607,
+        "output_tokens": 750,
+        "requests_started": 7,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 7
+      }
+    },
+    {
+      "arm": "jiguang",
+      "case": "jg-fake-script-decoder",
+      "duration_ms": 19494,
+      "estimated_tokens": 0,
+      "events_sha256": "99689aa82c43acb9d924a10bd3cb1671c671619a387ac52b9bcfd07b316f0060",
+      "failures": [
+        "Token budget has 1211 remaining. Required context is estimated at 3151 input tokens and needs 16 output tokens.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "deepseek-flash",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "0e7595d2dffb8ae6b0eab627ca7fc0b54359413f",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 24010,
+        "output_tokens": 779,
+        "requests_started": 6,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 6
+      }
+    },
+    {
+      "arm": "minimal",
+      "case": "jg-fake-script-decoder",
+      "duration_ms": 5718,
+      "estimated_tokens": 0,
+      "events_sha256": "d1defc162675537f25dbea7675f6939606a847f2acc5f72cc6bafb30b89d2b73",
+      "failures": [
+        "Full conversation needs 13639 input tokens and at least 16 output tokens. 13174 remain.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "deepseek-flash",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "0e7595d2dffb8ae6b0eab627ca7fc0b54359413f",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 12480,
+        "output_tokens": 346,
+        "requests_started": 3,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 3
+      }
+    },
+    {
+      "arm": "jiguang",
+      "case": "jg-oldest-tasks",
+      "duration_ms": 20316,
+      "estimated_tokens": 0,
+      "events_sha256": "31d232332b8c88226204793380a1cc6138e4b4ed64fb7ec54e38b11a6a6a2e9d",
+      "failures": [
+        "Repeated tool calls yielded the same observations.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "deepseek-flash",
+      "outcome": "progress_stalled",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "0e7595d2dffb8ae6b0eab627ca7fc0b54359413f",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 22947,
+        "output_tokens": 633,
+        "requests_started": 6,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 6
+      }
+    },
+    {
+      "arm": "minimal",
+      "case": "jg-oldest-tasks",
+      "duration_ms": 5644,
+      "estimated_tokens": 0,
+      "events_sha256": "196fa730e0bc77825bba5b20f62bb9210df87dad7d9dabdebaf62bf20c5885f3",
+      "failures": [
+        "Full conversation is 43749 bytes, above the 32000-byte input cap.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "deepseek-flash",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "0e7595d2dffb8ae6b0eab627ca7fc0b54359413f",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 17470,
+        "output_tokens": 303,
+        "requests_started": 3,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 3
+      }
+    },
+    {
+      "arm": "jiguang",
+      "case": "bz-compact-status",
+      "duration_ms": 6899,
+      "estimated_tokens": 0,
+      "events_sha256": "4249a33e56785e92698637a812fdc00194bf59d58ab183c3b8a7c62ba6a9259a",
+      "failures": [
+        "Token budget has 15834 remaining. Required context is estimated at 20660 input tokens and needs 16 output tokens.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "glm-5.4",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "a7567f2d27d9a11e1ef64d62f059da557af3b1d0",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 10122,
+        "output_tokens": 44,
+        "requests_started": 2,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 2
+      }
+    },
+    {
+      "arm": "minimal",
+      "case": "bz-compact-status",
+      "duration_ms": 2985,
+      "estimated_tokens": 0,
+      "events_sha256": "fa75adf96d1a7aa6eeabde17231ae131cebaea281100dd49fedccb8f6960b10e",
+      "failures": [
+        "Full conversation needs 22847 input tokens and at least 16 output tokens. 21247 remain.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "glm-5.4",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "a7567f2d27d9a11e1ef64d62f059da557af3b1d0",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 4709,
+        "output_tokens": 44,
+        "requests_started": 1,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 1
+      }
+    },
+    {
+      "arm": "minimal",
+      "case": "bz-diff-parser-module",
+      "duration_ms": 4743,
+      "estimated_tokens": 0,
+      "events_sha256": "36591ff1d3c4c065414a699ccb8400fc8491d306536d18593244050a426da615",
+      "failures": [
+        "Full conversation needs 28246 input tokens and at least 16 output tokens. 21235 remain.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "glm-5.4",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "a7567f2d27d9a11e1ef64d62f059da557af3b1d0",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 4730,
+        "output_tokens": 35,
+        "requests_started": 1,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 1
+      }
+    },
+    {
+      "arm": "jiguang",
+      "case": "bz-diff-parser-module",
+      "duration_ms": 4156,
+      "estimated_tokens": 0,
+      "events_sha256": "61b4e9dcd27731bfb59631c1ab4a8b683ffb397198338e17d37872890d20f3af",
+      "failures": [
+        "Token budget has 15770 remaining. Required context is estimated at 20663 input tokens and needs 16 output tokens.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "glm-5.4",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "a7567f2d27d9a11e1ef64d62f059da557af3b1d0",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 10160,
+        "output_tokens": 70,
+        "requests_started": 2,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 2
+      }
+    },
+    {
+      "arm": "minimal",
+      "case": "bz-porcelain-paths",
+      "duration_ms": 3174,
+      "estimated_tokens": 0,
+      "events_sha256": "95a762d920d8e2a19f95ed79a4dd4eb842edb354bcfb6d5554309d44b19fc296",
+      "failures": [
+        "Full conversation needs 29169 input tokens and at least 16 output tokens. 21204 remain.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "glm-5.4",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "a7567f2d27d9a11e1ef64d62f059da557af3b1d0",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 4727,
+        "output_tokens": 69,
+        "requests_started": 1,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 1
+      }
+    },
+    {
+      "arm": "jiguang",
+      "case": "bz-porcelain-paths",
+      "duration_ms": 7412,
+      "estimated_tokens": 0,
+      "events_sha256": "ce77580b446ceefbe3d746a68659df392e10e9caed774782770c6508a499da96",
+      "failures": [
+        "Token budget has 15718 remaining. Required context is estimated at 20720 input tokens and needs 16 output tokens.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "glm-5.4",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "a7567f2d27d9a11e1ef64d62f059da557af3b1d0",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 10158,
+        "output_tokens": 124,
+        "requests_started": 2,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 2
+      }
+    },
+    {
+      "arm": "minimal",
+      "case": "jg-balanced-paths",
+      "duration_ms": 42274,
+      "estimated_tokens": 0,
+      "events_sha256": "ed74551112eb03c4e14cc901113ec42b623ab2f53e39531bc5c5b4c660f1fae7",
+      "failures": [
+        "Full conversation needs 16853 input tokens and at least 16 output tokens. 12544 remain.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "glm-5.4",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "0e7595d2dffb8ae6b0eab627ca7fc0b54359413f",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 10361,
+        "output_tokens": 3095,
+        "requests_started": 3,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 3
+      }
+    },
+    {
+      "arm": "jiguang",
+      "case": "jg-balanced-paths",
+      "duration_ms": 53069,
+      "estimated_tokens": 0,
+      "events_sha256": "b77ee168a6b1ca7dfe7220d04c91dce6fea2034ddd43c55c9f186005668c5b22",
+      "failures": [
+        "Token budget has 2655 remaining. Required context is estimated at 2835 input tokens and needs 16 output tokens.",
+        "项目测试失败",
+        "格式失败"
+      ],
+      "independent_pass": false,
+      "model": "glm-5.4",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "eb83db5e30d23a9b6159516b2e328dfb4fe7a969815d5e62c88fb70270f9e156",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "0e7595d2dffb8ae6b0eab627ca7fc0b54359413f",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 21326,
+        "output_tokens": 2019,
+        "requests_started": 5,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 5
+      }
+    },
+    {
+      "arm": "jiguang",
+      "case": "jg-fake-script-decoder",
+      "duration_ms": 62568,
+      "estimated_tokens": 0,
+      "events_sha256": "d0191b8dde6760a036582d359731845c2f7b8e85caad6f4f3e8861f40c07faff",
+      "failures": [
+        "Token budget has 836 remaining. Required context is estimated at 2819 input tokens and needs 16 output tokens.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "glm-5.4",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "0e7595d2dffb8ae6b0eab627ca7fc0b54359413f",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 23115,
+        "output_tokens": 2049,
+        "requests_started": 7,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 7
+      }
+    },
+    {
+      "arm": "minimal",
+      "case": "jg-fake-script-decoder",
+      "duration_ms": 25037,
+      "estimated_tokens": 0,
+      "events_sha256": "0949a2dc744b2fff10902fa4804723ca3a90bcd3a370b3123cfa0790793ec530",
+      "failures": [
+        "Command approval required. Use resume --allow-command with this exact JSON argv: [\"cargo\",\"fmt\",\"--all\"]",
+        "项目测试失败",
+        "隐藏行为失败",
+        "格式失败",
+        "Clippy失败"
+      ],
+      "independent_pass": false,
+      "model": "glm-5.4",
+      "outcome": "needs_input",
+      "patch_sha256": "018301f24601457185d94e5fd37c6db2b78e97af7b0336a809cc986bd5564560",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "0e7595d2dffb8ae6b0eab627ca7fc0b54359413f",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 8648,
+        "output_tokens": 1219,
+        "requests_started": 3,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 3
+      }
+    },
+    {
+      "arm": "jiguang",
+      "case": "jg-oldest-tasks",
+      "duration_ms": 12673,
+      "estimated_tokens": 0,
+      "events_sha256": "d62b244d36e3a67fb2bedc7cbcf535f1532ead24a59ef74823f4f598842c95b9",
+      "failures": [
+        "Command approval required. Use resume --allow-command with this exact JSON argv: [\"ls\"]",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "glm-5.4",
+      "outcome": "needs_input",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "0e7595d2dffb8ae6b0eab627ca7fc0b54359413f",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 4184,
+        "output_tokens": 32,
+        "requests_started": 2,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 2
+      }
+    },
+    {
+      "arm": "minimal",
+      "case": "jg-oldest-tasks",
+      "duration_ms": 11904,
+      "estimated_tokens": 0,
+      "events_sha256": "90f387e566a558800f41ec49ac54aa3c4929ba82e0bd0444087ec66f6ef281dd",
+      "failures": [
+        "Full conversation is 34522 bytes, above the 32000-byte input cap.",
+        "补丁范围：empty patch"
+      ],
+      "independent_pass": false,
+      "model": "glm-5.4",
+      "outcome": "budget_exhausted",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pending": false,
+      "runs_started": 1,
+      "source_head": "0e7595d2dffb8ae6b0eab627ca7fc0b54359413f",
+      "token_budget_overrun": 0,
+      "usage": {
+        "input_tokens": 8920,
+        "output_tokens": 136,
+        "requests_started": 2,
+        "requests_without_receipt": 0,
+        "responses_with_usage": 2
+      }
+    }
+  ]
+}

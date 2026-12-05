@@ -159,6 +159,47 @@ pub struct Usage {
     pub output_tokens: u64,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CacheUsage {
+    pub read_tokens: Option<u64>,
+    pub written_tokens: Option<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CachePrefixTrace {
+    pub fingerprint: String,
+    pub shared_blocks: Option<usize>,
+    pub first_changed_block: Option<usize>,
+}
+
+impl CachePrefixTrace {
+    pub(crate) fn compare(previous: &mut Vec<String>, next: Vec<String>) -> Option<Self> {
+        let fingerprint = next.last()?.clone();
+        let shared = previous
+            .iter()
+            .zip(&next)
+            .take_while(|(old, new)| old == new)
+            .count();
+        let first_changed = (!previous.is_empty() && shared < previous.len()).then_some(shared);
+        let shared_blocks = (!previous.is_empty()).then_some(shared);
+        *previous = next;
+        Some(Self {
+            fingerprint,
+            shared_blocks,
+            first_changed_block: first_changed,
+        })
+    }
+}
+
+impl CacheUsage {
+    pub fn reported(read_tokens: Option<u64>, written_tokens: Option<u64>) -> Option<Self> {
+        (read_tokens.is_some() || written_tokens.is_some()).then_some(Self {
+            read_tokens,
+            written_tokens,
+        })
+    }
+}
+
 impl Usage {
     pub fn total(self) -> u64 {
         self.input_tokens.saturating_add(self.output_tokens)
@@ -231,6 +272,7 @@ pub struct InputTokenEstimate {
 pub enum InputEstimateMethod {
     EncodedBytes,
     ReceiptCalibrated,
+    RenderedInput,
     DeepSeekV4ProMessages,
     DeepSeekFlashMessages,
     DeepSeekFlashCompactRepair,
@@ -251,6 +293,10 @@ impl TokenReservation {
 
 #[allow(async_fn_in_trait)]
 pub trait ModelAdapter {
+    fn take_request_cache_usage(&mut self) -> Option<CacheUsage> {
+        None
+    }
+
     fn client_id(&self) -> &'static str {
         "custom"
     }
@@ -270,6 +316,20 @@ pub trait ModelAdapter {
     /// Estimate input tokens from the exact prepared request. Offline scripts need no reservation.
     fn estimate_input_tokens(&self, _prepared: &[u8]) -> Option<InputTokenEstimate> {
         None
+    }
+
+    /// Estimate the rendered request without treating transport fields as prompt content.
+    fn estimate_window_input(&self, prepared: &[u8]) -> InputTokenEstimate {
+        self.estimate_input_tokens(prepared)
+            .unwrap_or(InputTokenEstimate {
+                tokens: prepared.len() as u64,
+                method: InputEstimateMethod::EncodedBytes,
+            })
+    }
+
+    /// Diagnostic fingerprints of rendered prefix boundaries. Cache hits come from provider usage.
+    fn cache_prefix_fingerprints(&self, _prepared: &[u8]) -> Vec<String> {
+        Vec::new()
     }
 
     /// Opt in when ordinary request receipts reliably include total input usage.

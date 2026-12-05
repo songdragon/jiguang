@@ -13,21 +13,30 @@ const INPUT_MARGIN: u64 = 60_000;
 const NON_ASCII_MARGIN: u64 = 20_000;
 const ENVELOPE_TOKENS: u64 = 256;
 const MIN_SAMPLES: u64 = 3;
+const LARGE_DISCOVERY_BYTES: u64 = 12 * 1024;
 
-/// One metered rejection of a decoded, scoped repair reply in the current run.
-pub(super) struct ScopedRetryInput {
+/// A known input receipt for a near-identical prompt within the current run.
+pub(super) struct MeteredWire {
     wire: Vec<u8>,
     input_tokens: u64,
 }
 
-impl ScopedRetryInput {
+impl MeteredWire {
     pub(super) fn from_rejection(
         wire: Option<Vec<u8>>,
         error: Option<&ModelError>,
         reservation: Option<TokenReservation>,
     ) -> Option<Self> {
         let error = error.filter(|error| error.kind == ModelErrorKind::InvalidOutput)?;
-        let input_tokens = error.usage?.input_tokens;
+        Self::from_receipt(wire, error.usage, reservation)
+    }
+
+    fn from_receipt(
+        wire: Option<Vec<u8>>,
+        usage: Option<Usage>,
+        reservation: Option<TokenReservation>,
+    ) -> Option<Self> {
+        let input_tokens = usage?.input_tokens;
         if input_tokens == 0 || input_tokens > reservation?.input.tokens {
             return None;
         }
@@ -37,7 +46,33 @@ impl ScopedRetryInput {
         })
     }
 
+    pub(super) fn from_opening(
+        wire: Option<Vec<u8>>,
+        usage: Option<Usage>,
+        reservation: Option<TokenReservation>,
+    ) -> Option<Self> {
+        Self::from_receipt(
+            wire.filter(|bytes| bytes.len() as u64 >= LARGE_DISCOVERY_BYTES)
+                .and_then(|bytes| without_output_limit(&bytes)),
+            usage,
+            reservation,
+        )
+    }
+
     pub(super) fn estimate(&self, next: &[u8]) -> Option<InputTokenEstimate> {
+        self.estimate_splice(next, 1024, 8)
+    }
+
+    pub(super) fn estimate_opening(&self, next: &[u8]) -> Option<InputTokenEstimate> {
+        self.estimate_splice(&without_output_limit(next)?, 3072, 6)
+    }
+
+    fn estimate_splice(
+        &self,
+        next: &[u8],
+        max_bytes: usize,
+        max_fraction: usize,
+    ) -> Option<InputTokenEstimate> {
         let prefix = self
             .wire
             .iter()
@@ -55,14 +90,25 @@ impl ScopedRetryInput {
         let changed = (before.len() - suffix).saturating_add(after.len() - suffix);
         // Keep credit for the original input and charge both sides of the splice. A
         // widely rewritten prompt must go through the ordinary input estimator.
-        (changed <= 1024 && changed <= self.wire.len() / 8).then(|| InputTokenEstimate {
-            tokens: self
-                .input_tokens
-                .saturating_add(changed as u64)
-                .saturating_add(ENVELOPE_TOKENS),
-            method: InputEstimateMethod::ReceiptCalibrated,
+        (changed <= max_bytes && changed <= self.wire.len() / max_fraction).then(|| {
+            InputTokenEstimate {
+                tokens: self
+                    .input_tokens
+                    .saturating_add(changed as u64)
+                    .saturating_add(ENVELOPE_TOKENS),
+                method: InputEstimateMethod::ReceiptCalibrated,
+            }
         })
     }
+}
+
+fn without_output_limit(bytes: &[u8]) -> Option<Vec<u8>> {
+    let mut wire: serde_json::Value = serde_json::from_slice(bytes).ok()?;
+    let fields = wire.as_object_mut()?;
+    // Provider output caps do not affect the retained prompt or tool schema.
+    fields.remove("max_output_tokens");
+    fields.remove("max_tokens");
+    serde_json::to_vec(&wire).ok()
 }
 
 impl InputSample {
@@ -231,8 +277,10 @@ impl InputCalibration {
             }
             _ => (&receipts.regular, MIN_SAMPLES),
         };
-        let concordant_pair =
-            matches!(projection, InputProjection::Responses) && samples.concordant_pair(shape);
+        let allow_pair = matches!(projection, InputProjection::Responses)
+            || (matches!(projection, InputProjection::BaselineDiscovery)
+                && shape.bytes >= LARGE_DISCOVERY_BYTES);
+        let concordant_pair = allow_pair && samples.concordant_pair(shape);
         let growth = match projection {
             InputProjection::ResponsesSource
             | InputProjection::ScopedReview
@@ -432,12 +480,9 @@ mod tests {
             },
             output_tokens: 3200,
         };
-        let retry = ScopedRetryInput::from_rejection(
-            Some(wire.to_vec()),
-            Some(&rejection),
-            Some(reservation),
-        )
-        .unwrap();
+        let retry =
+            MeteredWire::from_rejection(Some(wire.to_vec()), Some(&rejection), Some(reservation))
+                .unwrap();
         let mut next = wire.to_vec();
         next.splice(5000..5000, [b'b'; 136]);
         assert_eq!(retry.estimate(&next).unwrap().tokens, 5032);
@@ -449,15 +494,50 @@ mod tests {
             ..ModelError::new(ModelErrorKind::InvalidOutput, "invalid reply")
         };
         assert!(
-            ScopedRetryInput::from_rejection(
-                Some(wire.to_vec()),
-                Some(&overrun),
-                Some(reservation)
-            )
-            .is_none()
+            MeteredWire::from_rejection(Some(wire.to_vec()), Some(&overrun), Some(reservation))
+                .is_none()
         );
         assert!(
-            ScopedRetryInput::from_rejection(Some(wire.to_vec()), None, Some(reservation))
+            MeteredWire::from_rejection(Some(wire.to_vec()), None, Some(reservation)).is_none()
+        );
+    }
+
+    #[test]
+    fn opening_receipt_ignores_output_cap_and_bounds_the_charge_for_new_observations() {
+        let wire = |tail: &str, cap: u64| {
+            serde_json::to_vec(&serde_json::json!({
+                "max_tokens": cap,
+                "messages": ["rules ".repeat(3400), tail],
+                "tools": ["verify"],
+            }))
+            .unwrap()
+        };
+        let prior = MeteredWire::from_opening(
+            Some(wire("ABC", 5340)),
+            Some(usage(5061)),
+            Some(TokenReservation {
+                input: InputTokenEstimate {
+                    tokens: 20660,
+                    method: InputEstimateMethod::EncodedBytes,
+                },
+                output_tokens: 5340,
+            }),
+        )
+        .unwrap();
+        assert_eq!(
+            prior.estimate_opening(&wire("ABC", 6000)).unwrap().tokens,
+            5317
+        );
+        assert_eq!(
+            prior
+                .estimate_opening(&wire("ABCDEF", 6000))
+                .unwrap()
+                .tokens,
+            5320
+        );
+        assert!(
+            prior
+                .estimate_opening(&wire(&"a".repeat(4000), 6000))
                 .is_none()
         );
     }
@@ -506,6 +586,48 @@ mod tests {
         assert!(
             calibration
                 .estimate(unicode, InputProjection::Regular)
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn baseline_discovery_calibrates_only_after_two_concordant_near_size_receipts() {
+        let mut calibration = InputCalibration::new(true);
+        let reading = InputSample {
+            bytes: 20_775,
+            non_ascii_bytes: 500,
+            scoped_edit: false,
+        };
+        let next = InputSample {
+            bytes: 20_850,
+            ..reading
+        };
+        let projection = InputProjection::BaselineDiscovery;
+        calibration.record(Some(reading), Some(usage(4684)), None, true);
+        assert!(calibration.estimate(next, projection).is_none());
+        calibration.record(Some(reading), Some(usage(4690)), None, true);
+        let estimate = calibration.estimate(next, projection).unwrap();
+        assert!((5_500..6_700).contains(&estimate.tokens));
+        assert!(
+            calibration
+                .estimate(
+                    InputSample {
+                        bytes: 24_000,
+                        ..next
+                    },
+                    projection
+                )
+                .is_none()
+        );
+        assert!(
+            calibration
+                .estimate(
+                    InputSample {
+                        non_ascii_bytes: 2_000,
+                        ..next
+                    },
+                    projection
+                )
                 .is_none()
         );
     }

@@ -228,6 +228,9 @@
 | [JG-0220](JG-0220-retain-runtime-fixture-edit-source/README.md) | 保留回归修复所需的完整源码片段 | P0 | 已完成 | JG-0218 |
 | [JG-0221](JG-0221-offline-contract-replay/README.md) | 旧题离线回放与同模型新题对照方案 | P0 | 已完成 | JG-0217、JG-0220 |
 | [JG-0222](JG-0222-frozen-paired-evaluation/README.md) | 最小循环与六题配对评估 | P0 | 已完成 | JG-0221 |
+| [JG-0223](JG-0223-live-paired-comparison/README.md) | 三模型六题付费配对对照 | P0 | 已完成 | JG-0222 |
+| [JG-0224](JG-0224-retain-first-edit-context/README.md) | 保留首笔修改前的发现与预算回执 | P0 | 已完成 | JG-0223 |
+| [JG-0225](JG-0225-long-task-context-policy/README.md) | 长任务的模型策略、上下文裁剪与缓存 | P0 | 已完成 | JG-0224 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

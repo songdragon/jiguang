@@ -257,6 +257,40 @@ impl SourceCoverage {
 }
 
 impl<'a> SourceView<'a> {
+    pub(super) fn opening_discovery(
+        history: &'a [ToolExchange],
+        omitted: usize,
+        task: &Task,
+        profile: ProfileId,
+    ) -> Option<Self> {
+        let limits = Limits {
+            file_bytes: 2 * 1024,
+            ..Limits::verification(profile, &[])
+        };
+        Self::from_history(history, omitted, history.len(), None, limits, Some(task))
+    }
+
+    pub(super) fn checkpoint(
+        history: &'a [ToolExchange],
+        offset: usize,
+        through: usize,
+        task: &Task,
+    ) -> Option<Self> {
+        let limits = Limits {
+            file_bytes: 8 * 1024,
+            total_bytes: 24 * 1024,
+            show_digest: true,
+            prioritize_latest_read: true,
+            focus: SourceFocus::SearchMatch,
+            ..Limits::for_profile(ProfileId::BaselineV1, false)
+        };
+        let mut view =
+            Self::from_history(history, offset, history.len(), None, limits, Some(task))?;
+        view.source_view
+            .retain(|file| file.version_id <= through && !file.source.is_empty());
+        (!view.source_view.is_empty()).then_some(view)
+    }
+
     pub(crate) fn retained(history: &'a [ToolExchange], omitted: usize) -> Option<Self> {
         let limits = Limits {
             file_bytes: 1024,
