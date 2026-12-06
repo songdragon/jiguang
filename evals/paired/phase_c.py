@@ -48,6 +48,7 @@ class Gate:
     output: int = 0
     cost: D = D(0)
     pending: tuple | None = None
+    currency_cap: D = CAP
 
     def reserve(self, request, estimate):
         if self.pending is not None:
@@ -65,7 +66,7 @@ class Gate:
         if self.input + inp > self.limits["input"] or self.output + out > self.limits["output"]:
             raise ArmLimit("directional_token_cap")
         reserve = (D(8) * inp + D(28) * out) / 1_000_000
-        if self.pool["held_and_spent"] + reserve > CAP:
+        if self.pool["held_and_spent"] + reserve > self.currency_cap:
             raise api.StopStage("combined_currency_cap")
         self.pending = inp, out, reserve
         self.attempts += 1
@@ -84,7 +85,7 @@ class Gate:
         self.cost += amount
         exceeds = (usage.input > inp or usage.output > out or amount > held
                    or self.input > self.limits["input"] or self.output > self.limits["output"]
-                   or self.pool["held_and_spent"] > CAP)
+                   or self.pool["held_and_spent"] > self.currency_cap)
         return amount, source, exceeds
 
 
@@ -307,7 +308,7 @@ def initialize(root, source, fixture):
     api.save_json(root/"case.json", fixture)
 
 
-def run_case(case_id, limits, args, out, pool, config, report):
+def run_case(case_id, limits, args, out, pool, config, report, *, currency_cap=CAP):
     setup = judge.setup_from(config)
     group = {"case": case_id, "arms":[]}
     report["cases"].append(group)
@@ -321,7 +322,7 @@ def run_case(case_id, limits, args, out, pool, config, report):
             fixture["profile"] = name
         initialize(arm_root, source, fixture)
         started = time.monotonic()
-        arm = Arm(case_id,name,arm_root,limits,Gate(limits,pool),started+limits["seconds"])
+        arm = Arm(case_id,name,arm_root,limits,Gate(limits,pool,currency_cap=currency_cap),started+limits["seconds"])
         row = {"arm":name,"requests":arm.receipts}
         group["arms"].append(row)
         try:

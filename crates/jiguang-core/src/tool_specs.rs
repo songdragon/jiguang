@@ -20,6 +20,9 @@ impl ToolSpec {
     pub(crate) fn workflow_guidance(&self) -> Option<&'static str> {
         match self.name {
             "apply_patch" => Some("Use apply_patch for a focused change in an existing file."),
+            "submit_solution" => Some(
+                "Cite read receipts and submit one complete solution before cross-file changes. The runner selects each change; edit only its active paths.",
+            ),
             PLAN_CHANGE_TOOL => Some(
                 "Use plan_change to bind one behavior to current source, a connected entry point, and a registered check before a multi-file or stalled edit.",
             ),

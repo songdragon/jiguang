@@ -459,6 +459,7 @@ fn resolve_profile(
         Some(ProfileChoice::Baseline) => ProfileId::BaselineV1,
         Some(ProfileChoice::BaselineV2) => ProfileId::BaselineV2,
         Some(ProfileChoice::BaselineV3) => ProfileId::BaselineV3,
+        Some(ProfileChoice::BaselineV4) => ProfileId::BaselineV4,
         Some(ProfileChoice::OpenAiResponsesV1) => ProfileId::OpenAiResponsesV1,
         Some(ProfileChoice::OpenAiResponsesV2) => ProfileId::OpenAiResponsesV2,
         Some(ProfileChoice::OpenAiResponsesV3) => ProfileId::OpenAiResponsesV3,

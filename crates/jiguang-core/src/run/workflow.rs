@@ -72,6 +72,8 @@ fn is_advertised(request: &ToolRequest, advertised: &[&str]) -> bool {
         ToolCall::RunCommand { .. } => "run_command",
         ToolCall::Verify { .. } => "verify",
         ToolCall::PlanChange { .. } => PLAN_CHANGE_TOOL,
+        ToolCall::SubmitSolution { .. } => "submit_solution",
+        ToolCall::VerifyCommand { .. } => return false,
     };
     advertised.contains(&name)
         && request

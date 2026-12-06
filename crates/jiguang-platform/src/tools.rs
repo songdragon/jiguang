@@ -42,6 +42,19 @@ impl ToolExecutor for WorkspaceTools<'_> {
         work.check().is_ok() && files::is_missing(&self.workspace.root, path)
     }
 
+    fn source_matches(
+        &self,
+        path: &Path,
+        expected_sha256: &str,
+        work: &WorkControl,
+    ) -> Result<bool, String> {
+        self.check_scope(path, work)
+            .map_err(|result| result.output)?;
+        let actual = files::current(&self.workspace.root, path)
+            .map_err(|error| files::tool_io(path, error).output)?;
+        Ok(actual.as_deref() == Some(expected_sha256))
+    }
+
     async fn changes(
         &mut self,
         work: &WorkControl,
@@ -77,7 +90,9 @@ impl ToolExecutor for WorkspaceTools<'_> {
             ToolCall::EditLines { .. } | ToolCall::EditLineRanges { .. } => {
                 Err(error("edit_lines requires an active focused source range."))
             }
-            ToolCall::RunCommand { argv } => self.prepare_command(argv),
+            ToolCall::RunCommand { argv } | ToolCall::VerifyCommand { argv } => {
+                self.prepare_command(argv)
+            }
             ToolCall::Verify { criterion_id } => {
                 self.criterion(criterion_id)?;
                 Ok(Effect::Command)
@@ -299,7 +314,9 @@ impl WorkspaceTools<'_> {
         work: &WorkControl,
     ) -> Result<ToolResult, ToolResult> {
         match &intent.call {
-            ToolCall::PlanChange { .. } => Err(error("plan_change is handled by the task runner.")),
+            ToolCall::PlanChange { .. } | ToolCall::SubmitSolution { .. } => {
+                Err(error("The task runner handles planning calls."))
+            }
             ToolCall::ReadFile {
                 path,
                 start_line,
@@ -383,14 +400,23 @@ impl WorkspaceTools<'_> {
                     &retained,
                 ))
             }
-            ToolCall::RunCommand { argv } => self.run_command(argv, None, work).await,
+            ToolCall::RunCommand { argv } => self.run_command(argv, None, false, work).await,
+            ToolCall::VerifyCommand { argv } => {
+                self.run_command(argv, Some("solution-command"), true, work)
+                    .await
+            }
             ToolCall::EditFile { .. } => Err(error("edit_file requires a resolved read version.")),
             ToolCall::EditLines { .. } | ToolCall::EditLineRanges { .. } => {
                 Err(error("edit_lines requires an active focused source range."))
             }
             ToolCall::Verify { criterion_id } => {
-                self.run_command(self.criterion(criterion_id)?, Some(criterion_id), work)
-                    .await
+                self.run_command(
+                    self.criterion(criterion_id)?,
+                    Some(criterion_id),
+                    false,
+                    work,
+                )
+                .await
             }
         }
     }
@@ -518,6 +544,7 @@ impl WorkspaceTools<'_> {
         &self,
         argv: &[String],
         criterion_id: Option<&str>,
+        declared_behavior: bool,
         work: &WorkControl,
     ) -> Result<ToolResult, ToolResult> {
         let before = if criterion_id.is_some() {
@@ -546,14 +573,15 @@ impl WorkspaceTools<'_> {
             }
         };
         let no_tests_executed = result.status.success()
-            && criterion_id
-                .and_then(|id| self.task.criterion(id))
-                .is_some_and(|check| {
-                    (check.is_behavior() && command::empty_behavior_check(argv, &result.stdout))
-                        || check.after_write.as_deref().is_some_and(|path| {
-                            command::empty_regression(argv, Path::new(path), &result.stdout)
-                        })
-                });
+            && ((declared_behavior && command::empty_behavior_check(argv, &result.stdout))
+                || criterion_id
+                    .and_then(|id| self.task.criterion(id))
+                    .is_some_and(|check| {
+                        (check.is_behavior() && command::empty_behavior_check(argv, &result.stdout))
+                            || check.after_write.as_deref().is_some_and(|path| {
+                                command::empty_regression(argv, Path::new(path), &result.stdout)
+                            })
+                    }));
         let passed = result.status.success() && !no_tests_executed;
         let mut observation = self.command_observation(
             if passed {

@@ -1,0 +1,438 @@
+{
+  "remote_requests": 0,
+  "freeze_sha256": "7ec7196ae24fc0ff3140f7f191b71c233457e10828129fb62a5015dfe1fa171e",
+  "driver_sha256": "73b0087674952adfca3e4715fb5a28fce747072dea52d9ff2c661538ea184516",
+  "runs": [
+    {
+      "scenario": "compile_repair",
+      "outcome": "completed",
+      "requests": 10,
+      "independent": {
+        "passed": true,
+        "outcome": "isolated_rust_judge",
+        "checks": {
+          "format": true,
+          "clippy": true,
+          "regression": true,
+          "build": true,
+          "behavior_passes": 11,
+          "behavior_cases": 11
+        }
+      },
+      "patch_sha256": "7da7ea7cf43ae80f2d3b97a2325085044250083d23776142788daae06499c11c",
+      "path_confirmed": true,
+      "versions": [
+        1
+      ],
+      "plans": [
+        "projection",
+        "cli"
+      ],
+      "writes": [
+        "crates/jiguang-core/src/event.rs",
+        "crates/jiguang-core/src/event/budget_projection.rs",
+        "crates/jiguang-core/src/event/budget_projection.rs",
+        "crates/jiguang-cli/src/commands.rs",
+        "crates/jiguang-cli/src/main.rs",
+        "crates/jiguang-platform/src/workspace.rs",
+        "crates/jiguang-platform/src/storage/sqlite.rs",
+        "crates/jiguang-cli/tests/solution_budget_readonly.rs"
+      ],
+      "checks": [
+        {
+          "check": "compile",
+          "exit_code": 101,
+          "snapshot": "13ca8b7f95103f0b46bd6badd48c627ad5f9002cc2fb734351c9920081ad31b7",
+          "status": "error"
+        },
+        {
+          "check": "compile",
+          "exit_code": 0,
+          "snapshot": "f7c4b950ce311bcd51b0d1a9924fbe87af24bf9e3774c8b7e424d6d370d910be",
+          "status": "ok"
+        },
+        {
+          "check": "authorized-workspace-tests",
+          "exit_code": 0,
+          "snapshot": "f7c4b950ce311bcd51b0d1a9924fbe87af24bf9e3774c8b7e424d6d370d910be",
+          "status": "ok"
+        },
+        {
+          "check": "compile",
+          "exit_code": 0,
+          "snapshot": "db2ca2350e3e2df2499f7c56808f41589fb4938955f7b2f79053f83a52b21877",
+          "status": "ok"
+        },
+        {
+          "check": "authorized-workspace-tests",
+          "exit_code": 0,
+          "snapshot": "db2ca2350e3e2df2499f7c56808f41589fb4938955f7b2f79053f83a52b21877",
+          "status": "ok"
+        },
+        {
+          "check": "compile",
+          "exit_code": 0,
+          "snapshot": "e0d87a70361a47432075f9765611c63c83326476a7264c11531fd42e0a56e438",
+          "status": "ok"
+        },
+        {
+          "check": "authorized-workspace-tests",
+          "exit_code": 0,
+          "snapshot": "e0d87a70361a47432075f9765611c63c83326476a7264c11531fd42e0a56e438",
+          "status": "ok"
+        },
+        {
+          "check": "format",
+          "exit_code": 0,
+          "snapshot": "e0d87a70361a47432075f9765611c63c83326476a7264c11531fd42e0a56e438",
+          "status": "ok"
+        }
+      ],
+      "timeline": [
+        {
+          "round": 4,
+          "tool": "submit_solution",
+          "status": "ok",
+          "version": 1
+        },
+        {
+          "round": 4,
+          "tool": "plan_change",
+          "status": "ok",
+          "step": "projection"
+        },
+        {
+          "round": 5,
+          "tool": "apply_patch",
+          "path": "crates/jiguang-core/src/event.rs"
+        },
+        {
+          "round": 5,
+          "tool": "write_file",
+          "path": "crates/jiguang-core/src/event/budget_projection.rs"
+        },
+        {
+          "round": 5,
+          "tool": "verify",
+          "status": "error",
+          "check": "compile",
+          "exit": 101
+        },
+        {
+          "round": 6,
+          "tool": "apply_patch",
+          "path": "crates/jiguang-core/src/event/budget_projection.rs"
+        },
+        {
+          "round": 6,
+          "tool": "verify",
+          "status": "ok",
+          "check": "compile",
+          "exit": 0
+        },
+        {
+          "round": 6,
+          "tool": "verify_command",
+          "status": "ok",
+          "check": "authorized-workspace-tests",
+          "exit": 0
+        },
+        {
+          "round": 6,
+          "tool": "plan_change",
+          "status": "ok",
+          "step": "cli"
+        },
+        {
+          "round": 7,
+          "tool": "apply_patch",
+          "path": "crates/jiguang-cli/src/commands.rs"
+        },
+        {
+          "round": 7,
+          "tool": "apply_patch",
+          "path": "crates/jiguang-cli/src/main.rs"
+        },
+        {
+          "round": 7,
+          "tool": "apply_patch",
+          "path": "crates/jiguang-platform/src/workspace.rs"
+        },
+        {
+          "round": 7,
+          "tool": "apply_patch",
+          "path": "crates/jiguang-platform/src/storage/sqlite.rs"
+        },
+        {
+          "round": 7,
+          "tool": "write_file",
+          "path": "crates/jiguang-cli/tests/solution_budget_readonly.rs"
+        },
+        {
+          "round": 7,
+          "tool": "verify",
+          "status": "ok",
+          "check": "compile",
+          "exit": 0
+        },
+        {
+          "round": 7,
+          "tool": "verify_command",
+          "status": "ok",
+          "check": "authorized-workspace-tests",
+          "exit": 0
+        },
+        {
+          "round": 8,
+          "tool": "verify",
+          "status": "ok",
+          "check": "compile",
+          "exit": 0
+        },
+        {
+          "round": 8,
+          "tool": "verify_command",
+          "status": "ok",
+          "check": "authorized-workspace-tests",
+          "exit": 0
+        },
+        {
+          "round": 9,
+          "tool": "verify",
+          "status": "ok",
+          "check": "format",
+          "exit": 0
+        }
+      ]
+    },
+    {
+      "scenario": "solution_revision",
+      "outcome": "completed",
+      "requests": 11,
+      "independent": {
+        "passed": true,
+        "outcome": "isolated_rust_judge",
+        "checks": {
+          "format": true,
+          "clippy": true,
+          "regression": true,
+          "build": true,
+          "behavior_passes": 11,
+          "behavior_cases": 11
+        }
+      },
+      "patch_sha256": "7da7ea7cf43ae80f2d3b97a2325085044250083d23776142788daae06499c11c",
+      "path_confirmed": true,
+      "versions": [
+        1,
+        2
+      ],
+      "plans": [
+        "projection",
+        "cli",
+        "cli"
+      ],
+      "writes": [
+        "crates/jiguang-core/src/event.rs",
+        "crates/jiguang-core/src/event/budget_projection.rs",
+        "crates/jiguang-cli/src/commands.rs",
+        "crates/jiguang-cli/src/main.rs",
+        "crates/jiguang-cli/tests/solution_budget_readonly.rs",
+        "crates/jiguang-cli/src/commands.rs",
+        "crates/jiguang-platform/src/workspace.rs",
+        "crates/jiguang-platform/src/storage/sqlite.rs"
+      ],
+      "checks": [
+        {
+          "check": "compile",
+          "exit_code": 0,
+          "snapshot": "f7c4b950ce311bcd51b0d1a9924fbe87af24bf9e3774c8b7e424d6d370d910be",
+          "status": "ok"
+        },
+        {
+          "check": "authorized-workspace-tests",
+          "exit_code": 0,
+          "snapshot": "f7c4b950ce311bcd51b0d1a9924fbe87af24bf9e3774c8b7e424d6d370d910be",
+          "status": "ok"
+        },
+        {
+          "check": "compile",
+          "exit_code": 0,
+          "snapshot": "05877adf3a7815105a06cbe1fc63f0c9745a9873a8f8bbdaf44ec197eb2fbd65",
+          "status": "ok"
+        },
+        {
+          "check": "authorized-workspace-tests",
+          "exit_code": 101,
+          "snapshot": "05877adf3a7815105a06cbe1fc63f0c9745a9873a8f8bbdaf44ec197eb2fbd65",
+          "status": "error"
+        },
+        {
+          "check": "compile",
+          "exit_code": 0,
+          "snapshot": "db2ca2350e3e2df2499f7c56808f41589fb4938955f7b2f79053f83a52b21877",
+          "status": "ok"
+        },
+        {
+          "check": "authorized-workspace-tests",
+          "exit_code": 0,
+          "snapshot": "db2ca2350e3e2df2499f7c56808f41589fb4938955f7b2f79053f83a52b21877",
+          "status": "ok"
+        },
+        {
+          "check": "compile",
+          "exit_code": 0,
+          "snapshot": "e0d87a70361a47432075f9765611c63c83326476a7264c11531fd42e0a56e438",
+          "status": "ok"
+        },
+        {
+          "check": "authorized-workspace-tests",
+          "exit_code": 0,
+          "snapshot": "e0d87a70361a47432075f9765611c63c83326476a7264c11531fd42e0a56e438",
+          "status": "ok"
+        },
+        {
+          "check": "format",
+          "exit_code": 0,
+          "snapshot": "e0d87a70361a47432075f9765611c63c83326476a7264c11531fd42e0a56e438",
+          "status": "ok"
+        }
+      ],
+      "timeline": [
+        {
+          "round": 3,
+          "tool": "submit_solution",
+          "status": "ok",
+          "version": 1
+        },
+        {
+          "round": 3,
+          "tool": "plan_change",
+          "status": "ok",
+          "step": "projection"
+        },
+        {
+          "round": 4,
+          "tool": "apply_patch",
+          "path": "crates/jiguang-core/src/event.rs"
+        },
+        {
+          "round": 4,
+          "tool": "write_file",
+          "path": "crates/jiguang-core/src/event/budget_projection.rs"
+        },
+        {
+          "round": 4,
+          "tool": "verify",
+          "status": "ok",
+          "check": "compile",
+          "exit": 0
+        },
+        {
+          "round": 4,
+          "tool": "verify_command",
+          "status": "ok",
+          "check": "authorized-workspace-tests",
+          "exit": 0
+        },
+        {
+          "round": 4,
+          "tool": "plan_change",
+          "status": "ok",
+          "step": "cli"
+        },
+        {
+          "round": 5,
+          "tool": "apply_patch",
+          "path": "crates/jiguang-cli/src/commands.rs"
+        },
+        {
+          "round": 5,
+          "tool": "apply_patch",
+          "path": "crates/jiguang-cli/src/main.rs"
+        },
+        {
+          "round": 5,
+          "tool": "write_file",
+          "path": "crates/jiguang-cli/tests/solution_budget_readonly.rs"
+        },
+        {
+          "round": 5,
+          "tool": "verify",
+          "status": "ok",
+          "check": "compile",
+          "exit": 0
+        },
+        {
+          "round": 5,
+          "tool": "verify_command",
+          "status": "error",
+          "check": "authorized-workspace-tests",
+          "exit": 101
+        },
+        {
+          "round": 7,
+          "tool": "submit_solution",
+          "status": "ok",
+          "version": 2
+        },
+        {
+          "round": 7,
+          "tool": "plan_change",
+          "status": "ok",
+          "step": "cli"
+        },
+        {
+          "round": 8,
+          "tool": "apply_patch",
+          "path": "crates/jiguang-cli/src/commands.rs"
+        },
+        {
+          "round": 8,
+          "tool": "apply_patch",
+          "path": "crates/jiguang-platform/src/workspace.rs"
+        },
+        {
+          "round": 8,
+          "tool": "apply_patch",
+          "path": "crates/jiguang-platform/src/storage/sqlite.rs"
+        },
+        {
+          "round": 8,
+          "tool": "verify",
+          "status": "ok",
+          "check": "compile",
+          "exit": 0
+        },
+        {
+          "round": 8,
+          "tool": "verify_command",
+          "status": "ok",
+          "check": "authorized-workspace-tests",
+          "exit": 0
+        },
+        {
+          "round": 9,
+          "tool": "verify",
+          "status": "ok",
+          "check": "compile",
+          "exit": 0
+        },
+        {
+          "round": 9,
+          "tool": "verify_command",
+          "status": "ok",
+          "check": "authorized-workspace-tests",
+          "exit": 0
+        },
+        {
+          "round": 10,
+          "tool": "verify",
+          "status": "ok",
+          "check": "format",
+          "exit": 0
+        }
+      ]
+    }
+  ]
+}

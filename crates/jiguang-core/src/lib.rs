@@ -11,5 +11,6 @@ pub mod model_policy;
 pub mod ports;
 pub mod profile;
 pub mod run;
+pub mod solution;
 pub mod task;
 pub mod tool_specs;

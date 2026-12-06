@@ -29,6 +29,7 @@ mod closeout_format;
 pub(crate) mod contract_review;
 pub(crate) mod delivery;
 mod diagnostic_repair;
+mod solution;
 pub(crate) use diagnostic_repair::{
     RESUME_ALREADY_VERIFIED, compiler_location, panic_site, verified_resume_caller,
 };
@@ -288,7 +289,7 @@ pub async fn run_task_with_loop(
         && (ledger.run.is_some()
             || run.review_before_completion
             || run.format_on_closeout.is_some()
-            || run.profile == ProfileId::BaselineV3)
+            || run.profile.uses_change_plan())
     {
         return Err(
             "The minimal loop needs a fresh task with no change planning, automatic closeout or review.".into(),
@@ -515,7 +516,19 @@ async fn drive(
                 WorkStop::Deadline.message().into(),
             ));
         }
-        if let Some(check) = change_plan::next_check(ledger, run) {
+        let solution_snapshot = if run.profile.uses_solution() {
+            match tools.snapshot(work).await {
+                Ok(snapshot) => Some(snapshot),
+                Err(error) => return Ok((RunOutcome::Blocked, error)),
+            }
+        } else {
+            None
+        };
+        let planned_tool = match &solution_snapshot {
+            Some(workspace) => solution::next_tool(ledger, run, workspace),
+            None => change_plan::next_check(ledger, run),
+        };
+        if let Some(check) = planned_tool {
             queue_runtime_tool(ledger, store, check, &mut control.on_event)?;
             if let Some(outcome) =
                 execute_batch(ledger, store, tools, run, control, work, &mut progress).await?
@@ -551,9 +564,12 @@ async fn drive(
         {
             return Ok(outcome);
         }
-        let workspace = match tools.snapshot(work).await {
-            Ok(snapshot) => snapshot,
-            Err(error) => return Ok((RunOutcome::Blocked, error)),
+        let workspace = match solution_snapshot {
+            Some(snapshot) => snapshot,
+            None => match tools.snapshot(work).await {
+                Ok(snapshot) => snapshot,
+                Err(error) => return Ok((RunOutcome::Blocked, error)),
+            },
         };
         let missing = completion::missing(&ledger.task, &ledger.history, &workspace);
         if ledger.review_finding.as_ref().is_some_and(|finding| {
@@ -722,7 +738,12 @@ async fn drive(
         } else {
             &feedback
         };
-        let behavior_feedback = if run.profile == ProfileId::BaselineV3 {
+        let behavior_feedback = if run.profile.uses_solution() {
+            Some(format!(
+                "{retry_feedback}\n{}",
+                solution::guidance(ledger, &workspace)
+            ))
+        } else if run.profile.uses_change_plan() {
             [
                 Some(retry_feedback.to_string()),
                 change_plan::guidance(ledger, &workspace),
@@ -1016,9 +1037,7 @@ async fn drive(
             }
             if completion_only {
                 let mut reply = normalize_completion_only(reply, review_decision)?;
-                if run.profile == ProfileId::BaselineV3 {
-                    change_plan::validate_reply(&mut reply, ledger, run, &workspace)?;
-                }
+                validate_planned_reply(&mut reply, ledger, run, &workspace)?;
                 return Ok((reply, false));
             }
             let repair = repair_view.as_ref().filter(|_| repair_only);
@@ -1046,9 +1065,7 @@ async fn drive(
             };
             let (mut reply, restores_source) =
                 validate_reply(reply, repair, delivery.as_ref(), mode, ledger, scope)?;
-            if run.profile == ProfileId::BaselineV3 {
-                change_plan::validate_reply(&mut reply, ledger, run, &workspace)?;
-            }
+            validate_planned_reply(&mut reply, ledger, run, &workspace)?;
             Ok((reply, restores_source))
         });
         ledger.apply(start)?;
@@ -1880,6 +1897,21 @@ fn stopped(work: &WorkControl) -> Option<(BatchStop, RunOutcome, &'static str)> 
     Some((batch, run, stop.message()))
 }
 
+fn validate_planned_reply(
+    reply: &mut ModelReply,
+    ledger: &Ledger,
+    run: &Run,
+    workspace: &Snapshot,
+) -> Result<(), ModelError> {
+    if run.profile.uses_solution() {
+        solution::validate_reply(reply, ledger, run, workspace)
+    } else if run.profile.uses_change_plan() {
+        change_plan::validate_reply(reply, ledger, run, workspace)
+    } else {
+        Ok(())
+    }
+}
+
 fn queue_runtime_tool(
     ledger: &mut Ledger,
     store: &mut impl EventStore,
@@ -1927,7 +1959,12 @@ async fn execute_batch(
         let call = &batch.calls[batch.next];
         let (prepared, executable) =
             match bind_file_version(&call.call, &ledger.history, run.profile.uses_version_id()) {
-                Ok(_) if matches!(call.call, ToolCall::PlanChange { .. }) => {
+                Ok(_)
+                    if matches!(
+                        call.call,
+                        ToolCall::PlanChange { .. } | ToolCall::SubmitSolution { .. }
+                    ) =>
+                {
                     (Ok(Effect::ReadOnly), None)
                 }
                 Ok(executable) => (
@@ -1957,8 +1994,36 @@ async fn execute_batch(
             };
         let result = match (stopped(work), prepared) {
             (Some((reason, _, _)), _) => ToolResult::new(ToolStatus::Skipped, reason.observation()),
-            (None, Ok(_)) if matches!(intent.call, ToolCall::PlanChange { .. }) => {
-                change_plan::record_selection(tools.snapshot(work).await)
+            (None, Ok(_))
+                if let ToolCall::PlanChange {
+                    plan,
+                    solution_step,
+                } = &intent.call =>
+            {
+                let snapshot = if solution_step.is_some() {
+                    let anchors = plan
+                        .evidence
+                        .iter()
+                        .map(|entry| (entry.path.as_str(), entry.sha256.as_str()));
+                    match solution::confirm_sources(anchors, tools, work) {
+                        Ok(()) => tools.snapshot(work).await,
+                        Err(error) => Err(error),
+                    }
+                } else {
+                    tools.snapshot(work).await
+                };
+                change_plan::record_selection(snapshot)
+            }
+            (None, Ok(_)) if let ToolCall::SubmitSolution { solution: proposal } = &intent.call => {
+                let anchors = proposal
+                    .evidence
+                    .iter()
+                    .map(|entry| (entry.path.as_str(), entry.sha256.as_str()));
+                let snapshot = match solution::confirm_sources(anchors, tools, work) {
+                    Ok(()) => tools.snapshot(work).await,
+                    Err(error) => Err(error),
+                };
+                solution::record_submission(&intent, proposal, ledger, snapshot)
             }
             (None, Ok(_)) => {
                 if let Some(call) = executable {

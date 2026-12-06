@@ -11,7 +11,6 @@ use crate::{
     ports::{
         ChangePlan, FileChange, Snapshot, SourceGap, ToolCall, ToolExchange, ToolResult, ToolStatus,
     },
-    profile::ProfileId,
 };
 
 use super::{Run, behavior};
@@ -38,12 +37,12 @@ fn active(history: &[ToolExchange]) -> Option<Active<'_>> {
 
 fn plan_record(entry: &ToolExchange) -> Option<&ChangePlan> {
     match &entry.intent.call {
-        ToolCall::PlanChange { plan } if entry.result.status == ToolStatus::Ok => Some(plan),
+        ToolCall::PlanChange { plan, .. } if entry.result.status == ToolStatus::Ok => Some(plan),
         _ => None,
     }
 }
 
-fn actual_changes(history: &[ToolExchange]) -> impl Iterator<Item = &FileChange> {
+pub(super) fn actual_changes(history: &[ToolExchange]) -> impl Iterator<Item = &FileChange> {
     history
         .iter()
         .flat_map(ToolExchange::confirmed_file_edits)
@@ -116,7 +115,7 @@ fn discovery(call: &ToolCall) -> bool {
     )
 }
 
-fn exploration_batches(history: &[ToolExchange]) -> usize {
+pub(super) fn exploration_batches(history: &[ToolExchange]) -> usize {
     history
         .chunk_by(same_batch)
         .filter(|group| group.iter().any(|entry| discovery(&entry.intent.call)))
@@ -244,7 +243,11 @@ fn split_plan(
     let (submitted, actions) = match calls.split_first() {
         Some((
             ToolRequest {
-                call: ToolCall::PlanChange { plan },
+                call:
+                    ToolCall::PlanChange {
+                        plan,
+                        solution_step: None,
+                    },
                 ..
             },
             rest,
@@ -260,7 +263,7 @@ fn split_plan(
     Ok((submitted, actions))
 }
 
-fn validate_unplanned(
+pub(super) fn validate_unplanned(
     ledger: &Ledger,
     actions: &[ToolRequest],
     writes: &[(&str, bool)],
@@ -319,7 +322,7 @@ fn reject_same_failed_check(
     Ok(())
 }
 
-fn workspace_path(value: &str) -> bool {
+pub(super) fn workspace_path(value: &str) -> bool {
     !value.is_empty()
         && !value.contains('\\')
         && Path::new(value).components().all(
@@ -330,7 +333,7 @@ fn workspace_path(value: &str) -> bool {
             .all(|part| !matches!(part, "" | "." | ".."))
 }
 
-fn recent_file<'a>(history: &'a [ToolExchange], path: &str) -> Option<&'a ToolExchange> {
+pub(super) fn recent_file<'a>(history: &'a [ToolExchange], path: &str) -> Option<&'a ToolExchange> {
     history
         .iter()
         .rev()
@@ -338,7 +341,10 @@ fn recent_file<'a>(history: &'a [ToolExchange], path: &str) -> Option<&'a ToolEx
         .find(|entry| entry.file_version().is_some_and(|(seen, _)| seen == path))
 }
 
-fn source_matches(history: &[ToolExchange], anchor: &crate::ports::SourceAnchor) -> bool {
+pub(super) fn source_matches(
+    history: &[ToolExchange],
+    anchor: &crate::ports::SourceAnchor,
+) -> bool {
     let Some(latest) = recent_file(history, &anchor.path) else {
         return false;
     };
@@ -358,7 +364,7 @@ fn source_matches(history: &[ToolExchange], anchor: &crate::ports::SourceAnchor)
             })
 }
 
-fn numbered_lines(entry: &ToolExchange) -> impl Iterator<Item = (usize, &str)> {
+pub(super) fn numbered_lines(entry: &ToolExchange) -> impl Iterator<Item = (usize, &str)> {
     entry.result.output.lines().filter_map(|line| {
         let (number, code) = line.split_once(" | ")?;
         Some((number.parse().ok()?, code))
@@ -385,6 +391,29 @@ fn validate_selection(
     let source = previous
         .filter(|state| state.workspace_changed_before_edit(workspace))
         .map_or_else(|| ledger.current_revision_source(), |state| state.progress);
+    validate_definition(plan, ledger, source)?;
+    if let Some(state) = previous
+        && !state.workspace_changed_before_edit(workspace)
+    {
+        if !state.exhausted() {
+            return Err(
+                "Continue the current change. Resolve its gap or edit its declared paths and obtain its check receipt.",
+            );
+        }
+        if state.plan.gap == plan.gap || recent_plan_count(history) >= 2 {
+            return Err(
+                "The original gap did not converge. Use one smaller verifiable change, or name the blocker without restarting discovery.",
+            );
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn validate_definition(
+    plan: &ChangePlan,
+    ledger: &Ledger,
+    source: &[ToolExchange],
+) -> Result<(), &'static str> {
     if plan.behavior.trim().is_empty()
         || plan.behavior.len() > 512
         || !workspace_path(&plan.entrypoint)
@@ -402,21 +431,35 @@ fn validate_selection(
         return Err("Select a registered criterion ID from the current task.");
     }
     validate_evidence(plan, source)?;
-    if let Some(state) = previous
-        && !state.workspace_changed_before_edit(workspace)
-    {
-        if !state.exhausted() {
-            return Err(
-                "Continue the current change. Resolve its gap or edit its declared paths and obtain its check receipt.",
-            );
-        }
-        if state.plan.gap == plan.gap || recent_plan_count(history) >= 2 {
-            return Err(
-                "The original gap did not converge. Use one smaller verifiable change, or name the blocker without restarting discovery.",
-            );
-        }
-    }
     Ok(())
+}
+
+pub(super) fn solution_gap(plan: &ChangePlan, progress: &[ToolExchange]) -> Option<SourceGap> {
+    plan.gap
+        .as_ref()
+        .filter(|gap| {
+            last_edit(progress).is_none() && !progress.iter().any(|entry| gap_resolved(entry, gap))
+        })
+        .cloned()
+}
+
+pub(super) fn check_writes(
+    plan: &ChangePlan,
+    actions: &[ToolRequest],
+    gap: Option<&SourceGap>,
+    exhausted: bool,
+    needs_diagnostic: bool,
+    remaining: u64,
+) -> Result<(), &'static str> {
+    validate_actions(actions, plan, gap, exhausted, needs_diagnostic)?;
+    reserve_check(actions, remaining, &plan.criterion_id)
+}
+
+pub(super) fn scoped_write(call: &ToolCall) -> bool {
+    matches!(
+        call,
+        ToolCall::ApplyPatch { .. } | ToolCall::WriteFile { .. }
+    )
 }
 
 fn validate_evidence(plan: &ChangePlan, source: &[ToolExchange]) -> Result<(), &'static str> {
@@ -463,7 +506,7 @@ fn recent_plan_count(history: &[ToolExchange]) -> usize {
         .count()
 }
 
-fn planned_writes(calls: &[ToolRequest]) -> Vec<(&str, bool)> {
+pub(super) fn planned_writes(calls: &[ToolRequest]) -> Vec<(&str, bool)> {
     calls
         .iter()
         .flat_map(|request| match &request.call {
@@ -481,7 +524,7 @@ fn planned_writes(calls: &[ToolRequest]) -> Vec<(&str, bool)> {
         .collect()
 }
 
-fn validate_actions(
+pub(super) fn validate_actions(
     actions: &[ToolRequest],
     plan: &ChangePlan,
     gap: Option<&SourceGap>,
@@ -530,7 +573,11 @@ fn validate_actions(
     Ok(())
 }
 
-fn reserve_check(calls: &[ToolRequest], remaining: u64, id: &str) -> Result<(), &'static str> {
+pub(super) fn reserve_check(
+    calls: &[ToolRequest],
+    remaining: u64,
+    id: &str,
+) -> Result<(), &'static str> {
     let Some(last_write) = calls.iter().rposition(|request| {
         matches!(
             request.call,
@@ -555,7 +602,7 @@ fn reserve_check(calls: &[ToolRequest], remaining: u64, id: &str) -> Result<(), 
         .ok_or("The edit batch must leave one local tool slot for its registered check.")
 }
 
-fn single_check(ledger: &Ledger) -> Option<&str> {
+pub(super) fn single_check(ledger: &Ledger) -> Option<&str> {
     match ledger.task.acceptance_criteria.as_slice() {
         [check] => Some(check.id.as_str()),
         _ => None,
@@ -569,7 +616,7 @@ pub(super) fn record_selection(workspace: Result<Snapshot, String>) -> ToolResul
     }
 }
 
-fn last_edit(history: &[ToolExchange]) -> Option<usize> {
+pub(super) fn last_edit(history: &[ToolExchange]) -> Option<usize> {
     history
         .iter()
         .rposition(|entry| actual_changes(std::slice::from_ref(entry)).next().is_some())
@@ -584,7 +631,7 @@ fn connected(state: &Active<'_>) -> bool {
 
 /// Run before the model-budget stop so the last model turn can still be verified.
 pub(super) fn next_check(ledger: &Ledger, run: &Run) -> Option<ToolCall> {
-    if run.profile != ProfileId::BaselineV3
+    if !run.profile.uses_change_plan()
         || ledger.pending.is_some()
         || ledger.pending_batch.is_some()
         || ledger.run_tools >= run.budget.tools

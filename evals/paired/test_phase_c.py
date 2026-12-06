@@ -48,6 +48,16 @@ class GateTest(unittest.TestCase):
             gate.reserve(packet(),5_000)
         self.assertEqual(gate.attempts,0)
 
+    def test_single_c2_reservation_uses_its_own_currency_cap(self):
+        from phase_c_solution import CAP, LIMITS
+
+        pool = {"held_and_spent": a.D("11.99")}
+        gate = c.Gate(LIMITS, pool, currency_cap=CAP)
+        with self.assertRaisesRegex(a.StopStage, "combined_currency_cap"):
+            gate.reserve(packet(1024), 5000)
+        self.assertEqual(gate.attempts, 0)
+        self.assertEqual(pool["held_and_spent"], a.D("11.99"))
+
     def test_missing_receipt_prevents_followup_and_preserves_reservation(self):
         gate=self.gate()
         _,(_,_,held)=gate.reserve(packet(),5_000)

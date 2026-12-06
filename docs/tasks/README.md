@@ -235,6 +235,7 @@
 | [JG-0227](JG-0227-tool-recovery-replay/README.md) | 工具参数与只读探索恢复 | P0 | 已完成 | JG-0226 |
 | [JG-0228](JG-0228-prompt-tool-assembly/README.md) | 行业 Agent 对照与 Prompt、工具组装优化 | P0 | 已完成 | JG-0224、JG-0227 |
 | [JG-0229](JG-0229-verifiable-first-change/README.md) | 首笔可验证修改与写后及时验收 | P0 | 已完成 | JG-0228 |
+| [JG-0231](JG-0231-problem-to-solution/README.md) | 从问题定义到实现方案的自动交接 | P0 | 已完成 | JG-0229 |
 
 JG-0012 跟踪首阶段真实模型闭环。JG-0007 至 JG-0009 验证本地执行边界，JG-0010 验证协议扩展，JG-0013 收口真实 Rust 项目发现的预算问题。JG-0011 汇总候选构建与发布验收。
 

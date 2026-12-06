@@ -14,6 +14,8 @@ pub enum ProfileId {
     BaselineV1,
     BaselineV2,
     BaselineV3,
+    #[serde(rename = "baseline-v4")]
+    BaselineV4,
     #[serde(rename = "openai-responses-v1")]
     OpenAiResponsesV1,
     #[serde(rename = "openai-responses-v2")]
@@ -76,7 +78,15 @@ pub enum ProfileId {
 
 impl ProfileId {
     pub(crate) fn uses_engineering_workflow(self) -> bool {
-        matches!(self, Self::BaselineV2 | Self::BaselineV3)
+        matches!(self, Self::BaselineV2 | Self::BaselineV3 | Self::BaselineV4)
+    }
+
+    pub(crate) fn uses_solution(self) -> bool {
+        self == Self::BaselineV4
+    }
+
+    pub(crate) fn uses_change_plan(self) -> bool {
+        matches!(self, Self::BaselineV3 | Self::BaselineV4)
     }
 
     pub fn label(self) -> &'static str {
@@ -84,6 +94,7 @@ impl ProfileId {
             Self::BaselineV1 => "baseline-v1",
             Self::BaselineV2 => "baseline-v2",
             Self::BaselineV3 => "baseline-v3",
+            Self::BaselineV4 => "baseline-v4",
             Self::OpenAiResponsesV1 => "openai-responses-v1",
             Self::OpenAiResponsesV2 => "openai-responses-v2",
             Self::OpenAiResponsesV3 => "openai-responses-v3",
@@ -118,7 +129,7 @@ impl ProfileId {
 
     pub fn supports(self, binding: &ModelBinding) -> bool {
         match self {
-            Self::BaselineV1 | Self::BaselineV2 | Self::BaselineV3 => true,
+            Self::BaselineV1 | Self::BaselineV2 | Self::BaselineV3 | Self::BaselineV4 => true,
             Self::OpenAiResponsesV1
             | Self::OpenAiResponsesV2
             | Self::OpenAiResponsesV3
@@ -172,6 +183,7 @@ impl ProfileId {
 
     pub(crate) fn instructions(self) -> Option<&'static str> {
         match self {
+            Self::BaselineV4 => Some(include_str!("context/solution_prompt.md").trim_end()),
             Self::BaselineV1 | Self::BaselineV2 | Self::BaselineV3 => None,
             Self::OpenAiResponsesV1
             | Self::OpenAiResponsesV2
@@ -258,7 +270,7 @@ impl ProfileId {
     pub(crate) fn invalid_output_hint(self) -> &'static str {
         match self {
             Self::BaselineV1 => "",
-            Self::BaselineV2 | Self::BaselineV3 => {
+            Self::BaselineV2 | Self::BaselineV3 | Self::BaselineV4 => {
                 " Use the current tool schema and provide all required fields."
             }
             Self::OpenAiResponsesV1
@@ -527,6 +539,9 @@ impl ProfileId {
                     read.description = "Read UTF-8 and SHA-256. Use a 1-based inclusive range of at most 500 lines. Prefer the current plan's short missing range.";
                 }
                 tools.push(crate::tool_specs::plan_change_tool());
+            }
+            if self.uses_solution() {
+                tools.push(crate::solution::spec());
             }
             return tools;
         }

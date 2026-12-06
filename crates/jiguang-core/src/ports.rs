@@ -55,9 +55,18 @@ pub enum ToolCall {
     },
     PlanChange {
         plan: Box<ChangePlan>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        solution_step: Option<crate::solution::StepBinding>,
     },
     Verify {
         criterion_id: String,
+    },
+    SubmitSolution {
+        solution: Box<crate::solution::Solution>,
+    },
+    /// Local-only command verification. The executor checks the existing exact grant.
+    VerifyCommand {
+        argv: Vec<String>,
     },
 }
 
@@ -327,6 +336,16 @@ pub trait ToolExecutor {
     /// Returns true only when the executor has confirmed the path does not exist.
     fn file_is_missing(&self, _path: &std::path::Path, _work: &WorkControl) -> bool {
         false
+    }
+
+    /// Confirm that a settled read still describes the current workspace source.
+    fn source_matches(
+        &self,
+        _path: &std::path::Path,
+        _sha256: &str,
+        _work: &WorkControl,
+    ) -> Result<bool, String> {
+        Err("The tool executor cannot verify a current source digest.".into())
     }
 
     async fn changes(&mut self, work: &WorkControl) -> Result<Option<Artifact>, String>;

@@ -355,6 +355,9 @@ fn decode_creation(arguments: Value) -> Result<ToolCall, String> {
 }
 
 fn decode_tool(name: &str, mut arguments: Value) -> Result<ToolCall, String> {
+    if name == "verify_command" {
+        return Err("Command verification is internal to the task runner.".into());
+    }
     let fields = arguments
         .as_object_mut()
         .ok_or("Function arguments must be an object.")?;

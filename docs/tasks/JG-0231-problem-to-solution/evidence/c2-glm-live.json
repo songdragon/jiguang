@@ -1,0 +1,145 @@
+{
+  "model": "glm-5.4",
+  "profile": "baseline-v4",
+  "freeze_sha256": "7ec7196ae24fc0ff3140f7f191b71c233457e10828129fb62a5015dfe1fa171e",
+  "driver_sha256": "73b0087674952adfca3e4715fb5a28fce747072dea52d9ff2c661538ea184516",
+  "offline_sha256": "1272935e1c375426f041c4c4328dcde4ac15993d490fd77e6a216d517e0dcb7b",
+  "authorized_cap_cny": "12.00",
+  "outcome": "failed",
+  "stop": null,
+  "requests": 5,
+  "complete_usage_receipts": 5,
+  "input_tokens": 25392,
+  "output_tokens": 270,
+  "cache_read_tokens": 5760,
+  "cache_read_receipts": 5,
+  "priced_cny": "0.176136",
+  "held_cny": null,
+  "elapsed_seconds": 26.81,
+  "patch_bytes": 0,
+  "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "metrics": {
+    "first_successful_write_turn": null,
+    "writes": 0,
+    "verification_tools": 0,
+    "failed_verification_tools": 0,
+    "duplicate_read_observations": 0
+  },
+  "independent": {
+    "passed": false,
+    "outcome": "empty_patch",
+    "build": null,
+    "format": null,
+    "clippy": null,
+    "regression": null,
+    "behavior_passes": 0,
+    "behavior_cases": 0
+  },
+  "receipts": [
+    {
+      "attempt": 1,
+      "request_sha256": "40773ada1b6d4bec23bebb5b6049a141492dcaf239ed3149c7b2088052ff466f",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 21885,
+      "reserved_output": 16384,
+      "reserved_cny": "0.633832",
+      "input_tokens": 4010,
+      "output_tokens": 30,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": null,
+      "fee_cny": "0.03292",
+      "result": "forwarded_to_messages_decoder"
+    },
+    {
+      "attempt": 2,
+      "request_sha256": "c4665125d78f59a107a950b3797df905371b39e0b6d441b3a17663821fe971cb",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 22679,
+      "reserved_output": 16384,
+      "reserved_cny": "0.640184",
+      "input_tokens": 4114,
+      "output_tokens": 6,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": null,
+      "fee_cny": "0.03308",
+      "result": "forwarded_to_messages_decoder"
+    },
+    {
+      "attempt": 3,
+      "request_sha256": "49ecb9af15787d96212e3d2256c0d654342b75574ae12dd244078dfb44ac0df7",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 29587,
+      "reserved_output": 16384,
+      "reserved_cny": "0.695448",
+      "input_tokens": 5732,
+      "output_tokens": 67,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": null,
+      "fee_cny": "0.047732",
+      "result": "forwarded_to_messages_decoder"
+    },
+    {
+      "attempt": 4,
+      "request_sha256": "015ea5239675fd61c29d01e2dad9a6d49cd6342efc97c0f7f92f67b2b4a45411",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 29787,
+      "reserved_output": 16384,
+      "reserved_cny": "0.697048",
+      "input_tokens": 5768,
+      "output_tokens": 67,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": null,
+      "fee_cny": "0.04802",
+      "result": "forwarded_to_messages_decoder"
+    },
+    {
+      "attempt": 5,
+      "request_sha256": "015ea5239675fd61c29d01e2dad9a6d49cd6342efc97c0f7f92f67b2b4a45411",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 29787,
+      "reserved_output": 16384,
+      "reserved_cny": "0.697048",
+      "input_tokens": 5768,
+      "output_tokens": 100,
+      "cache_read_tokens": 5760,
+      "cache_write_tokens": null,
+      "fee_cny": "0.014384",
+      "result": "forwarded_to_messages_decoder"
+    }
+  ],
+  "timeline": [
+    {
+      "round": 3,
+      "kind": "model_error",
+      "category": "invalid_output",
+      "message": "The opening exploration is complete. Submit a solution or read a short, specific range that could change it."
+    },
+    {
+      "round": 4,
+      "kind": "model_error",
+      "category": "invalid_output",
+      "message": "The opening exploration is complete. Submit a solution or read a short, specific range that could change it."
+    },
+    {
+      "round": 5,
+      "kind": "model_error",
+      "category": "invalid_output",
+      "message": "The opening exploration is complete. Submit a solution or read a short, specific range that could change it."
+    },
+    {
+      "round": 5,
+      "kind": "settled",
+      "outcome": "failed",
+      "message": "The opening exploration is complete. Submit a solution or read a short, specific range that could change it.",
+      "missing_checks": [
+        "compile",
+        "format"
+      ]
+    }
+  ]
+}

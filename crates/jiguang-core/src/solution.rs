@@ -1,0 +1,228 @@
+//! Structured, provider-independent proposals for multi-step coding tasks.
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+use crate::{
+    ports::{ChangePlan, SourceAnchor, SourceGap, ToolCall},
+    tool_specs::ToolSpec,
+};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Solution {
+    pub problem: Problem,
+    pub evidence: Vec<SourceEvidence>,
+    pub approach: Approach,
+    pub steps: Vec<Step>,
+    pub revision_of: Option<Revision>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Problem {
+    pub current: String,
+    pub expected: Vec<Expected>,
+    pub constraints: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Expected {
+    pub id: String,
+    pub observation: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SourceEvidence {
+    pub id: String,
+    pub read_execution_id: String,
+    pub path: String,
+    pub sha256: String,
+    pub symbol: String,
+    pub finding: String,
+}
+
+impl SourceEvidence {
+    pub(crate) fn anchor(&self) -> SourceAnchor {
+        SourceAnchor {
+            path: self.path.clone(),
+            sha256: self.sha256.clone(),
+            symbol: self.symbol.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Approach {
+    pub flow: String,
+    pub invariants: Vec<String>,
+    pub failure_handling: String,
+    pub tradeoff: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Step {
+    pub id: String,
+    pub covers: Vec<String>,
+    pub behavior: String,
+    pub entrypoint: String,
+    pub paths: Vec<String>,
+    pub evidence_ids: Vec<String>,
+    pub criterion_id: String,
+    pub behavior_check: Option<BehaviorCheck>,
+    pub gap: Option<SourceGap>,
+}
+
+impl Step {
+    pub(crate) fn change_plan(&self, evidence: Vec<SourceAnchor>) -> ChangePlan {
+        ChangePlan {
+            behavior: self.behavior.clone(),
+            entrypoint: self.entrypoint.clone(),
+            paths: self.paths.clone(),
+            criterion_id: self.criterion_id.clone(),
+            evidence,
+            gap: self.gap.clone(),
+        }
+    }
+
+    pub(crate) fn behavior_call(&self) -> Option<ToolCall> {
+        match self.behavior_check.as_ref()? {
+            BehaviorCheck::Registered { criterion_id, .. }
+                if criterion_id != &self.criterion_id =>
+            {
+                Some(ToolCall::Verify {
+                    criterion_id: criterion_id.clone(),
+                })
+            }
+            BehaviorCheck::AuthorizedCommand { argv, .. } => {
+                Some(ToolCall::VerifyCommand { argv: argv.clone() })
+            }
+            BehaviorCheck::Registered { .. } => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum BehaviorCheck {
+    Registered {
+        criterion_id: String,
+        expected_signal: String,
+    },
+    AuthorizedCommand {
+        argv: Vec<String>,
+        expected_signal: String,
+    },
+}
+
+impl BehaviorCheck {
+    pub(crate) fn expected_signal(&self) -> &str {
+        match self {
+            Self::Registered {
+                expected_signal, ..
+            }
+            | Self::AuthorizedCommand {
+                expected_signal, ..
+            } => expected_signal,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Revision {
+    pub solution_id: String,
+    pub version: u64,
+    pub reason: String,
+    pub receipt_ids: Vec<String>,
+}
+
+fn object(fields: Value, required: &[&str]) -> Value {
+    json!({"type":"object","additionalProperties":false,"properties":fields,"required":required})
+}
+
+fn array(items: Value, max: usize) -> Value {
+    json!({"type":"array","items":items,"minItems":1,"maxItems":max})
+}
+
+pub(crate) fn spec() -> ToolSpec {
+    let string = json!({"type":"string","minLength":1});
+    let integer = json!({"type":"integer","minimum":1});
+    let issue = object(
+        json!({"id":string,"observation":string}),
+        &["id", "observation"],
+    );
+    let problem = object(
+        json!({"current":string,"expected":array(issue,16),"constraints":{"type":"array","items":string,"maxItems":16}}),
+        &["current", "expected", "constraints"],
+    );
+    let approach = object(
+        json!({"flow":string,"invariants":array(string.clone(),12),"failure_handling":string,"tradeoff":string}),
+        &["flow", "invariants", "failure_handling"],
+    );
+    let source = object(
+        json!({"id":string,"read_execution_id":string,"path":string,"sha256":string,"symbol":string,"finding":string}),
+        &[
+            "id",
+            "read_execution_id",
+            "path",
+            "sha256",
+            "symbol",
+            "finding",
+        ],
+    );
+    let revision = object(
+        json!({"solution_id":string,"version":integer,"reason":string,"receipt_ids":array(string.clone(),8)}),
+        &["solution_id", "version", "reason", "receipt_ids"],
+    );
+    let registered = object(
+        json!({"kind":{"type":"string","enum":["registered"]},"criterion_id":string,"expected_signal":string}),
+        &["kind", "criterion_id", "expected_signal"],
+    );
+    let authorized = object(
+        json!({"kind":{"type":"string","enum":["authorized_command"]},"argv":array(string.clone(),32),"expected_signal":string}),
+        &["kind", "argv", "expected_signal"],
+    );
+    let gap = object(
+        json!({"path":string,"question":string,"symbol":string,"start_line":integer,"end_line":integer}),
+        &["path", "question", "symbol", "start_line", "end_line"],
+    );
+    let step = object(
+        json!({"id":string,"covers":array(string.clone(),16),"behavior":string,
+               "entrypoint":string,"paths":array(string.clone(),6),"evidence_ids":array(string.clone(),6),
+               "criterion_id":string,"behavior_check":{"anyOf":[registered,authorized,{"type":"null"}]},
+               "gap":{"anyOf":[gap,{"type":"null"}]}}),
+        &[
+            "id",
+            "covers",
+            "behavior",
+            "entrypoint",
+            "paths",
+            "evidence_ids",
+            "criterion_id",
+        ],
+    );
+    let solution = object(
+        json!({"problem":problem,"approach":approach,"evidence":array(source,24),"steps":array(step,12),
+               "revision_of":{"anyOf":[revision,{"type":"null"}]}}),
+        &["problem", "approach", "evidence", "steps"],
+    );
+    ToolSpec {
+        name: "submit_solution",
+        description: "Submit the complete grounded solution in its own call. Cite successful current read receipts. List ordered steps; the runner dispatches plan_change. To revise, reference the accepted version and contradictory tool receipts.",
+        parameters: object(json!({"solution":solution}), &["solution"]),
+    }
+}
+
+/// Links a locally scheduled plan to the proposal that selected it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StepBinding {
+    pub solution_id: String,
+    pub version: u64,
+    pub task_revision: u64,
+    pub step_id: String,
+}
