@@ -36,6 +36,7 @@ fn tool_name(call: &ToolCall) -> &'static str {
         ToolCall::WriteFile { .. } => "write_file",
         ToolCall::RunCommand { .. } => "run_command",
         ToolCall::Verify { .. } => "verify",
+        ToolCall::PlanChange { .. } => "plan_change",
     }
 }
 

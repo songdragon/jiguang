@@ -2,7 +2,7 @@ use crate::{
     context::{ModelRequest, PromptItem},
     model::{ModelError, ModelErrorKind, ModelReply, ToolRequest},
     ports::ToolCall,
-    tool_specs::{CREATE_FILE_TOOL, EDIT_LINE_RANGES_TOOL, EDIT_LINES_TOOL},
+    tool_specs::{CREATE_FILE_TOOL, EDIT_LINE_RANGES_TOOL, EDIT_LINES_TOOL, PLAN_CHANGE_TOOL},
 };
 
 /// Bind guidance and runtime validation to the actual, budgeted request.
@@ -71,6 +71,7 @@ fn is_advertised(request: &ToolRequest, advertised: &[&str]) -> bool {
         ToolCall::WriteFile { .. } => "write_file",
         ToolCall::RunCommand { .. } => "run_command",
         ToolCall::Verify { .. } => "verify",
+        ToolCall::PlanChange { .. } => PLAN_CHANGE_TOOL,
     };
     advertised.contains(&name)
         && request

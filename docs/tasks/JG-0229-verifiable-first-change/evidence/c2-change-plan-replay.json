@@ -1,0 +1,338 @@
+{
+  "remote_requests": 0,
+  "freeze_sha256": "7ec7196ae24fc0ff3140f7f191b71c233457e10828129fb62a5015dfe1fa171e",
+  "driver_sha256": "48fb71b6830122f3107dc6fe0833fd7a126f6be8afaa8b3afe61597644c652b8",
+  "results": [
+    {
+      "archived_profile": "baseline-v2",
+      "profile": "baseline-v2",
+      "source": "archived_sse",
+      "archived_prefix_sha256": [
+        "e9ec7305bdd55fd792651489783a49b59fc9581306517d27b614b083a74201d8",
+        "0e87e84dd074c3a410d7fd522283128f04ccfcff5f78d5c1fd83875190507abd",
+        "36ce85ac3e51a25005ea3f57fd710a4202675dde5f413cde184acdc57d29e0c8",
+        "f9386617b4dbd27f2b6dafa1f0c28946091d70a62fd06a8fca551711b16c7597",
+        "d536cd94a395543561e369ffd7dada845e57c54e916ab4169f36e62b064605ee",
+        "c8bde1a89a2881234a271d8d1ce5e278a890ecd9642793e366e30db3cb7dcb3d",
+        "a86c62cca2319fb003b800ad8cfd0e4cdae6a9b61789f989d67fa6b0ccbf6a7d",
+        "4d9d1b1bc85e44906c89e7ac48105298a8b9d8936c0b574421bb80e54dcf41f5",
+        "e6fecc5c39d8125da73b2a994bf21bdb6e3d84bb92c3b2ed74928b2f61d23dde",
+        "69ae9c53bf8ae52faf0a3948be12747355f93326137b8c5348c200999923dc14",
+        "69d0e54380bc8df5b022e6d8fb48ad55de0790e87fba1095b7f5edc391dcee78",
+        "6f7a7ac796bc6cff92268be641079aa6f71f6ca9d950eddd249b1d80aafc73a3",
+        "a187e7034d450a4125a2c95f4254b4e8b0f67ac6bba3b34bf310e524e6f10ee0",
+        "512f439fb2271974d8217752ec46cf7f33e6113a816bdd10a700b253d5a25829",
+        "82e780db91000faae2bd6f352a7f07e1ed35e42c287d2a50d52a80f311fac1f2",
+        "157be6a182f5ad60f1dbf45749bdbe1eba7e7a69a5bbe71655b357683b3d9845",
+        "f1f4036004fa66db310edf66f711d12184c69a9d70b4e65c71475beb9f22ea43",
+        "4c2d74e973560998ae3626539e5f27934a99e5c8c88ba21277048b3b7398e684",
+        "09ae1da81f7ae5acb23fffbcd82f7ec7b80b49972a624258ac19b72cb0c0d6c5",
+        "10c4dd295128ee7fd5c81fdd28cc104f7eed0fbbb4cc4b7a2e82182d3e2b8403",
+        "3662444ec0c87a7f631238af0f36f94217aef9e533c2ea5a6ea9bd07ec35c888",
+        "999c7336c90ea52a2c4674512d2d18b21690c999af732f41dab7b44f3984292b",
+        "b03be8db4cc3a24de92d82435e240e256beadf4de3fb78beeb58e6fa3c009faa",
+        "fbea869f071eab464853b3df79e45002a448c1540a585c0625d7a43bc4bf8485"
+      ],
+      "response_sha256": [
+        "e9ec7305bdd55fd792651489783a49b59fc9581306517d27b614b083a74201d8",
+        "0e87e84dd074c3a410d7fd522283128f04ccfcff5f78d5c1fd83875190507abd",
+        "36ce85ac3e51a25005ea3f57fd710a4202675dde5f413cde184acdc57d29e0c8",
+        "f9386617b4dbd27f2b6dafa1f0c28946091d70a62fd06a8fca551711b16c7597",
+        "d536cd94a395543561e369ffd7dada845e57c54e916ab4169f36e62b064605ee",
+        "c8bde1a89a2881234a271d8d1ce5e278a890ecd9642793e366e30db3cb7dcb3d",
+        "a86c62cca2319fb003b800ad8cfd0e4cdae6a9b61789f989d67fa6b0ccbf6a7d",
+        "4d9d1b1bc85e44906c89e7ac48105298a8b9d8936c0b574421bb80e54dcf41f5",
+        "e6fecc5c39d8125da73b2a994bf21bdb6e3d84bb92c3b2ed74928b2f61d23dde",
+        "69ae9c53bf8ae52faf0a3948be12747355f93326137b8c5348c200999923dc14",
+        "69d0e54380bc8df5b022e6d8fb48ad55de0790e87fba1095b7f5edc391dcee78",
+        "6f7a7ac796bc6cff92268be641079aa6f71f6ca9d950eddd249b1d80aafc73a3",
+        "a187e7034d450a4125a2c95f4254b4e8b0f67ac6bba3b34bf310e524e6f10ee0",
+        "512f439fb2271974d8217752ec46cf7f33e6113a816bdd10a700b253d5a25829",
+        "82e780db91000faae2bd6f352a7f07e1ed35e42c287d2a50d52a80f311fac1f2",
+        "157be6a182f5ad60f1dbf45749bdbe1eba7e7a69a5bbe71655b357683b3d9845",
+        "f1f4036004fa66db310edf66f711d12184c69a9d70b4e65c71475beb9f22ea43",
+        "4c2d74e973560998ae3626539e5f27934a99e5c8c88ba21277048b3b7398e684",
+        "09ae1da81f7ae5acb23fffbcd82f7ec7b80b49972a624258ac19b72cb0c0d6c5",
+        "10c4dd295128ee7fd5c81fdd28cc104f7eed0fbbb4cc4b7a2e82182d3e2b8403",
+        "3662444ec0c87a7f631238af0f36f94217aef9e533c2ea5a6ea9bd07ec35c888",
+        "999c7336c90ea52a2c4674512d2d18b21690c999af732f41dab7b44f3984292b",
+        "b03be8db4cc3a24de92d82435e240e256beadf4de3fb78beeb58e6fa3c009faa",
+        "fbea869f071eab464853b3df79e45002a448c1540a585c0625d7a43bc4bf8485"
+      ],
+      "writes": [
+        {
+          "turn": 23,
+          "path": "crates/jiguang-core/src/accounting.rs"
+        }
+      ],
+      "verification": [],
+      "outcome": "budget_exhausted",
+      "missing_criteria": [
+        "compile",
+        "format"
+      ],
+      "driver_stop": null,
+      "scripted_compile_repair": false
+    },
+    {
+      "archived_profile": "baseline-v2",
+      "profile": "baseline-v3",
+      "source": "scripted_focused_change",
+      "archived_prefix_sha256": [
+        "e9ec7305bdd55fd792651489783a49b59fc9581306517d27b614b083a74201d8",
+        "0e87e84dd074c3a410d7fd522283128f04ccfcff5f78d5c1fd83875190507abd",
+        "36ce85ac3e51a25005ea3f57fd710a4202675dde5f413cde184acdc57d29e0c8",
+        "f9386617b4dbd27f2b6dafa1f0c28946091d70a62fd06a8fca551711b16c7597",
+        "d536cd94a395543561e369ffd7dada845e57c54e916ab4169f36e62b064605ee",
+        "c8bde1a89a2881234a271d8d1ce5e278a890ecd9642793e366e30db3cb7dcb3d",
+        "a86c62cca2319fb003b800ad8cfd0e4cdae6a9b61789f989d67fa6b0ccbf6a7d",
+        "4d9d1b1bc85e44906c89e7ac48105298a8b9d8936c0b574421bb80e54dcf41f5",
+        "e6fecc5c39d8125da73b2a994bf21bdb6e3d84bb92c3b2ed74928b2f61d23dde",
+        "69ae9c53bf8ae52faf0a3948be12747355f93326137b8c5348c200999923dc14",
+        "69d0e54380bc8df5b022e6d8fb48ad55de0790e87fba1095b7f5edc391dcee78",
+        "6f7a7ac796bc6cff92268be641079aa6f71f6ca9d950eddd249b1d80aafc73a3",
+        "a187e7034d450a4125a2c95f4254b4e8b0f67ac6bba3b34bf310e524e6f10ee0",
+        "512f439fb2271974d8217752ec46cf7f33e6113a816bdd10a700b253d5a25829",
+        "82e780db91000faae2bd6f352a7f07e1ed35e42c287d2a50d52a80f311fac1f2",
+        "157be6a182f5ad60f1dbf45749bdbe1eba7e7a69a5bbe71655b357683b3d9845",
+        "f1f4036004fa66db310edf66f711d12184c69a9d70b4e65c71475beb9f22ea43",
+        "4c2d74e973560998ae3626539e5f27934a99e5c8c88ba21277048b3b7398e684",
+        "09ae1da81f7ae5acb23fffbcd82f7ec7b80b49972a624258ac19b72cb0c0d6c5",
+        "10c4dd295128ee7fd5c81fdd28cc104f7eed0fbbb4cc4b7a2e82182d3e2b8403",
+        "3662444ec0c87a7f631238af0f36f94217aef9e533c2ea5a6ea9bd07ec35c888",
+        "999c7336c90ea52a2c4674512d2d18b21690c999af732f41dab7b44f3984292b",
+        "b03be8db4cc3a24de92d82435e240e256beadf4de3fb78beeb58e6fa3c009faa",
+        "fbea869f071eab464853b3df79e45002a448c1540a585c0625d7a43bc4bf8485"
+      ],
+      "response_sha256": [
+        "3d3b0c798c3180e22a3dc5289ed3e8e54b30a7df88242906773da7b659c1b9ed",
+        "bb24d8a3941c747c4200c0c1269457db4f381a9208825f93974114e5394be372",
+        "a806e2913787599d9f4f7d215e5a05895fc21c94bd836887c9daf600278ad5c1",
+        "53fe4cca15994065d537b5c0c793766c4581ce13b738825e931e5c3f3941bff2"
+      ],
+      "writes": [
+        {
+          "turn": 3,
+          "path": "crates/jiguang-core/src/event.rs"
+        },
+        {
+          "turn": 3,
+          "path": "crates/jiguang-core/src/event/budget_projection.rs"
+        }
+      ],
+      "verification": [
+        {
+          "turn": 3,
+          "criterion": "compile",
+          "status": "ok",
+          "receipt": {
+            "after": {
+              "fingerprint": "0a230f00876e5b0d12905f7126ef51515ebf03a1bf764e7e73f25584a452d28c",
+              "head": "de87b892c59fecdb35ff6918766f6eaaf0bef230"
+            },
+            "argv": [
+              "cargo",
+              "check",
+              "--workspace",
+              "--locked",
+              "--offline"
+            ],
+            "before": {
+              "fingerprint": "0a230f00876e5b0d12905f7126ef51515ebf03a1bf764e7e73f25584a452d28c",
+              "head": "de87b892c59fecdb35ff6918766f6eaaf0bef230"
+            },
+            "criterion_id": "compile",
+            "exit_code": 0,
+            "task_revision": 1
+          }
+        }
+      ],
+      "outcome": "needs_input",
+      "missing_criteria": [
+        "format"
+      ],
+      "driver_stop": null,
+      "scripted_compile_repair": false
+    },
+    {
+      "archived_profile": "baseline-v1",
+      "profile": "baseline-v1",
+      "source": "archived_sse",
+      "archived_prefix_sha256": [
+        "b086f6014816d0fcc52269d94fd35281a43f29ad3dc8c6104e698e3804158827",
+        "d439cfa84b42ce8306dc6a76873ceb6a608d5bee6212cc0032635aadf8118b06",
+        "fc579e334499b107958caea9db49b7655abf3cf9453ad8d920a24268621dbee3",
+        "2fa07a54039fc24bf359e228b30718d13c51c229ba26b789449a8b3f4d2d4b0d",
+        "bfb3c715ce4a141477f3602b6a43463752dfc13d092c475684deab64ed7f4841",
+        "a98a485388f0550e57593f001ad133e02cbbcc62f6a864d95841349f7a46bbf4",
+        "d981c875075f46f10021351d5c9d3b1239303e0edb2acf6cfc218ee625b9f146",
+        "dd5d0893c7949bbb5147a675f470bbeeb64d3ad9037511db5b972608ac2ec234",
+        "74f210aa2df390daa01bd2a14ebac5c81324d1a2ea9167cc7e8338e81c77c750",
+        "9ab0a5759a8dabeff7db4d8a30fba49c552c22112b5ba6e39db17ac60d1a87f1",
+        "aa6788a5dfe5870bfc84c3f224a926e8e04728ffc7fdfb37c6339ea63f2f3052",
+        "453b2c63718cd9eb0d1d4e98543a3d8a59afa42499149ddfa3b893c89de54b9b",
+        "d9557476fcd5909a7943c9debc5749f1914a0f239021c3f0272269bbd554f881",
+        "cbb9a107413aa8942bbede940e037ba0255f3cc88a7900912d3912ff97dfbfcb",
+        "8b698860b013047289742711f5812f9a91b26ad7cba16a93c5d9979e591516f1",
+        "11a9c4876467f8dfc47da229bde248d9753a1226f900c2706ca25ac9d1b2cff6",
+        "d76dc686ff0f611e4e40ff94108cf1f44bdf89e5322935c26efb27ac6d286669",
+        "57973ce3fcd12bc615b8537eefa9ffdc03cf464bc6a440abd121e9d8027fe329",
+        "3e5e44fdb8335548601fb21dcb1f52a8545762bd31f4db6541fa1a0b8be15e82",
+        "5789b73f0ef0311721cc33a61eedce3faa5682d095e9ffb45a0234a84e6dd66f",
+        "610a0d36606be21683c9ca98a5e809954b0a49bd3b5aee3bed30ea350b2ad5c3",
+        "677926983df9498035da915d39d884474aacfdba9e70ded6eb4c48897ca941c8",
+        "85964b238b687dbe641a7fedf8532b4a6375ee5b9a4b402a7a2b1ffd4da3dbcd"
+      ],
+      "response_sha256": [
+        "b086f6014816d0fcc52269d94fd35281a43f29ad3dc8c6104e698e3804158827",
+        "d439cfa84b42ce8306dc6a76873ceb6a608d5bee6212cc0032635aadf8118b06",
+        "fc579e334499b107958caea9db49b7655abf3cf9453ad8d920a24268621dbee3",
+        "2fa07a54039fc24bf359e228b30718d13c51c229ba26b789449a8b3f4d2d4b0d",
+        "bfb3c715ce4a141477f3602b6a43463752dfc13d092c475684deab64ed7f4841",
+        "a98a485388f0550e57593f001ad133e02cbbcc62f6a864d95841349f7a46bbf4",
+        "d981c875075f46f10021351d5c9d3b1239303e0edb2acf6cfc218ee625b9f146",
+        "dd5d0893c7949bbb5147a675f470bbeeb64d3ad9037511db5b972608ac2ec234",
+        "74f210aa2df390daa01bd2a14ebac5c81324d1a2ea9167cc7e8338e81c77c750",
+        "9ab0a5759a8dabeff7db4d8a30fba49c552c22112b5ba6e39db17ac60d1a87f1",
+        "aa6788a5dfe5870bfc84c3f224a926e8e04728ffc7fdfb37c6339ea63f2f3052",
+        "453b2c63718cd9eb0d1d4e98543a3d8a59afa42499149ddfa3b893c89de54b9b",
+        "d9557476fcd5909a7943c9debc5749f1914a0f239021c3f0272269bbd554f881",
+        "cbb9a107413aa8942bbede940e037ba0255f3cc88a7900912d3912ff97dfbfcb",
+        "8b698860b013047289742711f5812f9a91b26ad7cba16a93c5d9979e591516f1",
+        "11a9c4876467f8dfc47da229bde248d9753a1226f900c2706ca25ac9d1b2cff6",
+        "d76dc686ff0f611e4e40ff94108cf1f44bdf89e5322935c26efb27ac6d286669",
+        "57973ce3fcd12bc615b8537eefa9ffdc03cf464bc6a440abd121e9d8027fe329",
+        "3e5e44fdb8335548601fb21dcb1f52a8545762bd31f4db6541fa1a0b8be15e82",
+        "5789b73f0ef0311721cc33a61eedce3faa5682d095e9ffb45a0234a84e6dd66f",
+        "610a0d36606be21683c9ca98a5e809954b0a49bd3b5aee3bed30ea350b2ad5c3",
+        "677926983df9498035da915d39d884474aacfdba9e70ded6eb4c48897ca941c8",
+        "85964b238b687dbe641a7fedf8532b4a6375ee5b9a4b402a7a2b1ffd4da3dbcd"
+      ],
+      "writes": [
+        {
+          "turn": 23,
+          "path": "crates/jiguang-core/src/event/budget.rs"
+        }
+      ],
+      "verification": [],
+      "outcome": "failed",
+      "missing_criteria": [
+        "compile",
+        "format"
+      ],
+      "driver_stop": "directional_token_cap",
+      "scripted_compile_repair": false
+    },
+    {
+      "archived_profile": "baseline-v1",
+      "profile": "baseline-v3",
+      "source": "scripted_focused_change",
+      "archived_prefix_sha256": [
+        "b086f6014816d0fcc52269d94fd35281a43f29ad3dc8c6104e698e3804158827",
+        "d439cfa84b42ce8306dc6a76873ceb6a608d5bee6212cc0032635aadf8118b06",
+        "fc579e334499b107958caea9db49b7655abf3cf9453ad8d920a24268621dbee3",
+        "2fa07a54039fc24bf359e228b30718d13c51c229ba26b789449a8b3f4d2d4b0d",
+        "bfb3c715ce4a141477f3602b6a43463752dfc13d092c475684deab64ed7f4841",
+        "a98a485388f0550e57593f001ad133e02cbbcc62f6a864d95841349f7a46bbf4",
+        "d981c875075f46f10021351d5c9d3b1239303e0edb2acf6cfc218ee625b9f146",
+        "dd5d0893c7949bbb5147a675f470bbeeb64d3ad9037511db5b972608ac2ec234",
+        "74f210aa2df390daa01bd2a14ebac5c81324d1a2ea9167cc7e8338e81c77c750",
+        "9ab0a5759a8dabeff7db4d8a30fba49c552c22112b5ba6e39db17ac60d1a87f1",
+        "aa6788a5dfe5870bfc84c3f224a926e8e04728ffc7fdfb37c6339ea63f2f3052",
+        "453b2c63718cd9eb0d1d4e98543a3d8a59afa42499149ddfa3b893c89de54b9b",
+        "d9557476fcd5909a7943c9debc5749f1914a0f239021c3f0272269bbd554f881",
+        "cbb9a107413aa8942bbede940e037ba0255f3cc88a7900912d3912ff97dfbfcb",
+        "8b698860b013047289742711f5812f9a91b26ad7cba16a93c5d9979e591516f1",
+        "11a9c4876467f8dfc47da229bde248d9753a1226f900c2706ca25ac9d1b2cff6",
+        "d76dc686ff0f611e4e40ff94108cf1f44bdf89e5322935c26efb27ac6d286669",
+        "57973ce3fcd12bc615b8537eefa9ffdc03cf464bc6a440abd121e9d8027fe329",
+        "3e5e44fdb8335548601fb21dcb1f52a8545762bd31f4db6541fa1a0b8be15e82",
+        "5789b73f0ef0311721cc33a61eedce3faa5682d095e9ffb45a0234a84e6dd66f",
+        "610a0d36606be21683c9ca98a5e809954b0a49bd3b5aee3bed30ea350b2ad5c3",
+        "677926983df9498035da915d39d884474aacfdba9e70ded6eb4c48897ca941c8",
+        "85964b238b687dbe641a7fedf8532b4a6375ee5b9a4b402a7a2b1ffd4da3dbcd"
+      ],
+      "response_sha256": [
+        "3d3b0c798c3180e22a3dc5289ed3e8e54b30a7df88242906773da7b659c1b9ed",
+        "bb24d8a3941c747c4200c0c1269457db4f381a9208825f93974114e5394be372",
+        "9e6f91657ff978cdb39498a8ce5af950bab1ad4ccc44773b9c03f1e31110a5d7",
+        "b9cc0a0e94caab062caf785975b6acbe5f7c2fe22867050969b1102fde30d768",
+        "d533cac9b7df55a081d3514bb730b59c4e5fddf6db10396974b0adadb5785890"
+      ],
+      "writes": [
+        {
+          "turn": 3,
+          "path": "crates/jiguang-core/src/event.rs"
+        },
+        {
+          "turn": 3,
+          "path": "crates/jiguang-core/src/event/budget_projection.rs"
+        },
+        {
+          "turn": 4,
+          "path": "crates/jiguang-core/src/event/budget_projection.rs"
+        }
+      ],
+      "verification": [
+        {
+          "turn": 3,
+          "criterion": "compile",
+          "status": "error",
+          "receipt": {
+            "after": {
+              "fingerprint": "6781fdb878a0e50d15437a607bd3a5a854de7436a4befb4e1f6149124cf5e786",
+              "head": "de87b892c59fecdb35ff6918766f6eaaf0bef230"
+            },
+            "argv": [
+              "cargo",
+              "check",
+              "--workspace",
+              "--locked",
+              "--offline"
+            ],
+            "before": {
+              "fingerprint": "6781fdb878a0e50d15437a607bd3a5a854de7436a4befb4e1f6149124cf5e786",
+              "head": "de87b892c59fecdb35ff6918766f6eaaf0bef230"
+            },
+            "criterion_id": "compile",
+            "exit_code": 101,
+            "task_revision": 1
+          }
+        },
+        {
+          "turn": 4,
+          "criterion": "compile",
+          "status": "ok",
+          "receipt": {
+            "after": {
+              "fingerprint": "0a230f00876e5b0d12905f7126ef51515ebf03a1bf764e7e73f25584a452d28c",
+              "head": "de87b892c59fecdb35ff6918766f6eaaf0bef230"
+            },
+            "argv": [
+              "cargo",
+              "check",
+              "--workspace",
+              "--locked",
+              "--offline"
+            ],
+            "before": {
+              "fingerprint": "0a230f00876e5b0d12905f7126ef51515ebf03a1bf764e7e73f25584a452d28c",
+              "head": "de87b892c59fecdb35ff6918766f6eaaf0bef230"
+            },
+            "criterion_id": "compile",
+            "exit_code": 0,
+            "task_revision": 1
+          }
+        }
+      ],
+      "outcome": "needs_input",
+      "missing_criteria": [
+        "format"
+      ],
+      "driver_stop": null,
+      "scripted_compile_repair": true
+    }
+  ],
+  "rust_workspace_tests": 349,
+  "evaluation_driver_tests": 29
+}

@@ -1,0 +1,659 @@
+{
+  "baseline_commit": "799bb672fdadaabd7641c0d71b1a8304289ca9a3",
+  "comparison_driver_sha256": "16c551b57a0b92f28c9f98caa003364374618f3a9d8af64bb53ff371bec7173c",
+  "comparison_freeze_sha256": "7ec7196ae24fc0ff3140f7f191b71c233457e10828129fb62a5015dfe1fa171e",
+  "model": "glm-5.4",
+  "scope": "C2, successful writes at request 23, prewrite actions and receipts from requests 1–22",
+  "read_coverage": "Actual numbered Rust or text lines returned by successful read_file receipts. Repeated lines require the same path and SHA-256. Counts include unique file paths within each arm. Search snippets are excluded.",
+  "arms": [
+    {
+      "profile": "baseline-v1",
+      "ledger_sha256": "fbf45fbd4fc18ef1e09784822ab71cfe585d94f7db3d9f9259b1393790e8dddb",
+      "first_write_turn": 23,
+      "first_write_path": "crates/jiguang-core/src/event/budget.rs",
+      "all_request_source_anchors_present": [
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23
+      ],
+      "prewrite": {
+        "remote_receipts": 22,
+        "input_tokens": 827341,
+        "output_tokens": 14144,
+        "cache_read_tokens": 743552,
+        "successful_tools": {
+          "list_files": 1,
+          "search": 20,
+          "read_file": 39
+        },
+        "failed_tools": {
+          "read_file": 7
+        },
+        "successful_read_paths": 19,
+        "successful_reads_revisiting_a_path": 20,
+        "previously_read_lines": 41,
+        "new_read_lines": 3981,
+        "successful_reads_by_path": {
+          "crates/jiguang-core/src/run.rs": 6,
+          "crates/jiguang-core/src/event.rs": 5,
+          "crates/jiguang-core/src/model.rs": 4,
+          "crates/jiguang-core/tests/completion_flow.rs": 4,
+          "crates/jiguang-cli/src/commands.rs": 3,
+          "crates/jiguang-cli/tests/smoke.rs": 2,
+          "crates/jiguang-cli/src/render.rs": 2,
+          "crates/jiguang-platform/src/storage/sqlite.rs": 2,
+          "crates/jiguang-cli/src/inspection.rs": 1,
+          "crates/jiguang-cli/src/main.rs": 1,
+          "docs/code-design.md": 1,
+          "crates/jiguang-core/Cargo.toml": 1,
+          "crates/jiguang-cli/Cargo.toml": 1,
+          "crates/jiguang-core/src/lib.rs": 1,
+          "crates/jiguang-platform/src/providers/fake.rs": 1,
+          "crates/jiguang-platform/src/workspace.rs": 1,
+          "crates/jiguang-core/src/ports.rs": 1,
+          "crates/jiguang-core/tests/completion_flow/model_failures.rs": 1,
+          "crates/jiguang-core/src/profile.rs": 1
+        },
+        "failed_reads_by_path": {
+          "crates/jiguang-core/src/event.rs": 3,
+          "crates/jiguang-cli/src/commands.rs": 1,
+          "crates/jiguang-core/src/model.rs": 1,
+          "crates/jiguang-core/src/profile.rs": 1,
+          "crates/jiguang-cli/tests/smoke.rs": 1
+        },
+        "focus_requests_before_first_write": [],
+        "distinct_focus_paths": 0
+      },
+      "requests_issued": 23,
+      "maximum_reported_model_input": 62048,
+      "terminal_outcome": "failed",
+      "terminal_message": "directional_token_cap",
+      "missing_criteria": [
+        "compile",
+        "format"
+      ],
+      "independent_behavior": {
+        "passed": 5,
+        "total": 11
+      },
+      "turns_prewrite": [
+        {
+          "turn": 1,
+          "successful_tools": {
+            "list_files": 1,
+            "search": 1
+          },
+          "failed_tools": {},
+          "focus_path": null
+        },
+        {
+          "turn": 2,
+          "successful_tools": {
+            "read_file": 2
+          },
+          "failed_tools": {},
+          "focus_path": null,
+          "new_read_lines": 368,
+          "previously_read_lines": 0
+        },
+        {
+          "turn": 3,
+          "successful_tools": {},
+          "failed_tools": {
+            "read_file": 1
+          },
+          "focus_path": null
+        },
+        {
+          "turn": 4,
+          "successful_tools": {
+            "read_file": 2
+          },
+          "failed_tools": {},
+          "focus_path": null,
+          "new_read_lines": 616,
+          "previously_read_lines": 0
+        },
+        {
+          "turn": 5,
+          "successful_tools": {
+            "read_file": 1,
+            "search": 3
+          },
+          "failed_tools": {},
+          "focus_path": null,
+          "new_read_lines": 166,
+          "previously_read_lines": 1
+        },
+        {
+          "turn": 6,
+          "successful_tools": {
+            "read_file": 2,
+            "search": 1
+          },
+          "failed_tools": {},
+          "focus_path": null,
+          "new_read_lines": 161,
+          "previously_read_lines": 1
+        },
+        {
+          "turn": 7,
+          "successful_tools": {
+            "read_file": 2,
+            "search": 2
+          },
+          "failed_tools": {
+            "read_file": 1
+          },
+          "focus_path": null,
+          "new_read_lines": 411,
+          "previously_read_lines": 0
+        },
+        {
+          "turn": 8,
+          "successful_tools": {
+            "read_file": 5
+          },
+          "failed_tools": {},
+          "focus_path": null,
+          "new_read_lines": 658,
+          "previously_read_lines": 0
+        },
+        {
+          "turn": 9,
+          "successful_tools": {
+            "read_file": 3,
+            "search": 2
+          },
+          "failed_tools": {
+            "read_file": 1
+          },
+          "focus_path": null,
+          "new_read_lines": 53,
+          "previously_read_lines": 0
+        },
+        {
+          "turn": 10,
+          "successful_tools": {
+            "read_file": 2
+          },
+          "failed_tools": {},
+          "focus_path": null,
+          "new_read_lines": 343,
+          "previously_read_lines": 1
+        },
+        {
+          "turn": 11,
+          "successful_tools": {
+            "search": 2,
+            "read_file": 3
+          },
+          "failed_tools": {},
+          "focus_path": null,
+          "new_read_lines": 161,
+          "previously_read_lines": 7
+        },
+        {
+          "turn": 12,
+          "successful_tools": {
+            "read_file": 2
+          },
+          "failed_tools": {
+            "read_file": 1
+          },
+          "focus_path": null,
+          "new_read_lines": 122,
+          "previously_read_lines": 0
+        },
+        {
+          "turn": 13,
+          "successful_tools": {
+            "read_file": 2
+          },
+          "failed_tools": {},
+          "focus_path": null,
+          "new_read_lines": 142,
+          "previously_read_lines": 22
+        },
+        {
+          "turn": 14,
+          "successful_tools": {
+            "search": 3,
+            "read_file": 1
+          },
+          "failed_tools": {},
+          "focus_path": null,
+          "new_read_lines": 80,
+          "previously_read_lines": 0
+        },
+        {
+          "turn": 15,
+          "successful_tools": {
+            "read_file": 2,
+            "search": 1
+          },
+          "failed_tools": {},
+          "focus_path": null,
+          "new_read_lines": 142,
+          "previously_read_lines": 0
+        },
+        {
+          "turn": 16,
+          "successful_tools": {
+            "read_file": 3
+          },
+          "failed_tools": {},
+          "focus_path": null,
+          "new_read_lines": 251,
+          "previously_read_lines": 1
+        },
+        {
+          "turn": 17,
+          "successful_tools": {
+            "search": 2
+          },
+          "failed_tools": {
+            "read_file": 1
+          },
+          "focus_path": null
+        },
+        {
+          "turn": 18,
+          "successful_tools": {
+            "read_file": 2
+          },
+          "failed_tools": {},
+          "focus_path": null,
+          "new_read_lines": 48,
+          "previously_read_lines": 1
+        },
+        {
+          "turn": 19,
+          "successful_tools": {
+            "search": 1,
+            "read_file": 1
+          },
+          "failed_tools": {
+            "read_file": 1
+          },
+          "focus_path": null,
+          "new_read_lines": 60,
+          "previously_read_lines": 0
+        },
+        {
+          "turn": 20,
+          "successful_tools": {
+            "search": 2,
+            "read_file": 1
+          },
+          "failed_tools": {},
+          "focus_path": null,
+          "new_read_lines": 61,
+          "previously_read_lines": 0
+        },
+        {
+          "turn": 21,
+          "successful_tools": {
+            "read_file": 2
+          },
+          "failed_tools": {
+            "read_file": 1
+          },
+          "focus_path": null,
+          "new_read_lines": 38,
+          "previously_read_lines": 6
+        },
+        {
+          "turn": 22,
+          "successful_tools": {
+            "read_file": 1
+          },
+          "failed_tools": {},
+          "focus_path": null,
+          "new_read_lines": 100,
+          "previously_read_lines": 1
+        }
+      ]
+    },
+    {
+      "profile": "baseline-v2",
+      "ledger_sha256": "abdccc3becc8f18d0a3a82d04a3d496fb949c21fad352bc6c21d620ed83f315a",
+      "first_write_turn": 23,
+      "first_write_path": "crates/jiguang-core/src/accounting.rs",
+      "all_request_source_anchors_present": [
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23
+      ],
+      "prewrite": {
+        "remote_receipts": 22,
+        "input_tokens": 648994,
+        "output_tokens": 32932,
+        "cache_read_tokens": 557504,
+        "successful_tools": {
+          "list_files": 1,
+          "search": 20,
+          "read_file": 28
+        },
+        "failed_tools": {
+          "read_file": 1
+        },
+        "successful_read_paths": 17,
+        "successful_reads_revisiting_a_path": 11,
+        "previously_read_lines": 5,
+        "new_read_lines": 3211,
+        "successful_reads_by_path": {
+          "crates/jiguang-core/src/event.rs": 3,
+          "crates/jiguang-cli/tests/smoke.rs": 3,
+          "crates/jiguang-core/src/run/request.rs": 3,
+          "crates/jiguang-cli/src/commands.rs": 2,
+          "crates/jiguang-cli/src/main.rs": 2,
+          "crates/jiguang-core/src/model.rs": 2,
+          "crates/jiguang-core/src/run.rs": 2,
+          "crates/jiguang-core/src/run/minimal.rs": 2,
+          "docs/code-design.md": 1,
+          "crates/jiguang-cli/src/inspection.rs": 1,
+          "crates/jiguang-cli/src/render.rs": 1,
+          "crates/jiguang-core/src/lib.rs": 1,
+          "crates/jiguang-core/src/event/tool_projection.rs": 1,
+          "crates/jiguang-platform/src/storage/sqlite.rs": 1,
+          "crates/jiguang-cli/tests/responses_demo.rs": 1,
+          "crates/jiguang-platform/src/providers/fake.rs": 1,
+          "crates/jiguang-core/src/ports.rs": 1
+        },
+        "failed_reads_by_path": {
+          "crates/jiguang-cli/src/commands.rs": 1
+        },
+        "focus_requests_before_first_write": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23
+        ],
+        "distinct_focus_paths": 12
+      },
+      "requests_issued": 24,
+      "maximum_reported_model_input": 52388,
+      "terminal_outcome": "budget_exhausted",
+      "terminal_message": "Model request limit reached (24/24). 404896 task-budget tokens remain.",
+      "missing_criteria": [
+        "compile",
+        "format"
+      ],
+      "independent_behavior": {
+        "passed": 5,
+        "total": 11
+      },
+      "turns_prewrite": [
+        {
+          "turn": 1,
+          "successful_tools": {
+            "list_files": 1,
+            "search": 1,
+            "read_file": 1
+          },
+          "failed_tools": {},
+          "focus_path": null,
+          "new_read_lines": 23,
+          "previously_read_lines": 0
+        },
+        {
+          "turn": 2,
+          "successful_tools": {},
+          "failed_tools": {
+            "read_file": 1
+          },
+          "focus_path": null
+        },
+        {
+          "turn": 3,
+          "successful_tools": {
+            "read_file": 1
+          },
+          "failed_tools": {},
+          "focus_path": null,
+          "new_read_lines": 299,
+          "previously_read_lines": 0
+        },
+        {
+          "turn": 4,
+          "successful_tools": {
+            "read_file": 2
+          },
+          "failed_tools": {},
+          "focus_path": "crates/jiguang-cli/src/commands.rs",
+          "new_read_lines": 351,
+          "previously_read_lines": 0
+        },
+        {
+          "turn": 5,
+          "successful_tools": {
+            "search": 1
+          },
+          "failed_tools": {},
+          "focus_path": "crates/jiguang-cli/src/main.rs"
+        },
+        {
+          "turn": 6,
+          "successful_tools": {
+            "read_file": 1
+          },
+          "failed_tools": {},
+          "focus_path": "crates/jiguang-cli/src/main.rs",
+          "new_read_lines": 334,
+          "previously_read_lines": 0
+        },
+        {
+          "turn": 7,
+          "successful_tools": {
+            "read_file": 1,
+            "search": 3
+          },
+          "failed_tools": {},
+          "focus_path": "crates/jiguang-core/src/event.rs",
+          "new_read_lines": 226,
+          "previously_read_lines": 0
+        },
+        {
+          "turn": 8,
+          "successful_tools": {
+            "read_file": 2
+          },
+          "failed_tools": {},
+          "focus_path": "crates/jiguang-core/src/event.rs",
+          "new_read_lines": 473,
+          "previously_read_lines": 0
+        },
+        {
+          "turn": 9,
+          "successful_tools": {
+            "search": 3
+          },
+          "failed_tools": {},
+          "focus_path": "crates/jiguang-cli/src/render.rs"
+        },
+        {
+          "turn": 10,
+          "successful_tools": {
+            "search": 1,
+            "read_file": 1
+          },
+          "failed_tools": {},
+          "focus_path": "crates/jiguang-cli/src/render.rs",
+          "new_read_lines": 71,
+          "previously_read_lines": 0
+        },
+        {
+          "turn": 11,
+          "successful_tools": {
+            "read_file": 1
+          },
+          "failed_tools": {},
+          "focus_path": "crates/jiguang-core/src/run.rs",
+          "new_read_lines": 120,
+          "previously_read_lines": 0
+        },
+        {
+          "turn": 12,
+          "successful_tools": {
+            "read_file": 4
+          },
+          "failed_tools": {},
+          "focus_path": "crates/jiguang-core/src/model.rs",
+          "new_read_lines": 473,
+          "previously_read_lines": 4
+        },
+        {
+          "turn": 13,
+          "successful_tools": {
+            "read_file": 2
+          },
+          "failed_tools": {},
+          "focus_path": "crates/jiguang-core/src/event.rs",
+          "new_read_lines": 136,
+          "previously_read_lines": 0
+        },
+        {
+          "turn": 14,
+          "successful_tools": {
+            "read_file": 2
+          },
+          "failed_tools": {},
+          "focus_path": "crates/jiguang-core/src/event/tool_projection.rs",
+          "new_read_lines": 177,
+          "previously_read_lines": 0
+        },
+        {
+          "turn": 15,
+          "successful_tools": {
+            "read_file": 1,
+            "search": 1
+          },
+          "failed_tools": {},
+          "focus_path": "crates/jiguang-core/src/run/minimal.rs",
+          "new_read_lines": 89,
+          "previously_read_lines": 1
+        },
+        {
+          "turn": 16,
+          "successful_tools": {
+            "search": 5
+          },
+          "failed_tools": {},
+          "focus_path": "crates/jiguang-cli/tests/smoke.rs"
+        },
+        {
+          "turn": 17,
+          "successful_tools": {
+            "read_file": 2
+          },
+          "failed_tools": {},
+          "focus_path": "crates/jiguang-cli/tests/smoke.rs",
+          "new_read_lines": 142,
+          "previously_read_lines": 0
+        },
+        {
+          "turn": 18,
+          "successful_tools": {
+            "search": 3
+          },
+          "failed_tools": {},
+          "focus_path": "crates/jiguang-cli/src/commands.rs"
+        },
+        {
+          "turn": 19,
+          "successful_tools": {
+            "read_file": 1
+          },
+          "failed_tools": {},
+          "focus_path": "crates/jiguang-cli/src/commands.rs",
+          "new_read_lines": 76,
+          "previously_read_lines": 0
+        },
+        {
+          "turn": 20,
+          "successful_tools": {
+            "read_file": 3,
+            "search": 2
+          },
+          "failed_tools": {},
+          "focus_path": "crates/jiguang-core/src/run/minimal.rs",
+          "new_read_lines": 148,
+          "previously_read_lines": 0
+        },
+        {
+          "turn": 21,
+          "successful_tools": {
+            "read_file": 1
+          },
+          "failed_tools": {},
+          "focus_path": "crates/jiguang-platform/src/providers/fake.rs",
+          "new_read_lines": 11,
+          "previously_read_lines": 0
+        },
+        {
+          "turn": 22,
+          "successful_tools": {
+            "read_file": 2
+          },
+          "failed_tools": {},
+          "focus_path": "crates/jiguang-core/src/ports.rs",
+          "new_read_lines": 62,
+          "previously_read_lines": 0
+        }
+      ]
+    }
+  ],
+  "request_source_anchors": [
+    "status_entry",
+    "status_lock",
+    "model_finished_event",
+    "usage",
+    "cache_usage",
+    "token_reservation"
+  ]
+}

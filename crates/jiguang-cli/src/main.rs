@@ -171,6 +171,7 @@ enum ProfileChoice {
     Baseline,
     #[value(name = "baseline-v2")]
     BaselineV2,
+    BaselineV3,
     #[value(name = "openai-responses-v1")]
     OpenAiResponsesV1,
     #[value(name = "openai-responses-v2")]

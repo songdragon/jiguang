@@ -3,6 +3,7 @@ use std::sync::LazyLock;
 use serde::Serialize;
 use serde_json::{Value, json};
 
+pub const PLAN_CHANGE_TOOL: &str = "plan_change";
 pub const CREATE_FILE_TOOL: &str = "create_file";
 pub const EDIT_LINES_TOOL: &str = "edit_lines";
 pub const EDIT_LINE_RANGES_TOOL: &str = "edit_line_ranges";
@@ -19,6 +20,9 @@ impl ToolSpec {
     pub(crate) fn workflow_guidance(&self) -> Option<&'static str> {
         match self.name {
             "apply_patch" => Some("Use apply_patch for a focused change in an existing file."),
+            PLAN_CHANGE_TOOL => Some(
+                "Use plan_change to bind one behavior to current source, a connected entry point, and a registered check before a multi-file or stalled edit.",
+            ),
             CREATE_FILE_TOOL => Some("Use create_file when a required file is absent."),
             "verify" => Some(
                 "Use verify with a registered criterion ID. Its result supplies acceptance evidence.",
@@ -39,6 +43,34 @@ pub(crate) fn create_file_tool() -> ToolSpec {
             "type": "object", "additionalProperties": false,
             "properties": {"path": {"type": "string"}, "contents": {"type": "string"}},
             "required": ["path", "contents"]
+        }),
+    }
+}
+
+pub(crate) fn plan_change_tool() -> ToolSpec {
+    ToolSpec {
+        name: PLAN_CHANGE_TOOL,
+        description: "Select one verifiable change. Use exact source anchors and one registered criterion. A gap is one missing source range and question. Submit the plan first in a batch. With no gap, the same batch may edit its declared paths.",
+        parameters: json!({
+            "type":"object", "additionalProperties":false, "required":["plan"],
+            "properties":{"plan":{
+                "type":"object", "additionalProperties":false,
+                "required":["behavior","entrypoint","paths","criterion_id","evidence","gap"],
+                "properties":{
+                    "behavior":{"type":"string"},
+                    "entrypoint":{"type":"string","description":"Existing source file connecting this change."},
+                    "paths":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":6},
+                    "criterion_id":{"type":"string"},
+                    "evidence":{"type":"array","minItems":1,"maxItems":6,"items":{
+                        "type":"object","additionalProperties":false,"required":["path","sha256","symbol"],
+                        "properties":{"path":{"type":"string"},"sha256":{"type":"string"},"symbol":{"type":"string"}}
+                    }},
+                    "gap":{"type":["object","null"],"additionalProperties":false,
+                        "required":["path","question","symbol","start_line","end_line"],
+                        "properties":{"path":{"type":"string"},"question":{"type":"string"},"symbol":{"type":"string"},
+                            "start_line":{"type":"integer","minimum":1},"end_line":{"type":"integer","minimum":1}}}
+                }
+            }}
         }),
     }
 }

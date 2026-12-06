@@ -24,6 +24,7 @@ use crate::{
 };
 
 mod behavior;
+mod change_plan;
 mod closeout_format;
 pub(crate) mod contract_review;
 pub(crate) mod delivery;
@@ -286,10 +287,11 @@ pub async fn run_task_with_loop(
     if run_loop == RunLoop::Minimal
         && (ledger.run.is_some()
             || run.review_before_completion
-            || run.format_on_closeout.is_some())
+            || run.format_on_closeout.is_some()
+            || run.profile == ProfileId::BaselineV3)
     {
         return Err(
-            "The minimal loop needs a fresh task with no automatic closeout or review.".into(),
+            "The minimal loop needs a fresh task with no change planning, automatic closeout or review.".into(),
         );
     }
     if run.task_revision != ledger.task.revision {
@@ -513,6 +515,15 @@ async fn drive(
                 WorkStop::Deadline.message().into(),
             ));
         }
+        if let Some(check) = change_plan::next_check(ledger, run) {
+            queue_runtime_tool(ledger, store, check, &mut control.on_event)?;
+            if let Some(outcome) =
+                execute_batch(ledger, store, tools, run, control, work, &mut progress).await?
+            {
+                return Ok(outcome);
+            }
+            continue;
+        }
         if let Some(mut reason) =
             model_budget_stop(&run.budget, ledger.run_attempts, remaining_tokens)
         {
@@ -711,8 +722,19 @@ async fn drive(
         } else {
             &feedback
         };
-        let behavior_feedback = behavior::feedback(ledger, run, &workspace)
-            .map(|behavior| [retry_feedback.as_str(), &behavior].join("\n"));
+        let behavior_feedback = if run.profile == ProfileId::BaselineV3 {
+            [
+                Some(retry_feedback.to_string()),
+                change_plan::guidance(ledger, &workspace),
+                change_plan::failure_feedback(ledger, &workspace),
+            ]
+            .into_iter()
+            .flatten()
+            .reduce(|first, line| format!("{first}\n{line}"))
+        } else {
+            behavior::feedback(ledger, run, &workspace)
+                .map(|behavior| [retry_feedback.as_str(), &behavior].join("\n"))
+        };
         let mut context = Context {
             task: &ledger.task,
             project_instructions: project_instructions.as_deref(),
@@ -993,8 +1015,11 @@ async fn drive(
                     })?;
             }
             if completion_only {
-                return normalize_completion_only(reply, review_decision)
-                    .map(|reply| (reply, false));
+                let mut reply = normalize_completion_only(reply, review_decision)?;
+                if run.profile == ProfileId::BaselineV3 {
+                    change_plan::validate_reply(&mut reply, ledger, run, &workspace)?;
+                }
+                return Ok((reply, false));
             }
             let repair = repair_view.as_ref().filter(|_| repair_only);
             let guide_paths = if cli_contract {
@@ -1019,7 +1044,12 @@ async fn drive(
                 }
                 None => DeliveryMode::Normal(pending_creation, &visible_source),
             };
-            validate_reply(reply, repair, delivery.as_ref(), mode, ledger, scope)
+            let (mut reply, restores_source) =
+                validate_reply(reply, repair, delivery.as_ref(), mode, ledger, scope)?;
+            if run.profile == ProfileId::BaselineV3 {
+                change_plan::validate_reply(&mut reply, ledger, run, &workspace)?;
+            }
+            Ok((reply, restores_source))
         });
         ledger.apply(start)?;
         let (usage, error) = match &result {
@@ -1897,6 +1927,9 @@ async fn execute_batch(
         let call = &batch.calls[batch.next];
         let (prepared, executable) =
             match bind_file_version(&call.call, &ledger.history, run.profile.uses_version_id()) {
+                Ok(_) if matches!(call.call, ToolCall::PlanChange { .. }) => {
+                    (Ok(Effect::ReadOnly), None)
+                }
                 Ok(executable) => (
                     tools.prepare(executable.as_ref().unwrap_or(&call.call), work),
                     executable,
@@ -1924,6 +1957,9 @@ async fn execute_batch(
             };
         let result = match (stopped(work), prepared) {
             (Some((reason, _, _)), _) => ToolResult::new(ToolStatus::Skipped, reason.observation()),
+            (None, Ok(_)) if matches!(intent.call, ToolCall::PlanChange { .. }) => {
+                change_plan::record_selection(tools.snapshot(work).await)
+            }
             (None, Ok(_)) => {
                 if let Some(call) = executable {
                     // The ledger keeps the original model call and the exact prepared effect.

@@ -53,9 +53,41 @@ pub enum ToolCall {
     RunCommand {
         argv: Vec<String>,
     },
+    PlanChange {
+        plan: Box<ChangePlan>,
+    },
     Verify {
         criterion_id: String,
     },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChangePlan {
+    pub behavior: String,
+    pub entrypoint: String,
+    pub paths: Vec<String>,
+    pub criterion_id: String,
+    pub evidence: Vec<SourceAnchor>,
+    pub gap: Option<SourceGap>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SourceAnchor {
+    pub path: String,
+    pub sha256: String,
+    pub symbol: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SourceGap {
+    pub path: String,
+    pub question: String,
+    pub symbol: String,
+    pub start_line: usize,
+    pub end_line: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

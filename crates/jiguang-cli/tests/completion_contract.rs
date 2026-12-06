@@ -165,6 +165,277 @@ fn baseline_v2_rechecks_a_real_behavior_failure_after_the_repair() {
     );
 }
 
+fn plan_call(initial: &str, gap: Value) -> Value {
+    json!({"tool":"plan_change","plan":{
+        "behavior":"The public value matches the registered expectation.",
+        "entrypoint":"app.py",
+        "paths":["app.py", "helper.py"],
+        "criterion_id":"behavior",
+        "evidence":[{"path":"app.py","sha256":jiguang_platform::storage::artifacts::sha256(initial.as_bytes()),
+            "symbol":"entrypoint"}],
+        "gap":gap
+    }})
+}
+
+fn tool_action(call: Value) -> Value {
+    json!({"action":"tool","call":call})
+}
+
+fn tool_actions(calls: &[Value]) -> Value {
+    json!({"action":"tool_batch","calls":calls.iter().map(|call| json!({"call":call})).collect::<Vec<_>>()})
+}
+
+fn patch_call(base: &str, old: &str, new: &str) -> Value {
+    json!({"tool":"apply_patch","edits":[{"path":"app.py",
+        "expected_sha256":jiguang_platform::storage::artifacts::sha256(base.as_bytes()),"old":old,"new":new}]})
+}
+
+fn plan_events(fixture: &Fixture) -> Vec<Value> {
+    let output = fixture.cli().args(["status", "--events"]).output().unwrap();
+    assert!(output.status.success());
+    String::from_utf8(output.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect()
+}
+
+#[test]
+fn baseline_v3_scopes_exploration_and_rechecks_the_selected_failure() {
+    let initial = "# entrypoint\nvalue = 1\n";
+    let fixture = Fixture::new(initial);
+    let gap = json!({"path":"app.py","start_line":2,"end_line":2,"symbol":"value","question":"Find the current value"});
+    let check = fixture.acceptance("wanted", "# entrypoint\nvalue = 3\n");
+    let actions = [
+        tool_action(json!({"tool":"read_file","path":"app.py","start_line":1,"end_line":1})),
+        tool_action(plan_call(initial, gap)),
+        tool_action(json!({"tool":"search","query":"value","path":null})),
+        tool_action(json!({"tool":"read_file","path":"app.py","start_line":2,"end_line":2})),
+        tool_action(patch_call(initial, "value = 1", "value = 2")),
+        verify("behavior"),
+        tool_action(patch_call(
+            "# entrypoint\nvalue = 2\n",
+            "value = 2",
+            "value = 3",
+        )),
+    ];
+    let status = fixture.run(
+        &[
+            "run",
+            "Set the public value",
+            "--profile",
+            "baseline-v3",
+            "--accept",
+            &check,
+        ],
+        &actions,
+        0,
+    );
+    assert_eq!(status["outcome"], "completed");
+    let events = plan_events(&fixture);
+    assert!(events.iter().any(|row| {
+        row["error"]["message"]
+            .as_str()
+            .is_some_and(|text| text.contains("declared missing source"))
+    }));
+    assert!(events.iter().any(|row| {
+        row["error"]["message"]
+            .as_str()
+            .is_some_and(|text| text.contains("already failed on this snapshot"))
+    }));
+    let checks: Vec<_> = events
+        .iter()
+        .filter_map(|row| row["result"].get("verification_evidence"))
+        .collect();
+    assert_eq!(
+        checks
+            .iter()
+            .map(|proof| proof["exit_code"].as_i64().unwrap())
+            .collect::<Vec<_>>(),
+        [1, 0]
+    );
+    assert!(
+        checks
+            .iter()
+            .all(|proof| proof["criterion_id"] == "behavior")
+    );
+    assert_ne!(checks[0]["before"], checks[1]["before"]);
+    assert_eq!(checks[1]["after"], status["report"]["workspace_snapshot"]);
+}
+
+#[test]
+fn baseline_v3_requires_a_connected_creation_and_checks_the_last_model_turn() {
+    let initial = "# entrypoint\nvalue = 1\n";
+    let fixture = Fixture::new(initial);
+    let check = fixture.acceptance("wanted", "# entrypoint\nfrom helper import value\n");
+    let helper = json!({"tool":"write_file","path":"helper.py","contents":"value = 3\n","expected_sha256":null});
+    let actions = [
+        tool_action(json!({"tool":"read_file","path":"app.py","start_line":1,"end_line":2})),
+        tool_actions(&[plan_call(initial, Value::Null), helper.clone()]),
+        tool_actions(&[
+            plan_call(initial, Value::Null),
+            patch_call(initial, "value = 1", "from helper import value"),
+            helper,
+        ]),
+    ];
+    let status = fixture.run(
+        &[
+            "run",
+            "Connect the new helper",
+            "--profile",
+            "baseline-v3",
+            "--accept",
+            &check,
+            "--max-steps",
+            "3",
+        ],
+        &actions,
+        1,
+    );
+    assert_eq!(status["outcome"], "budget_exhausted");
+    assert_eq!(
+        status["report"]["verified_checks"][0]["criterion_id"],
+        "behavior"
+    );
+    let events = plan_events(&fixture);
+    assert!(events.iter().any(|row| {
+        row["error"]["message"]
+            .as_str()
+            .is_some_and(|text| text.contains("Connect new files"))
+    }));
+    assert_eq!(
+        events
+            .iter()
+            .filter(|row| row["intent"]["call"]["tool"] == "plan_change")
+            .count(),
+        1
+    );
+    assert_eq!(
+        fs::read_to_string(fixture.workspace.join("helper.py")).unwrap(),
+        "value = 3\n"
+    );
+}
+
+#[test]
+fn baseline_v3_preserves_a_slot_for_local_verification_before_writing() {
+    let initial = "# entrypoint\nvalue = 1\n";
+    let fixture = Fixture::new(initial);
+    let check = fixture.acceptance("wanted", "# entrypoint\nvalue = 3\n");
+    let patch = tool_action(patch_call(initial, "value = 1", "value = 3"));
+    let status = fixture.run(
+        &[
+            "run",
+            "Set the public value",
+            "--profile",
+            "baseline-v3",
+            "--accept",
+            &check,
+            "--max-tools",
+            "1",
+            "--max-steps",
+            "1",
+        ],
+        &[patch],
+        1,
+    );
+    assert_ne!(status["outcome"], "completed");
+    assert_eq!(
+        fs::read_to_string(fixture.workspace.join("app.py")).unwrap(),
+        initial
+    );
+    assert!(plan_events(&fixture).iter().any(|row| {
+        row["error"]["message"]
+            .as_str()
+            .is_some_and(|text| text.contains("leave one local tool slot"))
+    }));
+}
+
+#[test]
+fn baseline_v3_restores_a_settled_plan_without_new_discovery() {
+    let initial = "# entrypoint\nvalue = 1\n";
+    let fixture = Fixture::new(initial);
+    let check = fixture.acceptance("wanted", "# entrypoint\nvalue = 3\n");
+    let initial_status = fixture.run(
+        &[
+            "run",
+            "Set the public value",
+            "--profile",
+            "baseline-v3",
+            "--accept",
+            &check,
+        ],
+        &[
+            tool_action(json!({"tool":"read_file","path":"app.py","start_line":1,"end_line":2})),
+            tool_action(plan_call(initial, Value::Null)),
+            json!({"action":"needs_input","message":"Pause after saving the plan."}),
+        ],
+        1,
+    );
+    assert_eq!(initial_status["outcome"], "needs_input");
+    let after = fixture.run(
+        &["resume", "--profile", "baseline-v3"],
+        &[tool_action(patch_call(initial, "value = 1", "value = 3"))],
+        0,
+    );
+    assert_eq!(after["outcome"], "completed");
+    let events = plan_events(&fixture);
+    assert_eq!(
+        events
+            .iter()
+            .filter(|row| row["intent"]["call"]["tool"] == "plan_change")
+            .count(),
+        1
+    );
+    assert_eq!(
+        events
+            .iter()
+            .filter(|row| row["intent"]["call"]["tool"] == "read_file")
+            .count(),
+        1
+    );
+    let plan = events
+        .iter()
+        .find(|row| row["intent"]["call"]["tool"] == "plan_change")
+        .unwrap();
+    assert_eq!(plan["intent"]["call"]["plan"]["criterion_id"], "behavior");
+}
+
+#[test]
+fn baseline_v3_rejects_a_forged_anchor_before_an_edit() {
+    let initial = "# entrypoint\nvalue = 1\n";
+    let fixture = Fixture::new(initial);
+    let check = fixture.acceptance("wanted", initial);
+    let mut plan = plan_call(initial, Value::Null);
+    plan["plan"]["evidence"][0]["symbol"] = json!("unobserved text");
+    let outcome = fixture.run(
+        &[
+            "run",
+            "Set the public value",
+            "--profile",
+            "baseline-v3",
+            "--accept",
+            &check,
+            "--max-steps",
+            "2",
+        ],
+        &[
+            tool_action(json!({"tool":"read_file","path":"app.py","start_line":1,"end_line":2})),
+            tool_actions(&[plan, patch_call(initial, "value = 1", "value = 3")]),
+        ],
+        1,
+    );
+    assert_ne!(outcome["outcome"], "completed");
+    assert_eq!(
+        fs::read_to_string(fixture.workspace.join("app.py")).unwrap(),
+        initial
+    );
+    assert!(plan_events(&fixture).iter().any(|row| {
+        row["error"]["message"]
+            .as_str()
+            .is_some_and(|message| message.contains("Cite current read_file evidence"))
+    }));
+}
+
 #[test]
 fn resumed_formatter_requires_every_diagnosed_file_to_be_granted() {
     let fixture = Fixture::new("unchanged\n");

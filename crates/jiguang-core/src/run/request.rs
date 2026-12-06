@@ -1501,8 +1501,11 @@ pub(super) fn prepare_request(
                 compact || review_near_limit,
             ),
         };
-        let advertised_tools = (context.profile == ProfileId::BaselineV2).then(|| {
-            if matches!(mode, RequestMode::Full { .. }) && input.allow_tools {
+        let advertised_tools = context.profile.uses_engineering_workflow().then(|| {
+            if context.profile == ProfileId::BaselineV2
+                && matches!(mode, RequestMode::Full { .. })
+                && input.allow_tools
+            {
                 context.append_first_edit_focus(&mut input);
             }
             workflow::assemble_tools(&mut input)

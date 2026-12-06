@@ -299,6 +299,7 @@ impl WorkspaceTools<'_> {
         work: &WorkControl,
     ) -> Result<ToolResult, ToolResult> {
         match &intent.call {
+            ToolCall::PlanChange { .. } => Err(error("plan_change is handled by the task runner.")),
             ToolCall::ReadFile {
                 path,
                 start_line,

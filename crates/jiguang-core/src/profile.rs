@@ -13,6 +13,7 @@ pub enum ProfileId {
     #[default]
     BaselineV1,
     BaselineV2,
+    BaselineV3,
     #[serde(rename = "openai-responses-v1")]
     OpenAiResponsesV1,
     #[serde(rename = "openai-responses-v2")]
@@ -74,10 +75,15 @@ pub enum ProfileId {
 }
 
 impl ProfileId {
+    pub(crate) fn uses_engineering_workflow(self) -> bool {
+        matches!(self, Self::BaselineV2 | Self::BaselineV3)
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Self::BaselineV1 => "baseline-v1",
             Self::BaselineV2 => "baseline-v2",
+            Self::BaselineV3 => "baseline-v3",
             Self::OpenAiResponsesV1 => "openai-responses-v1",
             Self::OpenAiResponsesV2 => "openai-responses-v2",
             Self::OpenAiResponsesV3 => "openai-responses-v3",
@@ -112,7 +118,7 @@ impl ProfileId {
 
     pub fn supports(self, binding: &ModelBinding) -> bool {
         match self {
-            Self::BaselineV1 | Self::BaselineV2 => true,
+            Self::BaselineV1 | Self::BaselineV2 | Self::BaselineV3 => true,
             Self::OpenAiResponsesV1
             | Self::OpenAiResponsesV2
             | Self::OpenAiResponsesV3
@@ -166,7 +172,7 @@ impl ProfileId {
 
     pub(crate) fn instructions(self) -> Option<&'static str> {
         match self {
-            Self::BaselineV1 | Self::BaselineV2 => None,
+            Self::BaselineV1 | Self::BaselineV2 | Self::BaselineV3 => None,
             Self::OpenAiResponsesV1
             | Self::OpenAiResponsesV2
             | Self::OpenAiResponsesV3
@@ -252,7 +258,9 @@ impl ProfileId {
     pub(crate) fn invalid_output_hint(self) -> &'static str {
         match self {
             Self::BaselineV1 => "",
-            Self::BaselineV2 => " Use the current tool schema and provide all required fields.",
+            Self::BaselineV2 | Self::BaselineV3 => {
+                " Use the current tool schema and provide all required fields."
+            }
             Self::OpenAiResponsesV1
             | Self::OpenAiResponsesV2
             | Self::OpenAiResponsesV3
@@ -510,10 +518,16 @@ impl ProfileId {
             return tools;
         }
         tools.retain(|tool| tool.name != "run_command" || commands_granted);
-        if self == Self::BaselineV2 {
+        if self.uses_engineering_workflow() {
             tools.retain(|tool| tool.name != "write_file");
             tools.insert(0, self.list_files_tool());
             tools.push(create_file_tool());
+            if self == Self::BaselineV3 {
+                if let Some(read) = tools.iter_mut().find(|tool| tool.name == "read_file") {
+                    read.description = "Read UTF-8 and SHA-256. Use a 1-based inclusive range of at most 500 lines. Prefer the current plan's short missing range.";
+                }
+                tools.push(crate::tool_specs::plan_change_tool());
+            }
             return tools;
         }
         if self.uses_version_id() {

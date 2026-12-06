@@ -82,7 +82,7 @@ const FILE_VERSION_INSTRUCTIONS: &str = base_instructions!(
 );
 
 fn base_instructions_for(profile: ProfileId) -> &'static str {
-    if profile == ProfileId::BaselineV2 {
+    if profile.uses_engineering_workflow() {
         include_str!("context/engineering_prompt.md").trim_end()
     } else if profile.uses_version_id() {
         FILE_VERSION_INSTRUCTIONS
@@ -1623,7 +1623,7 @@ impl Context<'_> {
                 .observed_checks
                 .iter()
                 .any(|check| check.current_untrusted_log_tail.is_some());
-        if focus_current_failure && self.profile != ProfileId::BaselineV2 {
+        if focus_current_failure && !self.profile.uses_engineering_workflow() {
             items.push(PromptItem::Instructions(
                 "Use the current behavior failure in observed_checks to choose the next edit. Trace it to the failing user-facing entry point, using retained source and current file versions. Make the missing change and rerun the registered behavior check.",
             ));
