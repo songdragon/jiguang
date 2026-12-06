@@ -358,6 +358,9 @@ fn decode_tool(name: &str, mut arguments: Value) -> Result<ToolCall, String> {
     if name == "verify_command" {
         return Err("Command verification is internal to the task runner.".into());
     }
+    if name == "submit_solution" {
+        return jiguang_core::solution::decode_submission(&arguments);
+    }
     let fields = arguments
         .as_object_mut()
         .ok_or("Function arguments must be an object.")?;

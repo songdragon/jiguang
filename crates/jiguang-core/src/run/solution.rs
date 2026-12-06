@@ -15,6 +15,7 @@ use crate::{
 
 use super::{Run, behavior, change_plan};
 
+mod evidence;
 mod state;
 mod submission;
 #[cfg(test)]

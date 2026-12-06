@@ -7,20 +7,8 @@ use crate::{
     solution::{BehaviorCheck, Solution, SourceEvidence, Step},
 };
 
-use super::{Run, behavior, change_plan, state::State};
+use super::{Run, behavior, change_plan, evidence, state::State};
 
-fn known_source(ledger: &Ledger, evidence: &SourceEvidence) -> bool {
-    let source = ledger.current_revision_source();
-    let anchor = evidence.anchor();
-    source.iter().any(|entry| {
-        entry.intent.execution_id == evidence.read_execution_id
-            && matches!(entry.intent.call, ToolCall::ReadFile { .. })
-            && entry.file_version() == Some((evidence.path.as_str(), evidence.sha256.as_str()))
-            && change_plan::numbered_lines(entry).any(|(_, code)| code.contains(&evidence.symbol))
-    }) && change_plan::source_matches(source, &anchor)
-}
-
-/// Rebind older anchors after a planned edit, using a successful read of the current version.
 fn required_text(value: &str) -> bool {
     !value.trim().is_empty() && value.len() <= 4096
 }
@@ -68,15 +56,17 @@ pub(super) fn validate_submission(
     {
         return Err("Provide distinct source evidence IDs.".into());
     }
-    if let Some(source) = solution
-        .evidence
-        .iter()
-        .find(|source| !required_text(&source.finding) || !known_source(ledger, source))
-    {
-        return Err(format!(
-            "Evidence {:?} needs a current successful read of {:?}, exact SHA-256, literal anchor and finding.",
-            source.id, source.path
-        ));
+    for (index, source) in solution.evidence.iter().enumerate() {
+        evidence::validate(ledger, source).map_err(|(field, message)| {
+            format!(
+                "solution.evidence[{index}].{field}: {message} Keep the other fields and resubmit."
+            )
+        })?;
+        if !required_text(&source.finding) {
+            return Err(format!(
+                "solution.evidence[{index}].finding: Describe what this source establishes in 1–4096 bytes."
+            ));
+        }
     }
     if !(1..=12).contains(&solution.steps.len())
         || !unique(solution.steps.iter().map(|step| step.id.as_str()))
@@ -160,16 +150,14 @@ fn validate_revision(
                 ToolCall::Verify { .. } | ToolCall::VerifyCommand { .. }
             )
             && !behavior::environment_failure(entry);
-        let source = solution
+        let source = solution.evidence.iter().any(|source| {
+            &source.read_execution_id == id && evidence::validate(ledger, source).is_ok()
+        }) && state
+            .accepted
+            .solution
             .evidence
             .iter()
-            .any(|source| &source.read_execution_id == id && known_source(ledger, source))
-            && state
-                .accepted
-                .solution
-                .evidence
-                .iter()
-                .all(|prior| prior.read_execution_id != *id);
+            .all(|prior| prior.read_execution_id != *id);
         if prior_ids.contains(id) || (!failure && !source) {
             return Err(format!(
                 "Revision evidence {id:?} must be a failed check or a new, cited source read."

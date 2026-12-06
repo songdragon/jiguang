@@ -7,6 +7,9 @@ use crate::{
     tool_specs::ToolSpec,
 };
 
+mod arguments;
+pub use arguments::decode_submission;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Solution {
@@ -160,11 +163,14 @@ pub(crate) fn spec() -> ToolSpec {
         &["current", "expected", "constraints"],
     );
     let approach = object(
-        json!({"flow":string,"invariants":array(string.clone(),12),"failure_handling":string,"tradeoff":string}),
+        json!({"flow":string,"invariants":array(string.clone(),12),"failure_handling":string,"tradeoff":{"anyOf":[string,{"type":"null"}]}}),
         &["flow", "invariants", "failure_handling"],
     );
     let source = object(
-        json!({"id":string,"read_execution_id":string,"path":string,"sha256":string,"symbol":string,"finding":string}),
+        json!({"id":string,"read_execution_id":{"type":"string","minLength":1,"description":"Execution ID of the successful read_file receipt for this exact path and SHA-256."},
+               "path":string,"sha256":string,
+               "symbol":{"type":"string","minLength":1,"description":"Copy an exact fragment from a complete numbered source line in that receipt, without the line number, markdown delimiters or inferred qualification."},
+               "finding":string}),
         &[
             "id",
             "read_execution_id",

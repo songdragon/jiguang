@@ -158,7 +158,7 @@ fn accepts_only_current_read_and_existing_command_grant() {
     assert!(
         validate_submission(&spoof, &ledger, &run, None)
             .unwrap_err()
-            .contains("current successful read")
+            .starts_with("solution.evidence[0].read_execution_id:")
     );
     let mut revoked = run.clone();
     revoked.granted_commands.clear();
@@ -171,8 +171,40 @@ fn accepts_only_current_read_and_existing_command_grant() {
     assert!(
         validate_submission(&proposal, &ledger, &run, None)
             .unwrap_err()
-            .contains("current successful read")
+            .contains("version is stale")
     );
+}
+
+#[test]
+fn citation_feedback_is_scoped_to_the_failed_field_and_exact_read() {
+    let mut ledger = ledger();
+    let run = run();
+    let mut original = read("read", DIGEST);
+    original.result.output = "1 |     Status {\n2 |     fn apply(\n[preview truncated]".into();
+    ledger.history.push(original);
+    let mut proposal = proposal();
+    proposal.evidence[0].symbol = "Action::Status".into();
+    let error = validate_submission(&proposal, &ledger, &run, None).unwrap_err();
+    assert!(error.starts_with("solution.evidence[0].symbol:"));
+    assert!(error.contains("L1 \"Status {\""));
+    proposal.evidence[0].symbol = "Status {".into();
+    validate_submission(&proposal, &ledger, &run, None).unwrap();
+
+    for symbol in ["Ledger::apply", "fn apply(", "[preview truncated]", " "] {
+        proposal.evidence[0].symbol = symbol.into();
+        let error = validate_submission(&proposal, &ledger, &run, None).unwrap_err();
+        assert!(error.starts_with("solution.evidence[0].symbol:"));
+        assert!(!error.contains("L2") && !error.contains("fn apply("));
+    }
+    proposal.evidence[0].path = "src/other.rs".into();
+    let error = validate_submission(&proposal, &ledger, &run, None).unwrap_err();
+    assert!(error.starts_with("solution.evidence[0].path:"));
+    assert!(error.contains(SOURCE) && !error.contains("Status"));
+    proposal.evidence[0].path = SOURCE.into();
+    proposal.evidence[0].sha256 = "wrong".into();
+    let error = validate_submission(&proposal, &ledger, &run, None).unwrap_err();
+    assert!(error.starts_with("solution.evidence[0].sha256:"));
+    assert!(error.contains(DIGEST) && !error.contains("Status"));
 }
 
 #[test]
