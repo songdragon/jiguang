@@ -1,0 +1,827 @@
+{
+  "model": "glm-5.4",
+  "profile": "baseline-v4",
+  "freeze_sha256": "7ec7196ae24fc0ff3140f7f191b71c233457e10828129fb62a5015dfe1fa171e",
+  "driver_sha256": "2ca9794692431bc68958ced82347c44a0044a0dfdab7077638ed88be97524c27",
+  "offline_sha256": "6c577bceef7b20a124e4624843719e3f4396feaa8cfca074eb2a2034cc8c7d35",
+  "authorized_cap_cny": "12.00",
+  "outcome": "failed",
+  "stop": null,
+  "requests": 22,
+  "complete_usage_receipts": 22,
+  "input_tokens": 518744,
+  "output_tokens": 36847,
+  "cache_read_tokens": 417664,
+  "cache_read_receipts": 22,
+  "priced_cny": "2.675684",
+  "held_cny": null,
+  "elapsed_seconds": 660.24,
+  "patch_bytes": 0,
+  "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "metrics": {
+    "first_successful_write_turn": null,
+    "writes": 0,
+    "verification_tools": 0,
+    "failed_verification_tools": 0,
+    "duplicate_read_observations": 0
+  },
+  "independent": {
+    "passed": false,
+    "outcome": "empty_patch",
+    "build": null,
+    "format": null,
+    "clippy": null,
+    "regression": null,
+    "behavior_passes": 0,
+    "behavior_cases": 0
+  },
+  "receipts": [
+    {
+      "attempt": 1,
+      "request_sha256": "afbb60721747f8d003668c6b11c605b2442103b6f25b06bb259b43f6732f546b",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 22071,
+      "reserved_output": 16384,
+      "reserved_cny": "0.63532",
+      "input_tokens": 4045,
+      "output_tokens": 12,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": null,
+      "fee_cny": "0.032696",
+      "result": "forwarded_to_messages_decoder"
+    },
+    {
+      "attempt": 2,
+      "request_sha256": "81345247bee7ddd07cdb4d82b679a1d6b0dfe49ce8ea313147aa2e2ac284274d",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 22596,
+      "reserved_output": 16384,
+      "reserved_cny": "0.63952",
+      "input_tokens": 4119,
+      "output_tokens": 12,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": null,
+      "fee_cny": "0.033288",
+      "result": "forwarded_to_messages_decoder"
+    },
+    {
+      "attempt": 3,
+      "request_sha256": "516de6c5b7904db9bbeffeb7302b4951896a36757d1612a9ea97d17499756b1a",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 23121,
+      "reserved_output": 16384,
+      "reserved_cny": "0.64372",
+      "input_tokens": 4191,
+      "output_tokens": 12,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": null,
+      "fee_cny": "0.033864",
+      "result": "forwarded_to_messages_decoder"
+    },
+    {
+      "attempt": 4,
+      "request_sha256": "ec5407071a4d7a4234fd3d5e852757a4693a53ae291bbb89b828835fc1aee474",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 23646,
+      "reserved_output": 16384,
+      "reserved_cny": "0.64792",
+      "input_tokens": 4263,
+      "output_tokens": 13,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": null,
+      "fee_cny": "0.034468",
+      "result": "forwarded_to_messages_decoder"
+    },
+    {
+      "attempt": 5,
+      "request_sha256": "0dd3580f4f4860dbacb21a288aa71d6ba3dfb3f76ad34d899b17aa50a3f0698c",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 27858,
+      "reserved_output": 16384,
+      "reserved_cny": "0.681616",
+      "input_tokens": 5227,
+      "output_tokens": 100,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": null,
+      "fee_cny": "0.044616",
+      "result": "forwarded_to_messages_decoder"
+    },
+    {
+      "attempt": 6,
+      "request_sha256": "23aedf245e17e74b63d00b415638ba48d15bdc8159a5923d560e6b3b4d16365e",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 58790,
+      "reserved_output": 16384,
+      "reserved_cny": "0.929072",
+      "input_tokens": 13372,
+      "output_tokens": 105,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": null,
+      "fee_cny": "0.109916",
+      "result": "forwarded_to_messages_decoder"
+    },
+    {
+      "attempt": 7,
+      "request_sha256": "29c8f06fe8b0f1bcb7a8d87f85bd08069fbd1980797d6a2340eb471492baf002",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 73811,
+      "reserved_output": 16384,
+      "reserved_cny": "1.04924",
+      "input_tokens": 17460,
+      "output_tokens": 158,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": null,
+      "fee_cny": "0.144104",
+      "result": "forwarded_to_messages_decoder"
+    },
+    {
+      "attempt": 8,
+      "request_sha256": "9018c2ee52ee0ee23b9df0dc361764cb5c17c9966dfadf57f8ce80b4cc9e9246",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 96793,
+      "reserved_output": 16384,
+      "reserved_cny": "1.233096",
+      "input_tokens": 23156,
+      "output_tokens": 140,
+      "cache_read_tokens": 16960,
+      "cache_write_tokens": null,
+      "fee_cny": "0.087408",
+      "result": "forwarded_to_messages_decoder"
+    },
+    {
+      "attempt": 9,
+      "request_sha256": "2cff2753dfc2073a4bcf6a05b9a7a600450631400fa2735728af74cfa843e57a",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 101287,
+      "reserved_output": 16384,
+      "reserved_cny": "1.269048",
+      "input_tokens": 24435,
+      "output_tokens": 219,
+      "cache_read_tokens": 16960,
+      "cache_write_tokens": null,
+      "fee_cny": "0.099852",
+      "result": "forwarded_to_messages_decoder"
+    },
+    {
+      "attempt": 10,
+      "request_sha256": "09ee3ce286e6b98c7fc1894593f8a172f6e79ad1bfa60a55c872b7fa74a884c2",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 109094,
+      "reserved_output": 16384,
+      "reserved_cny": "1.331504",
+      "input_tokens": 26603,
+      "output_tokens": 69,
+      "cache_read_tokens": 22464,
+      "cache_write_tokens": null,
+      "fee_cny": "0.079972",
+      "result": "forwarded_to_messages_decoder"
+    },
+    {
+      "attempt": 11,
+      "request_sha256": "31ba39c992e8d3e5ff8a7291caacf8f019a4894edf612320f20ff042891d8390",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 111316,
+      "reserved_output": 16384,
+      "reserved_cny": "1.34928",
+      "input_tokens": 27249,
+      "output_tokens": 3691,
+      "cache_read_tokens": 25600,
+      "cache_write_tokens": null,
+      "fee_cny": "0.16774",
+      "result": "forwarded_to_messages_decoder"
+    },
+    {
+      "attempt": 12,
+      "request_sha256": "6c485b5e2244e35fd589952fe60ca020227ddb63846ae98ea6a169806ee08ae4",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 111549,
+      "reserved_output": 16384,
+      "reserved_cny": "1.351144",
+      "input_tokens": 27298,
+      "output_tokens": 992,
+      "cache_read_tokens": 25600,
+      "cache_write_tokens": null,
+      "fee_cny": "0.09256",
+      "result": "forwarded_to_messages_decoder"
+    },
+    {
+      "attempt": 13,
+      "request_sha256": "6319c0b83211c1c1b3b13860dd4e06c38f086751744fe901ea3dee70a72f5b85",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 118725,
+      "reserved_output": 16384,
+      "reserved_cny": "1.408552",
+      "input_tokens": 29178,
+      "output_tokens": 463,
+      "cache_read_tokens": 26176,
+      "cache_write_tokens": null,
+      "fee_cny": "0.089332",
+      "result": "forwarded_to_messages_decoder"
+    },
+    {
+      "attempt": 14,
+      "request_sha256": "4796bc5b420f9dc6edf61f7e1abe0ed272239943e82a0c2870c94a8a5532a5d3",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 119707,
+      "reserved_output": 16384,
+      "reserved_cny": "1.416408",
+      "input_tokens": 29410,
+      "output_tokens": 1496,
+      "cache_read_tokens": 26176,
+      "cache_write_tokens": null,
+      "fee_cny": "0.120112",
+      "result": "forwarded_to_messages_decoder"
+    },
+    {
+      "attempt": 15,
+      "request_sha256": "e5cd782b436a580a63dbb3288fc2e6fbceb007220743307edb86772c115457bd",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 124283,
+      "reserved_output": 16384,
+      "reserved_cny": "1.453016",
+      "input_tokens": 30646,
+      "output_tokens": 3010,
+      "cache_read_tokens": 27968,
+      "cache_write_tokens": null,
+      "fee_cny": "0.16164",
+      "result": "forwarded_to_messages_decoder"
+    },
+    {
+      "attempt": 16,
+      "request_sha256": "2c589b6682f80760d17f60ea9b7276fcbde605732469e34dd109df5835c5d168",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 136888,
+      "reserved_output": 16384,
+      "reserved_cny": "1.553856",
+      "input_tokens": 34132,
+      "output_tokens": 258,
+      "cache_read_tokens": 28224,
+      "cache_write_tokens": null,
+      "fee_cny": "0.110936",
+      "result": "forwarded_to_messages_decoder"
+    },
+    {
+      "attempt": 17,
+      "request_sha256": "53208957210ad768c50a2a1dd08e918fbda86551dd7ea79825c908da85bf3cd3",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 140510,
+      "reserved_output": 16384,
+      "reserved_cny": "1.582832",
+      "input_tokens": 35122,
+      "output_tokens": 3852,
+      "cache_read_tokens": 32512,
+      "cache_write_tokens": null,
+      "fee_cny": "0.19376",
+      "result": "forwarded_to_messages_decoder"
+    },
+    {
+      "attempt": 18,
+      "request_sha256": "5e6333753c84392e09426d680a284f104329269c0edd90104606a37f8ac008f1",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 140733,
+      "reserved_output": 16384,
+      "reserved_cny": "1.584616",
+      "input_tokens": 35169,
+      "output_tokens": 995,
+      "cache_read_tokens": 32512,
+      "cache_write_tokens": null,
+      "fee_cny": "0.11414",
+      "result": "forwarded_to_messages_decoder"
+    },
+    {
+      "attempt": 19,
+      "request_sha256": "d4efc4f785091fb6ab7edfb9785ac166be913be3c16b3aa7916c1fcf25f5083e",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 141770,
+      "reserved_output": 16384,
+      "reserved_cny": "1.592912",
+      "input_tokens": 35321,
+      "output_tokens": 1690,
+      "cache_read_tokens": 33408,
+      "cache_write_tokens": null,
+      "fee_cny": "0.12944",
+      "result": "forwarded_to_messages_decoder"
+    },
+    {
+      "attempt": 20,
+      "request_sha256": "cd4ddc9c4b67c367bffeee8525dafffba20677183ad698ea0a3da43496093403",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 144884,
+      "reserved_output": 16384,
+      "reserved_cny": "1.617824",
+      "input_tokens": 36102,
+      "output_tokens": 4205,
+      "cache_read_tokens": 33408,
+      "cache_write_tokens": null,
+      "fee_cny": "0.206108",
+      "result": "forwarded_to_messages_decoder"
+    },
+    {
+      "attempt": 21,
+      "request_sha256": "06e88e32ab86b9936134a45f94b18dbfe8209323f1d098c94c68b1ff743e2908",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 145015,
+      "reserved_output": 16384,
+      "reserved_cny": "1.618872",
+      "input_tokens": 36123,
+      "output_tokens": 4856,
+      "cache_read_tokens": 33600,
+      "cache_write_tokens": null,
+      "fee_cny": "0.223352",
+      "result": "forwarded_to_messages_decoder"
+    },
+    {
+      "attempt": 22,
+      "request_sha256": "06e88e32ab86b9936134a45f94b18dbfe8209323f1d098c94c68b1ff743e2908",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 145015,
+      "reserved_output": 16384,
+      "reserved_cny": "1.618872",
+      "input_tokens": 36123,
+      "output_tokens": 10499,
+      "cache_read_tokens": 36096,
+      "cache_write_tokens": null,
+      "fee_cny": "0.36638",
+      "result": "forwarded_to_messages_decoder"
+    }
+  ],
+  "timeline": [
+    {
+      "round": 11,
+      "kind": "model_error",
+      "category": "invalid_output",
+      "message": "Evidence \"ev-clap-status\" needs a current successful read of \"crates/jiguang-cli/src/main.rs\", exact SHA-256, literal anchor and finding."
+    },
+    {
+      "round": 17,
+      "kind": "model_error",
+      "category": "invalid_output",
+      "message": "Evidence \"E2\" needs a current successful read of \"crates/jiguang-core/src/event.rs\", exact SHA-256, literal anchor and finding."
+    },
+    {
+      "round": 20,
+      "kind": "model_error",
+      "category": "invalid_output",
+      "message": "Invalid parameters for submit_solution."
+    },
+    {
+      "round": 21,
+      "kind": "model_error",
+      "category": "invalid_output",
+      "message": "Invalid parameters for submit_solution."
+    },
+    {
+      "round": 22,
+      "kind": "model_error",
+      "category": "invalid_output",
+      "message": "Invalid parameters for submit_solution."
+    },
+    {
+      "round": 22,
+      "kind": "settled",
+      "outcome": "failed",
+      "message": "Invalid parameters for submit_solution.",
+      "missing_checks": [
+        "compile",
+        "format"
+      ]
+    }
+  ],
+  "candidate_commit": "def5ebbecaa5e8a1c10c871fec9a16fea81913e3",
+  "limits": {
+    "input": 1080000,
+    "output": 120000,
+    "output_per_request": 32768,
+    "steps": 24,
+    "tools": 100,
+    "seconds": 3000,
+    "arms": [
+      "baseline-v4"
+    ]
+  },
+  "discovery": [
+    {
+      "round": 1,
+      "tool": "list_files",
+      "status": "error",
+      "seq": 7,
+      "args": {
+        "path": "null"
+      },
+      "effect": "read_only",
+      "feedback": "No workspace directory matches \"null\". Call list_files with {} or {\"path\":null} for the workspace root. Use {\"path\":\"crates\"} for a workspace-relative subdirectory."
+    },
+    {
+      "round": 2,
+      "tool": "list_files",
+      "status": "error",
+      "seq": 12,
+      "args": {
+        "path": "null"
+      },
+      "effect": "read_only",
+      "feedback": "No workspace directory matches \"null\". Call list_files with {} or {\"path\":null} for the workspace root. Use {\"path\":\"crates\"} for a workspace-relative subdirectory."
+    },
+    {
+      "round": 3,
+      "tool": "list_files",
+      "status": "error",
+      "seq": 17,
+      "args": {
+        "path": "null"
+      },
+      "effect": "read_only",
+      "feedback": "No workspace directory matches \"null\". Call list_files with {} or {\"path\":null} for the workspace root. Use {\"path\":\"crates\"} for a workspace-relative subdirectory."
+    },
+    {
+      "round": 4,
+      "tool": "list_files",
+      "status": "ok",
+      "seq": 22,
+      "args": {
+        "path": "crates"
+      },
+      "effect": "read_only",
+      "paths_returned": 70,
+      "limited": false
+    }
+  ],
+  "source_reads": [
+    {
+      "round": 5,
+      "tool": "read_file",
+      "status": "ok",
+      "seq": 27,
+      "path": "crates/jiguang-cli/src/commands.rs",
+      "lines": [
+        1,
+        400
+      ],
+      "sha256": "f7662c55645576d80a3e3c7f5ddcced7d5d107473f96d823783078f779bb9d77"
+    },
+    {
+      "round": 5,
+      "tool": "read_file",
+      "status": "ok",
+      "seq": 29,
+      "path": "crates/jiguang-cli/src/inspection.rs",
+      "lines": [
+        1,
+        300
+      ],
+      "sha256": "554911fd2cf40741ba728dd3027eb3548291b92e66929901e719adf3e2d1a3dc"
+    },
+    {
+      "round": 5,
+      "tool": "read_file",
+      "status": "ok",
+      "seq": 31,
+      "path": "crates/jiguang-core/src/event.rs",
+      "lines": [
+        1,
+        400
+      ],
+      "sha256": "70c639f91dd06ca086ed5cc4efbf34c57f883154ac988f73557fb77023877899"
+    },
+    {
+      "round": 6,
+      "tool": "read_file",
+      "status": "ok",
+      "seq": 36,
+      "path": "crates/jiguang-cli/src/main.rs",
+      "lines": [
+        1,
+        400
+      ],
+      "sha256": "2e6c8dd3d519f5257e6b95271a4eafba493ecf027cd017b0284347ad04afd8fd"
+    },
+    {
+      "round": 7,
+      "tool": "read_file",
+      "status": "ok",
+      "seq": 45,
+      "path": "crates/jiguang-core/src/model.rs",
+      "lines": [
+        140,
+        340
+      ],
+      "sha256": "b784a79a04eb0448a34fbe4eb2a66fd9ddf60119396ad91df2927a6d4a1c2d3e"
+    },
+    {
+      "round": 7,
+      "tool": "read_file",
+      "status": "ok",
+      "seq": 47,
+      "path": "crates/jiguang-core/src/event.rs",
+      "lines": [
+        334,
+        620
+      ],
+      "sha256": "70c639f91dd06ca086ed5cc4efbf34c57f883154ac988f73557fb77023877899"
+    },
+    {
+      "round": 8,
+      "tool": "read_file",
+      "status": "ok",
+      "seq": 56,
+      "path": "crates/jiguang-cli/src/commands.rs",
+      "lines": [
+        800,
+        870
+      ],
+      "sha256": "f7662c55645576d80a3e3c7f5ddcced7d5d107473f96d823783078f779bb9d77"
+    },
+    {
+      "round": 9,
+      "tool": "read_file",
+      "status": "ok",
+      "seq": 65,
+      "path": "crates/jiguang-core/src/run.rs",
+      "lines": [
+        160,
+        215
+      ],
+      "sha256": "70e29d4f93401a96c9e4f633c7861c6be8e10b981e0fb711b90d46a0a28e4fbb"
+    },
+    {
+      "round": 9,
+      "tool": "read_file",
+      "status": "ok",
+      "seq": 71,
+      "path": "crates/jiguang-cli/tests/smoke.rs",
+      "lines": [
+        1,
+        60
+      ],
+      "sha256": "8765171ca0c5247e8577d4165d6cb258ec26a9eaa4a96f96ec1d5f6288406447"
+    },
+    {
+      "round": 10,
+      "tool": "read_file",
+      "status": "ok",
+      "seq": 76,
+      "path": "crates/jiguang-core/src/model.rs",
+      "lines": [
+        1,
+        40
+      ],
+      "sha256": "b784a79a04eb0448a34fbe4eb2a66fd9ddf60119396ad91df2927a6d4a1c2d3e"
+    },
+    {
+      "round": 12,
+      "tool": "read_file",
+      "status": "ok",
+      "seq": 83,
+      "path": "crates/jiguang-cli/tests/smoke.rs",
+      "lines": [
+        60,
+        200
+      ],
+      "sha256": "8765171ca0c5247e8577d4165d6cb258ec26a9eaa4a96f96ec1d5f6288406447"
+    },
+    {
+      "round": 14,
+      "tool": "read_file",
+      "status": "ok",
+      "seq": 95,
+      "path": "crates/jiguang-core/src/lib.rs",
+      "lines": [
+        1,
+        20
+      ],
+      "sha256": "30b485bac4a8d5c5ae746dabae4d456952258fb5f720ec4a0438eef28708911c"
+    },
+    {
+      "round": 14,
+      "tool": "read_file",
+      "status": "ok",
+      "seq": 97,
+      "path": "crates/jiguang-core/src/ports.rs",
+      "lines": [
+        85,
+        130
+      ],
+      "sha256": "b815d5040b5db0c30cdc04da95c3176dd68f91ab6eac487025c09fc8ac646a02"
+    },
+    {
+      "round": 15,
+      "tool": "read_file",
+      "status": "ok",
+      "seq": 106,
+      "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+      "lines": [
+        125,
+        175
+      ],
+      "sha256": "c7a9600736e7df501c4ac6f144be793bc0e0cbd443ff7d37d2eb0feb88b37fdd"
+    },
+    {
+      "round": 15,
+      "tool": "read_file",
+      "status": "ok",
+      "seq": 108,
+      "path": "crates/jiguang-cli/tests/smoke.rs",
+      "lines": [
+        200,
+        400
+      ],
+      "sha256": "8765171ca0c5247e8577d4165d6cb258ec26a9eaa4a96f96ec1d5f6288406447"
+    },
+    {
+      "round": 16,
+      "tool": "read_file",
+      "status": "ok",
+      "seq": 119,
+      "path": "crates/jiguang-core/src/run.rs",
+      "lines": [
+        40,
+        100
+      ],
+      "sha256": "70e29d4f93401a96c9e4f633c7861c6be8e10b981e0fb711b90d46a0a28e4fbb"
+    },
+    {
+      "round": 18,
+      "tool": "read_file",
+      "status": "error",
+      "seq": 126,
+      "path": "crates/jiguang-cli/tests/smoke.rs",
+      "lines": [
+        400,
+        1000
+      ],
+      "feedback": "Specify a 1-based inclusive range with at most 500 lines."
+    },
+    {
+      "round": 19,
+      "tool": "read_file",
+      "status": "ok",
+      "seq": 132,
+      "path": "crates/jiguang-core/Cargo.toml",
+      "lines": [
+        1,
+        40
+      ],
+      "sha256": "7240e94af09ce75dadcea305a46505da7a6747e63ab11478ea491c596913f123"
+    },
+    {
+      "round": 19,
+      "tool": "read_file",
+      "status": "ok",
+      "seq": 134,
+      "path": "crates/jiguang-core/src/task.rs",
+      "lines": [
+        1,
+        30
+      ],
+      "sha256": "8804bb7861555f45e7243a1d148fcbc8126798916515179c4d054c6278f182fa"
+    },
+    {
+      "round": 19,
+      "tool": "read_file",
+      "status": "error",
+      "seq": 136,
+      "path": "crates/jiguang-cli/tests/smoke.rs",
+      "lines": [
+        400,
+        900
+      ],
+      "feedback": "Specify a 1-based inclusive range with at most 500 lines."
+    }
+  ],
+  "solution_submissions": [],
+  "automatic_delegations": [],
+  "file_writes": [],
+  "verification": [],
+  "settled_usage_sum": true,
+  "all_solution_attempts": [
+    {
+      "round": 11,
+      "step_count": 3,
+      "status": "rejected",
+      "feedback": "Evidence \"ev-clap-status\" needs a current successful read of \"crates/jiguang-cli/src/main.rs\", exact SHA-256, literal anchor and finding.",
+      "evidence_check": {
+        "id": "ev-clap-status",
+        "path": "crates/jiguang-cli/src/main.rs",
+        "symbol": "Action::Status",
+        "matching_read": true,
+        "matching_sha256": true,
+        "literal_in_read": false
+      }
+    },
+    {
+      "round": 17,
+      "step_count": 3,
+      "status": "rejected",
+      "feedback": "Evidence \"E2\" needs a current successful read of \"crates/jiguang-core/src/event.rs\", exact SHA-256, literal anchor and finding.",
+      "evidence_check": {
+        "id": "E2",
+        "path": "crates/jiguang-core/src/event.rs",
+        "symbol": "Ledger::apply",
+        "matching_read": true,
+        "matching_sha256": true,
+        "literal_in_read": false
+      }
+    },
+    {
+      "round": 20,
+      "step_count": 2,
+      "status": "rejected",
+      "feedback": "Invalid parameters for submit_solution.",
+      "shape_issues": [
+        {
+          "path": "solution",
+          "unknown": [
+            "behavior",
+            "behavior_check",
+            "covers",
+            "criterion_id",
+            "entrypoint",
+            "evidence_ids",
+            "id",
+            "paths"
+          ]
+        }
+      ]
+    },
+    {
+      "round": 21,
+      "step_count": 0,
+      "status": "rejected",
+      "feedback": "Invalid parameters for submit_solution.",
+      "shape_issues": [
+        {
+          "path": "solution",
+          "missing": [
+            "approach",
+            "evidence",
+            "steps"
+          ]
+        },
+        {
+          "path": "solution.problem",
+          "unknown": [
+            "approach",
+            "evidence",
+            "steps"
+          ]
+        }
+      ]
+    },
+    {
+      "round": 22,
+      "step_count": 2,
+      "status": "rejected",
+      "feedback": "Invalid parameters for submit_solution.",
+      "shape_issues": [
+        {
+          "path": "solution.evidence[8]",
+          "unknown": [
+            "reading_note"
+          ]
+        }
+      ]
+    }
+  ],
+  "milestones": {
+    "first_successful_directory_round": 4,
+    "first_successful_source_read_round": 5,
+    "successful_source_reads": 18,
+    "distinct_source_files": 12,
+    "first_solution_request_round": 11,
+    "solution_acceptance_round": null,
+    "automatic_plan_dispatch_round": null,
+    "first_effective_write_round": null,
+    "post_write_verification_round": null,
+    "independent_behavior_cases_executed": 0
+  },
+  "usage_for_three_schema_rejections": {
+    "rounds": [
+      20,
+      21,
+      22
+    ],
+    "output_tokens": 19560
+  }
+}
