@@ -1195,9 +1195,12 @@ fn tuned_tool_view_supports_root_discovery_without_authorizing_a_command() {
     let server = thread::spawn(move || {
         let deadline = Instant::now() + Duration::from_secs(15);
         let discovery = function_call("list_files", json!({}));
+        let mut approval = function_call("run_command", json!({"argv":["ls","-R"]}));
+        approval["call_id"] = json!("call_recursive_listing");
         for (index, call) in [
             discovery.clone(),
             function_call("run_command", json!({"argv":["ls","-la"]})),
+            approval,
         ]
         .into_iter()
         .enumerate()
@@ -1220,13 +1223,21 @@ fn tuned_tool_view_supports_root_discovery_without_authorizing_a_command() {
                 assert_eq!(result["status"], "ok");
                 assert!(result["output"].as_str().unwrap().contains("src/lib.rs"));
             }
+            if index == 2 {
+                let input = request["input"].to_string();
+                assert!(
+                    input
+                        .contains("Command was rejected before execution. Call list_files with {}"),
+                    "{input}"
+                );
+            }
             let event = json!({"type": "response.completed", "response": {
                 "status": "completed", "output": [call]}});
             send_body(&mut connection, &format!("data: {event}\n\n"));
         }
     });
     let output = demo_client("deepseek", "deepseek-v4-pro", &endpoint)
-        .args(["--max-steps", "2", "--profile", "deepseek-v4-pro"])
+        .args(["--max-steps", "3", "--profile", "deepseek-v4-pro"])
         .output()
         .unwrap();
     server.join().unwrap();
@@ -1234,6 +1245,7 @@ fn tuned_tool_view_supports_root_discovery_without_authorizing_a_command() {
     let report = String::from_utf8(output.stdout).unwrap();
     assert!(report.contains("Run outcome: NeedsInput"));
     assert!(report.contains("Command approval required"));
+    assert!(report.contains(r#"["ls","-R"]"#));
 }
 
 #[test]

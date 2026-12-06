@@ -33,3 +33,5 @@
 | 合计 | **12,290** | **45** | **0** | **¥0.099580** |
 
 三次请求均收到完整终止用量回执。运行耗时 20.63 秒，没有未结算预留或超预算。费用按回执及智谱 API 公开费率折算。此次 `NeedsInput` 是该运行的终态，付费运行次数为 1。 [智谱 API 定价](https://docs.bigmodel.cn/cn/guide/start/pricing)
+
+[后续修复 JG-0232](../JG-0232-discovery-recovery/README.md)

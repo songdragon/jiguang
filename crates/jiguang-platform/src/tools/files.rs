@@ -99,6 +99,18 @@ pub(super) fn is_missing(root: &Path, path: &Path) -> bool {
     matches!(entry, Err(error) if error.kind() == io::ErrorKind::NotFound)
 }
 
+/// Check an empty listing scope without following symlinks or enumerating its contents.
+pub(super) fn is_directory(root: &Path, path: &Path) -> io::Result<bool> {
+    let entry = parent(root, path, false).and_then(|(dir, name)| {
+        fs::statat(&dir, name, AtFlags::SYMLINK_NOFOLLOW).map_err(io_error)
+    });
+    match entry {
+        Ok(stat) => Ok(FileType::from_raw_mode(stat.st_mode) == FileType::Directory),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
 fn read_entry(dir: &File, name: &OsStr) -> io::Result<(Vec<u8>, u32)> {
     let file = open_file(dir, name)?;
     let mode = file_mode(&file)?;

@@ -193,7 +193,9 @@ impl WorkspaceTools<'_> {
             )));
         }
         if let Some(alternative) = discovery_alternative(argv) {
-            return Err(error(alternative));
+            return Err(error(format!(
+                "Command was rejected before execution. {alternative}"
+            )));
         }
         Err(ToolResult::new(
             ToolStatus::NeedsApproval,
@@ -449,6 +451,9 @@ impl WorkspaceTools<'_> {
                 paths.push(path.to_owned());
             }
         }
+        if let Some(scope) = scope.filter(|_| paths.is_empty()) {
+            Self::check_empty_listing_scope(workspace, scope)?;
+        }
         Ok((
             "Git workspace paths (untrusted names):\n".into(),
             serde_json::json!({
@@ -456,6 +461,19 @@ impl WorkspaceTools<'_> {
             })
             .to_string(),
         ))
+    }
+
+    fn check_empty_listing_scope(workspace: &Workspace, scope: &Path) -> Result<(), ToolResult> {
+        if files::is_directory(&workspace.root, scope).map_err(|failure| {
+            error(format!(
+                "Cannot list workspace directory {scope:?}: {failure}. {LIST_FILES_GUIDANCE}"
+            ))
+        })? {
+            return Ok(());
+        }
+        Err(error(format!(
+            "No workspace directory matches {scope:?}. {LIST_FILES_GUIDANCE}"
+        )))
     }
 
     fn search(
@@ -717,18 +735,29 @@ fn patch_file(text: &str, edits: &[&FileEdit]) -> Result<String, ToolResult> {
     Ok(changed)
 }
 
+fn plain_discovery_path(arg: &str) -> bool {
+    !arg.starts_with('-') && (arg == "." || files::validate_path(Path::new(arg)).is_ok())
+}
+
+fn ls_discovery_args(args: &[String]) -> bool {
+    // Recognize only the leading long/all display flags. This routes to an
+    // error with a built-in tool hint and never grants shell execution.
+    args.iter()
+        .skip_while(|arg| {
+            arg.strip_prefix('-').is_some_and(|flags| {
+                !flags.is_empty() && flags.bytes().all(|flag| matches!(flag, b'l' | b'a'))
+            })
+        })
+        .all(|arg| plain_discovery_path(arg))
+}
+
 fn discovery_alternative(argv: &[String]) -> Option<&'static str> {
     let (program, args) = argv.split_first()?;
-    let plain_path = |arg: &String| {
-        !arg.starts_with('-') && (arg == "." || files::validate_path(Path::new(arg)).is_ok())
-    };
     match (program.as_str(), args) {
-        ("ls", paths) if paths.iter().all(plain_path) => Some(
-            "Command was rejected before execution. Use list_files with path=null for the root or one workspace-relative directory per call.",
-        ),
-        ("cat", [path]) if plain_path(path) => Some(
-            "Command was rejected before execution. Use read_file with the workspace-relative path and an optional line range.",
-        ),
+        ("ls", args) if ls_discovery_args(args) => Some(LIST_FILES_GUIDANCE),
+        ("cat", [path]) if plain_discovery_path(path) => {
+            Some("Use read_file with the workspace-relative path and an optional line range.")
+        }
         ("git", [command]) if command == "status" => Some(DISCOVERY_WITHOUT_GIT),
         ("git", [command, flag])
             if command == "status" && matches!(flag.as_str(), "-s" | "--short") =>
@@ -739,7 +768,8 @@ fn discovery_alternative(argv: &[String]) -> Option<&'static str> {
     }
 }
 
-const DISCOVERY_WITHOUT_GIT: &str = "Command was rejected before execution. For repository discovery, use list_files, search, or read_file. If Git status itself is required, ask the user to authorize that exact command.";
+const LIST_FILES_GUIDANCE: &str = r#"Call list_files with {} or {"path":null} for the workspace root. Use {"path":"crates"} for a workspace-relative subdirectory."#;
+const DISCOVERY_WITHOUT_GIT: &str = "For repository discovery, use list_files, search, or read_file. If Git status itself is required, ask the user to authorize that exact command.";
 
 fn validate_expected_sha256(path: &str, digest: &str) -> Result<(), ToolResult> {
     if digest.len() != 64 || !digest.bytes().all(|byte| byte.is_ascii_hexdigit()) {
@@ -803,6 +833,8 @@ mod tests {
     fn ungranted_discovery_has_a_built_in_alternative() {
         for (argv, replacement) in [
             (&["ls"][..], "list_files"),
+            (&["ls", "-la"], "list_files with {}"),
+            (&["ls", "-a", "-l", "crates"], "list_files"),
             (&["ls", "crates/core", "crates/cli"], "list_files"),
             (&["cat", "docs/design.md"], "read_file"),
             (&["git", "status", "--short"], "search"),
@@ -812,6 +844,10 @@ mod tests {
         }
         for argv in [
             &["ls", "..", "src"][..],
+            &["ls", "-la", "../src"],
+            &["ls", "-la", "/tmp"],
+            &["ls", "-la", "--help"],
+            &["ls", "-R"],
             &["cat", "/etc/hosts"],
             &["cat", "-n", "README.md"],
             &["sh", "-c", "ls > blocked"],
@@ -916,6 +952,11 @@ mod tests {
         let fixture = tempfile::tempdir().unwrap();
         let root = fixture.path().join("work");
         std::fs::create_dir_all(root.join("src")).unwrap();
+        std::fs::create_dir(root.join("empty")).unwrap();
+        let outside = fixture.path().join("outside");
+        std::fs::create_dir(&outside).unwrap();
+        std::fs::write(outside.join("private.rs"), "").unwrap();
+        std::os::unix::fs::symlink(&outside, root.join("linked")).unwrap();
         std::fs::write(root.join("src/lib.rs"), "").unwrap();
         std::fs::write(root.join("README.md"), "").unwrap();
         assert!(
@@ -943,6 +984,19 @@ mod tests {
         let (_, source) = WorkspaceTools::list_files(&workspace, Some("src"), &work).unwrap();
         assert!(source.contains("src/lib.rs"));
         assert!(!source.contains("README.md"));
+        let (_, empty) = WorkspaceTools::list_files(&workspace, Some("empty"), &work).unwrap();
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&empty).unwrap()["paths"],
+            serde_json::json!([])
+        );
+        for missing in ["null", r#"{"path": "."}"#, "src/missing"] {
+            let failure = WorkspaceTools::list_files(&workspace, Some(missing), &work).unwrap_err();
+            assert_eq!(failure.status, ToolStatus::Error);
+            assert!(failure.output.contains("No workspace directory matches"));
+            assert!(failure.output.contains("list_files with {}"));
+        }
+        let bad = WorkspaceTools::list_files(&workspace, Some("linked/child"), &work).unwrap_err();
+        assert!(!bad.output.contains("private.rs"));
         for invalid in ["/", "..", "src/../README.md", ".git"] {
             assert!(WorkspaceTools::list_files(&workspace, Some(invalid), &work).is_err());
         }
