@@ -1,0 +1,148 @@
+{
+  "model": "glm-5.4",
+  "profile": "baseline-v4",
+  "freeze_sha256": "7ec7196ae24fc0ff3140f7f191b71c233457e10828129fb62a5015dfe1fa171e",
+  "driver_sha256": "52d0af0461a30f47f5a6507de80ecb12b6d4cf79556ab5a0a1e7ec41c2f4d0a0",
+  "offline_sha256": "d1bd4e356f1d6dfa5a7fe87acd31ecd6b4d6c04c1ecae4e6cddfe0d88db9d127",
+  "authorized_cap_cny": "12.00",
+  "outcome": "needs_input",
+  "stop": null,
+  "requests": 3,
+  "complete_usage_receipts": 3,
+  "input_tokens": 12290,
+  "output_tokens": 45,
+  "cache_read_tokens": 0,
+  "cache_read_receipts": 3,
+  "priced_cny": "0.099580",
+  "held_cny": null,
+  "elapsed_seconds": 20.63,
+  "patch_bytes": 0,
+  "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "metrics": {
+    "first_successful_write_turn": null,
+    "writes": 0,
+    "verification_tools": 0,
+    "failed_verification_tools": 0,
+    "duplicate_read_observations": 0
+  },
+  "independent": {
+    "passed": false,
+    "outcome": "empty_patch",
+    "build": null,
+    "format": null,
+    "clippy": null,
+    "regression": null,
+    "behavior_passes": 0,
+    "behavior_cases": 0
+  },
+  "receipts": [
+    {
+      "attempt": 1,
+      "request_sha256": "afbb60721747f8d003668c6b11c605b2442103b6f25b06bb259b43f6732f546b",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 22071,
+      "reserved_output": 16384,
+      "reserved_cny": "0.63532",
+      "input_tokens": 4045,
+      "output_tokens": 12,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": null,
+      "fee_cny": "0.032696",
+      "result": "forwarded_to_messages_decoder"
+    },
+    {
+      "attempt": 2,
+      "request_sha256": "ca7f6b37b43fb84a80b728d7fb640b9510f3f687ecf5a3996c3fcd959acbefa8",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 22487,
+      "reserved_output": 16384,
+      "reserved_cny": "0.638648",
+      "input_tokens": 4096,
+      "output_tokens": 16,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": null,
+      "fee_cny": "0.033216",
+      "result": "forwarded_to_messages_decoder"
+    },
+    {
+      "attempt": 3,
+      "request_sha256": "39302b9f711995d8fede356b1a473543e92deb407f5f6fa3c7b7001d664341c1",
+      "terminal": true,
+      "model": "glm-5.4",
+      "reserved_input": 22916,
+      "reserved_output": 16384,
+      "reserved_cny": "0.64208",
+      "input_tokens": 4149,
+      "output_tokens": 17,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": null,
+      "fee_cny": "0.033668",
+      "result": "forwarded_to_messages_decoder"
+    }
+  ],
+  "timeline": [
+    {
+      "round": 3,
+      "kind": "settled",
+      "outcome": "needs_input",
+      "message": "Command approval required. Use resume --allow-command with this exact JSON argv: [\"ls\",\"-la\"]",
+      "missing_checks": [
+        "compile",
+        "format"
+      ]
+    }
+  ],
+  "candidate_commit": "459f772d273f9c65524bfc221d131d27840144e8",
+  "evaluation": {
+    "input": 1080000,
+    "output": 120000,
+    "output_per_request": 32768,
+    "steps": 24,
+    "tools": 100,
+    "seconds": 3000,
+    "arms": [
+      "baseline-v4"
+    ]
+  },
+  "observations": [
+    {
+      "round": 1,
+      "tool": "list_files",
+      "arguments": {
+        "path": "null"
+      },
+      "status": "ok",
+      "observation": "{\"limited\":false,\"paths\":[]}"
+    },
+    {
+      "round": 2,
+      "tool": "list_files",
+      "arguments": {
+        "path": "{\"path\": \".\"}"
+      },
+      "status": "ok",
+      "observation": "{\"limited\":false,\"paths\":[]}"
+    },
+    {
+      "round": 3,
+      "tool": "run_command",
+      "arguments": {
+        "argv": [
+          "ls",
+          "-la"
+        ]
+      },
+      "status": "needs_approval",
+      "observation": "Command approval required. Use resume --allow-command with this exact JSON argv: [\"ls\",\"-la\"]"
+    }
+  ],
+  "observed_milestones": {
+    "solution_acceptance_round": null,
+    "automatic_plan_dispatch_round": null,
+    "first_connected_write_round": null,
+    "immediate_post_write_verify_round": null,
+    "independent_behavior_cases_executed": 0
+  }
+}
