@@ -2015,14 +2015,7 @@ async fn execute_batch(
                 change_plan::record_selection(snapshot)
             }
             (None, Ok(_)) if let ToolCall::SubmitSolution { solution: proposal } = &intent.call => {
-                let anchors = proposal
-                    .evidence
-                    .iter()
-                    .map(|entry| (entry.path.as_str(), entry.sha256.as_str()));
-                let snapshot = match solution::confirm_sources(anchors, tools, work) {
-                    Ok(()) => tools.snapshot(work).await,
-                    Err(error) => Err(error),
-                };
+                let snapshot = solution::submission_snapshot(proposal, tools, work).await;
                 solution::record_submission(&intent, proposal, ledger, snapshot)
             }
             (None, Ok(_)) => {

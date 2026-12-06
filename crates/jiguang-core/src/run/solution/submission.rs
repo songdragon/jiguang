@@ -3,8 +3,8 @@ use std::collections::BTreeSet;
 
 use crate::{
     event::Ledger,
-    ports::{ToolCall, ToolStatus},
-    solution::{BehaviorCheck, Solution, SourceEvidence, Step},
+    ports::{ChangePlan, SourceAnchor, ToolCall, ToolExchange, ToolStatus},
+    solution::{BehaviorCheck, Solution, Step},
 };
 
 use super::{Run, behavior, change_plan, evidence, state::State};
@@ -20,12 +20,37 @@ fn unique<'a>(ids: impl Iterator<Item = &'a str>) -> bool {
 }
 
 pub(super) fn validate_submission(
-    solution: &Solution,
+    solution: &mut Solution,
     ledger: &Ledger,
     run: &Run,
     state: Option<&State<'_>>,
 ) -> Result<(), String> {
+    validate_contract(solution)?;
+    let (anchors, evidence_issues) = bind_evidence(solution, ledger);
+    let step_issues = solution
+        .steps
+        .iter()
+        .enumerate()
+        .flat_map(|(index, step)| {
+            step_errors(step, solution, &anchors, ledger, run)
+                .into_iter()
+                .map(move |(field, message)| format!("solution.steps[{index}].{field}: {message}"))
+        })
+        .collect::<Vec<_>>();
+    if !evidence_issues.is_empty() || !step_issues.is_empty() {
+        return Err(submission_feedback(&evidence_issues, &step_issues));
+    }
     validate_revision(solution, state, ledger)?;
+    validate_outcomes(solution, state)?;
+    for (source, anchor) in solution.evidence.iter_mut().zip(anchors) {
+        let anchor = anchor.ok_or("The solution contains an unbound read receipt.")?;
+        source.path = Some(anchor.path);
+        source.sha256 = Some(anchor.sha256);
+    }
+    Ok(())
+}
+
+fn validate_contract(solution: &Solution) -> Result<(), String> {
     let problem = &solution.problem;
     let approach = &solution.approach;
     if !required_text(&problem.current)
@@ -56,26 +81,15 @@ pub(super) fn validate_submission(
     {
         return Err("Provide distinct source evidence IDs.".into());
     }
-    for (index, source) in solution.evidence.iter().enumerate() {
-        evidence::validate(ledger, source).map_err(|(field, message)| {
-            format!(
-                "solution.evidence[{index}].{field}: {message} Keep the other fields and resubmit."
-            )
-        })?;
-        if !required_text(&source.finding) {
-            return Err(format!(
-                "solution.evidence[{index}].finding: Describe what this source establishes in 1–4096 bytes."
-            ));
-        }
-    }
     if !(1..=12).contains(&solution.steps.len())
         || !unique(solution.steps.iter().map(|step| step.id.as_str()))
     {
         return Err("Provide ordered steps with distinct IDs.".into());
     }
-    for step in &solution.steps {
-        validate_step(step, solution, ledger, run)?;
-    }
+    Ok(())
+}
+
+fn validate_outcomes(solution: &Solution, state: Option<&State<'_>>) -> Result<(), String> {
     let wired = |id: &str| {
         solution
             .steps
@@ -85,7 +99,8 @@ pub(super) fn validate_submission(
     let already_implemented = |id: &str| {
         state.is_some_and(|state| state.completed_outcomes().any(|covered| covered == id))
     };
-    if let Some(item) = problem
+    if let Some(item) = solution
+        .problem
         .expected
         .iter()
         .find(|item| !wired(&item.id) && !already_implemented(&item.id))
@@ -96,6 +111,36 @@ pub(super) fn validate_submission(
         ));
     }
     Ok(())
+}
+
+fn bind_evidence(solution: &Solution, ledger: &Ledger) -> (Vec<Option<SourceAnchor>>, Vec<String>) {
+    let mut issues = Vec::new();
+    let anchors = solution.evidence.iter().enumerate().map(|(index, source)| {
+        let anchor = evidence::bind(ledger, source).map_err(|(field, message)| {
+            issues.push(format!("solution.evidence[{index}].{field}: {message}"));
+        }).ok();
+        if !required_text(&source.finding) {
+            issues.push(format!("solution.evidence[{index}].finding: Describe what this source establishes in 1–4096 bytes."));
+        }
+        anchor
+    }).collect();
+    (anchors, issues)
+}
+
+fn submission_feedback(evidence: &[String], steps: &[String]) -> String {
+    // Reserve room for both kinds even when one evidence list has many bad citations.
+    let mut lines = Vec::new();
+    for index in 0..2 {
+        lines.extend(evidence.get(index).map(String::as_str));
+        lines.extend(steps.get(index).map(String::as_str));
+    }
+    let mut message = lines.join("\n");
+    let remaining = evidence.len() + steps.len() - lines.len();
+    if remaining > 0 {
+        message.push_str(&format!("\n{remaining} more diagnostics remain."));
+    }
+    message.push_str("\nKeep the other fields and resubmit the complete solution.");
+    message
 }
 
 fn validate_revision(
@@ -151,7 +196,7 @@ fn validate_revision(
             )
             && !behavior::environment_failure(entry);
         let source = solution.evidence.iter().any(|source| {
-            &source.read_execution_id == id && evidence::validate(ledger, source).is_ok()
+            &source.read_execution_id == id && evidence::bind(ledger, source).is_ok()
         }) && state
             .accepted
             .solution
@@ -167,12 +212,38 @@ fn validate_revision(
     Ok(())
 }
 
-fn validate_step(
+fn step_errors(
     step: &Step,
     solution: &Solution,
+    anchors: &[Option<SourceAnchor>],
     ledger: &Ledger,
     run: &Run,
-) -> Result<(), String> {
+) -> Vec<(&'static str, String)> {
+    let mut issues = Vec::new();
+    let cited = step
+        .evidence_ids
+        .iter()
+        .map(|id| solution.evidence.iter().position(|source| &source.id == id))
+        .collect::<Option<Vec<_>>>();
+    let plan = step.change_plan(
+        cited
+            .iter()
+            .flatten()
+            .filter_map(|index| anchors[*index].clone())
+            .collect(),
+    );
+    let mut invalid_entrypoint = false;
+    for (field, message) in change_plan::definition_errors(&plan, ledger) {
+        invalid_entrypoint |= field == "entrypoint";
+        issues.push((
+            field,
+            if field == "entrypoint" {
+                entrypoint_feedback(&plan, message)
+            } else {
+                message.into()
+            },
+        ));
+    }
     if step.covers.is_empty()
         || !unique(step.covers.iter().map(String::as_str))
         || step
@@ -180,44 +251,104 @@ fn validate_step(
             .iter()
             .any(|id| !solution.problem.expected.iter().any(|item| &item.id == id))
     {
-        return Err(format!(
-            "Step {:?} must cover a defined observable result.",
-            step.id
+        issues.push((
+            "covers",
+            "Select distinct IDs of defined observable results.".into(),
         ));
     }
-    let anchors = step
-        .evidence_ids
+    if let Some((field, message)) = step_evidence_error(
+        step,
+        &plan,
+        cited.is_some(),
+        invalid_entrypoint,
+        ledger.current_revision_source(),
+    ) {
+        issues.push((field, message));
+    }
+    issues.extend(behavior_check_errors(step, ledger, run));
+    issues
+}
+
+fn step_evidence_error(
+    step: &Step,
+    plan: &ChangePlan,
+    all_ids_known: bool,
+    invalid_entrypoint: bool,
+    source: &[ToolExchange],
+) -> Option<(&'static str, String)> {
+    if !all_ids_known || !(1..=6).contains(&step.evidence_ids.len()) {
+        return Some((
+            "evidence_ids",
+            "Cite one to six IDs from solution.evidence.".into(),
+        ));
+    }
+    if plan.evidence.len() != step.evidence_ids.len() || invalid_entrypoint {
+        // Existing errors already explain why the source path cannot be checked.
+        return None;
+    }
+    if !plan
+        .evidence
         .iter()
-        .map(|id| {
-            solution
-                .evidence
-                .iter()
-                .find(|source| &source.id == id)
-                .map(SourceEvidence::anchor)
-        })
-        .collect::<Option<Vec<_>>>()
-        .ok_or_else(|| format!("Step {:?} refers to unknown evidence.", step.id))?;
-    let plan = step.change_plan(anchors);
-    change_plan::validate_definition(&plan, ledger, ledger.current_revision_source())
-        .map_err(|msg| format!("Step {:?}: {msg}", step.id))?;
-    if let Some(check) = &step.behavior_check {
-        let permitted = match check {
-            BehaviorCheck::Registered { criterion_id, .. } => {
-                ledger.task.criterion(criterion_id).is_some()
-            }
-            BehaviorCheck::AuthorizedCommand { argv, .. } => ledger
+        .any(|anchor| anchor.path == plan.entrypoint)
+    {
+        return Some((
+            "entrypoint",
+            entrypoint_feedback(
+                plan,
+                "The entry-point file needs a current citation in this step.",
+            ),
+        ));
+    }
+    change_plan::validate_evidence(plan, source)
+        .err()
+        .map(|message| ("evidence_ids", message.into()))
+}
+
+fn entrypoint_feedback(plan: &ChangePlan, message: &str) -> String {
+    let paths = plan
+        .evidence
+        .iter()
+        .map(|anchor| &anchor.path)
+        .filter(|path| plan.paths.contains(path) && change_plan::workspace_path(path))
+        .collect::<BTreeSet<_>>();
+    let candidates = serde_json::json!(paths).to_string();
+    if paths.is_empty() || candidates.len() > 180 {
+        return message.into();
+    }
+    format!("{message} Entry-point candidates: {candidates}")
+}
+
+fn behavior_check_errors(step: &Step, ledger: &Ledger, run: &Run) -> Vec<(&'static str, String)> {
+    let Some(check) = &step.behavior_check else {
+        return Vec::new();
+    };
+    let mut issues = Vec::new();
+    match check {
+        BehaviorCheck::Registered { criterion_id, .. }
+            if ledger.task.criterion(criterion_id).is_none() =>
+        {
+            issues.push((
+                "behavior_check.criterion_id",
+                "Select a registered criterion ID.".into(),
+            ));
+        }
+        BehaviorCheck::AuthorizedCommand { argv, .. }
+            if !ledger
                 .task
                 .allowed_commands
                 .iter()
                 .chain(&run.granted_commands)
-                .any(|allowed| allowed == argv),
-        };
-        if !permitted || !required_text(check.expected_signal()) {
-            return Err(format!(
-                "Step {:?} needs a registered criterion or exact authorized argv and an expected behavior signal.",
-                step.id
-            ));
+                .any(|allowed| allowed == argv) =>
+        {
+            issues.push(("behavior_check.argv", "Use exact authorized argv.".into()));
         }
+        _ => {}
     }
-    Ok(())
+    if !required_text(check.expected_signal()) {
+        issues.push((
+            "behavior_check.expected_signal",
+            "Describe an observable expected signal.".into(),
+        ));
+    }
+    issues
 }

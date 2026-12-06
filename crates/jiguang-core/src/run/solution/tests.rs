@@ -151,25 +151,25 @@ fn accepts_only_current_read_and_existing_command_grant() {
     let mut ledger = ledger();
     ledger.history.push(read("read", DIGEST));
     let run = run();
-    let proposal = proposal();
-    validate_submission(&proposal, &ledger, &run, None).unwrap();
+    let mut proposal = proposal();
+    validate_submission(&mut proposal, &ledger, &run, None).unwrap();
     let mut spoof = proposal.clone();
     spoof.evidence[0].read_execution_id = "fake-receipt".into();
     assert!(
-        validate_submission(&spoof, &ledger, &run, None)
+        validate_submission(&mut spoof, &ledger, &run, None)
             .unwrap_err()
             .starts_with("solution.evidence[0].read_execution_id:")
     );
     let mut revoked = run.clone();
     revoked.granted_commands.clear();
     assert!(
-        validate_submission(&proposal, &ledger, &revoked, None)
+        validate_submission(&mut proposal, &ledger, &revoked, None)
             .unwrap_err()
             .contains("exact authorized argv")
     );
     ledger.history.push(read("new-read", &"f".repeat(64)));
     assert!(
-        validate_submission(&proposal, &ledger, &run, None)
+        validate_submission(&mut proposal, &ledger, &run, None)
             .unwrap_err()
             .contains("version is stale")
     );
@@ -184,27 +184,92 @@ fn citation_feedback_is_scoped_to_the_failed_field_and_exact_read() {
     ledger.history.push(original);
     let mut proposal = proposal();
     proposal.evidence[0].symbol = "Action::Status".into();
-    let error = validate_submission(&proposal, &ledger, &run, None).unwrap_err();
+    let error = validate_submission(&mut proposal, &ledger, &run, None).unwrap_err();
     assert!(error.starts_with("solution.evidence[0].symbol:"));
     assert!(error.contains("L1 \"Status {\""));
     proposal.evidence[0].symbol = "Status {".into();
-    validate_submission(&proposal, &ledger, &run, None).unwrap();
+    validate_submission(&mut proposal, &ledger, &run, None).unwrap();
 
     for symbol in ["Ledger::apply", "fn apply(", "[preview truncated]", " "] {
         proposal.evidence[0].symbol = symbol.into();
-        let error = validate_submission(&proposal, &ledger, &run, None).unwrap_err();
+        let error = validate_submission(&mut proposal, &ledger, &run, None).unwrap_err();
         assert!(error.starts_with("solution.evidence[0].symbol:"));
         assert!(!error.contains("L2") && !error.contains("fn apply("));
     }
-    proposal.evidence[0].path = "src/other.rs".into();
-    let error = validate_submission(&proposal, &ledger, &run, None).unwrap_err();
+    proposal.evidence[0].path = Some("src/other.rs".into());
+    let error = validate_submission(&mut proposal, &ledger, &run, None).unwrap_err();
     assert!(error.starts_with("solution.evidence[0].path:"));
     assert!(error.contains(SOURCE) && !error.contains("Status"));
-    proposal.evidence[0].path = SOURCE.into();
-    proposal.evidence[0].sha256 = "wrong".into();
-    let error = validate_submission(&proposal, &ledger, &run, None).unwrap_err();
+    proposal.evidence[0].path = Some(SOURCE.into());
+    proposal.evidence[0].sha256 = Some("wrong".into());
+    let error = validate_submission(&mut proposal, &ledger, &run, None).unwrap_err();
     assert!(error.starts_with("solution.evidence[0].sha256:"));
     assert!(error.contains(DIGEST) && !error.contains("Status"));
+}
+
+#[test]
+fn compact_evidence_and_legacy_evidence_bind_to_the_same_plan() {
+    let mut ledger = ledger();
+    let run = run();
+    ledger.history.push(read("read", DIGEST));
+    let legacy = proposal();
+    let mut compact = legacy.clone();
+    compact.evidence[0].path = None;
+    compact.evidence[0].sha256 = None;
+    let wire = json!({"solution": compact});
+    for key in ["path", "sha256"] {
+        let mut invalid = wire.clone();
+        invalid["solution"]["evidence"][0][key] = serde_json::Value::Null;
+        let message = crate::solution::decode_submission(&invalid).unwrap_err();
+        assert!(message.contains(&format!("solution.evidence[0].{key}")));
+    }
+    let ToolCall::SubmitSolution {
+        solution: mut decoded,
+    } = crate::solution::decode_submission(&wire).unwrap()
+    else {
+        panic!("expected a proposal")
+    };
+    validate_submission(&mut decoded, &ledger, &run, None).unwrap();
+    assert_eq!(*decoded, legacy);
+
+    ledger.history.push(read("new-read", &"a".repeat(64)));
+    assert!(
+        validate_submission(&mut compact, &ledger, &run, None)
+            .unwrap_err()
+            .contains("version is stale")
+    );
+}
+
+#[test]
+fn reports_evidence_and_step_errors_together_without_resolving_ambiguous_paths() {
+    let mut ledger = ledger();
+    let run = run();
+    ledger.history.push(read("read", DIGEST));
+    let mut other = read("other", DIGEST);
+    let ToolCall::ReadFile { path, .. } = &mut other.intent.call else {
+        unreachable!()
+    };
+    *path = "src/other.rs".into();
+    ledger.history.push(other);
+    let mut proposal = proposal();
+    let mut second = proposal.evidence[0].clone();
+    second.id = "second".into();
+    second.read_execution_id = "other".into();
+    second.path = None;
+    proposal.evidence.push(second);
+    let mut invalid = proposal.evidence[0].clone();
+    invalid.id = "invalid".into();
+    invalid.sha256 = Some("incorrect".into());
+    proposal.evidence.push(invalid);
+    proposal.steps[0].evidence_ids.push("second".into());
+    proposal.steps[0].paths.push("src/other.rs".into());
+    proposal.steps[0].entrypoint = "Thing::main".into();
+    let diagnostic = validate_submission(&mut proposal, &ledger, &run, None).unwrap_err();
+    assert!(diagnostic.contains("solution.evidence[2].sha256:"));
+    assert!(diagnostic.contains("solution.steps[0].entrypoint:"));
+    assert!(diagnostic.contains("Entry-point candidates: [\"src/main.rs\",\"src/other.rs\"]"));
+    assert_eq!(proposal.steps[0].entrypoint, "Thing::main");
+    assert!(proposal.evidence[1].path.is_none());
 }
 
 #[test]
@@ -214,7 +279,11 @@ fn dispatch_survives_serialized_history_and_schedules_checks_after_real_edits() 
     let initial = snapshot("before");
     let modified = snapshot("after");
     ledger.history.push(read("read", DIGEST));
-    let proposal = proposal();
+    let mut proposal = proposal();
+    proposal.evidence[0].path = None;
+    proposal.evidence[0].sha256 = None;
+    validate_submission(&mut proposal, &ledger, &run, None).unwrap();
+    assert_eq!(proposal.evidence[0].location(), Some((SOURCE, DIGEST)));
     accept(&mut ledger, "proposal", proposal, &initial);
     let call = next_tool(&ledger, &run, &initial).unwrap();
     assert!(
@@ -283,13 +352,13 @@ fn revision_requires_counterevidence_and_preserves_expected_behavior() {
         reason: "The previous implementation assumes the wrong input interface.".into(),
         receipt_ids: vec!["check".into()],
     });
-    validate_submission(&revised, &ledger, &run, Some(&state)).unwrap();
+    validate_submission(&mut revised, &ledger, &run, Some(&state)).unwrap();
     let mut false_claim = revised.clone();
     false_claim.revision_of.as_mut().unwrap().receipt_ids = vec!["fabricated".into()];
-    assert!(validate_submission(&false_claim, &ledger, &run, Some(&state)).is_err());
+    assert!(validate_submission(&mut false_claim, &ledger, &run, Some(&state)).is_err());
     false_claim = revised.clone();
     false_claim.problem.expected[0].observation = "Skip the requested output.".into();
-    assert!(validate_submission(&false_claim, &ledger, &run, Some(&state)).is_err());
+    assert!(validate_submission(&mut false_claim, &ledger, &run, Some(&state)).is_err());
     accept(&mut ledger, "revision", revised, &workspace);
     let next = next_tool(&ledger, &run, &workspace).unwrap();
     assert!(
@@ -301,7 +370,10 @@ fn revision_requires_counterevidence_and_preserves_expected_behavior() {
 #[test]
 fn check_failure_opens_bounded_read_only_counterevidence() {
     let proposal = proposal();
-    let plan = proposal.steps[0].change_plan(vec![proposal.evidence[0].anchor()]);
+    let mut ledger = ledger();
+    ledger.history.push(read("read", DIGEST));
+    let anchor = super::evidence::bind(&ledger, &proposal.evidence[0]).unwrap();
+    let plan = proposal.steps[0].change_plan(vec![anchor]);
     let work = snapshot("work");
     let failure = check_receipt(
         ToolCall::VerifyCommand {
@@ -359,6 +431,13 @@ fn directory_queries_do_not_prevent_first_usable_source_reads() {
         },
         provider_call: None,
     };
-    validate_calls(&[accepted_read], &ledger, &run, &snapshot("before"), None).unwrap();
+    validate_calls(
+        &mut [accepted_read],
+        &ledger,
+        &run,
+        &snapshot("before"),
+        None,
+    )
+    .unwrap();
     assert!(guidance(&ledger, &snapshot("before")).contains("first successful source read"));
 }

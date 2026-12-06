@@ -40,19 +40,29 @@ pub struct Expected {
 pub struct SourceEvidence {
     pub id: String,
     pub read_execution_id: String,
-    pub path: String,
-    pub sha256: String,
+    #[serde(
+        default,
+        deserialize_with = "present_string",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub path: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "present_string",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub sha256: Option<String>,
     pub symbol: String,
     pub finding: String,
 }
 
+fn present_string<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Option<String>, D::Error> {
+    String::deserialize(input).map(Some)
+}
+
 impl SourceEvidence {
-    pub(crate) fn anchor(&self) -> SourceAnchor {
-        SourceAnchor {
-            path: self.path.clone(),
-            sha256: self.sha256.clone(),
-            symbol: self.symbol.clone(),
-        }
+    pub(crate) fn location(&self) -> Option<(&str, &str)> {
+        Some((self.path.as_deref()?, self.sha256.as_deref()?))
     }
 }
 
@@ -167,18 +177,12 @@ pub(crate) fn spec() -> ToolSpec {
         &["flow", "invariants", "failure_handling"],
     );
     let source = object(
-        json!({"id":string,"read_execution_id":{"type":"string","minLength":1,"description":"Execution ID of the successful read_file receipt for this exact path and SHA-256."},
-               "path":string,"sha256":string,
+        json!({"id":string,"read_execution_id":{"type":"string","minLength":1,"description":"Execution ID of the successful read_file receipt. The runner binds its exact path and SHA-256."},
+               "path":{"type":"string","minLength":1,"description":"Optional legacy assertion. Must match the receipt path exactly when supplied."},
+               "sha256":{"type":"string","minLength":1,"description":"Optional legacy assertion. Must match the receipt SHA-256 exactly when supplied."},
                "symbol":{"type":"string","minLength":1,"description":"Copy an exact fragment from a complete numbered source line in that receipt, without the line number, markdown delimiters or inferred qualification."},
                "finding":string}),
-        &[
-            "id",
-            "read_execution_id",
-            "path",
-            "sha256",
-            "symbol",
-            "finding",
-        ],
+        &["id", "read_execution_id", "symbol", "finding"],
     );
     let revision = object(
         json!({"solution_id":string,"version":integer,"reason":string,"receipt_ids":array(string.clone(),8)}),
@@ -198,7 +202,7 @@ pub(crate) fn spec() -> ToolSpec {
     );
     let step = object(
         json!({"id":string,"covers":array(string.clone(),16),"behavior":string,
-               "entrypoint":string,"paths":array(string.clone(),6),"evidence_ids":array(string.clone(),6),
+               "entrypoint":{"type":"string","minLength":1,"description":"An existing workspace-relative file path included in both paths and the cited source evidence."},"paths":array(string.clone(),6),"evidence_ids":array(string.clone(),6),
                "criterion_id":string,"behavior_check":{"anyOf":[registered,authorized,{"type":"null"}]},
                "gap":{"anyOf":[gap,{"type":"null"}]}}),
         &[

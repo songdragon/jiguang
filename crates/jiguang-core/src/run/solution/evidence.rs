@@ -1,16 +1,16 @@
 //! Bind proposal citations to actual numbered source in successful tool receipts.
 use crate::{
     event::Ledger,
-    ports::{ToolCall, ToolExchange},
+    ports::{SourceAnchor, ToolCall, ToolExchange},
     solution::SourceEvidence,
 };
 
 use super::change_plan;
 
-pub(super) fn validate(
+pub(super) fn bind(
     ledger: &Ledger,
     evidence: &SourceEvidence,
-) -> Result<(), (&'static str, String)> {
+) -> Result<SourceAnchor, (&'static str, String)> {
     let source = ledger.current_revision_source();
     let (receipt, path, digest) = source
         .iter()
@@ -22,13 +22,17 @@ pub(super) fn validate(
                 "Use the ID of a current successful read_file receipt.".into(),
             )
         })?;
-    if path != evidence.path {
+    if evidence.path.as_deref().is_some_and(|given| given != path) {
         return Err((
             "path",
             format!("This receipt is for {path:?}. Match the path to the receipt."),
         ));
     }
-    if digest != evidence.sha256 {
+    if evidence
+        .sha256
+        .as_deref()
+        .is_some_and(|given| given != digest)
+    {
         return Err((
             "sha256",
             format!("Copy the SHA-256 from this receipt: {digest}."),
@@ -39,11 +43,16 @@ pub(super) fn validate(
     {
         return Err(("read_execution_id", "This source version is stale. Read the same path again and refresh the receipt and SHA-256.".into()));
     }
+    let anchor = SourceAnchor {
+        path: path.into(),
+        sha256: digest.into(),
+        symbol: evidence.symbol.clone(),
+    };
     if !evidence.symbol.trim().is_empty()
         && complete_lines(receipt).any(|(_, code)| code.contains(&evidence.symbol))
-        && change_plan::source_matches(source, &evidence.anchor())
+        && change_plan::source_matches(source, &anchor)
     {
-        return Ok(());
+        return Ok(anchor);
     }
     Err(("symbol", literal_feedback(receipt, &evidence.symbol)))
 }
@@ -82,7 +91,7 @@ fn literal_feedback(receipt: &ToolExchange, supplied: &str) -> String {
             .map(|(line, code)| (line, code.trim()))
             .filter(|(_, code)| code.len() <= 100 && !code.chars().any(char::is_control))
             .take(2)
-            .map(|(line, code)| format!("L{line} {code:?}"))
+            .map(|(line, code)| format!("L{line} {}", serde_json::json!(code)))
             .collect();
         if !candidates.is_empty() {
             message.push_str(" Visible candidates: ");

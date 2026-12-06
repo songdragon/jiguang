@@ -414,24 +414,42 @@ pub(super) fn validate_definition(
     ledger: &Ledger,
     source: &[ToolExchange],
 ) -> Result<(), &'static str> {
-    if plan.behavior.trim().is_empty()
-        || plan.behavior.len() > 512
-        || !workspace_path(&plan.entrypoint)
-        || plan.paths.is_empty()
+    if let Some((_, message)) = definition_errors(plan, ledger).next() {
+        return Err(message);
+    }
+    validate_evidence(plan, source)
+}
+
+pub(super) fn definition_errors(
+    plan: &ChangePlan,
+    ledger: &Ledger,
+) -> impl Iterator<Item = (&'static str, &'static str)> {
+    let invalid_paths = plan.paths.is_empty()
         || plan.paths.len() > 6
         || plan.paths.iter().any(|path| !workspace_path(path))
-        || plan.paths.iter().collect::<BTreeSet<_>>().len() != plan.paths.len()
-        || !plan.paths.contains(&plan.entrypoint)
-    {
-        return Err(
-            "Specify one behavior and up to six unique workspace paths including the existing entry point.",
-        );
-    }
-    if ledger.task.criterion(&plan.criterion_id).is_none() {
-        return Err("Select a registered criterion ID from the current task.");
-    }
-    validate_evidence(plan, source)?;
-    Ok(())
+        || plan.paths.iter().collect::<BTreeSet<_>>().len() != plan.paths.len();
+    [
+        (plan.behavior.trim().is_empty() || plan.behavior.len() > 512, "behavior",
+            "Describe one observable behavior in at most 512 bytes."),
+        (!workspace_path(&plan.entrypoint) || !plan.paths.contains(&plan.entrypoint), "entrypoint",
+            "Select an existing workspace-relative file path from this step's paths and cited source."),
+        (invalid_paths, "paths", "Provide one to six unique workspace-relative paths."),
+        (ledger.task.criterion(&plan.criterion_id).is_none(), "criterion_id",
+            "Select a registered criterion ID from the current task."),
+        (plan.gap.as_ref().is_some_and(invalid_gap), "gap",
+            "Declare one source gap with a concrete question, a literal and a range of at most 120 inclusive lines."),
+    ].into_iter().filter_map(|(invalid, field, message)| invalid.then_some((field, message)))
+}
+
+fn invalid_gap(gap: &SourceGap) -> bool {
+    !workspace_path(&gap.path)
+        || gap.start_line == 0
+        || gap.end_line < gap.start_line
+        || gap.end_line - gap.start_line >= GAP_LINES
+        || gap.question.trim().is_empty()
+        || gap.question.len() > 512
+        || gap.symbol.trim().is_empty()
+        || gap.symbol.len() > 160
 }
 
 pub(super) fn solution_gap(plan: &ChangePlan, progress: &[ToolExchange]) -> Option<SourceGap> {
@@ -462,7 +480,10 @@ pub(super) fn scoped_write(call: &ToolCall) -> bool {
     )
 }
 
-fn validate_evidence(plan: &ChangePlan, source: &[ToolExchange]) -> Result<(), &'static str> {
+pub(super) fn validate_evidence(
+    plan: &ChangePlan,
+    source: &[ToolExchange],
+) -> Result<(), &'static str> {
     if plan.evidence.is_empty()
         || plan.evidence.len() > 6
         || !plan
@@ -478,20 +499,6 @@ fn validate_evidence(plan: &ChangePlan, source: &[ToolExchange]) -> Result<(), &
     {
         return Err(
             "Cite current read_file evidence. Include the entry-point path, SHA-256 and a literal shown in its numbered source.",
-        );
-    }
-    if plan.gap.as_ref().is_some_and(|gap| {
-        !workspace_path(&gap.path)
-            || gap.start_line == 0
-            || gap.end_line < gap.start_line
-            || gap.end_line - gap.start_line >= GAP_LINES
-            || gap.question.trim().is_empty()
-            || gap.question.len() > 512
-            || gap.symbol.trim().is_empty()
-            || gap.symbol.len() > 160
-    }) {
-        return Err(
-            "Declare one source gap with a concrete question, a literal and a range of at most 120 inclusive lines.",
         );
     }
     Ok(())

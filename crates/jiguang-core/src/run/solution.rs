@@ -26,9 +26,13 @@ use state::{Selected, State};
 use submission::validate_submission;
 
 fn live_anchor(source: &[ToolExchange], evidence: &SourceEvidence) -> Option<SourceAnchor> {
-    let mut anchor = evidence.anchor();
-    let latest = change_plan::recent_file(source, &anchor.path)?;
-    anchor.sha256 = latest.file_version()?.1.into();
+    let (path, _) = evidence.location()?;
+    let latest = change_plan::recent_file(source, path)?;
+    let anchor = SourceAnchor {
+        path: path.into(),
+        sha256: latest.file_version()?.1.into(),
+        symbol: evidence.symbol.clone(),
+    };
     change_plan::source_matches(source, &anchor).then_some(anchor)
 }
 
@@ -138,7 +142,7 @@ pub(super) fn validate_reply(
 }
 
 fn validate_calls(
-    calls: &[ToolRequest],
+    calls: &mut [ToolRequest],
     ledger: &Ledger,
     run: &Run,
     workspace: &Snapshot,
@@ -173,7 +177,8 @@ fn validate_calls(
                     focused_read(&request.call, |path| {
                         step.paths.iter().any(|target| target == path)
                             || state.accepted.solution.evidence.iter().any(|source| {
-                                source.path == path && step.evidence_ids.contains(&source.id)
+                                source.path.as_deref() == Some(path)
+                                    && step.evidence_ids.contains(&source.id)
                             })
                     })
                 }) {
@@ -330,6 +335,21 @@ pub(super) fn confirm_sources<'a>(
         }
     }
     Ok(())
+}
+
+pub(super) async fn submission_snapshot(
+    proposal: &crate::solution::Solution,
+    tools: &mut impl ToolExecutor,
+    work: &WorkControl,
+) -> Result<Snapshot, String> {
+    let locations = proposal
+        .evidence
+        .iter()
+        .map(SourceEvidence::location)
+        .collect::<Option<Vec<_>>>()
+        .ok_or("The solution contains an unbound read receipt.")?;
+    confirm_sources(locations.into_iter(), tools, work)?;
+    tools.snapshot(work).await
 }
 
 pub(super) fn guidance(ledger: &Ledger, workspace: &Snapshot) -> String {
