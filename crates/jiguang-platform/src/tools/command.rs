@@ -67,6 +67,24 @@ pub(super) fn empty_regression(argv: &[String], file: &Path, stdout: &Captured) 
         && output.lines().any(|line| line == "running 0 tests")
 }
 
+pub(super) fn empty_behavior_check(argv: &[String], stdout: &Captured) -> bool {
+    if stdout.truncated || !matches!(argv, [cargo, test, ..] if cargo == "cargo" && test == "test")
+    {
+        return false;
+    }
+    let output = String::from_utf8_lossy(&stdout.bytes);
+    let mut summaries = output
+        .lines()
+        .filter(|line| line.starts_with("test result: "));
+    summaries.next().is_some_and(empty_summary)
+        && summaries.all(empty_summary)
+        && output.lines().any(|line| line == "running 0 tests")
+}
+
+fn empty_summary(line: &str) -> bool {
+    line.starts_with("test result: ok. 0 passed; 0 failed;")
+}
+
 pub async fn run(
     root: &Path,
     argv: &[String],
@@ -161,6 +179,22 @@ async fn capture(mut reader: impl AsyncRead + Unpin, captured: &mut Captured) ->
 #[cfg(test)]
 mod regression_tests {
     use super::*;
+
+    #[test]
+    fn behavior_check_rejects_cargo_success_when_no_tests_executed() {
+        let args = ["cargo".into(), "test".into(), "missing_filter".into()];
+        let empty = "running 0 tests\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out\n";
+        let output = |bytes: String| Captured {
+            bytes: bytes.into_bytes(),
+            truncated: false,
+        };
+        assert!(empty_behavior_check(&args, &output(empty.repeat(2))));
+        assert!(!empty_behavior_check(
+            &args,
+            &output(format!("{empty}test result: ok. 1 passed; 0 failed;\n"))
+        ));
+        assert!(!empty_behavior_check(&args, &output("completed\n".into())));
+    }
 
     #[test]
     fn empty_results_must_name_the_registered_rust_target() {

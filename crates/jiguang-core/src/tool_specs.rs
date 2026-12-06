@@ -15,6 +15,34 @@ pub struct ToolSpec {
     pub parameters: Value,
 }
 
+impl ToolSpec {
+    pub(crate) fn workflow_guidance(&self) -> Option<&'static str> {
+        match self.name {
+            "apply_patch" => Some("Use apply_patch for a focused change in an existing file."),
+            CREATE_FILE_TOOL => Some("Use create_file when a required file is absent."),
+            "verify" => Some(
+                "Use verify with a registered criterion ID. Its result supplies acceptance evidence.",
+            ),
+            "run_command" => Some(
+                "Use run_command when the task needs an exact authorized command outside the registered checks.",
+            ),
+            _ => None,
+        }
+    }
+}
+
+pub(crate) fn create_file_tool() -> ToolSpec {
+    ToolSpec {
+        name: CREATE_FILE_TOOL,
+        description: "Create an absent UTF-8 file at a workspace-relative path. An existing file is rejected.",
+        parameters: json!({
+            "type": "object", "additionalProperties": false,
+            "properties": {"path": {"type": "string"}, "contents": {"type": "string"}},
+            "required": ["path", "contents"]
+        }),
+    }
+}
+
 pub(crate) fn versioned_edit_tool() -> ToolSpec {
     ToolSpec {
         name: "edit_file",

@@ -636,6 +636,7 @@ mod tests {
                 id: "test".into(),
                 requirement: "Run the regression.".into(),
                 argv: vec!["test".into()],
+                kind: None,
                 after_write: Some(target.into()),
             }],
         };

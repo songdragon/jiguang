@@ -1160,6 +1160,7 @@ mod tests {
                 id: "regression".into(),
                 requirement: "Assert filtering before paging.".into(),
                 argv: vec!["check".into()],
+                kind: None,
                 after_write: Some("tests/paging.rs".into()),
             }],
             allowed_commands: vec![],

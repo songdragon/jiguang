@@ -23,6 +23,7 @@ use crate::{
     profile::ProfileId,
 };
 
+mod behavior;
 mod closeout_format;
 pub(crate) mod contract_review;
 pub(crate) mod delivery;
@@ -37,6 +38,7 @@ mod file_version;
 pub(crate) mod input_calibration;
 mod minimal;
 mod request;
+mod workflow;
 
 use contract_review::{ContractReview, ReviewRepair};
 use diagnostic_repair::{Recovery, RecoveryEntry};
@@ -497,7 +499,9 @@ async fn drive(
     let model_has_commands = (!ledger.task.allowed_commands.is_empty()
         || !run.granted_commands.is_empty())
         && !closeout_format::formatter_only_for_model(ledger, run);
-    let model_tools = run.profile.tools(model_has_commands);
+    let model_tools = run
+        .profile
+        .runtime_tools(model_has_commands, model.preserves_request_prefix());
     loop {
         if cancel.is_cancelled() {
             return Ok((RunOutcome::Cancelled, "Run cancelled.".into()));
@@ -518,6 +522,7 @@ async fn drive(
             return Ok((RunOutcome::BudgetExhausted, reason));
         }
         if let Some(check) = early_checks::next_check(ledger, run.budget.tools)
+            .or_else(|| behavior::next_check(ledger, run))
             .or_else(|| early_checks::after_first_source_edit(ledger, run))
         {
             queue_runtime_tool(ledger, store, check, &mut control.on_event)?;
@@ -698,6 +703,16 @@ async fn drive(
             .as_ref()
             .and_then(delivery::DeliveryBudget::pending_path)
             .filter(|path| !model.preserves_request_prefix() && tools.file_is_missing(path, work));
+        let retry_feedback = if ledger.run_attempts == 0
+            && workspace == run.baseline
+            && !model.preserves_request_prefix()
+        {
+            &ledger.invalid_reply_feedback
+        } else {
+            &feedback
+        };
+        let behavior_feedback = behavior::feedback(ledger, run, &workspace)
+            .map(|behavior| [retry_feedback.as_str(), &behavior].join("\n"));
         let mut context = Context {
             task: &ledger.task,
             project_instructions: project_instructions.as_deref(),
@@ -728,14 +743,7 @@ async fn drive(
             profile: run.profile,
             tools: &model_tools,
             granted_commands: &run.granted_commands,
-            feedback: if ledger.run_attempts == 0
-                && workspace == run.baseline
-                && !model.preserves_request_prefix()
-            {
-                &ledger.invalid_reply_feedback
-            } else {
-                &feedback
-            },
+            feedback: behavior_feedback.as_deref().unwrap_or(retry_feedback),
             last_turn_hit_output_limit: ledger.last_turn_hit_output_limit,
             omitted_tool_exchanges: 0,
             source_history_start: ledger.source_history_start,
@@ -803,6 +811,7 @@ async fn drive(
             review_decision,
             first_action,
             visible_source,
+            advertised_tools,
             token_reservation,
             calibration_sample,
         } = match request::prepare_request(
@@ -946,6 +955,9 @@ async fn drive(
         };
         let decoded_reply = model_reply.is_ok();
         let result = model_reply.and_then(|mut reply| {
+            if let Some(advertised) = &advertised_tools {
+                workflow::validate_tools(&mut reply, advertised)?;
+            }
             if let Some(repair) = &review_repair {
                 normalize_review_edit(&mut reply, repair, ledger, scope)?;
             }

@@ -31,9 +31,10 @@ pub(super) async fn drive(
         profile: run.profile,
         client: model.client_id(),
     };
-    let specs = run
-        .profile
-        .tools(!ledger.task.allowed_commands.is_empty() || !run.granted_commands.is_empty());
+    let specs = run.profile.runtime_tools(
+        !ledger.task.allowed_commands.is_empty() || !run.granted_commands.is_empty(),
+        model.preserves_request_prefix(),
+    );
     let mut progress = ToolProgress {
         history_start: 0,
         repeats: 0,
@@ -174,6 +175,11 @@ fn history_items<'a>(
                 _ => PromptItem::Observation(PriorObservation::from_result(entry, result)),
             });
         }
+    }
+    if !ledger.invalid_reply_feedback.is_empty() {
+        items.push(PromptItem::Feedback(Cow::Borrowed(
+            &ledger.invalid_reply_feedback,
+        )));
     }
     items
 }

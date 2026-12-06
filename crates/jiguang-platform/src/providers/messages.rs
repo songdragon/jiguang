@@ -128,6 +128,33 @@ impl Messages {
         self.url.as_str() == BIGMODEL_MESSAGES_ENDPOINT && self.model == "glm-5.4"
     }
 
+    /// Decode a recorded SSE response for a configuration that needs no signed replay.
+    pub fn decode_stateless_sse(&self, bytes: &[u8]) -> Result<ModelReply, ModelError> {
+        if self.replay.is_some() {
+            return Err(replay_error(
+                "Recorded stateless decoding cannot create a signed replay.",
+            ));
+        }
+        let mut stream = self.stream();
+        let parsed = stream
+            .push(&mut Sse::default(), bytes, &mut |_| {})?
+            .ok_or_else(|| stream.incomplete())?;
+        Ok(ModelReply {
+            turn: parsed.turn,
+            usage: stream.settled_usage,
+            assistant_replay: None,
+        })
+    }
+
+    fn stream(&self) -> MessageStream {
+        MessageStream {
+            thinking: self.replay.is_some(),
+            prefix_bound: self.prefix_bound,
+            discard_thinking: self.thinking.is_disabled() && self.is_bigmodel_glm(),
+            ..MessageStream::default()
+        }
+    }
+
     fn uses_low_effort(&self, request: &ModelRequest<'_>, thinking: &str) -> bool {
         if !self.deepseek_flash
             || self.url.as_str() != DEEPSEEK_MESSAGES_ENDPOINT
@@ -492,12 +519,7 @@ impl ModelAdapter for Messages {
         if let Some(key) = &self.key {
             request = request.header("x-api-key", key);
         }
-        let mut stream = MessageStream {
-            thinking: self.replay.is_some(),
-            prefix_bound: self.prefix_bound,
-            discard_thinking: self.thinking.is_disabled() && self.is_bigmodel_glm(),
-            ..MessageStream::default()
-        };
+        let mut stream = self.stream();
         let mut response = request
             .send()
             .await
@@ -549,11 +571,7 @@ impl ModelAdapter for Messages {
             .await
             .map_err(|err| stream.network_error(err))?
         {
-            let parsed = sse.push(&chunk, "Messages", |data| {
-                let event = serde_json::from_slice(data)
-                    .map_err(|_| stream.invalid("Invalid Messages SSE JSON."))?;
-                stream.event(event, on_text)
-            });
+            let parsed = stream.push(&mut sse, &chunk, on_text);
             if stream.settled_usage.is_some() {
                 self.cache_usage =
                     CacheUsage::reported(stream.tokens.cache_read, stream.tokens.cache_write);
@@ -589,10 +607,7 @@ impl ModelAdapter for Messages {
                 return Ok(reply);
             }
         }
-        Err(stream.error(
-            Kind::Retryable,
-            "Messages stream ended without message_stop.",
-        ))
+        Err(stream.incomplete())
     }
 }
 
@@ -641,6 +656,26 @@ struct ToolUse {
 }
 
 impl MessageStream {
+    fn push(
+        &mut self,
+        sse: &mut Sse,
+        bytes: &[u8],
+        on_text: &mut impl FnMut(&str),
+    ) -> Result<Option<ParsedTurn>, ModelError> {
+        sse.push(bytes, "Messages", |data| {
+            let event = serde_json::from_slice(data)
+                .map_err(|_| self.invalid("Invalid Messages SSE JSON."))?;
+            self.event(event, on_text)
+        })
+    }
+
+    fn incomplete(&self) -> ModelError {
+        self.error(
+            Kind::Retryable,
+            "Messages stream ended without message_stop.",
+        )
+    }
+
     fn event(
         &mut self,
         event: Value,

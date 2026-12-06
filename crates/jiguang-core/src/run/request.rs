@@ -24,6 +24,7 @@ use super::{
     diagnostic_repair::{RepairView, compiler_site},
     early_checks,
     input_calibration::{InputCalibration, InputProjection},
+    workflow,
 };
 
 pub(super) fn changed_paths(ledger: &Ledger) -> Vec<String> {
@@ -218,6 +219,7 @@ pub(super) struct PreparedRequest {
     pub(super) review_decision: bool,
     pub(super) first_action: Option<FirstAction>,
     pub(super) visible_source: SourceCoverage,
+    pub(super) advertised_tools: Option<Vec<&'static str>>,
     pub(super) token_reservation: Option<TokenReservation>,
     pub(super) calibration_sample: Option<InputSample>,
 }
@@ -1353,7 +1355,7 @@ pub(super) fn prepare_request(
     let mut focused_review_repair = false;
     loop {
         let uses_window_history = matches!(mode, RequestMode::Full { .. }) && through.is_some();
-        let input = match mode {
+        let mut input = match mode {
             RequestMode::Full { .. } if uses_window_history => {
                 let native_from = if through == checkpoint_through {
                     native_history_start
@@ -1499,6 +1501,12 @@ pub(super) fn prepare_request(
                 compact || review_near_limit,
             ),
         };
+        let advertised_tools = (context.profile == ProfileId::BaselineV2).then(|| {
+            if matches!(mode, RequestMode::Full { .. }) && input.allow_tools {
+                context.append_first_edit_focus(&mut input);
+            }
+            workflow::assemble_tools(&mut input)
+        });
         let output_budget_for_mode = input.max_output_tokens;
         let completion_only = mode.completion_only();
         let review_decision = matches!(
@@ -1650,6 +1658,7 @@ pub(super) fn prepare_request(
                     review_decision,
                     first_action,
                     visible_source: visible_source(),
+                    advertised_tools,
                     token_reservation: None,
                     calibration_sample: None,
                 });
@@ -1785,6 +1794,7 @@ pub(super) fn prepare_request(
                     review_decision,
                     first_action,
                     visible_source: visible_source(),
+                    advertised_tools,
                     token_reservation: Some(TokenReservation {
                         input,
                         output_tokens: output_budget_for_mode,
@@ -1896,6 +1906,7 @@ mod tests {
             id: "quality".into(),
             requirement: "Pass quality checks".into(),
             argv: vec!["fixture".into()],
+            kind: None,
             after_write: None,
         };
         let current = Snapshot {
@@ -1955,6 +1966,7 @@ mod tests {
             id: "behavior".into(),
             requirement: "Pass behavior check".into(),
             argv: vec!["fixture".into()],
+            kind: None,
             after_write: None,
         };
         let snapshot = Snapshot {
@@ -2040,6 +2052,7 @@ mod tests {
             id: "behavior".into(),
             requirement: "Reproduce and repair".into(),
             argv: vec!["fixture".into()],
+            kind: None,
             after_write: None,
         };
         let task = Task {
@@ -2156,6 +2169,7 @@ mod tests {
             id: "behavior".into(),
             requirement: "Reproduce and repair".into(),
             argv: vec!["fixture".into()],
+            kind: None,
             after_write: None,
         };
         let task = Task {
@@ -2855,6 +2869,7 @@ mod tests {
         ledger.task.goal = "Fix `src/a.rs` and add the regression.".into();
         ledger.task.acceptance_criteria.push(AcceptanceCriterion {
             id: "regression".into(),
+            kind: None,
             after_write: Some("tests/verify.rs".into()),
             ..behavior.clone()
         });

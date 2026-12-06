@@ -80,6 +80,92 @@ fn verify(id: &str) -> Value {
 }
 
 #[test]
+fn baseline_v2_rechecks_a_real_behavior_failure_after_the_repair() {
+    use jiguang_platform::storage::artifacts::sha256;
+
+    let fixture = Fixture::new("unused\n");
+    fs::create_dir(fixture.workspace.join("src")).unwrap();
+    fs::write(
+        fixture.workspace.join("Cargo.toml"),
+        "[package]\nname = \"behavior-fixture\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+    )
+    .unwrap();
+    let template = |value: &str| {
+        format!(
+            "pub fn value() -> u32 {{ {value} }}\n#[test]\nfn expected_value() {{ assert_eq!(value(), 3); }}\n"
+        )
+    };
+    fs::write(fixture.workspace.join("src/lib.rs"), template("1")).unwrap();
+    assert!(
+        Command::new("cargo")
+            .args(["generate-lockfile", "--offline"])
+            .current_dir(&fixture.workspace)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let command = json!([
+        "cargo",
+        "test",
+        "--locked",
+        "--offline",
+        "--target-dir",
+        fixture.directory.path().join("rust-target"),
+        "expected_value"
+    ]);
+    let check =
+        json!({"id":"value", "kind":"behavior", "requirement":"value() returns 3", "argv":command})
+            .to_string();
+    let patch = |old: &str, new: &str| {
+        json!({"action":"tool","call":{"tool":"apply_patch","edits":[{
+            "path":"src/lib.rs", "expected_sha256":sha256(template(old).as_bytes()),
+            "old":format!("{{ {old} }}"), "new":format!("{{ {new} }}"),
+        }]}})
+    };
+    let actions = [patch("1", "2"), patch("2", "3")];
+    let report = fixture.run(
+        &[
+            "run",
+            "Use `src/lib.rs` to return 3",
+            "--profile",
+            "baseline-v2",
+            "--accept",
+            &check,
+        ],
+        &actions,
+        0,
+    );
+    assert_eq!(report["outcome"], "completed");
+    let events = fixture.cli().args(["status", "--events"]).output().unwrap();
+    assert!(events.status.success());
+    let rows = String::from_utf8(events.stdout).unwrap();
+    let checks: Vec<_> = rows
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .filter_map(|row| {
+            let evidence = row["result"].get("verification_evidence")?;
+            assert_eq!(evidence["criterion_id"], "value");
+            Some((
+                evidence["exit_code"].as_i64().unwrap(),
+                evidence["before"]["fingerprint"]
+                    .as_str()
+                    .unwrap()
+                    .to_owned(),
+            ))
+        })
+        .collect();
+    assert_eq!(
+        checks.iter().map(|(exit, _)| *exit).collect::<Vec<_>>(),
+        [101, 0]
+    );
+    assert_ne!(checks[0].1, checks[1].1);
+    assert_eq!(
+        fs::read_to_string(fixture.workspace.join("src/lib.rs")).unwrap(),
+        template("3")
+    );
+}
+
+#[test]
 fn resumed_formatter_requires_every_diagnosed_file_to_be_granted() {
     let fixture = Fixture::new("unchanged\n");
     fs::create_dir(fixture.workspace.join("src")).unwrap();

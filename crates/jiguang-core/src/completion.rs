@@ -181,6 +181,7 @@ mod tests {
                 id: "behavior".into(),
                 requirement: "Check behavior".into(),
                 argv: vec!["cargo".into(), "test".into()],
+                kind: None,
                 after_write: None,
             }],
         };

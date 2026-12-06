@@ -276,6 +276,7 @@ fn checks(verify: Vec<CommandArgs>, accept: Vec<AcceptanceCriterion>) -> Vec<Acc
             id: format!("check-{}", index + 1),
             requirement: format!("Successful exit for {argv:?}"),
             argv,
+            kind: None,
             after_write: None,
         })
         .chain(accept)
@@ -456,6 +457,7 @@ fn resolve_profile(
     let profile = match choice {
         Some(ProfileChoice::Auto) => automatic(),
         Some(ProfileChoice::Baseline) => ProfileId::BaselineV1,
+        Some(ProfileChoice::BaselineV2) => ProfileId::BaselineV2,
         Some(ProfileChoice::OpenAiResponsesV1) => ProfileId::OpenAiResponsesV1,
         Some(ProfileChoice::OpenAiResponsesV2) => ProfileId::OpenAiResponsesV2,
         Some(ProfileChoice::OpenAiResponsesV3) => ProfileId::OpenAiResponsesV3,
@@ -891,6 +893,7 @@ async fn demo(
                     FILE.into(),
                     expected.to_string_lossy().into_owned(),
                 ],
+                kind: None,
                 after_write: None,
             }],
             allowed_commands: Vec::new(),

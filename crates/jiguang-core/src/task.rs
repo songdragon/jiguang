@@ -18,7 +18,21 @@ pub struct AcceptanceCriterion {
     pub requirement: String,
     pub argv: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<AcceptanceKind>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub after_write: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AcceptanceKind {
+    Behavior,
+}
+
+impl AcceptanceCriterion {
+    pub fn is_behavior(&self) -> bool {
+        self.kind == Some(AcceptanceKind::Behavior)
+    }
 }
 
 impl Task {

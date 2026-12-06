@@ -167,6 +167,7 @@ fn task() -> Task {
             id: "check-1".into(),
             requirement: "The fixture passes verification".into(),
             argv: vec!["check".into()],
+            kind: None,
             after_write: None,
         }],
         allowed_commands: vec![],

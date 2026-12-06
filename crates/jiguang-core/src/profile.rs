@@ -3,7 +3,7 @@ use serde_json::json;
 
 use crate::{
     model::{MessagesVendor, ModelBinding},
-    tool_specs::{TOOLS, ToolSpec},
+    tool_specs::{TOOLS, ToolSpec, create_file_tool},
 };
 
 /// The variants identify immutable presentation choices recorded in the run ledger.
@@ -12,6 +12,7 @@ use crate::{
 pub enum ProfileId {
     #[default]
     BaselineV1,
+    BaselineV2,
     #[serde(rename = "openai-responses-v1")]
     OpenAiResponsesV1,
     #[serde(rename = "openai-responses-v2")]
@@ -76,6 +77,7 @@ impl ProfileId {
     pub fn label(self) -> &'static str {
         match self {
             Self::BaselineV1 => "baseline-v1",
+            Self::BaselineV2 => "baseline-v2",
             Self::OpenAiResponsesV1 => "openai-responses-v1",
             Self::OpenAiResponsesV2 => "openai-responses-v2",
             Self::OpenAiResponsesV3 => "openai-responses-v3",
@@ -110,7 +112,7 @@ impl ProfileId {
 
     pub fn supports(self, binding: &ModelBinding) -> bool {
         match self {
-            Self::BaselineV1 => true,
+            Self::BaselineV1 | Self::BaselineV2 => true,
             Self::OpenAiResponsesV1
             | Self::OpenAiResponsesV2
             | Self::OpenAiResponsesV3
@@ -164,7 +166,7 @@ impl ProfileId {
 
     pub(crate) fn instructions(self) -> Option<&'static str> {
         match self {
-            Self::BaselineV1 => None,
+            Self::BaselineV1 | Self::BaselineV2 => None,
             Self::OpenAiResponsesV1
             | Self::OpenAiResponsesV2
             | Self::OpenAiResponsesV3
@@ -250,6 +252,7 @@ impl ProfileId {
     pub(crate) fn invalid_output_hint(self) -> &'static str {
         match self {
             Self::BaselineV1 => "",
+            Self::BaselineV2 => " Use the current tool schema and provide all required fields.",
             Self::OpenAiResponsesV1
             | Self::OpenAiResponsesV2
             | Self::OpenAiResponsesV3
@@ -484,12 +487,35 @@ impl ProfileId {
         }
     }
 
+    pub(crate) fn runtime_tools(
+        self,
+        commands_granted: bool,
+        preserves_request_prefix: bool,
+    ) -> Vec<ToolSpec> {
+        let mut tools = self.tools(commands_granted);
+        if self == Self::BaselineV1 && !preserves_request_prefix {
+            // Established signed histories require their original schema.
+            tools.insert(0, self.list_files_tool());
+            tools.retain(|tool| tool.name != "run_command" || commands_granted);
+            if let Some(command) = tools.iter_mut().find(|tool| tool.name == "run_command") {
+                command.description = "Run only an exact authorized argv. Use list_files, search, or read_file for discovery and verify for registered checks.";
+            }
+        }
+        tools
+    }
+
     pub(crate) fn tools(self, commands_granted: bool) -> Vec<ToolSpec> {
         let mut tools = TOOLS.clone();
         if self == Self::BaselineV1 {
             return tools;
         }
         tools.retain(|tool| tool.name != "run_command" || commands_granted);
+        if self == Self::BaselineV2 {
+            tools.retain(|tool| tool.name != "write_file");
+            tools.insert(0, self.list_files_tool());
+            tools.push(create_file_tool());
+            return tools;
+        }
         if self.uses_version_id() {
             tools.retain(|tool| tool.name != "apply_patch");
             tools.push(crate::tool_specs::versioned_edit_tool());
@@ -615,6 +641,21 @@ mod tests {
                 .tools(false)
                 .iter()
                 .any(|tool| tool.name == "list_files")
+        );
+    }
+
+    #[test]
+    fn baseline_exposes_discovery_without_changing_signed_tool_definitions() {
+        let profile = ProfileId::BaselineV1;
+        let tools = profile.runtime_tools(false, false);
+        assert!(tools.iter().any(|tool| tool.name == "list_files"));
+        assert!(!tools.iter().any(|tool| tool.name == "run_command"));
+        assert!(profile.runtime_tools(true, false).iter().any(|tool| {
+            tool.name == "run_command" && tool.description.contains("exact authorized argv")
+        }));
+        assert_eq!(
+            serde_json::to_value(profile.runtime_tools(false, true)).unwrap(),
+            serde_json::to_value(profile.tools(false)).unwrap(),
         );
     }
 }

@@ -177,6 +177,9 @@ impl WorkspaceTools<'_> {
                 "Call the built-in verify tool directly with {args} to run the registered check and record acceptance evidence."
             )));
         }
+        if let Some(alternative) = discovery_alternative(argv) {
+            return Err(error(alternative));
+        }
         Err(ToolResult::new(
             ToolStatus::NeedsApproval,
             format!(
@@ -544,9 +547,11 @@ impl WorkspaceTools<'_> {
         let no_tests_executed = result.status.success()
             && criterion_id
                 .and_then(|id| self.task.criterion(id))
-                .and_then(|check| check.after_write.as_deref())
-                .is_some_and(|path| {
-                    command::empty_regression(argv, Path::new(path), &result.stdout)
+                .is_some_and(|check| {
+                    (check.is_behavior() && command::empty_behavior_check(argv, &result.stdout))
+                        || check.after_write.as_deref().is_some_and(|path| {
+                            command::empty_regression(argv, Path::new(path), &result.stdout)
+                        })
                 });
         let passed = result.status.success() && !no_tests_executed;
         let mut observation = self.command_observation(
@@ -683,6 +688,30 @@ fn patch_file(text: &str, edits: &[&FileEdit]) -> Result<String, ToolResult> {
     Ok(changed)
 }
 
+fn discovery_alternative(argv: &[String]) -> Option<&'static str> {
+    let (program, args) = argv.split_first()?;
+    let plain_path = |arg: &String| {
+        !arg.starts_with('-') && (arg == "." || files::validate_path(Path::new(arg)).is_ok())
+    };
+    match (program.as_str(), args) {
+        ("ls", paths) if paths.iter().all(plain_path) => Some(
+            "Command was rejected before execution. Use list_files with path=null for the root or one workspace-relative directory per call.",
+        ),
+        ("cat", [path]) if plain_path(path) => Some(
+            "Command was rejected before execution. Use read_file with the workspace-relative path and an optional line range.",
+        ),
+        ("git", [command]) if command == "status" => Some(DISCOVERY_WITHOUT_GIT),
+        ("git", [command, flag])
+            if command == "status" && matches!(flag.as_str(), "-s" | "--short") =>
+        {
+            Some(DISCOVERY_WITHOUT_GIT)
+        }
+        _ => None,
+    }
+}
+
+const DISCOVERY_WITHOUT_GIT: &str = "Command was rejected before execution. For repository discovery, use list_files, search, or read_file. If Git status itself is required, ask the user to authorize that exact command.";
+
 fn validate_expected_sha256(path: &str, digest: &str) -> Result<(), ToolResult> {
     if digest.len() != 64 || !digest.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return Err(error(format!(
@@ -740,6 +769,29 @@ fn error(output: impl Into<String>) -> ToolResult {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ungranted_discovery_has_a_built_in_alternative() {
+        for (argv, replacement) in [
+            (&["ls"][..], "list_files"),
+            (&["ls", "crates/core", "crates/cli"], "list_files"),
+            (&["cat", "docs/design.md"], "read_file"),
+            (&["git", "status", "--short"], "search"),
+        ] {
+            let argv = argv.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>();
+            assert!(discovery_alternative(&argv).unwrap().contains(replacement));
+        }
+        for argv in [
+            &["ls", "..", "src"][..],
+            &["cat", "/etc/hosts"],
+            &["cat", "-n", "README.md"],
+            &["sh", "-c", "ls > blocked"],
+            &["git", "status", "--short", "--", "src"],
+        ] {
+            let argv = argv.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>();
+            assert!(discovery_alternative(&argv).is_none());
+        }
+    }
 
     #[test]
     fn preparing_a_patch_keeps_only_edits_that_change_file_contents() {

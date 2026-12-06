@@ -315,6 +315,25 @@ impl<'a> SourceView<'a> {
         })
     }
 
+    pub(super) fn first_edit_read(index: usize, entry: &'a ToolExchange) -> Option<Self> {
+        let (path, digest, text) = observed_read(entry)?;
+        let source = complete_prefix(text, SHORT_SOURCE_BYTES);
+        (!source.is_empty()).then(|| Self {
+            source_view: vec![ObservedSource {
+                path,
+                version_id: index + 1,
+                expected_sha256: Some(digest),
+                source: source.to_owned(),
+            }],
+        })
+    }
+
+    pub(super) fn includes_version(&self, path: &str, digest: &str) -> bool {
+        self.source_view.iter().any(|file| {
+            file.path == path && file.expected_sha256 == Some(digest) && !file.source.is_empty()
+        })
+    }
+
     pub(crate) fn edit_source_text(&self) -> String {
         self.source_view
             .iter()

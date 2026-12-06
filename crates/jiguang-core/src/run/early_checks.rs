@@ -1535,6 +1535,7 @@ mod tests {
             id: "behavior".into(),
             requirement: "Exercise the current behavior.".into(),
             argv: vec!["fixture".into()],
+            kind: None,
             after_write: None,
         };
         let mut task = Task {
@@ -1955,6 +1956,7 @@ mod tests {
             id: "behavior".into(),
             requirement: "Fail on the original source".into(),
             argv: vec!["fixture".into()],
+            kind: None,
             after_write: None,
         };
         let task = Task {
@@ -1966,6 +1968,7 @@ mod tests {
                 behavior.clone(),
                 AcceptanceCriterion {
                     id: "regression".into(),
+                    kind: None,
                     after_write: Some("tests/regression.rs".into()),
                     ..behavior.clone()
                 },

@@ -4,9 +4,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::{
-    CheckReplay, Context, FILE_VERSION_INSTRUCTIONS, INSTRUCTIONS, ModelRequest, PriorObservation,
-    PromptItem, TOOLS_EXHAUSTED_INSTRUCTIONS, VERIFIED_INSTRUCTIONS, present_exchange_result,
-    same_batch,
+    CheckReplay, Context, ModelRequest, PriorObservation, PromptItem, TOOLS_EXHAUSTED_INSTRUCTIONS,
+    VERIFIED_INSTRUCTIONS, base_instructions_for, present_exchange_result, same_batch,
 };
 use crate::{
     model::ReplayScope,
@@ -56,11 +55,7 @@ impl Context<'_> {
         through: usize,
         native_from: usize,
     ) -> ModelRequest<'a> {
-        let instructions = if self.profile.uses_version_id() {
-            FILE_VERSION_INSTRUCTIONS
-        } else {
-            INSTRUCTIONS
-        };
+        let instructions = base_instructions_for(self.profile);
         let mut items = vec![
             PromptItem::StableInstructions(instructions),
             PromptItem::TaskProjection(json!({
