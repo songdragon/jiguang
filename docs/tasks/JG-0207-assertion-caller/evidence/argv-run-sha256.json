@@ -1,9 +1,0 @@
-{
-  "manifest.json": "f01b8a807eb54e0ceae7a73cb9ca03a5243d9cf3beecc882d55f979ff39d0f63",
-  "results.json": "1a5421e69c05e7ee5fd1640af7ad18c0525c3fbecbb877bebb7838c7bcc0723e",
-  "deepseek-events/events.jsonl": "3534f0047574e2ad90b6008816c1d2af358061647821b700e8a9e7ab61bc5b73",
-  "deepseek-events/candidate.diff": "3ef7ab608ec92c33847fa79b34e076f2ac0f47f5923cd6cce946d1b9cd781675",
-  "deepseek-events/grade.json": "49f2781273696774aa0fe20589f794b5799783b0e9026fabfd8e15a41047eebe",
-  "deepseek-events/run.log": "c2a91620b63f2047dce1aa02c771b7710ce575e531eb0d79e0a0ddb1339f87cd",
-  "deepseek-events/judge.log": "22c6627b36bcdd475d41f03908625bb41d2ca3a761402112cbf7dc8ef042f1f4"
-}

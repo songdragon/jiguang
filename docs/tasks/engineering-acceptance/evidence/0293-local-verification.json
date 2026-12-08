@@ -1,0 +1,49 @@
+{
+  "basic_cli": {
+    "cases": 20,
+    "completed": 20,
+    "false_completions": 0,
+    "recoveries": 4
+  },
+  "durability_controls": {
+    "explicit_revision_rechecks_same_ids": true,
+    "initial_missing_structure_blocks": true,
+    "malformed_revision_keeps_previous_contract": true,
+    "resume_uses_original_contract_after_file_corruption": true
+  },
+  "model_service_requests": 0,
+  "negative_controls": [
+    "unrecognized_task_field",
+    "unrecognized_check_field",
+    "empty_acceptance_registry",
+    "duplicate_check_id",
+    "empty_command",
+    "conflicting_inline_inputs"
+  ],
+  "rust_refactor_smoke": {
+    "all_checks_on_final_snapshot": true,
+    "checks": [
+      "behavior",
+      "build",
+      "strict-clippy",
+      "structure"
+    ],
+    "model_service_requests": 0,
+    "named_tests": [
+      "repository_is_private",
+      "tests::heading_stays_unchanged"
+    ],
+    "outcome": "completed",
+    "structure_exit_codes": [
+      101,
+      0
+    ]
+  },
+  "rust_tests": {
+    "failed": 0,
+    "ignored": 2,
+    "passed": 451
+  },
+  "schema": 1,
+  "strict_clippy": "passed"
+}

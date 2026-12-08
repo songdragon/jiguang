@@ -1,9 +1,0 @@
-{
-  "scheduled_tools": [],
-  "model_tools": [
-    "edit_file"
-  ],
-  "diagnostic": "E0061",
-  "scope": "crates/jiguang-cli/src/inspection.rs",
-  "wire_bytes": 9472
-}

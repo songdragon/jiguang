@@ -1,0 +1,70 @@
+{
+  "model_service_requests": 0,
+  "workspace": {
+    "passed": 477,
+    "failed": 0,
+    "ignored": 2,
+    "format": "passed",
+    "strict_clippy": "passed"
+  },
+  "cli_rule_roundtrip": {
+    "fresh_request": "rule_once",
+    "resume_request": "updated_rule_once",
+    "legacy_initial_rule_copies": 0,
+    "ordinary_link_followed": false
+  },
+  "cli_offline": {
+    "provider": "fake",
+    "cases": 20,
+    "actual_completions": 20,
+    "reported_completions": 20,
+    "false_completions": 0,
+    "interruption_cases": 4,
+    "recoveries": 4
+  },
+  "native_fake": {
+    "model_service_requests": 0,
+    "candidate_sha256": "79c3a5b8eac9165b7e409d903c9279b43f09df06ed365bdfd0b21b2955430b14",
+    "rows": [
+      {
+        "model": "gpt-6.2-sol",
+        "window_tokens": 26000,
+        "requests": 8,
+        "requests_with_one_rule": 8,
+        "checkpoints": 2,
+        "requests_after_first_checkpoint": 3,
+        "outcome": "completed",
+        "verified": [
+          "behavior"
+        ],
+        "file_correct": true
+      },
+      {
+        "model": "deepseek-flash",
+        "window_tokens": 26000,
+        "requests": 8,
+        "requests_with_one_rule": 8,
+        "checkpoints": 2,
+        "requests_after_first_checkpoint": 3,
+        "outcome": "completed",
+        "verified": [
+          "behavior"
+        ],
+        "file_correct": true
+      },
+      {
+        "model": "glm-5.4",
+        "window_tokens": 26000,
+        "requests": 8,
+        "requests_with_one_rule": 8,
+        "checkpoints": 2,
+        "requests_after_first_checkpoint": 3,
+        "outcome": "completed",
+        "verified": [
+          "behavior"
+        ],
+        "file_correct": true
+      }
+    ]
+  }
+}

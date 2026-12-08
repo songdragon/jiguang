@@ -1,0 +1,383 @@
+{
+  "archive_sha256": "69bedb863feb5926e0e239df95e0e1a438a2d4d9082e96b22f24f8070013e2da",
+  "case": "H2",
+  "cross_protocol_replay": {
+    "max_reservation": 15840,
+    "old_reasoning_blocks": 0,
+    "old_tool_pairs": 0
+  },
+  "driver_sha256": "efe26afaac3be39fd2de992c1d7b80e36977c83c006c4384f4cfa138e39dcccd",
+  "independent": {
+    "behavior": "passed",
+    "build": "passed",
+    "format": "passed",
+    "lint": "passed",
+    "passed": true,
+    "patch_sha256": "c00c4492415fd20ddb2cf1cbf02c592bd614d11b8b55d012a54c275c1d46b15f",
+    "regressions": "passed",
+    "scope": true,
+    "scope_reason": "allowed source and regression paths",
+    "structure": null
+  },
+  "limits": {
+    "input": 1500000,
+    "output": 128000,
+    "output_per_request": 16384,
+    "seconds": 600,
+    "steps": 1000,
+    "tools": 100
+  },
+  "manifest_sha256": "f918ab327356527c132e90b9789daee2ebb7559b5d8150cda04fa5f9999e666e",
+  "passed": true,
+  "provenance": {
+    "previous_driver_sha256": "06c7a0863537e61d096231b09c8251f7d684c982131da608695b6a82c2086933",
+    "previous_private_report_sha256": "42db3e79c8c703df3c65cc41d353f4470720337091e8cb94180520ea0510c12c",
+    "private_report_sha256": "d28358c74a59372d9f0909e16038c6597f7d68afb28e6780e762cb6499ea469c",
+    "runner_sha256": "d6c53e63f72838da37b5eedc98c5b96496c9b1f90fae896bbcc403b945b5376f"
+  },
+  "provider_requests": 0,
+  "receipt_comparison": {
+    "deepseek-flash": {
+      "new_recovered_sha_in_first_request": true,
+      "old_recovered_sha_in_first_request": false
+    },
+    "glm-5.4": {
+      "new_recovered_sha_in_first_request": true,
+      "old_recovered_sha_in_first_request": false
+    },
+    "gpt-6.2-sol": {
+      "new_recovered_sha_in_first_request": true,
+      "old_recovered_sha_in_first_request": false
+    }
+  },
+  "runs": [
+    {
+      "accounted_tokens_by_run": [
+        30204,
+        111591
+      ],
+      "checkpoint_reasons": [],
+      "first_request_has_recovered_sha": true,
+      "fixture_input_tokens": 138300,
+      "fixture_output_tokens": 3495,
+      "focused_rereads": 0,
+      "initial_model": "gpt-6.2-sol",
+      "initial_requests": 2,
+      "outcome": "completed",
+      "patch_sha256": "c00c4492415fd20ddb2cf1cbf02c592bd614d11b8b55d012a54c275c1d46b15f",
+      "path": "sol",
+      "recovered_without_rewrite": true,
+      "resumed_model": "gpt-6.2-sol",
+      "resumed_requests": 5,
+      "verified_criteria": [
+        "public-build"
+      ],
+      "window": {
+        "context_tokens": 1050000,
+        "input_tokens": 922000,
+        "output_tokens": 128000,
+        "source": "official_responses"
+      },
+      "window_reservations": [
+        {
+          "input": 5091,
+          "output": 16384,
+          "window": 1050000
+        },
+        {
+          "input": 24336,
+          "output": 16384,
+          "window": 1050000
+        },
+        {
+          "input": 24085,
+          "output": 16384,
+          "window": 1050000
+        },
+        {
+          "input": 24311,
+          "output": 16384,
+          "window": 1050000
+        },
+        {
+          "input": 25051,
+          "output": 16384,
+          "window": 1050000
+        },
+        {
+          "input": 27334,
+          "output": 16384,
+          "window": 1050000
+        },
+        {
+          "input": 8092,
+          "output": 16384,
+          "window": 1050000
+        }
+      ],
+      "worktree_edit_preserved": false,
+      "write_intents": 4
+    },
+    {
+      "accounted_tokens_by_run": [
+        29912,
+        111141
+      ],
+      "checkpoint_reasons": [],
+      "first_request_has_recovered_sha": true,
+      "fixture_input_tokens": 137558,
+      "fixture_output_tokens": 3495,
+      "focused_rereads": 0,
+      "initial_model": "deepseek-flash",
+      "initial_requests": 2,
+      "outcome": "completed",
+      "patch_sha256": "c00c4492415fd20ddb2cf1cbf02c592bd614d11b8b55d012a54c275c1d46b15f",
+      "path": "flash",
+      "recovered_without_rewrite": true,
+      "resumed_model": "deepseek-flash",
+      "resumed_requests": 5,
+      "verified_criteria": [
+        "public-build"
+      ],
+      "window": {
+        "context_tokens": 1048576,
+        "input_tokens": null,
+        "output_tokens": 393216,
+        "source": "deep_seek_model_catalog"
+      },
+      "window_reservations": [
+        {
+          "input": 4937,
+          "output": 16384,
+          "window": 1048576
+        },
+        {
+          "input": 24198,
+          "output": 16384,
+          "window": 1048576
+        },
+        {
+          "input": 23994,
+          "output": 16384,
+          "window": 1048576
+        },
+        {
+          "input": 24230,
+          "output": 16384,
+          "window": 1048576
+        },
+        {
+          "input": 24996,
+          "output": 16384,
+          "window": 1048576
+        },
+        {
+          "input": 27213,
+          "output": 16384,
+          "window": 1048576
+        },
+        {
+          "input": 7990,
+          "output": 16384,
+          "window": 1048576
+        }
+      ],
+      "worktree_edit_preserved": false,
+      "write_intents": 4
+    },
+    {
+      "accounted_tokens_by_run": [
+        29867,
+        110505
+      ],
+      "checkpoint_reasons": [],
+      "first_request_has_recovered_sha": true,
+      "fixture_input_tokens": 136877,
+      "fixture_output_tokens": 3495,
+      "focused_rereads": 0,
+      "initial_model": "glm-5.4",
+      "initial_requests": 2,
+      "outcome": "completed",
+      "patch_sha256": "c00c4492415fd20ddb2cf1cbf02c592bd614d11b8b55d012a54c275c1d46b15f",
+      "path": "glm",
+      "recovered_without_rewrite": true,
+      "resumed_model": "glm-5.4",
+      "resumed_requests": 5,
+      "verified_criteria": [
+        "public-build"
+      ],
+      "window": {
+        "context_tokens": 1000000,
+        "input_tokens": null,
+        "output_tokens": 128000,
+        "source": "big_model_model_declaration"
+      },
+      "window_reservations": [
+        {
+          "input": 4937,
+          "output": 16384,
+          "window": 1000000
+        },
+        {
+          "input": 24153,
+          "output": 16384,
+          "window": 1000000
+        },
+        {
+          "input": 23903,
+          "output": 16384,
+          "window": 1000000
+        },
+        {
+          "input": 24094,
+          "output": 16384,
+          "window": 1000000
+        },
+        {
+          "input": 24814,
+          "output": 16384,
+          "window": 1000000
+        },
+        {
+          "input": 26986,
+          "output": 16384,
+          "window": 1000000
+        },
+        {
+          "input": 7990,
+          "output": 16384,
+          "window": 1000000
+        }
+      ],
+      "worktree_edit_preserved": false,
+      "write_intents": 4
+    },
+    {
+      "accounted_tokens_by_run": [
+        30204,
+        42718
+      ],
+      "checkpoint_reasons": [
+        "model_window",
+        "model_window",
+        "model_window",
+        "model_window"
+      ],
+      "first_request_has_recovered_sha": true,
+      "fixture_input_tokens": 69355,
+      "fixture_output_tokens": 3567,
+      "focused_rereads": 1,
+      "initial_model": "gpt-6.2-sol",
+      "initial_requests": 2,
+      "outcome": "completed",
+      "patch_sha256": "c00c4492415fd20ddb2cf1cbf02c592bd614d11b8b55d012a54c275c1d46b15f",
+      "path": "switch-with-pressure",
+      "recovered_without_rewrite": true,
+      "resumed_model": "deepseek-flash",
+      "resumed_requests": 6,
+      "verified_criteria": [
+        "public-build"
+      ],
+      "window": {
+        "context_tokens": 16000,
+        "input_tokens": null,
+        "output_tokens": 393216,
+        "source": "deep_seek_model_catalog"
+      },
+      "window_reservations": [
+        {
+          "input": 5091,
+          "output": 16384,
+          "window": 1050000
+        },
+        {
+          "input": 24336,
+          "output": 16384,
+          "window": 1050000
+        },
+        {
+          "input": 5797,
+          "output": 10043,
+          "window": 16000
+        },
+        {
+          "input": 7113,
+          "output": 8727,
+          "window": 16000
+        },
+        {
+          "input": 6210,
+          "output": 9630,
+          "window": 16000
+        },
+        {
+          "input": 6321,
+          "output": 9519,
+          "window": 16000
+        },
+        {
+          "input": 6497,
+          "output": 9343,
+          "window": 16000
+        },
+        {
+          "input": 7990,
+          "output": 7850,
+          "window": 16000
+        }
+      ],
+      "worktree_edit_preserved": false,
+      "write_intents": 4
+    },
+    {
+      "accounted_tokens_by_run": [
+        29867,
+        0
+      ],
+      "checkpoint_reasons": [],
+      "first_request_has_recovered_sha": false,
+      "fixture_input_tokens": 29090,
+      "fixture_output_tokens": 777,
+      "focused_rereads": 0,
+      "initial_model": "glm-5.4",
+      "initial_requests": 2,
+      "outcome": "blocked",
+      "patch_sha256": "bcc7d8d2f861a221132ef120178e05cb0ab6aeccefe5c593750d952d7fb0622c",
+      "path": "concurrent-edit",
+      "recovered_without_rewrite": false,
+      "resumed_model": "glm-5.4",
+      "resumed_requests": 0,
+      "verified_criteria": [],
+      "window": {
+        "context_tokens": 1000000,
+        "input_tokens": null,
+        "output_tokens": 128000,
+        "source": "big_model_model_declaration"
+      },
+      "window_reservations": [
+        {
+          "input": 4937,
+          "output": 16384,
+          "window": 1000000
+        },
+        {
+          "input": 24153,
+          "output": 16384,
+          "window": 1000000
+        }
+      ],
+      "worktree_edit_preserved": true,
+      "write_intents": 1
+    }
+  ],
+  "tree": "45109a951126fb31c392c5af492143514a696612",
+  "verification": {
+    "format_passed": true,
+    "independent_regression_tests_passed": 358,
+    "python_tests_passed": 39,
+    "python_tests_sha256": "9803b7ff2254d24fec516e9648a6fcf856d3bf2347ee83463cb8d72fb41639df",
+    "strict_clippy_passed": true,
+    "workspace_tests_passed": 391,
+    "workspace_tests_sha256": "e4e8a654f140e0265ae443a32877ab023a403f457ab9d87b5b9bae6b8a799e51"
+  }
+}

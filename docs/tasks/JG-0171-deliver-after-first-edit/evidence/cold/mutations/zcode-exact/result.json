@@ -1,8 +1,0 @@
-{
-  "patch_sha256": "9ec6a0d95f8b902d4d3916e685e3b5bf58e5861d249b4e28d438e41a37997004",
-  "negative_probe_observed_fault": true,
-  "regression_rejects_mutant": true,
-  "failing_tests": [
-    "status_events_filters_by_run_id_and_pages_with_limit_and_after"
-  ]
-}

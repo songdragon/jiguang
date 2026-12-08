@@ -1,9 +1,0 @@
-{
-  "missing_patch": "Original text must occur exactly once in example.rs.",
-  "ambiguous_patch": "Original text must occur exactly once in example.rs.",
-  "same_patch_diagnostic": true,
-  "long_failure_tail_visible": false,
-  "long_failure_prefix_visible": true,
-  "long_failure_artifacts": 2,
-  "long_failure_exit_code": 1
-}

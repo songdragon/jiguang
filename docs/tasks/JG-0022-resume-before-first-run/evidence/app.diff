@@ -1,7 +1,0 @@
-diff --git a/app.py b/app.py
-index a303704..486db29 100644
---- a/app.py
-+++ b/app.py
-@@ -1 +1 @@
--def allowed(age): return age < 7
-+def allowed(age): return age <= 7

@@ -1,8 +1,0 @@
-{
-  "patch_sha256": "57dff6543e6dd1e21272160b53ceb96a4b195ae0b8190b5a4b606a51b30b2431",
-  "negative_probe_observed_fault": true,
-  "regression_rejects_mutant": true,
-  "failing_tests": [
-    "event_pages_respect_task_run_cursor_and_limit"
-  ]
-}

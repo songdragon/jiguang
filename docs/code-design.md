@@ -11,7 +11,7 @@
 ## 圈复杂度
 
 编写、修改或 review Rust 代码时，检查本次新增或实质改动的生产函数。
-项目采用同一显式分支计数口径比较前后变化，计数方法见 [JG-0016](tasks/JG-0016-runtime-complexity/README.md#验证与结果)。
+项目采用同一显式分支计数口径比较前后变化，计数方法见 [JG-0016](tasks/foundations/complexity-metric.md#验证与结果)。
 
 | 单函数圈复杂度 | 处理方式 |
 | --- | --- |

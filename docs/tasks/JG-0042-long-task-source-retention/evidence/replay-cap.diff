@@ -1,9 +1,0 @@
-diff --git a/crates/jiguang-core/src/context/source_view.rs b/crates/jiguang-core/src/context/source_view.rs
-index 75e15c3cd64b0e9db9dec875cc949e0c86fe1acb..ccceea047b0c3957e238cfca66c0982d80d3e06c 100644
---- a/crates/jiguang-core/src/context/source_view.rs
-+++ b/crates/jiguang-core/src/context/source_view.rs
-@@ -45 +45,3 @@ impl<'a> SourceView<'a> {
--            (20 * 1024, 40 * 1024)
-+            let kb = std::env::var("JIGUANG_DIAGNOSTIC_SOURCE_KIB")
-+                .ok().and_then(|v| v.parse::<usize>().ok()).unwrap_or(40);
-+            (20 * 1024, kb * 1024)

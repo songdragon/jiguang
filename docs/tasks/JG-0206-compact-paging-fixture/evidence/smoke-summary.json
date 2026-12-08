@@ -1,9 +1,0 @@
-{
-  "fixture_sha256": "67704d12b425df0b7ca43c7852acc4e6e2bf760c8aedf355a783264d50f5ecff",
-  "fixture_reused_without_edits": true,
-  "source_checkpoint_after_seq": 85,
-  "passed": [
-    "creates_two_runs_for_one_task"
-  ],
-  "real_model_calls": 0
-}

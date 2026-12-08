@@ -1,7 +1,0 @@
-diff --git a/app.py b/app.py
-index da7b339..3fdf8db 100644
---- a/app.py
-+++ b/app.py
-@@ -1 +1 @@
--def adult(age): return age > 18
-+def adult(age): return age >= 18

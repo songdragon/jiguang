@@ -1,0 +1,176 @@
+{
+  "task": "JG-0261",
+  "case": "H2",
+  "profile": "baseline-v4",
+  "provider_requests": 0,
+  "final_fake_requests": 34,
+  "frozen_manifest_sha256": "f918ab327356527c132e90b9789daee2ebb7559b5d8150cda04fa5f9999e666e",
+  "public_manifest_sha256": "2e62ed97f29cf6529f4a23b62a19e05fe5731b1ce91e50cbfad0902e4be6c9a4",
+  "driver_sha256": "16373efadba54fcf4dc52846ae2d6c02104ea89254be0b5d9911bc3e5bc663ac",
+  "runner_sha256": "42754ba02037db350ed4e6becea7529fb7f10a4ba20b46c36baaf04efea2635b",
+  "common_patch_sha256": "c00c4492415fd20ddb2cf1cbf02c592bd614d11b8b55d012a54c275c1d46b15f",
+  "routes": {
+    "same": {
+      "initial_model": "glm-5.4",
+      "resumed_model": "glm-5.4",
+      "outcome": "completed",
+      "initial_requests": 3,
+      "resumed_requests": 6,
+      "model_visible_patches": 5,
+      "focused_reads": 1,
+      "longest_focused_read_lines": 9,
+      "resumed_window_tokens": 1000000,
+      "max_resumed_reservation": 48138,
+      "checkpoint_count": 0,
+      "fixture_input_tokens": 194852,
+      "fixture_output_tokens": 5120,
+      "verification": [
+        {
+          "criterion": "public-build",
+          "exit_code": 0,
+          "named": null,
+          "status": "ok"
+        },
+        {
+          "criterion": "public-behavior",
+          "exit_code": 101,
+          "named": {
+            "name": "public_behavior",
+            "status": "not_passed"
+          },
+          "status": "error"
+        },
+        {
+          "criterion": "public-build",
+          "exit_code": 0,
+          "named": null,
+          "status": "ok"
+        },
+        {
+          "criterion": "public-behavior",
+          "exit_code": 0,
+          "named": {
+            "name": "public_behavior",
+            "status": "passed"
+          },
+          "status": "ok"
+        }
+      ]
+    },
+    "pressure": {
+      "initial_model": "glm-5.4",
+      "resumed_model": "glm-5.4",
+      "outcome": "completed",
+      "initial_requests": 4,
+      "resumed_requests": 9,
+      "model_visible_patches": 5,
+      "focused_reads": 5,
+      "longest_focused_read_lines": 22,
+      "resumed_window_tokens": 34000,
+      "max_resumed_reservation": 33660,
+      "checkpoint_count": 2,
+      "fixture_input_tokens": 214652,
+      "fixture_output_tokens": 5416,
+      "verification": [
+        {
+          "criterion": "public-build",
+          "exit_code": 0,
+          "named": null,
+          "status": "ok"
+        },
+        {
+          "criterion": "public-behavior",
+          "exit_code": 101,
+          "named": {
+            "name": "public_behavior",
+            "status": "not_passed"
+          },
+          "status": "error"
+        },
+        {
+          "criterion": "public-build",
+          "exit_code": 0,
+          "named": null,
+          "status": "ok"
+        },
+        {
+          "criterion": "public-behavior",
+          "exit_code": 0,
+          "named": {
+            "name": "public_behavior",
+            "status": "passed"
+          },
+          "status": "ok"
+        }
+      ]
+    },
+    "switch": {
+      "initial_model": "gpt-6.2-sol",
+      "resumed_model": "deepseek-flash",
+      "outcome": "completed",
+      "initial_requests": 3,
+      "resumed_requests": 9,
+      "model_visible_patches": 5,
+      "focused_reads": 4,
+      "longest_focused_read_lines": 35,
+      "resumed_window_tokens": 24000,
+      "max_resumed_reservation": 23760,
+      "checkpoint_count": 5,
+      "fixture_input_tokens": 170536,
+      "fixture_output_tokens": 5338,
+      "verification": [
+        {
+          "criterion": "public-build",
+          "exit_code": 0,
+          "named": null,
+          "status": "ok"
+        },
+        {
+          "criterion": "public-behavior",
+          "exit_code": 101,
+          "named": {
+            "name": "public_behavior",
+            "status": "not_passed"
+          },
+          "status": "error"
+        },
+        {
+          "criterion": "public-build",
+          "exit_code": 0,
+          "named": null,
+          "status": "ok"
+        },
+        {
+          "criterion": "public-behavior",
+          "exit_code": 0,
+          "named": {
+            "name": "public_behavior",
+            "status": "passed"
+          },
+          "status": "ok"
+        }
+      ]
+    }
+  },
+  "source_controls": {
+    "sha_without_old_source": "fixture_requests_focused_read",
+    "missing_named_failure_in_request": "fixture_withholds_repair",
+    "split_related_reads_in_24000_token_window": "earlier_fragment_archived_before_patch",
+    "grouped_related_read_lines": 35
+  },
+  "responses_schema_observed": {
+    "submit_solution_strict": false,
+    "verify_strict": true
+  },
+  "independent_grade": {
+    "scope": true,
+    "build": "passed",
+    "format": "passed",
+    "lint": "passed",
+    "regressions": "passed",
+    "behavior": "passed",
+    "passed": true
+  },
+  "independent_regression_tests": 358,
+  "python_tests_passed": 12
+}

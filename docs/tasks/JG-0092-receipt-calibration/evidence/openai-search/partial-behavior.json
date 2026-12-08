@@ -1,7 +1,0 @@
-{
-  "case": "openai-search",
-  "patch_sha256": "48c4d858abbb44a290d792bf500a40756984fe8a31c9678ee66d50dcf9e20b37",
-  "build": true,
-  "public_behavior": true,
-  "retained_behavior": true
-}

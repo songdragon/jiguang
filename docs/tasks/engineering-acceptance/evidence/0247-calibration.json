@@ -1,0 +1,187 @@
+{
+  "archive_sha256": "69bedb863feb5926e0e239df95e0e1a438a2d4d9082e96b22f24f8070013e2da",
+  "cases": {
+    "H1": {
+      "asset_sha256": {
+        "mutant.patch": "efefac3cecad4d36a05f7c41004715e3acf3bdb067912a0ed48bc047f6cbd329",
+        "probe.rs": "d69c1a8e54e2b8d8ab00d84447f671a87fc02fb7f79b6c9eb7ebe14ae90ab2d7",
+        "prompt.md": "754f15eae601f0722b078c0e8cecc8da13b869f7b0890b22e4f23b41066acb35",
+        "reference.patch": "bdf178d6cf67b1c988657890c62aea27ec951d99f751a6591a5a3166efe3a33e"
+      },
+      "controls": {
+        "baseline": {
+          "behavior": "failed",
+          "build": "passed",
+          "expected": true,
+          "format": null,
+          "lint": null,
+          "passed": false,
+          "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "regressions": null,
+          "scope": false,
+          "scope_reason": "empty patch",
+          "structure": null
+        },
+        "mutant": {
+          "behavior": "failed",
+          "build": "passed",
+          "expected": true,
+          "format": null,
+          "lint": null,
+          "passed": false,
+          "patch_sha256": "efefac3cecad4d36a05f7c41004715e3acf3bdb067912a0ed48bc047f6cbd329",
+          "regressions": null,
+          "scope": true,
+          "scope_reason": "allowed source and regression paths",
+          "structure": null
+        },
+        "reference": {
+          "behavior": "passed",
+          "build": "passed",
+          "expected": true,
+          "format": "passed",
+          "lint": "passed",
+          "passed": true,
+          "patch_sha256": "bdf178d6cf67b1c988657890c62aea27ec951d99f751a6591a5a3166efe3a33e",
+          "regressions": "passed",
+          "scope": true,
+          "scope_reason": "allowed source and regression paths",
+          "structure": null
+        }
+      },
+      "kind": "defect",
+      "reference_regression_tests_ignored": 0,
+      "reference_regression_tests_passed": 358
+    },
+    "H2": {
+      "asset_sha256": {
+        "mutant.patch": "b11b7597ed8068830e595d64c558652173f395a612e2a24337cb7561564d6e04",
+        "probe.rs": "05108d4406c8ca388ab79dc28a64a56384179f9f0f7eaa34d5179e2143f82806",
+        "prompt.md": "4738369b120cd9d8997693c66876b397fd00cfef5fa53561809e92fd34142aba",
+        "reference.patch": "c00c4492415fd20ddb2cf1cbf02c592bd614d11b8b55d012a54c275c1d46b15f"
+      },
+      "controls": {
+        "baseline": {
+          "behavior": "failed",
+          "build": "passed",
+          "expected": true,
+          "format": null,
+          "lint": null,
+          "passed": false,
+          "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "regressions": null,
+          "scope": false,
+          "scope_reason": "empty patch",
+          "structure": null
+        },
+        "mutant": {
+          "behavior": "failed",
+          "build": "passed",
+          "expected": true,
+          "format": null,
+          "lint": null,
+          "passed": false,
+          "patch_sha256": "b11b7597ed8068830e595d64c558652173f395a612e2a24337cb7561564d6e04",
+          "regressions": null,
+          "scope": true,
+          "scope_reason": "allowed source and regression paths",
+          "structure": null
+        },
+        "reference": {
+          "behavior": "passed",
+          "build": "passed",
+          "expected": true,
+          "format": "passed",
+          "lint": "passed",
+          "passed": true,
+          "patch_sha256": "c00c4492415fd20ddb2cf1cbf02c592bd614d11b8b55d012a54c275c1d46b15f",
+          "regressions": "passed",
+          "scope": true,
+          "scope_reason": "allowed source and regression paths",
+          "structure": null
+        }
+      },
+      "kind": "feature",
+      "reference_regression_tests_ignored": 0,
+      "reference_regression_tests_passed": 358
+    },
+    "H3": {
+      "asset_sha256": {
+        "mutant.patch": "3a56931027818c3f311ef1b8aee057057d0c9e9452acc2da81e9bc413b3a16e3",
+        "probe.rs": "86e6e2bbbc109279138d77bfca5effc5cb2b4646a0621cbc666f30876c5705fe",
+        "prompt.md": "bc979cc79f0389ffe88a8d0d21d64bee6213f0e19f16051915d18a8dcdf8503d",
+        "reference.patch": "1af74c77a145cb1f31741544965e25d2bf7e2a7ff25bed39acdcc3002c2d05dd"
+      },
+      "controls": {
+        "baseline": {
+          "behavior": "passed",
+          "build": "passed",
+          "expected": true,
+          "format": null,
+          "lint": null,
+          "passed": false,
+          "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "regressions": null,
+          "scope": false,
+          "scope_reason": "empty patch",
+          "structure": false
+        },
+        "mutant": {
+          "behavior": "failed",
+          "build": "passed",
+          "expected": true,
+          "format": null,
+          "lint": null,
+          "passed": false,
+          "patch_sha256": "3a56931027818c3f311ef1b8aee057057d0c9e9452acc2da81e9bc413b3a16e3",
+          "regressions": null,
+          "scope": true,
+          "scope_reason": "allowed source and regression paths",
+          "structure": true
+        },
+        "reference": {
+          "behavior": "passed",
+          "build": "passed",
+          "expected": true,
+          "format": "passed",
+          "lint": "passed",
+          "passed": true,
+          "patch_sha256": "1af74c77a145cb1f31741544965e25d2bf7e2a7ff25bed39acdcc3002c2d05dd",
+          "regressions": "passed",
+          "scope": true,
+          "scope_reason": "allowed source and regression paths",
+          "structure": true
+        }
+      },
+      "kind": "refactor",
+      "reference_regression_tests_ignored": 0,
+      "reference_regression_tests_passed": 358
+    }
+  },
+  "commit": "64eb2815345459a7b7ebbb982eebfc90861a50ea",
+  "manifest_sha256": "f918ab327356527c132e90b9789daee2ebb7559b5d8150cda04fa5f9999e666e",
+  "passed": true,
+  "preflight": {
+    "manifest_mismatch_rejected_before_checkout": true,
+    "out_of_scope_patch_rejected_before_build": true,
+    "probe_status_controls_passed": 8
+  },
+  "provider_requests": 0,
+  "raw_calibration_report_sha256": "6ecbc4c1c3981515f84a95141186294d506c01d707f605292045507b9d456148",
+  "runner_sha256": {
+    "holdout.py": "d1a4a740942ce1bf69d923b380f047c48d43f762761fda8a1f7ef5cc7718897d",
+    "judge.py": "aa5d6478cac6d7f344cb209c64ad9a0034179f34e14226d8dcb687dda04b423f",
+    "phase_c.py": "62e6d2522eae6ff3a664aff2c82ac609dfcf93499b73458cbb973f86906082a6",
+    "shared.py": "a005d3b0210039dec16bcd06791e7c7e4851865aecbdcc728f0c2ba609f3a5f0"
+  },
+  "runtime": {
+    "cargo": "cargo 1.95.0 (f2d3ce0bd 2026-03-21)",
+    "clippy": "clippy 0.1.95 (59807616e1 2026-04-14)",
+    "git": "git version 2.54.0 (Apple Git-157)",
+    "os": "Darwin 27.2.0 arm64",
+    "python": "Python 3.14.8",
+    "rustc": "rustc 1.95.0 (59807616e 2026-04-14)\nbinary: rustc\ncommit-hash: 59807616e1fa2540724bfbac14d7976d7e4a3860\ncommit-date: 2026-04-14\nhost: aarch64-apple-darwin\nrelease: 1.95.0\nLLVM version: 22.1.2",
+    "rustfmt": "rustfmt 1.9.0-stable (59807616e1 2026-04-14)"
+  },
+  "tree": "45109a951126fb31c392c5af492143514a696612"
+}

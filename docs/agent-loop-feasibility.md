@@ -4,11 +4,11 @@
 
 ## 结论与证据
 
-现有三个 Rust crate 已形成可运行的生产候选。DeepSeek 官方 Flash Messages V5 在两个固定版本的公开 Rust 项目上各有两次单 Run 通过的记录。OpenAI 官方 `gpt-6.2-sol` 在 `semver 1.0.28` 分别通过通用与源码 Profile 的单 Run 独立验收。验收沿用普通 CLI，并由仓库外测试核对改动及结果。Linux aarch64 通过本机原生运行和容器复验。Anthropic Messages 的官方端点验收仍待完成。 [生产候选验收](tasks/JG-0011-production-evaluation/README.md) · [OpenAI 真实项目](tasks/JG-0018-openai-source-context/README.md)
+现有三个 Rust crate 已形成可运行的生产候选。DeepSeek 官方 Flash Messages V5 在两个固定版本的公开 Rust 项目上各有两次单 Run 通过的记录。OpenAI 官方 `gpt-6.2-sol` 在 `semver 1.0.28` 分别通过通用与源码 Profile 的单 Run 独立验收。验收沿用普通 CLI，并由仓库外测试核对改动及结果。Linux aarch64 通过本机原生运行和容器复验。Anthropic Messages 的官方端点验收仍待完成。 [生产候选验收](tasks/foundations/release-baseline.md) · [OpenAI 真实项目](tasks/foundations/openai-source-context.md)
 
 | 项目 | 实施基线 | 可行性与验证方式 |
 | --- | --- | --- |
-| 模型自主推进 | Fake 20/20。JG-0018 同候选的 OpenAI Responses 与 DeepSeek Messages 各通过三项固定任务。公开 Rust 项目有完成、预算耗尽及跨模型续跑的证据 | 用相同初始树、预算和验收器比较自主推进、成组调用和 Profile。 [当前候选回执](tasks/JG-0018-openai-source-context/README.md#验证与结果) · [早期基线](tasks/JG-0001-real-loop-baseline/README.md) |
+| 模型自主推进 | Fake 20/20。JG-0018 同候选的 OpenAI Responses 与 DeepSeek Messages 各通过三项固定任务。公开 Rust 项目有完成、预算耗尽及跨模型续跑的证据 | 用相同初始树、预算和验收器比较自主推进、成组调用和 Profile。 [当前候选回执](tasks/foundations/openai-source-context.md#验证与结果) · [早期基线](tasks/foundations/README.md#读改验与模型适配) |
 | 结构化回放 | 当前请求将 `Context` 序列化为用户消息。解析器校验后丢弃厂商 `call_id` | 改造模型请求和事件 schema 可局部实施。先兼容旧历史与 Fake 脚本，在本地 HTTP 检查真实编码，再跑官方接口。 |
 | 独立协议 | OpenAI 和 DeepSeek 共享 Responses 传输 | 以 Anthropic Messages 作为首个独立协议，验证工具结果组、错误和推理块。如果 SDK 无法表达完整终态、用量、重试或回放，直连接入薄适配器。 |
 | 提示与工具优化 | 当前使用 Responses 内一份固定的提示词和工具表 | 引入可版本化的模型策略与统一工具目录。收益要靠同模型同题对照，先验证候选，不把官方工具选项或其他项目的收益归于吉光。 |

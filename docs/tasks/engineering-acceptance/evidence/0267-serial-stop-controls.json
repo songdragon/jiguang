@@ -1,0 +1,36 @@
+{
+  "controls": {
+    "cap": {
+      "held_fee": null,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "patch_bytes": 0,
+      "remaining_arms_unstarted": 5,
+      "requests": 0,
+      "settled_fee_upper_bound": "0",
+      "stage_stop": "currency_cap"
+    },
+    "interrupted": {
+      "held_fee": "0.230965",
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "patch_bytes": 0,
+      "remaining_arms_unstarted": 5,
+      "requests": 1,
+      "settled_fee_upper_bound": "0",
+      "stage_stop": "missing_total_usage"
+    },
+    "overage": {
+      "held_fee": null,
+      "input_tokens": 300000,
+      "output_tokens": 64,
+      "patch_bytes": 0,
+      "remaining_arms_unstarted": 5,
+      "requests": 1,
+      "settled_fee_upper_bound": "3.00096",
+      "stage_stop": "reported_usage_exceeded_reservation"
+    }
+  },
+  "manifest_sha256": "dc37f344290122f312e08ca73903c06f3be53f444e41a105ec940048c6e02c25",
+  "provider_requests": 0
+}

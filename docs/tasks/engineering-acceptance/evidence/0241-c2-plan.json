@@ -1,0 +1,80 @@
+{
+  "manifest": {
+    "stage": "three_model_frozen_C2_v1",
+    "profile": "baseline-v4",
+    "freeze_sha256": "7ec7196ae24fc0ff3140f7f191b71c233457e10828129fb62a5015dfe1fa171e",
+    "driver_sha256": "374626b23241c56aa6562fa62892453ec78dd2a5d96c4e34a109b2547feb8f5f",
+    "runner_sha256": {
+      "metered_c2.py": "5d29c3340d0db6a2f1b3b8cbab75967d3cd4e0ce7fc1fdbdc6827f697927137f",
+      "phase_a.py": "0342f97f94f1f9493e7db1bbfb7190151e4106f3e887f9406b881f375918efeb",
+      "phase_c.py": "62e6d2522eae6ff3a664aff2c82ac609dfcf93499b73458cbb973f86906082a6",
+      "phase_c_solution.py": "4aa911f1178001403920396fcbbfb6624319aee77d1d483dbf43b81d25081d3f",
+      "phase_c_judge.py": "c0e38abe09c4a9f77d418656e20f449017fd31b81950427656e34c488207a891"
+    },
+    "offline_sha256": [
+      "2d5bea13ffd0a99ee4ae0c9a66994403c888d658bf046f72e25fb9dcc51113e5",
+      "5e403f55158c448e664f0c8cb032f7f6cb7eb346b0de2110af5cdc7d6fc3faf3",
+      "e8fec274225f4d27001e2457492fa2970e15023467e87896b0b448c03a0029a5"
+    ],
+    "limits": {
+      "input": 1080000,
+      "output": 120000,
+      "output_per_request": 32768,
+      "steps": 1000,
+      "tools": 100,
+      "seconds": 3000
+    },
+    "spend_limits": {
+      "USD": "4.80",
+      "CNY": "12.00"
+    },
+    "runs": [
+      {
+        "model": "gpt-6.2-sol",
+        "endpoint": "https://api.openai.com/v1/responses",
+        "window": {
+          "context_tokens": 1050000,
+          "input_tokens": 922000,
+          "output_tokens": 128000,
+          "source": "official_responses"
+        },
+        "protocol": "responses",
+        "thinking": null,
+        "service_tier": "default",
+        "max_fee": "4.00",
+        "currency": "USD"
+      },
+      {
+        "model": "deepseek-flash",
+        "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+        "window": {
+          "context_tokens": 1048576,
+          "input_tokens": null,
+          "output_tokens": 393216,
+          "source": "deep_seek_model_catalog"
+        },
+        "protocol": "messages",
+        "thinking": "enabled",
+        "service_tier": null,
+        "max_fee": "0.80",
+        "currency": "USD"
+      },
+      {
+        "model": "glm-5.4",
+        "endpoint": "https://open.bigmodel.cn/api/anthropic/v1/messages",
+        "window": {
+          "context_tokens": 1000000,
+          "input_tokens": null,
+          "output_tokens": 128000,
+          "source": "big_model_model_declaration"
+        },
+        "protocol": "messages",
+        "thinking": "disabled",
+        "service_tier": null,
+        "max_fee": "12.00",
+        "currency": "CNY"
+      }
+    ]
+  },
+  "sha256": "a22b63d3a4d03e04d8d18dc88b0c32b807e5ec500626c2b96ad13c847b386a76"
+}

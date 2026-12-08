@@ -26,7 +26,7 @@ python3 evals/task_list_check.py --baseline /path/to/older/jiguang \
   --candidate target/debug/jiguang --build
 ```
 
-`--build` 使用锁定的离线依赖构建当前 CLI。测试基线与结果见 [JG-0024](../docs/tasks/JG-0024-task-list/README.md)。
+`--build` 使用锁定的离线依赖构建当前 CLI。测试基线与结果见 [JG-0024](../docs/tasks/foundations/README.md#cli-任务与续跑)。
 
 ## 同模型配对评估
 
@@ -46,11 +46,11 @@ python3 evals/live.py --provider anthropic --protocol messages --model claude-so
 python3 evals/live.py --provider openai --model "$JIGUANG_OPENAI_MODEL" --out /tmp/jiguang-openai-baseline
 ```
 
-对应的 API key 通过环境传入。`--case` 可重复选择用例。结果只保存模型、预算和运行证据。[DeepSeek 首次实跑](../docs/tasks/JG-0001-real-loop-baseline/README.md)
+对应的 API key 通过环境传入。`--case` 可重复选择用例。结果只保存模型、预算和运行证据。[DeepSeek 首次实跑](../docs/tasks/foundations/README.md#读改验与模型适配)
 
 ### Profile 对照
 
-对同一二进制和模型分别加 `--profile baseline` 与 `--profile deepseek-v4-pro`，为每次运行提供新的 `--out`。DeepSeek Flash 的 Messages 对照使用 `--profile deepseek-flash-messages`。可用 `--profile auto` 验证默认选择。每题保存有效 Profile、客户端、初始树、终局、用量和耗时。有效调用以已结算工具为分母，成功工具和实际运行后返回非零退出码的验收调用计为有效。参数错误、待授权调用及模型响应错误另行检查。 [V4 Pro 对照](../docs/tasks/JG-0004-model-profiles/README.md)
+对同一二进制和模型分别加 `--profile baseline` 与 `--profile deepseek-v4-pro`，为每次运行提供新的 `--out`。DeepSeek Flash 的 Messages 对照使用 `--profile deepseek-flash-messages`。可用 `--profile auto` 验证默认选择。每题保存有效 Profile、客户端、初始树、终局、用量和耗时。有效调用以已结算工具为分母，成功工具和实际运行后返回非零退出码的验收调用计为有效。参数错误、待授权调用及模型响应错误另行检查。 [V4 Pro 对照](../docs/tasks/foundations/README.md#读改验与模型适配)
 
 ### 写后中断恢复
 
@@ -72,9 +72,9 @@ python3 evals/recover.py --official anthropic --protocol messages --model claude
 python3 evals/recover.py --official deepseek --protocol messages --model deepseek-flash --profile deepseek-flash-messages-v3 --out /tmp/jiguang-recovery-version-id
 ```
 
-官方模式使用相应 API key，并以独立行为检查和单次实际写入判断是否恢复成功。 [恢复验收记录](../docs/tasks/JG-0006-durable-resume/README.md)
+官方模式使用相应 API key，并以独立行为检查和单次实际写入判断是否恢复成功。 [恢复验收记录](../docs/tasks/foundations/README.md#cli-任务与续跑)
 
-官方模式可加 `--reproduce-before-edit`，先用 Fake 调度真实行为检查，将初始失败记入账本，再由官方模型写入和恢复。回执同时核对失败证据与首次写入的顺序。 [跨 Run 失败证据验收](../docs/tasks/JG-0044-pre-edit-proof/README.md)
+官方模式可加 `--reproduce-before-edit`，先用 Fake 调度真实行为检查，将初始失败记入账本，再由官方模型写入和恢复。回执同时核对失败证据与首次写入的顺序。 [跨 Run 失败证据验收](../docs/tasks/foundations/README.md#读改验与模型适配)
 
 官方写后恢复可用 `--resume-binary /path/to/verified/jiguang` 在同一 Task 上切换 CLI 产物。`--binary` 用于初次写入，回执分别记录两个二进制摘要。可同时使用 `--resume-model` 和 `--resume-protocol` 复验模型和客户端更换。
 
@@ -102,9 +102,9 @@ python3 evals/rust_project.py --archive /path/to/semver-1.0.28.crate \
   --out /tmp/jiguang-semver-real-loop
 ```
 
-默认选择 DeepSeek V4 Pro Messages 思考模式并读取 `DEEPSEEK_API_KEY`。用 `--thinking disabled` 进行同题模式对照。验收依据带实际 diff、Task/Run、CLI 终局和外部 Cargo 结果的回执。 [生产候选验收](../docs/tasks/JG-0011-production-evaluation/README.md)
+默认选择 DeepSeek V4 Pro Messages 思考模式并读取 `DEEPSEEK_API_KEY`。用 `--thinking disabled` 进行同题模式对照。验收依据带实际 diff、Task/Run、CLI 终局和外部 Cargo 结果的回执。 [生产候选验收](../docs/tasks/foundations/release-baseline.md)
 
-`--project percent-encoding` 使用 `percent-encoding 2.3.2`，要求新增严格解码 API、保留宽松行为，并报告非法转义的原输入字节偏移。CLI 先以缺失 API 的编译错误复现基线。随后四项验收分别覆盖默认特性、关闭默认特性、文档测试及 Rust 1.51 编译。独立验证再核对保留用例、零分配、Rustdoc、两个源码路径和四项回执是否对应最终快照。`--upstream-rustc` 需传入实际的 Rust 1.51.0 编译器。 [上游发行包](https://docs.rs/crate/percent-encoding/2.3.2) · [运行记录](../docs/tasks/JG-0014-cross-project-live-evaluation/README.md)
+`--project percent-encoding` 使用 `percent-encoding 2.3.2`，要求新增严格解码 API、保留宽松行为，并报告非法转义的原输入字节偏移。CLI 先以缺失 API 的编译错误复现基线。随后四项验收分别覆盖默认特性、关闭默认特性、文档测试及 Rust 1.51 编译。独立验证再核对保留用例、零分配、Rustdoc、两个源码路径和四项回执是否对应最终快照。`--upstream-rustc` 需传入实际的 Rust 1.51.0 编译器。 [上游发行包](https://docs.rs/crate/percent-encoding/2.3.2) · [运行记录](../docs/tasks/foundations/second-public-rust-project.md)
 
 ```sh
 python3 evals/rust_project.py --project percent-encoding \
@@ -126,4 +126,4 @@ python3.11 evals/release_candidate.py \
   --out /tmp/jiguang-direct-release
 ```
 
-交叉构建可传入 `--target`、目标链接器及相应的 `--cc`、`--cxx` 和 `--ar`，并在目标系统使用生成的 `jiguang` 运行独立验收。发布与运行回执见 [生产候选评估](../docs/tasks/JG-0011-production-evaluation/README.md)。
+交叉构建可传入 `--target`、目标链接器及相应的 `--cc`、`--cxx` 和 `--ar`，并在目标系统使用生成的 `jiguang` 运行独立验收。发布与运行回执见 [生产候选评估](../docs/tasks/foundations/release-baseline.md)。

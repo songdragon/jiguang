@@ -1,0 +1,146 @@
+{
+  "remote_requests": 0,
+  "freeze_sha256": "7ec7196ae24fc0ff3140f7f191b71c233457e10828129fb62a5015dfe1fa171e",
+  "driver_sha256": "bf3406f465f5fe19cf61041a27f3051e4f0c8fadf8ef012e2ac1b851512ab6c4",
+  "closeout": {
+    "dispatch_before_model": true,
+    "outcome": "needs_input",
+    "prefix_event": 192,
+    "requests": 1,
+    "first_successful_write_turn": null,
+    "writes": 0,
+    "verification_tools": 1,
+    "failed_verification_tools": 1,
+    "duplicate_read_observations": 0
+  },
+  "revision": {
+    "dispatch_before_model": true,
+    "locally_corrected_fields": [
+      "solution.evidence[2].read_execution_id",
+      "solution.evidence[3].read_execution_id",
+      "solution.evidence[4].read_execution_id",
+      "solution.problem.constraints",
+      "solution.problem.expected",
+      "solution.revision_of.receipt_ids[1]",
+      "solution.revision_of.receipt_ids[2]",
+      "solution.steps[0].covers"
+    ],
+    "checks": [
+      {
+        "criterion": "format",
+        "exit_code": 1
+      },
+      {
+        "criterion": "compile",
+        "exit_code": 0
+      },
+      {
+        "criterion": "workspace-tests",
+        "exit_code": 101
+      },
+      {
+        "criterion": "compile",
+        "exit_code": 0
+      },
+      {
+        "criterion": "workspace-tests",
+        "exit_code": 101
+      },
+      {
+        "criterion": "compile",
+        "exit_code": 0
+      },
+      {
+        "criterion": "workspace-tests",
+        "exit_code": 0
+      },
+      {
+        "criterion": "format",
+        "exit_code": 1
+      },
+      {
+        "criterion": "compile",
+        "exit_code": 0
+      },
+      {
+        "criterion": "workspace-tests",
+        "exit_code": 0
+      },
+      {
+        "criterion": "format",
+        "exit_code": 0
+      }
+    ],
+    "independent": {
+      "passed": false,
+      "format": true,
+      "clippy": false,
+      "regression": true,
+      "build": true,
+      "behavior_passes": 11,
+      "behavior_cases": 11
+    },
+    "outcome": "completed",
+    "prefix_event": 206,
+    "requests": 7,
+    "first_successful_write_turn": 3,
+    "writes": 3,
+    "verification_tools": 7,
+    "failed_verification_tools": 2,
+    "duplicate_read_observations": 0,
+    "strict_clippy_diagnostic": {
+      "path": "crates/jiguang-cli/src/inspection.rs",
+      "code": "too_many_arguments",
+      "actual": 8,
+      "limit": 7
+    }
+  },
+  "full_c2": [
+    {
+      "scenario": "compile_repair",
+      "outcome": "completed",
+      "requests": 10,
+      "independent": {
+        "passed": true,
+        "format": true,
+        "clippy": true,
+        "regression": true,
+        "build": true,
+        "behavior_passes": 11,
+        "behavior_cases": 11
+      },
+      "patch_sha256": "7da7ea7cf43ae80f2d3b97a2325085044250083d23776142788daae06499c11c"
+    },
+    {
+      "scenario": "solution_revision",
+      "outcome": "completed",
+      "requests": 11,
+      "independent": {
+        "passed": true,
+        "format": true,
+        "clippy": true,
+        "regression": true,
+        "build": true,
+        "behavior_passes": 11,
+        "behavior_cases": 11
+      },
+      "patch_sha256": "7da7ea7cf43ae80f2d3b97a2325085044250083d23776142788daae06499c11c"
+    }
+  ],
+  "checks": {
+    "rust_passed": 368,
+    "python_passed": 30,
+    "format": true,
+    "strict_clippy": true
+  },
+  "fake_b2_input_tokens": {
+    "gpt-6.2-sol": 882995,
+    "deepseek-flash": 946996,
+    "glm-5.4": 921994
+  },
+  "long_window_recovery": {
+    "models": 3,
+    "final_snapshot_verified": true,
+    "actual_writes_per_model": 1
+  }
+}

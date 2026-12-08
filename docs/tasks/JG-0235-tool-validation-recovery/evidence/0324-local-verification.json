@@ -1,0 +1,46 @@
+{
+  "archived_patch_sha256": "9032dfcd5a026a6023d0c126e50a2c6b2cb55effe119908bd79061ca5c7e354d",
+  "cli_sha256": "5f5455bce5b1610a58b4d091430d08985bd9e11dab8e9404ceaeb4ac22764b5b",
+  "edited_after_resume": [
+    "crates/jiguang-cli/src/inspection.rs",
+    "crates/jiguang-cli/src/commands.rs"
+  ],
+  "final_outcome": "completed",
+  "freeze_sha256": "7ec7196ae24fc0ff3140f7f191b71c233457e10828129fb62a5015dfe1fa171e",
+  "independent": {
+    "behavior_passes": 11,
+    "checks": {
+      "build": true,
+      "clippy": true,
+      "format": true,
+      "regression": true
+    },
+    "outcome": "isolated_rust_judge",
+    "passed": true
+  },
+  "local_requests_after_resume": 2,
+  "model_binding": "deepseek-flash",
+  "normalized_patch_sha256": "a9df413e5c8ed3b420503b9e7602e68ed6deb816333a3f0f93f7164d46c1fde2",
+  "original_independent": {
+    "behavior_passes": 11,
+    "checks": {
+      "build": true,
+      "clippy": false,
+      "format": false,
+      "regression": true
+    },
+    "outcome": "isolated_rust_judge",
+    "passed": false
+  },
+  "original_registered_check_status": "failed",
+  "receipt_matches_final_snapshot": true,
+  "remote_model_requests": 0,
+  "repaired_patch_sha256": "693228427c07fae2e93fea9135b32f04d8fd5411a66251020a299349144d3a87",
+  "replay_runner_sha256": "549ea212d9819efd93b92151fa5b8ab56c2c60c806e28ff9f8ab9f36877c426b",
+  "schema": 1,
+  "seed_outcome": "needs_input",
+  "strict_clippy_criterion": "strict-clippy",
+  "strict_clippy_exit": 0,
+  "strict_clippy_rechecks_after_edit": 1,
+  "verified_final_snapshot": "55e195ed62b5dc378d779402673695e7877d94e522633221a05e0baab3161496"
+}

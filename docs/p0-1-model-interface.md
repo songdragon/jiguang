@@ -96,4 +96,4 @@ ToolResult(call_1, Ok, "pub fn is_adult(age: u8) -> bool { age > 18 }")
 
 1. 先落公共类型和有序构建函数。用 Fake 检查两轮的完整序列、错误结果回填，以及缩减预算时调用对的完整性。
 2. 扩展现有 Responses 适配器和本地 HTTP 测试。分别检查 OpenAI 与 DeepSeek 的第二轮请求，确保实际工具输出与调用 ID 对应，并验证读入旧事件和 Fake 脚本。
-3. 以已配置账号显式运行同一修复任务。记录 provider、模型 ID、思考配置、终局及验证证据。验收门槛保持吉光的 `Completed` 和 `Blocked` 语义。成组调用验收见 [JG-0003](tasks/JG-0003-tool-batch-runtime/README.md)。多协议适配和推理回放按各自任务推进。
+3. 以已配置账号显式运行同一修复任务。记录 provider、模型 ID、思考配置、终局及验证证据。验收门槛保持吉光的 `Completed` 和 `Blocked` 语义。成组调用验收见 [JG-0003](tasks/foundations/README.md#读改验与模型适配)。多协议适配和推理回放按各自任务推进。

@@ -1,0 +1,290 @@
+{
+  "artifacts_sha256": {
+    "candidate": "9c0ce0ade805713ee955a365ace8aeda8e2bec5a9ee4893870b3b75a59a728ba",
+    "jiguang": "50392fb528b9011f121c574ef6623e89674df31a432c6ce86579cdb0603cafd5",
+    "long-window-probe": "2c3694d06333a8381f91a0a1b5bdf34b60613a08296481d5f30536b388a9cedd"
+  },
+  "build_inputs_sha256": "1a77ba793432f5e060ec3e20c472bdeeaf47b3b5275882441651b646141cde6a",
+  "c1": {
+    "binary_sha256": "50392fb528b9011f121c574ef6623e89674df31a432c6ce86579cdb0603cafd5",
+    "freeze_sha256": "7ec7196ae24fc0ff3140f7f191b71c233457e10828129fb62a5015dfe1fa171e",
+    "grade": {
+      "fail_to_pass_success": 1,
+      "outcome": "official_swebench",
+      "pass_to_pass_success": 59,
+      "passed": true,
+      "report_sha256": "3eda050954e5a8e2b324027bcb9f05268316a417098ad6fe648df8a15b96cd80"
+    },
+    "models": [
+      {
+        "changed_projected_facts": [
+          "baseline",
+          "remaining_tool_calls"
+        ],
+        "checks": [
+          [
+            "python-syntax",
+            0,
+            "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+          ],
+          [
+            "blueprint-empty-name",
+            1,
+            "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+          ],
+          [
+            "python-syntax",
+            0,
+            "b74990ed9795bba1ae5be48a7d043d3372fe87b40dd6858d6515bd895fe4f3db"
+          ],
+          [
+            "blueprint-empty-name",
+            0,
+            "b74990ed9795bba1ae5be48a7d043d3372fe87b40dd6858d6515bd895fe4f3db"
+          ]
+        ],
+        "completed_receipts": 6,
+        "context_recovery_wire_bytes": {
+          "interrupted_retry": 13383,
+          "rejected": 14370,
+          "resumed": 13383
+        },
+        "external_edit": false,
+        "interrupted_unmeasured_tokens": 8270,
+        "model": "gpt-6.2-sol",
+        "model_transports": 7,
+        "outcome": "completed",
+        "patch_sha256": "50f83500d9b5037b231c16df7237bea2c19a089ee2fdc3b9d27dec2fc9803cb9",
+        "solution_dispatches": 1,
+        "writes": 2
+      },
+      {
+        "checks": [
+          [
+            "python-syntax",
+            0,
+            "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+          ],
+          [
+            "blueprint-empty-name",
+            1,
+            "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+          ],
+          [
+            "python-syntax",
+            0,
+            "58936d0cf1b364453440154c4c5f8879c4b1ccfb4673e849319b65658d0ff0cc"
+          ],
+          [
+            "blueprint-empty-name",
+            1,
+            "58936d0cf1b364453440154c4c5f8879c4b1ccfb4673e849319b65658d0ff0cc"
+          ]
+        ],
+        "completed_receipts": 5,
+        "context_recovery_wire_bytes": {
+          "interrupted_retry": 13383,
+          "rejected": 14370,
+          "resumed": 14161
+        },
+        "external_edit": true,
+        "interrupted_unmeasured_tokens": 8270,
+        "model": "gpt-6.2-sol",
+        "model_transports": 6,
+        "outcome": "needs_input",
+        "patch_sha256": "13ad7b1d0ed7a11cd377771a6dc91f94d0badf2175be7d088b0628b1fc4850d2",
+        "solution_dispatches": 1,
+        "writes": 1
+      },
+      {
+        "changed_projected_facts": [
+          "baseline",
+          "remaining_tool_calls"
+        ],
+        "checks": [
+          [
+            "python-syntax",
+            0,
+            "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+          ],
+          [
+            "blueprint-empty-name",
+            1,
+            "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+          ],
+          [
+            "python-syntax",
+            0,
+            "b74990ed9795bba1ae5be48a7d043d3372fe87b40dd6858d6515bd895fe4f3db"
+          ],
+          [
+            "blueprint-empty-name",
+            0,
+            "b74990ed9795bba1ae5be48a7d043d3372fe87b40dd6858d6515bd895fe4f3db"
+          ]
+        ],
+        "completed_receipts": 6,
+        "context_recovery_wire_bytes": {
+          "interrupted_retry": 13143,
+          "rejected": 14130,
+          "resumed": 13143
+        },
+        "external_edit": false,
+        "interrupted_unmeasured_tokens": 16899,
+        "model": "deepseek-flash",
+        "model_transports": 7,
+        "outcome": "completed",
+        "patch_sha256": "50f83500d9b5037b231c16df7237bea2c19a089ee2fdc3b9d27dec2fc9803cb9",
+        "solution_dispatches": 1,
+        "writes": 2
+      },
+      {
+        "checks": [
+          [
+            "python-syntax",
+            0,
+            "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+          ],
+          [
+            "blueprint-empty-name",
+            1,
+            "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+          ],
+          [
+            "python-syntax",
+            0,
+            "58936d0cf1b364453440154c4c5f8879c4b1ccfb4673e849319b65658d0ff0cc"
+          ],
+          [
+            "blueprint-empty-name",
+            1,
+            "58936d0cf1b364453440154c4c5f8879c4b1ccfb4673e849319b65658d0ff0cc"
+          ]
+        ],
+        "completed_receipts": 5,
+        "context_recovery_wire_bytes": {
+          "interrupted_retry": 13143,
+          "rejected": 14130,
+          "resumed": 13924
+        },
+        "external_edit": true,
+        "interrupted_unmeasured_tokens": 16899,
+        "model": "deepseek-flash",
+        "model_transports": 6,
+        "outcome": "needs_input",
+        "patch_sha256": "13ad7b1d0ed7a11cd377771a6dc91f94d0badf2175be7d088b0628b1fc4850d2",
+        "solution_dispatches": 1,
+        "writes": 1
+      },
+      {
+        "changed_projected_facts": [
+          "baseline",
+          "remaining_tool_calls"
+        ],
+        "checks": [
+          [
+            "python-syntax",
+            0,
+            "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+          ],
+          [
+            "blueprint-empty-name",
+            1,
+            "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+          ],
+          [
+            "python-syntax",
+            0,
+            "b74990ed9795bba1ae5be48a7d043d3372fe87b40dd6858d6515bd895fe4f3db"
+          ],
+          [
+            "blueprint-empty-name",
+            0,
+            "b74990ed9795bba1ae5be48a7d043d3372fe87b40dd6858d6515bd895fe4f3db"
+          ]
+        ],
+        "completed_receipts": 6,
+        "context_recovery_wire_bytes": {
+          "interrupted_retry": 13137,
+          "rejected": 14124,
+          "resumed": 13137
+        },
+        "external_edit": false,
+        "interrupted_unmeasured_tokens": 16899,
+        "model": "glm-5.4",
+        "model_transports": 7,
+        "outcome": "completed",
+        "patch_sha256": "50f83500d9b5037b231c16df7237bea2c19a089ee2fdc3b9d27dec2fc9803cb9",
+        "solution_dispatches": 1,
+        "writes": 2
+      },
+      {
+        "checks": [
+          [
+            "python-syntax",
+            0,
+            "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+          ],
+          [
+            "blueprint-empty-name",
+            1,
+            "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+          ],
+          [
+            "python-syntax",
+            0,
+            "58936d0cf1b364453440154c4c5f8879c4b1ccfb4673e849319b65658d0ff0cc"
+          ],
+          [
+            "blueprint-empty-name",
+            1,
+            "58936d0cf1b364453440154c4c5f8879c4b1ccfb4673e849319b65658d0ff0cc"
+          ]
+        ],
+        "completed_receipts": 5,
+        "context_recovery_wire_bytes": {
+          "interrupted_retry": 13137,
+          "rejected": 14124,
+          "resumed": 13918
+        },
+        "external_edit": true,
+        "interrupted_unmeasured_tokens": 16899,
+        "model": "glm-5.4",
+        "model_transports": 6,
+        "outcome": "needs_input",
+        "patch_sha256": "13ad7b1d0ed7a11cd377771a6dc91f94d0badf2175be7d088b0628b1fc4850d2",
+        "solution_dispatches": 1,
+        "writes": 1
+      }
+    ],
+    "paid_api_calls": 0
+  },
+  "checks": {
+    "fmt": true,
+    "python_passed": 103,
+    "rust_ignored": 2,
+    "rust_passed": 491,
+    "strict_clippy": true
+  },
+  "h4": {
+    "draft_sha256": "fdd9bb95a3e14a07ec3580de7361b954b25eaabec068372866755db1de9d6b01",
+    "independent_and_complete": 6,
+    "maximum_spend": {
+      "CNY": "24",
+      "USD": "12"
+    },
+    "offline": true
+  },
+  "historical_b_responses": 14,
+  "old_cli_control": {
+    "binary_sha256": "c5928186c860ae6d1a573949c0196bdc2c423c06f5bbdb7ab83be380a1f7aecb",
+    "rejected_retry_and_resumed_bytes": [
+      14370,
+      13383,
+      14370
+    ]
+  },
+  "remote_model_requests": 0,
+  "schema": 1,
+  "verified_regression": "resumed_window_recovery_uses_the_durable_rejection_before_sending"
+}

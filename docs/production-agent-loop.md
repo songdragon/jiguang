@@ -44,23 +44,23 @@ flowchart LR
 
 基础提示包含固定策略、目标、项目约束、验收 ID、工具输出的信任级别、待完成项。Profile 提供可单测的确定性呈现函数。平台只做协议角色和字段映射。工具结果保留数据边界，原生协议支持时使用工具结果通道。快照、用户规则和检测不到的工作区信息要明确区分。上下文压力先缩短可回读预览，再按完整回合裁剪，最后报告必需内容超限。实际编码后的字节预算和模型输入 token 上限均纳入检查。无法精确计数时使用保守估计，记录估计和实测。
 
-已落地的 `ProfileId` 为不可变版本。CLI 按端点、提供商和精确模型 ID 解析自动配置，支持手动指定及按原版本恢复。核心按有效 Profile 选择提示与工具视图，平台按协议编码。当前回放范围包含连接、模型、Profile 版本、客户端、回放格式版本和工具形态。不兼容时从已有观测恢复上下文。 [首轮模型定向配置](tasks/JG-0004-model-profiles/README.md) · [中断恢复验证](tasks/JG-0006-durable-resume/README.md)
+已落地的 `ProfileId` 为不可变版本。CLI 按端点、提供商和精确模型 ID 解析自动配置，支持手动指定及按原版本恢复。核心按有效 Profile 选择提示与工具视图，平台按协议编码。当前回放范围包含连接、模型、Profile 版本、客户端、回放格式版本和工具形态。不兼容时从已有观测恢复上下文。 [首轮模型定向配置](tasks/foundations/README.md#读改验与模型适配) · [中断恢复验证](tasks/foundations/README.md#cli-任务与续跑)
 
 首轮对照用现有结构化文件工具作为基线。候选 profile 依次试验更短的工具说明、读取并引用前置内容的编辑示例、错误结果的结构化修复提示。后续可比较精确片段替换、整文件以及受约束的补丁格式。统一映射到相同的文件变更与仓库前置条件。模型提供的编辑文本或不完整参数直接进入诊断路径。每次只调整一个因素，用同一模型、端点、预算、任务集合和独立验收，记录有效调用比例、参数修正次数、任务通过、误报、工具次数、耗时与用量。保留默认策略并固定实验版本。
 
 ### 请求预算和结束反馈
 
-新建真实模型任务使用版本化窗口策略。策略、兼容边界与离线验收见 [JG-0225 长任务上下文与模型策略](tasks/JG-0225-long-task-context-policy/README.md)。以下也记录旧 Run 与显式限额的处理方式。
+新建真实模型任务使用版本化窗口策略。策略、兼容边界与离线验收见 [JG-0225 长任务上下文与模型策略](tasks/context-and-continuity/model-window-policy.md)。以下也记录旧 Run 与显式限额的处理方式。
 
 Run 汇总供应商实际回执和缺少回执请求的预留量。适配器根据已编码请求提供输入估算，核心在发送前预留输入和输出。字节或 token 不足时按完整工具组裁剪，再按最终发送的请求记下估算及上限。返回的用量超过预算时该 Run 停止，报告保留差额。
 
-供应商上下文窗口约束单次请求。`--max-input-bytes` 约束本地编码请求大小，`--max-tokens` 是累计模型额度，新记录按 Task 跨 Run 消费，旧记录按 Run 消费，`--max-output-tokens` 约束单轮输出。吉光可在这些本地上限处先停。实际用量在额度内时，已接受的工具调用及随后的登记检查由本地的工具次数、取消和截止时间控制。用量未知且预留占满时，先停止新的模型工具批次。 [预算边界回归](tasks/JG-0080-focused-closeout-tools/README.md#验证)
+供应商上下文窗口约束单次请求。`--max-input-bytes` 约束本地编码请求大小，`--max-tokens` 是累计模型额度，新记录按 Task 跨 Run 消费，旧记录按 Run 消费，`--max-output-tokens` 约束单轮输出。吉光可在这些本地上限处先停。实际用量在额度内时，已接受的工具调用及随后的登记检查由本地的工具次数、取消和截止时间控制。用量未知且预留占满时，先停止新的模型工具批次。 [预算边界回归](tasks/context-and-continuity/README.md#上下文与预算)
 
-原生工具结果可以按 Profile 提供带产物引用的短预览，调用 ID 及签名 assistant 内容继续保持配对。当前快照的必需验收通过后，向模型提供结束反馈。工具次数用完时仍可请求结束提议，协议停用新工具调用，完成判定继续检查任务证据。 [真实预算及结束行为](tasks/JG-0013-context-token-budget/README.md)
+原生工具结果可以按 Profile 提供带产物引用的短预览，调用 ID 及签名 assistant 内容继续保持配对。当前快照的必需验收通过后，向模型提供结束反馈。工具次数用完时仍可请求结束提议，协议停用新工具调用，完成判定继续检查任务证据。 [真实预算及结束行为](tasks/foundations/model-budget-baseline.md)
 
-常规请求缩短后仍无法进入剩余预算时，当前快照的验收证据齐全且当前请求无需保留恢复批次，核心可以发送紧凑收尾请求。该请求携带任务事实，省略工具定义和历史回合，遵守同一个预算和时间边界。适配器返回的文本须能解码为明确的结束或待输入提议。核心拒绝收尾请求中的工具调用，结算前再核对当前快照。事件记录是否使用该路径。 [紧凑收尾验收](tasks/JG-0013-context-token-budget/README.md#紧凑收尾)
+常规请求缩短后仍无法进入剩余预算时，当前快照的验收证据齐全且当前请求无需保留恢复批次，核心可以发送紧凑收尾请求。该请求携带任务事实，省略工具定义和历史回合，遵守同一个预算和时间边界。适配器返回的文本须能解码为明确的结束或待输入提议。核心拒绝收尾请求中的工具调用，结算前再核对当前快照。事件记录是否使用该路径。 [紧凑收尾验收](tasks/foundations/model-budget-baseline.md#紧凑收尾)
 
-已有当前验收通过且只剩一个登记写入路径时，可为该路径构造精简交付请求。当前文件缺失时仅开放接收路径和完整内容的 `create_file`，协议解码加入缺失文件前置条件。已有文件仍使用读取和版本前置条件。定向写入前重新核对工作区快照，执行成功后运行全部登记检查。该路径要求工具次数足以完成写入和登记检查，并避开要求保留签名前缀或未结束恢复批次的请求。 [定向交付](tasks/JG-0080-focused-closeout-tools/README.md) · [创建工具](tasks/JG-0081-creation-tool-and-retest/README.md)
+已有当前验收通过且只剩一个登记写入路径时，可为该路径构造精简交付请求。当前文件缺失时仅开放接收路径和完整内容的 `create_file`，协议解码加入缺失文件前置条件。已有文件仍使用读取和版本前置条件。定向写入前重新核对工作区快照，执行成功后运行全部登记检查。该路径要求工具次数足以完成写入和登记检查，并避开要求保留签名前缀或未结束恢复批次的请求。 [定向交付](tasks/context-and-continuity/README.md#上下文与预算) · [创建工具](tasks/context-and-continuity/README.md#上下文与预算)
 
 ### 回合与恢复契约
 
@@ -70,21 +70,21 @@ Run 汇总供应商实际回执和缺少回执请求的预留量。适配器根�
 
 ### Messages 思考回放设计
 
-带思考的工具回合需要回放完整的 assistant 内容。官方 DeepSeek 的独立协议探测收到有签名的思考块，连同原始工具块和结果回填后得到预期回答。吉光现有的可公开工具历史只保存调用与结果，无法重建该 assistant 内容。 [协议探测](tasks/JG-0010-messages-adapter/evidence/thinking-probe.json) · [DeepSeek 回填规则](https://api-docs.deepseek.com/guides/anthropic_api/#returning-tool-results)
+带思考的工具回合需要回放完整的 assistant 内容。官方 DeepSeek 的独立协议探测收到有签名的思考块，连同原始工具块和结果回填后得到预期回答。吉光现有的可公开工具历史只保存调用与结果，无法重建该 assistant 内容。 [协议探测](tasks/foundations/evidence/0010-thinking-probe.json) · [DeepSeek 回填规则](https://api-docs.deepseek.com/guides/anthropic_api/#returning-tool-results)
 
 - Messages 适配器按块索引收集文本、思考、签名、加密思考块和工具调用。收到有效终态并核对上限后，将有序内容写入适配器的私有回放存储，再提交工具批次。批次事件只持久化引用和回放范围，原文不进入 `status`、普通事件或 `read_artifact`。
 - 同配置重放按完整批次读取私有内容并核对工具 ID，再接上该批工具结果。私有记录缺失或无法校验时，停在发请求前。切换配置时继续使用可移植任务事实，仍按同一账本对账已有操作。
 - 验收覆盖签名块相对顺序、成组调用、截断无执行、原配置恢复、缺失引用时的阻塞以及切换配置恢复。用 HTTP 夹具篡改或缺省签名验证诊断，再用真实端点核对原样传输。首轮代码的关闭思考配置与后续带思考配置分别登记。
 
-DeepSeek V4 Pro Messages 可通过 `--thinking enabled` 显式启用。模式随 Run 绑定持久化，旧记录默认关闭。私有目录按 Task 隔离，大小上限为每个 assistant 回合 1 MiB，以内容摘要定位并校验。私有文件写入和同步在阻塞任务内完成，文件持久化后才可提交工具批次。置于回放范围之外的历史保持为可移植观测。取消可能留下无引用的文件，恢复只按已提交引用读取。 [实跑与恢复回执](tasks/JG-0010-messages-adapter/README.md#验证与结果)
+DeepSeek V4 Pro Messages 可通过 `--thinking enabled` 显式启用。模式随 Run 绑定持久化，旧记录默认关闭。私有目录按 Task 隔离，大小上限为每个 assistant 回合 1 MiB，以内容摘要定位并校验。私有文件写入和同步在阻塞任务内完成，文件持久化后才可提交工具批次。置于回放范围之外的历史保持为可移植观测。取消可能留下无引用的文件，恢复只按已提交引用读取。 [实跑与恢复回执](tasks/foundations/messages-protocol.md#验证与结果)
 
-Anthropic 的 `claude-sonnet-5` 可显式选择 `--thinking adaptive`。私有回放保留只有签名的思考块和独立的加密思考块。`claude-sonnet-5-5` 使用带请求前缀的第二版回放。稳定的系统提示、工具表和历史消息取自实际发送的请求，新的运行指令和任务事实追加在已发送内容之后。 [Claude 签名回放](https://platform.claude.com/docs/en/build-with-claude/thinking-tool-workflows) · [前缀兼容](tasks/JG-0015-anthropic-prefix-replay/README.md)
+Anthropic 的 `claude-sonnet-5` 可显式选择 `--thinking adaptive`。私有回放保留只有签名的思考块和独立的加密思考块。`claude-sonnet-5-5` 使用带请求前缀的第二版回放。稳定的系统提示、工具表和历史消息取自实际发送的请求，新的运行指令和任务事实追加在已发送内容之后。 [Claude 签名回放](https://platform.claude.com/docs/en/build-with-claude/thinking-tool-workflows) · [前缀兼容](tasks/foundations/README.md#读改验与模型适配)
 
 ## Rust 实现取舍
 
-- 模型策略可用短编号呈现文件版本。核心从同一 Task 的已结算读取或成功的单文件写入回执中查回完整 SHA-256，再生成现有的条件补丁。编号与路径必须匹配。工具意图记录原始调用和带完整摘要的实际效果，平台沿用路径范围、精确片段校验、原子写入和对账。看到自己的新编辑后误用旧编号时，返回新编号供模型明确重试。外部修改仍由工作区摘要检查拦截。 [Flash 候选策略](tasks/JG-0013-context-token-budget/README.md) · [新建文件回执](tasks/JG-0014-cross-project-live-evaluation/README.md)
-- 历史源码可按路径、文件摘要和行号组织为有界视图。最新读取继续在原生工具结果中给出完整行，旧结果只补充未展示的行。视图记录最后一次观测到的文件版本。已确认的写入和缺少前后快照的命令限制旧源码的回放范围。原始工具事实、ID 配对、签名和恢复意图保存在原有账本和产物中。 [源码视图对照](tasks/JG-0013-context-token-budget/README.md#源码视图候选)
-- 模型策略可以按完整批次压缩成功的只读探索历史。已签名的回合、恢复范围、失败、写入和验收继续参与回放。源码视图仍从本地账本生成。若连续探索而验收仍缺证据，提示剩余预算与最新事实，继续由模型选择动作并按原有权限和验收规则执行。 [探索回放候选](tasks/JG-0013-context-token-budget/README.md#探索回放候选)
+- 模型策略可用短编号呈现文件版本。核心从同一 Task 的已结算读取或成功的单文件写入回执中查回完整 SHA-256，再生成现有的条件补丁。编号与路径必须匹配。工具意图记录原始调用和带完整摘要的实际效果，平台沿用路径范围、精确片段校验、原子写入和对账。看到自己的新编辑后误用旧编号时，返回新编号供模型明确重试。外部修改仍由工作区摘要检查拦截。 [Flash 候选策略](tasks/foundations/model-budget-baseline.md) · [新建文件回执](tasks/foundations/second-public-rust-project.md)
+- 历史源码可按路径、文件摘要和行号组织为有界视图。最新读取继续在原生工具结果中给出完整行，旧结果只补充未展示的行。视图记录最后一次观测到的文件版本。已确认的写入和缺少前后快照的命令限制旧源码的回放范围。原始工具事实、ID 配对、签名和恢复意图保存在原有账本和产物中。 [源码视图对照](tasks/foundations/model-budget-baseline.md#源码视图候选)
+- 模型策略可以按完整批次压缩成功的只读探索历史。已签名的回合、恢复范围、失败、写入和验收继续参与回放。源码视图仍从本地账本生成。若连续探索而验收仍缺证据，提示剩余预算与最新事实，继续由模型选择动作并按原有权限和验收规则执行。 [探索回放候选](tasks/foundations/model-budget-baseline.md#探索回放候选)
 - 三个 crate 维持现有依赖方向。优先使用 `enum` 表示运行终局、模型错误、操作状态与工具命令，用 newtype 区分调用 ID 和执行 ID。通过测试证明状态转换及版本兼容，避免把状态规则散落在 CLI 与平台。
 - `run_task` 的泛型端口继续适用。CLI 静态选择适配器，必要时由一个 Rust `enum` 做运行时分发。确需在运行时注册异构实现时，在装配边界用 `BoxFuture + Send` 或等价对象安全接口，并单独写明借用生命周期和任务约束。Rust 的 `async fn` trait 有静态分发限制。 [Rust 官方说明](https://blog.rust-lang.org/2023/12/21/async-fn-rpit-in-traits/)
 - 每个运行用 Tokio 截止时间和取消令牌。异步网络可停止等待。阻塞文件和 Git I/O 放在有界执行单元，按块、按文件检查取消。已启动的 `spawn_blocking` 无法靠 `abort` 结束。子进程停止与收割有明确边界。超时后的不可确认效果写入对账状态。 [Tokio 任务](https://docs.rs/tokio/latest/tokio/task/index.html) · [Tokio 关闭流程](https://tokio.rs/tokio/topics/shutdown)

@@ -1,0 +1,367 @@
+{
+  "canonical_freeze_sha256": "7ec7196ae24fc0ff3140f7f191b71c233457e10828129fb62a5015dfe1fa171e",
+  "case": "pallets__flask-5014",
+  "completion_gate": [
+    {
+      "arm": "minimal",
+      "independent": {
+        "fail_to_pass_success": 1,
+        "outcome": "official_swebench",
+        "pass_to_pass_success": 59,
+        "passed": true,
+        "report_sha256": "3eda050954e5a8e2b324027bcb9f05268316a417098ad6fe648df8a15b96cd80"
+      },
+      "model": "gpt-6.2-sol",
+      "outcome": "completed",
+      "requests": 3,
+      "scenario": "green"
+    },
+    {
+      "arm": "gated",
+      "independent": {
+        "fail_to_pass_success": 1,
+        "outcome": "official_swebench",
+        "pass_to_pass_success": 59,
+        "passed": true,
+        "report_sha256": "3eda050954e5a8e2b324027bcb9f05268316a417098ad6fe648df8a15b96cd80"
+      },
+      "model": "gpt-6.2-sol",
+      "outcome": "completed",
+      "requests": 3,
+      "scenario": "green"
+    },
+    {
+      "arm": "minimal",
+      "independent": {
+        "fail_to_pass_success": 0,
+        "outcome": "official_swebench",
+        "pass_to_pass_success": 59,
+        "passed": false,
+        "report_sha256": "cde13a67da24d99247a35c84b42dc6e53864035da66a98385bc4fa63e90859b7"
+      },
+      "model": "gpt-6.2-sol",
+      "outcome": "completed",
+      "requests": 3,
+      "scenario": "repair"
+    },
+    {
+      "arm": "gated",
+      "independent": {
+        "fail_to_pass_success": 1,
+        "outcome": "official_swebench",
+        "pass_to_pass_success": 59,
+        "passed": true,
+        "report_sha256": "3eda050954e5a8e2b324027bcb9f05268316a417098ad6fe648df8a15b96cd80"
+      },
+      "model": "gpt-6.2-sol",
+      "outcome": "completed",
+      "requests": 5,
+      "scenario": "repair"
+    },
+    {
+      "arm": "minimal",
+      "independent": {
+        "fail_to_pass_success": 1,
+        "outcome": "official_swebench",
+        "pass_to_pass_success": 59,
+        "passed": true,
+        "report_sha256": "3eda050954e5a8e2b324027bcb9f05268316a417098ad6fe648df8a15b96cd80"
+      },
+      "model": "deepseek-flash",
+      "outcome": "completed",
+      "requests": 3,
+      "scenario": "green"
+    },
+    {
+      "arm": "gated",
+      "independent": {
+        "fail_to_pass_success": 1,
+        "outcome": "official_swebench",
+        "pass_to_pass_success": 59,
+        "passed": true,
+        "report_sha256": "3eda050954e5a8e2b324027bcb9f05268316a417098ad6fe648df8a15b96cd80"
+      },
+      "model": "deepseek-flash",
+      "outcome": "completed",
+      "requests": 3,
+      "scenario": "green"
+    },
+    {
+      "arm": "minimal",
+      "independent": {
+        "fail_to_pass_success": 0,
+        "outcome": "official_swebench",
+        "pass_to_pass_success": 59,
+        "passed": false,
+        "report_sha256": "cde13a67da24d99247a35c84b42dc6e53864035da66a98385bc4fa63e90859b7"
+      },
+      "model": "deepseek-flash",
+      "outcome": "completed",
+      "requests": 3,
+      "scenario": "repair"
+    },
+    {
+      "arm": "gated",
+      "independent": {
+        "fail_to_pass_success": 1,
+        "outcome": "official_swebench",
+        "pass_to_pass_success": 59,
+        "passed": true,
+        "report_sha256": "3eda050954e5a8e2b324027bcb9f05268316a417098ad6fe648df8a15b96cd80"
+      },
+      "model": "deepseek-flash",
+      "outcome": "completed",
+      "requests": 5,
+      "scenario": "repair"
+    },
+    {
+      "arm": "minimal",
+      "independent": {
+        "fail_to_pass_success": 1,
+        "outcome": "official_swebench",
+        "pass_to_pass_success": 59,
+        "passed": true,
+        "report_sha256": "3eda050954e5a8e2b324027bcb9f05268316a417098ad6fe648df8a15b96cd80"
+      },
+      "model": "glm-5.4",
+      "outcome": "completed",
+      "requests": 3,
+      "scenario": "green"
+    },
+    {
+      "arm": "gated",
+      "independent": {
+        "fail_to_pass_success": 1,
+        "outcome": "official_swebench",
+        "pass_to_pass_success": 59,
+        "passed": true,
+        "report_sha256": "3eda050954e5a8e2b324027bcb9f05268316a417098ad6fe648df8a15b96cd80"
+      },
+      "model": "glm-5.4",
+      "outcome": "completed",
+      "requests": 3,
+      "scenario": "green"
+    },
+    {
+      "arm": "minimal",
+      "independent": {
+        "fail_to_pass_success": 0,
+        "outcome": "official_swebench",
+        "pass_to_pass_success": 59,
+        "passed": false,
+        "report_sha256": "cde13a67da24d99247a35c84b42dc6e53864035da66a98385bc4fa63e90859b7"
+      },
+      "model": "glm-5.4",
+      "outcome": "completed",
+      "requests": 3,
+      "scenario": "repair"
+    },
+    {
+      "arm": "gated",
+      "independent": {
+        "fail_to_pass_success": 1,
+        "outcome": "official_swebench",
+        "pass_to_pass_success": 59,
+        "passed": true,
+        "report_sha256": "3eda050954e5a8e2b324027bcb9f05268316a417098ad6fe648df8a15b96cd80"
+      },
+      "model": "glm-5.4",
+      "outcome": "completed",
+      "requests": 5,
+      "scenario": "repair"
+    }
+  ],
+  "driver_sha256": "28335cac8cff4f5c36acfc3831693c9d504e104ba3b7dc7fa145a3ad02008ef2",
+  "model_service_requests": 0,
+  "recorded": {
+    "jiguang": {
+      "archived_sse_sha256": [
+        "54cfaa81f9acc8a83b5303c388f3a26c7a4c925bcb8d1bde0b079faedf56e248",
+        "24e53d9ecf46b78b5d6c7a712f2b0373262243c5797ce5eae1f8a0af25011dd6",
+        "365839575ba136295c9220d621f88fbb95a598faa4672560be48731f065bfe49",
+        "05a1e8cd8ee398f8f3287905426288b55cbb5ef253ed81f143958ec5146b027e",
+        "a512fdf18a98723e758160762bd36f4b40a59db5cfac6cea6607b465c8b964ab",
+        "7d2630a5650563d23b008343a714558220da3c027ef5dfc4fb1867576ff7be56"
+      ],
+      "independent": {
+        "fail_to_pass_success": 1,
+        "outcome": "official_swebench",
+        "pass_to_pass_success": 59,
+        "passed": true,
+        "report_sha256": "3eda050954e5a8e2b324027bcb9f05268316a417098ad6fe648df8a15b96cd80"
+      },
+      "local_continuations": 3,
+      "metrics": {
+        "duplicate_read_observations": 0,
+        "failed_verification_tools": 0,
+        "first_successful_write_turn": 2,
+        "verification_tools": 1,
+        "writes": 2
+      },
+      "outcome": "completed",
+      "patch_sha256": "e5c2db5df6b5e9e3b60de8db39b1b398b6420b0671ed7189ef6e9d3272741696"
+    },
+    "minimal": {
+      "archived_sse_sha256": [
+        "cfd646784855cd8942b3ef661451665876efd17324d8a5e6d8897e79ac455d71",
+        "df2c67bdc56e9077619c8fa1cf2e2b9f994eabb4dc4bb2e33550a3fa7da37fa5",
+        "44d940c7e9d7d78c5ea0e1589935cc50226dc240cc1ed531366bd8fdda3fab94",
+        "dbceee0cd926cf934a8e2b525c281179657b8f07f5a1bc8478b7e4a91c0a52b0",
+        "592d9ba4a9bac6e75f60f7de6b293dac79886e25cdef296e79fdd4f0cd91d015",
+        "20029e97b11579759ac8711de4dd63a69865f36aebaf4619c50126b286d50e66",
+        "5135e036cfd78e25e34405794b7d7c249b178e7618efa036eac35fa8bff518df",
+        "681c9c68571ab8d82fa11c6c56184deaace753cb6a1d9a6380bca8e77ca334db"
+      ],
+      "independent": {
+        "fail_to_pass_success": 1,
+        "outcome": "official_swebench",
+        "pass_to_pass_success": 59,
+        "passed": true,
+        "report_sha256": "3eda050954e5a8e2b324027bcb9f05268316a417098ad6fe648df8a15b96cd80"
+      },
+      "local_continuations": 3,
+      "metrics": {
+        "duplicate_read_observations": 0,
+        "failed_verification_tools": 0,
+        "first_successful_write_turn": 4,
+        "verification_tools": 1,
+        "writes": 2
+      },
+      "outcome": "completed",
+      "patch_sha256": "0262c40aed8c1f14645313ec1b813aa714ee42f583754bcf96c3a179baa73777"
+    }
+  },
+  "schema": 1,
+  "structured": [
+    {
+      "checks": [
+        [
+          3,
+          "python-syntax",
+          0,
+          "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+        ],
+        [
+          3,
+          "blueprint-empty-name",
+          1,
+          "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+        ],
+        [
+          4,
+          "python-syntax",
+          0,
+          "b74990ed9795bba1ae5be48a7d043d3372fe87b40dd6858d6515bd895fe4f3db"
+        ],
+        [
+          4,
+          "blueprint-empty-name",
+          0,
+          "b74990ed9795bba1ae5be48a7d043d3372fe87b40dd6858d6515bd895fe4f3db"
+        ]
+      ],
+      "independent": {
+        "fail_to_pass_success": 1,
+        "outcome": "official_swebench",
+        "pass_to_pass_success": 59,
+        "passed": true,
+        "report_sha256": "3eda050954e5a8e2b324027bcb9f05268316a417098ad6fe648df8a15b96cd80"
+      },
+      "model": "gpt-6.2-sol",
+      "outcome": "completed",
+      "patch_sha256": "50f83500d9b5037b231c16df7237bea2c19a089ee2fdc3b9d27dec2fc9803cb9",
+      "requests": 5,
+      "solution_handoff_round": 2
+    },
+    {
+      "checks": [
+        [
+          3,
+          "python-syntax",
+          0,
+          "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+        ],
+        [
+          3,
+          "blueprint-empty-name",
+          1,
+          "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+        ],
+        [
+          4,
+          "python-syntax",
+          0,
+          "b74990ed9795bba1ae5be48a7d043d3372fe87b40dd6858d6515bd895fe4f3db"
+        ],
+        [
+          4,
+          "blueprint-empty-name",
+          0,
+          "b74990ed9795bba1ae5be48a7d043d3372fe87b40dd6858d6515bd895fe4f3db"
+        ]
+      ],
+      "independent": {
+        "fail_to_pass_success": 1,
+        "outcome": "official_swebench",
+        "pass_to_pass_success": 59,
+        "passed": true,
+        "report_sha256": "3eda050954e5a8e2b324027bcb9f05268316a417098ad6fe648df8a15b96cd80"
+      },
+      "model": "deepseek-flash",
+      "outcome": "completed",
+      "patch_sha256": "50f83500d9b5037b231c16df7237bea2c19a089ee2fdc3b9d27dec2fc9803cb9",
+      "requests": 5,
+      "solution_handoff_round": 2
+    },
+    {
+      "checks": [
+        [
+          3,
+          "python-syntax",
+          0,
+          "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+        ],
+        [
+          3,
+          "blueprint-empty-name",
+          1,
+          "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+        ],
+        [
+          4,
+          "python-syntax",
+          0,
+          "b74990ed9795bba1ae5be48a7d043d3372fe87b40dd6858d6515bd895fe4f3db"
+        ],
+        [
+          4,
+          "blueprint-empty-name",
+          0,
+          "b74990ed9795bba1ae5be48a7d043d3372fe87b40dd6858d6515bd895fe4f3db"
+        ]
+      ],
+      "independent": {
+        "fail_to_pass_success": 1,
+        "outcome": "official_swebench",
+        "pass_to_pass_success": 59,
+        "passed": true,
+        "report_sha256": "3eda050954e5a8e2b324027bcb9f05268316a417098ad6fe648df8a15b96cd80"
+      },
+      "model": "glm-5.4",
+      "outcome": "completed",
+      "patch_sha256": "50f83500d9b5037b231c16df7237bea2c19a089ee2fdc3b9d27dec2fc9803cb9",
+      "requests": 5,
+      "solution_handoff_round": 2
+    }
+  ],
+  "structured_runner_sha256": "d3ad76a304c9feb2d412072112aae25a2f6a599b1289acee5740762b5b0d770d",
+  "unauthorized_write_control": {
+    "command": {
+      "effect": "read_only",
+      "program": "/usr/bin/python3",
+      "status": "needs_approval"
+    },
+    "outcome": "needs_input",
+    "target_created": false
+  }
+}

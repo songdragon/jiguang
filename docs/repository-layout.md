@@ -24,9 +24,10 @@ jiguang/
 │   ├── model-support.md
 │   ├── assets/jiguang-p0-1-architecture.png
 │   └── tasks/
-│       ├── README.md
+│       ├── README.md                    # 任务索引与主题导航
+│       ├── current-status.md             # 当前结果与未解决问题
 │       ├── _template/README.md
-│       └── JG-NNNN-<slug>/README.md
+│       └── <主题或独立交付目录>/README.md
 ├── crates/
 │   ├── jiguang-core/
 │   │   ├── Cargo.toml
@@ -137,7 +138,7 @@ jiguang/
 │   └── jiguang-gui/README.md             # 后续原生 GUI，与 CLI 平级
 ├── docs/
 │   ├── assets/                          # 架构图
-│   └── tasks/JG-NNNN-<slug>/README.md    # 每个任务独立记录
+│   └── tasks/README.md                  # 按独立交付登记，按主题汇总
 └── evals/                               # 固定任务和独立验收器
 ```
 

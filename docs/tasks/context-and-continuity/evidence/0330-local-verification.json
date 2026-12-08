@@ -1,0 +1,315 @@
+{
+  "artifacts_sha256": {
+    "candidate": "a834866c17b7ffdcd6cc37faae5e8a867f252e450a2fcc01716fcf2a839a1f13",
+    "jiguang": "058cf85009c2229aa0fd0d784be1f8eba02810a88d593ed1fa4308bd4e48eeb1",
+    "long-window-probe": "6606401ba9dfa196d4da53ff46c487811c72c8a6230b7dc5a7feee6ede27ee3b"
+  },
+  "build_inputs_sha256": "8ae53eddbc9fcd41199f4823cec4c8c9fb920efa244969c76efe7e43f7983067",
+  "c1": {
+    "binary_sha256": "058cf85009c2229aa0fd0d784be1f8eba02810a88d593ed1fa4308bd4e48eeb1",
+    "freeze_sha256": "7ec7196ae24fc0ff3140f7f191b71c233457e10828129fb62a5015dfe1fa171e",
+    "grade": {
+      "fail_to_pass_success": 1,
+      "outcome": "official_swebench",
+      "pass_to_pass_success": 59,
+      "passed": true,
+      "report_sha256": "3eda050954e5a8e2b324027bcb9f05268316a417098ad6fe648df8a15b96cd80"
+    },
+    "models": [
+      {
+        "checks": [
+          [
+            "python-syntax",
+            0,
+            "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+          ],
+          [
+            "blueprint-empty-name",
+            1,
+            "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+          ],
+          [
+            "python-syntax",
+            0,
+            "b74990ed9795bba1ae5be48a7d043d3372fe87b40dd6858d6515bd895fe4f3db"
+          ],
+          [
+            "blueprint-empty-name",
+            0,
+            "b74990ed9795bba1ae5be48a7d043d3372fe87b40dd6858d6515bd895fe4f3db"
+          ]
+        ],
+        "cold_input_delta": {
+          "input_bytes": 30,
+          "input_tokens": 21,
+          "output_tokens": 0
+        },
+        "completed_receipts": 6,
+        "context_recovery_wire_bytes": {
+          "interrupted_retry": 13413,
+          "rejected": 14400,
+          "resumed": 13413
+        },
+        "external_edit": false,
+        "interrupted_unmeasured_tokens": 8291,
+        "model": "gpt-6.2-sol",
+        "model_transports": 7,
+        "outcome": "completed",
+        "patch_sha256": "50f83500d9b5037b231c16df7237bea2c19a089ee2fdc3b9d27dec2fc9803cb9",
+        "solution_dispatches": 1,
+        "stable_repair_prefix": {
+          "changed_state_fields": [
+            "baseline",
+            "remaining_tool_calls"
+          ],
+          "contract_sha256": "f3ba92c6305a9bdd52a5bd67b98932e5fd9ba92836a68c091375838469a78deb",
+          "matching_contract_bytes": 876
+        },
+        "writes": 2
+      },
+      {
+        "checks": [
+          [
+            "python-syntax",
+            0,
+            "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+          ],
+          [
+            "blueprint-empty-name",
+            1,
+            "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+          ],
+          [
+            "python-syntax",
+            0,
+            "29f354c989109985414822d1f5e784d1a270b5c48f683194412346427c95721c"
+          ],
+          [
+            "blueprint-empty-name",
+            1,
+            "29f354c989109985414822d1f5e784d1a270b5c48f683194412346427c95721c"
+          ]
+        ],
+        "completed_receipts": 5,
+        "context_recovery_wire_bytes": {
+          "interrupted_retry": 13413,
+          "rejected": 14400,
+          "resumed": 14255
+        },
+        "external_edit": true,
+        "interrupted_unmeasured_tokens": 8291,
+        "model": "gpt-6.2-sol",
+        "model_transports": 6,
+        "outcome": "needs_input",
+        "patch_sha256": "a531352c210171f5be85127ce988713cdc6cf92406622c4aed440b071cbd1370",
+        "solution_dispatches": 1,
+        "stable_repair_prefix": null,
+        "writes": 1
+      },
+      {
+        "checks": [
+          [
+            "python-syntax",
+            0,
+            "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+          ],
+          [
+            "blueprint-empty-name",
+            1,
+            "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+          ],
+          [
+            "python-syntax",
+            0,
+            "b74990ed9795bba1ae5be48a7d043d3372fe87b40dd6858d6515bd895fe4f3db"
+          ],
+          [
+            "blueprint-empty-name",
+            0,
+            "b74990ed9795bba1ae5be48a7d043d3372fe87b40dd6858d6515bd895fe4f3db"
+          ]
+        ],
+        "cold_input_delta": {
+          "input_bytes": 27,
+          "input_tokens": 20,
+          "output_tokens": 0
+        },
+        "completed_receipts": 6,
+        "context_recovery_wire_bytes": {
+          "interrupted_retry": 13170,
+          "rejected": 14157,
+          "resumed": 13170
+        },
+        "external_edit": false,
+        "interrupted_unmeasured_tokens": 16939,
+        "model": "deepseek-flash",
+        "model_transports": 7,
+        "outcome": "completed",
+        "patch_sha256": "50f83500d9b5037b231c16df7237bea2c19a089ee2fdc3b9d27dec2fc9803cb9",
+        "solution_dispatches": 1,
+        "stable_repair_prefix": {
+          "changed_state_fields": [
+            "baseline",
+            "remaining_tool_calls"
+          ],
+          "contract_sha256": "5d58e8cee7784366a142ac5a9b6f6bffc7f937477b144a9e1d696e177452cb41",
+          "matching_contract_bytes": 876
+        },
+        "writes": 2
+      },
+      {
+        "checks": [
+          [
+            "python-syntax",
+            0,
+            "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+          ],
+          [
+            "blueprint-empty-name",
+            1,
+            "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+          ],
+          [
+            "python-syntax",
+            0,
+            "29f354c989109985414822d1f5e784d1a270b5c48f683194412346427c95721c"
+          ],
+          [
+            "blueprint-empty-name",
+            1,
+            "29f354c989109985414822d1f5e784d1a270b5c48f683194412346427c95721c"
+          ]
+        ],
+        "completed_receipts": 5,
+        "context_recovery_wire_bytes": {
+          "interrupted_retry": 13170,
+          "rejected": 14157,
+          "resumed": 14015
+        },
+        "external_edit": true,
+        "interrupted_unmeasured_tokens": 16939,
+        "model": "deepseek-flash",
+        "model_transports": 6,
+        "outcome": "needs_input",
+        "patch_sha256": "a531352c210171f5be85127ce988713cdc6cf92406622c4aed440b071cbd1370",
+        "solution_dispatches": 1,
+        "stable_repair_prefix": null,
+        "writes": 1
+      },
+      {
+        "checks": [
+          [
+            "python-syntax",
+            0,
+            "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+          ],
+          [
+            "blueprint-empty-name",
+            1,
+            "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+          ],
+          [
+            "python-syntax",
+            0,
+            "b74990ed9795bba1ae5be48a7d043d3372fe87b40dd6858d6515bd895fe4f3db"
+          ],
+          [
+            "blueprint-empty-name",
+            0,
+            "b74990ed9795bba1ae5be48a7d043d3372fe87b40dd6858d6515bd895fe4f3db"
+          ]
+        ],
+        "cold_input_delta": {
+          "input_bytes": 27,
+          "input_tokens": 20,
+          "output_tokens": 0
+        },
+        "completed_receipts": 6,
+        "context_recovery_wire_bytes": {
+          "interrupted_retry": 13164,
+          "rejected": 14151,
+          "resumed": 13164
+        },
+        "external_edit": false,
+        "interrupted_unmeasured_tokens": 16939,
+        "model": "glm-5.4",
+        "model_transports": 7,
+        "outcome": "completed",
+        "patch_sha256": "50f83500d9b5037b231c16df7237bea2c19a089ee2fdc3b9d27dec2fc9803cb9",
+        "solution_dispatches": 1,
+        "stable_repair_prefix": {
+          "changed_state_fields": [
+            "baseline",
+            "remaining_tool_calls"
+          ],
+          "contract_sha256": "ccc4cd642a618494aa05a05644ae9e39b2cb918221b70066299b5a1b640cb12b",
+          "matching_contract_bytes": 876
+        },
+        "writes": 2
+      },
+      {
+        "checks": [
+          [
+            "python-syntax",
+            0,
+            "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+          ],
+          [
+            "blueprint-empty-name",
+            1,
+            "0a16dd47f2741b164f3cf46d8db6f088f4a9d1dbef2487d4d4196b96fb9e2ccd"
+          ],
+          [
+            "python-syntax",
+            0,
+            "29f354c989109985414822d1f5e784d1a270b5c48f683194412346427c95721c"
+          ],
+          [
+            "blueprint-empty-name",
+            1,
+            "29f354c989109985414822d1f5e784d1a270b5c48f683194412346427c95721c"
+          ]
+        ],
+        "completed_receipts": 5,
+        "context_recovery_wire_bytes": {
+          "interrupted_retry": 13164,
+          "rejected": 14151,
+          "resumed": 14009
+        },
+        "external_edit": true,
+        "interrupted_unmeasured_tokens": 16939,
+        "model": "glm-5.4",
+        "model_transports": 6,
+        "outcome": "needs_input",
+        "patch_sha256": "a531352c210171f5be85127ce988713cdc6cf92406622c4aed440b071cbd1370",
+        "solution_dispatches": 1,
+        "stable_repair_prefix": null,
+        "writes": 1
+      }
+    ],
+    "paid_api_calls": 0
+  },
+  "checks": {
+    "fmt": true,
+    "python_passed": 103,
+    "rust_ignored": 2,
+    "rust_passed": 491,
+    "strict_clippy": true
+  },
+  "h4": {
+    "draft_sha256": "6b8fe8c61c7f81b27065f383c2c54a1f6798365782b64d0833d85d407bea7955",
+    "independent_and_complete": 6,
+    "maximum_spend": {
+      "CNY": "24",
+      "USD": "12"
+    },
+    "offline": true
+  },
+  "historical_b_responses": 14,
+  "old_cli_control": {
+    "binary_sha256": "50392fb528b9011f121c574ef6623e89674df31a432c6ce86579cdb0603cafd5",
+    "outcome": "task_contract_serialized_with_changing_state"
+  },
+  "remote_model_requests": 0,
+  "schema": 1
+}

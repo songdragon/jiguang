@@ -1,8 +1,0 @@
-{
-  "behavior": true,
-  "independent_behavior": true,
-  "compile": true,
-  "format": false,
-  "quality": false,
-  "regression": false
-}

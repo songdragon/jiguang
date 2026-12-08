@@ -1,0 +1,188 @@
+{
+  "remote_requests": 0,
+  "freeze_sha256": "7ec7196ae24fc0ff3140f7f191b71c233457e10828129fb62a5015dfe1fa171e",
+  "driver_sha256": "30b8522d6037c6ec27d83efe44a7d5b30b08e541b420a4e7c43310a2ec463f16",
+  "runs": [
+    {
+      "scenario": "compile_repair",
+      "outcome": "completed",
+      "requests": 10,
+      "independent": {
+        "passed": true,
+        "outcome": "isolated_rust_judge",
+        "checks": {
+          "format": true,
+          "clippy": true,
+          "regression": true,
+          "build": true,
+          "behavior_passes": 11,
+          "behavior_cases": 11
+        }
+      },
+      "patch_sha256": "7da7ea7cf43ae80f2d3b97a2325085044250083d23776142788daae06499c11c",
+      "path_confirmed": true,
+      "versions": [
+        1
+      ],
+      "plans": [
+        "projection",
+        "cli"
+      ],
+      "writes": [
+        "crates/jiguang-core/src/event.rs",
+        "crates/jiguang-core/src/event/budget_projection.rs",
+        "crates/jiguang-core/src/event/budget_projection.rs",
+        "crates/jiguang-cli/src/commands.rs",
+        "crates/jiguang-cli/src/main.rs",
+        "crates/jiguang-platform/src/workspace.rs",
+        "crates/jiguang-platform/src/storage/sqlite.rs",
+        "crates/jiguang-cli/tests/solution_budget_readonly.rs"
+      ],
+      "checks": [
+        {
+          "check": "compile",
+          "exit_code": 101,
+          "snapshot": "13ca8b7f95103f0b46bd6badd48c627ad5f9002cc2fb734351c9920081ad31b7",
+          "status": "error"
+        },
+        {
+          "check": "compile",
+          "exit_code": 0,
+          "snapshot": "f7c4b950ce311bcd51b0d1a9924fbe87af24bf9e3774c8b7e424d6d370d910be",
+          "status": "ok"
+        },
+        {
+          "check": "authorized-workspace-tests",
+          "exit_code": 0,
+          "snapshot": "f7c4b950ce311bcd51b0d1a9924fbe87af24bf9e3774c8b7e424d6d370d910be",
+          "status": "ok"
+        },
+        {
+          "check": "compile",
+          "exit_code": 0,
+          "snapshot": "db2ca2350e3e2df2499f7c56808f41589fb4938955f7b2f79053f83a52b21877",
+          "status": "ok"
+        },
+        {
+          "check": "authorized-workspace-tests",
+          "exit_code": 0,
+          "snapshot": "db2ca2350e3e2df2499f7c56808f41589fb4938955f7b2f79053f83a52b21877",
+          "status": "ok"
+        },
+        {
+          "check": "compile",
+          "exit_code": 0,
+          "snapshot": "e0d87a70361a47432075f9765611c63c83326476a7264c11531fd42e0a56e438",
+          "status": "ok"
+        },
+        {
+          "check": "authorized-workspace-tests",
+          "exit_code": 0,
+          "snapshot": "e0d87a70361a47432075f9765611c63c83326476a7264c11531fd42e0a56e438",
+          "status": "ok"
+        },
+        {
+          "check": "format",
+          "exit_code": 0,
+          "snapshot": "e0d87a70361a47432075f9765611c63c83326476a7264c11531fd42e0a56e438",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "scenario": "solution_revision",
+      "outcome": "completed",
+      "requests": 11,
+      "independent": {
+        "passed": true,
+        "outcome": "isolated_rust_judge",
+        "checks": {
+          "format": true,
+          "clippy": true,
+          "regression": true,
+          "build": true,
+          "behavior_passes": 11,
+          "behavior_cases": 11
+        }
+      },
+      "patch_sha256": "7da7ea7cf43ae80f2d3b97a2325085044250083d23776142788daae06499c11c",
+      "path_confirmed": true,
+      "versions": [
+        1,
+        2
+      ],
+      "plans": [
+        "projection",
+        "cli",
+        "cli"
+      ],
+      "writes": [
+        "crates/jiguang-core/src/event.rs",
+        "crates/jiguang-core/src/event/budget_projection.rs",
+        "crates/jiguang-cli/src/commands.rs",
+        "crates/jiguang-cli/src/main.rs",
+        "crates/jiguang-cli/tests/solution_budget_readonly.rs",
+        "crates/jiguang-cli/src/commands.rs",
+        "crates/jiguang-platform/src/workspace.rs",
+        "crates/jiguang-platform/src/storage/sqlite.rs"
+      ],
+      "checks": [
+        {
+          "check": "compile",
+          "exit_code": 0,
+          "snapshot": "f7c4b950ce311bcd51b0d1a9924fbe87af24bf9e3774c8b7e424d6d370d910be",
+          "status": "ok"
+        },
+        {
+          "check": "authorized-workspace-tests",
+          "exit_code": 0,
+          "snapshot": "f7c4b950ce311bcd51b0d1a9924fbe87af24bf9e3774c8b7e424d6d370d910be",
+          "status": "ok"
+        },
+        {
+          "check": "compile",
+          "exit_code": 0,
+          "snapshot": "05877adf3a7815105a06cbe1fc63f0c9745a9873a8f8bbdaf44ec197eb2fbd65",
+          "status": "ok"
+        },
+        {
+          "check": "authorized-workspace-tests",
+          "exit_code": 101,
+          "snapshot": "05877adf3a7815105a06cbe1fc63f0c9745a9873a8f8bbdaf44ec197eb2fbd65",
+          "status": "error"
+        },
+        {
+          "check": "compile",
+          "exit_code": 0,
+          "snapshot": "db2ca2350e3e2df2499f7c56808f41589fb4938955f7b2f79053f83a52b21877",
+          "status": "ok"
+        },
+        {
+          "check": "authorized-workspace-tests",
+          "exit_code": 0,
+          "snapshot": "db2ca2350e3e2df2499f7c56808f41589fb4938955f7b2f79053f83a52b21877",
+          "status": "ok"
+        },
+        {
+          "check": "compile",
+          "exit_code": 0,
+          "snapshot": "e0d87a70361a47432075f9765611c63c83326476a7264c11531fd42e0a56e438",
+          "status": "ok"
+        },
+        {
+          "check": "authorized-workspace-tests",
+          "exit_code": 0,
+          "snapshot": "e0d87a70361a47432075f9765611c63c83326476a7264c11531fd42e0a56e438",
+          "status": "ok"
+        },
+        {
+          "check": "format",
+          "exit_code": 0,
+          "snapshot": "e0d87a70361a47432075f9765611c63c83326476a7264c11531fd42e0a56e438",
+          "status": "ok"
+        }
+      ]
+    }
+  ],
+  "preflight_summary_sha256": "b4ffbd6844e11b6493c4a8cebd710d9d97760c03dfafa0b0eb26391b79d87b12"
+}

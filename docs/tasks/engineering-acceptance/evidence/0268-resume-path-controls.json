@@ -1,0 +1,93 @@
+{
+  "candidate_patch_sha256": "c00c4492415fd20ddb2cf1cbf02c592bd614d11b8b55d012a54c275c1d46b15f",
+  "controls": {
+    "baseline": {
+      "exit_code": 0,
+      "expected_completion_text_missing": false,
+      "log_sha256": "6e35468bf01ec88d4aa7121122888b337d00987b8fa7e6b1c792600f4c8508ed",
+      "observed_loopback_failure": false,
+      "observed_selected_test": true,
+      "status": "passed"
+    },
+    "candidate": {
+      "exit_code": 0,
+      "expected_completion_text_missing": false,
+      "log_sha256": "0f3ffe5550883890153df3817fcf3620e1e7be6bd395f11d6aac7777c195e3f2",
+      "observed_loopback_failure": false,
+      "observed_selected_test": true,
+      "status": "passed"
+    }
+  },
+  "fixed_binary_tmpdir_matrix": [
+    {
+      "arm": "baseline",
+      "exit_code": 0,
+      "log_sha256": "2205b995b60f758f0048139343d7214d74f5754bb8b3145a8de8116163f21c99",
+      "missing_completion_prompt": false,
+      "test_passed": true,
+      "tmpdir_length": 47
+    },
+    {
+      "arm": "baseline",
+      "exit_code": 101,
+      "log_sha256": "a5c4562d3657f85c86539827fbc0d1841a5b9aa7e59cd46b1c5d5a8ea378b20d",
+      "missing_completion_prompt": true,
+      "test_passed": false,
+      "tmpdir_length": 128
+    },
+    {
+      "arm": "candidate",
+      "exit_code": 0,
+      "log_sha256": "2205b995b60f758f0048139343d7214d74f5754bb8b3145a8de8116163f21c99",
+      "missing_completion_prompt": false,
+      "test_passed": true,
+      "tmpdir_length": 47
+    },
+    {
+      "arm": "candidate",
+      "exit_code": 101,
+      "log_sha256": "7b52e01458a6ecd92cca678abd4e00b4884fcb5dc27d535a6e9ae69699dad254",
+      "missing_completion_prompt": true,
+      "test_passed": false,
+      "tmpdir_length": 128
+    }
+  ],
+  "frozen_tree": "45109a951126fb31c392c5af492143514a696612",
+  "local_diagnostic_request_log_sha256": "4237e70600dedddf8a8dfdd830f334b36c047f60ad64be1304cf03be865003b4",
+  "observed_closeout_requests": {
+    "long": {
+      "announces_current_snapshot_checks_passed": true,
+      "has_tools": false,
+      "output_protocol": "finish_or_needs_input_json"
+    },
+    "short": {
+      "announces_current_snapshot_checks_passed": true,
+      "has_tools": true,
+      "output_protocol": "ordinary_assistant_response"
+    }
+  },
+  "original_grader_candidate_exact_retry": {
+    "completion_text_missing": true,
+    "exit_code": 101,
+    "log_sha256": "87ba0133e184b274fcad1cf69256741ea31f5d2abfb815fbe72448d113abc98b",
+    "status": "failed",
+    "test_passed": false
+  },
+  "plan_sha256": "dc37f344290122f312e08ca73903c06f3be53f444e41a105ec940048c6e02c25",
+  "provider_requests": 0,
+  "scratch_mock_accepting_both_products_of_closeout_projection": [
+    {
+      "exit_code": 0,
+      "log_sha256": "8a6bda0c8b0c152f2cc0d20305a1ebbcc1b6f221af19b2e85544ff0f9add30e8",
+      "test_passed": true,
+      "tmpdir_length": 47
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "12e701437bd1ce2a36d527343685dec332ec8ecd5655b92e567a85d96e76df83",
+      "test_passed": true,
+      "tmpdir_length": 128
+    }
+  ],
+  "test": "resume_reuses_the_current_snapshot_compiler_diagnostic_and_read"
+}

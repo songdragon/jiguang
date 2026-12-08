@@ -1,6 +1,6 @@
 # 吉光与最小 agent loop 的配对评估
 
-配对评估比较同一模型下两套循环。题目和裁判按 [JG-0222](../../docs/tasks/JG-0222-frozen-paired-evaluation/README.md) 管理。首次运行使用本地 Fake 脚本，观察完整的编排、交付与评分链。
+配对评估比较同一模型下两套循环。题目和裁判按 [JG-0222](../../docs/tasks/engineering-acceptance/frozen-pair-method.md) 管理。首次运行使用本地 Fake 脚本，观察完整的编排、交付与评分链。
 
 ## 题目和冻结输入
 

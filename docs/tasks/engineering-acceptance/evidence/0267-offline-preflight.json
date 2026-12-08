@@ -1,0 +1,192 @@
+{
+  "manifest_sha256": "dc37f344290122f312e08ca73903c06f3be53f444e41a105ec940048c6e02c25",
+  "driver_sha256": "7e439e872f67b6343217502957a16f4dff091e74cc63666fcb6f9296ab40ada9",
+  "offline_summary_sha256": "02072cfeb2828550c9726a96e1b489e5fa67d42bbc3c724006c71a2f771275d3",
+  "offline_preflight_passed": false,
+  "provider_requests": 0,
+  "fake_requests": 51,
+  "public_receipts": 18,
+  "unique_patches": 1,
+  "arms": [
+    {
+      "model": "gpt-6.2-sol",
+      "arm": "minimal",
+      "requests": 9,
+      "writes": 4,
+      "patch_sha256": "c00c4492415fd20ddb2cf1cbf02c592bd614d11b8b55d012a54c275c1d46b15f",
+      "outcome": "completed",
+      "independent_status": "failed",
+      "stage_stop": null,
+      "public_checks": [
+        {
+          "criterion": "public-behavior",
+          "status": "error",
+          "named_status": "not_passed"
+        },
+        {
+          "criterion": "public-build",
+          "status": "ok",
+          "named_status": null
+        },
+        {
+          "criterion": "public-behavior",
+          "status": "ok",
+          "named_status": "passed"
+        }
+      ]
+    },
+    {
+      "model": "gpt-6.2-sol",
+      "arm": "jiguang",
+      "requests": 8,
+      "writes": 4,
+      "patch_sha256": "c00c4492415fd20ddb2cf1cbf02c592bd614d11b8b55d012a54c275c1d46b15f",
+      "outcome": "completed",
+      "independent_status": "failed",
+      "stage_stop": null,
+      "public_checks": [
+        {
+          "criterion": "public-behavior",
+          "status": "error",
+          "named_status": "not_passed"
+        },
+        {
+          "criterion": "public-build",
+          "status": "ok",
+          "named_status": null
+        },
+        {
+          "criterion": "public-behavior",
+          "status": "ok",
+          "named_status": "passed"
+        }
+      ]
+    },
+    {
+      "model": "deepseek-flash",
+      "arm": "jiguang",
+      "requests": 8,
+      "writes": 4,
+      "patch_sha256": "c00c4492415fd20ddb2cf1cbf02c592bd614d11b8b55d012a54c275c1d46b15f",
+      "outcome": "completed",
+      "independent_status": "failed",
+      "stage_stop": null,
+      "public_checks": [
+        {
+          "criterion": "public-behavior",
+          "status": "error",
+          "named_status": "not_passed"
+        },
+        {
+          "criterion": "public-build",
+          "status": "ok",
+          "named_status": null
+        },
+        {
+          "criterion": "public-behavior",
+          "status": "ok",
+          "named_status": "passed"
+        }
+      ]
+    },
+    {
+      "model": "deepseek-flash",
+      "arm": "minimal",
+      "requests": 9,
+      "writes": 4,
+      "patch_sha256": "c00c4492415fd20ddb2cf1cbf02c592bd614d11b8b55d012a54c275c1d46b15f",
+      "outcome": "completed",
+      "independent_status": "failed",
+      "stage_stop": null,
+      "public_checks": [
+        {
+          "criterion": "public-behavior",
+          "status": "error",
+          "named_status": "not_passed"
+        },
+        {
+          "criterion": "public-build",
+          "status": "ok",
+          "named_status": null
+        },
+        {
+          "criterion": "public-behavior",
+          "status": "ok",
+          "named_status": "passed"
+        }
+      ]
+    },
+    {
+      "model": "glm-5.4",
+      "arm": "minimal",
+      "requests": 9,
+      "writes": 4,
+      "patch_sha256": "c00c4492415fd20ddb2cf1cbf02c592bd614d11b8b55d012a54c275c1d46b15f",
+      "outcome": "completed",
+      "independent_status": "failed",
+      "stage_stop": null,
+      "public_checks": [
+        {
+          "criterion": "public-behavior",
+          "status": "error",
+          "named_status": "not_passed"
+        },
+        {
+          "criterion": "public-build",
+          "status": "ok",
+          "named_status": null
+        },
+        {
+          "criterion": "public-behavior",
+          "status": "ok",
+          "named_status": "passed"
+        }
+      ]
+    },
+    {
+      "model": "glm-5.4",
+      "arm": "jiguang",
+      "requests": 8,
+      "writes": 4,
+      "patch_sha256": "c00c4492415fd20ddb2cf1cbf02c592bd614d11b8b55d012a54c275c1d46b15f",
+      "outcome": "completed",
+      "independent_status": "failed",
+      "stage_stop": null,
+      "public_checks": [
+        {
+          "criterion": "public-behavior",
+          "status": "error",
+          "named_status": "not_passed"
+        },
+        {
+          "criterion": "public-build",
+          "status": "ok",
+          "named_status": null
+        },
+        {
+          "criterion": "public-behavior",
+          "status": "ok",
+          "named_status": "passed"
+        }
+      ]
+    }
+  ],
+  "independent": {
+    "behavior": "passed",
+    "build": "passed",
+    "format": "passed",
+    "lint": "passed",
+    "passed": false,
+    "patch_sha256": "c00c4492415fd20ddb2cf1cbf02c592bd614d11b8b55d012a54c275c1d46b15f",
+    "regressions": "failed",
+    "scope": true,
+    "scope_reason": "allowed source and regression paths",
+    "structure": null
+  },
+  "observed_regression_failure": "resume_reuses_the_current_snapshot_compiler_diagnostic_and_read",
+  "regressions_completed_before_stop": {
+    "passed": 67,
+    "failed": 1
+  },
+  "regressions_log_sha256": "0f619ea412c02e2a0a0e9940e2cdde8735b7e93439c0a301a3e3e4fe34155ef9"
+}

@@ -114,9 +114,9 @@ flowchart TD
 | **模型过早结束** | 模型提议结束时，核心仍校验当前任务版本和工作区快照下的全部必需证据。缺项无法补齐时输出 `Blocked` 和具体原因。验收后再次写入时，旧证据失效。 |
 | **写入后中断** | 在文件已写入而工具结果尚未提交时注入故障。在同一 Task 开启新 Run，按事件中的执行 ID 和工作区事实对账。可确认结果恢复后继续，无法确认时等待用户处理，验证写入未被重复执行。 |
 
-按 [P0-1 真实循环验收任务](tasks/JG-0012-live-loop-acceptance/README.md) 跟踪同一候选构建的结果。正常任务由真实模型决定工具动作，独立验收器检查目标和改动范围。断流、缺证据和未知副作用保留可重复的确定性反例。真实模型和协议夹具的证据分别登记。
+按 [P0-1 真实循环验收任务](tasks/foundations/first-live-acceptance.md) 跟踪同一候选构建的结果。正常任务由真实模型决定工具动作，独立验收器检查目标和改动范围。断流、缺证据和未知副作用保留可重复的确定性反例。真实模型和协议夹具的证据分别登记。
 
-优先补齐 OpenAI 官方 Responses 的读改验与写后恢复，并用固定公开 Rust 项目复跑 [模型工具与预算策略](tasks/JG-0013-context-token-budget/README.md)。以相同构建、初始树、验收器和预算报告单 Run 通过率。原生 Anthropic Messages 以及 Linux 上的并发编辑、取消和恢复并行验证，由 [生产候选评估](tasks/JG-0011-production-evaluation/README.md) 汇总后进入 P1。
+优先补齐 OpenAI 官方 Responses 的读改验与写后恢复，并用固定公开 Rust 项目复跑 [模型工具与预算策略](tasks/foundations/model-budget-baseline.md)。以相同构建、初始树、验收器和预算报告单 Run 通过率。原生 Anthropic Messages 以及 Linux 上的并发编辑、取消和恢复并行验证，由 [生产候选评估](tasks/foundations/release-baseline.md) 汇总后进入 P1。
 
 ### P1 扩展与对照
 

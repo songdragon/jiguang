@@ -1,0 +1,75 @@
+{
+  "original_caps": {
+    "stop": "directional_token_cap",
+    "outcome": "failed",
+    "remote_requests": 0,
+    "first_request": {
+      "serialized_bytes": 266414,
+      "input_estimate": 129724,
+      "reserved_input": 270510,
+      "max_output_tokens": 16384,
+      "request_sha256": "5815dbbda5b3cdf3f2ea138dce0a384163bc021d309dfb860b171bf11b5efc4c",
+      "retained_previous_step_plan": true,
+      "retained_last_failed_test": true
+    },
+    "parent_events_sha256": "fd3dbd329693cd5ffd11c6f067f49ee7faa2e498e75efd9c16988d720a7c63e2",
+    "parent_ledger_tail": 166,
+    "parent_workspace": {
+      "fingerprint": "0dbbb2d19662abb1c21cc4000ee33c8c3b6ec5794ce67dd4c74ec88e870278c1",
+      "head": "de87b892c59fecdb35ff6918766f6eaaf0bef230"
+    },
+    "resumed_from": "coding-pair",
+    "resume_run_seq": 167,
+    "resume_driver_sha256": "f7ee71533764a47da32400cc0c8d8ae3389fb6dae09aec26e38b90235eb9208c"
+  },
+  "extended_caps": {
+    "stop": null,
+    "outcome": "needs_input",
+    "remote_requests": 0,
+    "first_request": {
+      "serialized_bytes": 266414,
+      "input_estimate": 129724,
+      "reserved_input": 270510,
+      "max_output_tokens": 16384,
+      "request_sha256": "5815dbbda5b3cdf3f2ea138dce0a384163bc021d309dfb860b171bf11b5efc4c",
+      "retained_previous_step_plan": true,
+      "retained_last_failed_test": true
+    },
+    "parent_events_sha256": "fd3dbd329693cd5ffd11c6f067f49ee7faa2e498e75efd9c16988d720a7c63e2",
+    "parent_ledger_tail": 166,
+    "parent_workspace": {
+      "fingerprint": "0dbbb2d19662abb1c21cc4000ee33c8c3b6ec5794ce67dd4c74ec88e870278c1",
+      "head": "de87b892c59fecdb35ff6918766f6eaaf0bef230"
+    },
+    "resumed_from": "coding-pair",
+    "resume_run_seq": 167,
+    "resume_driver_sha256": "f7ee71533764a47da32400cc0c8d8ae3389fb6dae09aec26e38b90235eb9208c"
+  },
+  "actual_budget_dry_run": {
+    "currency_cap": "50.00",
+    "limits": {
+      "input": 2500000,
+      "output": 250000,
+      "output_per_request": 32768,
+      "steps": 1000,
+      "tools": 100,
+      "seconds": 2598,
+      "arms": [
+        "baseline-v4"
+      ]
+    },
+    "remote_requests": 0,
+    "outcome": "needs_input",
+    "stop": null,
+    "first_request": {
+      "serialized_bytes": 266414,
+      "input_estimate": 129724,
+      "reserved_input": 270510,
+      "max_output_tokens": 16384,
+      "request_sha256": "5815dbbda5b3cdf3f2ea138dce0a384163bc021d309dfb860b171bf11b5efc4c",
+      "retained_previous_step_plan": true,
+      "retained_last_failed_test": true
+    },
+    "resume_driver_sha256": "f7ee71533764a47da32400cc0c8d8ae3389fb6dae09aec26e38b90235eb9208c"
+  }
+}

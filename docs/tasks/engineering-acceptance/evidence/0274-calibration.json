@@ -1,0 +1,81 @@
+{
+  "archive_sha256": "69bedb863feb5926e0e239df95e0e1a438a2d4d9082e96b22f24f8070013e2da",
+  "base_commit": "64eb2815345459a7b7ebbb982eebfc90861a50ea",
+  "base_tree": "45109a951126fb31c392c5af492143514a696612",
+  "controls": {
+    "baseline": {
+      "behavior": "failed",
+      "build": "passed",
+      "expected": true,
+      "format": null,
+      "lint": null,
+      "passed": false,
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "regressions": null,
+      "scope": false,
+      "scope_reason": "empty patch",
+      "structure": null
+    },
+    "mutant": {
+      "behavior": "failed",
+      "build": "passed",
+      "expected": true,
+      "format": null,
+      "lint": null,
+      "passed": false,
+      "patch_sha256": "c44f6c9dc8e7bb03b3c36138b7427563c55e499c03f18e5f86676ad705f2f239",
+      "regressions": null,
+      "scope": true,
+      "scope_reason": "allowed source and regression paths",
+      "structure": null
+    },
+    "reference": {
+      "behavior": "passed",
+      "build": "passed",
+      "expected": true,
+      "format": "passed",
+      "lint": "passed",
+      "passed": true,
+      "patch_sha256": "900cf7c65be06e5898c6a9a350e48bcef41827eb669b348941471fa3603e859f",
+      "regressions": "passed",
+      "scope": true,
+      "scope_reason": "allowed source and regression paths",
+      "structure": null
+    }
+  },
+  "model_service_requests": 0,
+  "previous_holdout_manifest_verified": "f918ab327356527c132e90b9789daee2ebb7559b5d8150cda04fa5f9999e666e",
+  "private_manifest_sha256": "137777d2a7adde72c60a0c151d05e13ed118a84ad718680db64cd433df1afb0c",
+  "public_controls": {
+    "controls": [
+      {
+        "control": "base",
+        "exact_named_test_executed": true,
+        "oracle_hidden": true,
+        "read_only_public_probe": true,
+        "status": "failed"
+      },
+      {
+        "control": "reference",
+        "exact_named_test_executed": true,
+        "oracle_hidden": true,
+        "read_only_public_probe": true,
+        "status": "passed"
+      },
+      {
+        "control": "mutant",
+        "exact_named_test_executed": true,
+        "oracle_hidden": true,
+        "read_only_public_probe": true,
+        "status": "passed"
+      }
+    ],
+    "model_requests": 0,
+    "out_of_scope_patch_rejected": true,
+    "private_manifest_sha256": "137777d2a7adde72c60a0c151d05e13ed118a84ad718680db64cd433df1afb0c",
+    "public_manifest_sha256": "4805e76428abac51e10205ec6481a6bcd9fcba17b42bff2c09d33189c7b704ae",
+    "wrong_manifest_rejected": true
+  },
+  "public_manifest_sha256": "4805e76428abac51e10205ec6481a6bcd9fcba17b42bff2c09d33189c7b704ae",
+  "reference_regressions_passed": 359
+}

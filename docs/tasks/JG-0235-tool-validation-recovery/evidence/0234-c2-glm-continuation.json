@@ -1,0 +1,187 @@
+{
+  "source_commit": "64eb2815345459a7b7ebbb982eebfc90861a50ea",
+  "driver_sha256": "786f702129b35f7dd44b3ac0452114fe8595c953df72a97b063ac3d40b27dff0",
+  "freeze_sha256": "7ec7196ae24fc0ff3140f7f191b71c233457e10828129fb62a5015dfe1fa171e",
+  "model": "glm-5.4",
+  "profile": "baseline-v4",
+  "parent_ledger_tail": 145,
+  "parent_events_sha256": "5909787bc61abc0b27772fcf190979b4e0514b3f740a48dc9c77c94120ddc810",
+  "prior_attempts": 24,
+  "prior_input": 593277,
+  "prior_output": 40055,
+  "prior_fee_cny": "2.869868",
+  "time_already_used_seconds": 523.72,
+  "total_tools": 100,
+  "total_seconds": 3000,
+  "currency_cap": "50.00",
+  "limits": {
+    "input": 1080000,
+    "output": 120000,
+    "output_per_request": 32768,
+    "steps": 18446744073709551615,
+    "tools": 61,
+    "seconds": 2476,
+    "arms": [
+      "baseline-v4"
+    ]
+  },
+  "retained_source_read_ids": 16,
+  "prior_read_ids": 19,
+  "prior_rejection_retained": true,
+  "first_resumed_request_sha256": "2c9dccf975037369e5fc12ae31f39cf8b270eef2b0855f5b4cc48147bf100084",
+  "resume_run_seq": 146,
+  "outcome": "failed",
+  "run_report": {
+    "estimated_tokens": 0,
+    "known_tokens": 124735,
+    "message": "solution.evidence[5].symbol: Quote an exact source fragment from a complete line in the cited read. Use a focused read if the declaration is outside the visible lines.\nKeep the other fields and resubmit the complete solution.",
+    "missing_checks": [
+      {
+        "criterion_id": "compile",
+        "reason": "not_run"
+      },
+      {
+        "criterion_id": "format",
+        "reason": "not_run"
+      }
+    ],
+    "missing_criteria": [
+      "compile",
+      "format"
+    ],
+    "outcome": "failed",
+    "steps": 3,
+    "token_budget_overrun": 0,
+    "tools": 0,
+    "unmeasured_requests": 0,
+    "verified_checks": [],
+    "workspace_diff": {
+      "bytes": 1,
+      "id": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "truncated": false
+    },
+    "workspace_snapshot": {
+      "fingerprint": "78552dd041c604dc91fc69db8637b56439e4c59c521ecdfc8a5502416d3aeda9",
+      "head": "de87b892c59fecdb35ff6918766f6eaaf0bef230"
+    }
+  },
+  "driver_exit": 0,
+  "stop": "three_consecutive_invalid_output",
+  "requests": [
+    {
+      "attempt": 25,
+      "terminal": true,
+      "model": "glm-5.4",
+      "input_tokens": 37727,
+      "output_tokens": 3386,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": null,
+      "fee_cny": "0.396624",
+      "fee_source": "tariff_upper_bound",
+      "reserved_cny": "1.665648",
+      "request_sha256": "2c9dccf975037369e5fc12ae31f39cf8b270eef2b0855f5b4cc48147bf100084",
+      "response_sha256": "72614b6ec41461d581303e6842d7fb5b7152738e2a233dc0a2ae5cbd17bb4931",
+      "diagnostic": "solution.evidence[0].read_execution_id: Use the ID of a current successful read_file receipt.\nsolution.steps[0].behavior: Describe one observable behavior in at most 512 bytes.\nsolution.evidence[1].read_execution_id: Use the ID of a current successful read_file receipt.\nsolution.steps[0].evidence_ids: Cite one to six IDs from solution.evidence.\n3 more diagnostics remain.\nKeep the other fields and resubmit the complete solution.",
+      "evidence_count": 14,
+      "matching_read_receipt_count": 12,
+      "first_step_behavior_bytes": 668,
+      "first_step_evidence_count": 8,
+      "feedback_delivered_next_request": true
+    },
+    {
+      "attempt": 26,
+      "terminal": true,
+      "model": "glm-5.4",
+      "input_tokens": 37820,
+      "output_tokens": 3135,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": null,
+      "fee_cny": "0.39034",
+      "fee_source": "tariff_upper_bound",
+      "reserved_cny": "1.669016",
+      "request_sha256": "78805312cc27a2f46922ac4c421f5538be5356c24c979a23733ba284888068d2",
+      "response_sha256": "347ffc4d0b0dc05ad4c188cf84cdf9a00799aca713201416ba1eb2af69e1782d",
+      "diagnostic": "solution.evidence[1].read_execution_id: Use the ID of a current successful read_file receipt.\nsolution.steps[0].behavior: Describe one observable behavior in at most 512 bytes.\nsolution.evidence[7].read_execution_id: Use the ID of a current successful read_file receipt.\nsolution.steps[0].evidence_ids: Cite one to six IDs from solution.evidence.\n2 more diagnostics remain.\nKeep the other fields and resubmit the complete solution.",
+      "evidence_count": 11,
+      "matching_read_receipt_count": 8,
+      "first_step_behavior_bytes": 1001,
+      "first_step_evidence_count": 7,
+      "feedback_delivered_next_request": true
+    },
+    {
+      "attempt": 27,
+      "terminal": true,
+      "model": "glm-5.4",
+      "input_tokens": 37820,
+      "output_tokens": 4847,
+      "cache_read_tokens": 36032,
+      "cache_write_tokens": null,
+      "fee_cny": "0.222084",
+      "fee_source": "tariff_upper_bound",
+      "reserved_cny": "1.669016",
+      "request_sha256": "efe912bc636eb2b1e44cfa959e097738119af3b147da37c9bc3c20b802d28902",
+      "response_sha256": "a3376b8521c49f0a4de3fc6ddae49b9a567663bc41e9674823a0b0a1267862d8",
+      "diagnostic": "solution.evidence[5].symbol: Quote an exact source fragment from a complete line in the cited read. Use a focused read if the declaration is outside the visible lines.\nKeep the other fields and resubmit the complete solution.",
+      "evidence_count": 9,
+      "matching_read_receipt_count": 9,
+      "first_step_behavior_bytes": 326,
+      "first_step_evidence_count": 5,
+      "feedback_delivered_next_request": null
+    }
+  ],
+  "cumulative_requests": 27,
+  "cumulative_fee_cny": "3.878916",
+  "held_cny": null,
+  "cumulative_input": 706644,
+  "cumulative_output": 51423,
+  "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "patch_bytes": 0,
+  "metrics": {
+    "first_successful_write_turn": null,
+    "writes": 0,
+    "verification_tools": 0,
+    "failed_verification_tools": 0,
+    "duplicate_read_observations": 0
+  },
+  "independent": {
+    "passed": false,
+    "outcome": "empty_patch"
+  },
+  "final_anchor": {
+    "field": "solution.evidence[5].symbol",
+    "path": "crates/jiguang-cli/src/main.rs",
+    "requested_range": [
+      280,
+      600
+    ],
+    "symbol": "#[arg(long, conflicts_with = \"events\")]",
+    "matches_recorded_line": false,
+    "frozen_source_lines": [
+      82
+    ],
+    "other_prior_reads_showing_symbol": [
+      [
+        1,
+        400
+      ]
+    ]
+  },
+  "previous_run": "coding-pair",
+  "continuation_run": "coding-pair-resume-1",
+  "dry_run": {
+    "external_requests": 0,
+    "driver_sha256": "786f702129b35f7dd44b3ac0452114fe8595c953df72a97b063ac3d40b27dff0",
+    "source_commit": "64eb2815345459a7b7ebbb982eebfc90861a50ea",
+    "new_run_seq": 146,
+    "dry_request_number": 25,
+    "retained_source_read_ids": 16,
+    "prior_read_ids": 19,
+    "prior_rejection_retained": true,
+    "first_resumed_request_sha256": "2c9dccf975037369e5fc12ae31f39cf8b270eef2b0855f5b4cc48147bf100084"
+  },
+  "incremental_fee_cny": "1.009048",
+  "incremental_input": 113367,
+  "incremental_output": 11368,
+  "incremental_cache_read": 36032,
+  "elapsed_seconds": 178.227
+}

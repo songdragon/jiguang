@@ -1,0 +1,80 @@
+{
+  "bundle_sha256": "c7805c81bf07384f0988ea8e7ab8b9eec5d5321b5e712c06cb579695be5adc03",
+  "byte_identical_second_capture": true,
+  "historical_sol_receipts": {
+    "a1_bytes": 61975,
+    "a1_input_tokens": 61174,
+    "b1_bytes": 254658,
+    "b1_input_tokens": 240223,
+    "old_b2_projected_input_tokens": 862663,
+    "old_b2_sent": false
+  },
+  "local_python_test_counts": {
+    "passed": 80,
+    "skipped": 1
+  },
+  "probe": {
+    "count_endpoint": "https://api.openai.com/v1/responses/input_tokens",
+    "count_request_sha256": "5e59480930ef0039e3cb5602e739a8938739c67d13c2158efc45b74e451d4673",
+    "count_service_requests": 0,
+    "driver_sha256": "66c20462ffb7d42d91eaace645d487e8ffe87266b1137ef2f7f8a6c8162887cc",
+    "generation_endpoint": "https://api.openai.com/v1/responses",
+    "generation_reservation": {
+      "input_tokens": 904850,
+      "output_tokens": 4000,
+      "usd": "4.58425"
+    },
+    "generation_sha256": "c2084b73e5bf5293e01f59803480040541f272e13facffea5900bcd9472ee8d2",
+    "marker_wire_fractions": {
+      "early": 0.01331,
+      "late": 0.89572,
+      "middle": 0.45453
+    },
+    "model": "gpt-6.2-sol",
+    "model_service_requests": 0,
+    "native_input_estimate": 875665,
+    "purpose": "sol_near_window_synthetic_probe",
+    "request_bytes": 900754,
+    "schema": 1,
+    "sendable_count_range": [
+      870000,
+      904850
+    ],
+    "target_input_tokens": [
+      870000,
+      910000
+    ]
+  },
+  "simulated_receipt_checks": [
+    {
+      "case": "within_budget",
+      "decision": "passed",
+      "simulated_count": 890000
+    },
+    {
+      "case": "below_floor",
+      "decision": "count_outside_metered_near_window_target",
+      "simulated_count": 869999
+    },
+    {
+      "case": "above_reservation",
+      "decision": "count_outside_metered_near_window_target",
+      "simulated_count": 904851
+    },
+    {
+      "case": "wrong_request",
+      "decision": "count_receipt_is_for_different_input",
+      "simulated_count": 890000
+    },
+    {
+      "case": "format_error",
+      "decision": "invalid_count_receipt",
+      "simulated_count": null
+    },
+    {
+      "case": "server_rate_limit",
+      "decision": "invalid_count_receipt",
+      "simulated_count": 890000
+    }
+  ]
+}

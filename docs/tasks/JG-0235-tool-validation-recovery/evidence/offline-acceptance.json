@@ -1,0 +1,83 @@
+{
+  "driver_sha256": "0d611901867c680345fa3fb00a028c1eb7819feb281d767f90314e2fc47d124f",
+  "freeze_sha256": "7ec7196ae24fc0ff3140f7f191b71c233457e10828129fb62a5015dfe1fa171e",
+  "remote_requests": 0,
+  "rust_tests": 363,
+  "python_tests": 30,
+  "fmt": true,
+  "strict_clippy": true,
+  "archived_failures_sampled": 5,
+  "exact_continuation": {
+    "outcome": "needs_input",
+    "offline_requests": 11,
+    "archived_response_27_sha256": "a3376b8521c49f0a4de3fc6ddae49b9a567663bc41e9674823a0b0a1267862d8",
+    "locally_repaired_field": "solution.evidence[5].read_execution_id",
+    "source_line": 82,
+    "solution_accepted_round": 9,
+    "automatic_handoff_round": 9,
+    "step": "S1",
+    "first_effective_write_round": 10,
+    "compile_round": 10,
+    "compile_exit": 0,
+    "verified_snapshot": "50f324b389b99ec4608b0d7b769e93c278e5748115b7d609641e726d2d59e857",
+    "local_tool_use_id": "offline_8_0",
+    "error_code": "receipt_scope_mismatch",
+    "paused_by_fixture_after_successful_first_write": true
+  },
+  "guided": {
+    "fields": [
+      "solution.evidence[3].symbol",
+      "solution.steps[0].entrypoint"
+    ],
+    "outcome": "completed",
+    "offline_requests": 9,
+    "solution_accepted_round": 4,
+    "automatic_handoff_round": 4,
+    "step": "projection",
+    "first_effective_write_round": 5,
+    "compile_round": 5,
+    "compile_exit": 0,
+    "verified_snapshot": "f7c4b950ce311bcd51b0d1a9924fbe87af24bf9e3774c8b7e424d6d370d910be",
+    "bound_receipts": 6,
+    "patch_sha256": "7da7ea7cf43ae80f2d3b97a2325085044250083d23776142788daae06499c11c",
+    "independent": {
+      "passed": true,
+      "outcome": "isolated_rust_judge",
+      "checks": {
+        "format": true,
+        "clippy": true,
+        "regression": true,
+        "build": true,
+        "behavior_passes": 11,
+        "behavior_cases": 11
+      }
+    }
+  },
+  "controls": {
+    "withheld_feedback": {
+      "outcome": "progress_stalled",
+      "offline_requests": 5,
+      "rejections": 3
+    },
+    "unchanged": {
+      "outcome": "progress_stalled",
+      "offline_requests": 5,
+      "rejections": 3
+    },
+    "stale": {
+      "outcome": "needs_input",
+      "offline_requests": 4,
+      "rejections": 1
+    },
+    "cross_path": {
+      "outcome": "progress_stalled",
+      "offline_requests": 6,
+      "rejections": 4
+    },
+    "ambiguous": {
+      "outcome": "progress_stalled",
+      "offline_requests": 6,
+      "rejections": 4
+    }
+  }
+}

@@ -1,0 +1,472 @@
+{
+  "case": "C1",
+  "freeze_sha256": "7ec7196ae24fc0ff3140f7f191b71c233457e10828129fb62a5015dfe1fa171e",
+  "driver_sha256": "31b31d86a3ef0b82a5c20878d38142fdad6bcc259e82cab9383a29a57f23f0f6",
+  "remote_requests": 0,
+  "runs": [
+    {
+      "arm": "minimal",
+      "model": "gpt-6.2-sol",
+      "profile": "baseline-v2",
+      "outcome": "completed",
+      "budget": {
+        "input_bytes": 16777216,
+        "model_policy": {
+          "reference_model": "gpt-6.2-sol",
+          "selection": "exact",
+          "strategy": "open_ai_sol_v1",
+          "window": {
+            "context_tokens": 1050000,
+            "input_tokens": 922000,
+            "output_tokens": 128000,
+            "source": "official_responses"
+          }
+        },
+        "output_tokens": 16384,
+        "request_seconds": 240,
+        "seconds": 1200,
+        "steps": 1000,
+        "task_tokens": 300000,
+        "tokens": 200000,
+        "tools": 40
+      },
+      "binding": {
+        "api_key_env": null,
+        "endpoint": "https://api.openai.com/v1/responses",
+        "model": "gpt-6.2-sol",
+        "provider": "responses"
+      },
+      "baseline": {
+        "fingerprint": "c6499d516cedfa88709ada423aaa49374b04fdb324daeda55848f310675bdedb",
+        "head": "c80898e78da6abb8f87224738e7c8b1e59840931"
+      },
+      "grants": [],
+      "task_sha256": "999ee3ad9751b540627799baad7c6cadbce9bd3fe8c791613d0fe55c72acc2a7",
+      "attempts": 4,
+      "review_requests": 0,
+      "first_effective_write_turn": 2,
+      "patch_sha256": "50f83500d9b5037b231c16df7237bea2c19a089ee2fdc3b9d27dec2fc9803cb9",
+      "patch_bytes": 433,
+      "fixture_input_tokens": 73073,
+      "fixture_output_tokens": 256,
+      "native_cache_reads": 0,
+      "first_write_request_bytes": 46248,
+      "first_write_input_reserved": 22377,
+      "first_write_shared_prefix_blocks": 4,
+      "tool_names": [
+        "apply_patch",
+        "create_file",
+        "list_files",
+        "read_artifact",
+        "read_file",
+        "request_input",
+        "search",
+        "verify"
+      ],
+      "tool_schema_sha256": "36b6e39a4f4552d3f8512ad493758a881ccc75d0d595d05fba4145ea49ab0947",
+      "independent": {
+        "passed": true,
+        "outcome": "official_swebench",
+        "fail_to_pass_success": 1,
+        "pass_to_pass_success": 59,
+        "report_sha256": "3eda050954e5a8e2b324027bcb9f05268316a417098ad6fe648df8a15b96cd80"
+      }
+    },
+    {
+      "arm": "jiguang",
+      "model": "gpt-6.2-sol",
+      "profile": "baseline-v2",
+      "outcome": "completed",
+      "budget": {
+        "input_bytes": 16777216,
+        "model_policy": {
+          "reference_model": "gpt-6.2-sol",
+          "selection": "exact",
+          "strategy": "open_ai_sol_v1",
+          "window": {
+            "context_tokens": 1050000,
+            "input_tokens": 922000,
+            "output_tokens": 128000,
+            "source": "official_responses"
+          }
+        },
+        "output_tokens": 16384,
+        "request_seconds": 240,
+        "seconds": 1200,
+        "steps": 1000,
+        "task_tokens": 300000,
+        "tokens": 200000,
+        "tools": 40
+      },
+      "binding": {
+        "api_key_env": null,
+        "endpoint": "https://api.openai.com/v1/responses",
+        "model": "gpt-6.2-sol",
+        "provider": "responses"
+      },
+      "baseline": {
+        "fingerprint": "c6499d516cedfa88709ada423aaa49374b04fdb324daeda55848f310675bdedb",
+        "head": "c80898e78da6abb8f87224738e7c8b1e59840931"
+      },
+      "grants": [],
+      "task_sha256": "999ee3ad9751b540627799baad7c6cadbce9bd3fe8c791613d0fe55c72acc2a7",
+      "attempts": 4,
+      "review_requests": 1,
+      "first_effective_write_turn": 2,
+      "patch_sha256": "50f83500d9b5037b231c16df7237bea2c19a089ee2fdc3b9d27dec2fc9803cb9",
+      "patch_bytes": 433,
+      "fixture_input_tokens": 56298,
+      "fixture_output_tokens": 256,
+      "native_cache_reads": 0,
+      "first_write_request_bytes": 50992,
+      "first_write_input_reserved": 24580,
+      "first_write_shared_prefix_blocks": 8,
+      "tool_names": [
+        "apply_patch",
+        "create_file",
+        "list_files",
+        "read_artifact",
+        "read_file",
+        "request_input",
+        "search",
+        "verify"
+      ],
+      "tool_schema_sha256": "36b6e39a4f4552d3f8512ad493758a881ccc75d0d595d05fba4145ea49ab0947",
+      "independent": {
+        "passed": true,
+        "outcome": "official_swebench",
+        "fail_to_pass_success": 1,
+        "pass_to_pass_success": 59,
+        "report_sha256": "3eda050954e5a8e2b324027bcb9f05268316a417098ad6fe648df8a15b96cd80"
+      }
+    },
+    {
+      "arm": "minimal",
+      "model": "deepseek-flash",
+      "profile": "baseline-v2",
+      "outcome": "completed",
+      "budget": {
+        "input_bytes": 16777216,
+        "model_policy": {
+          "reference_model": "deepseek-v4.1-flash-1017",
+          "selection": "documented_alias",
+          "strategy": "deep_seek_flash_v1",
+          "window": {
+            "context_tokens": 1048576,
+            "input_tokens": null,
+            "output_tokens": 393216,
+            "source": "deep_seek_model_catalog"
+          }
+        },
+        "output_tokens": 16384,
+        "request_seconds": 240,
+        "seconds": 1200,
+        "steps": 1000,
+        "task_tokens": 300000,
+        "tokens": 200000,
+        "tools": 40
+      },
+      "binding": {
+        "api_key_env": null,
+        "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+        "model": "deepseek-flash",
+        "provider": "messages",
+        "thinking": "enabled",
+        "vendor": "deepseek"
+      },
+      "baseline": {
+        "fingerprint": "c6499d516cedfa88709ada423aaa49374b04fdb324daeda55848f310675bdedb",
+        "head": "c80898e78da6abb8f87224738e7c8b1e59840931"
+      },
+      "grants": [],
+      "task_sha256": "999ee3ad9751b540627799baad7c6cadbce9bd3fe8c791613d0fe55c72acc2a7",
+      "attempts": 4,
+      "review_requests": 0,
+      "first_effective_write_turn": 2,
+      "patch_sha256": "50f83500d9b5037b231c16df7237bea2c19a089ee2fdc3b9d27dec2fc9803cb9",
+      "patch_bytes": 433,
+      "fixture_input_tokens": 72523,
+      "fixture_output_tokens": 256,
+      "native_cache_reads": 0,
+      "first_write_request_bytes": 45979,
+      "first_write_input_reserved": 22328,
+      "first_write_shared_prefix_blocks": 6,
+      "tool_names": [
+        "apply_patch",
+        "create_file",
+        "list_files",
+        "read_artifact",
+        "read_file",
+        "request_input",
+        "search",
+        "verify"
+      ],
+      "tool_schema_sha256": "664f58f0ab4c52db3ac93d812257a07e034387a2578a13d8e460977aba2a80fd",
+      "independent": {
+        "passed": true,
+        "outcome": "official_swebench",
+        "fail_to_pass_success": 1,
+        "pass_to_pass_success": 59,
+        "report_sha256": "3eda050954e5a8e2b324027bcb9f05268316a417098ad6fe648df8a15b96cd80"
+      }
+    },
+    {
+      "arm": "jiguang",
+      "model": "deepseek-flash",
+      "profile": "baseline-v2",
+      "outcome": "completed",
+      "budget": {
+        "input_bytes": 16777216,
+        "model_policy": {
+          "reference_model": "deepseek-v4.1-flash-1017",
+          "selection": "documented_alias",
+          "strategy": "deep_seek_flash_v1",
+          "window": {
+            "context_tokens": 1048576,
+            "input_tokens": null,
+            "output_tokens": 393216,
+            "source": "deep_seek_model_catalog"
+          }
+        },
+        "output_tokens": 16384,
+        "request_seconds": 240,
+        "seconds": 1200,
+        "steps": 1000,
+        "task_tokens": 300000,
+        "tokens": 200000,
+        "tools": 40
+      },
+      "binding": {
+        "api_key_env": null,
+        "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+        "model": "deepseek-flash",
+        "provider": "messages",
+        "thinking": "enabled",
+        "vendor": "deepseek"
+      },
+      "baseline": {
+        "fingerprint": "c6499d516cedfa88709ada423aaa49374b04fdb324daeda55848f310675bdedb",
+        "head": "c80898e78da6abb8f87224738e7c8b1e59840931"
+      },
+      "grants": [],
+      "task_sha256": "999ee3ad9751b540627799baad7c6cadbce9bd3fe8c791613d0fe55c72acc2a7",
+      "attempts": 4,
+      "review_requests": 1,
+      "first_effective_write_turn": 2,
+      "patch_sha256": "50f83500d9b5037b231c16df7237bea2c19a089ee2fdc3b9d27dec2fc9803cb9",
+      "patch_bytes": 433,
+      "fixture_input_tokens": 55542,
+      "fixture_output_tokens": 256,
+      "native_cache_reads": 0,
+      "first_write_request_bytes": 50593,
+      "first_write_input_reserved": 24450,
+      "first_write_shared_prefix_blocks": 6,
+      "tool_names": [
+        "apply_patch",
+        "create_file",
+        "list_files",
+        "read_artifact",
+        "read_file",
+        "request_input",
+        "search",
+        "verify"
+      ],
+      "tool_schema_sha256": "664f58f0ab4c52db3ac93d812257a07e034387a2578a13d8e460977aba2a80fd",
+      "independent": {
+        "passed": true,
+        "outcome": "official_swebench",
+        "fail_to_pass_success": 1,
+        "pass_to_pass_success": 59,
+        "report_sha256": "3eda050954e5a8e2b324027bcb9f05268316a417098ad6fe648df8a15b96cd80"
+      }
+    },
+    {
+      "arm": "minimal",
+      "model": "glm-5.4",
+      "profile": "baseline-v2",
+      "outcome": "completed",
+      "budget": {
+        "input_bytes": 16777216,
+        "model_policy": {
+          "reference_model": "glm-5.4",
+          "selection": "exact",
+          "strategy": "big_model_glm_v1",
+          "window": {
+            "context_tokens": 1000000,
+            "input_tokens": null,
+            "output_tokens": 128000,
+            "source": "big_model_model_declaration"
+          }
+        },
+        "output_tokens": 16384,
+        "request_seconds": 240,
+        "seconds": 1200,
+        "steps": 1000,
+        "task_tokens": 300000,
+        "tokens": 200000,
+        "tools": 40
+      },
+      "binding": {
+        "api_key_env": null,
+        "endpoint": "https://open.bigmodel.cn/api/anthropic/v1/messages",
+        "model": "glm-5.4",
+        "provider": "messages",
+        "vendor": "anthropic"
+      },
+      "baseline": {
+        "fingerprint": "c6499d516cedfa88709ada423aaa49374b04fdb324daeda55848f310675bdedb",
+        "head": "c80898e78da6abb8f87224738e7c8b1e59840931"
+      },
+      "grants": [],
+      "task_sha256": "999ee3ad9751b540627799baad7c6cadbce9bd3fe8c791613d0fe55c72acc2a7",
+      "attempts": 4,
+      "review_requests": 0,
+      "first_effective_write_turn": 2,
+      "patch_sha256": "50f83500d9b5037b231c16df7237bea2c19a089ee2fdc3b9d27dec2fc9803cb9",
+      "patch_bytes": 433,
+      "fixture_input_tokens": 72243,
+      "fixture_output_tokens": 256,
+      "native_cache_reads": 0,
+      "first_write_request_bytes": 45886,
+      "first_write_input_reserved": 22283,
+      "first_write_shared_prefix_blocks": 6,
+      "tool_names": [
+        "apply_patch",
+        "create_file",
+        "list_files",
+        "read_artifact",
+        "read_file",
+        "request_input",
+        "search",
+        "verify"
+      ],
+      "tool_schema_sha256": "664f58f0ab4c52db3ac93d812257a07e034387a2578a13d8e460977aba2a80fd",
+      "independent": {
+        "passed": true,
+        "outcome": "official_swebench",
+        "fail_to_pass_success": 1,
+        "pass_to_pass_success": 59,
+        "report_sha256": "3eda050954e5a8e2b324027bcb9f05268316a417098ad6fe648df8a15b96cd80"
+      }
+    },
+    {
+      "arm": "jiguang",
+      "model": "glm-5.4",
+      "profile": "baseline-v2",
+      "outcome": "completed",
+      "budget": {
+        "input_bytes": 16777216,
+        "model_policy": {
+          "reference_model": "glm-5.4",
+          "selection": "exact",
+          "strategy": "big_model_glm_v1",
+          "window": {
+            "context_tokens": 1000000,
+            "input_tokens": null,
+            "output_tokens": 128000,
+            "source": "big_model_model_declaration"
+          }
+        },
+        "output_tokens": 16384,
+        "request_seconds": 240,
+        "seconds": 1200,
+        "steps": 1000,
+        "task_tokens": 300000,
+        "tokens": 200000,
+        "tools": 40
+      },
+      "binding": {
+        "api_key_env": null,
+        "endpoint": "https://open.bigmodel.cn/api/anthropic/v1/messages",
+        "model": "glm-5.4",
+        "provider": "messages",
+        "vendor": "anthropic"
+      },
+      "baseline": {
+        "fingerprint": "c6499d516cedfa88709ada423aaa49374b04fdb324daeda55848f310675bdedb",
+        "head": "c80898e78da6abb8f87224738e7c8b1e59840931"
+      },
+      "grants": [],
+      "task_sha256": "999ee3ad9751b540627799baad7c6cadbce9bd3fe8c791613d0fe55c72acc2a7",
+      "attempts": 4,
+      "review_requests": 1,
+      "first_effective_write_turn": 2,
+      "patch_sha256": "50f83500d9b5037b231c16df7237bea2c19a089ee2fdc3b9d27dec2fc9803cb9",
+      "patch_bytes": 433,
+      "fixture_input_tokens": 55397,
+      "fixture_output_tokens": 256,
+      "native_cache_reads": 0,
+      "first_write_request_bytes": 50500,
+      "first_write_input_reserved": 24405,
+      "first_write_shared_prefix_blocks": 6,
+      "tool_names": [
+        "apply_patch",
+        "create_file",
+        "list_files",
+        "read_artifact",
+        "read_file",
+        "request_input",
+        "search",
+        "verify"
+      ],
+      "tool_schema_sha256": "664f58f0ab4c52db3ac93d812257a07e034387a2578a13d8e460977aba2a80fd",
+      "independent": {
+        "passed": true,
+        "outcome": "official_swebench",
+        "fail_to_pass_success": 1,
+        "pass_to_pass_success": 59,
+        "report_sha256": "3eda050954e5a8e2b324027bcb9f05268316a417098ad6fe648df8a15b96cd80"
+      }
+    }
+  ],
+  "legacy_cap_control": {
+    "arm": "minimal",
+    "model": "glm-5.4",
+    "profile": "baseline-v2",
+    "outcome": "budget_exhausted",
+    "budget": {
+      "input_bytes": 32000,
+      "model_policy": {
+        "reference_model": "glm-5.4",
+        "selection": "exact",
+        "strategy": "big_model_glm_v1",
+        "window": {
+          "context_tokens": 1000000,
+          "input_tokens": null,
+          "output_tokens": 128000,
+          "source": "big_model_model_declaration"
+        }
+      },
+      "output_tokens": 16384,
+      "request_seconds": 240,
+      "seconds": 1200,
+      "steps": 1000,
+      "task_tokens": 300000,
+      "tokens": 200000,
+      "tools": 40
+    },
+    "binding": {
+      "api_key_env": null,
+      "endpoint": "https://open.bigmodel.cn/api/anthropic/v1/messages",
+      "model": "glm-5.4",
+      "provider": "messages",
+      "vendor": "anthropic"
+    },
+    "baseline": {
+      "fingerprint": "c6499d516cedfa88709ada423aaa49374b04fdb324daeda55848f310675bdedb",
+      "head": "c80898e78da6abb8f87224738e7c8b1e59840931"
+    },
+    "grants": [],
+    "task_sha256": "999ee3ad9751b540627799baad7c6cadbce9bd3fe8c791613d0fe55c72acc2a7",
+    "attempts": 1,
+    "review_requests": 0,
+    "first_effective_write_turn": null,
+    "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "patch_bytes": 0,
+    "fixture_input_tokens": 1921,
+    "fixture_output_tokens": 64,
+    "native_cache_reads": 0,
+    "stop_reason": "Full conversation is 45886 bytes, above the 32000-byte input cap."
+  },
+  "runner_sha256": "5184c5af9cac991f4f7143bb62a31ced4dd5b104bbcff2a3a85573011b3a4d8b"
+}

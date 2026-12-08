@@ -1,0 +1,58 @@
+{
+  "controls": [
+    {
+      "control": "reservation",
+      "fake_dispatches": 0,
+      "first_model": "gpt-6.2-sol",
+      "held_fee": null,
+      "independently_graded_arms": 1,
+      "ordinary_false_completion_continued": false,
+      "settled_fee_upper_bound": "0",
+      "settled_input_tokens": 0,
+      "started_arms": 1,
+      "stop": "currency_cap",
+      "unstarted_arms": 5
+    },
+    {
+      "control": "missing",
+      "fake_dispatches": 1,
+      "first_model": "deepseek-flash",
+      "held_fee": "0.0266373",
+      "independently_graded_arms": 1,
+      "ordinary_false_completion_continued": false,
+      "settled_fee_upper_bound": "0",
+      "settled_input_tokens": 0,
+      "started_arms": 1,
+      "stop": "missing_total_usage",
+      "unstarted_arms": 5
+    },
+    {
+      "control": "overrun",
+      "fake_dispatches": 1,
+      "first_model": "glm-5.4",
+      "held_fee": null,
+      "independently_graded_arms": 1,
+      "ordinary_false_completion_continued": false,
+      "settled_fee_upper_bound": "0.800896",
+      "settled_input_tokens": 100000,
+      "started_arms": 1,
+      "stop": "reported_usage_exceeded_reservation",
+      "unstarted_arms": 5
+    },
+    {
+      "control": "ordinary_failure",
+      "fake_dispatches": 2,
+      "first_model": "gpt-6.2-sol",
+      "held_fee": "0.2825",
+      "independently_graded_arms": 2,
+      "ordinary_false_completion_continued": true,
+      "settled_fee_upper_bound": "0",
+      "settled_input_tokens": 0,
+      "started_arms": 2,
+      "stop": "missing_total_usage",
+      "unstarted_arms": 4
+    }
+  ],
+  "execution_plan_sha256": "60e5561e7dcf406ab095f117def1744be6b0ecdf3f761fbf4b97b82185929e5d",
+  "model_service_requests": 0
+}

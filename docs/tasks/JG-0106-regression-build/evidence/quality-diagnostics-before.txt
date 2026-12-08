@@ -1,4 +1,0 @@
-error: unused import: `json`
- --> crates/jiguang-cli/tests/event_pages.rs:8:25
-error: this function has too many arguments (9/7)
-  --> crates/jiguang-cli/src/inspection.rs:10:1

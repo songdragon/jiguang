@@ -1,0 +1,116 @@
+{
+  "arms": [
+    {
+      "arm": "minimal",
+      "attempts": 9,
+      "extra_forwarded_bytes": [
+        1816
+      ],
+      "last_forwarded_prefix": {
+        "changed_framing_fields": [],
+        "matching_input_blocks": 30
+      },
+      "maximum_fake_input_tokens": 35191,
+      "maximum_reserved_input_tokens": 75929,
+      "model": "gpt-6.2-sol",
+      "verified_delivery": true,
+      "window_tokens": 1050000
+    },
+    {
+      "arm": "jiguang",
+      "attempts": 8,
+      "extra_forwarded_bytes": [
+        1816
+      ],
+      "last_forwarded_prefix": {
+        "changed_framing_fields": [
+          "tool_choice"
+        ],
+        "matching_input_blocks": 1
+      },
+      "maximum_fake_input_tokens": 36444,
+      "maximum_reserved_input_tokens": 78253,
+      "model": "gpt-6.2-sol",
+      "verified_delivery": true,
+      "window_tokens": 1050000
+    },
+    {
+      "arm": "jiguang",
+      "attempts": 8,
+      "extra_forwarded_bytes": [
+        1791
+      ],
+      "last_forwarded_prefix": {
+        "changed_framing_fields": [
+          "system",
+          "tools"
+        ],
+        "matching_input_blocks": 0
+      },
+      "maximum_fake_input_tokens": 36108,
+      "maximum_reserved_input_tokens": 77277,
+      "model": "deepseek-flash",
+      "verified_delivery": true,
+      "window_tokens": 1048576
+    },
+    {
+      "arm": "minimal",
+      "attempts": 9,
+      "extra_forwarded_bytes": [
+        1791
+      ],
+      "last_forwarded_prefix": {
+        "changed_framing_fields": [],
+        "matching_input_blocks": 30
+      },
+      "maximum_fake_input_tokens": 35101,
+      "maximum_reserved_input_tokens": 75367,
+      "model": "deepseek-flash",
+      "verified_delivery": true,
+      "window_tokens": 1048576
+    },
+    {
+      "arm": "minimal",
+      "attempts": 9,
+      "extra_forwarded_bytes": [
+        1791
+      ],
+      "last_forwarded_prefix": {
+        "changed_framing_fields": [],
+        "matching_input_blocks": 23
+      },
+      "maximum_fake_input_tokens": 34763,
+      "maximum_reserved_input_tokens": 74647,
+      "model": "glm-5.4",
+      "verified_delivery": true,
+      "window_tokens": 1000000
+    },
+    {
+      "arm": "jiguang",
+      "attempts": 8,
+      "extra_forwarded_bytes": [
+        1791
+      ],
+      "last_forwarded_prefix": {
+        "changed_framing_fields": [
+          "system",
+          "tools"
+        ],
+        "matching_input_blocks": 0
+      },
+      "maximum_fake_input_tokens": 35849,
+      "maximum_reserved_input_tokens": 76730,
+      "model": "glm-5.4",
+      "verified_delivery": true,
+      "window_tokens": 1000000
+    }
+  ],
+  "cross_checked_attempts": 51,
+  "live_plan_revalidated": true,
+  "live_plan_sha256": "6b8fe8c61c7f81b27065f383c2c54a1f6798365782b64d0833d85d407bea7955",
+  "offline_manifest_sha256": "89e25d29d72e7e9c6252e0aee31c94fff1dc5ee089bc8ac337866f5be579f0b4",
+  "python_tests_passed": 106,
+  "remote_model_requests": 0,
+  "sandbox_denied_network_and_file_writes": true,
+  "schema": 1
+}

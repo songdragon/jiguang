@@ -1,0 +1,145 @@
+{
+  "case": "H4",
+  "configuration_sha256": "d8a0c5b4b5b6e74ebf28274d04238771fd64e3fe5f025088fe4ebd542352855b",
+  "execution_plan_sha256": "60e5561e7dcf406ab095f117def1744be6b0ecdf3f761fbf4b97b82185929e5d",
+  "inputs_sha256": {
+    "driver": "ea80c3196f7353aa9efedecafe769be44bd1fe84ea10c3054a8a99109725a068",
+    "frozen": "137777d2a7adde72c60a0c151d05e13ed118a84ad718680db64cd433df1afb0c",
+    "public": "4805e76428abac51e10205ec6481a6bcd9fcba17b42bff2c09d33189c7b704ae"
+  },
+  "limits_per_arm": {
+    "input": 1500000,
+    "output": 128000,
+    "output_per_request": 16384,
+    "seconds": 1800,
+    "steps": 1000,
+    "tools": 200
+  },
+  "maximum_spend": {
+    "CNY": "24",
+    "USD": "12"
+  },
+  "model_service_requests": 0,
+  "models": [
+    {
+      "arm_order": [
+        "minimal",
+        "jiguang"
+      ],
+      "currency": "USD",
+      "endpoint": "https://api.openai.com/v1/responses",
+      "long_tariff_per_million": [
+        "4",
+        "0.20",
+        "10",
+        "15.0"
+      ],
+      "model": "gpt-6.2-sol",
+      "per_arm_fee": "5",
+      "protocol": "responses",
+      "short_tariff_per_million": [
+        "2",
+        "0.10",
+        "5",
+        "10"
+      ],
+      "thinking": "disabled",
+      "window": {
+        "context_tokens": 1050000,
+        "input_tokens": 922000,
+        "output_tokens": 128000
+      }
+    },
+    {
+      "arm_order": [
+        "jiguang",
+        "minimal"
+      ],
+      "currency": "USD",
+      "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+      "long_tariff_per_million": [
+        "0.30",
+        "0.006",
+        "0.30",
+        "1.20"
+      ],
+      "model": "deepseek-flash",
+      "per_arm_fee": "1",
+      "protocol": "messages",
+      "short_tariff_per_million": [
+        "0.30",
+        "0.006",
+        "0.30",
+        "1.20"
+      ],
+      "thinking": "enabled",
+      "window": {
+        "context_tokens": 1048576,
+        "input_tokens": null,
+        "output_tokens": 393216
+      }
+    },
+    {
+      "arm_order": [
+        "minimal",
+        "jiguang"
+      ],
+      "currency": "CNY",
+      "endpoint": "https://open.bigmodel.cn/api/anthropic/v1/messages",
+      "long_tariff_per_million": [
+        "8",
+        "2",
+        "8",
+        "28"
+      ],
+      "model": "glm-5.4",
+      "per_arm_fee": "12",
+      "protocol": "messages",
+      "short_tariff_per_million": [
+        "8",
+        "2",
+        "8",
+        "28"
+      ],
+      "thinking": "disabled",
+      "window": {
+        "context_tokens": 1000000,
+        "input_tokens": null,
+        "output_tokens": 128000
+      }
+    }
+  ],
+  "offline_arms_passed": 6,
+  "preflight": {
+    "manifest_sha256": "3459a2f154179dcb75b68263336872132b4e99fa3f4ab06b9da88e74cdc2c0ee",
+    "summary_sha256": "e901e5a62dd7789d8781b8e3c15cca624256bc6e0488a433982c1b2644974035"
+  },
+  "profiles": {
+    "jiguang": "baseline-v4",
+    "minimal": "baseline-v2"
+  },
+  "public_asset_sha256": "586a00a7f480b46e9dd20bec791d8bf6675ed8d3625d382422eb2cf05c37384e",
+  "python_tests": {
+    "passed": 74,
+    "skipped": 1
+  },
+  "runner_sha256": {
+    "audit_holdout_delivery.py": "d5d5ef0d2ca71219efa0aaaa66dec25e18140b452dd79e113086a7e6a4ac20ef",
+    "brokered_verification.py": "84d8a980365ff30408c1d4263277a4899939ce8d81167787f46543ae694b2c24",
+    "metered_c2.py": "53e263f60d0509deb208a4962ad2397887d16f7ba0261dcc8865523639dcea79",
+    "metered_h4.py": "c3467c93643e3f366d1ddc0c7905f8613d6a06cffaad7912fefe09ee54d668bf",
+    "metered_holdout.py": "6275f8a43312773ba640737083898de3b5121be59bc4949c69ed12a74cd829a6",
+    "offline_c2_wire.py": "fd119781a28bae065f0b605258e185977f912cd3769f26ec3232e5f238006c3b",
+    "phase_a.py": "0342f97f94f1f9493e7db1bbfb7190151e4106f3e887f9406b881f375918efeb",
+    "replay_full_holdout_pair.py": "0076d8fd1eefdff792f7c827e7f1b5536ad44b8cdb2ef513ace7e12848aa151b",
+    "replay_h4_pair.py": "0f4abee1c3374555375b033922358d913c5ab40e472915cddcfcff506c4631e7",
+    "replay_holdout_behavior.py": "3fe04c697eadb01e6a1fa85d2f6a08d0b1457286d3b6cc39a23e34aa313f5d00",
+    "replay_holdout_pair.py": "bb1efb48371eb2658eed8877e06332d4ce09f68bb84f3c6db65f17042d1a3995",
+    "replay_holdout_recovery.py": "e0c68585b5472807c93ba341b1aad80e1fc719534782c014ca5d84822e4cf074",
+    "replay_pair_readiness.py": "5184c5af9cac991f4f7143bb62a31ced4dd5b104bbcff2a3a85573011b3a4d8b",
+    "replay_stage_c.py": "232a026b1f9abb9faf556be7c83e1c7d470b079eb2c4699799d33ff3eecd50b8",
+    "replay_structured_holdout.py": "f433584bd4f2050540f24c4d377c85c08c30bd3b71d7407befd2642ad2ae8ef4",
+    "scoped_exchange.py": "cdf0bc51c31326220516a820d4e8918b23a5306d3cfb6661e760507c38302ddc"
+  },
+  "tree": "45109a951126fb31c392c5af492143514a696612"
+}

@@ -1,0 +1,56 @@
+{
+  "model_service_requests": 0,
+  "cli_sha256": "f7ba487bb67a89e42c8520d522dad48a121fd4e510f5d9a5191d713324646f56",
+  "native_resume": {
+    "before": {
+      "destination_context_strategy_after_switch": null
+    },
+    "after": {
+      "destination_context_strategy_after_switch": "protocol_default_v1",
+      "default_input_bytes": 16777216,
+      "actual_requests_exceeded_old_default_bytes": 96000,
+      "final_context_marker_received": true,
+      "explicit_input_limit_retained": 96000,
+      "explicit_output_limit_retained": 256,
+      "explicit_run_token_accounting_retained": true,
+    "both_resumed_cases_completed_after_remote_verification": true
+    }
+  },
+  "workspace_rust": {
+    "passed": 467,
+    "failed": 0,
+    "ignored": 2
+  },
+  "format": "passed",
+  "strict_clippy": "passed",
+  "cli_evaluation": {
+    "provider": "fake",
+    "cases": 20,
+    "actual_completions": 20,
+    "reported_completions": 20,
+    "false_completions": 0,
+    "interruption_cases": 4,
+    "recoveries": 4
+  },
+  "phase_b_offline": {
+    "driver_sha256": "a86d27a9a8ab2403d59459a16cd8300b452b55ae9bcd01d9e1e0a00953ff4882",
+    "passed_tests": 8,
+    "b2_requests": [
+      {
+        "model": "gpt-6.2-sol",
+        "fixture_input_tokens": 882996,
+        "fixture_output_tokens": 30
+      },
+      {
+        "model": "deepseek-flash",
+        "fixture_input_tokens": 946996,
+        "fixture_output_tokens": 30
+      },
+      {
+        "model": "glm-5.4",
+        "fixture_input_tokens": 921994,
+        "fixture_output_tokens": 30
+      }
+    ]
+  }
+}

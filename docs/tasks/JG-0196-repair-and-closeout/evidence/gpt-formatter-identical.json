@@ -1,7 +1,0 @@
-{
-  "evidence": "Apply the exact recorded edit to the saved predecessor source and compare bytes with the final formatted test.",
-  "test_path": "crates/jiguang-cli/tests/event_pages.rs",
-  "post_edit_sha256": "e3d1f15e2dd0a7126a5e005beadbca15eb9e0428612b422873e877daf77b5d16",
-  "post_formatter_sha256": "e3d1f15e2dd0a7126a5e005beadbca15eb9e0428612b422873e877daf77b5d16",
-  "identical": true
-}

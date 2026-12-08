@@ -1,9 +1,0 @@
-{
-  "case": "flash-type",
-  "wire_bytes": 11995,
-  "tools": [
-    "edit_file"
-  ],
-  "runtime_actions": [],
-  "checkpoint_patch_sha256": "32fc8c42f1418017ec3a4253db5ff4af5758debbfd23ec8919a1807eeeec34a8"
-}
