@@ -7,22 +7,16 @@ import json
 import os
 from pathlib import Path
 
-import metered_c2
 import phase_a as api
 import phase_b
 import phase_c
+from audit_shadow_holdouts import (
+    C2_EVIDENCE, audit_c2_live, audit_cache_archive, base_tariff, c2_legacy_gate,
+    read_journal, terminal_receipt,
+)
 from replay_recorded_phase_b import ARCHIVE_MANIFEST, ARCHIVE_SUMMARY, confirm_run_usage
-from replay_stage_c import decode
 from shadow_meter import Reservation, RustRequestMeter, compare, quote
 from shared import file_hash, read_json, write_json
-
-
-C2_PREFLIGHT = (Path(__file__).resolve().parents[2] / "docs" / "tasks"
-                / "JG-0235-tool-validation-recovery" / "evidence" / "glm-c2-resume-preflight.json")
-
-
-def read_journal(path):
-    return [json.loads(line) for line in path.read_bytes().splitlines()]
 
 
 def legacy_reservation(row):
@@ -77,13 +71,7 @@ def ledger_receipt(folder, binding, step):
 
 def verify_usage(folder, binding, row):
     step = row["step"]
-    receipt = decode(binding, (folder / f"{step}.sse").read_bytes())
-    usage = phase_c.terminal_usage(binding, receipt)
-    expected = api.Usage(row["input_tokens"], row["output_tokens"],
-                         row["cache_read_tokens"], row["cache_write_tokens"])
-    if usage != expected or receipt.model != row["provider_model"]:
-        raise ValueError("archive_terminal_receipt_mismatch")
-
+    usage = terminal_receipt(binding, (folder / f"{step}.sse").read_bytes(), row, "provider_model")
     started, finished = ledger_receipt(folder, binding, step)
     reservation = started["token_reservation"]
     confirm_run_usage([finished], [{"historical_usage": row}])
@@ -114,6 +102,7 @@ def audit_attempt(meter, folder, gate, journal, row):
     input_cap = gate.limits[phase_b.STEPS.index(row["step"])]
     return {"step": row["step"], "legacy_proxy_estimate": row["estimated_input"],
             "core_ledger": core, "legacy_input_cap": input_cap,
+            "baseline_shadow_exceeds_legacy_input_cap": comparison["baseline_shadow"]["input_tokens"] > input_cap,
             "shadow_reservation_exceeds_legacy_input_cap": comparison["shadow"]["input_tokens"] > input_cap,
             **comparison}
 
@@ -135,21 +124,23 @@ def audit_archive(archive, meter):
 
 
 def audit_c2_preflight(body, meter):
-    evidence = read_json(C2_PREFLIGHT)["original_caps"]
+    evidence = read_json(C2_EVIDENCE / "glm-c2-resume-preflight.json")["original_caps"]
+    continuation = read_json(C2_EVIDENCE / "glm-c2-continuation.json")
     recorded = evidence["first_request"]
-    binding = next(item for item in api.BINDINGS if item.model == "glm-5.4")
+    binding = phase_c.BINDING
     reading = meter.measure(binding, body, recorded["request_sha256"])
     if len(body) != recorded["serialized_bytes"]:
         raise ValueError("c2_preflight_body_size_mismatch")
-    limits = dict(metered_c2.LIMITS, input=1_080_000, output=120_000, output_per_request=32_768)
-    gate = metered_c2.Gate(binding, Decimal("50"), limits, input=851_247, output=25_162, attempts=24)
+    limits = dict(continuation["limits"], input=1_080_000, output=120_000)
+    gate = c2_legacy_gate(limits, continuation)
     request = json.loads(body)
-    if api.wire(gate.normalize(request)) != body:
+    if api.wire(request) != body:
         raise ValueError("c2_preflight_wire_mismatch")
     try:
         gate.reserve(request, recorded["input_estimate"])
-    except api.StopStage as error:
-        if str(error) != evidence["stop"] or gate.pending is not None or gate.attempts != 24:
+    except (api.StopStage, phase_c.ArmLimit) as error:
+        if (str(error) != evidence["stop"] or gate.pending is not None
+                or gate.attempts != continuation["prior_attempts"]):
             raise
     else:
         raise ValueError("c2_preflight_legacy_denial_changed")
@@ -157,9 +148,8 @@ def audit_c2_preflight(body, meter):
     if legacy_input != recorded["reserved_input"]:
         raise ValueError("c2_preflight_legacy_estimate_mismatch")
     output = recorded["max_output_tokens"]
-    legacy = Reservation(legacy_input, output, quote(metered_c2.rate_bound(binding, legacy_input),
-                                                    legacy_input, output))
-    row = compare(binding, reading, legacy, metered_c2.rate_bound)
+    legacy = Reservation(legacy_input, output, quote(binding.tariff, legacy_input, output))
+    row = compare(binding, reading, legacy, base_tariff)
     row["observed"]["status"] = "not_sent"
     return {"legacy_stop": evidence["stop"], "remaining_input": limits["input"] - gate.input,
             "actual_request_sent_in_preflight": False, "legacy_reservation_held": False, **row}
@@ -171,11 +161,15 @@ def main():
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--meter-sha256", required=True)
     parser.add_argument("--c2-body", type=Path)
+    parser.add_argument("--cache-archive", type=Path, help="Frozen phase A cache probe archive.")
+    parser.add_argument("--c2-live", type=Path, help="Recorded GLM-5.4 C2 continuation.")
     args = parser.parse_args()
     archive = args.archive.resolve(strict=True)
     output = args.output.resolve()
-    if output.exists() or output.is_relative_to(archive):
-        parser.error("Use a new report path outside the archive.")
+    archives = [path.resolve(strict=True) for path in (archive, args.cache_archive, args.c2_live)
+                if path is not None]
+    if output.exists() or any(output.is_relative_to(path) for path in archives):
+        parser.error("Use a new report path outside all archives.")
     meter = RustRequestMeter(args.meter, args.meter_sha256)
     runs = audit_archive(archive, meter)
     report = {
@@ -185,10 +179,17 @@ def main():
     }
     if args.c2_body is not None:
         report["c2_preflight"] = audit_c2_preflight(args.c2_body.read_bytes(), meter)
+    if args.cache_archive is not None:
+        report["cache_probe_holdout"] = audit_cache_archive(args.cache_archive, meter)
+    if args.c2_live is not None:
+        report["coding_holdout"] = audit_c2_live(args.c2_live, meter)
     meter.verify_executable()
     os.umask(0o077)
     write_json(output, report)
-    print(f"Audited {sum(len(run['requests']) for run in runs)} historical requests without provider calls.")
+    checked = runs + report.get("cache_probe_holdout", [])
+    if "coding_holdout" in report:
+        checked.append(report["coding_holdout"])
+    print(f"Audited {sum(len(run['requests']) for run in checked)} historical requests without provider calls.")
 
 
 if __name__ == "__main__":

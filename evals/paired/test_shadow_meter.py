@@ -9,11 +9,11 @@ from unittest.mock import patch
 import audit_proxy_shadow as audit
 import metered_c2
 import phase_a as api
-from shadow_meter import Reservation, RustRequestMeter, compare, quote
+from shadow_meter import DENSE_ASCII, GENERAL, Reservation, RustRequestMeter, compare, quote, request_shape
 from shared import file_hash
 
 
-SOL, _, GLM = api.BINDINGS
+SOL, FLASH, GLM = api.BINDINGS
 
 
 def reading(tokens, uncertainty, output=64):
@@ -27,6 +27,50 @@ def reservation(binding, input_tokens, output_tokens, rates_for=metered_c2.rate_
 
 
 class ShadowMeterTest(unittest.TestCase):
+    def test_dense_ascii_near_window_buffer_covers_history_without_clipping_to_cap(self):
+        cases = (
+            (FLASH, 995_506, 58_545, 998_593, 962_658, 1260, "0.145117068", 1_000_000, 995_522, 625),
+            (GLM, 965_326, 56_769, 968_590, 935_361, 79, "7.4851", 970_000, 967_614, 650),
+        )
+        for binding, tokens, embedded, proxy, observed, out, fee, cap, candidate, bps in cases:
+            with self.subTest(model=binding.model):
+                measured = dict(reading(tokens, embedded, 4000), request_shape=DENSE_ASCII)
+                legacy = reservation(binding, proxy, 4000, audit.phase_b_reservation_rates)
+                result = compare(binding, measured, legacy, audit.phase_b_reservation_rates,
+                                 usage=api.Usage(observed, out, 0, None), actual_fee=Decimal(fee))
+                self.assertGreater(result["baseline_shadow"]["input_tokens"], cap)
+                self.assertEqual(result["shadow"]["input_tokens"], candidate)
+                self.assertLess(result["shadow"]["input_tokens"], cap)
+                self.assertEqual(result["shadow_margin_bps"], bps)
+                self.assertEqual(result["observed"]["input_overrun"], 0)
+                self.assertEqual(Decimal(result["observed"]["fee_overrun"]), 0)
+
+    def test_lower_margin_only_matches_the_calibrated_shape_on_the_bound_model(self):
+        text = "a" * (140 * 1024)
+        user = {"role": "user", "content": [{"type": "text", "text": text}]}
+        measured = reading(140_000, 8000)
+        closed = {"messages": [user], "tool_choice": {"type": "none"},
+                  "thinking": {"type": "enabled"}}
+        self.assertEqual(request_shape(FLASH, api.wire(closed), measured), DENSE_ASCII)
+        self.assertEqual(request_shape(GLM, api.wire(closed), measured), GENERAL)
+        glm = dict(closed, thinking={"type": "disabled"})
+        self.assertEqual(request_shape(GLM, api.wire(glm), measured), DENSE_ASCII)
+        self.assertEqual(request_shape(SOL, api.wire(closed), measured), GENERAL)
+        mixed_text = {"role": "user", "content": [{"type": "text", "text": text + "证据"}]}
+        native_result = {"role": "user", "content": user["content"] + [{"type": "tool_result"}]}
+        styled_text = {"role": "user", "content": [{"type": "text", "text": text, "cache_control": {}}]}
+        for request in (
+            dict(closed, tool_choice={"type": "auto"}),
+            dict(closed, messages=[user, {"role": "assistant"}]),
+            dict(closed, messages=[native_result]),
+            dict(closed, messages=[mixed_text]),
+            dict(closed, messages=[styled_text]),
+            dict(closed, messages=[{"role": "user", "content": [{"type": "text", "text": "short"}]}]),
+        ):
+            with self.subTest(shape=tuple(request)):
+                self.assertEqual(request_shape(FLASH, api.wire(request), measured), GENERAL)
+        self.assertEqual(request_shape(FLASH, api.wire(closed), reading(45_000, 1000)), GENERAL)
+
     def test_tier_uses_shadow_upper_bound_and_only_one_uncertainty_allowance(self):
         old = reservation(SOL, 270_000, 64)
         result = compare(SOL, reading(265_000, 15_000), old, metered_c2.rate_bound)
