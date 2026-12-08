@@ -262,7 +262,7 @@ impl ModelAdapter for Messages {
     }
 
     fn estimate_window_input(&self, prepared: &[u8]) -> InputTokenEstimate {
-        super::protocol::estimate_rendered_input(prepared, &["system", "messages", "tools"])
+        super::request_meter::RequestProtocol::Messages.estimate(prepared)
     }
 
     fn cache_prefix_fingerprints(&self, prepared: &[u8]) -> Vec<String> {

@@ -120,10 +120,7 @@ impl ModelAdapter for Responses {
     }
 
     fn estimate_window_input(&self, prepared: &[u8]) -> InputTokenEstimate {
-        super::protocol::estimate_rendered_input(
-            prepared,
-            &["instructions", "input", "tools", "tool_choice"],
-        )
+        super::request_meter::RequestProtocol::Responses.estimate(prepared)
     }
 
     fn cache_prefix_fingerprints(&self, prepared: &[u8]) -> Vec<String> {

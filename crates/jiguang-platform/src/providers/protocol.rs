@@ -117,6 +117,10 @@ pub(super) fn estimate_rendered_input(prepared: &[u8], sections: &[&str]) -> Inp
     let Ok(body) = serde_json::from_slice::<Value>(prepared) else {
         return input_estimate(prepared, InputEstimateMethod::EncodedBytes);
     };
+    estimate_rendered_fields(&body, sections)
+}
+
+pub(super) fn estimate_rendered_fields(body: &Value, sections: &[&str]) -> InputTokenEstimate {
     let tokens = sections
         .iter()
         .map(|key| content_tokens(&body[*key]))

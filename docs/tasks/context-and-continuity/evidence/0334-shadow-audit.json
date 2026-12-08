@@ -1,0 +1,502 @@
+{
+  "schema": 1,
+  "mode": "shadow_only",
+  "model_service_requests": 0,
+  "archive_manifest_sha256": "9d2ffc447b1b7a550159bb608c7a7c42c024d2326a91d6418b6438735f4c6192",
+  "archive_summary_sha256": "3305a596b72fd13246c8a4cf8c7d24eda503ad3dc0d8358c721c446784384582",
+  "meter_sha256": "8be8f4f0e13c73f9e23d23d179b410e80a8b7a3b40a16be7611989c35686c982",
+  "reservations": [
+    {
+      "model": "gpt-6.2-sol",
+      "step": "B1",
+      "request_sha256": "d6507c2802cb5e52f4d105d1123c1917f08e03e308b2af1da348b965534aa0e6",
+      "request_bytes": 254658,
+      "input_estimate": {
+        "method": "rendered_input",
+        "tokens": 251128,
+        "uncertainty_tokens": 14758
+      },
+      "currency": "USD",
+      "legacy_input_cap": 272000,
+      "legacy": {
+        "fee": "0.686885",
+        "input_tokens": 258754,
+        "output_tokens": 4000
+      },
+      "shadow": {
+        "fee": "0.6900175",
+        "input_tokens": 260007,
+        "output_tokens": 4000
+      },
+      "observed": {
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 240148,
+        "fee": "0.60079",
+        "fee_overrun": "0",
+        "input_overrun": 0,
+        "input_tokens": 240223,
+        "output_overrun": 0,
+        "output_tokens": 27,
+        "status": "settled"
+      }
+    },
+    {
+      "model": "gpt-6.2-sol",
+      "step": "B3",
+      "request_sha256": "9a84296eede0c792a91e0f42de9efd15d1c611638bf16994338f31097caf953e",
+      "request_bytes": 57214,
+      "input_estimate": {
+        "method": "rendered_input",
+        "tokens": 54269,
+        "uncertainty_tokens": 3178
+      },
+      "currency": "USD",
+      "legacy_input_cap": 96000,
+      "legacy": {
+        "fee": "0.193275",
+        "input_tokens": 61310,
+        "output_tokens": 4000
+      },
+      "shadow": {
+        "fee": "0.1805025",
+        "input_tokens": 56201,
+        "output_tokens": 4000
+      },
+      "observed": {
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 50239,
+        "fee": "0.1265435",
+        "fee_overrun": "0",
+        "input_overrun": 0,
+        "input_tokens": 50242,
+        "output_overrun": 0,
+        "output_tokens": 94,
+        "status": "settled"
+      }
+    },
+    {
+      "model": "gpt-6.2-sol",
+      "step": "B4",
+      "request_sha256": "75f1f939bb0fab767451cd8c4c43ce81743962d99966814910ecb21f33cc868b",
+      "request_bytes": 58109,
+      "input_estimate": {
+        "method": "rendered_input",
+        "tokens": 54688,
+        "uncertainty_tokens": 3202
+      },
+      "currency": "USD",
+      "legacy_input_cap": 96000,
+      "legacy": {
+        "fee": "0.1955125",
+        "input_tokens": 62205,
+        "output_tokens": 4000
+      },
+      "shadow": {
+        "fee": "0.1815875",
+        "input_tokens": 56635,
+        "output_tokens": 4000
+      },
+      "observed": {
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 50468,
+        "fee": "0.126356",
+        "fee_overrun": "0",
+        "input_overrun": 0,
+        "input_tokens": 50471,
+        "output_overrun": 0,
+        "output_tokens": 18,
+        "status": "settled"
+      }
+    },
+    {
+      "model": "gpt-6.2-sol",
+      "step": "B5",
+      "request_sha256": "41f4f793130e5f1ca19e12623b966aa96c208a0c2deff96b20198125c0a09d03",
+      "request_bytes": 59887,
+      "input_estimate": {
+        "method": "rendered_input",
+        "tokens": 55512,
+        "uncertainty_tokens": 3251
+      },
+      "currency": "USD",
+      "legacy_input_cap": 96000,
+      "legacy": {
+        "fee": "0.1999575",
+        "input_tokens": 63983,
+        "output_tokens": 4000
+      },
+      "shadow": {
+        "fee": "0.18372",
+        "input_tokens": 57488,
+        "output_tokens": 4000
+      },
+      "observed": {
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 50865,
+        "fee": "0.1278025",
+        "fee_overrun": "0",
+        "input_overrun": 0,
+        "input_tokens": 50940,
+        "output_overrun": 0,
+        "output_tokens": 49,
+        "status": "settled"
+      }
+    },
+    {
+      "model": "deepseek-flash",
+      "step": "B1",
+      "request_sha256": "de6fa016c57b931f6a9df16b2904e394fffaf28575c58f8e325c93e6de272a1a",
+      "request_bytes": 254310,
+      "input_estimate": {
+        "method": "rendered_input",
+        "tokens": 251017,
+        "uncertainty_tokens": 14751
+      },
+      "currency": "USD",
+      "legacy_input_cap": 272000,
+      "legacy": {
+        "fee": "0.0823218",
+        "input_tokens": 258406,
+        "output_tokens": 4000
+      },
+      "shadow": {
+        "fee": "0.0827679",
+        "input_tokens": 259893,
+        "output_tokens": 4000
+      },
+      "observed": {
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "fee": "0.03614925",
+        "fee_overrun": "0",
+        "input_overrun": 0,
+        "input_tokens": 240199,
+        "output_overrun": 0,
+        "output_tokens": 199,
+        "status": "settled"
+      }
+    },
+    {
+      "model": "deepseek-flash",
+      "step": "B2",
+      "request_sha256": "8f11eacdc95d612cef9ec686c4e5ad7a26aff458dab3b5c23d4c5c6daa5ac2f3",
+      "request_bytes": 994497,
+      "input_estimate": {
+        "method": "rendered_input",
+        "tokens": 995506,
+        "uncertainty_tokens": 58545
+      },
+      "currency": "USD",
+      "legacy_input_cap": 1000000,
+      "legacy": {
+        "fee": "0.3043779",
+        "input_tokens": 998593,
+        "output_tokens": 4000
+      },
+      "shadow": {
+        "fee": "0.3139974",
+        "input_tokens": 1030658,
+        "output_tokens": 4000
+      },
+      "observed": {
+        "cache_read_tokens": 256,
+        "cache_write_tokens": 0,
+        "fee": "0.145117068",
+        "fee_overrun": "0",
+        "input_overrun": 0,
+        "input_tokens": 962658,
+        "output_overrun": 0,
+        "output_tokens": 1260,
+        "status": "settled"
+      }
+    },
+    {
+      "model": "deepseek-flash",
+      "step": "B3",
+      "request_sha256": "d103e75e48a50835ebdacbc1fe751572670b2d5e8526784425e67185f9becb7e",
+      "request_bytes": 56878,
+      "input_estimate": {
+        "method": "rendered_input",
+        "tokens": 54168,
+        "uncertainty_tokens": 3172
+      },
+      "currency": "USD",
+      "legacy_input_cap": 96000,
+      "legacy": {
+        "fee": "0.0230922",
+        "input_tokens": 60974,
+        "output_tokens": 4000
+      },
+      "shadow": {
+        "fee": "0.0216288",
+        "input_tokens": 56096,
+        "output_tokens": 4000
+      },
+      "observed": {
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "fee": "0.0077649",
+        "fee_overrun": "0",
+        "input_overrun": 0,
+        "input_tokens": 50886,
+        "output_overrun": 0,
+        "output_tokens": 220,
+        "status": "settled"
+      }
+    },
+    {
+      "model": "deepseek-flash",
+      "step": "B4",
+      "request_sha256": "76a41f0150d7e50b529798b54512c925146939aa55529dab526350e0a8425d79",
+      "request_bytes": 58145,
+      "input_estimate": {
+        "method": "rendered_input",
+        "tokens": 54824,
+        "uncertainty_tokens": 3210
+      },
+      "currency": "USD",
+      "legacy_input_cap": 96000,
+      "legacy": {
+        "fee": "0.0234723",
+        "input_tokens": 62241,
+        "output_tokens": 4000
+      },
+      "shadow": {
+        "fee": "0.0218328",
+        "input_tokens": 56776,
+        "output_tokens": 4000
+      },
+      "observed": {
+        "cache_read_tokens": 1152,
+        "cache_write_tokens": 0,
+        "fee": "0.007555356",
+        "fee_overrun": "0",
+        "input_overrun": 0,
+        "input_tokens": 51254,
+        "output_overrun": 0,
+        "output_tokens": 61,
+        "status": "settled"
+      }
+    },
+    {
+      "model": "deepseek-flash",
+      "step": "B5",
+      "request_sha256": "4230b8683f0c3efa35812111dc505b531b131f44d6238baa5588b8a530329878",
+      "request_bytes": 60125,
+      "input_estimate": {
+        "method": "rendered_input",
+        "tokens": 55788,
+        "uncertainty_tokens": 3267
+      },
+      "currency": "USD",
+      "legacy_input_cap": 96000,
+      "legacy": {
+        "fee": "0.0240663",
+        "input_tokens": 64221,
+        "output_tokens": 4000
+      },
+      "shadow": {
+        "fee": "0.0221322",
+        "input_tokens": 57774,
+        "output_tokens": 4000
+      },
+      "observed": {
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "fee": "0.0077556",
+        "fee_overrun": "0",
+        "input_overrun": 0,
+        "input_tokens": 50732,
+        "output_overrun": 0,
+        "output_tokens": 243,
+        "status": "settled"
+      }
+    },
+    {
+      "model": "glm-5.4",
+      "step": "B1",
+      "request_sha256": "513b6aaa829177744d549bd08c00640dc765366c7a4349f660d35d2e39cb5700",
+      "request_bytes": 254304,
+      "input_estimate": {
+        "method": "rendered_input",
+        "tokens": 251017,
+        "uncertainty_tokens": 14751
+      },
+      "currency": "CNY",
+      "legacy_input_cap": 272000,
+      "legacy": {
+        "fee": "2.1792",
+        "input_tokens": 258400,
+        "output_tokens": 4000
+      },
+      "shadow": {
+        "fee": "2.191144",
+        "input_tokens": 259893,
+        "output_tokens": 4000
+      },
+      "observed": {
+        "cache_read_tokens": 0,
+        "cache_write_tokens": null,
+        "fee": "1.932624",
+        "fee_overrun": "0",
+        "input_overrun": 0,
+        "input_tokens": 241319,
+        "output_overrun": 0,
+        "output_tokens": 74,
+        "status": "settled"
+      }
+    },
+    {
+      "model": "glm-5.4",
+      "step": "B2",
+      "request_sha256": "24e221d3b3a6b2b72bf847c2db58ce9ec26b1591b694e73aa378c1bcffb46821",
+      "request_bytes": 964494,
+      "input_estimate": {
+        "method": "rendered_input",
+        "tokens": 965326,
+        "uncertainty_tokens": 56769
+      },
+      "currency": "CNY",
+      "legacy_input_cap": 970000,
+      "legacy": {
+        "fee": "7.86072",
+        "input_tokens": 968590,
+        "output_tokens": 4000
+      },
+      "shadow": {
+        "fee": "8.107304",
+        "input_tokens": 999413,
+        "output_tokens": 4000
+      },
+      "observed": {
+        "cache_read_tokens": 0,
+        "cache_write_tokens": null,
+        "fee": "7.4851",
+        "fee_overrun": "0",
+        "input_overrun": 0,
+        "input_tokens": 935361,
+        "output_overrun": 0,
+        "output_tokens": 79,
+        "status": "settled"
+      }
+    },
+    {
+      "model": "glm-5.4",
+      "step": "B3",
+      "request_sha256": "d775a32850876a314f2c0c6a913582388fe7c18fd0e9e6b14e659c5c7b496878",
+      "request_bytes": 56872,
+      "input_estimate": {
+        "method": "rendered_input",
+        "tokens": 54168,
+        "uncertainty_tokens": 3172
+      },
+      "currency": "CNY",
+      "legacy_input_cap": 96000,
+      "legacy": {
+        "fee": "0.599744",
+        "input_tokens": 60968,
+        "output_tokens": 4000
+      },
+      "shadow": {
+        "fee": "0.560768",
+        "input_tokens": 56096,
+        "output_tokens": 4000
+      },
+      "observed": {
+        "cache_read_tokens": 0,
+        "cache_write_tokens": null,
+        "fee": "0.4092",
+        "fee_overrun": "0",
+        "input_overrun": 0,
+        "input_tokens": 50793,
+        "output_overrun": 0,
+        "output_tokens": 102,
+        "status": "settled"
+      }
+    },
+    {
+      "model": "glm-5.4",
+      "step": "B4",
+      "request_sha256": "0a9a09fd4e472c36c8dba177ef90679ee38c13f9640b3016ffbfc2eac70581cb",
+      "request_bytes": 57708,
+      "input_estimate": {
+        "method": "rendered_input",
+        "tokens": 54612,
+        "uncertainty_tokens": 3198
+      },
+      "currency": "CNY",
+      "legacy_input_cap": 96000,
+      "legacy": {
+        "fee": "0.606432",
+        "input_tokens": 61804,
+        "output_tokens": 4000
+      },
+      "shadow": {
+        "fee": "0.564448",
+        "input_tokens": 56556,
+        "output_tokens": 4000
+      },
+      "observed": {
+        "cache_read_tokens": 0,
+        "cache_write_tokens": null,
+        "fee": "0.408636",
+        "fee_overrun": "0",
+        "input_overrun": 0,
+        "input_tokens": 51034,
+        "output_overrun": 0,
+        "output_tokens": 13,
+        "status": "settled"
+      }
+    },
+    {
+      "model": "glm-5.4",
+      "step": "B5",
+      "request_sha256": "29d8a939521ac30b5d919779fba43feafd4a597c764d090c7ef6e58f0b1b7092",
+      "request_bytes": 59445,
+      "input_estimate": {
+        "method": "rendered_input",
+        "tokens": 55457,
+        "uncertainty_tokens": 3248
+      },
+      "currency": "CNY",
+      "legacy_input_cap": 96000,
+      "legacy": {
+        "fee": "0.620328",
+        "input_tokens": 63541,
+        "output_tokens": 4000
+      },
+      "shadow": {
+        "fee": "0.57144",
+        "input_tokens": 57430,
+        "output_tokens": 4000
+      },
+      "observed": {
+        "cache_read_tokens": 50880,
+        "cache_write_tokens": null,
+        "fee": "0.110224",
+        "fee_overrun": "0",
+        "input_overrun": 0,
+        "input_tokens": 51518,
+        "output_overrun": 0,
+        "output_tokens": 120,
+        "status": "settled"
+      }
+    }
+  ],
+  "c2_preflight": {
+    "legacy_stop": "directional_token_cap",
+    "remaining_input": 228753,
+    "legacy": {
+      "fee": "2.622832",
+      "input_tokens": 270510,
+      "output_tokens": 16384
+    },
+    "shadow": {
+      "fee": "1.533304",
+      "input_tokens": 134319,
+      "output_tokens": 16384
+    },
+    "actual_request_sent_in_preflight": false,
+    "request_sha256": "5815dbbda5b3cdf3f2ea138dce0a384163bc021d309dfb860b171bf11b5efc4c"
+  }
+}
