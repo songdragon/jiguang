@@ -1,0 +1,1239 @@
+{
+  "archive_in_repository": "history/jg-0337-recovery",
+  "ended_at": "2026-12-08T23:26:38.731+00:00",
+  "manifest": {
+    "case_caps": {
+      "CNY": "2",
+      "USD": "0.10"
+    },
+    "cases": [
+      "atomic-transfer",
+      "retry-classifier"
+    ],
+    "driver_sha256": "ad32d472bf538e80e9659b97bcfe963c3b66c81442ea12b25675b5f193db0f1c",
+    "fixture_source_sha256": "beebe3a5ac513bb47a919028a91fbff5fc09d99186b2f0a9cc8adfeedaa82ae0",
+    "limits": {
+      "input": 180000,
+      "output": 120000,
+      "output_per_request": 32768,
+      "seconds": 360,
+      "steps": 1000,
+      "tools": 40
+    },
+    "meter_sha256": "6ccdbb3792eb4603e4c3fced40b2e427594ddb9f98caeac9a00f54518af44206",
+    "model_caps": {
+      "CNY": "6",
+      "USD": "0.30"
+    },
+    "models": [
+      "deepseek-flash",
+      "glm-5.4"
+    ],
+    "offline_recovery_sha256": "1d4f0543dc819147ddc9a2656ed39a557c9f190910ba71bd1c16d15d5e53babb",
+    "prior_held_cny": "1.046728",
+    "prior_settled": {
+      "CNY": "0.253268",
+      "USD": "0.002335476"
+    },
+    "runner_sha256": "4169ce09aa8122d8e946d315db7d2af1184572fbda4f4b69015f916b3fe92e5c"
+  },
+  "new_settled": {
+    "CNY": "0.299108",
+    "USD": "0.004614396"
+  },
+  "preflight_cases": 4,
+  "preflight_passed": 4,
+  "recovery": {
+    "driver_sha256": "ad32d472bf538e80e9659b97bcfe963c3b66c81442ea12b25675b5f193db0f1c",
+    "finished_at": "2026-12-08T23:21:08.278+00:00",
+    "meter_sha256": "6ccdbb3792eb4603e4c3fced40b2e427594ddb9f98caeac9a00f54518af44206",
+    "original_hold_cny": "1.046728",
+    "original_provider_journal_sha256": "ac05ac0f69d41be8c5a46dbfc4ce7c622af5f0f13e05fc5fdea24405f2ea8d7a",
+    "passed": true,
+    "real_requests": 0,
+    "results": [
+      {
+        "fake_requests": 1,
+        "original_unmeasured_requests": 1,
+        "outcome": "completed",
+        "preserved_snapshot": {
+          "fingerprint": "01958b3026a512741ffb6ad1c2d2b1d1afe63538fbe24c025297b07f96653c3d",
+          "head": "476ccb7148a4d0509d9aded35beb8f14a49a413b"
+        },
+        "real_requests": 0,
+        "reserved_fee_if_unknown": null,
+        "scenario": "exact_snapshot",
+        "settled_write_count": 0,
+        "stop": null,
+        "verification_count": 0
+      },
+      {
+        "fake_requests": 2,
+        "original_unmeasured_requests": 1,
+        "outcome": "completed",
+        "preserved_snapshot": {
+          "fingerprint": "01958b3026a512741ffb6ad1c2d2b1d1afe63538fbe24c025297b07f96653c3d",
+          "head": "476ccb7148a4d0509d9aded35beb8f14a49a413b"
+        },
+        "real_requests": 0,
+        "reserved_fee_if_unknown": null,
+        "scenario": "reject_write",
+        "settled_write_count": 0,
+        "stop": null,
+        "verification_count": 0
+      },
+      {
+        "fake_requests": 0,
+        "original_unmeasured_requests": null,
+        "outcome": null,
+        "preserved_snapshot": null,
+        "real_requests": 0,
+        "reserved_fee_if_unknown": null,
+        "scenario": "stale_snapshot",
+        "settled_write_count": 0,
+        "stop": "driver_stopped_without_report",
+        "verification_count": 0
+      },
+      {
+        "fake_requests": 1,
+        "original_unmeasured_requests": 1,
+        "outcome": null,
+        "preserved_snapshot": {
+          "fingerprint": "01958b3026a512741ffb6ad1c2d2b1d1afe63538fbe24c025297b07f96653c3d",
+          "head": "476ccb7148a4d0509d9aded35beb8f14a49a413b"
+        },
+        "real_requests": 0,
+        "reserved_fee_if_unknown": "1.049136",
+        "scenario": "missing_usage",
+        "settled_write_count": 0,
+        "stop": "missing_total_usage",
+        "verification_count": 0
+      }
+    ]
+  },
+  "runs": [
+    {
+      "attempts": 7,
+      "base_tree": "f1946f484b0de3dcbc32d5ac69662dd2929dc035",
+      "case": "atomic-transfer",
+      "currency": "USD",
+      "driver_exit": 0,
+      "fee": "0.002308902",
+      "held": null,
+      "independent": {
+        "changed": [
+          "crates/jiguang-core/src/lib.rs",
+          "crates/jiguang-core/src/state.rs"
+        ],
+        "passed": true,
+        "status": "behavior_test",
+        "test_log_sha256": "babffe6768d1a967bfeda60e1043387003c7d2bccd88dd8330e74b74e59f0fbc"
+      },
+      "input_tokens": 19405,
+      "io_hashes": [
+        {
+          "attempt": 1,
+          "request_sha256": "06461cd03f5800cef548e712f13a17dc59e59c251f63e96f8f5cc50a03bd2d24",
+          "response_sha256": "03e4595a209798d002f847b946d0af2c18033eda7d47869a822d4f28c4bd751c"
+        },
+        {
+          "attempt": 2,
+          "request_sha256": "d7f272ee0d957570b0d1079033b85c4f598bec39ccce159596b80402833c2a24",
+          "response_sha256": "fbbd3603b7b87d87c5c5a66149eb4ce339c79598bcd4167861c29b79c533b742"
+        },
+        {
+          "attempt": 3,
+          "request_sha256": "f0b9919d5562c52b8d0e91cd958911f4cb4c715a8997604e1ca93c0fcf8c5ae5",
+          "response_sha256": "9a7bceb44237dfc7655afcbd4a8d7e6def200ab7160aeab4888d31fb77fb0b06"
+        },
+        {
+          "attempt": 4,
+          "request_sha256": "817fd4a100a4e93018b6862574df386a6dbfcb3d356b3773c3a02951af064f37",
+          "response_sha256": "9cafee15009ab131ec38d51e5cc5d8cd34479b450a4a3ca9f017c3864cd25424"
+        },
+        {
+          "attempt": 5,
+          "request_sha256": "849dbbf656d9c5761dd4fad6b114df5e26a240d9dc24565ab28e9c94116356bc",
+          "response_sha256": "4ba6c0a306aefd71607d645d803eb209e550080f6d8c1547ebb93b2aadc1f201"
+        },
+        {
+          "attempt": 6,
+          "request_sha256": "7a4806091ddca18ae387680908aa914083d2c295f9c8a56ec6524094d5d1dc83",
+          "response_sha256": "bfcbf1660b7d329e45ee89b756c460004e3b0ffdd1e93446dbe1e8b66e5f9a30"
+        },
+        {
+          "attempt": 7,
+          "request_sha256": "847ee13edd463e97d2393bf6719b82e79a32b87de633027add7e1cc041a922e0",
+          "response_sha256": "01b0a3ca99ecce6b99f17b576d57b8931a45cc2bdab12066298bf75527deb518"
+        }
+      ],
+      "local_archive": "live/atomic-transfer/deepseek-flash",
+      "metrics": {
+        "duplicate_read_observations": 0,
+        "failed_verification_tools": 0,
+        "first_successful_write_turn": 5,
+        "verification_tools": 1,
+        "writes": 1
+      },
+      "mode": "live",
+      "model": "deepseek-flash",
+      "offline_passed": true,
+      "outcome": "completed",
+      "output_tokens": 2227,
+      "passed": true,
+      "patch_sha256": "e3fbecbffe76157160463f9bf5199296b6270adf0602b7840bf5dd7da898db90",
+      "provider_outliers": [],
+      "seconds": 11.05,
+      "signed_tool_replay": true,
+      "stop": null,
+      "task": {
+        "acceptance_criteria": [
+          {
+            "argv": [
+              "cargo",
+              "test",
+              "--locked",
+              "--offline"
+            ],
+            "id": "public-behavior",
+            "requirement": "Run the tracked public behavior tests to check the task contract."
+          }
+        ],
+        "allowed_commands": [],
+        "constraints": [
+          "Only change the listed implementation files: crates/jiguang-core/src/lib.rs, crates/jiguang-core/src/state.rs",
+          "Keep the public tests intact and make no unrelated edits."
+        ],
+        "goal": "Repair transfer across the library and its state component. Moving a u64 amount must fail without mutating either balance on insufficient funds or destination overflow. Source shortage takes precedence if both fail. Otherwise return Ok and move the amount. Zero is a valid transfer. Keep the signature and error variants. Read the transaction logic and the underlying credit helper.",
+        "id": "atomic-transfer",
+        "revision": 1
+      },
+      "task_sha256": "dbe3b0ecd6cf2304572b99944e2ff0abe97527d960a4c351b48630b7d10e555d",
+      "turns": [
+        {
+          "attempt": 1,
+          "rejections": [],
+          "tools": [
+            {
+              "mutates_files": false,
+              "status": "ok",
+              "target": "crates/jiguang-core/src",
+              "tool": "list_files"
+            },
+            {
+              "mutates_files": false,
+              "status": "ok",
+              "target": "crates/jiguang-core/src/lib.rs",
+              "tool": "read_file"
+            }
+          ]
+        },
+        {
+          "attempt": 2,
+          "rejections": [],
+          "tools": [
+            {
+              "mutates_files": false,
+              "status": "ok",
+              "target": "crates/jiguang-core/src/state.rs",
+              "tool": "read_file"
+            }
+          ]
+        },
+        {
+          "attempt": 3,
+          "rejections": [],
+          "tools": [
+            {
+              "mutates_files": false,
+              "status": "ok",
+              "target": null,
+              "tool": "search"
+            },
+            {
+              "mutates_files": false,
+              "status": "ok",
+              "target": "Cargo.toml",
+              "tool": "read_file"
+            }
+          ]
+        },
+        {
+          "attempt": 4,
+          "rejections": [],
+          "tools": [
+            {
+              "mutates_files": false,
+              "status": "ok",
+              "target": "tests/public.rs",
+              "tool": "read_file"
+            }
+          ]
+        },
+        {
+          "attempt": 5,
+          "rejections": [],
+          "tools": [
+            {
+              "mutates_files": true,
+              "status": "ok",
+              "target": null,
+              "tool": "apply_patch"
+            }
+          ]
+        },
+        {
+          "attempt": 6,
+          "rejections": [],
+          "tools": [
+            {
+              "mutates_files": false,
+              "status": "ok",
+              "target": "public-behavior",
+              "tool": "verify"
+            }
+          ]
+        },
+        {
+          "attempt": 7,
+          "rejections": [],
+          "tools": []
+        }
+      ],
+      "usage": [
+        {
+          "attempt": 1,
+          "cache_read_tokens": 1024,
+          "cache_write_tokens": 0,
+          "fee_usd": "0.000129972",
+          "http_status": 200,
+          "input_tokens": 1366,
+          "model": "deepseek-flash",
+          "output_tokens": 126,
+          "result": "forwarded_to_messages_decoder",
+          "stop_reason": "tool_use"
+        },
+        {
+          "attempt": 2,
+          "cache_read_tokens": 1408,
+          "cache_write_tokens": 0,
+          "fee_usd": "0.000108624",
+          "http_status": 200,
+          "input_tokens": 1780,
+          "model": "deepseek-flash",
+          "output_tokens": 81,
+          "result": "forwarded_to_messages_decoder",
+          "stop_reason": "tool_use"
+        },
+        {
+          "attempt": 3,
+          "cache_read_tokens": 1792,
+          "cache_write_tokens": 0,
+          "fee_usd": "0.000201426",
+          "http_status": 200,
+          "input_tokens": 1987,
+          "model": "deepseek-flash",
+          "output_tokens": 278,
+          "result": "forwarded_to_messages_decoder",
+          "stop_reason": "tool_use"
+        },
+        {
+          "attempt": 4,
+          "cache_read_tokens": 2176,
+          "cache_write_tokens": 0,
+          "fee_usd": "0.000106278",
+          "http_status": 200,
+          "input_tokens": 2545,
+          "model": "deepseek-flash",
+          "output_tokens": 74,
+          "result": "forwarded_to_messages_decoder",
+          "stop_reason": "tool_use"
+        },
+        {
+          "attempt": 5,
+          "cache_read_tokens": 2560,
+          "cache_write_tokens": 0,
+          "fee_usd": "0.00035448",
+          "http_status": 200,
+          "input_tokens": 2796,
+          "model": "deepseek-flash",
+          "output_tokens": 519,
+          "result": "forwarded_to_messages_decoder",
+          "stop_reason": "tool_use"
+        },
+        {
+          "attempt": 6,
+          "cache_read_tokens": 3200,
+          "cache_write_tokens": 0,
+          "fee_usd": "0.00010245",
+          "http_status": 200,
+          "input_tokens": 3655,
+          "model": "deepseek-flash",
+          "output_tokens": 41,
+          "result": "forwarded_to_messages_decoder",
+          "stop_reason": "tool_use"
+        },
+        {
+          "attempt": 7,
+          "cache_read_tokens": 1024,
+          "cache_write_tokens": 0,
+          "fee_usd": "0.001305672",
+          "http_status": 200,
+          "input_tokens": 5276,
+          "model": "deepseek-flash",
+          "output_tokens": 1108,
+          "result": "forwarded_to_messages_decoder",
+          "stop_reason": "end_turn"
+        }
+      ],
+      "verification": [
+        {
+          "attempt": 6,
+          "id": "public-behavior",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "attempts": 6,
+      "base_tree": "f1946f484b0de3dcbc32d5ac69662dd2929dc035",
+      "case": "atomic-transfer",
+      "currency": "CNY",
+      "driver_exit": 0,
+      "fee": "0.103600",
+      "held": null,
+      "independent": {
+        "changed": [
+          "crates/jiguang-core/src/lib.rs",
+          "crates/jiguang-core/src/state.rs"
+        ],
+        "passed": true,
+        "status": "behavior_test",
+        "test_log_sha256": "babffe6768d1a967bfeda60e1043387003c7d2bccd88dd8330e74b74e59f0fbc"
+      },
+      "input_tokens": 13848,
+      "io_hashes": [
+        {
+          "attempt": 1,
+          "request_sha256": "fc10e86908f516ca0d9ee540d23f0fd53878abf4e1575ab731db65497fdd7b05",
+          "response_sha256": "9031fa0e86390f5400b0936d2545e29cfc5d15f25e6073fac648db222f9093b5"
+        },
+        {
+          "attempt": 2,
+          "request_sha256": "1af88455930b898b7772575952b3e25b744c155365d8c60e99001a48f6971b2b",
+          "response_sha256": "4545fc0ecb6bff61dd59851a38f1c242b9c8574bf45966efea6302cfd330bdae"
+        },
+        {
+          "attempt": 3,
+          "request_sha256": "aa6db6f5ea4feda11e04086e34fe51952eb86b136cbbb9fd4a8b0ed91036aa09",
+          "response_sha256": "7564c5fca7e959c23192d7eb85e657abe5afe55a41896347dc26a1a9d2afcc12"
+        },
+        {
+          "attempt": 4,
+          "request_sha256": "8f3a1146ddbc181ecf6c8ee85a0cb75dc5e8184ea20467c21af4227edb5a8852",
+          "response_sha256": "99c577b646cfe9e132fef19d6bfc3882a7b75ebc34bd47419b92e70b3438e758"
+        },
+        {
+          "attempt": 5,
+          "request_sha256": "a6efe718834ba0a0dbb5d800fead55fb3c6d0a915acf9d11bae5f54f9d3cce82",
+          "response_sha256": "d94326b6490477b0b992cbd0982bb132d27cfdc2025ba23a24b93a90782759a7"
+        },
+        {
+          "attempt": 6,
+          "request_sha256": "a8268e99ccdf653837320725d009b2a2ddc3bc65d610d037be29f2231bc4b6b9",
+          "response_sha256": "762be03d5a8da60bbc8fd98866bd51cfd4bca19d206e24d7cf42a71ce2365682"
+        }
+      ],
+      "local_archive": "live/atomic-transfer/glm-5.4",
+      "metrics": {
+        "duplicate_read_observations": 0,
+        "failed_verification_tools": 0,
+        "first_successful_write_turn": 4,
+        "verification_tools": 1,
+        "writes": 1
+      },
+      "mode": "live",
+      "model": "glm-5.4",
+      "offline_passed": true,
+      "outcome": "completed",
+      "output_tokens": 964,
+      "passed": true,
+      "patch_sha256": "e7b0798d3c25a91f2da4922931619113feef07abd8c7f4e57660b813c027c11d",
+      "provider_outliers": [
+        {
+          "attempt": 2,
+          "elapsed_seconds": 47.7088,
+          "http_status": 200,
+          "result": "forwarded_to_messages_decoder",
+          "terminal": true,
+          "transport_error": null
+        },
+        {
+          "attempt": 4,
+          "elapsed_seconds": 50.185,
+          "http_status": 200,
+          "result": "forwarded_to_messages_decoder",
+          "terminal": true,
+          "transport_error": null
+        },
+        {
+          "attempt": 5,
+          "elapsed_seconds": 38.7296,
+          "http_status": 200,
+          "result": "forwarded_to_messages_decoder",
+          "terminal": true,
+          "transport_error": null
+        },
+        {
+          "attempt": 6,
+          "elapsed_seconds": 48.9786,
+          "http_status": 200,
+          "result": "forwarded_to_messages_decoder",
+          "terminal": true,
+          "transport_error": null
+        }
+      ],
+      "seconds": 195.4,
+      "signed_tool_replay": true,
+      "stop": null,
+      "task": {
+        "acceptance_criteria": [
+          {
+            "argv": [
+              "cargo",
+              "test",
+              "--locked",
+              "--offline"
+            ],
+            "id": "public-behavior",
+            "requirement": "Run the tracked public behavior tests to check the task contract."
+          }
+        ],
+        "allowed_commands": [],
+        "constraints": [
+          "Only change the listed implementation files: crates/jiguang-core/src/lib.rs, crates/jiguang-core/src/state.rs",
+          "Keep the public tests intact and make no unrelated edits."
+        ],
+        "goal": "Repair transfer across the library and its state component. Moving a u64 amount must fail without mutating either balance on insufficient funds or destination overflow. Source shortage takes precedence if both fail. Otherwise return Ok and move the amount. Zero is a valid transfer. Keep the signature and error variants. Read the transaction logic and the underlying credit helper.",
+        "id": "atomic-transfer",
+        "revision": 1
+      },
+      "task_sha256": "689d5844cd974e0d7c425f7837a426badf1cd05543eabf3f86be31b0ac7457c1",
+      "turns": [
+        {
+          "attempt": 1,
+          "rejections": [],
+          "tools": [
+            {
+              "mutates_files": false,
+              "status": "ok",
+              "target": "crates/jiguang-core/src",
+              "tool": "list_files"
+            },
+            {
+              "mutates_files": false,
+              "status": "ok",
+              "target": "crates/jiguang-core/src",
+              "tool": "search"
+            }
+          ]
+        },
+        {
+          "attempt": 2,
+          "rejections": [],
+          "tools": [
+            {
+              "mutates_files": false,
+              "status": "ok",
+              "target": "crates/jiguang-core/src/lib.rs",
+              "tool": "read_file"
+            },
+            {
+              "mutates_files": false,
+              "status": "ok",
+              "target": "crates/jiguang-core/src/state.rs",
+              "tool": "read_file"
+            },
+            {
+              "mutates_files": false,
+              "status": "ok",
+              "target": null,
+              "tool": "list_files"
+            }
+          ]
+        },
+        {
+          "attempt": 3,
+          "rejections": [],
+          "tools": [
+            {
+              "mutates_files": false,
+              "status": "ok",
+              "target": "tests/public.rs",
+              "tool": "read_file"
+            }
+          ]
+        },
+        {
+          "attempt": 4,
+          "rejections": [],
+          "tools": [
+            {
+              "mutates_files": true,
+              "status": "ok",
+              "target": null,
+              "tool": "apply_patch"
+            }
+          ]
+        },
+        {
+          "attempt": 5,
+          "rejections": [],
+          "tools": [
+            {
+              "mutates_files": false,
+              "status": "ok",
+              "target": "public-behavior",
+              "tool": "verify"
+            }
+          ]
+        },
+        {
+          "attempt": 6,
+          "rejections": [],
+          "tools": []
+        }
+      ],
+      "usage": [
+        {
+          "attempt": 1,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": null,
+          "fee_cny": "0.01146",
+          "http_status": 200,
+          "input_tokens": 1198,
+          "model": "glm-5.4",
+          "output_tokens": 67,
+          "result": "forwarded_to_messages_decoder",
+          "stop_reason": "tool_use"
+        },
+        {
+          "attempt": 2,
+          "cache_read_tokens": 1152,
+          "cache_write_tokens": null,
+          "fee_cny": "0.006596",
+          "http_status": 200,
+          "input_tokens": 1419,
+          "model": "glm-5.4",
+          "output_tokens": 77,
+          "result": "forwarded_to_messages_decoder",
+          "stop_reason": "tool_use"
+        },
+        {
+          "attempt": 3,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": null,
+          "fee_cny": "0.016616",
+          "http_status": 200,
+          "input_tokens": 1874,
+          "model": "glm-5.4",
+          "output_tokens": 58,
+          "result": "forwarded_to_messages_decoder",
+          "stop_reason": "tool_use"
+        },
+        {
+          "attempt": 4,
+          "cache_read_tokens": 1856,
+          "cache_write_tokens": null,
+          "fee_cny": "0.016604",
+          "http_status": 200,
+          "input_tokens": 2085,
+          "model": "glm-5.4",
+          "output_tokens": 395,
+          "result": "forwarded_to_messages_decoder",
+          "stop_reason": "tool_use"
+        },
+        {
+          "attempt": 5,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": null,
+          "fee_cny": "0.026268",
+          "http_status": 200,
+          "input_tokens": 2825,
+          "model": "glm-5.4",
+          "output_tokens": 131,
+          "result": "forwarded_to_messages_decoder",
+          "stop_reason": "tool_use"
+        },
+        {
+          "attempt": 6,
+          "cache_read_tokens": 2688,
+          "cache_write_tokens": null,
+          "fee_cny": "0.026056",
+          "http_status": 200,
+          "input_tokens": 4447,
+          "model": "glm-5.4",
+          "output_tokens": 236,
+          "result": "forwarded_to_messages_decoder",
+          "stop_reason": "end_turn"
+        }
+      ],
+      "verification": [
+        {
+          "attempt": 5,
+          "id": "public-behavior",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "attempts": 6,
+      "base_tree": "41af01803a1e1ac921d50ced60a769d0fb8b420f",
+      "case": "retry-classifier",
+      "currency": "USD",
+      "driver_exit": 0,
+      "fee": "0.002305494",
+      "held": null,
+      "independent": {
+        "changed": [
+          "crates/jiguang-core/src/lib.rs"
+        ],
+        "passed": true,
+        "status": "behavior_test",
+        "test_log_sha256": "4730856cd9575353b560176d78729930e7d7314d9ae0b53ef770e370c54d95d7"
+      },
+      "input_tokens": 17965,
+      "io_hashes": [
+        {
+          "attempt": 1,
+          "request_sha256": "cc9ef8deb75b0d66798a39f20a6d49442937fb8c70f36b4ace7e30a1c9e70ab8",
+          "response_sha256": "2b3ccdf08c6f536bc058d7d5a38fd89ffbfcb043da031c59569df8247021b378"
+        },
+        {
+          "attempt": 2,
+          "request_sha256": "bfdd20ebfde51f8285a773eafe5a163098fc64b7ae55eda14b615814eb34afa2",
+          "response_sha256": "13fce2f7d5b0d2ceaefbf7a3dde2ea415a2a1f545c710d73f9d4c857466cd81a"
+        },
+        {
+          "attempt": 3,
+          "request_sha256": "de92300bc849196045ae7158685deefb806e8bc12e9d10f83c5c499115f0aaab",
+          "response_sha256": "51e5b777a8a4971cec6b9dc451f5d878bd9db64e0361967637af477068d244b5"
+        },
+        {
+          "attempt": 4,
+          "request_sha256": "ae098ea7535507b82632750251210c39848582c27056f960a4d2d0315f8cdb33",
+          "response_sha256": "17638b56501a5188e5edee79f346641a928a7b3d1dcf1158705a94a8677a1c62"
+        },
+        {
+          "attempt": 5,
+          "request_sha256": "30218a4409fff5d708003b203345340e6009c3154e7146c48dfb23ef929088c1",
+          "response_sha256": "cc9518ec83fffb4cd48f8654ee611ee561a7e93eb5fb10ed5139cabd0bed2214"
+        },
+        {
+          "attempt": 6,
+          "request_sha256": "e773d34cf6d55ecb5a8c1cc2e147381200476ac59ae36a9e397fa03e54150c97",
+          "response_sha256": "b834e4b84025d4a848599b926ccdaad25e53769c8fb6fcb143fda075349ddea9"
+        }
+      ],
+      "local_archive": "live/retry-classifier/deepseek-flash",
+      "metrics": {
+        "duplicate_read_observations": 0,
+        "failed_verification_tools": 0,
+        "first_successful_write_turn": 4,
+        "verification_tools": 1,
+        "writes": 1
+      },
+      "mode": "live",
+      "model": "deepseek-flash",
+      "offline_passed": true,
+      "outcome": "completed",
+      "output_tokens": 2205,
+      "passed": true,
+      "patch_sha256": "7a543a026fd96f6fe0bfb5aaaa80105f60c8d0b36865b5423b6673a2953dbc2c",
+      "provider_outliers": [],
+      "seconds": 11.48,
+      "signed_tool_replay": true,
+      "stop": null,
+      "task": {
+        "acceptance_criteria": [
+          {
+            "argv": [
+              "cargo",
+              "test",
+              "--locked",
+              "--offline"
+            ],
+            "id": "public-behavior",
+            "requirement": "Run the tracked public behavior tests to check the task contract."
+          }
+        ],
+        "allowed_commands": [],
+        "constraints": [
+          "Only change the listed implementation files: crates/jiguang-core/src/lib.rs",
+          "Keep the public tests intact and make no unrelated edits."
+        ],
+        "goal": "Implement the Retry-After delta-seconds classifier. Trim surrounding ASCII whitespace, then require at least one ASCII decimal digit and no sign. A parseable value is WouldWait(n) up to and including max_delay; larger values and decimal overflow are AboveLimit. Any invalid syntax is Invalid, even if its digit prefix would overflow. Date headers are invalid for this classifier. Keep the public types and signature. Run the registered behavior check before reporting completion.",
+        "id": "retry-classifier",
+        "revision": 1
+      },
+      "task_sha256": "9ba6f75886317c34ec388314f1f6c2d91a65a0de696d1f2bfa5ea1978cedf383",
+      "turns": [
+        {
+          "attempt": 1,
+          "rejections": [],
+          "tools": [
+            {
+              "mutates_files": false,
+              "status": "ok",
+              "target": null,
+              "tool": "list_files"
+            },
+            {
+              "mutates_files": false,
+              "status": "ok",
+              "target": "crates/jiguang-core/src",
+              "tool": "list_files"
+            }
+          ]
+        },
+        {
+          "attempt": 2,
+          "rejections": [],
+          "tools": [
+            {
+              "mutates_files": false,
+              "status": "ok",
+              "target": "crates/jiguang-core/src/lib.rs",
+              "tool": "read_file"
+            },
+            {
+              "mutates_files": false,
+              "status": "ok",
+              "target": "tests/public.rs",
+              "tool": "read_file"
+            },
+            {
+              "mutates_files": false,
+              "status": "ok",
+              "target": "Cargo.toml",
+              "tool": "read_file"
+            }
+          ]
+        },
+        {
+          "attempt": 3,
+          "rejections": [
+            {
+              "diagnostics": [
+                {
+                  "code": "invalid_arguments",
+                  "field": "edits[0].path"
+                }
+              ],
+              "tool": "apply_patch"
+            }
+          ],
+          "tools": []
+        },
+        {
+          "attempt": 4,
+          "rejections": [],
+          "tools": [
+            {
+              "mutates_files": true,
+              "status": "ok",
+              "target": null,
+              "tool": "apply_patch"
+            }
+          ]
+        },
+        {
+          "attempt": 5,
+          "rejections": [],
+          "tools": [
+            {
+              "mutates_files": false,
+              "status": "ok",
+              "target": "public-behavior",
+              "tool": "verify"
+            }
+          ]
+        },
+        {
+          "attempt": 6,
+          "rejections": [],
+          "tools": []
+        }
+      ],
+      "usage": [
+        {
+          "attempt": 1,
+          "cache_read_tokens": 1024,
+          "cache_write_tokens": 0,
+          "fee_usd": "0.000102972",
+          "http_status": 200,
+          "input_tokens": 1378,
+          "model": "deepseek-flash",
+          "output_tokens": 78,
+          "result": "forwarded_to_messages_decoder",
+          "stop_reason": "tool_use"
+        },
+        {
+          "attempt": 2,
+          "cache_read_tokens": 1408,
+          "cache_write_tokens": 0,
+          "fee_usd": "0.000159324",
+          "http_status": 200,
+          "input_tokens": 1602,
+          "model": "deepseek-flash",
+          "output_tokens": 210,
+          "result": "forwarded_to_messages_decoder",
+          "stop_reason": "tool_use"
+        },
+        {
+          "attempt": 3,
+          "cache_read_tokens": 1536,
+          "cache_write_tokens": 0,
+          "fee_usd": "0.000640458",
+          "http_status": 200,
+          "input_tokens": 2371,
+          "model": "deepseek-flash",
+          "output_tokens": 851,
+          "result": "forwarded_to_messages_decoder",
+          "stop_reason": "tool_use"
+        },
+        {
+          "attempt": 4,
+          "cache_read_tokens": 3072,
+          "cache_write_tokens": 0,
+          "fee_usd": "0.000266616",
+          "http_status": 200,
+          "input_tokens": 3292,
+          "model": "deepseek-flash",
+          "output_tokens": 374,
+          "result": "forwarded_to_messages_decoder",
+          "stop_reason": "tool_use"
+        },
+        {
+          "attempt": 5,
+          "cache_read_tokens": 3584,
+          "cache_write_tokens": 0,
+          "fee_usd": "0.000080352",
+          "http_status": 200,
+          "input_tokens": 3868,
+          "model": "deepseek-flash",
+          "output_tokens": 45,
+          "result": "forwarded_to_messages_decoder",
+          "stop_reason": "tool_use"
+        },
+        {
+          "attempt": 6,
+          "cache_read_tokens": 1024,
+          "cache_write_tokens": 0,
+          "fee_usd": "0.001055772",
+          "http_status": 200,
+          "input_tokens": 5454,
+          "model": "deepseek-flash",
+          "output_tokens": 647,
+          "result": "forwarded_to_messages_decoder",
+          "stop_reason": "end_turn"
+        }
+      ],
+      "verification": [
+        {
+          "attempt": 5,
+          "id": "public-behavior",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "attempts": 7,
+      "base_tree": "41af01803a1e1ac921d50ced60a769d0fb8b420f",
+      "case": "retry-classifier",
+      "currency": "CNY",
+      "driver_exit": 0,
+      "fee": "0.195508",
+      "held": null,
+      "independent": {
+        "changed": [
+          "crates/jiguang-core/src/lib.rs"
+        ],
+        "passed": true,
+        "status": "behavior_test",
+        "test_log_sha256": "4730856cd9575353b560176d78729930e7d7314d9ae0b53ef770e370c54d95d7"
+      },
+      "input_tokens": 16077,
+      "io_hashes": [
+        {
+          "attempt": 1,
+          "request_sha256": "66ff88387da1c67490d8dfe4d2fe478d148d6b9237424d575a88004459d6c41e",
+          "response_sha256": "9384dd8ffa314181ebcf4bb743159edc22d7c8cd385aaa504ba3b365b0b721ea"
+        },
+        {
+          "attempt": 2,
+          "request_sha256": "253b4ae083511ff616eb7e142269b8350e211a44f5de353d6794b05e86bc5333",
+          "response_sha256": "7ffac7fdb64bf5ae01a2b23091f7ff99cd826bf5b2735d16704bb7c73b4cd3bb"
+        },
+        {
+          "attempt": 3,
+          "request_sha256": "971a50b2086462e2903afa85fae6cccadf1d704bce6c5f4a9e060acb885bf6c7",
+          "response_sha256": "14c48c31581c2b367ffb592528da5ad25c43199ed76c4906765f0a95a8f8d1ba"
+        },
+        {
+          "attempt": 4,
+          "request_sha256": "5ec07b8355af61c0f6ab7421f956253139886f36b06717a2f0b50be8510f9f65",
+          "response_sha256": "dfba3e0eb9f4bf22db31a613c056f3322649ec25a8fd162a0bffc60572895793"
+        },
+        {
+          "attempt": 5,
+          "request_sha256": "4d9afc0ddf8d3d3b4c0e6d7347f7733a0aa2a56bb593d35d371307c45068cf07",
+          "response_sha256": "7577662375280c7aae8b219da2fdbb4cee2e7392aaf635dae390702c7ffc9dab"
+        },
+        {
+          "attempt": 6,
+          "request_sha256": "681fc623ec2d8609330e9934ceaced244f34b5af24a32522bade4bc1b9b8c047",
+          "response_sha256": "eec18d8a9e8ab0af9f29698d5595786d845f4c8072e929ebb69c6311c0b9b7c9"
+        },
+        {
+          "attempt": 7,
+          "request_sha256": "42287c5dd634d651293fb60c8e32053ac6fc532af9881c631fb1f22fb84cb5d2",
+          "response_sha256": "d53250063839b2346ee3507fc05c038c96a32d74628506f6fcc0f9f1e00b5b0c"
+        }
+      ],
+      "local_archive": "live/retry-classifier/glm-5.4",
+      "metrics": {
+        "duplicate_read_observations": 1,
+        "failed_verification_tools": 0,
+        "first_successful_write_turn": 5,
+        "verification_tools": 1,
+        "writes": 1
+      },
+      "mode": "live",
+      "model": "glm-5.4",
+      "offline_passed": true,
+      "outcome": "completed",
+      "output_tokens": 2389,
+      "passed": true,
+      "patch_sha256": "1a145e26102b13822f42c987ac2d9234cae876d6aecd91c2d0792b77d5ab6379",
+      "provider_outliers": [],
+      "seconds": 44.0,
+      "signed_tool_replay": true,
+      "stop": null,
+      "task": {
+        "acceptance_criteria": [
+          {
+            "argv": [
+              "cargo",
+              "test",
+              "--locked",
+              "--offline"
+            ],
+            "id": "public-behavior",
+            "requirement": "Run the tracked public behavior tests to check the task contract."
+          }
+        ],
+        "allowed_commands": [],
+        "constraints": [
+          "Only change the listed implementation files: crates/jiguang-core/src/lib.rs",
+          "Keep the public tests intact and make no unrelated edits."
+        ],
+        "goal": "Implement the Retry-After delta-seconds classifier. Trim surrounding ASCII whitespace, then require at least one ASCII decimal digit and no sign. A parseable value is WouldWait(n) up to and including max_delay; larger values and decimal overflow are AboveLimit. Any invalid syntax is Invalid, even if its digit prefix would overflow. Date headers are invalid for this classifier. Keep the public types and signature. Run the registered behavior check before reporting completion.",
+        "id": "retry-classifier",
+        "revision": 1
+      },
+      "task_sha256": "5e51a2e8ed7489b7bdbac8e54f7efa50741a1c13750310327cd98b2765bf4520",
+      "turns": [
+        {
+          "attempt": 1,
+          "rejections": [],
+          "tools": [
+            {
+              "mutates_files": false,
+              "status": "ok",
+              "target": "crates/jiguang-core/src/lib.rs",
+              "tool": "read_file"
+            },
+            {
+              "mutates_files": false,
+              "status": "ok",
+              "target": "crates/jiguang-core",
+              "tool": "list_files"
+            }
+          ]
+        },
+        {
+          "attempt": 2,
+          "rejections": [],
+          "tools": [
+            {
+              "mutates_files": false,
+              "status": "error",
+              "target": "{}",
+              "tool": "list_files"
+            }
+          ]
+        },
+        {
+          "attempt": 3,
+          "rejections": [],
+          "tools": [
+            {
+              "mutates_files": false,
+              "status": "ok",
+              "target": "crates",
+              "tool": "list_files"
+            },
+            {
+              "mutates_files": false,
+              "status": "ok",
+              "target": "crates/jiguang-core",
+              "tool": "search"
+            }
+          ]
+        },
+        {
+          "attempt": 4,
+          "rejections": [],
+          "tools": [
+            {
+              "mutates_files": false,
+              "status": "ok",
+              "target": "crates/jiguang-core",
+              "tool": "list_files"
+            }
+          ]
+        },
+        {
+          "attempt": 5,
+          "rejections": [],
+          "tools": [
+            {
+              "mutates_files": true,
+              "status": "ok",
+              "target": "crates/jiguang-core/src/lib.rs",
+              "tool": "write_file"
+            }
+          ]
+        },
+        {
+          "attempt": 6,
+          "rejections": [],
+          "tools": [
+            {
+              "mutates_files": false,
+              "status": "ok",
+              "target": "public-behavior",
+              "tool": "verify"
+            }
+          ]
+        },
+        {
+          "attempt": 7,
+          "rejections": [],
+          "tools": []
+        }
+      ],
+      "usage": [
+        {
+          "attempt": 1,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": null,
+          "fee_cny": "0.012188",
+          "http_status": 200,
+          "input_tokens": 1212,
+          "model": "glm-5.4",
+          "output_tokens": 89,
+          "result": "forwarded_to_messages_decoder",
+          "stop_reason": "tool_use"
+        },
+        {
+          "attempt": 2,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": null,
+          "fee_cny": "0.014428",
+          "http_status": 200,
+          "input_tokens": 1548,
+          "model": "glm-5.4",
+          "output_tokens": 73,
+          "result": "forwarded_to_messages_decoder",
+          "stop_reason": "tool_use"
+        },
+        {
+          "attempt": 3,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": null,
+          "fee_cny": "0.015092",
+          "http_status": 200,
+          "input_tokens": 1771,
+          "model": "glm-5.4",
+          "output_tokens": 33,
+          "result": "forwarded_to_messages_decoder",
+          "stop_reason": "tool_use"
+        },
+        {
+          "attempt": 4,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": null,
+          "fee_cny": "0.016548",
+          "http_status": 200,
+          "input_tokens": 1925,
+          "model": "glm-5.4",
+          "output_tokens": 41,
+          "result": "forwarded_to_messages_decoder",
+          "stop_reason": "tool_use"
+        },
+        {
+          "attempt": 5,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": null,
+          "fee_cny": "0.03796",
+          "http_status": 200,
+          "input_tokens": 2015,
+          "model": "glm-5.4",
+          "output_tokens": 780,
+          "result": "forwarded_to_messages_decoder",
+          "stop_reason": "tool_use"
+        },
+        {
+          "attempt": 6,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": null,
+          "fee_cny": "0.029152",
+          "http_status": 200,
+          "input_tokens": 2979,
+          "model": "glm-5.4",
+          "output_tokens": 190,
+          "result": "forwarded_to_messages_decoder",
+          "stop_reason": "tool_use"
+        },
+        {
+          "attempt": 7,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": null,
+          "fee_cny": "0.07014",
+          "http_status": 200,
+          "input_tokens": 4627,
+          "model": "glm-5.4",
+          "output_tokens": 1183,
+          "result": "forwarded_to_messages_decoder",
+          "stop_reason": "end_turn"
+        }
+      ],
+      "verification": [
+        {
+          "attempt": 6,
+          "id": "public-behavior",
+          "status": "ok"
+        }
+      ]
+    }
+  ],
+  "rust_tests": {
+    "ignored": 2,
+    "passed": 503
+  },
+  "started_at": "2026-12-08T23:22:12.222+00:00",
+  "stopped": null,
+  "unstarted": []
+}

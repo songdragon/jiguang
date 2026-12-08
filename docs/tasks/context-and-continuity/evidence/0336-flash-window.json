@@ -1,0 +1,68 @@
+{
+  "approved_usd": "5",
+  "baseline_shadow": {
+    "fee": "0.3126945",
+    "input_tokens": 1026315,
+    "output_tokens": 4000
+  },
+  "currency": "USD",
+  "elapsed_seconds": 20.8848,
+  "fee_reservation_delta": "-0.0009339",
+  "fee_source": "tariff_calculated",
+  "final_text_bytes": 0,
+  "http_status": 200,
+  "input_reservation_delta": -3113,
+  "legacy": {
+    "fee": "0.303132",
+    "input_tokens": 994440,
+    "output_tokens": 4000
+  },
+  "meter": {
+    "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+    "input": {
+      "method": "rendered_input",
+      "tokens": 991311,
+      "uncertainty_tokens": 58298
+    },
+    "max_output_tokens": 4000,
+    "model": "deepseek-flash",
+    "protocol": "messages",
+    "request_bytes": 990344,
+    "request_sha256": "f69c2459bfea47b9afefbb3054efe13b6710eec74bc3515134a2d87c025b7f21",
+    "request_shape": "dense_ascii_single_turn",
+    "schema": 1
+  },
+  "observed": {
+    "cache_read_tokens": 256,
+    "cache_write_tokens": 0,
+    "fee": "0.146117418",
+    "fee_overrun": "0",
+    "input_overrun": 0,
+    "input_tokens": 958367,
+    "output_overrun": 0,
+    "output_tokens": 4000,
+    "status": "settled"
+  },
+  "outcome": "stopped",
+  "preflight_plan_sha256": "8b5aab16ebb995a10135fea12721251466fd4b5f8aacf5693b5ca854f7404103",
+  "provider_attempts": 1,
+  "reason": "evidence_not_valid_json",
+  "remaining_attempts": 0,
+  "reply_block_types": {
+    "thinking": 1
+  },
+  "request_sha256": "f69c2459bfea47b9afefbb3054efe13b6710eec74bc3515134a2d87c025b7f21",
+  "resolved_model": "deepseek-flash",
+  "response_sha256": "adefeda26fcbf4d9eb1a66b742a4e21b4407295f8ff5efa7ab4f40c9c5c19fab",
+  "rust_ledger_usage_matches": true,
+  "schema": 1,
+  "shadow": {
+    "fee": "0.3021981",
+    "input_tokens": 991327,
+    "output_tokens": 4000
+  },
+  "shadow_margin_bps": 625,
+  "stop_reason": "max_tokens",
+  "tariff": "deepseek_off_peak",
+  "terminal": true
+}

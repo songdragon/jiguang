@@ -158,6 +158,8 @@ enum Provider {
     #[value(name = "deepseek")]
     DeepSeek,
     Anthropic,
+    #[value(name = "bigmodel", alias = "glm")]
+    BigModel,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -252,7 +254,7 @@ struct ModelOptions {
     /// Select a protocol supported by the provider.
     #[arg(long, value_enum, requires = "model")]
     protocol: Option<ProtocolChoice>,
-    /// Select the thinking mode for Messages. Enabled is available for DeepSeek Flash and V4 Pro.
+    /// Set Messages thinking mode. Official Flash and GLM-5.4 normally use high reasoning.
     #[arg(long, value_enum, requires = "model")]
     thinking: Option<ThinkingChoice>,
     /// Choose a versioned prompt and tool profile. New runs normally use auto.

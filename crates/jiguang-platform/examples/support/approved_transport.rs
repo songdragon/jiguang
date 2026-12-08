@@ -1,6 +1,7 @@
 use jiguang_core::{
     context::ModelRequest,
     model::{CacheUsage, InputTokenEstimate, ModelAdapter, ModelError, ModelErrorKind, ModelReply},
+    model_policy::RequestPolicy,
     tool_specs::ToolSpec,
 };
 use serde::Deserialize;
@@ -57,6 +58,10 @@ impl<A: ModelAdapter> ModelAdapter for Bridge<'_, A> {
         self.adapter.replay_version()
     }
 
+    fn request_policy(&self) -> RequestPolicy {
+        self.adapter.request_policy()
+    }
+
     fn preserves_request_prefix(&self) -> bool {
         self.adapter.preserves_request_prefix()
     }
@@ -110,8 +115,11 @@ impl<A: ModelAdapter> ModelAdapter for Bridge<'_, A> {
         };
         let prepared = std::str::from_utf8(&body).map_err(|e| bridge_error(&e))?;
         let estimate = self.adapter.estimate_window_input(&body).tokens;
-        emit(&json!({"request": prepared, "estimated_input":estimate, "replay_path":self.replay_path}))
-            .map_err(|e| bridge_error(&e))?;
+        emit(
+            &json!({"request": prepared, "estimated_input":estimate, "replay_path":self.replay_path,
+            "request_policy": self.request_policy()}),
+        )
+        .map_err(|e| bridge_error(&e))?;
         let mut line = String::new();
         io::stdin()
             .read_line(&mut line)

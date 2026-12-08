@@ -15,6 +15,7 @@ use crate::{
         CachePrefixTrace, CallReplay, MAX_TOOL_BATCH, ModelAdapter, ModelBinding, ModelError,
         ModelErrorKind, ModelReply, ReplayScope, ToolRequest,
     },
+    model_policy::RequestPolicy,
     ports::{
         Artifact, Effect, PlannedTool, Snapshot, ToolCall, ToolExecutor, ToolIntent, ToolResult,
         ToolStatus, WorkControl, WorkStop,
@@ -132,6 +133,34 @@ impl Budget {
         }
     }
 
+    /// Promote the registered coding default at a normal entry point.
+    /// Historical fixtures and implicit resume keep their recorded policy.
+    pub fn with_coding_requests(mut self, binding: &ModelBinding) -> Self {
+        if let Some(context) = &mut self.model_policy {
+            context.request = RequestPolicy::for_coding(binding);
+            if !context.request.is_legacy() && context.window.is_none() {
+                let resolved = crate::model_policy::ModelContextPolicy::resolve(binding);
+                self.output_tokens = resolved
+                    .window
+                    .and_then(|window| window.output_tokens)
+                    .filter(|_| {
+                        self.configured_model_limits
+                            .as_ref()
+                            .is_some_and(|limits| !limits.output_tokens)
+                    })
+                    .unwrap_or(self.output_tokens);
+                context.window = resolved.window;
+            }
+        }
+        self
+    }
+
+    pub fn request_policy(&self) -> RequestPolicy {
+        self.model_policy
+            .as_ref()
+            .map_or(RequestPolicy::Legacy, |policy| policy.request)
+    }
+
     /// Reselect context capabilities while preserving explicit or unattributed limits.
     pub fn rebind_model(mut self, previous: &ModelBinding, binding: &ModelBinding) -> Self {
         if previous.same_context_target(binding) {
@@ -206,7 +235,9 @@ impl Budget {
     }
 
     fn initial_output(&self) -> u64 {
-        let preferred = if self.model_policy.is_some() {
+        let preferred = if !self.request_policy().is_legacy() {
+            RequestPolicy::HIGH_OUTPUT
+        } else if self.model_policy.is_some() {
             16_384
         } else {
             u64::MAX
@@ -502,11 +533,14 @@ fn start_run(
     observe: &mut impl FnMut(&Envelope),
 ) -> Result<(), String> {
     if ledger.run.is_some() && ledger.report.is_none() {
+        let verified = ledger
+            .has_interrupted_verified_snapshot(&run.baseline)
+            .then_some(&run.baseline);
         let interrupted = report(
             ledger,
             RunOutcome::Interrupted,
             "Previous run lost its owner.",
-            None,
+            verified,
         );
         ledger.record(
             store,
@@ -676,6 +710,7 @@ async fn drive(
     let mut feedback = String::new();
     let mut completion_retries = completion::CloseoutRetries::default();
     let mut retry_count = 0;
+    let mut output_retry_count = 0;
     let mut scoped_retry_input = None;
     let mut opening_input = None;
     let mut nearby_window_input = None;
@@ -685,7 +720,9 @@ async fn drive(
     let mut legacy_byte_cap = None;
     let mut output_budget = run.budget.initial_output();
     let mut previous_prefix = Vec::new();
-    let mut try_resumed_closeout = run.format_on_closeout.is_some();
+    let verified_resume = ledger.resumed_verified_closeout
+        && (!run.profile.uses_solution() || !solution::delivery_pending(ledger, &run.baseline));
+    let mut try_resumed_closeout = !verified_resume && run.format_on_closeout.is_some();
     let scope = ReplayScope {
         binding: &run.model,
         version: model.replay_version(),
@@ -730,7 +767,7 @@ async fn drive(
             Some(workspace) => solution::next_tool(ledger, run, workspace),
             None => change_plan::next_check(ledger, run),
         };
-        if let Some(check) = planned_tool {
+        if !verified_resume && let Some(check) = planned_tool {
             queue_runtime_tool(ledger, store, check, &mut control.on_event)?;
             if let Some(outcome) =
                 execute_batch(ledger, store, tools, run, control, work, RunLoop::Jiguang).await?
@@ -740,7 +777,8 @@ async fn drive(
             continue;
         }
         let model_stop = model_budget_stop(&run.budget, ledger.run_attempts, remaining_tokens);
-        if model_stop.is_none()
+        if !verified_resume
+            && model_stop.is_none()
             && let Some(check) = early_checks::next_check(ledger, run.budget.tools, |id| {
                 solution_snapshot.as_ref().is_none_or(|workspace| {
                     !solution::defers_triggered_check(ledger, workspace, id)
@@ -765,6 +803,9 @@ async fn drive(
             return Ok(outcome);
         }
         if let Some(reason) = model_stop {
+            if verified_resume {
+                return Ok((RunOutcome::BudgetExhausted, reason));
+            }
             return settle_model_limit(ledger, store, tools, run, control, work, reason).await;
         }
         let workspace = match solution_snapshot {
@@ -774,6 +815,12 @@ async fn drive(
                 Err(error) => return Ok((RunOutcome::Blocked, error)),
             },
         };
+        if verified_resume && workspace != run.baseline {
+            return Ok((
+                RunOutcome::Blocked,
+                "The verified workspace changed before closeout could resume.".into(),
+            ));
+        }
         let missing = completion::missing(&ledger.task, &ledger.history, &workspace);
         let solution_pending =
             run.profile.uses_solution() && solution::delivery_pending(ledger, &workspace);
@@ -915,7 +962,7 @@ async fn drive(
                 _ => Vec::new(),
             }
         };
-        if !runtime_actions.is_empty() {
+        if !verified_resume && !runtime_actions.is_empty() {
             for action in runtime_actions {
                 queue_runtime_tool(ledger, store, action, &mut control.on_event)?;
                 if let Some(outcome) =
@@ -1025,7 +1072,8 @@ async fn drive(
                     .flatten()
             })
         };
-        if repair_view.is_none()
+        if !verified_resume
+            && repair_view.is_none()
             && review_turn.is_none()
             && review_repair.is_none()
             && !model.preserves_request_prefix()
@@ -1089,6 +1137,7 @@ async fn drive(
             scope,
             model,
             RequestLimits {
+                verified_resume,
                 input_bytes: context_retry
                     .as_ref()
                     .map_or(legacy_byte_cap.unwrap_or(run.budget.input_bytes), |retry| {
@@ -1415,6 +1464,7 @@ async fn drive(
         let (turn, assistant_replay, restores_source) = match result {
             Ok((reply, restores_source)) => {
                 retry_count = 0;
+                output_retry_count = 0;
                 output_budget = run.budget.initial_output();
                 if !run.budget.uses_window_history()
                     && !run.profile.uses_solution()
@@ -1452,13 +1502,19 @@ async fn drive(
                         .max(output_budget)
                         .min(run.budget.max_output());
                 }
-                match decide_model_failure(error, retry_count, run.profile.invalid_output_hint()) {
+                let attempts =
+                    if error.hit_output_limit() && !run.budget.request_policy().is_legacy() {
+                        &mut output_retry_count
+                    } else {
+                        &mut retry_count
+                    };
+                match decide_model_failure(error, *attempts, run.profile.invalid_output_hint()) {
                     FailureAction::Retry {
                         next_retry_count,
                         backoff,
                         feedback: next_feedback,
                     } => {
-                        retry_count = next_retry_count;
+                        *attempts = next_retry_count;
                         feedback = next_feedback;
                         match retry_delay(
                             backoff,
@@ -1522,6 +1578,12 @@ async fn drive(
                     Ok(snapshot) => snapshot,
                     Err(error) => return Ok((RunOutcome::Blocked, error)),
                 };
+                if verified_resume && snapshot != run.baseline {
+                    return Ok((
+                        RunOutcome::Blocked,
+                        "The workspace changed during resumed closeout.".into(),
+                    ));
+                }
                 if review_turn.is_some_and(|review| review.snapshot != snapshot) {
                     return Ok((
                         RunOutcome::Blocked,

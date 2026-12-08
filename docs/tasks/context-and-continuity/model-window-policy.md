@@ -22,6 +22,8 @@
 
 详细设计见本目录。交叉核对现有三个连接、原始评测配置、消息编码和预算边界，并检查本地文档链接。随后完成第一阶段实现与离线验收，见下文。
 
+后续的推理默认、输出计划与正式代理放行以[长任务统一设计](model-window-design.md)为准。以下是第一阶段的实现记录。
+
 ## 第一阶段实现
 
 - 连接先选不可变的上下文策略，再选有效窗口。注册表为 Sol、Flash 和 GLM 各自比较同系列版本，精确命中优先，其次是登记别名、最近前序版本和协议默认。上下文策略单独记录，已有的 `ProfileId` 继续标识提示与工具组合。就近回退时窗口保持未知，可显式提供 `--context-window-tokens`。 [策略注册表](../../../crates/jiguang-core/src/model_policy.rs)
@@ -30,7 +32,7 @@
 - 最后一个已结算写入批也可在窗口受压时以可移植回执保留。只有原生重放无法准入且适配器支持历史重建时，才推进原生回放起点并重新试算，原始写入和证据留在账本。 [写后回放验收](../engineering-acceptance/README.md#历史长任务迭代)
 - 长文件的读取回执保存完整行范围和续读位置。归档同时保留请求范围与实际页，模型可按文件版本定位尚未读到的源码。 [长文件补读验收](../engineering-acceptance/README.md#历史长任务迭代)
 - 失败验收的日志产物按实际覆盖行提供续读位置。检查点按产物 ID 保留连续读取的进度。回看、跳读和失败读取保留仍待续读的行。 [日志续读验收](README.md#上下文与预算)
-- OpenAI 官方 Sol 可按同一连接和回放版本保存、重放完整原生工具回复，包括加密 reasoning 项。平台记录供应商提供的缓存细分，账本记录本地比较的前缀变化位置。缓存计数缺失时保持未知。DeepSeek 与 GLM 继续使用各自现有的 Messages 行为，未启用 GLM 未核实的签名或缓存扩展。 [Responses](../../../crates/jiguang-platform/src/providers/responses.rs) · [Messages](../../../crates/jiguang-platform/src/providers/messages.rs)
+- OpenAI 官方 Sol 的适配器支持在同一连接和回放版本保存、重放收到的原生工具回复。加密 reasoning 回放由注入密文的夹具覆盖。正常入口索取密文及多轮准备工作见统一设计。平台记录供应商提供的缓存细分，账本记录本地比较的前缀变化位置。缓存计数缺失时保持未知。DeepSeek 与 GLM 继续使用各自现有的 Messages 行为，未启用 GLM 未核实的签名或缓存扩展。 [Responses](../../../crates/jiguang-platform/src/providers/responses.rs) · [Messages](../../../crates/jiguang-platform/src/providers/messages.rs)
 
 ### 离线结果
 

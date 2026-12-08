@@ -16,8 +16,8 @@ use super::protocol::{
     retry_after_ms, sanitize_code,
 };
 
-pub use jiguang_core::model_policy::OPENAI_ENDPOINT;
-pub const DEEPSEEK_ENDPOINT: &str = "https://api.deepseek.com/responses";
+pub use jiguang_core::model_policy::{DEEPSEEK_ENDPOINT, OPENAI_ENDPOINT};
+use jiguang_core::model_policy::{RequestPolicy, is_flash_model};
 
 #[derive(Clone, Copy)]
 enum Provider {
@@ -33,6 +33,7 @@ pub struct Responses {
     key: Option<String>,
     replay: Option<PrivateReplayStore>,
     cache_usage: Option<CacheUsage>,
+    request_policy: RequestPolicy,
 }
 
 impl Responses {
@@ -47,6 +48,21 @@ impl Responses {
 
     pub fn for_deepseek(endpoint: &str, model: &str, key: Option<String>) -> Result<Self, String> {
         Self::connect(Provider::DeepSeek, endpoint, model, key)
+    }
+
+    pub fn with_request_policy(mut self, policy: RequestPolicy) -> Result<Self, String> {
+        if policy.is_legacy() {
+            return Ok(self);
+        }
+        let supported = self.is_official_sol()
+            || (matches!(self.provider, Provider::DeepSeek)
+                && self.url.as_str() == DEEPSEEK_ENDPOINT
+                && is_flash_model(&self.model));
+        if !supported || self.replay.is_none() {
+            return Err("High reasoning requires an official Sol or DeepSeek Flash route and private replay.".into());
+        }
+        self.request_policy = policy;
+        Ok(self)
     }
 
     /// Decode a captured stream locally using the production parser and replay format.
@@ -83,6 +99,7 @@ impl Responses {
             key,
             replay: None,
             cache_usage: None,
+            request_policy: RequestPolicy::Legacy,
         })
     }
 
@@ -108,7 +125,17 @@ impl ModelAdapter for Responses {
     }
 
     fn replay_version(&self) -> u32 {
-        if self.replay.is_some() { 2 } else { 1 }
+        if !self.request_policy.is_legacy() {
+            3
+        } else if self.replay.is_some() {
+            2
+        } else {
+            1
+        }
+    }
+
+    fn request_policy(&self) -> RequestPolicy {
+        self.request_policy
     }
 
     fn client_id(&self) -> &'static str {
@@ -278,11 +305,20 @@ impl ModelAdapter for Responses {
                     }
                 }
                 request["store"] = json!(false);
+                if !self.request_policy.is_legacy() {
+                    request["truncation"] = json!("disabled");
+                    request["include"] = json!(["reasoning.encrypted_content"]);
+                }
             }
             Provider::DeepSeek => {
                 // DeepSeek Responses is stateless and ignores parallel_tool_calls.
-                request["reasoning"] = json!({"effort": "none"});
+                if self.request_policy.is_legacy() {
+                    request["reasoning"] = json!({"effort": "none"});
+                }
             }
+        }
+        if !self.request_policy.is_legacy() {
+            request["reasoning"] = json!({"effort": "high"});
         }
         serde_json::to_vec(&request).map_err(encode_error)
     }
@@ -908,6 +944,43 @@ mod tests {
                     .with_stable_tool_catalog(&original, &catalog)
                     .is_none()
             );
+        }
+    }
+
+    #[test]
+    fn high_responses_configuration_keeps_native_reasoning() {
+        let directory = tempfile::tempdir().unwrap();
+        let sol = Responses::new(OPENAI_ENDPOINT, "gpt-6.2-sol", None).unwrap();
+        let flash = Responses::for_deepseek(DEEPSEEK_ENDPOINT, "deepseek-flash", None).unwrap();
+        assert!(
+            Responses::new(OPENAI_ENDPOINT, "gpt-6.2-sol", None)
+                .unwrap()
+                .with_request_policy(RequestPolicy::HighReasoningV1)
+                .is_err()
+        );
+        for (adapter, encrypted) in [(sol, true), (flash, false)] {
+            let adapter = adapter
+                .with_replay(PrivateReplayStore::open(directory.path().join("state")).unwrap())
+                .with_request_policy(RequestPolicy::HighReasoningV1)
+                .unwrap();
+            let raw = adapter
+                .prepare(&ModelRequest {
+                    items: vec![PromptItem::StableInstructions("Act on evidence.")],
+                    tools: &[],
+                    max_output_tokens: RequestPolicy::HIGH_OUTPUT,
+                    allow_tools: false,
+                })
+                .unwrap();
+            let body: Value = serde_json::from_slice(&raw).unwrap();
+            assert_eq!(body["reasoning"]["effort"], "high");
+            assert_eq!(body["max_output_tokens"], RequestPolicy::HIGH_OUTPUT);
+            if encrypted {
+                assert_eq!(body["include"], json!(["reasoning.encrypted_content"]));
+                assert_eq!(body["truncation"], "disabled");
+                assert_eq!(body["store"], false);
+            } else {
+                assert!(body.get("include").is_none());
+            }
         }
     }
 

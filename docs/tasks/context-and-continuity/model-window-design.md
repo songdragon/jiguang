@@ -1,6 +1,6 @@
 # 吉光长任务上下文与模型策略设计
 
-**2026-12-08 · 窗口策略、代理影子计量及 JG-0335 校准**
+**2026-12-09 · 长任务推理默认、模型窗口与计量放行**
 
 ## 1. 要解决的问题
 
@@ -18,27 +18,39 @@
 | 长上下文研究发现，关键信息的位置可影响检索和阅读表现。相关实验给出设计动机，三个候选的编码行为和最佳触发点仍需实测。 | 把固定目标放在开头。将当前工作项、精确源码、失败和下一步放在靠近当轮工具结果的位置。原则上保持已有历史顺序，通过新增引用或必要的精确片段提高可见性。 [Lost in the Middle](https://aclanthology.org/2024.tacl-1.9/) |
 | 长程工程任务跨窗口依赖工作区、进度记录和可执行验收。Pi 保留近期历史，按会话条目重建视图并追踪读写文件。OpenCode 支持按厂商或模型选原生压缩和摘要。 | 用账本、文件版本和验收回执重建进度。近端历史按完整批次保留。摘要只承担交接，首版可用确定性检查点离线验证。 [Anthropic 长任务 harness](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents) · [Pi Compaction](https://docs.pi.dev/latest/compaction) · [OpenCode Compaction](https://opencode.ai/docs/compaction/) |
 
+### 这次评审查到的设计缺口
+
+| 缺口 | 观察与校核 | 修订 |
+| --- | --- | --- |
+| **生产和验收分别决定怎么用模型** | 正常 CLI 没给 GLM 官方 Messages 单独的思考策略。Flash 的默认 CLI 路由是 Responses，该适配器明确发 `reasoning.effort=none`。Messages 的显式 `high` 只接到单次请求编码探针。旧冻结 C2 将 GLM 的 `thinking.type=disabled` 固定在驱动与代理。早期 Messages 基线采用关闭思考来验收工具协议，后来延续了这一历史配置。 [CLI 模型装配](../../../crates/jiguang-cli/src/commands.rs#L322) · [Responses 编码](../../../crates/jiguang-platform/src/providers/responses.rs#L260) · [旧协议基线](../foundations/messages-protocol.md#过程与取舍) · [旧 C2 驱动](../../../crates/jiguang-platform/examples/coding_pair_probe.rs#L149) | 长任务的思考、档位、协议字段由一份持久化策略决定。历史配置仅用于复现。 |
+| **适配器和输入投影会暗中改变任务能力** | Flash Messages 的特定首改、修复和收尾分支可关思考，短输出评审和首改可降到 `low`。核心另设 16,384 的初始输出和随投影变化的较低底线。B2 曾只给 4,000 输出，供应商耗尽额度后没有产生答案。 [Flash 分支](../../../crates/jiguang-platform/src/providers/messages.rs#L104) · [推理档位](../../../crates/jiguang-platform/src/providers/messages.rs#L191) · [初始输出](../../../crates/jiguang-core/src/run.rs#L208) · [候选输出底线](../../../crates/jiguang-core/src/run/request.rs#L579) · [4,000 输出实测](evidence/0336-flash-window.json) | 先确定当前工作所需的能力和输出，再选择能容纳它们的上下文。适配器执行已解析的参数。 |
+| **运行阶段会连带更换原生会话和工具前缀** | 当前原生历史的保留受 `RequestMode::Full` 约束。若进入部分紧凑修复或评审路径，请求会更换投影或工具 schema。这会改变前缀，实际少命中多少需看端点回执。 [窗口历史条件](../../../crates/jiguang-core/src/run/request.rs#L1668) · [工具定义装配](../../../crates/jiguang-core/src/run/request.rs#L1458) | 阶段变化优先追加诊断或检查证据。同一窗口的授权、工具表与回放兼容性各自判定。 |
+| **模型注册后仍会退回旧能力** | 注册表识别 Flash 正式名称，估算入口和适配器仍按精确别名分派。就近版本保留策略但窗口为未知，部分请求由此退回旧字节估算和默认小输出。 [登记型号](../../../crates/jiguang-core/src/model_policy.rs#L218) · [正文计量](../../../crates/jiguang-platform/src/providers/request_meter.rs#L65) · [候选计量](../../../crates/jiguang-core/src/run/request.rs#L2001) | 分开验证结构计数、窗口、输出、推理与回放能力。所有消费者使用同一规范身份及能力记录。 |
+| **计量结果被第二套单位覆盖** | 旧代理先重序列化正文（含 ASCII 转义），将 C2 第 25 次的 129,724 token 估计与 266,414 字节比较，得到 270,510 的预留，超过剩余 228,753。该样本以原规则停在网络发送前。校准影子上界 134,319 只提供对照，尚未获得正式放行资格。 [旧代理](../../../evals/paired/phase_c.py#L56) · [原预检](../JG-0235-tool-validation-recovery/glm-c2-continuation.md#离线预检) · [计量审计](evidence/0335-shadow-calibration.json) | 用同一最终正文建立传输字节、窗口 token 和计费上界三条独立判定。新放行规则先按实际工具请求离线验收。 |
+| **Sol 可以存储加密推理，但正常请求未索取** | 现有 OpenAI 适配器发送 `store=false`，构建请求未加入 `include=["reasoning.encrypted_content"]`。单测手动注入密文来测试回放。测试支持回放有密文的输入，尚未验证真实入口会收到密文。 [请求编码](../../../crates/jiguang-platform/src/providers/responses.rs#L247) · [注入密文的测试](../../../crates/jiguang-platform/src/providers/responses.rs#L915) · [OpenAI 无状态推理说明](https://developers.openai.com/api/reference/resources/responses/methods/create) | Sol 的无状态策略显式请求加密推理，验证它与工具回合一起往返。 |
+| **单次协议成功被用来替代默认入口和多轮证据** | 两家以完全相同的合成材料各跑一次，显式高推理且输出上限 32,768，都返回思考块、签名增量、终结用量和正确 JSON。断网重放两份原始 SSE 时，现有 Rust Messages 解析器均解出正常结束及与账本一致的输入和输出。回执均未回显实际推理档位。此前的 4,000 输出 Flash 请求属于不同合成题。真实 C2 的工具回填、写后验证和独立交付以及配置变化的因果效果均待证实。 [GLM 结果](evidence/messages-high-glm-once.json) · [Flash 结果](evidence/messages-high-flash-once.json) | 协议探针、正常入口离线回归和冻结题独立验收各自给结论。模型默认上线需要后两类证据。 |
+
 ## 2. 按模型和版本选策略
 
-在 Rust 中把现有 §ProfileId§ 作为不可变的策略版本标识。装配时由策略注册表选择上下文行为，再交给共用的准入与裁剪流程。大多数版本用数据配置阈值、可用请求字段、缓存和回放能力。只有协议确有不同的地方才实现对应行为。吉光的任务、工具权限和完成判定仍由 core 执行。
+现有 `ProfileId` 继续标识提示词与工具组合。代码任务的推理目标由任务策略选择，上下文与协议能力按厂商、已登记端点、协议和模型版本解析，单独保存策略版本及来源。正常 CLI、续跑、最小循环与新评测共用这条装配路径。仅冻结历史评测可显式绑定旧配置。Core 保持任务、工具权限和完成判定。
 
-§§§mermaid
+```mermaid
 flowchart LR
-    A["CLI 装配<br/>连接、协议、模型与版本"] --> B["策略注册表<br/>精确匹配、就近版本、默认"]
+    A["CLI 装配<br/>连接、协议、模型与版本"] --> B["策略注册表<br/>模型能力、推理配置、版本回退"]
     B --> C["核心上下文规划<br/>账本投影、窗口准入、检查点"]
     D["任务账本与工作区<br/>约束、版本、诊断、验收"] --> C
     C --> E["有序 ModelRequest<br/>稳定段、原生历史、本轮增量"]
     E --> F["平台 ModelAdapter<br/>原生编码、计数、缓存字段、回放"]
     F --> G["实际模型端点"]
     F -->|"用量、状态引用、可裁剪边界"| C
-§§§
+```
 
 | 边界 | 输入与输出 |
 | --- | --- |
-| 策略注册表（装配） | 输入厂商、规范化端点、协议、模型系列、变体、版本及可观测的别名解析。输出选中策略、选择原因和能力来源。端点身份来自已登记连接类型或显式配置。 |
+| 策略注册表（装配） | 输入任务意图、显式选择与已登记连接身份。输出解析后的推理与输出设置、上下文策略、能力来源与选择理由。 |
 | 模型上下文策略（core） | 输入任务阶段、有效窗口、已提交投影和适配器报告的保护边界。决定候选输出预留、何时保持追加、何时采取裁剪，以及窗口切换时如何继续。 |
-| 上下文投影（core） | 从任务事件、工作区版本和工具回执生成有序 §PromptItem§ 及证据引用。执行共同的保留规则，生成检查点并记录所用证据。 |
-| 协议适配器（platform） | 复用 §ModelAdapter§。负责编码、输入计数、原生状态存取、回放约束和缓存回执归一。核心通过不透明引用处理推理块。更换 HTTP 客户端或 SDK 时通过同一组语义契约。 |
+| 上下文投影（core） | 从任务事件、工作区版本和工具回执生成有序 `PromptItem` 及证据引用。执行共同的保留规则，生成检查点并记录所用证据。 |
+| 协议适配器（platform） | 复用 `ModelAdapter`。负责编码、输入计数、原生状态存取、回放约束和缓存回执归一。核心通过不透明引用处理推理块。更换 HTTP 客户端或 SDK 时通过同一组语义契约。 |
 
 ### 2.1 决策顺序
 
@@ -52,37 +64,81 @@ flowchart LR
 | 示例 | 决策 |
 | --- | --- |
 | 官方 Responses 上出现可确认兼容的新 Sol 快照，注册表仅有旧 Sol 快照的策略 | 选择最近的兼容旧策略。由新快照的能力来源决定窗口和专用字段。以前快照的私有状态须另过回放兼容检查。 |
-| DeepSeek 的 §deepseek-flash§ 官方别名更新到新版本 | 解析已登记的正式版本或标注未知。如果新版本兼容，可继承旧 Flash 策略，回放与输入估算按新版本重新核对。 |
-| 自建 Messages 网关也暴露名为 §glm-5.4§ 的模型 | 使用显式登记的网关策略或 Messages 默认。当前官方连接的用量字段、签名、缓存及最大窗口声明均需重新取证。 |
+| DeepSeek 的 `deepseek-flash` 官方别名更新到新版本 | 解析已登记的正式版本或标注未知。如果新版本兼容，可继承旧 Flash 策略，回放与输入估算按新版本重新核对。 |
+| 自建 Messages 网关也暴露名为 `glm-5.4` 的模型 | 使用显式登记的网关策略或 Messages 默认。当前官方连接的用量字段、签名、缓存及最大窗口声明均需重新取证。 |
+
+### 2.2 推理配置与接口参数
+
+任务调用方先确定目标。实现功能、跨文件重构、定位缺陷、修复失败的测试和有证据的代码评审默认属于复杂编码。输入长度、工具数量、当前步骤名称和是否处于收尾不足以改变这个意图。明确选用快速模式的独立小任务可以降低档位。只需转述已登记的检查和提交结果时，优先直接从投影生成报告。确实需要根据证据判断时沿用复杂编码配置。
+
+| 所有权 | 职责 |
+| --- | --- |
+| 调用入口与任务策略 | 解析用户显式档位和限制，缺省使用复杂编码策略。记录默认值和覆盖原因，不读取模型输出猜测档位。 |
+| 模型注册表 | 根据供应商、官方端点或登记连接、协议、模型实际版本，验证思考模式及档位，记录输出上限、回放和计量来源。窗口容量、协议字段与计费能力分别取证。 |
+| Core | 将解析结果和输出目标随 Run 保存。上下文规划依此投影。仅在合法窗口边界和明确用户选择或协议兼容处理时更换配置，保留额度与已提交事实。 |
+| Platform | 把已解析设置确定性投影为最终请求，检查字段组合并解析终结回执。适配器不能根据 prompt 类型、必选工具或输出偏小自行切换档位。 |
+
+| 官方连接 | 复杂编码的目标默认 | 参数和证据 |
+| --- | --- | --- |
+| 智谱 GLM-5.4 · Messages | 思考开启，`high` | `thinking.type=enabled`、`output_config.effort=high`、`max_tokens`。显式关闭对这一配置报错。智谱在原生接口推荐 `max`，此处 `high` 是吉光的明确策略选择与验收档位。注册为独立的智谱连接，凭据只发给对应官方或用户明确登记的端点。该配置已取得单次真实响应，工具回填后的原生思考仍待验证。 [智谱模型指南](https://docs.bigmodel.cn/cn/guide/start/migrate-to-glm-new) · [智谱 Messages](https://docs.bigmodel.cn/cn/guide/develop/claude/introduction) · [单次证据](evidence/messages-high-glm-once.json) |
+| DeepSeek Flash · Messages | 思考开启，`high` | 同名字段由 DeepSeek 适配器编码。供应商忽略 `thinking.budget_tokens`。验证直连账户的真实上界，避开可抬高有效输出上限的第三方客户端兼容路径。已取得单次真实响应，此配置优先用于新 C2 的 Flash 候选。 [思考档位](https://api-docs.deepseek.com/guides/thinking_mode/) · [Messages 字段和例外](https://api-docs.deepseek.com/guides/anthropic_api/) · [单次证据](evidence/messages-high-flash-once.json) |
+| DeepSeek Flash · Responses | `high`，由档位启用思考 | `reasoning.effort=high`、`max_output_tokens`。默认 CLI 路由保持原协议选择。用自己的本地契约和付费验收引入思考和回放，再提升生产默认。 [DeepSeek Responses](https://api-docs.deepseek.com/api/create-response/) |
+| OpenAI GPT-6.2 Sol · Responses | `high` | `reasoning.effort=high`、`max_output_tokens`。拒绝 `none`。在官方无状态路由显式请求 `include=["reasoning.encrypted_content"]`。收到的加密推理、保留的 assistant `phase`、工具调用和回执按协议原顺序重放。 [Sol 能力](https://developers.openai.com/api/docs/models/gpt-6.2-sol) · [Responses 推理和工具回填](https://developers.openai.com/api/docs/guides/reasoning) |
+
+兼容端点只在证据范围内发供应商扩展。显式请求的档位不受支持时，在发送前报告模型、端点、字段与可用档位。能力尚未知且用户没有显式限定时，通用模式按已经验收的基础协议组装并标记档位由端点默认。不得把它记成吉光已应用 `high`。能力继承或换路由都需重新检查回放、用量和费率。明确切换模型时，用账本重建任务与工具事实，旧端点的私有块留在旧命名空间。已开始的 Run 与旧实验由记录中的配置解释。
+
+就近版本回退仅继承有兼容证据的行为。已知官方别名和登记的正式型号应进入同一适配器能力分支；未知窗口继续使用已有证据的结构估算，同时标注无法证明的容量。显式窗口配置只补容量证据，不推导档位、签名格式、费率或输出能力。已登记的提示词与工具行为也要在正常入口验证。GLM 当前自动落入 `baseline-v1`、Flash Messages 自动落入早期 Profile，后续把经过验证的通用读改验行为接入默认配置，冻结题的提示和策略版本保持可单独比较。 [CLI Profile 装配](../../../crates/jiguang-cli/src/commands.rs#L457)
 
 ## 3. 窗口、输出与任务额度
 
 | 连接 | 已查到的模型能力 | 实现采用的口径 |
 | --- | --- | --- |
-| OpenAI 官方 Responses · §gpt-6.2-sol§ | 窗口 1,050,000，输入最多 922,000，输出最多 128,000 token。 | 同时满足三项约束。 [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) |
-| DeepSeek 官方 Anthropic Messages · §deepseek-flash§ | 官网将别名指向 DeepSeek-V4.1-Flash-1017。§/models§ 文档给出 1,048,576 / 393,216 token 的窗口和最大输出。 | 使用 Flash 的实际版本。Messages 的有效 §max_tokens§ 受模型、思考和 effort 影响；文档另有特定客户端兼容例外。测试吉光直连接口的限制，再把它标记为严格可预留。 [模型与价格](https://api-docs.deepseek.com/quick_start/pricing/) · [模型元数据](https://api-docs.deepseek.com/api/list-models/) · [Messages 兼容](https://api-docs.deepseek.com/guides/anthropic_api/) |
-| 智谱官方 Anthropic Messages · §glm-5.4§ | 模型文档公布 1M 窗口和 128K 最大输出。智谱有单独的 Messages 兼容入口。 | 以官方模型能力规划。该路由的精确 token 边界和满窗行为需要单独验证，配置记录能力来源与验证状态。 [GLM-5.4](https://docs.bigmodel.cn/cn/guide/models/glm-5.4) · [Claude API 兼容](https://docs.bigmodel.cn/cn/guide/develop/claude/introduction) |
+| OpenAI 官方 Responses · `gpt-6.2-sol` | 窗口 1,050,000，输入最多 922,000，输出最多 128,000 token。 | 同时满足三项约束。 [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) |
+| DeepSeek 官方 Anthropic Messages · `deepseek-flash` | 官网将别名指向 DeepSeek-V4.1-Flash-1017。`/models` 文档给出 1,048,576 / 393,216 token 的窗口和最大输出。 | 使用 Flash 的实际版本。Messages 的有效 `max_tokens` 受模型、思考和 effort 影响；文档另有特定客户端兼容例外。测试吉光直连接口的限制，再把它标记为严格可预留。 [模型与价格](https://api-docs.deepseek.com/quick_start/pricing/) · [模型元数据](https://api-docs.deepseek.com/api/list-models/) · [Messages 兼容](https://api-docs.deepseek.com/guides/anthropic_api/) |
+| 智谱官方 Anthropic Messages · `glm-5.4` | 模型文档公布 1M 窗口和 128K 最大输出。智谱有单独的 Messages 兼容入口。 | 以官方模型能力规划。该路由的精确 token 边界和满窗行为需要单独验证，配置记录能力来源与验证状态。 [GLM-5.4](https://docs.bigmodel.cn/cn/guide/models/glm-5.4) · [Claude API 兼容](https://docs.bigmodel.cn/cn/guide/develop/claude/introduction) |
 
 ### 3.1 单轮容量
 
 设总窗口为 `W`，独立输入上限为 `Imax`，当轮实际输出上限为 `O`。有效输入容量为 `basis = min(Imax, max(0, W - O))`。未声明独立输入上限时取后者。对编码后的输入估计 `E`，仅当 `E + M <= basis` 才满足该输出上限的窗口准入。`M` 取 `min(W / 100, 8192)` 减去估计中已注明的 `uncertainty_tokens`，最小为零。协议的固定封装计数包含在 `E`。缓存输入参与完整计量。计费按授权的保守上界计算。 [窗口策略](../../../crates/jiguang-core/src/model_policy.rs) · [协议估计](../../../crates/jiguang-platform/src/providers/protocol.rs#L117)
 
-小幅缩减输出可让可用请求继续发出，实际编码后重新核对。已知模型的工具回合至少保留至多 2,048 的基准输出空间，纯文本回合为 256，用户显式配置的较小输出上限仍有效。各任务模式可以要求更大空间。截断后优先扩大本轮输出，受模式、用户和模型能力约束。
+复杂编码先给推理与可见产物留出共同的生成空间。对表中三个模型的明确高推理配置，第一版以 **32,768** 作为当轮初始计划值。它是本次两家 Messages 探针用过的输出上限，也是 Sol 高于官方建议起始预留 25,000 的候选值。实际授权或端点上限较低时在装配阶段明确计算并记录。模型当轮可见文本、工具参数和思考共用输出上限；厂商只报告其中一部分时保留未知。这个计划值不作为所有类型回合的最优值。 [OpenAI 生成预算说明](https://developers.openai.com/api/docs/guides/reasoning#allocating-space-for-reasoning) · [DeepSeek Responses 输出口径](https://api-docs.deepseek.com/api/create-response/) · [GLM 实测](evidence/messages-high-glm-once.json) · [Flash 实测](evidence/messages-high-flash-once.json)
+
+复杂编码输入压力先使用合法裁剪候选，并保全当前请求所需的生成空间。接近窗口时若当前任务尚能拆成独立可验证的子步，可重新规划有明确充足输出的子步。旧的通用小输出底线只用于有独立回归证据的受限路径，并由策略显式选用。预算不足以支撑当前子步时记录停止原因，已有效的补丁和测试证据保存。
 
 在估计未记入任何余量的示例中，Sol 的 `W = 1050000`、`Imax = 922000`、`O = 16384`，窗口余量 8,192，硬上限 **913,808**。估计 918,000 应触发本地重组或拒绝。同一计算口径下，1,000,000 窗口、5,000 输出且无独立输入上限，硬上限为 **986,808**，软触发点为 **858,808**。
 
-### 3.2 传输与任务额度
+### 3.2 传输、窗口、任务用量与费用
 
-| 检查 | 依据 | 结果 |
+预算的作用是判断**下一次调用能否完成它需要做的事**，同时遵守授权。一次复杂任务要能用到模型的真实窗口，累计历史消费自然可以超过单轮窗口。
+
+| 检查 | 单位与数据源 | 行为 |
 | --- | --- | --- |
-| 传输大小 | 最终 HTTP 正文字节数与适用的端点、用户或传输保护上限 | 传输体超限。优先处理附件、超长工具输出或协议体积。 |
-| 单次模型窗口 | 模型可用窗口、独立输入上限、当轮输出、已编码的输入 token 及估算余量 | 决定是否压缩与能否单轮发出。 |
-| 整题用量、费用 | 任务剩余额度与本轮保守预留 | 整题额度不足或缺结算时按原规则停止，保留已有进度。 |
+| HTTP 传输 | 适配器生成、实际发送的正文字节数 | 检查端点或显式传输上限。只在这一层使用字节限制；大附件和长回执先分页或以可召回产物投影。 |
+| 单轮窗口 | 最终正文的输入估计、模型窗口、独立输入上限及当轮实际输出上限 | 应用 3.1 的准入。通过后保留该输出空间。缓存命中的前缀照常占窗口。必要时在安全边界重组，再用相同规则核对。 |
+| 累计任务用量 | 跨 Run 的已结算输入、输出和明示限额，以及等待结算的预留 | 有限额时分别核对剩余 input/output，或应用调用方的总额度。重启和换模型都带走已消费与未结预留。新长任务的常规配置采用模型窗口和时间边界。旧 26,000 总量、32,000 字节与 24 请求只由相应冻结实验显式启用。 |
+| 费用 | 代理对相同最终正文计量，查调用计划登记的币种、价格版本、缓存与时段 | 一次分配唯一请求 ID 和费用预留，再发送。未回执时继续保留，已结算时释放差额。代理没有授权修改模型、推理档位、输出上限或工具 schema。 |
 
-两项 token 检查从同一最终请求取估计，分别计算窗口余量和计费上界。缓存命中的输入仍占窗口。费用按授权计划预留，收到完整回执后结算。旧 32,000 字节与 26,000 token 上限随历史评测配置归档。新的长任务配对使用两臂共享的单轮准入规则与单独授权的整题额度。 [现有渠道预算](../../../evals/paired/metered_c2.py#L86) · [CLI 模型默认](../../../crates/jiguang-core/src/run.rs#L109)
+请求适配器只生成一份最终正文，记录正文的 SHA-256 和字节数。Core 与付费代理分别验证授权与模型准入，直接使用同一字节流。代理可独立重算 token，但不得为放行重新序列化、重排、修改参数或附加指令。若评测桥接必须构造传输格式，就在最终发送表示上计量并用哈希验同一份字节。计量记录包括连接、策略版本、已生效的请求字段、输入估计方法及置信范围、请求输出上限、费率版本和保留边界。诊断能把 core 的窗口拒绝与代理的 token、费用拒绝定位到各自记录。 [现有桥接](../../../crates/jiguang-platform/examples/support/approved_transport.rs#L100) · [旧代理](../../../evals/paired/phase_c.py#L56)
 
-任务额度由账本跨 Run 汇总，显式任务限额或冻结评估设置继续有效。普通远程任务默认可用其模型窗口，用户可独立设定累计用量。超出传输字节、单轮输入空间或整题用量分别报告。
+有明确参数契约的路由固定服务档和适用的缓存保留方式，由装配同时声明相应费率。OpenAI Responses 显式使用 `truncation=disabled`，让输入超窗回到吉光的检查点恢复。其他路由先验收禁止自动截断的语义和字段，按供应商回执核对实际结果。 [OpenAI Responses 参数](https://developers.openai.com/api/reference/resources/responses/methods/create)
 
+窗口估计选有依据的厂商计数、同协议且同形状已校准的估计或保守回退。显示中央估计和总不确定余量。计费上界取已有误差与形状校准值的较大者，避免叠加重复余量。通用请求和多轮 Rust 工具请求各按验收过的适用范围。字节替代 token 的旧规则继续用于历史复现和明确标注的未校准回退。未校准形状需要可说明的保守上界才能在有硬限额时发送。可在用户授权后使用有价格和口径说明的厂商计数，由同一预算记账。不得把形状尚未覆盖的影子余量直接升级为正式规则。
+
+费用按可能适用的最高费率与可执行的输出上限预留。缓存未命中时的价格、可能发生的缓存写入费、Sol 272,000 输入分档、Flash 跨峰值时段都进入事前计算。只有终结用量中有证据的缓存类别才用折扣。供应商在某个客户端模式可以抬高输出上限时，用已证实的有效最大值重新算窗和费用，或判定无法提供硬费用上限。跨协议用量统一存普通输入、缓存读写、输出、思考明细、可核验的供应商总量及口径。在 Messages 里先核对各字段是否相加或是总量的子集，禁止把缓存或思考重复累加。以终结帧与协议要求的输入、输出分项认定回执完整，厂商可选的 `total_tokens` 缺省时按已知分项归一，返回时必须核对一致。Rust 和代理用同一组 SSE 夹具断言结果一致。真实用量结算幂等。已发送、缺回执、身份漂移、实报越界和可证实未计费的拒绝各用不同状态。估算越界的已发请求可能已经收费，应记录实报并停下一笔，禁止把释放本地预留当成撤销费用。
+
+生产 CLI 要在发请求前展示适用的任务额度、费用范围和剩余期限。已配置计费时，对授权的任务金额按同一份价格与回执契约执行。当前直接 CLI 缺少硬费用入口，应明示这个状态并支持显式任务上限或连接额度。评测及自动执行使用事先登记的费用许可。常规长任务的保护来自时间、可观测进展与已设置的用量或费用额度，避免通用的低请求数或 token 常数提前打断工程任务。
+
+以 C2 第 25 次为离线对照，窗口估计 129,724，代理旧预留 270,510，运行剩余输入 228,753。影子预留 134,319 在剩余额度内；**这个数只证明该条影子判断与旧规则不同**。正式切换前还要用多轮工具请求、跨费率边界、无回执及上界越界负对照审计覆盖率。 [C2 预检](../JG-0235-tool-validation-recovery/glm-c2-continuation.md#离线预检) · [影子审计证据](evidence/0335-shadow-calibration.json) · [Sol 费率](https://developers.openai.com/api/docs/models/gpt-6.2-sol) · [DeepSeek 费率](https://api-docs.deepseek.com/quick_start/pricing/) · [智谱费率](https://docs.bigmodel.cn/cn/guide/start/pricing)
+
+### 3.3 输出不足、窗口压力与停机
+
+| 观测 | 决策 |
+| --- | --- |
+| 本地偏紧，尚未发送 | 先分页新读到的输出，再从已结算旧批次选择可回读证据，按既有检查点机制重组。保护当前精确源码、最新失败、有效验收和未结算副作用。受保护内容或用户上限无法同时容纳时，局部拆分工作或报告限制。 |
+| 供应商明确拒绝输入超窗，没交付可执行回复 | 现有持久恢复允许同一逻辑步一次严格缩小并重新编码。下一次按真实窗口、输出需求和付费许可重新准入。 |
+| 供应商因输出达上限停止 | 结算输入和包括思考在内的输出。截断工具参数和部分批次均不可执行。可安全恢复时提高输出目标，重新计算窗口并对等减少可裁剪输入。若无法增加，拆成有独立成果的子步。每次恢复需要有实质变化。输出截断、输入超窗和瞬时传输故障各自记录恢复次数，仍共享任务时间、用量及费用限额。已知无输出且可重新尝试的纯传输失败按原请求退避。未知结算受费用停机规则约束。 |
+| 推理配置无效或原生回放不兼容 | 区分请求字段错误与状态错误。字段错误结束当前尝试并报出策略冲突。状态错误在原批次已结算的安全位置走检查点，记录丢失的原生连续性。禁止猜测签名、跨连接复用或重执行已确认的写入。 |
+| 费用或任务限额、未知结算、无进展 | 保留分项停机原因、当前补丁和有效检查。费用不够或未知结算时不得再发请求。无进展以证据、工作区和可执行计划的变化判断，与请求轮数和费用限制分开。 |
 
 ## 4. 裁剪机制
 
@@ -102,37 +158,39 @@ flowchart LR
 
 1. **更新事实并构造追加候选。** 已结算的工具结果先入账。固定指令、工具 schema、任务原文和适用项目规则排在稳定段，随后是已发送且可继续回放的历史。当前失败、工作项和新证据排在末尾或本轮原生工具结果中。只有状态变化或确有定位需要时，才补一次指向早期证据的索引或精确片段。动态块只追加，日志时间戳、余额和运行 ID 留在诊断事件中。已有的原生工具结果全部返回后再追加普通说明，具体位置由适配器验收。
 2. **先处理尚未发送的内容。** 对新的长输出保留关键诊断、目标源码和可回读引用，去掉重复行或分页中的非相关段。按当前任务保留必要的跨文件语境。这样控制增长且保持已发送的前缀。验证紧接最后一次写入时，优先保留完整相关改动、实际检查和关联快照。
-3. **按压力评估候选。** 以实际输出计算 `hard = max(0, basis - M)`，按模型策略给软触发留 `H = min(128000, floor(0.15 × hard))`，触发点为 `hard - H`。首轮仍合规的导入或恢复历史先完整送入。有新的工具结果落账后再按软阈值评估。候选以安全切点为界，至少省下 `max(8192, ceil(H / 2))`，并保留原本可用的输出空间。同一历史位置试算一次。若收益不足就继续使用合规的原请求。真正的硬窗口或输出不足走现有检查点候选。已知大工具结果优先分页。最小循环保留原始历史，窗口不符时停止。
+3. **按压力评估候选。** 以实际输出计算 `hard = max(0, basis - M)`。软触发优先采用有足量同模型、同协议、同请求形状回执支持的占用估计。硬准入保留独立的保守上界。按模型策略给软触发留 `H = min(128000, floor(0.15 × hard))`，触发点为 `hard - H`。首轮仍合规的导入或恢复历史先完整送入。有新的工具结果落账后再按软阈值评估。候选以安全切点为界，至少省下 `max(8192, ceil(H / 2))`，并保留原本可用的输出空间。同一历史位置试算一次。若收益不足就继续使用合规的原请求。真正的硬窗口或输出不足走现有检查点候选。已知大工具结果优先分页。最小循环保留原始历史，窗口不符时停止。
 4. **验证候选再发送。** 核对目标和验收引用均在、编辑所需片段精确可见、工具消息成对、无未对账副作用被移走，最后按实际协议编码并重新计量。记录切掉哪些批次和第一个变化位置。检查点应映射回源事件；切换前后可以按同一快照重放。如果必要内容仍放不下，局部分解或请求有界读取；若受保护的未结批次无法合法继续，停在可恢复边界并报告具体原因及保留的证据。
 
-在当前窗口内复用已发送的原生块，历史里的旧文件通过追加新版本明确失效。首次编辑即将发生时，当前证据应能支撑实际补丁。修复时保留失败的原始定位和之前尝试；收尾时重新核对当前快照和已登记验收。即使检查点里写了「已通过」，完成判定也只接受与当前任务、工作区匹配的实际回执。
+在当前窗口内复用已发送的原生块，历史里的旧文件通过追加新版本明确失效。思考与档位属于已解析设置。压缩改变原生前缀前先核对回放条件，检查点不代写私有思考。一旦原生连续性无法维持，在批次结算后从已提交的目标、源码、变更和验收恢复。首次编辑即将发生时，当前证据应能支撑实际补丁。修复时保留失败的原始定位和之前尝试；收尾时重新核对当前快照和已登记验收。即使检查点里写了「已通过」，完成判定也只接受与当前任务、工作区匹配的实际回执。
 
 适配器仅对明确且未产生部分回复的输入超窗返回可重组错误。账本保存失败的请求大小与计量。有可用输入估计时，按合法切点争取把新请求降到原估计的 85% 以下。发出条件是输入严格变小，并通过传输、窗口和账本额度检查。缺可用估计的旧记录继续由字节恢复。恢复请求写入开始事件后，未记入完成事件时重启也会停止。第二次拒绝、无可用候选或不安全的部分回复分别停止。付费代理按其独立规则结算并锁住缺失回执的预留。输出截断继续使用输出恢复路径，已执行工具沿用账本结果。 [原恢复回归](evidence/0329-local-verification.json)
 
 裁剪候选按硬性保护、当前工作项相关性、历史信息类别和事件顺序确定。回放记录展示每项取舍的理由。同一类别中先移出最早且可回读的完整批次。一次换窗将输入降到足以容纳预估的下一批结果和编辑输出的位置，保留能支撑下一次编辑或验证的最小原文。若删减同一组输入后没有足够净空间，直接选更早的合法边界或拆分工作。已经按指纹召回过的版本不再自动重复读取，除非路径版本或当前缺口变化。
 
+同一窗口里，探索、修复、复验和评审改变的是下一条证据或任务动作。先复用原生会话和已授权的稳定工具 schema，由既有执行器校验当轮的工具和写入范围。工具或授权确需变化时记录前缀变更，并用提供方支持的合法边界切换。把有回归收益的紧凑路径作为显式、可验收的例外。当前检查点先沿用安全的原生状态重置。只在证明不绑定旧前文的端点上另验跨切点的完整近端回放。 [当前窗口历史](../../../crates/jiguang-core/src/run/request.rs#L1668) · [现有检查点重置](../../../crates/jiguang-core/src/run/request.rs#L1187)
+
 ### 4.3 请求变化实例
 
-吉光收到「修复路径解析，覆盖带空格和引号的路径」。第一轮保留任务原文。随后的搜索显示 400 个命中，只发送目标入口及若干关联命中和可续页引用。下一轮保留同一工具定义、原始搜索调用和结果，追加当前文件 §h1§ 的完整解析函数和失败样例。编辑提交后记录 §h2§，把旧 §h1§ 标为历史，修复使用 §h2§。如果后续上下文接近上限，在当前批次结算后把无用搜索历史移出；继续输入包含目标、§h2§ 精确片段、补丁引用和失败检查。模型可以继续修复同一问题。中断恢复从账本读取写入结果，核对 §h2§，再继续验证。
+吉光收到「修复路径解析，覆盖带空格和引号的路径」。第一轮保留任务原文。随后的搜索显示 400 个命中，只发送目标入口及若干关联命中和可续页引用。下一轮保留同一工具定义、原始搜索调用和结果，追加当前文件 `h1` 的完整解析函数和失败样例。编辑提交后记录 `h2`，把旧 `h1` 标为历史，修复使用 `h2`。如果后续上下文接近上限，在当前批次结算后把无用搜索历史移出；继续输入包含目标、`h2` 精确片段、补丁引用和失败检查。模型可以继续修复同一问题。中断恢复从账本读取写入结果，核对 `h2`，再继续验证。
 
 ## 5. 厂商策略与缓存
 
 ### OpenAI GPT-6.2 Sol · Responses
 
-- 将稳定指令置于 §input§ 起始的 §developer§ 消息，保持原生消息和工具结果逐轮追加。GPT-6.2 的顶层 §instructions§ 在模型输入后部渲染，适合本轮说明，并按未缓存输入计费。固定排序和 schema。工具集合确要变化时先按权限收紧；验证通过后再用 §allowed_tools§ 或 §additional_tools§ 等已支持方式维持前缀。本阶段保留隐式缓存及默认保留时间，Sol 的最短可缓存前缀为 1,024 token。 [OpenAI Prompt caching](https://developers.openai.com/api/docs/guides/prompt-caching) · [保持前缀](https://developers.openai.com/api/docs/guides/keep-prefix-unchanged)
-- 延续无状态 §store=false§ 直连。适配器在完整回合结束后保存含加密 reasoning 项的完整原生输出序列，续回时保持顺序与配对。思考上下文和 effort 用确知支持的配置，记录响应中的有效设置。当前编码器把说明汇总到顶层 §instructions§，因此前缀重排与推理项回放都有实现工作。修改早期输入可触发 §prefix_mismatch§。首版在本地换窗时从可核对事实重启连续推理，保留原始参考。后续可比较原生 §/responses/compact§ 或内联 §context_management§，独立记录换窗用量，按文档完整接纳不透明项及保留项。 [当前适配器](../../../crates/jiguang-platform/src/providers/responses.rs) · [OpenAI 推理模型](https://developers.openai.com/api/docs/guides/reasoning) · [OpenAI 原生压缩](https://developers.openai.com/api/docs/guides/compaction)
+- 将稳定指令置于 `input` 起始的 `developer` 消息，保持原生消息和工具结果逐轮追加。GPT-6.2 的顶层 `instructions` 在模型输入后部渲染，适合本轮说明，并按未缓存输入计费。固定排序和 schema。工具集合确要变化时先按权限收紧；验证通过后再用 `allowed_tools` 或 `additional_tools` 等已支持方式维持前缀。本阶段保留隐式缓存及默认保留时间，Sol 的最短可缓存前缀为 1,024 token。 [OpenAI Prompt caching](https://developers.openai.com/api/docs/guides/prompt-caching) · [保持前缀](https://developers.openai.com/api/docs/guides/keep-prefix-unchanged)
+- 延续无状态 `store=false` 直连。适配器在完整回合结束后保存含加密 reasoning 项的完整原生输出序列，续回时保持顺序与配对。思考上下文和 effort 用确知支持的配置，记录响应中的有效设置。当前编码器把说明汇总到顶层 `instructions`，因此前缀重排与推理项回放都有实现工作。修改早期输入可触发 `prefix_mismatch`。首版在本地换窗时从可核对事实重启连续推理，保留原始参考。后续可比较原生 `/responses/compact` 或内联 `context_management`，独立记录换窗用量，按文档完整接纳不透明项及保留项。 [当前适配器](../../../crates/jiguang-platform/src/providers/responses.rs) · [OpenAI 推理模型](https://developers.openai.com/api/docs/guides/reasoning) · [OpenAI 原生压缩](https://developers.openai.com/api/docs/guides/compaction)
 
 ### DeepSeek Flash · 官方 Anthropic Messages
 
-- 自动磁盘缓存按已经持久化的完整前缀单元匹配，供应商在请求/输出边界、公共前缀或固定间隔建立单元。逐轮追加能利用已有单元。改动一个早期字段后，即使仍有共同前缀，也可能要等该前缀单独落盘才命中。此端点忽略 §cache_control§。保留顶层系统说明与工具定义的稳定次序。Flash 支持按其规则在历史中更新系统说明和延迟加载工具，属于后续优化。 [DeepSeek 缓存规则](https://api-docs.deepseek.com/guides/kv_cache/) · [Messages 兼容](https://api-docs.deepseek.com/guides/anthropic_api/) · [模型元数据](https://api-docs.deepseek.com/api/list-models/)
-- 思考开启时，照该端点的原生 §thinking§ 块、调用和结果契约回放整批。Chat Completions 另有 §reasoning_content§ 回传规则，属于不同策略。首版对旧历史做确定性本地换窗，保持支持的推理配置稳定。用该协议最后的有效用量结算，§input_tokens + cache_read_input_tokens + cache_creation_input_tokens§ 是完整输入，其中官方当前说明 creation 为零。 [DeepSeek Messages 用量](https://api-docs.deepseek.com/guides/anthropic_api/) · [DeepSeek 思考模式](https://api-docs.deepseek.com/guides/thinking_mode/)
+- 自动磁盘缓存按已经持久化的完整前缀单元匹配，供应商在请求/输出边界、公共前缀或固定间隔建立单元。逐轮追加能利用已有单元。改动一个早期字段后，即使仍有共同前缀，也可能要等该前缀单独落盘才命中。此端点忽略 `cache_control`。保留顶层系统说明与工具定义的稳定次序。Flash 支持按其规则在历史中更新系统说明和延迟加载工具，属于后续优化。 [DeepSeek 缓存规则](https://api-docs.deepseek.com/guides/kv_cache/) · [Messages 兼容](https://api-docs.deepseek.com/guides/anthropic_api/) · [模型元数据](https://api-docs.deepseek.com/api/list-models/)
+- 思考开启时，照该端点的原生 `thinking` 块、调用和结果契约回放整批。Chat Completions 另有 `reasoning_content` 回传规则，属于不同策略。首版对旧历史做确定性本地换窗，保持支持的推理配置稳定。用该协议最后的有效用量结算，`input_tokens + cache_read_input_tokens + cache_creation_input_tokens` 是完整输入，其中官方当前说明 creation 为零。 [DeepSeek Messages 用量](https://api-docs.deepseek.com/guides/anthropic_api/) · [DeepSeek 思考模式](https://api-docs.deepseek.com/guides/thinking_mode/)
 
 ### GLM-5.4 · 智谱 Anthropic Messages
 
-- 智谱的 Chat Completions 指南说明有隐式缓存，返回 §usage.prompt_tokens_details.cached_tokens§。同一平台的 Messages 兼容指南确认接入地址，但公开说明未规定该路由上等价字段、缓存控制、TTL 或 Anthropic 签名绑定的完整语义。先使用稳定前缀、只追加历史和本地检查点。只有当前端点回执证实的缓存字段进入归一计量。数据缺失标为未知。 [智谱缓存](https://docs.bigmodel.cn/cn/guide/capabilities/cache) · [智谱 Messages 兼容](https://docs.bigmodel.cn/cn/guide/develop/claude/introduction)
+- 智谱的 Chat Completions 指南说明有隐式缓存，返回 `usage.prompt_tokens_details.cached_tokens`。同一平台的 Messages 兼容指南确认接入地址，但公开说明未规定该路由上等价字段、缓存控制、TTL 或 Anthropic 签名绑定的完整语义。先使用稳定前缀、只追加历史和本地检查点。只有当前端点回执证实的缓存字段进入归一计量。数据缺失标为未知。 [智谱缓存](https://docs.bigmodel.cn/cn/guide/capabilities/cache) · [智谱 Messages 兼容](https://docs.bigmodel.cn/cn/guide/develop/claude/introduction)
 - 已查三模型 36 份现有评测事件账本。其用量仍是总输入及输出，没有保留缓存明细或可用于复核的原生思考/签名字段。旧回放可验证组装和准入。缓存、签名和连续思考需要新增协议证据。 [用量领域类型](../../../crates/jiguang-core/src/model.rs) · [配对对照](../engineering-acceptance/six-task-paid-results.md)
-- 智谱 GLM-5.4 的原生文档说明强制思考，原生 API 默认保留历史 reasoning。旧付费运行器向 Messages 发送了 §thinking=disabled§，而吉光当前适配器有专门丢弃该组合所返回思考块的路径。这说明旧结果无法证明思考已关或连续推理有效。新增策略前先核对已保存证据与本机协议样本。为这个端点独立覆盖思考块、签名是否出现、工具回填后继续、以及 SSE 用量的合并。获得端点证据后才启用对应原生回放与缓存扩展。回放格式未知时，正常返回可保留已结算的工具事实，在安全边界以本地检查点继续；未结批次遇到不支持的协议状态则给出可恢复原因。 [思考模式](https://docs.bigmodel.cn/cn/guide/capabilities/thinking-mode) · [GLM-5.4 迁移指南](https://docs.bigmodel.cn/cn/guide/start/migrate-to-glm-new) · [原运行器](../../../evals/paired/live.py) · [当前适配器](../../../crates/jiguang-platform/src/providers/messages.rs)
-- Anthropic 官方 Messages 用 §cache_control§ 在 tools、system、messages 顺序上定位前缀，并提供围绕已写断点向前找约 20 个位置的机制。原生 Claude 还按模型区别处理历史思考与签名，部分版本有专门压缩接口。这些机制列为原生 Anthropic 策略的依据，是否适用于兼容端点须各自确认。 [Anthropic Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) · [Anthropic Thinking](https://platform.claude.com/docs/en/build-with-claude/thinking) · [Anthropic Compaction](https://platform.claude.com/docs/en/build-with-claude/compaction)
+- 智谱 GLM-5.4 的原生文档说明强制思考，原生 API 默认保留历史 reasoning。旧付费运行器向 Messages 发送了 `thinking=disabled`，而吉光当前适配器有专门丢弃该组合所返回思考块的路径。这说明旧结果无法证明思考已关或连续推理有效。新增策略前先核对已保存证据与本机协议样本。显式高推理已有单次 SSE 思考块、签名增量和终结用量。下一步独立验证签名的跨轮接受、工具回填后继续、恢复与缓存。获得端点证据后才启用对应的原生回放与缓存扩展。回放格式未知时，正常返回可保留已结算的工具事实，在安全边界以本地检查点继续；未结批次遇到不支持的协议状态则给出可恢复原因。 [思考模式](https://docs.bigmodel.cn/cn/guide/capabilities/thinking-mode) · [GLM-5.4 迁移指南](https://docs.bigmodel.cn/cn/guide/start/migrate-to-glm-new) · [原运行器](../../../evals/paired/live.py) · [当前适配器](../../../crates/jiguang-platform/src/providers/messages.rs)
+- Anthropic 官方 Messages 用 `cache_control` 在 tools、system、messages 顺序上定位前缀，并提供围绕已写断点向前找约 20 个位置的机制。原生 Claude 还按模型区别处理历史思考与签名，部分版本有专门压缩接口。这些机制列为原生 Anthropic 策略的依据，是否适用于兼容端点须各自确认。 [Anthropic Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) · [Anthropic Thinking](https://platform.claude.com/docs/en/build-with-claude/thinking) · [Anthropic Compaction](https://platform.claude.com/docs/en/build-with-claude/compaction)
 
 ### 如何评价缓存与裁剪的取舍
 
@@ -144,12 +202,12 @@ flowchart LR
 
 | 建议记录的事件 | 可查信息 |
 | --- | --- |
-| 策略选择 | 请求模型、实际版本可见性、端点与协议、选中策略、回退级别、能力来源、回放版本。每个 Run 固定一次。 |
-| 请求上下文决策 | 发送前输入估计及方法、有效窗口、计划与实际输出上限、字节、历史段指纹、保留证据引用、裁剪触发原因。 |
+| 策略选择 | 请求模型、可见的实际版本、端点与协议、选中策略、回退级别、能力来源、回放版本、任务目标档位和覆盖来源。每个 Run 固定一次。 |
+| 请求上下文决策 | 最终正文摘要、输入估计和方法、窗口、有效输出及思考配置、字节、历史段指纹、保留的证据、裁剪原因、代理预留。 |
 | 检查点与换窗 | 原窗口和新窗口标识、所用事件游标、保留与移出的批次、原生状态处理方式、最新工作区版本和下个待办。先持久化再使用。 |
-| 用量和停机 | 真实输入/输出、缓存字段和估算误差、未知用量、唯一消费记录、重试或停机原因。明确区分厂商窗口、输出截断、传输大小、显式任务额度、无进展和协议恢复。 |
+| 用量和停机 | 实报输入/输出、思考和缓存分类（未知保留）、实际可见档位（缺省为未知）、估算误差、唯一消费记录、重试或停机原因。分别定位到窗口、输出、HTTP 传输、累计额度、费用或协议回放。 |
 
-### 实施与验收
+### 窗口与代理影子的原阶段安排
 
 | 阶段 | 交付 | 验收 |
 | --- | --- | --- |
@@ -158,6 +216,17 @@ flowchart LR
 | 第三阶段：端点与交付验证 | 在明确授权的计划下测长窗、实际缓存、真实编码和费用，再评审是否切换代理预留。 | 将近窗探针和编码题分别登记。记录首次有效修改、写后验证、独立通过、每轮实报与估计偏差、缓存读、累计估费和停机原因。 |
 
 离线复用 B 阶段三模型归档、C2 字节预留反例和 H4 逐轮审计。选一条具备写入、失败验证、复修和最终验收的连续轨迹，检查恢复后读取正确版本、每次预期修改恰好执行一次，最后通过同一个独立裁判。各类故障注入使用同一候选。C2 的 129,724 是历史本地估计，原预检未发送供应商请求，无法从该次记录确认分词真值。新增摘要模型、缓存预热与题目重跑留待后续。 [长窗实测](stage-b-results.md) · [H4 审计](../engineering-acceptance/h4-turn-audit.md)
+
+### 推理默认与正式计量的实施验收
+
+| 顺序 | 修改与完成条件 |
+| --- | --- |
+| 1. 统一策略与请求装配 | 各入口通过同一策略解析、协议编码和预检。Rust 本地 HTTP 夹具从正常 CLI 的 `run`、`resume` 及最小循环捕获最终正文，而单次探针复用该装配。分别断言 GLM Messages、Flash Messages、Flash Responses 与 Sol Responses 的字段、上限和默认来源。负对照覆盖旧 C2 冻结配置、相同模型名的自定义端点、未知版本、明确不支持档位、工具数为一和不暴露工具的复杂收尾。评测代理核验已登记的策略快照，生产请求与新评测在相同策略下字段逐项一致。 |
+| 2. 验证回放与恢复 | Fake 与已归档 SSE 检查完整思考块、签名、合法工具调用/结果顺序、输出截断、写后恢复及切换模型。对保存下来的思考块只验证类型、顺序、签名和引用，报告记录计数与结论。带工具时要求同一路由至少一次完整调用和结果往返，之后再启用该路由的生产默认。失败恢复记录需要关联同一诊断和目标，另一文件或另一类错误独立记账。 |
+| 3. 影子计量转正式 | 固定构建和最终正文摘要，使用已有账本核对原代理、候选预留与实报。在多轮工具形状之外覆盖密集长文本、非 ASCII、源码转义、缓存、临界窗口、跨价格档和断流。验收项是批准范围内减少可证实的误拦、实报覆盖、缺用量不释放、重复/过期回执只结算一次。另统计普通编码请求的实报与估算比例，验证软触发与实际窗口压力对应。覆盖不足的形状沿用有证据的保守路径。 |
+| 4. 受控真实冻结 C2 | 先跑同构建离线预检，再按用户确认的模型、权限、token 和费用计划运行一次多轮任务。C2 的源树、题面、裁判及权限冻结，测试入口与正常 CLI 共用模型策略。逐次记录方案自动交接、第一笔有效修改、写后复验、最后的构建与独立断言、完整用量和停止归因。新的长任务额度单独明示。旧的 24 次请求、100 次工具等实验值只在复现同一轮时生效。对比旧档时显式报告更改了哪些变量。需要归因推理档位时，另做同模型、同题和同预算的单变量配对。 |
+
+短回合自动降档、按请求动态调节推理强度、基于成本主动缩短窗口、默认跨端点切换、未经验证的原生压缩和新的付费计数均留待单独验收。当前修订确立目标设计，已经记录的历史试验按原设置保留解释。
 
 ### 第一阶段本地结果
 
@@ -206,6 +275,56 @@ B2 的两条请求均为以密集 ASCII 证据为主的单轮 Messages 输入。
 
 B1 和 B2 来自同一类生成夹具。A 阶段和当前 C2 历史仅覆盖通用回退路径，生产近窗形状仍缺独立样本。原代理放行及费率规则沿用，供应商请求为零。复跑时在离线审计增加 `--cache-archive` 和 `--c2-live`，分别指向 A 阶段与 C2 六次续跑的本地归档。 [离线审计入口](../../../evals/paired/audit_proxy_shadow.py) · [补充账本核对](../../../evals/paired/audit_shadow_holdouts.py) · [逐请求校准证据](evidence/0335-shadow-calibration.json)
 
+### JG-0336 · Flash 单次真实近窗验收
+
+以 `ae70465` 校准版本为基础，用新随机种子生成包含首、中、尾三处证据的纯合成数据。单次入口使用原 B2 Gate 的正文、窗口、金额预留与结算逻辑，调度范围限定为这一次 B2。授权费用上限 US$5。离线使用模拟 SSE 验证了成功路径、最终正文 SHA-256 与新账本对齐、越界输入拦截、缺用量时保留预留，以及重复发送拦截。相关离线测试 17 项通过。 [单次入口](../../../evals/paired/run_flash_near_window.py) · [原 Gate](../../../evals/paired/phase_b.py)
+
+向官方 Messages 端点发送一次 `deepseek-flash` 请求。最终正文 **990,344 字节**，形状为单轮密集 ASCII。已从终结 SSE、代理账本与 Rust 账本交叉核对用量。
+
+| 计量口径 | 输入 token | 输出预留或实报 | 费用 |
+| --- | ---: | ---: | ---: |
+| 原代理放行预留 | 994,440 | 4,000 | US$0.303132 |
+| 10% 影子预留 | 1,026,315 | 4,000 | US$0.3126945 |
+| 校准影子预留 | 991,327 | 4,000 | US$0.3021981 |
+| 终结实报与费率折算 | 958,367 | 4,000 | US$0.146117418 |
+
+实报输入含 256 个缓存命中 token。校准预留低于原 **1,000,000** 输入上限，并覆盖实报输入、输出和按官方非高峰费率折算的费用。HTTP 200 和完整用量正常结算。供应商以 `max_tokens` 结束，只返回思考块，最终 JSON 答题验收报 `evidence_not_valid_json`。单次入口停止，剩余请求数为零。这次记录验证了一个新合成样本的影子计量覆盖，答题验收失败。 [单次真实回执证据](evidence/0336-flash-window.json) · [DeepSeek 定价](https://api-docs.deepseek.com/quick_start/pricing/) · [Messages 用量口径](https://api-docs.deepseek.com/guides/anthropic_api/#streaming-and-token-usage)
+
+### GLM-5.4 显式高推理单次验收
+
+Chat Completions 用 `thinking.type=enabled` 和 `reasoning_effort=high`。吉光本次在官方 Messages 协议发送
+`thinking.type=enabled` 和 `output_config.effort=high`。显式高推理在适配器中优先于 Flash 的短输出优化。
+候选使用原 C2 代理的预留与结算规则，显式校验推理参数。本地序列化验收覆盖 GLM 和 Flash，真实请求只用 GLM。
+[智谱 GLM-5.4 迁移指南](https://docs.bigmodel.cn/cn/guide/start/migrate-to-glm-new) · [智谱 ZCode 档位映射](https://zcode.z.ai/en/docs/configuration#effort) · [DeepSeek 思考模式](https://api-docs.deepseek.com/guides/thinking_mode/)
+
+| 指标 | 实测 |
+| --- | --- |
+| 真实请求 / 输出上限 | 1 次 / 32,768 token |
+| 输入预留 / 实报 | 905,919 / 879,854 token |
+| 输出 / 缓存命中 | 967 / 0 token |
+| 费用预留 / 按公开费率折算 | ¥8.164856 / ¥7.065908 |
+| 结果 | HTTP 200，收到思考块，`end_turn`，最终 JSON 通过四项断言 |
+
+合成题要求从首、中、尾状态记录计算剩余预算，并判断下一笔请求能否放行。终结用量完整，响应未回显实际档位。
+本次验证请求参数、长输入下的最终答案和结算。完整 C2 的多轮工具回填、复验与交付需要独立验收。
+[单次入口](../../../evals/paired/run_messages_reasoning.py) · [脱敏证据](evidence/messages-high-glm-once.json) · [智谱 API 定价](https://docs.bigmodel.cn/cn/guide/start/pricing)
+
+### DeepSeek Flash 显式高推理单次复验
+
+沿用 GLM 的合成题、`thinking.type=enabled`、`output_config.effort=high` 与 32,768 token 输出上限。
+最终请求与 GLM 请求只有模型 ID 不同。预检不调用供应商，正式只向 DeepSeek 的官方 Messages 端点发送一次。
+
+| 指标 | 实测 |
+| --- | --- |
+| 返回 | HTTP 200，收到思考块，`end_turn`，最终 JSON 通过四项断言 |
+| 实报输入 / 输出 / 缓存命中 | 878,471 / 339 / 0 token |
+| 思考用量 | 312 token，计入上述 339 输出 token |
+| 耗时 | 6.62 秒 |
+| 费用预留 / 按非高峰费率折算 | US$0.3110973 / US$0.13197405 |
+
+两家均在同一合成样本上通过。单次验收记录协议行为与最终答案。多轮停止、恢复和编码交付由冻结 C2 独立验收。
+[Flash 单次证据](evidence/messages-high-flash-once.json) · [DeepSeek API 定价](https://api-docs.deepseek.com/quick_start/pricing/)
+
 ## 7. JG-0333 独立评审与取舍
 
 两方在桌面端新会话收到相同草案和问题清单，各自读取和回复文件。草案 SHA-256 为 `692d1d09a90c9feff4785bb69dfaeebbfb20b41549806b04fd067647be4c3320`。
@@ -216,3 +335,18 @@ B1 和 B2 来自同一类生成夹具。A 阶段和当前 C2 历史仅覆盖通�
 | ZCode · GLM-5.4 高 | 软触发只省几千 token 却可能破坏长缓存前缀。已有估计上浮可能叠加，跨费率档既能误拦也能误放。建议按高水位和最小降幅触发，先影子核对。 | 采用按模型配置的留白和净降幅，记录已计入的误差，跨计费档保守预留。代理禁止改写正文，评测放行策略另行验收。 |
 
 Antigravity 会话标识为 `4e680e24-71fb-4615-a837-de51ec3cd5cd`。ZCode 新会话的桌面界面未显示会话 ID。两份回执的 SHA-256 分别为 `974dccdfd0147ae83bad36fa98677d1a26432d2d4a316a7e05076571d3b044f7` 和 `50ddf6877b5f9f42e22feee7d60622096016267d439521fa43dbed5d562e7691`。评审结论以源码和现有档案核对，分词实报与缓存收益待后续实测。
+
+
+## 8. 推理默认与预算的独立评审取舍
+
+本轮在已有吉光项目下分别开新会话。两家收到同一份交接文件，分别独立写入报告，再由 Codex 对照仓库源码、供应商文档和脱敏账本核实。本轮追加的模型协议验证为断网重放两份已有 SSE，吉光真实模型请求数为零。
+
+| 评审人 | 重点反馈 | 并入设计的决定 |
+| --- | --- | --- |
+| Antigravity · Gemini 4 Carbon Medium | 生产默认与探针分叉，部分修复模式丢失原生会话，适配器对正式型号和别名分派不一致。指出代理重编码与 Rust/Python 两套总量口径。 | 统一策略装配和规范身份。保持窗口内的授权工具表和原生历史，检查点采用安全的本地恢复。原样发送最终正文，使用同样的用量夹具核对两边记账。跨换窗保留近端原生状态暂缓到单个端点验证后。 |
+| ZCode · GLM-5.4 高 | GLM 的真实 CLI 路径无法使用高推理。短输出挤占答案，输出截断和网络故障共用重试次数。提醒软压缩可能随编码 token 高估而提前，生产直接 CLI 缺硬费用额度。 | 显式配置推理和输出，区分恢复原因与任务总限额。软触发采用经同类回执核对的占用率。评测与自动执行按明示费用许可，新增生产额度可见性及可执行的费用上限。 |
+| Codex 本地核对 | 历史 C2 配置限制了 GLM，DeepSeek 的 CLI 默认 Responses 路由会发送 `reasoning.effort=none`，Sol 的无状态入口未索取加密推理。原始 GLM 和 Flash SSE 均通过当前 Rust 解析器。 | 区分原始回包可解析、工具结果回填成功、完整任务通过三个门槛。固定官方连接的参数，包括支持的截断、回放和服务档，再通过真实 CLI 验收。 |
+
+两方都支持明确的高推理配置和足够输出。**32,768** 是本轮采用的初始计划值，后续用有工具、多轮的终结回执校准。对 ZCode 提议的统一有限请求数，本设计优先采用按任务明确的预算与时间边界。单条 C2 的估算误差用于回放负对照，对多轮编码形态的普遍误差与缓存收益继续取证。现有权限边界、写入前置条件和快照绑定验收继续作为硬约束。
+
+交接文件 SHA-256 为 `449a8071ba1d5b0eeba5a4da421a5d5b6e63741b4a38c870d7f58e32f1a9bc2f`。Antigravity 会话标识为 `a4fc3422-e0c1-4a01-97d5-4f59fdc29538`，报告 SHA-256 为 `01c5f0ce27a782175ff47b117a67cea61eaacc2fb1f95e06c012b2d48217390d`。ZCode 桌面会话未显示 ID，报告 SHA-256 为 `5c48d8f16ba865e48616dffa3d614f54784ddc46e5735a7adfdc47d786fc1c68`。

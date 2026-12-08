@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use crate::model::{InputTokenEstimate, MessagesVendor, ModelBinding};
 
 pub const OPENAI_ENDPOINT: &str = "https://api.openai.com/v1/responses";
+pub const DEEPSEEK_ENDPOINT: &str = "https://api.deepseek.com/responses";
 pub const DEEPSEEK_MESSAGES_ENDPOINT: &str = "https://api.deepseek.com/anthropic/v1/messages";
 pub const BIGMODEL_MESSAGES_ENDPOINT: &str = "https://open.bigmodel.cn/api/anthropic/v1/messages";
 
@@ -103,10 +104,67 @@ impl ModelWindow {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ModelContextPolicy {
+    #[serde(default, skip_serializing_if = "RequestPolicy::is_legacy")]
+    pub request: RequestPolicy,
     pub strategy: ContextStrategy,
     pub selection: PolicyMatch,
     pub reference_model: Option<String>,
     pub window: Option<ModelWindow>,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RequestPolicy {
+    #[default]
+    Legacy,
+    HighReasoningV1,
+}
+
+impl RequestPolicy {
+    pub const HIGH_OUTPUT: u64 = 32_768;
+
+    pub fn is_legacy(&self) -> bool {
+        *self == Self::Legacy
+    }
+
+    /// Only registered model/endpoint pairs inherit the new coding default.
+    pub fn for_coding(binding: &ModelBinding) -> Self {
+        match binding {
+            ModelBinding::Messages {
+                vendor,
+                model,
+                endpoint,
+                thinking,
+                ..
+            } if *thinking == crate::model::MessagesThinking::Enabled
+                && Self::supports_messages(*vendor, model, endpoint) =>
+            {
+                Self::HighReasoningV1
+            }
+            ModelBinding::Responses {
+                model, endpoint, ..
+            } if model == SOL.reference && endpoint == OPENAI_ENDPOINT => Self::HighReasoningV1,
+            ModelBinding::DeepSeek {
+                model, endpoint, ..
+            } if is_flash_model(model) && endpoint == DEEPSEEK_ENDPOINT => Self::HighReasoningV1,
+            _ => Self::Legacy,
+        }
+    }
+
+    pub fn supports_messages(vendor: MessagesVendor, model: &str, endpoint: &str) -> bool {
+        match vendor {
+            MessagesVendor::Anthropic => {
+                model == GLM.reference && endpoint == BIGMODEL_MESSAGES_ENDPOINT
+            }
+            MessagesVendor::DeepSeek => {
+                is_flash_model(model) && endpoint == DEEPSEEK_MESSAGES_ENDPOINT
+            }
+        }
+    }
+}
+
+pub fn is_flash_model(model: &str) -> bool {
+    model == FLASH.reference || FLASH.alias == Some(model)
 }
 
 impl ModelContextPolicy {
@@ -137,6 +195,7 @@ impl ModelContextPolicy {
 impl Default for ModelContextPolicy {
     fn default() -> Self {
         Self {
+            request: RequestPolicy::Legacy,
             strategy: ContextStrategy::ProtocolDefaultV1,
             selection: PolicyMatch::ProtocolDefault,
             reference_model: None,
@@ -156,6 +215,7 @@ struct Registration {
 impl Registration {
     fn policy(&self, selection: PolicyMatch, window: Option<ModelWindow>) -> ModelContextPolicy {
         ModelContextPolicy {
+            request: RequestPolicy::Legacy,
             strategy: self.strategy,
             selection,
             reference_model: Some(self.reference.into()),
@@ -197,6 +257,15 @@ fn registration(binding: &ModelBinding) -> Option<(&str, Family)> {
             Family {
                 versions: &[GLM],
                 revision: glm_revision,
+            },
+        )),
+        ModelBinding::DeepSeek {
+            model, endpoint, ..
+        } if endpoint == DEEPSEEK_ENDPOINT => Some((
+            model,
+            Family {
+                versions: &[FLASH],
+                revision: flash_revision,
             },
         )),
         _ => None,

@@ -11,10 +11,13 @@ import phase_c as phase
 import phase_c_judge as judge
 
 
-def synthetic_sse(blocks):
+def synthetic_sse(blocks, *, binding=phase.BINDING):
     stop = "tool_use" if any(block["type"] == "tool_use" for block in blocks) else "end_turn"
-    frames = [{"type": "message_start", "message": {"role": "assistant", "model": "glm-5.4",
-               "content": [], "usage": {"input_tokens": 500, "output_tokens": 1}}}]
+    usage = {"input_tokens": 500, "output_tokens": 1}
+    if binding.model == "deepseek-flash":
+        usage["cache_read_input_tokens"] = 0
+    frames = [{"type": "message_start", "message": {"role": "assistant", "model": binding.model,
+               "content": [], "usage": usage}}]
     for index, block in enumerate(blocks):
         frames.extend([{"type": "content_block_start", "index": index, "content_block": block},
                        {"type": "content_block_stop", "index": index}])

@@ -55,6 +55,8 @@ pub(super) async fn drive(
         model.preserves_request_prefix(),
     );
     let mut retries = 0;
+    let mut output_retries = 0;
+    let mut planned_output = run.budget.initial_output();
     let mut previous_prefix = Vec::new();
     let mut gate = completion_gate.then(CompletionGate::default);
     loop {
@@ -73,7 +75,11 @@ pub(super) async fn drive(
                 gate.as_ref().map_or(&[], |gate| gate.feedback.as_slice()),
             ),
             tools: &specs,
-            max_output_tokens: run.budget.initial_output().min(remaining),
+            max_output_tokens: if run.budget.request_policy().is_legacy() {
+                planned_output.min(remaining)
+            } else {
+                planned_output
+            },
             allow_tools: ledger.run_tools < run.budget.tools,
         };
         let (bytes, reservation) = match prepare(model, request, remaining, &run.budget) {
@@ -104,12 +110,25 @@ pub(super) async fn drive(
         }
         let reply = match reply {
             Ok(reply) => reply,
-            Err(error) => match retry(error, work, &mut retries).await {
-                Ok(()) => continue,
-                Err(end) => return Ok(end),
-            },
+            Err(error) => {
+                let attempts =
+                    if error.hit_output_limit() && !run.budget.request_policy().is_legacy() {
+                        planned_output = planned_output
+                            .saturating_mul(2)
+                            .min(run.budget.max_output());
+                        &mut output_retries
+                    } else {
+                        &mut retries
+                    };
+                match retry(error, work, attempts).await {
+                    Ok(()) => continue,
+                    Err(end) => return Ok(end),
+                }
+            }
         };
         retries = 0;
+        output_retries = 0;
+        planned_output = run.budget.initial_output();
         let calls = match reply.turn {
             ModelTurn::Finish { message } => {
                 let Some(gate) = &mut gate else {
@@ -347,8 +366,11 @@ fn prepare(
 ) -> Result<(Vec<u8>, Option<TokenReservation>), TurnResult> {
     let max_bytes = budget.input_bytes;
     let window = budget.window();
-    let minimum_window_output =
-        ModelWindow::minimum_reply_output(budget.initial_output(), request.allow_tools);
+    let minimum_window_output = if budget.request_policy().is_legacy() {
+        ModelWindow::minimum_reply_output(budget.initial_output(), request.allow_tools)
+    } else {
+        request.max_output_tokens
+    };
     loop {
         let bytes = model
             .prepare(&request)
@@ -380,7 +402,11 @@ fn prepare(
             ));
         }
         let affordable = remaining.saturating_sub(input.tokens).min(window_room);
-        let minimum_output = window.map_or(MIN_OUTPUT, |_| minimum_window_output);
+        let minimum_output = if window.is_some() || !budget.request_policy().is_legacy() {
+            minimum_window_output
+        } else {
+            MIN_OUTPUT
+        };
         if affordable < minimum_output {
             return Err((
                 RunOutcome::BudgetExhausted,

@@ -1,3 +1,4 @@
+use crate::context::ModelRequest;
 use std::cell::Cell;
 
 use crate::{
@@ -290,6 +291,7 @@ pub(super) enum CliDependencyEdit {
 
 #[derive(Clone, Copy)]
 pub(super) struct RequestLimits<'a> {
+    pub(super) verified_resume: bool,
     pub(super) input_bytes: usize,
     pub(super) previous_prefix: &'a [String],
     pub(super) window: Option<crate::model_policy::ModelWindow>,
@@ -1033,6 +1035,21 @@ impl<'a, 'r> RequestMode<'a, 'r> {
     }
 }
 
+fn append_focused_context<'a>(focused: &mut ModelRequest<'a>, mut history: ModelRequest<'a>) {
+    history
+        .items
+        .extend(focused.items.drain(..).filter_map(|item| match item {
+            PromptItem::Instructions(text) | PromptItem::StableInstructions(text) => {
+                Some(PromptItem::Feedback(text.into()))
+            }
+            PromptItem::AssistantReplay(_)
+            | PromptItem::ToolCall(_)
+            | PromptItem::ToolResult { .. } => None,
+            item => Some(item),
+        }));
+    focused.items = history.items;
+}
+
 fn cli_source_coverage(facts: &serde_json::Value) -> SourceCoverage {
     let mut coverage = SourceCoverage::default();
     let sources = facts["current_behavior_and_cli_source"]["source"]
@@ -1227,6 +1244,7 @@ fn prepare_candidate(
     let original_history = context.history;
     let original_omitted = context.omitted_tool_exchanges;
     let RequestLimits {
+        verified_resume,
         input_bytes,
         previous_prefix: _,
         window,
@@ -1260,7 +1278,12 @@ fn prepare_candidate(
     let mut native_boundary = native_history_start;
     let mut checkpoint_reason = None;
     let mut checkpoint_source_bytes = CHECKPOINT_SOURCE_BYTES;
-    let preferred_output = output_budget.min(remaining_tokens);
+    let preserve_output = !model.request_policy().is_legacy();
+    let preferred_output = if preserve_output {
+        output_budget
+    } else {
+        output_budget.min(remaining_tokens)
+    };
     let preserves_request_prefix = model.preserves_request_prefix();
     let repair_without_inspection = repair.and_then(RepairView::without_sibling_inspection);
     let repair = if remaining_requests <= 1 {
@@ -1665,21 +1688,28 @@ fn prepare_candidate(
             });
     let mut focused_review_repair = false;
     loop {
-        let uses_window_history = matches!(mode, RequestMode::Full { .. }) && through.is_some();
+        let window_cut = through.filter(|_| {
+            matches!(mode, RequestMode::Full { .. })
+                || (preserve_output && !preserves_request_prefix)
+        });
+        let uses_window_history = window_cut.is_some();
+        let window_request = |cut| {
+            let native_from = if through == checkpoint_through {
+                native_boundary
+            } else {
+                context.history.len()
+            };
+            context.window_request(
+                scope,
+                output_tokens,
+                cut,
+                native_from,
+                checkpoint_source_bytes,
+            )
+        };
         let mut input = match mode {
             RequestMode::Full { .. } if uses_window_history => {
-                let native_from = if through == checkpoint_through {
-                    native_boundary
-                } else {
-                    context.history.len()
-                };
-                context.window_request(
-                    scope,
-                    output_tokens,
-                    through.unwrap_or_default(),
-                    native_from,
-                    checkpoint_source_bytes,
-                )
+                window_request(through.unwrap_or_default())
             }
             RequestMode::Full {
                 tighten_source_view: true,
@@ -1813,6 +1843,20 @@ fn prepare_candidate(
                 compact || review_near_limit,
             ),
         };
+        if let Some(cut) = window_cut.filter(|_| !matches!(mode, RequestMode::Full { .. })) {
+            // Preserve settled native tool batches while retaining the focused mode's
+            // tool policy. Its trusted step instructions belong at the current turn.
+            append_focused_context(&mut input, window_request(cut));
+        }
+        if verified_resume {
+            // Keep definitions for native history. The wire choice and runtime
+            // completion gate both prohibit new tools.
+            input.tools = context.tools;
+            input.allow_tools = false;
+            input.items.push(PromptItem::Feedback(
+                r#"Recovered the exact workspace with current passing checks. Close out that snapshot without running tools or editing. Review the retained evidence. Reply with only {"outcome":"finish","message":"..."} or {"outcome":"needs_input","message":"..."} for a concrete remaining gap."#.into(),
+            ));
+        }
         let tool_recovery_batch = recovery.and_then(|(id, batch)| {
             Context::append_tool_recovery(&mut input, batch);
             (input.allow_tools && !input.tools.is_empty()).then_some(id)
@@ -1827,12 +1871,17 @@ fn prepare_candidate(
             }
             workflow::assemble_tools(&mut input)
         });
+        if preserve_output {
+            input.max_output_tokens = preferred_output;
+        }
         let output_budget_for_mode = input.max_output_tokens;
-        let completion_only = mode.completion_only();
-        let review_decision = matches!(
-            mode,
-            RequestMode::ReviewDecision { .. } | RequestMode::RetainedReview(..)
-        ) && context.profile.uses_version_id();
+        let completion_only = verified_resume || mode.completion_only();
+        let review_decision = !verified_resume
+            && matches!(
+                mode,
+                RequestMode::ReviewDecision { .. } | RequestMode::RetainedReview(..)
+            )
+            && context.profile.uses_version_id();
         let verification_edit_ready = matches!(
             mode,
             RequestMode::VerificationRepair {
@@ -1953,7 +2002,9 @@ fn prepare_candidate(
                 cap: byte_limit,
             }
         } else {
-            let minimum_output = if uses_window_history {
+            let minimum_output = if preserve_output {
+                output_budget_for_mode
+            } else if uses_window_history {
                 mode.minimum_output(output_budget, context, first_edit)
             } else if focused_review_repair {
                 // This request offers a bounded edit with the current test and no inspection.
@@ -3032,6 +3083,7 @@ mod tests {
             client: WireFixture.client_id(),
         };
         let limits = RequestLimits {
+            verified_resume: false,
             previous_prefix: &[],
             input_bytes: usize::MAX,
             window: None,
@@ -3410,6 +3462,7 @@ mod tests {
         });
         let window = policy.window.unwrap();
         let limits = RequestLimits {
+            verified_resume: false,
             input_bytes: expanded.len(),
             previous_prefix: &prefix,
             window: Some(window),
@@ -3470,14 +3523,17 @@ mod tests {
                 ..limits
             },
             RequestLimits {
+                verified_resume: false,
                 previous_prefix: &[],
                 ..limits
             },
             RequestLimits {
+                verified_resume: false,
                 previous_prefix: &different,
                 ..limits
             },
             RequestLimits {
+                verified_resume: false,
                 previous_prefix: &original_best,
                 ..limits
             },
@@ -3581,6 +3637,7 @@ mod tests {
             recovery_start: None,
         };
         let limits = RequestLimits {
+            verified_resume: false,
             previous_prefix: &[],
             input_bytes: usize::MAX,
             window: None,
@@ -3806,6 +3863,7 @@ mod tests {
             scope,
             &WireFixture,
             RequestLimits {
+                verified_resume: false,
                 previous_prefix: &[],
                 input_bytes: usize::MAX,
                 window: None,
@@ -3926,6 +3984,7 @@ mod tests {
         let calibration = InputCalibration::new(false);
         let review_usage = ReviewUsage::default();
         let settings = |input_bytes| RequestLimits {
+            verified_resume: false,
             previous_prefix: &[],
             input_bytes,
             window: None,
@@ -4090,6 +4149,7 @@ mod tests {
             scope,
             &WireFixture,
             RequestLimits {
+                verified_resume: false,
                 previous_prefix: &[],
                 input_bytes: 32_000,
                 window: None,
@@ -4129,6 +4189,7 @@ mod tests {
             scope,
             &WireFixture,
             RequestLimits {
+                verified_resume: false,
                 previous_prefix: &[],
                 input_bytes: 32_000,
                 window: None,
@@ -4293,6 +4354,7 @@ mod tests {
             scope,
             &WireFixture,
             RequestLimits {
+                verified_resume: false,
                 previous_prefix: &[],
                 input_bytes: 12_000,
                 window: None,

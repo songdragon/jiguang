@@ -3,11 +3,16 @@ use std::io::{self, Read};
 
 use jiguang_core::{
     context::{ModelRequest, PromptItem},
-    model::{MessagesThinking, MessagesVendor, ModelAdapter},
-    model_policy::{BIGMODEL_MESSAGES_ENDPOINT, DEEPSEEK_MESSAGES_ENDPOINT, OPENAI_ENDPOINT},
+    model::{MessagesThinking, MessagesVendor, ModelAdapter, ModelBinding},
+    model_policy::{
+        BIGMODEL_MESSAGES_ENDPOINT, DEEPSEEK_MESSAGES_ENDPOINT, OPENAI_ENDPOINT, RequestPolicy,
+    },
     tool_specs::ToolSpec,
 };
-use jiguang_platform::providers::{messages::Messages, responses::Responses};
+use jiguang_platform::{
+    providers::{messages::Messages, responses::Responses},
+    storage::replay::PrivateReplayStore,
+};
 use serde_json::{Value, json};
 
 fn encode(adapter: &impl ModelAdapter, args: &Value) -> Result<Value, String> {
@@ -32,18 +37,76 @@ fn encode(adapter: &impl ModelAdapter, args: &Value) -> Result<Value, String> {
             "additionalProperties": false,
         }),
     }];
+    let reasoning_probe = args["reasoning_probe"].as_bool().unwrap_or(false);
     let bytes = adapter
         .prepare(&ModelRequest {
             items: vec![
                 PromptItem::StableInstructions(system),
                 PromptItem::Feedback(prompt.into()),
             ],
-            tools: &tools,
-            max_output_tokens: 2_000,
-            allow_tools: true,
+            tools: if reasoning_probe { &[] } else { &tools },
+            max_output_tokens: if reasoning_probe {
+                RequestPolicy::HIGH_OUTPUT
+            } else {
+                2_000
+            },
+            allow_tools: !reasoning_probe,
         })
         .map_err(|error| error.message)?;
-    serde_json::from_slice(&bytes).map_err(|error| error.to_string())
+    let body = serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
+    if reasoning_probe {
+        let wire = std::str::from_utf8(&bytes).map_err(|error| error.to_string())?;
+        return Ok(
+            json!({"body": body, "wire": wire, "estimate": adapter.estimate_window_input(&bytes)}),
+        );
+    }
+    Ok(body)
+}
+
+fn encode_messages(
+    vendor: MessagesVendor,
+    endpoint: &str,
+    model: &str,
+    args: &Value,
+) -> Result<Value, String> {
+    let high = args["reasoning_probe"].as_bool().unwrap_or(false);
+    if high || vendor == MessagesVendor::DeepSeek {
+        // The adapter requires a private store whenever thinking is enabled.
+        let dir = tempfile::tempdir().map_err(|error| error.to_string())?;
+        let replay = PrivateReplayStore::open(dir.path().join("unused"))?;
+        let adapter = Messages::new(
+            vendor,
+            endpoint,
+            model,
+            None,
+            MessagesThinking::Enabled,
+            Some(replay),
+        )?;
+        let binding = ModelBinding::Messages {
+            vendor,
+            model: model.into(),
+            endpoint: endpoint.into(),
+            api_key_env: None,
+            thinking: MessagesThinking::Enabled,
+        };
+        let adapter = if high {
+            adapter.with_request_policy(RequestPolicy::for_coding(&binding))?
+        } else {
+            adapter
+        };
+        return encode(&adapter, args);
+    }
+    encode(
+        &Messages::new(
+            vendor,
+            endpoint,
+            model,
+            None,
+            MessagesThinking::Disabled,
+            None,
+        )?,
+        args,
+    )
 }
 
 fn main() -> Result<(), String> {
@@ -57,33 +120,16 @@ fn main() -> Result<(), String> {
             &Responses::new(OPENAI_ENDPOINT, "gpt-6.2-sol", None)?,
             &args,
         ),
-        Some("deepseek-flash") => {
-            // The adapter requires a private store whenever thinking is enabled.
-            let dir = tempfile::tempdir().map_err(|error| error.to_string())?;
-            let replay = jiguang_platform::storage::replay::PrivateReplayStore::open(
-                dir.path().join("unused"),
-            )?;
-            encode(
-                &Messages::new(
-                    MessagesVendor::DeepSeek,
-                    DEEPSEEK_MESSAGES_ENDPOINT,
-                    "deepseek-flash",
-                    None,
-                    MessagesThinking::Enabled,
-                    Some(replay),
-                )?,
-                &args,
-            )
-        }
-        Some("glm-5.4") => encode(
-            &Messages::new(
-                MessagesVendor::Anthropic,
-                BIGMODEL_MESSAGES_ENDPOINT,
-                "glm-5.4",
-                None,
-                MessagesThinking::Disabled,
-                None,
-            )?,
+        Some("deepseek-flash") => encode_messages(
+            MessagesVendor::DeepSeek,
+            DEEPSEEK_MESSAGES_ENDPOINT,
+            "deepseek-flash",
+            &args,
+        ),
+        Some("glm-5.4") => encode_messages(
+            MessagesVendor::Anthropic,
+            BIGMODEL_MESSAGES_ENDPOINT,
+            "glm-5.4",
             &args,
         ),
         _ => Err("Model is outside the Stage A manifest.".into()),

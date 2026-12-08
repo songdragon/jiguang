@@ -102,12 +102,23 @@ pub(super) fn is_missing(root: &Path, path: &Path) -> bool {
 
 /// Check an empty listing scope without following symlinks or enumerating its contents.
 pub(super) fn is_directory(root: &Path, path: &Path) -> io::Result<bool> {
+    Ok(workspace_entry_type(root, path)? == Some(FileType::Directory))
+}
+
+pub(super) fn is_search_scope(root: &Path, path: &Path) -> io::Result<bool> {
+    Ok(matches!(
+        workspace_entry_type(root, path)?,
+        Some(FileType::Directory | FileType::RegularFile)
+    ))
+}
+
+fn workspace_entry_type(root: &Path, path: &Path) -> io::Result<Option<FileType>> {
     let entry = parent(root, path, false).and_then(|(dir, name)| {
         fs::statat(&dir, name, AtFlags::SYMLINK_NOFOLLOW).map_err(io_error)
     });
     match entry {
-        Ok(stat) => Ok(FileType::from_raw_mode(stat.st_mode) == FileType::Directory),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+        Ok(stat) => Ok(Some(FileType::from_raw_mode(stat.st_mode))),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error),
     }
 }

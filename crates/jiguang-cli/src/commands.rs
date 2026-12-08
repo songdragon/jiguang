@@ -11,6 +11,7 @@ use jiguang_core::{
     completion,
     event::{Event, EventStore, Ledger},
     model::{MessagesThinking, MessagesVendor, ModelAdapter, ModelBinding, ModelTurn},
+    model_policy::{BIGMODEL_MESSAGES_ENDPOINT, RequestPolicy, is_flash_model},
     ports::{Effect, ToolCall, ToolExchange, ToolExecutor, ToolStatus, WorkControl, WorkStop},
     profile::ProfileId,
     run::{
@@ -117,7 +118,10 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
             let profile_choice = model.profile;
             let model = model.binding(None)?;
             let profile = resolve_profile(profile_choice, &model, None)?;
-            let budget = budget.apply(Budget::for_model(&model), &model);
+            let budget = budget.apply(
+                Budget::for_model(&model).with_coding_requests(&model),
+                &model,
+            );
             let settings = RunSettings {
                 model,
                 profile,
@@ -165,9 +169,13 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
                 }
                 explicit => explicit,
             };
+            let explicitly_selected = model.model.is_some();
             let model = model.binding(previous.as_ref().map(|settings| &settings.model))?;
             let profile = resolve_profile(profile_choice, &model, previous.as_ref())?;
-            let budget = budget.apply_to_resume(previous, &model);
+            let mut budget = budget.apply_to_resume(previous, &model);
+            if explicitly_selected {
+                budget = budget.with_coding_requests(&model);
+            }
             let mut user_input = ledger
                 .run
                 .as_ref()
@@ -332,6 +340,11 @@ impl ModelOptions {
                 "DEEPSEEK_API_KEY",
                 Some(MessagesVendor::DeepSeek),
             ),
+            (Provider::BigModel, None | Some(ProtocolChoice::Messages)) => (
+                BIGMODEL_MESSAGES_ENDPOINT,
+                "GLM_API_KEY",
+                Some(MessagesVendor::Anthropic),
+            ),
             (Provider::Anthropic, None | Some(ProtocolChoice::Messages)) => (
                 ANTHROPIC_ENDPOINT,
                 "ANTHROPIC_API_KEY",
@@ -346,16 +359,25 @@ impl ModelOptions {
             .or_else(|| (endpoint == default_endpoint).then(|| default_key.into()));
         if let Some(vendor) = messages_vendor {
             let prefix_bound = Messages::requires_prefix_replay(vendor, &model);
+            let registered_coding = RequestPolicy::supports_messages(vendor, &model, &endpoint);
+            if provider == Provider::BigModel
+                && registered_coding
+                && self.thinking == Some(ThinkingChoice::Disabled)
+            {
+                return Err("Official GLM-5.4 requires thinking to be enabled.".into());
+            }
             let thinking = match self.thinking {
+                None if registered_coding => MessagesThinking::Enabled,
                 Some(ThinkingChoice::Enabled)
-                    if vendor == MessagesVendor::DeepSeek
-                        && matches!(model.as_str(), "deepseek-flash" | "deepseek-v4-pro") =>
+                    if registered_coding
+                        || (vendor == MessagesVendor::DeepSeek
+                            && (is_flash_model(&model) || model == "deepseek-v4-pro")) =>
                 {
                     MessagesThinking::Enabled
                 }
                 Some(ThinkingChoice::Enabled) => {
                     return Err(
-                        "Enabled thinking requires DeepSeek Flash or V4 Pro on Messages.".into(),
+                        "Enabled thinking requires an official GLM-5.4 route or DeepSeek Flash/V4 Pro on Messages.".into(),
                     );
                 }
                 Some(ThinkingChoice::Adaptive)
@@ -781,22 +803,7 @@ async fn execute(
         | ModelBinding::DeepSeek {
             model, endpoint, ..
         } => {
-            let mut adapter = if matches!(run.model, ModelBinding::DeepSeek { .. }) {
-                Responses::for_deepseek(endpoint, model, key)?
-            } else {
-                let adapter = Responses::new(endpoint, model, key)?;
-                let use_replay = run.budget.model_policy.as_ref().is_some_and(|policy| {
-                    policy.strategy == jiguang_core::model_policy::ContextStrategy::OpenAiSolV1
-                        && policy.selection == jiguang_core::model_policy::PolicyMatch::Exact
-                });
-                if use_replay {
-                    adapter.with_replay(PrivateReplayStore::open(
-                        task_state.join("private-model-replay"),
-                    )?)
-                } else {
-                    adapter
-                }
-            };
+            let mut adapter = responses_adapter(&run, model, endpoint, key, &task_state)?;
             drive(
                 ledger,
                 store,
@@ -822,7 +829,8 @@ async fn execute(
                     task_state.join("private-model-replay"),
                 )?)
             };
-            let mut adapter = Messages::new(*vendor, endpoint, model, key, *thinking, replay)?;
+            let mut adapter = Messages::new(*vendor, endpoint, model, key, *thinking, replay)?
+                .with_request_policy(run.budget.request_policy())?;
             drive(
                 ledger,
                 store,
@@ -837,6 +845,34 @@ async fn execute(
     };
     render::report(&report, &artifacts);
     Ok(report.outcome)
+}
+
+fn responses_adapter(
+    run: &Run,
+    model: &str,
+    endpoint: &str,
+    key: Option<String>,
+    task_state: &Path,
+) -> Result<Responses, String> {
+    use jiguang_core::model_policy::{ContextStrategy, PolicyMatch};
+
+    let adapter = if matches!(run.model, ModelBinding::DeepSeek { .. }) {
+        Responses::for_deepseek(endpoint, model, key)?
+    } else {
+        Responses::new(endpoint, model, key)?
+    };
+    let policy = run.budget.request_policy();
+    let legacy_sol_replay = run.budget.model_policy.as_ref().is_some_and(|context| {
+        context.strategy == ContextStrategy::OpenAiSolV1 && context.selection == PolicyMatch::Exact
+    });
+    let adapter = if !policy.is_legacy() || legacy_sol_replay {
+        adapter.with_replay(PrivateReplayStore::open(
+            task_state.join("private-model-replay"),
+        )?)
+    } else {
+        adapter
+    };
+    adapter.with_request_policy(policy)
 }
 
 fn early_stop(stop: WorkStop) -> RunOutcome {
@@ -985,7 +1021,10 @@ async fn demo(
         }));
         ScriptedModel::new(script)
     });
-    let budget = budget.apply(Budget::for_model(&binding), &binding);
+    let budget = budget.apply(
+        Budget::for_model(&binding).with_coding_requests(&binding),
+        &binding,
+    );
     let run = NewRun {
         run_loop: RunLoop::Jiguang,
         settings: RunSettings {
@@ -1114,6 +1153,142 @@ mod tests {
         assert_eq!(
             resolve_profile(None, &glm, Some(&old)).unwrap(),
             ProfileId::BaselineV1
+        );
+    }
+
+    #[test]
+    fn normal_model_binding_selects_high_reasoning_only_on_registered_routes() {
+        use clap::Parser;
+        use jiguang_core::context::{ModelRequest, PromptItem};
+        use serde_json::{Value, json};
+
+        for (provider, model, endpoint, key, extra) in [
+            (
+                "bigmodel",
+                "glm-5.4",
+                BIGMODEL_MESSAGES_ENDPOINT,
+                "GLM_API_KEY",
+                vec![],
+            ),
+            (
+                "deepseek",
+                "deepseek-v4.1-flash-1017",
+                DEEPSEEK_MESSAGES_ENDPOINT,
+                "DEEPSEEK_API_KEY",
+                vec!["--protocol", "messages"],
+            ),
+        ] {
+            let args = [
+                "jiguang",
+                "run",
+                "--provider",
+                provider,
+                "--model",
+                model,
+                "--verify",
+                r#"["/bin/true"]"#,
+                "Fix",
+            ];
+            let cli = Cli::try_parse_from(args.into_iter().chain(extra)).unwrap();
+            let Action::Run { model: options, .. } = cli.action else {
+                panic!("Expected run");
+            };
+            let binding = options.binding(None).unwrap();
+            let budget = Budget::for_model(&binding).with_coding_requests(&binding);
+            assert_eq!(budget.request_policy(), RequestPolicy::HighReasoningV1);
+            let restored: Budget =
+                serde_json::from_value(serde_json::to_value(&budget).unwrap()).unwrap();
+            assert_eq!(restored.request_policy(), budget.request_policy());
+            let ModelBinding::Messages {
+                vendor,
+                thinking,
+                api_key_env,
+                endpoint: actual,
+                ..
+            } = binding
+            else {
+                panic!("Expected Messages");
+            };
+            assert_eq!(actual, endpoint);
+            assert_eq!(api_key_env.as_deref(), Some(key));
+            let replay = tempfile::tempdir().unwrap();
+            let adapter = Messages::new(
+                vendor,
+                endpoint,
+                model,
+                None,
+                thinking,
+                Some(PrivateReplayStore::open(replay.path().join("state")).unwrap()),
+            )
+            .unwrap()
+            .with_request_policy(restored.request_policy())
+            .unwrap();
+            let encoded = adapter
+                .prepare(&ModelRequest {
+                    items: vec![PromptItem::VerifiedCloseout(
+                        "Keep planning if needed".into(),
+                    )],
+                    tools: &[],
+                    max_output_tokens: RequestPolicy::HIGH_OUTPUT,
+                    allow_tools: false,
+                })
+                .unwrap();
+            let body: Value = serde_json::from_slice(&encoded).unwrap();
+            assert_eq!(body["thinking"], json!({"type": "enabled"}));
+            assert_eq!(body["output_config"], json!({"effort": "high"}));
+            assert_eq!(body["max_tokens"], RequestPolicy::HIGH_OUTPUT);
+        }
+    }
+
+    #[test]
+    fn explicit_glm_disable_and_custom_endpoint_do_not_inherit_official_behavior() {
+        use clap::Parser;
+
+        let binding_args = [
+            "jiguang",
+            "run",
+            "--provider",
+            "bigmodel",
+            "--model",
+            "glm-5.4",
+            "--verify",
+            r#"["/bin/true"]"#,
+            "Fix",
+        ];
+        let disabled =
+            Cli::try_parse_from(binding_args.into_iter().chain(["--thinking", "disabled"]))
+                .unwrap();
+        let Action::Run { model, .. } = disabled.action else {
+            panic!("Expected run");
+        };
+        assert!(
+            model
+                .binding(None)
+                .unwrap_err()
+                .contains("requires thinking")
+        );
+        let custom = Cli::try_parse_from(
+            binding_args
+                .into_iter()
+                .chain(["--endpoint", "https://example.invalid/v1/messages"]),
+        )
+        .unwrap();
+        let Action::Run { model, .. } = custom.action else {
+            panic!("Expected run");
+        };
+        let binding = model.binding(None).unwrap();
+        assert!(matches!(
+            binding,
+            ModelBinding::Messages {
+                api_key_env: None,
+                ..
+            }
+        ));
+        assert!(
+            Budget::for_model(&binding)
+                .with_coding_requests(&binding)
+                .request_policy()
+                .is_legacy()
         );
     }
 

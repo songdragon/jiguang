@@ -1,0 +1,56 @@
+{
+  "date": "2026-12-08",
+  "effective_effort_reported": null,
+  "elapsed_seconds": 42.9801,
+  "encoder_sha256": "e6223c4b56d8b43c1e1c04271bf30990197870b6e690f15416366f985f4e96e5",
+  "endpoint": "https://open.bigmodel.cn/api/anthropic/v1/messages",
+  "expected": {
+    "admit": false,
+    "input_shortfall": 41757,
+    "remaining_input": 228753,
+    "remaining_output": 224838
+  },
+  "fee_reserve_cny": "8.164856",
+  "input_reserve": 905919,
+  "live": {
+    "answer": {
+      "admit": false,
+      "input_shortfall": 41757,
+      "remaining_input": 228753,
+      "remaining_output": 224838
+    },
+    "fee_cny": "7.065908",
+    "fee_source": "tariff_upper_bound",
+    "http_status": 200,
+    "model": "glm-5.4",
+    "passed": true,
+    "reason": null,
+    "request_id": "434ce8f9-4cbc-4bfc-b620-d879a131b824",
+    "stop_reason": "end_turn",
+    "thinking_chars": 3010,
+    "usage": {
+      "cache_read": 0,
+      "cache_write": null,
+      "input": 879854,
+      "output": 967
+    }
+  },
+  "mode": "live",
+  "output_config": {
+    "effort": "high"
+  },
+  "output_reserve": 32768,
+  "preflight": {
+    "matched_request_sha256": true,
+    "provider_requests": 0
+  },
+  "provider_requests": 1,
+  "request_bytes": 901025,
+  "request_sha256": "ef57ba6a466b50dafb11a0c79ccd4c28348a61a1ecdae06ae5d95eade2bda158",
+  "response_sha256": "5012107e49dbabbf5f642230510717fa37cfacfffcae6a32bf5d8043da42b2f9",
+  "schema": 1,
+  "thinking": {
+    "type": "enabled"
+  },
+  "unsettled_cny": null
+}

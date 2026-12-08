@@ -6,7 +6,7 @@
 
 ## 当前吉光支持什么
 
-`demo`、`run`、`resume` 支持 Fake、OpenAI Responses 和 DeepSeek Responses。DeepSeek 可用 `--protocol messages` 切换到 Messages。CLI 使用用户提供的模型 ID，具体连接与配置的验收证据见下表。
+`demo`、`run`、`resume` 支持 Fake、OpenAI Responses、DeepSeek Responses 和智谱 Messages。DeepSeek 可用 `--protocol messages` 切换到 Messages。CLI 使用用户提供的模型 ID，具体连接与配置的验收证据见下表。
 
 | 接入 | 明确的模型或配置 | 当前证据 |
 | --- | --- | --- |
@@ -21,6 +21,8 @@
 | DeepSeek Messages | `deepseek-flash`，显式启用思考并选择 `deepseek-flash-messages-v7` | 新一组 `semver 1.0.28` 同题对照，V5 通过 1/3，V7 通过 3/3。V7 的真实写后恢复通过。 [源码保留验收](tasks/foundations/README.md#读改验与模型适配) |
 | Anthropic Messages | `claude-sonnet-5`，显式选择 `--thinking adaptive` | 接入自适应思考和签名回放，官方端点待实测。 [Messages 验收](tasks/foundations/messages-protocol.md) |
 | Anthropic Messages | `claude-sonnet-5-5`，默认自适应思考 | 续跑保留签名前缀，官方端点待实测。 [前缀兼容任务](tasks/foundations/README.md#读改验与模型适配) |
+
+新建复杂任务支持 `--provider bigmodel --model glm-5.4`，使用 `GLM_API_KEY`。吉光的官方 GLM 和 Flash Messages 路径默认开启思考并显式选用 `high`。两家已通过高推理近窗复验，以及包含签名工具回填、写后复验和独立 Rust 行为检查的小题。Flash Responses 和 Sol Responses 的高推理编码已有本地回归。 [实现及真实验收](tasks/JG-0337-model-request-policy/README.md) · [注册策略设计](tasks/context-and-continuity/model-window-design.md#22-推理配置与接口参数)
 
 真实模型基线按端点和有效配置登记。当前的独立验收、恢复和离线证据见 [生产候选评估](tasks/foundations/release-baseline.md) · [评估基线](../evals/baseline.json)。
 

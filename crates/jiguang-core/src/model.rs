@@ -393,6 +393,11 @@ pub trait ModelAdapter {
 
     fn prepare(&self, request: &ModelRequest<'_>) -> Result<Vec<u8>, ModelError>;
 
+    /// Whether admission must keep the planned space for both reasoning and the answer.
+    fn request_policy(&self) -> crate::model_policy::RequestPolicy {
+        crate::model_policy::RequestPolicy::Legacy
+    }
+
     /// Optionally retain a stable wire catalog using a provider-enforced allow-list.
     /// Every originally callable tool and its schema must remain identical.
     fn with_stable_tool_catalog(&self, _prepared: &[u8], _catalog: &[ToolSpec]) -> Option<Vec<u8>> {

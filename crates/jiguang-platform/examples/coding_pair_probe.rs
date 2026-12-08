@@ -125,6 +125,8 @@ struct Case {
     #[serde(default)]
     model: ProbeModel,
     #[serde(default)]
+    coding_requests: bool,
+    #[serde(default)]
     context_window_tokens: Option<u64>,
     #[serde(default)]
     input_bytes: Option<usize>,
@@ -147,7 +149,7 @@ enum ProbeModel {
 }
 
 impl ProbeModel {
-    fn binding(self) -> ModelBinding {
+    fn binding(self, coding_requests: bool) -> ModelBinding {
         let (vendor, model, endpoint, thinking) = match self {
             Self::Sol => {
                 return ModelBinding::Responses {
@@ -166,7 +168,11 @@ impl ProbeModel {
                 MessagesVendor::Anthropic,
                 "glm-5.4",
                 BIGMODEL_MESSAGES_ENDPOINT,
-                MessagesThinking::Disabled,
+                if coding_requests {
+                    MessagesThinking::Enabled
+                } else {
+                    MessagesThinking::Disabled
+                },
             ),
         };
         ModelBinding::Messages {
@@ -182,6 +188,9 @@ impl ProbeModel {
 impl Case {
     fn budget(&self, binding: &ModelBinding, prior: Option<&Run>) -> Budget {
         let mut defaults = Budget::for_model(binding);
+        if self.coding_requests {
+            defaults = defaults.with_coding_requests(binding);
+        }
         if let Some(tokens) = self.context_window_tokens {
             defaults.model_policy = defaults
                 .model_policy
@@ -239,6 +248,7 @@ fn start_ledger(
         {
             current
         }
+        StartMode::ScopedResume if ledger.has_interrupted_verified_snapshot(&current) => current,
         StartMode::RecoverInterrupted
             if ledger.current_report().is_none()
                 && current.head == parent.baseline.head
@@ -329,7 +339,7 @@ async fn main() -> Result<(), String> {
     };
     let current = tools.snapshot(&work).await?;
     let (mut ledger, baseline) = start_ledger(&mut store, &fixture, mode, current)?;
-    let binding = fixture.model.binding();
+    let binding = fixture.model.binding(fixture.coding_requests);
     let budget = fixture.budget(&binding, ledger.run.as_ref());
     let run = Run {
         id: if mode.resumes() {
@@ -364,7 +374,8 @@ async fn main() -> Result<(), String> {
             model, endpoint, ..
         } => {
             let adapter = Responses::new(endpoint, model, None)?
-                .with_replay(PrivateReplayStore::open(replay.clone())?);
+                .with_replay(PrivateReplayStore::open(replay.clone())?)
+                .with_request_policy(run.budget.request_policy())?;
             let bridge = Bridge::new(adapter, &replay, Some(Responses::decode_recorded_sse));
             execute(
                 &mut ledger,
@@ -387,7 +398,8 @@ async fn main() -> Result<(), String> {
             let store_path = (!thinking.is_disabled())
                 .then(|| PrivateReplayStore::open(replay.clone()))
                 .transpose()?;
-            let adapter = Messages::new(*vendor, endpoint, model, None, *thinking, store_path)?;
+            let adapter = Messages::new(*vendor, endpoint, model, None, *thinking, store_path)?
+                .with_request_policy(run.budget.request_policy())?;
             let bridge = Bridge::new(adapter, &replay, Some(Messages::decode_recorded_sse));
             execute(
                 &mut ledger,

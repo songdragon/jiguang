@@ -207,6 +207,50 @@ impl Harness {
 }
 
 #[tokio::test]
+async fn timeout_after_verification_resumes_with_no_tool_execution() {
+    let mut fixture = Harness::new(Budget {
+        steps: 3,
+        ..Budget::default()
+    });
+    fixture
+        .tools
+        .results
+        .extend([ToolStatus::Ok, ToolStatus::Ok]);
+    let write = ModelTurn::tool(ToolCall::WriteFile {
+        path: "fixture.rs".into(),
+        contents: "fixed".into(),
+        expected_sha256: None,
+    });
+    let mut before = Script::new([
+        reply(write, Some(50)),
+        reply(verify(), Some(50)),
+        error(Timeout, "Closeout request timed out", None),
+    ]);
+    let report = fixture.run(&mut before).await;
+    assert_eq!(report.outcome, RunOutcome::BudgetExhausted);
+    let snapshot = fixture.tools.current_snapshot();
+    assert!(fixture.ledger.has_interrupted_verified_snapshot(&snapshot));
+    assert_eq!(report.unmeasured_requests, 1);
+
+    fixture.run.resumed_from = Some(fixture.run.id.clone());
+    fixture.run.id = "closeout-resume".into();
+    fixture.run.baseline = snapshot;
+    let mut after = Script::new([reply(
+        ModelTurn::Finish {
+            message: r#"{"outcome":"finish","message":"Verified patch remains current."}"#.into(),
+        },
+        Some(20),
+    )]);
+    let report = fixture.run(&mut after).await;
+    assert_eq!(report.outcome, RunOutcome::Completed);
+    assert_eq!(report.tools, 0);
+    assert_eq!(report.verified_checks.len(), 1);
+    assert_eq!(fixture.tools.generation, 1);
+    let wire: serde_json::Value = serde_json::from_str(&after.requests[0]).unwrap();
+    assert_eq!(wire["allow_tools"], false);
+}
+
+#[tokio::test]
 async fn measured_receipts_admit_a_regular_request_without_increasing_the_run_budget() {
     let mut fixture = Harness::new(Budget {
         tokens: 9100,

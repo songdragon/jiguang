@@ -12,6 +12,7 @@ import time
 
 import phase_a as api
 import phase_c_judge as judge
+from shadow_meter import DEFAULT_MARGIN_BPS, InputEstimate
 
 BINDING = api.BINDINGS[2]
 CAP = D("33")
@@ -49,23 +50,55 @@ class Gate:
     cost: D = D(0)
     pending: tuple | None = None
     currency_cap: D = CAP
+    high_reasoning: bool = False
+    binding: api.Binding = BINDING
+    meter: object = None
+
+    def reserve_packet(self, packet):
+        if self.meter is None:
+            return self.reserve(json.loads(packet["request"]), packet["estimated_input"])
+        if packet.get("request_policy") != "high_reasoning_v1":
+            raise api.StopStage("request_policy_changed")
+        body = packet["request"].encode("utf-8")
+        reading = self.meter.measure(self.binding, body, api.digest(body))
+        return self.reserve_prepared(body, reading)
+
+    def reserve_prepared(self, body, reading):
+        if reading.get("request_sha256") != api.digest(body) or reading.get("request_bytes") != len(body):
+            raise api.StopStage("final_request_digest_mismatch")
+        if len(body) > 16 * 1024 * 1024:
+            raise ArmLimit("request_body_too_large")
+        estimate = InputEstimate.from_reading(reading)
+        bounded = estimate.reserve(self.binding, lambda item, _: item.tariff, DEFAULT_MARGIN_BPS)
+        request = json.loads(body)
+        if request.get("max_tokens") != estimate.output_limit:
+            raise api.StopStage("metered_output_changed")
+        if any(tool.get("type", "custom") != "custom" for tool in request.get("tools", [])):
+            raise api.StopStage("hosted_tool_not_authorized")
+        return self._reserve(request, body, bounded.input_tokens)
 
     def reserve(self, request, estimate):
+        body = api.wire(request)
+        return self._reserve(request, body, max(estimate, len(body) + api.FRAMING_ALLOWANCE))
+
+    def _reserve(self, request, body, inp):
         if self.pending is not None:
             raise api.StopStage("unknown_usage_reservation_held")
-        if request.get("model") != BINDING.model or request.get("thinking") != {"type": "disabled"}:
+        thinking = "enabled" if self.high_reasoning else "disabled"
+        if request.get("model") != self.binding.model or request.get("thinking") != {"type": thinking}:
             raise api.StopStage("binding_or_thinking_changed")
+        if self.high_reasoning and request.get("output_config") != {"effort": "high"}:
+            raise api.StopStage("reasoning_effort_changed")
         if request.get("stream") is not True:
             raise api.StopStage("stream_configuration_changed")
-        body = api.wire(request)
-        inp = max(estimate, len(body) + api.FRAMING_ALLOWANCE)
         out = api.counter(request.get("max_tokens"))
         if (self.attempts >= self.limits["steps"] or out is None
                 or not 1 <= out <= self.limits["output_per_request"]):
             raise ArmLimit("per_request_or_attempt_cap")
         if self.input + inp > self.limits["input"] or self.output + out > self.limits["output"]:
             raise ArmLimit("directional_token_cap")
-        reserve = (D(8) * inp + D(28) * out) / 1_000_000
+        tariff = self.binding.tariff
+        reserve = (max(tariff[:3]) * inp + tariff[3] * out) / 1_000_000
         if self.pool["held_and_spent"] + reserve > self.currency_cap:
             raise api.StopStage("combined_currency_cap")
         self.pending = inp, out, reserve
@@ -73,12 +106,12 @@ class Gate:
         self.pool["held_and_spent"] += reserve
         return body, self.pending
 
-    def settle(self, usage):
+    def settle(self, usage, *, rate=None):
         if usage is None:
             raise api.StopStage("missing_total_usage")
         inp, out, held = self.pending
         self.pending = None
-        amount, source = usage.cost(BINDING.tariff)
+        amount, source = usage.cost(rate or self.binding.tariff)
         self.pool["held_and_spent"] += amount - held
         self.input += usage.input
         self.output += usage.output
@@ -219,11 +252,15 @@ class Arm:
     resolved_model: str | None = None
 
     def exchange(self, packet):
-        argv = json.loads(packet["request"])
         remaining = min(240, self.deadline-time.monotonic())
         if remaining <= 0:
             raise ArmLimit("wallclock_cap")
-        body, (inp, out, reserve) = self.gate.reserve(argv, packet["estimated_input"])
+        if getattr(self.gate, "meter", None) is not None:
+            body, (inp, out, reserve) = self.gate.reserve_packet(packet)
+        else:
+            body, (inp, out, reserve) = self.gate.reserve(
+                json.loads(packet["request"]), packet["estimated_input"]
+            )
         count = self.gate.attempts
         start = datetime.now(timezone.utc)
         currency = self.binding.currency.lower()
@@ -246,7 +283,17 @@ class Arm:
                            cache_read_tokens=usage.read, cache_write_tokens=usage.write)
                 # A different resolved model may have a different tariff. Keep the hold.
                 self.resolved_model = resolved_model(self.binding, receipt.model, self.resolved_model)
-            amount, source, exceeds = self.gate.settle(usage)
+            if getattr(self.gate, "meter", None) is not None:
+                rate, tariff = api.tariff_for(self.binding, start, datetime.now(timezone.utc), usage)
+                amount, source, exceeds = self.gate.settle(usage, rate=rate)
+                row["tariff"] = tariff
+                detail = receipt.raw_usage.get("output_tokens_details")
+                if isinstance(detail, dict):
+                    thinking = api.counter(detail.get("thinking_tokens", detail.get("reasoning_tokens")))
+                    if thinking is not None and usage is not None and thinking <= usage.output:
+                        row["thinking_tokens"] = thinking
+            else:
+                amount, source, exceeds = self.gate.settle(usage)
             row.update({f"fee_{currency}": str(amount), "fee_source": source})
             if exceeds:
                 raise api.StopStage("reported_usage_exceeded_reservation")

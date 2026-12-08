@@ -2,7 +2,9 @@
 
 use jiguang_core::{
     model::InputTokenEstimate,
-    model_policy::{BIGMODEL_MESSAGES_ENDPOINT, DEEPSEEK_MESSAGES_ENDPOINT, OPENAI_ENDPOINT},
+    model_policy::{
+        BIGMODEL_MESSAGES_ENDPOINT, DEEPSEEK_MESSAGES_ENDPOINT, OPENAI_ENDPOINT, is_flash_model,
+    },
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -65,7 +67,7 @@ pub struct RequestMeasurement<'a> {
 pub fn measure<'a>(model: &'a str, bytes: &[u8]) -> Result<RequestMeasurement<'a>, &'static str> {
     let (protocol, endpoint) = match model {
         "gpt-6.2-sol" => (RequestProtocol::Responses, OPENAI_ENDPOINT),
-        "deepseek-flash" => (RequestProtocol::Messages, DEEPSEEK_MESSAGES_ENDPOINT),
+        model if is_flash_model(model) => (RequestProtocol::Messages, DEEPSEEK_MESSAGES_ENDPOINT),
         "glm-5.4" => (RequestProtocol::Messages, BIGMODEL_MESSAGES_ENDPOINT),
         _ => return Err("unknown_meter_binding"),
     };

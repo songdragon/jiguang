@@ -518,9 +518,11 @@ impl WorkspaceTools<'_> {
                 "Search requires a non-empty, single-line literal.",
             ));
         }
-        let scope = scope.map(Path::new);
+        let scope = scope
+            .filter(|scope| !matches!(*scope, "" | "."))
+            .map(Path::new);
         if let Some(scope) = scope {
-            files::validate_path(scope).map_err(|error| files::tool_io(scope, error))?;
+            Self::validate_search_scope(workspace, scope)?;
         }
         let mut output = String::new();
         let mut hits = 0;
@@ -572,6 +574,21 @@ impl WorkspaceTools<'_> {
             ),
             output,
         ))
+    }
+
+    fn validate_search_scope(workspace: &Workspace, scope: &Path) -> Result<(), ToolResult> {
+        let guidance = r#"Omit path or pass "path":null to search the workspace root. Otherwise pass a workspace-relative file or directory."#;
+        match files::is_search_scope(&workspace.root, scope) {
+            Ok(true) => Ok(()),
+            Ok(false) => Err(input_error(
+                "path",
+                format!("No searchable workspace file or directory matches {scope:?}. {guidance}"),
+            )),
+            Err(error) => Err(input_error(
+                "path",
+                format!("Cannot search workspace path {scope:?}: {error}. {guidance}"),
+            )),
+        }
     }
 
     fn observation(&self, heading: &str, output: String) -> Result<ToolResult, ToolResult> {
@@ -1210,7 +1227,7 @@ mod tests {
     }
 
     #[test]
-    fn list_files_accepts_root_aliases_but_rejects_invalid_scopes() {
+    fn lookup_tools_distinguish_missing_scopes_from_empty_results() {
         let fixture = tempfile::tempdir().unwrap();
         let root = fixture.path().join("work");
         std::fs::create_dir_all(root.join("src")).unwrap();
@@ -1219,7 +1236,7 @@ mod tests {
         std::fs::create_dir(&outside).unwrap();
         std::fs::write(outside.join("private.rs"), "").unwrap();
         std::os::unix::fs::symlink(&outside, root.join("linked")).unwrap();
-        std::fs::write(root.join("src/lib.rs"), "").unwrap();
+        std::fs::write(root.join("src/lib.rs"), "pub fn target() {}").unwrap();
         std::fs::write(root.join("README.md"), "").unwrap();
         assert!(
             std::process::Command::new("git")
@@ -1261,6 +1278,33 @@ mod tests {
         assert!(!bad.output.contains("private.rs"));
         for invalid in ["/", "..", "src/../README.md", ".git"] {
             assert!(WorkspaceTools::list_files(&workspace, Some(invalid), &work).is_err());
+        }
+        for valid in [None, Some(""), Some("."), Some("src"), Some("src/lib.rs")] {
+            let (summary, output) =
+                WorkspaceTools::search(&workspace, "target", valid, &work).unwrap();
+            assert!(summary.starts_with("Matches: 1."), "{valid:?}: {summary}");
+            assert!(output.contains("src/lib.rs"));
+        }
+        for valid in ["empty", "src/lib.rs"] {
+            let (summary, _) =
+                WorkspaceTools::search(&workspace, "absent", Some(valid), &work).unwrap();
+            assert!(summary.starts_with("Matches: 0."));
+        }
+        for invalid in [
+            "null",
+            "{}",
+            "src/missing",
+            "linked",
+            "linked/child",
+            "..",
+            ".git",
+        ] {
+            let failure =
+                WorkspaceTools::search(&workspace, "target", Some(invalid), &work).unwrap_err();
+            assert_eq!(failure.status, ToolStatus::Error);
+            assert_eq!(failure.diagnostics[0].field, "path");
+            assert!(failure.output.contains(r#""path":null"#));
+            assert!(!failure.output.contains("private.rs"));
         }
     }
 

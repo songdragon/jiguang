@@ -20,8 +20,8 @@ use super::protocol::{
 };
 
 pub const ANTHROPIC_ENDPOINT: &str = "https://api.anthropic.com/v1/messages";
-use jiguang_core::model_policy::BIGMODEL_MESSAGES_ENDPOINT;
 pub use jiguang_core::model_policy::DEEPSEEK_MESSAGES_ENDPOINT;
+use jiguang_core::model_policy::{BIGMODEL_MESSAGES_ENDPOINT, RequestPolicy, is_flash_model};
 const FLASH_TIGHT_REVIEW_OUTPUT: u64 = 3072;
 const FLASH_TIGHT_FIRST_EDIT_OUTPUT: u64 = 6000;
 
@@ -31,6 +31,7 @@ pub struct Messages {
     model: String,
     key: Option<String>,
     thinking: MessagesThinking,
+    request_policy: RequestPolicy,
     deepseek_flash: bool,
     prefix_bound: bool,
     replay: Option<PrivateReplayStore>,
@@ -67,7 +68,7 @@ impl Messages {
             if vendor == MessagesVendor::DeepSeek && endpoint == DEEPSEEK_MESSAGES_ENDPOINT {
                 match model {
                     "deepseek-v4-pro" => InputEstimateMethod::DeepSeekV4ProMessages,
-                    "deepseek-flash" => InputEstimateMethod::DeepSeekFlashMessages,
+                    model if is_flash_model(model) => InputEstimateMethod::DeepSeekFlashMessages,
                     _ => InputEstimateMethod::EncodedBytes,
                 }
             } else {
@@ -80,7 +81,8 @@ impl Messages {
             model: model.into(),
             key,
             thinking,
-            deepseek_flash: vendor == MessagesVendor::DeepSeek && model == "deepseek-flash",
+            request_policy: RequestPolicy::Legacy,
+            deepseek_flash: vendor == MessagesVendor::DeepSeek && is_flash_model(model),
             prefix_bound,
             replay,
             input_estimate_method,
@@ -88,8 +90,26 @@ impl Messages {
         })
     }
 
+    /// Use explicit high effort throughout a run for supported official Messages routes.
+    pub fn with_high_reasoning(self) -> Result<Self, String> {
+        self.with_request_policy(RequestPolicy::HighReasoningV1)
+    }
+
+    pub fn with_request_policy(mut self, policy: RequestPolicy) -> Result<Self, String> {
+        if policy.is_legacy() {
+            return Ok(self);
+        }
+        let supported = self.is_bigmodel_glm()
+            || (self.deepseek_flash && self.url.as_str() == DEEPSEEK_MESSAGES_ENDPOINT);
+        if self.thinking != MessagesThinking::Enabled || !supported {
+            return Err("High reasoning requires enabled thinking on official GLM-5.4 or DeepSeek Flash Messages.".into());
+        }
+        self.request_policy = policy;
+        Ok(self)
+    }
+
     fn request_thinking(&self, request: &ModelRequest<'_>) -> MessagesThinking {
-        if !self.deepseek_flash {
+        if !self.request_policy.is_legacy() || !self.deepseek_flash {
             return self.thinking;
         }
         let actions: Vec<_> = request
@@ -175,6 +195,13 @@ impl Messages {
         }
     }
 
+    fn request_effort(&self, request: &ModelRequest<'_>, thinking: &str) -> Option<&'static str> {
+        if !self.request_policy.is_legacy() {
+            return Some("high");
+        }
+        self.uses_low_effort(request, thinking).then_some("low")
+    }
+
     fn uses_low_effort(&self, request: &ModelRequest<'_>, thinking: &str) -> bool {
         if !self.deepseek_flash
             || self.url.as_str() != DEEPSEEK_MESSAGES_ENDPOINT
@@ -250,7 +277,17 @@ impl ModelAdapter for Messages {
     }
 
     fn replay_version(&self) -> u32 {
-        if self.prefix_bound { 2 } else { 1 }
+        if !self.request_policy.is_legacy() {
+            3
+        } else if self.prefix_bound {
+            2
+        } else {
+            1
+        }
+    }
+
+    fn request_policy(&self) -> RequestPolicy {
+        self.request_policy
     }
 
     fn preserves_request_prefix(&self) -> bool {
@@ -496,14 +533,15 @@ impl ModelAdapter for Messages {
             "max_tokens": request.max_output_tokens,
             "thinking": {"type": thinking}, "stream": true,
         });
-        if self.uses_low_effort(request, thinking) {
-            body["output_config"] = json!({"effort":"low"});
+        if let Some(effort) = self.request_effort(request, thinking) {
+            body["output_config"] = json!({"effort":effort});
         }
         if let Some(tools) = tools {
             body["tools"] = json!(tools);
             if !request.allow_tools {
                 body["tool_choice"] = json!({"type":"none"});
-            } else if self.deepseek_flash
+            } else if self.request_policy.is_legacy()
+                && self.deepseek_flash
                 && self.url.as_str() == DEEPSEEK_MESSAGES_ENDPOINT
                 && thinking == "disabled"
                 && request
@@ -1242,6 +1280,53 @@ mod tests {
                 output_tokens: 2
             })
         );
+    }
+
+    #[test]
+    fn explicit_high_flash_closeout_keeps_thinking_enabled() {
+        let directory = tempfile::tempdir().unwrap();
+        let flash = Messages::new(
+            MessagesVendor::DeepSeek,
+            DEEPSEEK_MESSAGES_ENDPOINT,
+            "deepseek-flash",
+            None,
+            MessagesThinking::Enabled,
+            Some(PrivateReplayStore::open(directory.path().join("replay")).unwrap()),
+        )
+        .unwrap()
+        .with_high_reasoning()
+        .unwrap();
+        let mut request = ModelRequest {
+            items: vec![PromptItem::VerifiedCloseout(
+                "Verify budget behavior.".into(),
+            )],
+            tools: &[],
+            max_output_tokens: 2_500,
+            allow_tools: false,
+        };
+        for observation in [
+            PromptItem::VerifiedCloseout("Verify budget behavior.".into()),
+            PromptItem::ReviewEvidence("Review budget behavior.".into()),
+        ] {
+            request.items = vec![observation];
+            let body: Value = serde_json::from_slice(&flash.prepare(&request).unwrap()).unwrap();
+            assert_eq!(body["thinking"], json!({"type": "enabled"}));
+            assert_eq!(body["output_config"], json!({"effort": "high"}));
+        }
+    }
+
+    #[test]
+    fn high_reasoning_rejects_an_off_glm_binding() {
+        let glm = Messages::new(
+            MessagesVendor::Anthropic,
+            BIGMODEL_MESSAGES_ENDPOINT,
+            "glm-5.4",
+            None,
+            MessagesThinking::Disabled,
+            None,
+        )
+        .unwrap();
+        assert!(glm.with_high_reasoning().is_err());
     }
 
     #[test]

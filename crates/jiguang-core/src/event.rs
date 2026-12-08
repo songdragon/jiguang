@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    completion::MissingCheck,
+    completion::{self, MissingCheck},
     context::{
         checkpoint::{ContextCheckpoint, final_file_read_batch},
         same_batch,
@@ -249,6 +249,7 @@ pub struct Ledger {
     initial_baseline_open: bool,
     pub(crate) assistant_replays: HashMap<String, ReplayRef>,
     pub(crate) recovery_start: Option<usize>,
+    pub(crate) resumed_verified_closeout: bool,
     pub run_attempts: u64,
     pub run_tokens: u64,
     previous_accounted_tokens: u64,
@@ -256,6 +257,7 @@ pub struct Ledger {
     run_unmeasured_requests: u64,
     pending_reservation: Option<TokenReservation>,
     pending_input_bytes: Option<usize>,
+    last_model_timed_out: bool,
     pub(crate) context_limit_recovery: Option<ContextLimitRecovery>,
     pub(crate) review_usage: ReviewUsage,
     pub(crate) input_calibration: InputCalibration,
@@ -326,6 +328,7 @@ impl Ledger {
             initial_baseline_open: false,
             assistant_replays: HashMap::new(),
             recovery_start: None,
+            resumed_verified_closeout: false,
             run_attempts: 0,
             run_tokens: 0,
             previous_accounted_tokens: 0,
@@ -333,6 +336,7 @@ impl Ledger {
             run_unmeasured_requests: 0,
             pending_reservation: None,
             pending_input_bytes: None,
+            last_model_timed_out: false,
             context_limit_recovery: None,
             review_usage: ReviewUsage::default(),
             input_calibration: InputCalibration::new(true),
@@ -528,7 +532,11 @@ impl Ledger {
                     return Err("Run is bound to the wrong task revision.".into());
                 }
                 self.resumed_discovery_start = self.reusable_discovery_start(&run);
-                if self.run.is_some() && !self.source_matches_baseline(&run) {
+                self.resumed_verified_closeout = self.resumes_verified_closeout(&run);
+                if self.run.is_some()
+                    && !self.resumed_verified_closeout
+                    && !self.source_matches_baseline(&run)
+                {
                     self.source_history_start = self.history.len();
                 }
                 self.initial_baseline_open = self.run.is_none();
@@ -574,6 +582,7 @@ impl Ledger {
                 self.run_unmeasured_requests = 0;
                 self.pending_reservation = None;
                 self.pending_input_bytes = None;
+                self.last_model_timed_out = false;
                 self.tool_recovery.request_started(None);
                 self.in_contract_review = false;
                 self.run_tools = 0;
@@ -595,6 +604,7 @@ impl Ledger {
                 self.run_attempts = attempt;
                 self.pending_reservation = token_reservation;
                 self.pending_input_bytes = Some(input_bytes);
+                self.last_model_timed_out = false;
                 if matches!(
                     self.context_limit_recovery,
                     Some(ContextLimitRecovery::Retry { .. })
@@ -621,6 +631,9 @@ impl Ledger {
                     input_sample.is_some(),
                 );
                 self.in_contract_review &= error.is_none();
+                self.last_model_timed_out = error
+                    .as_ref()
+                    .is_some_and(|error| error.kind == ModelErrorKind::Timeout);
                 let truncated = self.settle_output_limit(error.as_ref(), reservation);
                 self.settle_context_limit(error.as_ref(), reservation);
                 self.invalid_reply_feedback.clear();
@@ -823,6 +836,56 @@ impl Ledger {
                     && !active)
                     .then_some(RunOutcome::Interrupted)
             })
+    }
+
+    /// A lost owner leaves the verification receipts durable even if the run
+    /// could not save a final workspace snapshot.
+    pub fn has_interrupted_verified_snapshot(&self, snapshot: &Snapshot) -> bool {
+        let interrupted = match self.current_report().map(|report| report.outcome) {
+            None => self.pending_input_bytes.is_some(),
+            Some(RunOutcome::Interrupted | RunOutcome::BudgetExhausted) => true,
+            Some(RunOutcome::Failed) => self.last_model_timed_out,
+            _ => false,
+        };
+        interrupted
+            && self
+                .run
+                .as_ref()
+                .is_some_and(|run| run.task_revision == self.task.revision)
+            && self.pending.is_none()
+            && self.pending_batch.is_none()
+            && self
+                .review_finding
+                .as_ref()
+                .is_none_or(|finding| finding.edited)
+            && !self.task.acceptance_criteria.is_empty()
+            && self.revision_history().iter().any(|exchange| {
+                exchange
+                    .confirmed_file_edits()
+                    .iter()
+                    .any(|edit| edit.before.as_deref() != Some(edit.after.as_str()))
+            })
+            && completion::missing(&self.task, self.revision_history(), snapshot).is_empty()
+    }
+
+    fn resumes_verified_closeout(&self, run: &Run) -> bool {
+        self.run.as_ref().is_some_and(|previous| {
+            run.resumed_from.as_deref() == Some(previous.id.as_str())
+                && run.model == previous.model
+                && run.profile == previous.profile
+                && run.client == previous.client
+                && run.user_input == previous.user_input
+                && run.review_before_completion == previous.review_before_completion
+                && run.repair_regression.is_none()
+                && run
+                    .format_on_closeout
+                    .as_ref()
+                    .is_none_or(|criterion| previous.format_on_closeout.as_ref() == Some(criterion))
+                && run
+                    .granted_commands
+                    .iter()
+                    .all(|command| previous.granted_commands.contains(command))
+        }) && self.has_interrupted_verified_snapshot(&run.baseline)
     }
 
     pub fn pending_approval(&self) -> Option<&ToolExchange> {
