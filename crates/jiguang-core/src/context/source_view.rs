@@ -1,14 +1,14 @@
 use std::{
-    collections::{BTreeMap, BTreeSet, HashMap},
+    collections::{BTreeMap, BTreeSet, HashMap, HashSet},
     path::Path,
 };
 
 use serde::Serialize;
 
-use super::verification::SourceWindow;
+use super::{checkpoint::WINDOW_TOOL_PREVIEW_BYTES, verification::SourceWindow};
 
 use crate::{
-    ports::{Effect, ToolCall, ToolExchange, ToolResult, ToolStatus},
+    ports::{Effect, FileReadPage, ToolCall, ToolExchange, ToolResult, ToolStatus},
     profile::ProfileId,
     task::Task,
 };
@@ -21,6 +21,7 @@ enum SourceFocus {
     None,
     PreparedEdit,
     SearchMatch,
+    ArchivedReadBatch,
 }
 
 pub(super) struct Limits<'a> {
@@ -32,6 +33,7 @@ pub(super) struct Limits<'a> {
     show_digest: bool,
     named_files_only: bool,
     windows: &'a [SourceWindow],
+    window_profile: Option<ProfileId>,
 }
 
 impl<'a> Limits<'a> {
@@ -56,6 +58,7 @@ impl<'a> Limits<'a> {
             show_digest: false,
             named_files_only: false,
             windows: &[],
+            window_profile: None,
         }
     }
 
@@ -113,6 +116,7 @@ impl<'a> Limits<'a> {
             show_digest: false,
             named_files_only: false,
             windows: &[],
+            window_profile: None,
         }
     }
 
@@ -147,6 +151,28 @@ impl<'a> Limits<'a> {
     pub(super) fn preserving_prepared_source(mut self) -> Self {
         self.focus = SourceFocus::PreparedEdit;
         self
+    }
+
+    fn file_priority(
+        &self,
+        file: &FileLines<'_>,
+        searched_path: Option<&str>,
+        task: Option<&Task>,
+    ) -> (bool, bool, bool, bool) {
+        let named = task.is_some_and(|task| task.names_path(Path::new(file.path)));
+        let checks_written_path = matches!(self.focus, SourceFocus::ArchivedReadBatch)
+            && task.is_some_and(|task| {
+                task.acceptance_criteria
+                    .iter()
+                    .any(|check| check.after_write.as_deref() == Some(file.path))
+            });
+        let short_source = (1..=SHORT_SOURCE_BYTES).contains(&file.bytes);
+        (
+            Some(file.path) != searched_path,
+            !named,
+            !checks_written_path,
+            self.prioritize_short_source && !short_source,
+        )
     }
 }
 
@@ -275,19 +301,26 @@ impl<'a> SourceView<'a> {
         offset: usize,
         through: usize,
         task: &Task,
+        profile: ProfileId,
+        total_bytes: usize,
+        prioritize_latest_read: bool,
     ) -> Option<Self> {
+        let archived = through.checked_sub(offset).filter(|count| *count > 0)?;
         let limits = Limits {
             file_bytes: 8 * 1024,
-            total_bytes: 24 * 1024,
+            total_bytes,
             show_digest: true,
-            prioritize_latest_read: true,
-            focus: SourceFocus::SearchMatch,
+            prioritize_latest_read,
+            focus: if prioritize_latest_read {
+                SourceFocus::SearchMatch
+            } else {
+                SourceFocus::ArchivedReadBatch
+            },
+            window_profile: Some(profile),
             ..Limits::for_profile(ProfileId::BaselineV1, false)
         };
-        let mut view =
-            Self::from_history(history, offset, history.len(), None, limits, Some(task))?;
-        view.source_view
-            .retain(|file| file.version_id <= through && !file.source.is_empty());
+        let mut view = Self::from_history(history, offset, archived, None, limits, Some(task))?;
+        view.source_view.retain(|file| !file.source.is_empty());
         (!view.source_view.is_empty()).then_some(view)
     }
 
@@ -479,7 +512,9 @@ impl<'a> SourceView<'a> {
             SourceFocus::PreparedEdit => {
                 prioritized_task.and_then(|task| prepared_source(history, task))
             }
-            SourceFocus::SearchMatch => retained_search_match(history),
+            SourceFocus::SearchMatch | SourceFocus::ArchivedReadBatch => {
+                retained_search_match(history)
+            }
         };
         let mut positions = HashMap::new();
         let mut files: Vec<FileLines<'_>> = Vec::new();
@@ -508,6 +543,16 @@ impl<'a> SourceView<'a> {
                     .version
                     .is_some_and(|(version, _)| version == digest)
                 {
+                    // The live tail already presents its reads. Keep the older
+                    // same-version lines that are absent from those results.
+                    if let Some(profile) = limits
+                        .window_profile
+                        .filter(|_| index_of_exchange >= inline_start)
+                    {
+                        current
+                            .exclude_inline_lines(window_source_prefix(exchange, source, profile));
+                        continue;
+                    }
                     let limit = inline_limit.filter(|_| index_of_exchange >= inline_start);
                     let gathering_anchor = prepared
                         .is_some_and(|(target, version, _)| path == target && digest == version);
@@ -550,14 +595,7 @@ impl<'a> SourceView<'a> {
                     .flatten()
             });
             // Within each group keep recency and favor an intact short excerpt during the first edit.
-            files.sort_by_key(|file| {
-                (
-                    Some(file.path) != targeted,
-                    !prioritized_task.is_some_and(|task| task.names_path(Path::new(file.path))),
-                    limits.prioritize_short_source
-                        && !(1..=SHORT_SOURCE_BYTES).contains(&file.bytes),
-                )
-            });
+            files.sort_by_key(|file| limits.file_priority(file, targeted, prioritized_task));
         }
         let mut remaining = limits.total_bytes;
         let named_only = prioritized_task.filter(|task| {
@@ -566,10 +604,11 @@ impl<'a> SourceView<'a> {
                     .iter()
                     .any(|file| task.names_path(Path::new(file.path)))
         });
+        let omit_empty = limits.window_profile.is_some() || !limits.windows.is_empty();
         let source_view: Vec<_> = files
             .into_iter()
             .filter(|file| named_only.is_none_or(|task| task.names_path(Path::new(file.path))))
-            .filter(|file| limits.windows.is_empty() || file.bytes > 0)
+            .filter(|file| !omit_empty || file.bytes > 0)
             .filter_map(|file| {
                 let (digest, version_id) = file.version?;
                 let mut source = String::new();
@@ -625,6 +664,27 @@ fn retained_search_match(history: &[ToolExchange]) -> Option<(&str, &str, &str)>
         })
 }
 
+fn window_source_prefix<'a>(
+    exchange: &ToolExchange,
+    source: &'a str,
+    profile: ProfileId,
+) -> &'a str {
+    if profile.uses_source_view() {
+        let prefix = complete_prefix(source, WINDOW_TOOL_PREVIEW_BYTES);
+        if !prefix.is_empty() {
+            return prefix;
+        }
+    }
+    if exchange.result.artifacts.is_empty() {
+        return source;
+    }
+    let header_bytes = exchange.result.output.find('\n').map_or(0, |end| end + 1);
+    complete_prefix(
+        source,
+        WINDOW_TOOL_PREVIEW_BYTES.saturating_sub(header_bytes),
+    )
+}
+
 impl<'a> FileLines<'a> {
     fn retain_prepared_neighborhood(&mut self, source: &str, limit: usize) {
         let mut numbers = source.lines().filter_map(line_number);
@@ -654,14 +714,7 @@ impl<'a> FileLines<'a> {
         windows: &[SourceWindow],
     ) {
         let inline = inline_limit.map_or("", |limit| complete_prefix(source, limit));
-        for line in inline.split_inclusive('\n') {
-            if let Some(number) = line_number(line) {
-                self.inline_lines.insert(number);
-                if let Some(previous) = self.lines.remove(&number) {
-                    self.bytes -= previous.len();
-                }
-            }
-        }
+        self.exclude_inline_lines(inline);
         for line in source[inline.len()..].split_inclusive('\n') {
             let Some(number) = line_number(line) else {
                 continue;
@@ -680,6 +733,15 @@ impl<'a> FileLines<'a> {
             {
                 entry.insert(line);
                 self.bytes += size;
+            }
+        }
+    }
+
+    fn exclude_inline_lines(&mut self, source: &str) {
+        for number in source.lines().filter_map(line_number) {
+            self.inline_lines.insert(number);
+            if let Some(previous) = self.lines.remove(&number) {
+                self.bytes -= previous.len();
             }
         }
     }
@@ -831,6 +893,20 @@ pub(super) fn complete_prefix(source: &str, limit: usize) -> &str {
     &source[..end]
 }
 
+/// A shorter prefix may hide rows that the executor already captured.
+/// Describe the displayed rows without changing the persisted tool receipt.
+pub(super) fn shortened_read_page(source: &str, shown: &str) -> Option<FileReadPage> {
+    let first_line = line_number(source.lines().next()?)?;
+    let hidden = source.strip_prefix(shown)?;
+    let next_start_line = line_number(hidden.lines().next()?)?;
+    Some(FileReadPage {
+        first_line,
+        last_complete_line: shown.lines().next_back().and_then(line_number),
+        next_start_line: Some(next_start_line),
+        oversized_line: None,
+    })
+}
+
 pub(super) fn complete_suffix(source: &str, limit: usize) -> &str {
     if source.len() <= limit {
         return source;
@@ -864,14 +940,55 @@ pub(super) fn observed_read(exchange: &ToolExchange) -> Option<(&str, &str, &str
     Some((path, digest, source))
 }
 
-/// Tracks the exact line coverage already sent in this unsigned request.
-#[derive(Default)]
-pub(super) struct PresentedReads<'a> {
-    files: HashMap<(&'a str, &'a str), BTreeSet<usize>>,
+pub(crate) struct ObservedReadRange<'a> {
+    path: &'a str,
+    pub(crate) digest: &'a str,
+    pub(crate) bytes: usize,
+    first: usize,
+    last: usize,
 }
 
-impl<'a> PresentedReads<'a> {
-    pub(super) fn compact_repeat(&mut self, entry: &'a ToolExchange) -> Option<ToolResult> {
+impl<'a> ObservedReadRange<'a> {
+    pub(crate) fn for_path(exchange: &'a ToolExchange, target: &str) -> Option<Self> {
+        let (path, digest, source) = observed_read(exchange)?;
+        (path == target).then_some(())?;
+        let mut lines = source.lines();
+        let first = line_number(lines.next()?)?;
+        let last = lines.next_back().map(line_number).unwrap_or(Some(first))?;
+        Some(Self {
+            path,
+            digest,
+            bytes: source.len(),
+            first,
+            last,
+        })
+    }
+
+    pub(crate) fn covers(&self, other: &Self) -> bool {
+        self.first <= other.first && self.last >= other.last
+    }
+
+    pub(crate) fn covered_by(&self, coverage: &SourceCoverage) -> bool {
+        coverage.contains_range(self.path, self.first, self.last)
+    }
+
+    pub(crate) fn read(&self) -> ToolCall {
+        ToolCall::ReadFile {
+            path: self.path.into(),
+            start_line: Some(self.first),
+            end_line: Some(self.last),
+        }
+    }
+}
+
+/// Tracks complete numbered rows by file path and content version.
+#[derive(Default)]
+pub(crate) struct PresentedReads {
+    files: HashMap<String, HashMap<String, BTreeSet<usize>>>,
+}
+
+impl PresentedReads {
+    pub(super) fn compact_repeat(&mut self, entry: &ToolExchange) -> Option<ToolResult> {
         if entry.may_change_workspace() {
             self.files.clear();
             return None;
@@ -882,7 +999,7 @@ impl<'a> PresentedReads<'a> {
             .map(line_number)
             .collect::<Option<Vec<_>>>()?;
         let (first, last) = (lines.first()?, lines.last()?);
-        let earlier = self.files.entry((path, digest)).or_default();
+        let earlier = self.lines(path, digest);
         if !lines.iter().all(|line| earlier.contains(line)) {
             earlier.extend(lines);
             return None;
@@ -893,6 +1010,81 @@ impl<'a> PresentedReads<'a> {
         );
         result.file_read_sha256 = None;
         Some(result)
+    }
+
+    fn lines(&mut self, path: &str, digest: &str) -> &mut BTreeSet<usize> {
+        self.files
+            .entry(path.to_owned())
+            .or_default()
+            .entry(digest.to_owned())
+            .or_default()
+    }
+
+    pub(super) fn record_receipt(&mut self, entry: &ToolExchange, projected: &ToolResult) {
+        let Some((path, digest, source)) = observed_read(entry) else {
+            return;
+        };
+        if std::ptr::eq(projected, &entry.result) {
+            self.lines(path, digest)
+                .extend(source.lines().filter_map(line_number));
+            return;
+        }
+        // A cursor or a reference to an omitted range is not presented source.
+        let shown: HashSet<_> = projected
+            .output
+            .lines()
+            .filter(|line| line_number(line).is_some())
+            .collect();
+        self.lines(path, digest).extend(
+            source
+                .lines()
+                .filter(|line| shown.contains(line))
+                .filter_map(line_number),
+        );
+    }
+
+    pub(super) fn record_view(
+        &mut self,
+        view: &SourceView<'_>,
+        history: &[ToolExchange],
+        omitted: usize,
+    ) {
+        for file in &view.source_view {
+            let digest = file.expected_sha256.or_else(|| {
+                let index = file.version_id.checked_sub(omitted + 1)?;
+                let (path, digest) = history.get(index)?.file_version()?;
+                (path == file.path).then_some(digest)
+            });
+            if let Some(digest) = digest {
+                self.lines(file.path, digest)
+                    .extend(file.source.lines().filter_map(line_number));
+            }
+        }
+    }
+
+    /// Returns None when the receipt has no complete versioned source rows.
+    pub(crate) fn covers(&self, entry: &ToolExchange) -> Option<bool> {
+        let (path, digest, source) = observed_read(entry)?;
+        let mut rows = source.lines().map(line_number);
+        let first = rows.next()??;
+        // A default or shortened read can also establish an EOF or continuation.
+        // Leave those observations to the exact-receipt comparison.
+        let last = rows.next_back().unwrap_or(Some(first))?;
+        if entry.result.file_read_page.is_some()
+            || !matches!(entry.intent.call, ToolCall::ReadFile { end_line: Some(end), .. } if end == last)
+        {
+            return Some(false);
+        }
+        Some(
+            self.files
+                .get(path)
+                .and_then(|versions| versions.get(digest))
+                .is_some_and(|shown| {
+                    shown.contains(&first)
+                        && shown.contains(&last)
+                        && rows.all(|line| line.is_some_and(|line| shown.contains(&line)))
+                }),
+        )
     }
 }
 
@@ -916,6 +1108,52 @@ mod tests {
     use crate::ports::{
         FileChange, FileEdit, FileReadDigest, TextReplacement, ToolIntent, ToolResult,
     };
+
+    #[test]
+    fn shown_source_requires_complete_rows_and_the_same_version() {
+        let receipt = |digest: &str, source: &str| {
+            let mut result = ToolResult::new(
+                ToolStatus::Ok,
+                format!("notes.txt sha256={digest}\n{source}"),
+            );
+            result.file_read_sha256 = Some(Box::new(FileReadDigest(digest.into())));
+            ToolExchange {
+                intent: ToolIntent {
+                    execution_id: "read".into(),
+                    batch_id: None,
+                    call: ToolCall::ReadFile {
+                        path: "notes.txt".into(),
+                        start_line: Some(7),
+                        end_line: Some(6 + source.lines().count()),
+                    },
+                    effect: Effect::ReadOnly,
+                    replay: None,
+                },
+                result,
+            }
+        };
+        let full = receipt("one", "7 | alpha\n8 | beta\n");
+        let refresh = ObservedReadRange::for_path(&full, "notes.txt").unwrap();
+        assert_eq!(refresh.read(), full.intent.call);
+        assert_eq!(refresh.bytes, "7 | alpha\n8 | beta\n".len());
+        assert!(ObservedReadRange::for_path(&full, "elsewhere.txt").is_none());
+        let shown = ToolResult::new(ToolStatus::Ok, "version_id=42\n7 | alpha\n8 | be");
+        let mut reads = PresentedReads::default();
+        reads.record_receipt(&full, &shown);
+        assert_eq!(reads.covers(&receipt("one", "7 | alpha\n")), Some(true));
+        assert_eq!(reads.covers(&full), Some(false));
+        let source_view = SourceView::from_read(41, &full).unwrap();
+        reads.record_view(&source_view, std::slice::from_ref(&full), 41);
+        assert_eq!(reads.covers(&full), Some(true));
+        assert_eq!(reads.covers(&receipt("two", "7 | alpha\n")), Some(false));
+        let mut eof = full.clone();
+        eof.intent.call = ToolCall::ReadFile {
+            path: "notes.txt".into(),
+            start_line: Some(7),
+            end_line: Some(9),
+        };
+        assert_eq!(reads.covers(&eof), Some(false));
+    }
 
     #[test]
     fn narrowed_test_keeps_the_current_version_and_rejects_edits_outside_its_body() {
@@ -1266,6 +1504,7 @@ mod tests {
                 show_digest: false,
                 named_files_only: false,
                 windows: &[],
+                window_profile: None,
             },
             Some(&task),
         )
@@ -1473,6 +1712,167 @@ mod tests {
         )
         .unwrap();
         assert_eq!(inline.source_view[0].source, "1 | first\n");
+    }
+
+    fn checkpoint_task() -> Task {
+        Task {
+            id: "checkpoint".into(),
+            revision: 1,
+            goal: "Edit src/a.rs".into(),
+            constraints: vec![],
+            acceptance_criteria: vec![],
+            allowed_commands: vec![],
+        }
+    }
+
+    #[test]
+    fn checkpoint_keeps_archived_lines_missing_from_a_later_read_of_the_same_version() {
+        let history = [
+            read("src/a.rs", "current", "42 | old_left\n43 | shared\n"),
+            read("src/a.rs", "current", "43 | shared\n91 | new_right\n"),
+        ];
+        for profile in [
+            ProfileId::BaselineV4,
+            ProfileId::OpenAiResponsesV9,
+            ProfileId::DeepSeekFlashMessagesV19,
+        ] {
+            let view = SourceView::checkpoint(
+                &history,
+                8,
+                9,
+                &checkpoint_task(),
+                profile,
+                crate::context::checkpoint::CHECKPOINT_SOURCE_BYTES,
+                true,
+            )
+            .unwrap_or_else(|| panic!("{profile:?} omitted the archived source"));
+            assert_eq!(view.source_view.len(), 1);
+            let file = &view.source_view[0];
+            assert_eq!(file.expected_sha256, Some("current"));
+            assert_eq!(file.source, "42 | old_left\n");
+        }
+    }
+
+    #[test]
+    fn checkpoint_does_not_show_source_superseded_by_a_later_version() {
+        let history = [
+            read("src/a.rs", "earlier", "42 | stale_left\n"),
+            read("src/a.rs", "current", "91 | new_right\n"),
+        ];
+        let task = checkpoint_task();
+        let profile = ProfileId::BaselineV4;
+        assert!(
+            SourceView::checkpoint(
+                &history,
+                8,
+                9,
+                &task,
+                profile,
+                crate::context::checkpoint::CHECKPOINT_SOURCE_BYTES,
+                true,
+            )
+            .is_none()
+        );
+        assert!(
+            SourceView::checkpoint(
+                &history,
+                8,
+                8,
+                &task,
+                profile,
+                crate::context::checkpoint::CHECKPOINT_SOURCE_BYTES,
+                true,
+            )
+            .is_none()
+        );
+        let uncertain = exchange(
+            ToolCall::RunCommand {
+                argv: vec!["fixture".into()],
+            },
+            Effect::Command,
+            "Unknown side effects",
+        );
+        let after_command = [history[0].clone(), uncertain];
+        assert!(
+            SourceView::checkpoint(
+                &after_command,
+                8,
+                9,
+                &task,
+                profile,
+                crate::context::checkpoint::CHECKPOINT_SOURCE_BYTES,
+                true,
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn checkpoint_keeps_archived_lines_beyond_a_live_preview() {
+        let retained = read("src/a.rs", "current", "2 | still needed\n");
+        let mut live = read(
+            "src/a.rs",
+            "current",
+            &format!(
+                "1 | {}\n2 | still needed\n",
+                "x".repeat(WINDOW_TOOL_PREVIEW_BYTES)
+            ),
+        );
+        let task = checkpoint_task();
+        let profile = ProfileId::BaselineV4;
+        assert!(
+            SourceView::checkpoint(
+                &[retained.clone(), live.clone()],
+                0,
+                1,
+                &task,
+                profile,
+                crate::context::checkpoint::CHECKPOINT_SOURCE_BYTES,
+                true,
+            )
+            .is_none()
+        );
+
+        live.result.artifacts.push(crate::ports::Artifact {
+            id: "fixture".into(),
+            bytes: live.result.output.len(),
+            truncated: false,
+        });
+        let history = [retained, live];
+        let view = SourceView::checkpoint(
+            &history,
+            0,
+            1,
+            &task,
+            profile,
+            crate::context::checkpoint::CHECKPOINT_SOURCE_BYTES,
+            true,
+        )
+        .unwrap();
+        assert_eq!(view.source_view[0].source, "2 | still needed\n");
+    }
+
+    #[test]
+    fn recent_only_files_do_not_use_the_archive_file_limit() {
+        let mut task = checkpoint_task();
+        task.goal = "Preserve the active task source".into();
+        let mut history = vec![read("src/a.rs", "current", "42 | archived\n")];
+        history.extend(
+            (0..MAX_FILES)
+                .map(|index| read(&format!("src/recent-{index}.rs"), "current", "1 | live\n")),
+        );
+        let view = SourceView::checkpoint(
+            &history,
+            0,
+            1,
+            &task,
+            ProfileId::BaselineV4,
+            crate::context::checkpoint::CHECKPOINT_SOURCE_BYTES,
+            true,
+        )
+        .unwrap();
+        assert_eq!(view.source_view.len(), 1);
+        assert_eq!(view.source_view[0].source, "42 | archived\n");
     }
 
     #[test]

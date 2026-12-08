@@ -39,6 +39,7 @@ fn tool_name(call: &ToolCall) -> &'static str {
         ToolCall::PlanChange { .. } => "plan_change",
         ToolCall::SubmitSolution { .. } => "submit_solution",
         ToolCall::VerifyCommand { .. } => "verify_command",
+        ToolCall::RejectedCall { .. } => "rejected_call",
     }
 }
 
@@ -52,9 +53,13 @@ pub(crate) fn event(event: &Envelope) {
                     "Context strategy: {:?} ({:?})",
                     policy.strategy, policy.selection
                 );
-                match run.budget.task_tokens {
-                    Some(tokens) => eprintln!("Task token limit: {tokens}"),
-                    None => eprintln!("Task token limit: unset"),
+                if run.budget.per_run_token_limit {
+                    eprintln!("Run token limit: {}", run.budget.tokens);
+                } else {
+                    match run.budget.task_tokens {
+                        Some(tokens) => eprintln!("Task token limit: {tokens}"),
+                        None => eprintln!("Task token limit: unset"),
+                    }
                 }
                 if let Some(window) = policy.window {
                     eprintln!("Model context window: {} tokens", window.context_tokens);
@@ -90,6 +95,21 @@ pub(crate) fn event(event: &Envelope) {
             eprintln!("Model error: {}", safe(&error.message));
             if let Some(delay) = error.retry_after_ms {
                 eprintln!("Provider Retry-After: {delay} ms");
+            }
+        }
+        Event::ModelFinished {
+            tool_rejection: Some(rejection),
+            ..
+        } => {
+            for call in &rejection.batch.calls {
+                for diagnostic in &call.diagnostics {
+                    eprintln!(
+                        "Rejected {} {}: {}",
+                        safe(&call.name),
+                        safe(&diagnostic.field),
+                        safe(&diagnostic.message)
+                    );
+                }
             }
         }
         Event::ToolBatchAccepted { calls, .. } if calls.len() > 1 => {

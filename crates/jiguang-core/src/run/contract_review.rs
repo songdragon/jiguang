@@ -5,6 +5,7 @@ use std::{
 };
 
 use crate::{
+    completion,
     context::SourceView,
     event::{Event, Ledger},
     model::{
@@ -98,6 +99,7 @@ impl ReviewUsage {
                     .saturating_add(bytes.div_ceil(64))
                     .saturating_add(256),
                 method: InputEstimateMethod::ReceiptCalibrated,
+                uncertainty_tokens: 0,
             });
         }
         if bytes.abs_diff(sample) > sample.div_ceil(8) {
@@ -133,6 +135,7 @@ fn conservative_estimate(request: &[u8], measured_projection: u64) -> InputToken
             .saturating_add(non_ascii)
             .saturating_add(512),
         method: InputEstimateMethod::ReceiptCalibrated,
+        uncertainty_tokens: 0,
     }
 }
 
@@ -587,16 +590,13 @@ impl ContractReview {
     ) -> Option<(usize, &'a [ToolExchange])> {
         let after_mutation = history.get(self.history_start..)?;
         let verified = after_mutation.iter().position(|entry| {
-            entry
-                .result
-                .verification_evidence
-                .as_deref()
-                .is_some_and(|proof| {
-                    proof.task_revision == task.revision
-                        && proof.exit_code == Some(0)
-                        && proof.before == self.snapshot
-                        && proof.after.as_ref() == Some(&self.snapshot)
-                })
+            let ToolCall::Verify { criterion_id } = &entry.intent.call else {
+                return false;
+            };
+            task.criterion(criterion_id).is_some_and(|check| {
+                completion::assess_receipt(check, task.revision, entry, &self.snapshot, false)
+                    .is_ok()
+            })
         })?;
         Some((
             self.history_start + verified + 1,
@@ -980,6 +980,8 @@ mod tests {
             before: snapshot.clone(),
             after: Some(snapshot.clone()),
             no_tests_executed: false,
+            cargo_test: None,
+            isolated_input: None,
             legacy: false,
         }));
         ledger.last_review_edit = Some(0);
@@ -1440,6 +1442,7 @@ mod tests {
             input: InputTokenEstimate {
                 tokens: 6142,
                 method: InputEstimateMethod::EncodedBytes,
+                uncertainty_tokens: 0,
             },
             output_tokens: 407,
         };

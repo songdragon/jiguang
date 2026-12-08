@@ -94,8 +94,7 @@ async fn run(
     root: &Path,
     fixture: Fixture,
     binding: ModelBinding,
-    adapter: impl ModelAdapter,
-    replay: &Path,
+    mut bridge: impl ModelAdapter,
 ) -> Result<(), String> {
     let work = WorkControl::default();
     let workspace = Workspace::discover(&root.join("repo"), Some(&root.join("state")), &work)?;
@@ -211,7 +210,6 @@ async fn run(
         repair_regression: None,
         acknowledge_uncertain: false,
     };
-    let mut bridge = Bridge::new(adapter, replay, None);
     let report = run_task(&mut ledger, &mut store, run, &mut bridge, &mut tools, RunControl {
         work: &work,
         on_event: |event: &Envelope| {
@@ -248,7 +246,8 @@ async fn main() -> Result<(), String> {
         };
         let adapter = Responses::new(OPENAI_ENDPOINT, &model, None)?
             .with_replay(PrivateReplayStore::open(replay.clone())?);
-        return run(&root, fixture, binding, adapter, &replay).await;
+        let bridge = Bridge::new(adapter, &replay, Some(Responses::decode_recorded_sse));
+        return run(&root, fixture, binding, bridge).await;
     }
     let (vendor, endpoint, thinking) = match model.as_str() {
         "deepseek-flash" => (
@@ -275,12 +274,7 @@ async fn main() -> Result<(), String> {
         api_key_env: None,
         thinking,
     };
-    run(
-        &root,
-        fixture,
-        binding,
-        Messages::new(vendor, endpoint, &model, None, thinking, store)?,
-        &replay,
-    )
-    .await
+    let adapter = Messages::new(vendor, endpoint, &model, None, thinking, store)?;
+    let bridge = Bridge::new(adapter, &replay, Some(Messages::decode_recorded_sse));
+    run(&root, fixture, binding, bridge).await
 }

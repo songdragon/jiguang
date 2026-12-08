@@ -22,8 +22,12 @@ use tokio_util::sync::CancellationToken;
 mod context_window;
 #[path = "completion_flow/early_checks.rs"]
 mod early_checks;
+#[path = "completion_flow/minimal_completion_gate.rs"]
+mod minimal_completion_gate;
 #[path = "completion_flow/model_failures.rs"]
 mod model_failures;
+#[path = "completion_flow/tool_recovery.rs"]
+mod tool_recovery;
 
 #[derive(Default)]
 struct MemoryStore(Vec<Envelope>);
@@ -144,6 +148,8 @@ impl ToolExecutor for Fixture {
                     before: snapshot.clone(),
                     after: Some(snapshot),
                     no_tests_executed: false,
+                    cargo_test: None,
+                    isolated_input: None,
                     legacy: false,
                 }));
             }
@@ -175,8 +181,12 @@ fn task() -> Task {
 }
 
 fn verify() -> ModelTurn {
+    verify_criterion("check-1")
+}
+
+fn verify_criterion(criterion: &str) -> ModelTurn {
     ModelTurn::tool(ToolCall::Verify {
-        criterion_id: "check-1".into(),
+        criterion_id: criterion.into(),
     })
 }
 
@@ -320,7 +330,12 @@ async fn replays_legacy_single_tool_verification_with_snapshot_evidence() {
                 Event::ToolBatchAccepted { .. } => return,
                 Event::ToolStarted { intent } => intent.batch_id = None,
                 Event::ToolFinished { result, .. } => {
-                    result.verification = result.verification_evidence.take().unwrap().after;
+                    result.verification = result
+                        .verification_evidence
+                        .take()
+                        .unwrap()
+                        .after
+                        .map(Box::new);
                 }
                 _ => {}
             }
@@ -626,6 +641,84 @@ async fn end_turn_without_evidence_is_blocked_after_repair_rounds() {
     assert_eq!(report.missing_criteria, ["check-1"]);
 }
 
+fn engineering_task(criteria: &[&str]) -> Task {
+    let mut task = task();
+    let check = task.acceptance_criteria.pop().unwrap();
+    task.acceptance_criteria = criteria
+        .iter()
+        .map(|id| AcceptanceCriterion {
+            id: (*id).into(),
+            ..check.clone()
+        })
+        .collect();
+    task
+}
+
+fn write_fixture(contents: &str) -> ModelTurn {
+    ModelTurn::tool(ToolCall::WriteFile {
+        path: "fixture.rs".into(),
+        contents: contents.into(),
+        expected_sha256: None,
+    })
+}
+
+#[tokio::test]
+async fn verified_closeout_progress_earns_another_repair_round() {
+    let criteria = ["build", "behavior", "format", "lint"];
+    let mut proposals = Vec::new();
+    let (report, _, _) = replay_with(
+        engineering_task(&criteria),
+        [write_fixture("fixed"), done()].into_iter().chain(
+            criteria
+                .iter()
+                .flat_map(|check| [verify_criterion(check), done()]),
+        ),
+        [ToolStatus::Ok; 5],
+        Budget::default(),
+        &CancellationToken::new(),
+        |event| {
+            if let Event::CompletionEvaluated { missing, .. } = &event.event {
+                proposals.push(missing.clone());
+            }
+        },
+    )
+    .await;
+    assert_eq!(report.outcome, RunOutcome::Completed);
+    assert_eq!(report.steps, 10);
+    assert_eq!(
+        proposals,
+        (0..=criteria.len())
+            .map(|i| criteria[i..].to_vec())
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(report.verified_checks.len(), 4);
+    assert!(report.verified_checks.iter().all(|check| {
+        let proof = check.evidence.as_deref().unwrap();
+        proof.before.fingerprint == "1" && proof.after == report.workspace_snapshot
+    }));
+}
+
+#[tokio::test]
+async fn returning_to_the_previous_best_does_not_reset_closeout_feedback() {
+    let (report, _) = replay(
+        engineering_task(&["build", "lint"]),
+        [
+            verify_criterion("build"),
+            done(),
+            write_fixture("next revision"),
+            done(),
+            verify_criterion("lint"),
+            done(),
+        ],
+        [ToolStatus::Ok; 3],
+        12,
+    )
+    .await;
+    assert_eq!(report.outcome, RunOutcome::Blocked);
+    assert_eq!(report.steps, 6);
+    assert_eq!(report.missing_criteria, ["build"]);
+}
+
 #[tokio::test]
 async fn snapshot_change_invalidates_earlier_verification() {
     let write = ModelTurn::tool(ToolCall::WriteFile {
@@ -682,7 +775,7 @@ async fn identical_observations_stop_a_stalled_run() {
         start_line: None,
         end_line: None,
     });
-    let (report, _) = replay(
+    let (report, model) = replay(
         task(),
         [read.clone(), read.clone(), read.clone(), read],
         [ToolStatus::Ok; 4],
@@ -690,4 +783,65 @@ async fn identical_observations_stop_a_stalled_run() {
     )
     .await;
     assert_eq!(report.outcome, RunOutcome::ProgressStalled);
+    assert_eq!(model.requests.len(), 4);
+    assert!(
+        !model.requests[2]
+            .to_string()
+            .contains("No new tool evidence")
+    );
+    assert!(
+        model.requests[3]
+            .to_string()
+            .contains("No new tool evidence")
+    );
+    assert!(model.requests[3].to_string().contains("read_file"));
+}
+
+#[tokio::test]
+async fn repeated_reads_do_not_skip_a_later_write_and_check_in_the_same_batch() {
+    let write = ModelTurn::tool(ToolCall::WriteFile {
+        path: "fixture.rs".into(),
+        contents: "fixed".into(),
+        expected_sha256: None,
+    });
+    let (report, model, ledger) = replay_with(
+        task(),
+        [
+            native_read("first"),
+            native_read("second"),
+            native_read("third"),
+            batch([native_read("repeat"), write, native_verify("check")]),
+            done(),
+        ],
+        [ToolStatus::Ok; 6],
+        Budget::default(),
+        &CancellationToken::new(),
+        |_| {},
+    )
+    .await;
+    assert_eq!(report.outcome, RunOutcome::Completed);
+    assert_eq!(ledger.history.len(), 6);
+    assert!(
+        ledger.history[3..]
+            .iter()
+            .all(|entry| entry.result.status == ToolStatus::Ok)
+    );
+    let check = ledger.history[5]
+        .result
+        .verification_evidence
+        .as_deref()
+        .unwrap();
+    assert_eq!(check.before.fingerprint, "1");
+    assert_eq!(report.workspace_snapshot.as_ref(), Some(&check.before));
+    assert_eq!(model.requests.len(), 5);
+    assert!(
+        model.requests[3]
+            .to_string()
+            .contains("No new tool evidence")
+    );
+    assert!(
+        !model.requests[4]
+            .to_string()
+            .contains("No new tool evidence")
+    );
 }

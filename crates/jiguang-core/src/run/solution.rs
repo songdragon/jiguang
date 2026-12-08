@@ -4,6 +4,8 @@ use std::{collections::BTreeSet, path::Path};
 use serde_json::json;
 
 use crate::{
+    completion::{self, CloseoutCheck},
+    context::{ObservedReadRange, SourceCoverage, checkpoint::CHECKPOINT_SOURCE_BYTES},
     event::Ledger,
     model::{ModelError, ModelErrorKind, ModelReply, ModelTurn, ToolRequest},
     ports::{
@@ -22,15 +24,131 @@ mod submission;
 mod tests;
 
 pub(super) use state::record_submission;
-use state::{Selected, State};
+use state::{Accepted, Selected, State, closeout_receipt};
 use submission::validate_submission;
+
+pub(crate) fn verified_solution_outcomes(ledger: &Ledger, workspace: &Snapshot) -> Vec<String> {
+    State::restore(ledger, workspace)
+        .map(|state| state.completed_outcomes().cloned().collect())
+        .unwrap_or_default()
+}
+
+/// Indicates that the current task revision has an accepted engineering solution.
+pub fn requires_solution_workflow(ledger: &Ledger) -> bool {
+    Accepted::restore(ledger).is_some()
+}
+
+pub(super) fn delivery_pending(ledger: &Ledger, workspace: &Snapshot) -> bool {
+    State::restore(ledger, workspace).map_or_else(
+        || ledger.task.acceptance_criteria.len() > 1,
+        |state| state.step().is_some() || state.needs_closeout_check(ledger, workspace).is_some(),
+    )
+}
+
+/// Refresh missing sources before the model sees the first reduced window.
+pub(super) fn recovery_reads(
+    ledger: &Ledger,
+    run: &Run,
+    workspace: &Snapshot,
+    through_exchange: usize,
+) -> Vec<ToolCall> {
+    let Some(state) = State::restore(ledger, workspace) else {
+        return Vec::new();
+    };
+    let (Some(step), Some(selected)) = (state.step(), state.selected.as_ref()) else {
+        return Vec::new();
+    };
+    let pending = selected.pending_edits(step);
+    let reserve = pending.len() + ledger.task.acceptance_criteria.len();
+    let tool_room = run
+        .budget
+        .tools
+        .saturating_sub(ledger.run_tools + reserve as u64);
+    let first = ledger.history.len() - ledger.revision_history().len();
+    let archived_end = through_exchange.min(ledger.source_history_start);
+    let Some(archived) = ledger.history.get(first..archived_end) else {
+        return Vec::new();
+    };
+    let current = ledger.current_revision_source();
+    let current_start = ledger.history.len() - current.len();
+    let retained = current
+        .get(through_exchange.saturating_sub(current_start)..)
+        .unwrap_or_default();
+    let mut pages: Vec<_> = pending
+        .into_iter()
+        .flat_map(|path| {
+            missing_recovery_pages(archived, current, retained, path)
+                .into_iter()
+                .enumerate()
+        })
+        .collect();
+    // Give each pending target an opportunity before spending tools on a second page.
+    pages.sort_by_key(|(rank, _)| *rank);
+    let mut bytes = CHECKPOINT_SOURCE_BYTES;
+    pages
+        .into_iter()
+        .filter_map(|(_, page)| {
+            bytes = bytes.checked_sub(page.bytes)?;
+            Some(page.read())
+        })
+        .take(tool_room as usize)
+        .collect()
+}
+
+fn missing_recovery_pages<'a>(
+    archived: &'a [ToolExchange],
+    current: &[ToolExchange],
+    retained: &[ToolExchange],
+    path: &str,
+) -> Vec<ObservedReadRange<'a>> {
+    let latest_read = current.iter().rev().find(|entry| {
+        entry.result.status != ToolStatus::Skipped
+            && matches!(&entry.intent.call, ToolCall::ReadFile { path: read_path, .. } if read_path == path)
+    });
+    // Leave an unsuccessful refresh to the model's normal recovery path.
+    if latest_read.is_some_and(|entry| ObservedReadRange::for_path(entry, path).is_none()) {
+        return Vec::new();
+    }
+
+    let version = change_plan::recent_file_version(current, path);
+    let mut coverage = SourceCoverage::default();
+    for entry in retained {
+        if entry
+            .file_version()
+            .is_some_and(|(read_path, digest)| read_path == path && Some(digest) == version)
+        {
+            coverage.record_observation(entry);
+        }
+    }
+    archived_read_pages(archived, path)
+        .into_iter()
+        .filter(|page| !page.covered_by(&coverage))
+        .collect()
+}
+
+fn archived_read_pages<'a>(history: &'a [ToolExchange], path: &str) -> Vec<ObservedReadRange<'a>> {
+    let mut pages = history
+        .iter()
+        .rev()
+        .filter_map(|entry| ObservedReadRange::for_path(entry, path));
+    let Some(latest) = pages.next() else {
+        return Vec::new();
+    };
+    let digest = latest.digest;
+    let mut candidates = vec![latest];
+    for page in pages.take_while(|page| page.digest == digest) {
+        if !candidates.iter().any(|retained| retained.covers(&page)) {
+            candidates.push(page);
+        }
+    }
+    candidates
+}
 
 fn live_anchor(source: &[ToolExchange], evidence: &SourceEvidence) -> Option<SourceAnchor> {
     let (path, _) = evidence.location()?;
-    let latest = change_plan::recent_file(source, path)?;
     let anchor = SourceAnchor {
         path: path.into(),
-        sha256: latest.file_version()?.1.into(),
+        sha256: change_plan::recent_file_version(source, path)?.into(),
         symbol: evidence.symbol.clone(),
     };
     change_plan::source_matches(source, &anchor).then_some(anchor)
@@ -58,6 +176,7 @@ fn step_plan(state: &State<'_>, ledger: &Ledger, step: &Step) -> Option<ChangePl
 pub(super) fn next_tool(ledger: &Ledger, run: &Run, workspace: &Snapshot) -> Option<ToolCall> {
     if ledger.pending.is_some()
         || ledger.pending_batch.is_some()
+        || ledger.recovery_start.is_some()
         || ledger.run_tools >= run.budget.tools
     {
         return None;
@@ -66,21 +185,11 @@ pub(super) fn next_tool(ledger: &Ledger, run: &Run, workspace: &Snapshot) -> Opt
         return change_plan::next_check(ledger, run);
     };
     let Some(step) = state.step() else {
-        let call = state.needs_closeout_check(ledger, workspace)?;
-        return (!ledger.revision_history().iter().any(|entry| {
-            entry.intent.call == call
-                && entry.result.status == ToolStatus::Error
-                && entry
-                    .result
-                    .verification_evidence
-                    .as_ref()
-                    .is_none_or(|proof| &proof.before == workspace)
-        }))
-        .then_some(call);
+        return next_closeout_check(&state, ledger, workspace);
     };
     if let Some(selected) = &state.selected {
         if !selected.changed_before_edit(workspace) {
-            return selected.next_check(step, workspace);
+            return selected.next_check(&ledger.task, step, workspace);
         }
         let fresh_entry = selected.progress.iter().any(|entry| {
             matches!(entry.intent.call, ToolCall::ReadFile { .. })
@@ -116,6 +225,52 @@ pub(super) fn next_tool(ledger: &Ledger, run: &Run, workspace: &Snapshot) -> Opt
     })
 }
 
+fn next_closeout_check(
+    state: &State<'_>,
+    ledger: &Ledger,
+    workspace: &Snapshot,
+) -> Option<ToolCall> {
+    if let Some(call) = state.needs_closeout_check(ledger, workspace)
+        && closeout_receipt(ledger, workspace, &call).is_none()
+    {
+        return Some(call);
+    }
+    completion::closeout_checks(&ledger.task, ledger.revision_history(), workspace).find_map(
+        |check| match check {
+            CloseoutCheck::Verify(id) => Some(ToolCall::Verify {
+                criterion_id: id.into(),
+            }),
+            CloseoutCheck::Inspect(_) => None,
+        },
+    )
+}
+
+pub(super) fn defers_triggered_check(ledger: &Ledger, workspace: &Snapshot, id: &str) -> bool {
+    let verifies = |step: &Step| {
+        step.criterion_id == id
+            || matches!(&step.behavior_check, Some(BehaviorCheck::Registered { criterion_id, .. }) if criterion_id == id)
+    };
+    let Some(state) = State::restore(ledger, workspace) else {
+        return false;
+    };
+    let mut remaining = state.accepted.solution.steps[state.index..].iter();
+    match remaining.next() {
+        Some(step) if verifies(step) => state.waits_for_required_edits(step),
+        _ => remaining.any(|step| !step.required_edits.is_empty() && verifies(step)),
+    }
+}
+
+pub(super) fn defers_automatic_closeout(ledger: &Ledger, workspace: &Snapshot) -> bool {
+    let Some(state) = State::restore(ledger, workspace) else {
+        return false;
+    };
+    let mut remaining = state.accepted.solution.steps[state.index..].iter();
+    remaining
+        .next()
+        .is_some_and(|step| state.waits_for_required_edits(step))
+        || remaining.any(|step| !step.required_edits.is_empty())
+}
+
 pub(super) fn validate_reply(
     reply: &mut ModelReply,
     ledger: &Ledger,
@@ -123,6 +278,32 @@ pub(super) fn validate_reply(
     workspace: &Snapshot,
 ) -> Result<(), ModelError> {
     let state = State::restore(ledger, workspace);
+    if let Some(
+        calls @ [
+            ToolRequest {
+                call: ToolCall::SubmitSolution { .. },
+                ..
+            },
+        ],
+    ) = reply.turn.tool_requests_mut()
+    {
+        let original = crate::tool_validation::RejectedCall::from(&calls[0]);
+        let ToolCall::SubmitSolution { solution } = &mut calls[0].call else {
+            unreachable!()
+        };
+        if let Err(diagnostics) = validate_submission(solution, ledger, run, state.as_ref()) {
+            reply.turn = ModelTurn::RejectedTools {
+                batch: crate::tool_validation::RejectedToolBatch {
+                    calls: vec![crate::tool_validation::RejectedCall {
+                        diagnostics,
+                        ..original
+                    }],
+                    native_replay: true,
+                },
+            };
+        }
+        return Ok(());
+    }
     let checked = match &reply.turn {
         ModelTurn::Finish { .. } if state.as_ref().is_some_and(|state| state.step().is_some()
                 || state.needs_closeout_check(ledger, workspace).is_some()) =>
@@ -148,15 +329,6 @@ fn validate_calls(
     workspace: &Snapshot,
     state: Option<&State<'_>>,
 ) -> Result<(), String> {
-    if let [
-        ToolRequest {
-            call: ToolCall::SubmitSolution { solution },
-            ..
-        },
-    ] = calls
-    {
-        return validate_submission(solution, ledger, run, state);
-    }
     if calls.iter().any(|request| {
         matches!(
             request.call,
@@ -235,7 +407,7 @@ fn validate_selected(
 ) -> Result<(), String> {
     let gap = change_plan::solution_gap(selected.plan, selected.progress);
     let exhausted = gap.is_some() && change_plan::exploration_batches(selected.progress) >= 2;
-    let failure = selected.last_failure(workspace);
+    let failure = selected.last_failure(step, workspace);
     if let Some(receipt) = failure
         && accepts_repair_reads(selected, receipt, calls)
     {
@@ -352,30 +524,10 @@ pub(super) async fn submission_snapshot(
     tools.snapshot(work).await
 }
 
-pub(super) fn guidance(ledger: &Ledger, workspace: &Snapshot) -> String {
-    let reads = ledger
-        .current_revision_source()
-        .iter()
-        .rev()
-        .filter_map(|entry| {
-            let ToolCall::ReadFile {
-                path,
-                start_line,
-                end_line,
-            } = &entry.intent.call
-            else {
-                return None;
-            };
-            let (_, digest) = entry.file_version()?;
-            Some(
-                json!({"read_execution_id":entry.intent.execution_id,"path":path,"sha256":digest,
-            "start_line":start_line,"end_line":end_line}),
-            )
-        })
-        .take(16)
-        .collect::<Vec<_>>();
+pub(super) fn guidance(ledger: &Ledger, workspace: &Snapshot, compact_failure: bool) -> String {
+    let reads = evidence::recent_evidence(ledger);
     let phase = if let Some(state) = State::restore(ledger, workspace) {
-        step_guidance(&state, ledger, workspace)
+        step_guidance(&state, ledger, workspace, compact_failure)
     } else if reads.is_empty() {
         "Define observable behavior and obtain the first successful source read. Use paths returned by the workspace tools.".into()
     } else {
@@ -384,38 +536,23 @@ pub(super) fn guidance(ledger: &Ledger, workspace: &Snapshot) -> String {
     format!("{phase}\nRecent source receipts: {}", json!(reads))
 }
 
-fn step_guidance(state: &State<'_>, ledger: &Ledger, workspace: &Snapshot) -> String {
+fn step_guidance(
+    state: &State<'_>,
+    ledger: &Ledger,
+    workspace: &Snapshot,
+    compact_failure: bool,
+) -> String {
     let solution = &state.accepted.receipt;
     let Some(step) = state.step() else {
-        let failed = state
-            .needs_closeout_check(ledger, workspace)
-            .and_then(|call| {
-                ledger.revision_history().iter().rev().find(|entry| {
-                    entry.intent.call == call && entry.result.status == ToolStatus::Error
-                })
-            });
-        return failed.map_or_else(
-            || format!("Solution {} version {}: all steps verified. Verify any remaining registered checks and report.", solution.solution_id, solution.version),
-            |entry| format!("Final behavior check failed. Revise the solution with receipt {}. {}", entry.intent.execution_id, entry.result.output),
-        );
+        return closeout_guidance(state, ledger, workspace);
     };
-    let diagnostic = state
-        .selected
-        .as_ref()
-        .and_then(|selected| selected.last_failure(workspace));
-    let action = diagnostic.map_or_else(|| {
-        match &state.selected {
-            Some(selected) if selected.changed_before_edit(workspace) => "Workspace changed before the edit. Read the active entry point again.".into(),
-            Some(selected) => change_plan::solution_gap(selected.plan, selected.progress).map_or_else(
-                || "Edit the active paths and connect any new file in the same batch. Checks are scheduled automatically.".into(),
-                |gap| format!("Read {:?} lines {}-{} to resolve {:?}.", gap.path, gap.start_line, gap.end_line, gap.question)),
-            None => format!("Refresh the stale source for this step. References: {:?}", step.evidence_ids),
-        }
-    }, |entry| {
-        let detail = entry.result.output.lines().take(60).collect::<Vec<_>>().join("\n");
-        format!("Check or edit failed on {}. Receipt {}. Repair within the step or read a bounded range to substantiate a design revision.\n{}\nArtifacts: {:?}",
-            workspace.fingerprint, entry.intent.execution_id, detail, entry.result.artifacts)
-    });
+    let action = step_action(
+        state.selected.as_ref(),
+        step,
+        ledger,
+        workspace,
+        compact_failure,
+    );
     format!(
         "Accepted solution {} version {}. Current step {}: {}. Entry point: {}. Paths: {:?}. Check: {}. Flow: {}. Invariants: {:?}. Behavior signal: {:?}.\nProblem contract: {}\n{action}",
         solution.solution_id,
@@ -431,5 +568,99 @@ fn step_guidance(state: &State<'_>, ledger: &Ledger, workspace: &Snapshot) -> St
             .as_ref()
             .map(BehaviorCheck::expected_signal),
         json!(state.accepted.solution.problem)
+    )
+}
+
+fn step_action(
+    selected: Option<&Selected<'_>>,
+    step: &Step,
+    ledger: &Ledger,
+    workspace: &Snapshot,
+    compact_failure: bool,
+) -> String {
+    let Some(selected) = selected else {
+        return format!(
+            "Refresh the stale source for this step. References: {:?}",
+            step.evidence_ids
+        );
+    };
+    if let Some((entry, reason)) = selected.invalid_success(&ledger.task, step, workspace) {
+        return invalid_check_guidance(entry, reason);
+    }
+    if let Some(entry) = selected.last_failure(step, workspace) {
+        let output = &entry.result.output;
+        let diagnostic = if compact_failure && matches!(entry.intent.call, ToolCall::Verify { .. })
+        {
+            crate::context::verification_diagnostic(output)
+        } else {
+            output
+        };
+        let detail = diagnostic.lines().take(60).collect::<Vec<_>>().join("\n");
+        return format!(
+            "Check or edit failed on {}. Receipt {}. Repair within the step or read a bounded range to substantiate a design revision.\n{}\nArtifacts: {:?}",
+            workspace.fingerprint, entry.intent.execution_id, detail, entry.result.artifacts
+        );
+    }
+    if selected.changed_before_edit(workspace) {
+        return "Workspace changed before the edit. Read the active entry point again.".into();
+    }
+    change_plan::solution_gap(selected.plan, selected.progress).map_or_else(
+        || editing_guidance(step, selected),
+        |gap| {
+            format!(
+                "Read {:?} lines {}-{} to resolve {:?}.",
+                gap.path, gap.start_line, gap.end_line, gap.question
+            )
+        },
+    )
+}
+
+fn invalid_check_guidance(entry: &ToolExchange, reason: completion::MissingReason) -> String {
+    format!(
+        "Verification receipt {} for {:?} reports success, but cannot prove the check: {reason}. Obtain a valid receipt before treating the step as verified.",
+        entry.intent.execution_id, entry.intent.call,
+    )
+}
+
+fn editing_guidance(step: &Step, selected: &Selected<'_>) -> String {
+    let pending = selected.pending_edits(step);
+    if pending.is_empty() {
+        "Edit the active paths and connect any new file in the same batch. Checks are scheduled automatically.".into()
+    } else {
+        format!(
+            "Complete the required edits in {pending:?} before the automatic step checks. Connect any new file in the same batch."
+        )
+    }
+}
+
+fn closeout_guidance(state: &State<'_>, ledger: &Ledger, workspace: &Snapshot) -> String {
+    let binding = &state.accepted.receipt;
+    let failed_behavior = state
+        .needs_closeout_check(ledger, workspace)
+        .and_then(|call| closeout_receipt(ledger, workspace, &call));
+    let failed_registered =
+        completion::closeout_checks(&ledger.task, ledger.revision_history(), workspace).find_map(
+            |check| match check {
+                CloseoutCheck::Inspect(attempt) => Some(attempt),
+                CloseoutCheck::Verify(_) => None,
+            },
+        );
+    let action = failed_behavior.or(failed_registered).map_or_else(
+        || "Verify any remaining registered checks and report.".into(),
+        |entry| match completion::assess_solution_receipt(&ledger.task, entry, workspace) {
+            Err(reason) if entry.result.status == ToolStatus::Ok => invalid_check_guidance(entry, reason),
+            _ => format!(
+            "Closeout check {:?} has no passing proof on {}. Inspect receipt {}. If a source change is needed, cite eligible counterevidence and submit only the remaining steps. Preserve the current expected outcomes and constraints.\n{}",
+            entry.intent.call, workspace.fingerprint, entry.intent.execution_id,
+            entry.result.output.chars().take(2400).collect::<String>(),
+            ),
+        },
+    );
+    format!(
+        "Solution {} version {}: all steps verified.\nProblem contract: {}\nCompleted outcomes: {}\n{action}",
+        binding.solution_id,
+        binding.version,
+        json!(state.accepted.solution.problem),
+        json!(state.completed_outcomes().collect::<BTreeSet<_>>()),
     )
 }

@@ -5,9 +5,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::{
+    completion,
     event::Ledger,
     ports::{ChangePlan, Snapshot, ToolCall, ToolExchange, ToolIntent, ToolResult, ToolStatus},
     solution::{Solution, Step, StepBinding},
+    task::Task,
 };
 
 use super::change_plan;
@@ -44,29 +46,8 @@ pub(super) struct State<'a> {
 
 impl<'a> State<'a> {
     pub(super) fn restore(ledger: &'a Ledger, workspace: &Snapshot) -> Option<Self> {
-        let (index, solution, receipt) = ledger
-            .revision_history()
-            .iter()
-            .enumerate()
-            .rev()
-            .find_map(|(index, entry)| match &entry.intent.call {
-                ToolCall::SubmitSolution { solution } if entry.result.status == ToolStatus::Ok => {
-                    Some((
-                        index,
-                        solution.as_ref(),
-                        serde_json::from_str::<Acceptance>(&entry.result.output).ok()?,
-                    ))
-                }
-                _ => None,
-            })?;
-        if receipt.task_revision != ledger.task.revision {
-            return None;
-        }
-        let accepted = Accepted {
-            solution,
-            receipt,
-            history: &ledger.revision_history()[index + 1..],
-        };
+        let accepted = Accepted::restore(ledger)?;
+        let solution = accepted.solution;
         let prior = accepted
             .history
             .iter()
@@ -106,7 +87,7 @@ impl<'a> State<'a> {
                 selected: None,
             });
         };
-        if selected.complete(&solution.steps[index], workspace) {
+        if selected.complete(&ledger.task, &solution.steps[index], workspace) {
             Some(Self {
                 accepted,
                 index: index + 1,
@@ -123,6 +104,14 @@ impl<'a> State<'a> {
 
     pub(super) fn step(&self) -> Option<&Step> {
         self.accepted.solution.steps.get(self.index)
+    }
+
+    pub(super) fn waits_for_required_edits(&self, step: &Step) -> bool {
+        !step.required_edits.is_empty()
+            && self
+                .selected
+                .as_ref()
+                .is_none_or(|selected| !selected.pending_edits(step).is_empty())
     }
 
     pub(super) fn needs_closeout_check(
@@ -143,10 +132,8 @@ impl<'a> State<'a> {
                     .filter_map(Step::behavior_call),
             )
             .find(|call| {
-                !ledger
-                    .revision_history()
-                    .iter()
-                    .any(|entry| &entry.intent.call == call && verified(entry, workspace))
+                !closeout_receipt(ledger, workspace, call)
+                    .is_some_and(|entry| verified(&ledger.task, entry, workspace))
             })
     }
 
@@ -172,7 +159,56 @@ impl<'a> State<'a> {
     }
 }
 
-impl Accepted<'_> {
+pub(super) fn closeout_receipt<'a>(
+    ledger: &'a Ledger,
+    workspace: &Snapshot,
+    call: &ToolCall,
+) -> Option<&'a ToolExchange> {
+    let history = ledger.revision_history();
+    let since = history
+        .iter()
+        .rposition(completion::invalidates_checks)
+        .unwrap_or(0);
+    history[since..].iter().rev().find(|entry| {
+        entry.intent.call == *call
+            && entry.result.status != ToolStatus::Skipped
+            && entry
+                .result
+                .verification_evidence
+                .as_deref()
+                .is_none_or(|proof| {
+                    &proof.before == workspace || proof.after.as_ref() == Some(workspace)
+                })
+    })
+}
+
+impl<'a> Accepted<'a> {
+    pub(super) fn restore(ledger: &'a Ledger) -> Option<Self> {
+        let history = ledger.revision_history();
+        let (index, solution, receipt) =
+            history
+                .iter()
+                .enumerate()
+                .rev()
+                .find_map(|(index, entry)| match &entry.intent.call {
+                    ToolCall::SubmitSolution { solution }
+                        if entry.result.status == ToolStatus::Ok =>
+                    {
+                        Some((
+                            index,
+                            solution.as_ref(),
+                            serde_json::from_str::<Acceptance>(&entry.result.output).ok()?,
+                        ))
+                    }
+                    _ => None,
+                })?;
+        (receipt.task_revision == ledger.task.revision).then(|| Self {
+            solution,
+            receipt,
+            history: &history[index + 1..],
+        })
+    }
+
     pub(super) fn binding(&self, step: &Step) -> StepBinding {
         StepBinding {
             solution_id: self.receipt.solution_id.clone(),
@@ -206,33 +242,79 @@ impl Selected<'_> {
                 || edits().any(|file| file.before.is_some() && file.path == self.plan.entrypoint))
     }
 
-    fn complete(&self, step: &Step, workspace: &Snapshot) -> bool {
-        self.connected()
+    pub(super) fn pending_edits<'step>(&self, step: &'step Step) -> Vec<&'step str> {
+        step.required_edits
+            .iter()
+            .filter(|path| !self.has_net_edit(path))
+            .map(String::as_str)
+            .collect()
+    }
+
+    fn has_net_edit(&self, path: &str) -> bool {
+        let mut edits = change_plan::actual_changes(self.progress).filter(|edit| edit.path == path);
+        let Some(first) = edits.next() else {
+            return false;
+        };
+        first.before.as_deref() != Some(edits.last().unwrap_or(first).after.as_str())
+    }
+
+    fn ready_to_check(&self, step: &Step) -> bool {
+        self.connected() && self.pending_edits(step).is_empty()
+    }
+
+    fn complete(&self, task: &Task, step: &Step, workspace: &Snapshot) -> bool {
+        self.ready_to_check(step)
             && self
                 .checked(step, workspace)
-                .is_some_and(|entry| verified(entry, workspace))
+                .is_some_and(|entry| verified(task, entry, workspace))
             && step.behavior_call().is_none_or(|call| {
                 receipt(self.progress, &call, workspace)
-                    .is_some_and(|entry| verified(entry, workspace))
+                    .is_some_and(|entry| verified(task, entry, workspace))
             })
     }
 
-    pub(super) fn next_check(&self, step: &Step, workspace: &Snapshot) -> Option<ToolCall> {
-        if !self.connected() {
+    pub(super) fn next_check(
+        &self,
+        task: &Task,
+        step: &Step,
+        workspace: &Snapshot,
+    ) -> Option<ToolCall> {
+        if !self.ready_to_check(step) {
             return None;
         }
         match self.checked(step, workspace) {
             None => Some(ToolCall::Verify {
                 criterion_id: step.criterion_id.clone(),
             }),
-            Some(entry) if verified(entry, workspace) => step
+            Some(entry) if verified(task, entry, workspace) => step
                 .behavior_call()
                 .filter(|call| receipt(self.progress, call, workspace).is_none()),
             _ => None,
         }
     }
 
-    pub(super) fn last_failure(&self, workspace: &Snapshot) -> Option<&ToolExchange> {
+    pub(super) fn invalid_success(
+        &self,
+        task: &Task,
+        step: &Step,
+        workspace: &Snapshot,
+    ) -> Option<(&ToolExchange, completion::MissingReason)> {
+        let primary = self.checked(step, workspace)?;
+        let behavior = step
+            .behavior_call()
+            .and_then(|call| receipt(self.progress, &call, workspace));
+        std::iter::once(primary)
+            .chain(behavior)
+            .filter(|entry| entry.result.status == ToolStatus::Ok)
+            .find_map(|entry| {
+                completion::assess_solution_receipt(task, entry, workspace)
+                    .err()
+                    .map(|reason| (entry, reason))
+            })
+    }
+
+    pub(super) fn last_failure(&self, step: &Step, workspace: &Snapshot) -> Option<&ToolExchange> {
+        let can_repair_check = self.pending_edits(step).is_empty();
         self.progress
             .iter()
             .rev()
@@ -242,14 +324,16 @@ impl Selected<'_> {
                     && (matches!(
                         entry.intent.call,
                         ToolCall::ApplyPatch { .. } | ToolCall::WriteFile { .. }
-                    ) || (matches!(
-                        entry.intent.call,
-                        ToolCall::Verify { .. } | ToolCall::VerifyCommand { .. }
-                    ) && entry
-                        .result
-                        .verification_evidence
-                        .as_ref()
-                        .is_none_or(|proof| &proof.before == workspace)))
+                    ) || (can_repair_check
+                        && matches!(
+                            entry.intent.call,
+                            ToolCall::Verify { .. } | ToolCall::VerifyCommand { .. }
+                        )
+                        && entry
+                            .result
+                            .verification_evidence
+                            .as_ref()
+                            .is_none_or(|proof| &proof.before == workspace)))
             })
     }
 }
@@ -274,19 +358,8 @@ fn receipt<'a>(
         })
 }
 
-fn verified(entry: &ToolExchange, workspace: &Snapshot) -> bool {
-    entry.result.status == ToolStatus::Ok
-        && entry
-            .result
-            .verification_evidence
-            .as_ref()
-            .is_some_and(|proof| {
-                !proof.legacy
-                    && !proof.no_tests_executed
-                    && proof.exit_code == Some(0)
-                    && &proof.before == workspace
-                    && proof.after.as_ref() == Some(workspace)
-            })
+fn verified(task: &Task, entry: &ToolExchange, workspace: &Snapshot) -> bool {
+    completion::assess_solution_receipt(task, entry, workspace).is_ok()
 }
 
 pub(in crate::run) fn record_submission(

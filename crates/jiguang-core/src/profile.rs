@@ -583,7 +583,7 @@ impl ProfileId {
         tools
     }
 
-    fn list_files_tool(self) -> ToolSpec {
+    pub(crate) fn list_files_tool(self) -> ToolSpec {
         let mut tool = ToolSpec {
             name: "list_files",
             description: "List Git workspace paths without a shell. Use {} at the workspace root, or {\"path\":\"src\"} to inspect a subdirectory.",

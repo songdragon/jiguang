@@ -168,9 +168,10 @@ def run_arm(args, config, case, original, count, control=None):
     assert metrics["writes"] and metrics["verification_tools"] and not metrics["failed_verification_tools"]
     assert report["missing_criteria"] == [] and report["workspace_snapshot"]
     if case == "C1" and name == "jiguang":
-        assert record["model_error_kinds"] == ["invalid_output"] and "apply_patch" in errors[0]["message"]
+        rejected = [event["tool_rejection"] for event in events if event.get("tool_rejection")]
+        assert not errors and any(call["name"] == "apply_patch" for row in rejected for call in row["batch"]["calls"])
         feedback = (root / f"request-{count + 1:02d}.json").read_text()
-        assert "Previous model attempt failed" in feedback and "Invalid parameters for apply_patch" in feedback
+        assert "tool_result" in feedback and "path" in feedback
     if case == "C2":
         assert len(command_status) == 1 and command_status[0]["program"] == "ls"
         next_request = (root / f"request-{count + 1:02d}.json").read_text()

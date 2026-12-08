@@ -1,12 +1,13 @@
 use std::{
+    borrow::Cow,
     ffi::OsStr,
     fs::File,
     io::{self, Read, Write},
-    os::unix::fs::MetadataExt,
+    os::unix::fs::{MetadataExt, PermissionsExt},
     path::{Component, Path, PathBuf},
 };
 
-use jiguang_core::ports::{FileChange, ToolResult, ToolStatus, WorkControl};
+use jiguang_core::ports::{FileChange, FileReadPage, ToolResult, ToolStatus, WorkControl};
 use rustix::fs::{self, AtFlags, CWD, FileType, Mode, OFlags};
 use sha2::{Digest, Sha256};
 
@@ -122,7 +123,12 @@ fn read_entry(dir: &File, name: &OsStr) -> io::Result<(Vec<u8>, u32)> {
     Ok((bytes, mode))
 }
 
-pub(crate) fn hash_entry(root: &Path, path: &Path, work: &WorkControl) -> io::Result<Vec<u8>> {
+pub(crate) fn hash_entry(
+    root: &Path,
+    path: &Path,
+    target: Option<&Path>,
+    work: &WorkControl,
+) -> io::Result<Vec<u8>> {
     let (dir, name) = match parent(root, path, false) {
         Ok(value) => value,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(vec![0]),
@@ -134,23 +140,10 @@ pub(crate) fn hash_entry(root: &Path, path: &Path, work: &WorkControl) -> io::Re
         Err(error) => return Err(io_error(error)),
     };
     match FileType::from_raw_mode(stat.st_mode) {
-        FileType::RegularFile => {
-            let mut file = open_file(&dir, name)?;
-            let mut hash = Sha256::new();
-            let mut bytes = vec![1];
-            bytes.extend(file_mode(&file)?.to_le_bytes());
-            let mut buffer = [0; 64 * 1024];
-            loop {
-                work.check().map_err(io::Error::other)?;
-                let count = file.read(&mut buffer)?;
-                if count == 0 {
-                    break;
-                }
-                hash.update(&buffer[..count]);
-            }
-            bytes.extend_from_slice(&hash.finalize());
-            Ok(bytes)
-        }
+        FileType::RegularFile => hash_regular_entry(open_file(&dir, name)?, target, work),
+        FileType::Symlink if target.is_some() => Err(path_error(
+            "An isolated verification input cannot contain a symbolic link.",
+        )),
         FileType::Symlink => {
             let mut bytes = vec![2];
             bytes.extend_from_slice(
@@ -166,6 +159,43 @@ pub(crate) fn hash_entry(root: &Path, path: &Path, work: &WorkControl) -> io::Re
         )),
         _ => Err(path_error("Unsupported workspace file type.")),
     }
+}
+
+fn hash_regular_entry(
+    mut file: File,
+    target: Option<&Path>,
+    work: &WorkControl,
+) -> io::Result<Vec<u8>> {
+    let mode = file_mode(&file)?;
+    let mut output = target.map(create_snapshot_file).transpose()?;
+    let mut hash = Sha256::new();
+    let mut buffer = [0; 64 * 1024];
+    loop {
+        work.check().map_err(io::Error::other)?;
+        let count = file.read(&mut buffer)?;
+        if count == 0 {
+            break;
+        }
+        let chunk = &buffer[..count];
+        hash.update(chunk);
+        if let Some(output) = &mut output {
+            output.write_all(chunk)?;
+        }
+    }
+    if let Some(output) = &output {
+        output.set_permissions(std::fs::Permissions::from_mode(mode))?;
+    }
+    let mut fingerprint = vec![1];
+    fingerprint.extend(mode.to_le_bytes());
+    fingerprint.extend_from_slice(&hash.finalize());
+    Ok(fingerprint)
+}
+
+fn create_snapshot_file(target: &Path) -> io::Result<File> {
+    if let Some(parent) = target.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    File::create_new(target)
 }
 
 pub(super) fn current(root: &Path, path: &Path) -> io::Result<Option<String>> {
@@ -546,11 +576,85 @@ pub(super) fn tool_io(path: &Path, error: impl std::fmt::Display) -> ToolResult 
     ToolResult::new(ToolStatus::Error, format!("{}: {error}", path.display()))
 }
 
+pub(super) struct NumberedLines {
+    pub text: String,
+    start: usize,
+    after_range: Option<usize>,
+}
+
+impl NumberedLines {
+    pub(super) fn artifact_preview(&self, limit: usize) -> (Cow<'_, str>, FileReadPage) {
+        let (preview, page) = self.read_preview(limit, true);
+        let page = page.unwrap_or_else(|| FileReadPage {
+            first_line: self.start,
+            last_complete_line: self
+                .text
+                .lines()
+                .count()
+                .checked_sub(1)
+                .map(|offset| self.start + offset),
+            next_start_line: None,
+            oversized_line: None,
+        });
+        (preview, page)
+    }
+
+    pub(super) fn read_preview(
+        &self,
+        limit: usize,
+        implicit_end: bool,
+    ) -> (Cow<'_, str>, Option<FileReadPage>) {
+        let after_range = self.after_range.filter(|_| implicit_end);
+        if self.text.len() <= limit {
+            let page = after_range.map(|next| FileReadPage {
+                first_line: self.start,
+                last_complete_line: Some(next - 1),
+                next_start_line: Some(next),
+                oversized_line: None,
+            });
+            return (Cow::Borrowed(&self.text), page);
+        }
+
+        if let Some(boundary) = self.text.as_bytes()[..limit]
+            .iter()
+            .rposition(|byte| *byte == b'\n')
+        {
+            let prefix = &self.text[..=boundary];
+            let next = self.start + prefix.lines().count();
+            return (
+                Cow::Owned(format!("{prefix}\n[preview truncated]")),
+                Some(FileReadPage {
+                    first_line: self.start,
+                    last_complete_line: Some(next - 1),
+                    next_start_line: Some(next),
+                    oversized_line: None,
+                }),
+            );
+        }
+
+        let next = self
+            .text
+            .split_once('\n')
+            .filter(|(_, remaining)| !remaining.is_empty())
+            .map(|_| self.start + 1)
+            .or(after_range);
+        (
+            Cow::Owned(super::preview(&self.text, limit)),
+            Some(FileReadPage {
+                first_line: self.start,
+                last_complete_line: None,
+                next_start_line: next,
+                oversized_line: Some(self.start),
+            }),
+        )
+    }
+}
+
 pub(super) fn lines(
     bytes: &[u8],
     start: Option<usize>,
     end: Option<usize>,
-) -> Result<String, String> {
+) -> Result<NumberedLines, String> {
     let start = start.unwrap_or(1);
     let end = end.unwrap_or(start.saturating_add(199));
     if start == 0 || end < start || end.saturating_sub(start) >= 500 {
@@ -558,27 +662,91 @@ pub(super) fn lines(
     }
     let text = String::from_utf8_lossy(bytes);
     let mut result = String::new();
-    for (index, line) in text
-        .split_inclusive('\n')
-        .enumerate()
-        .take(end)
-        .skip(start - 1)
-    {
+    let mut lines = text.split_inclusive('\n').enumerate().skip(start - 1);
+    for (index, line) in lines.by_ref().take(end - start + 1) {
         use std::fmt::Write;
         let _ = write!(&mut result, "{} | {line}", index + 1);
     }
-    Ok(result)
+    Ok(NumberedLines {
+        text: result,
+        start,
+        after_range: lines.next().map(|(index, _)| index + 1),
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{fs as std_fs, os::unix::fs::PermissionsExt};
+    use std::{fs as std_fs, os::unix::fs::symlink};
 
     const ID: &str = "00000000-0000-4000-8000-000000000007";
     const OLD: &[u8] = b"original content\n";
     const NEW: &[u8] = b"agent replacement\n";
     const USER: &[u8] = b"concurrent editor save\n";
+
+    #[test]
+    fn artifact_preview_describes_bounded_coverage_and_actual_exhaustion() {
+        let log = "first\nsecond\nthird";
+        let bounded = lines(log.as_bytes(), Some(1), Some(2)).unwrap();
+        let (text, page) = bounded.artifact_preview(1024);
+        assert_eq!(text, "1 | first\n2 | second\n");
+        assert_eq!(page.first_line, 1);
+        assert_eq!(page.last_complete_line, Some(2));
+        assert_eq!(page.next_start_line, Some(3));
+
+        let last = lines(log.as_bytes(), Some(3), Some(500)).unwrap();
+        let (text, page) = last.artifact_preview(1024);
+        assert_eq!(text, "3 | third");
+        assert_eq!(page.last_complete_line, Some(3));
+        assert_eq!(page.next_start_line, None);
+
+        let past_end = lines(log.as_bytes(), Some(4), None).unwrap();
+        let (text, page) = past_end.artifact_preview(1024);
+        assert!(text.is_empty());
+        assert_eq!(page.first_line, 4);
+        assert_eq!(page.last_complete_line, None);
+        assert_eq!(page.next_start_line, None);
+    }
+
+    #[test]
+    fn truncated_file_preview_preserves_only_complete_lines_and_identifies_the_next_line() {
+        let numbered = lines("first\n甲乙丙丁戊\nthird".as_bytes(), None, Some(3)).unwrap();
+        let (preview, page) = numbered.read_preview(15, false);
+        let page = page.unwrap();
+        assert_eq!(preview, "1 | first\n\n[preview truncated]");
+        assert_eq!(page.last_complete_line, Some(1));
+        assert_eq!(page.next_start_line, Some(2));
+
+        let numbered = lines("first\n甲乙丙丁戊\nthird".as_bytes(), Some(2), Some(3)).unwrap();
+        let (preview, page) = numbered.read_preview(11, false);
+        let page = page.unwrap();
+        assert_eq!(preview, "2 | 甲乙\n[preview truncated]");
+        assert_eq!(page.oversized_line, Some(2));
+        assert_eq!(page.last_complete_line, None);
+        assert_eq!(page.next_start_line, Some(3));
+
+        let numbered = lines("甲乙丙丁戊".as_bytes(), None, None).unwrap();
+        let (_, page) = numbered.read_preview(11, true);
+        assert_eq!(page.unwrap().next_start_line, None);
+    }
+
+    #[test]
+    fn an_implicit_line_limit_reports_continuation_only_when_the_file_has_more_lines() {
+        let full = "x\n".repeat(201);
+        let numbered = lines(full.as_bytes(), None, None).unwrap();
+        let (preview, page) = numbered.read_preview(12 * 1024, true);
+        assert_eq!(preview.lines().count(), 200);
+        let page = page.unwrap();
+        assert_eq!(page.last_complete_line, Some(200));
+        assert_eq!(page.next_start_line, Some(201));
+
+        let numbered = lines(full.as_bytes(), None, Some(200)).unwrap();
+        assert!(numbered.read_preview(12 * 1024, false).1.is_none());
+        let numbered = lines(full.as_bytes(), Some(201), None).unwrap();
+        let (preview, page) = numbered.read_preview(12 * 1024, true);
+        assert_eq!(preview, "201 | x\n");
+        assert!(page.is_none());
+    }
 
     struct Fixture {
         _base: tempfile::TempDir,
@@ -620,6 +788,41 @@ mod tests {
             self.recovery
                 .join(recovery_slot(ID, Path::new("file.txt")).unwrap())
         }
+    }
+
+    #[test]
+    fn captured_snapshot_copies_the_hashed_bytes_and_mode() {
+        let fixture = Fixture::new(true);
+        let work = WorkControl::default();
+        let path = Path::new("file.txt");
+        let target = fixture._base.path().join("snapshot/file.txt");
+        let captured = hash_entry(&fixture.root, path, Some(&target), &work).unwrap();
+        assert_eq!(
+            captured,
+            hash_entry(&fixture.root, path, None, &work).unwrap()
+        );
+        assert_eq!(std_fs::read(&target).unwrap(), OLD);
+        assert_eq!(file_mode(&File::open(&target).unwrap()).unwrap(), 0o751);
+
+        std_fs::write(&fixture.target, NEW).unwrap();
+        assert_eq!(std_fs::read(&target).unwrap(), OLD);
+        assert_ne!(
+            captured,
+            hash_entry(&fixture.root, path, None, &work).unwrap()
+        );
+    }
+
+    #[test]
+    fn captured_snapshot_refuses_a_link_without_changing_plain_snapshots() {
+        let fixture = Fixture::new(true);
+        let work = WorkControl::default();
+        let link = Path::new("link.txt");
+        symlink(&fixture.target, fixture.root.join(link)).unwrap();
+        let target = fixture._base.path().join("snapshot/link.txt");
+        assert_eq!(hash_entry(&fixture.root, link, None, &work).unwrap()[0], 2);
+        let failure = hash_entry(&fixture.root, link, Some(&target), &work).unwrap_err();
+        assert!(failure.to_string().contains("symbolic link"));
+        assert!(!target.exists());
     }
 
     #[test]

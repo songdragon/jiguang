@@ -5,6 +5,7 @@ use std::{
     time::Duration,
 };
 
+use jiguang_core::ports::{CargoTestEvidence, CargoTestStatus};
 use tokio::{
     io::{AsyncRead, AsyncReadExt},
     process::Command,
@@ -24,6 +25,7 @@ pub struct CommandResult {
     pub status: ExitStatus,
     pub stdout: Captured,
     pub stderr: Captured,
+    cargo_tests: Option<CargoTestSummaries>,
 }
 
 pub enum CommandError {
@@ -35,13 +37,74 @@ pub enum CommandError {
     },
 }
 
-pub(super) fn empty_regression(argv: &[String], file: &Path, stdout: &Captured) -> bool {
-    let [cargo, test, args @ ..] = argv else {
-        return false;
+fn cargo_test_args(argv: &[String]) -> Option<&[String]> {
+    let [program, arguments @ ..] = argv else {
+        return None;
     };
-    if cargo != "cargo" || test != "test" || stdout.truncated {
-        return false;
+    if Path::new(program).file_name()? != "cargo" {
+        return None;
     }
+    let args = match arguments {
+        [toolchain, rest @ ..] if toolchain.starts_with('+') => rest,
+        other => other,
+    };
+    match args {
+        [test, rest @ ..] if test == "test" => Some(rest),
+        _ => None,
+    }
+}
+
+pub(super) fn behavior_command_error(argv: &[String], named: bool) -> Option<&'static str> {
+    let Some(args) = cargo_test_args(argv) else {
+        return named.then_some("A named Cargo test requires a direct cargo test command.");
+    };
+    let mut parts = args.splitn(2, |arg| arg == "--");
+    let cargo = parts.next().unwrap_or_default();
+    if cargo.iter().any(|arg| arg == "--no-run") {
+        return Some(
+            "The registered Cargo behavior check only compiles tests (--no-run). Register a command that executes the required tests.",
+        );
+    }
+    parts
+        .next()
+        .filter(|tests| tests.iter().any(|arg| arg == "--list"))
+        .map(|_| "The registered Cargo behavior check only lists tests (--list). Register a command that executes the required tests.")
+}
+
+impl CommandResult {
+    pub(super) fn named_test_evidence(&self, name: &str) -> CargoTestEvidence {
+        let status = self
+            .cargo_tests
+            .as_ref()
+            .map_or(CargoTestStatus::Unknown, CargoTestSummaries::named_status);
+        CargoTestEvidence {
+            name: name.into(),
+            status,
+        }
+    }
+
+    pub(super) fn no_tests_executed(
+        &self,
+        argv: &[String],
+        behavior: bool,
+        after_write: Option<&Path>,
+    ) -> bool {
+        if !self.status.success() {
+            return false;
+        }
+        let Some(summaries) = &self.cargo_tests else {
+            return false;
+        };
+        summaries.empty_only()
+            && (behavior
+                || (summaries.total == 1
+                    && cargo_test_args(argv)
+                        .zip(after_write)
+                        .is_some_and(|(args, file)| matches_regression_target(args, file))))
+    }
+}
+
+fn matches_regression_target(args: &[String], file: &Path) -> bool {
     let mut args = args.iter().take_while(|arg| arg.as_str() != "--");
     let mut targets = Vec::new();
     while let Some(arg) = args.next() {
@@ -51,43 +114,109 @@ pub(super) fn empty_regression(argv: &[String], file: &Path, stdout: &Captured) 
             targets.push(Some(target));
         }
     }
-    if file.extension().is_none_or(|extension| extension != "rs")
-        || !matches!(&targets[..], [Some(target)] if file.file_stem().is_some_and(|stem| stem == *target))
-    {
-        return false;
-    }
-    let output = String::from_utf8_lossy(&stdout.bytes);
-    let mut summaries = output
-        .lines()
-        .filter(|line| line.starts_with("test result: "));
-    summaries
-        .next()
-        .is_some_and(|line| line.starts_with("test result: ok. 0 passed; 0 failed;"))
-        && summaries.next().is_none()
-        && output.lines().any(|line| line == "running 0 tests")
+    file.extension().is_some_and(|extension| extension == "rs")
+        && matches!(&targets[..], [Some(target)] if file.file_stem().is_some_and(|stem| stem == *target))
 }
 
-pub(super) fn empty_behavior_check(argv: &[String], stdout: &Captured) -> bool {
-    if stdout.truncated || !matches!(argv, [cargo, test, ..] if cargo == "cargo" && test == "test")
-    {
-        return false;
-    }
-    let output = String::from_utf8_lossy(&stdout.bytes);
-    let mut summaries = output
-        .lines()
-        .filter(|line| line.starts_with("test result: "));
-    summaries.next().is_some_and(empty_summary)
-        && summaries.all(empty_summary)
-        && output.lines().any(|line| line == "running 0 tests")
+#[derive(Default)]
+struct CargoTestSummaries {
+    prefix: Vec<u8>,
+    total: usize,
+    empty: usize,
+    expected_name: Option<String>,
+    named_passes: usize,
+    reported_passes: Option<usize>,
+    expected_rows: usize,
+    expected_passed: bool,
 }
 
-fn empty_summary(line: &str) -> bool {
-    line.starts_with("test result: ok. 0 passed; 0 failed;")
+impl CargoTestSummaries {
+    fn observe(&mut self, chunk: &[u8]) {
+        const SUMMARY_PREFIX_LIMIT: usize = 256;
+        for part in chunk.split_inclusive(|byte| *byte == b'\n') {
+            let keep = part.len().min(SUMMARY_PREFIX_LIMIT - self.prefix.len());
+            self.prefix.extend_from_slice(&part[..keep]);
+            if part.ends_with(b"\n") {
+                self.finish_line();
+            }
+        }
+    }
+
+    fn finish_line(&mut self) {
+        if let Some(name) = self.expected_name.as_deref()
+            && let Some((observed, status)) = named_test_row(&self.prefix)
+        {
+            self.named_passes += usize::from(status == "ok");
+            if observed == name {
+                self.expected_rows += 1;
+                self.expected_passed = status == "ok";
+            }
+        }
+        let summary = self
+            .prefix
+            .strip_prefix(b"test result: ok. ")
+            .or_else(|| self.prefix.strip_prefix(b"test result: FAILED. "));
+        if let Some(summary) = summary {
+            self.total += 1;
+            self.reported_passes = reported_passes(summary);
+            let empty = summary.starts_with(b"0 passed; 0 failed;")
+                && summary
+                    .split(|byte| *byte == b';')
+                    .any(|field| field.trim_ascii() == b"0 measured");
+            self.empty += usize::from(empty);
+        }
+        self.prefix.clear();
+    }
+
+    fn named_status(&self) -> CargoTestStatus {
+        if self.total != 1 || self.reported_passes != Some(self.named_passes) {
+            return CargoTestStatus::Unknown;
+        }
+        match (self.expected_rows, self.expected_passed) {
+            (1, true) => CargoTestStatus::Passed,
+            (0 | 1, _) => CargoTestStatus::NotPassed,
+            _ => CargoTestStatus::Unknown,
+        }
+    }
+
+    fn empty_only(&self) -> bool {
+        self.total > 0 && self.total == self.empty
+    }
+}
+
+fn reported_passes(summary: &[u8]) -> Option<usize> {
+    let field = summary.split(|byte| *byte == b';').next()?;
+    std::str::from_utf8(field.strip_suffix(b" passed")?)
+        .ok()?
+        .parse()
+        .ok()
+}
+
+fn named_test_row(bytes: &[u8]) -> Option<(&str, &str)> {
+    let line = std::str::from_utf8(bytes.trim_ascii_end()).ok()?;
+    let (name, status) = line.strip_prefix("test ")?.rsplit_once(" ... ")?;
+    (matches!(status, "ok" | "FAILED" | "ignored") || status.starts_with("ignored, "))
+        .then_some((name, status))
 }
 
 pub async fn run(
     root: &Path,
     argv: &[String],
+    required_test: Option<&str>,
+    verify: bool,
+    cancel: &CancellationToken,
+) -> Result<CommandResult, CommandError> {
+    let mut command = Command::new(&argv[0]);
+    command_environment(command.as_std_mut());
+    command.args(&argv[1..]).current_dir(root);
+    run_prepared(command, argv, required_test, verify, cancel).await
+}
+
+pub(super) async fn run_prepared(
+    mut command: Command,
+    argv: &[String],
+    required_test: Option<&str>,
+    verify: bool,
     cancel: &CancellationToken,
 ) -> Result<CommandResult, CommandError> {
     if cancel.is_cancelled() {
@@ -96,11 +225,7 @@ pub async fn run(
             "Cancelled before spawn",
         )));
     }
-    let mut command = Command::new(&argv[0]);
-    command_environment(command.as_std_mut());
     command
-        .args(&argv[1..])
-        .current_dir(root)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -109,6 +234,10 @@ pub async fn run(
     let mut child = command.spawn().map_err(CommandError::Start)?;
     let mut stdout = Captured::default();
     let mut stderr = Captured::default();
+    let mut cargo_tests = cargo_test_args(argv).map(|_| CargoTestSummaries {
+        expected_name: required_test.map(str::to_owned),
+        ..CargoTestSummaries::default()
+    });
     let Some(group) = child.id().map(|id| id as i32) else {
         return Err(CommandError::Uncertain {
             message: "Missing child process ID.".into(),
@@ -121,8 +250,8 @@ pub async fn run(
     let wait = async {
         let (status, (), ()) = tokio::try_join!(
             child.wait(),
-            capture(output, &mut stdout),
-            capture(errors, &mut stderr)
+            capture(output, &mut stdout, cargo_tests.as_mut()),
+            capture(errors, &mut stderr, None)
         )?;
         Ok::<_, io::Error>(status)
     };
@@ -130,7 +259,12 @@ pub async fn run(
         biased;
         _ = cancel.cancelled() => "Command stopped before its result was confirmed.".into(),
         result = wait => match result {
-            Ok(status) => return Ok(CommandResult { status, stdout, stderr }),
+            Ok(status) => {
+                if verify && let Err(message) = confirm_verification_exit(group) {
+                    return Err(CommandError::Uncertain { message, stdout, stderr });
+                }
+                return Ok(CommandResult { status, stdout, stderr, cargo_tests });
+            }
             Err(error) => format!("Command wait or output capture failed: {error}"),
         },
     };
@@ -155,6 +289,20 @@ pub async fn run(
     })
 }
 
+fn confirm_verification_exit(group: i32) -> Result<(), String> {
+    // The direct child has been reaped. Probe its group without sending a signal.
+    if unsafe { libc::kill(-group, 0) } == 0 {
+        return Err("A child is still present in the verification process group. Let the check finish its child processes before returning, and inspect its effects before resuming.".into());
+    }
+    let error = io::Error::last_os_error();
+    if error.raw_os_error() == Some(libc::ESRCH) {
+        return Ok(());
+    }
+    Err(format!(
+        "Could not confirm exit of the verification process group: {error}. Inspect its effects before resuming."
+    ))
+}
+
 fn signal_group(group: i32, signal: i32) {
     // The child was spawned as leader of its own process group.
     unsafe {
@@ -162,16 +310,26 @@ fn signal_group(group: i32, signal: i32) {
     }
 }
 
-async fn capture(mut reader: impl AsyncRead + Unpin, captured: &mut Captured) -> io::Result<()> {
+async fn capture(
+    mut reader: impl AsyncRead + Unpin,
+    captured: &mut Captured,
+    mut cargo_tests: Option<&mut CargoTestSummaries>,
+) -> io::Result<()> {
     let mut buffer = [0; 8192];
     loop {
         let read = reader.read(&mut buffer).await?;
         if read == 0 {
             break;
         }
+        if let Some(summary) = cargo_tests.as_deref_mut() {
+            summary.observe(&buffer[..read]);
+        }
         let keep = read.min(CAPTURE_LIMIT - captured.bytes.len());
         captured.truncated |= keep < read;
         captured.bytes.extend_from_slice(&buffer[..keep]);
+    }
+    if let Some(summary) = cargo_tests {
+        summary.finish_line();
     }
     Ok(())
 }
@@ -180,49 +338,143 @@ async fn capture(mut reader: impl AsyncRead + Unpin, captured: &mut Captured) ->
 mod regression_tests {
     use super::*;
 
+    const IGNORED: &str =
+        "test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out";
+    const FILTERED: &str =
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out";
+    const PASSED: &str =
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out";
+    const MEASURED: &str =
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 1 measured; 0 filtered out";
+
+    fn argv(args: &[&str]) -> Vec<String> {
+        args.iter().map(|arg| (*arg).to_owned()).collect()
+    }
+
     #[test]
-    fn behavior_check_rejects_cargo_success_when_no_tests_executed() {
-        let args = ["cargo".into(), "test".into(), "missing_filter".into()];
-        let empty = "running 0 tests\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out\n";
-        let output = |bytes: String| Captured {
-            bytes: bytes.into_bytes(),
-            truncated: false,
+    fn empty_summaries_require_neither_test_nor_benchmark_execution() {
+        for (output, empty) in [
+            (format!("running 1 test\n{IGNORED}\n"), true),
+            (format!("{FILTERED}\n{IGNORED}\n"), true),
+            (format!("{IGNORED}\n{PASSED}\n"), false),
+            (format!("{MEASURED}\n"), false),
+            ("custom runner completed\n".into(), false),
+        ] {
+            let mut summaries = CargoTestSummaries::default();
+            summaries.observe(output.as_bytes());
+            assert_eq!(summaries.empty_only(), empty, "{output}");
+        }
+    }
+
+    #[tokio::test]
+    async fn summary_is_read_across_chunks_and_after_log_truncation() {
+        let mut output = vec![b'x'; CAPTURE_LIMIT + 8192 - 6];
+        output.push(b'\n');
+        output.extend_from_slice(IGNORED.as_bytes());
+        let mut captured = Captured::default();
+        let mut summaries = CargoTestSummaries::default();
+        capture(output.as_slice(), &mut captured, Some(&mut summaries))
+            .await
+            .unwrap();
+        assert!(captured.truncated);
+        assert_eq!(captured.bytes.len(), CAPTURE_LIMIT);
+        assert!(summaries.empty_only());
+    }
+
+    #[tokio::test]
+    async fn named_test_proof_requires_one_complete_suite_and_exact_identity() {
+        let mut parser = CargoTestSummaries {
+            expected_name: Some("input::required".into()),
+            ..CargoTestSummaries::default()
         };
-        assert!(empty_behavior_check(&args, &output(empty.repeat(2))));
-        assert!(!empty_behavior_check(
-            &args,
-            &output(format!("{empty}test result: ok. 1 passed; 0 failed;\n"))
-        ));
-        assert!(!empty_behavior_check(&args, &output("completed\n".into())));
+        let mut data = vec![b'x'; CAPTURE_LIMIT + 8192 - 6];
+        data.extend_from_slice(b"\ntest input::required ... ok\n");
+        data.extend_from_slice(PASSED.as_bytes());
+        data.push(b'\n');
+
+        let mut captured = Captured::default();
+        capture(&data[..], &mut captured, Some(&mut parser))
+            .await
+            .unwrap();
+        assert!(captured.truncated);
+        assert_eq!(parser.named_status(), CargoTestStatus::Passed);
+
+        parser.observe(b"test other::required ... ok\n");
+        parser.observe(format!("{PASSED}\n").as_bytes());
+        assert_eq!(parser.named_status(), CargoTestStatus::Unknown);
+    }
+
+    #[test]
+    fn names_and_counts_must_agree() {
+        for (rows, summary, expected) in [
+            (
+                "test other::required ... ok\n",
+                PASSED,
+                CargoTestStatus::NotPassed,
+            ),
+            (
+                "test input::required ... ok\n",
+                IGNORED,
+                CargoTestStatus::Unknown,
+            ),
+            (".\n", PASSED, CargoTestStatus::Unknown),
+            (
+                "test input::required ... FAILED\n",
+                "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out",
+                CargoTestStatus::NotPassed,
+            ),
+            ("", FILTERED, CargoTestStatus::NotPassed),
+        ] {
+            let mut parser = CargoTestSummaries {
+                expected_name: Some("input::required".into()),
+                ..CargoTestSummaries::default()
+            };
+            parser.observe(format!("{rows}{summary}\n").as_bytes());
+            assert_eq!(
+                parser.named_status(),
+                expected,
+                "rows: {rows:?}, summary: {summary}"
+            );
+        }
+    }
+
+    #[test]
+    fn nonexecuting_modes_apply_to_direct_cargo_invocations() {
+        assert!(
+            behavior_command_error(
+                &argv(&["/path/to/cargo", "+stable", "test", "--no-run"]),
+                false
+            )
+            .is_some_and(|message| message.contains("only compiles"))
+        );
+        assert!(
+            behavior_command_error(&argv(&["cargo", "test", "--quiet", "--", "--list"]), false)
+                .is_some_and(|message| message.contains("only lists"))
+        );
+        assert!(
+            behavior_command_error(&argv(&["cargo", "test", "--", "--ignored"]), false).is_none()
+        );
+        assert!(behavior_command_error(&argv(&["cargo", "check"]), false).is_none());
     }
 
     #[test]
     fn empty_results_must_name_the_registered_rust_target() {
-        let result = Captured {
-            bytes: b"running 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out\n".to_vec(),
-            truncated: false,
-        };
         let file = Path::new("tests/regression.rs");
-        let argv = |args: &[&str]| args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>();
-        assert!(empty_regression(
-            &argv(&["cargo", "test", "--test=regression"]),
-            file,
-            &result
+        assert!(matches_regression_target(
+            &argv(&["--test=regression"]),
+            file
         ));
-        assert!(!empty_regression(
-            &argv(&["cargo", "test", "--test", "other"]),
-            file,
-            &result
+        assert!(!matches_regression_target(
+            &argv(&["--test", "other"]),
+            file
         ));
-        assert!(!empty_regression(
-            &argv(&["cargo", "test", "--", "--test", "regression"]),
-            file,
-            &result
+        assert!(!matches_regression_target(
+            &argv(&["--", "--test", "regression"]),
+            file
         ));
-        assert!(!empty_regression(
-            &argv(&["cargo", "test", "--test", "regression", "--test", "other"]),
-            file,
-            &result
+        assert!(!matches_regression_target(
+            &argv(&["--test", "regression", "--test", "other"]),
+            file
         ));
     }
 }

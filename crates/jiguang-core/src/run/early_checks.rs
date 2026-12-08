@@ -14,6 +14,8 @@ use super::{
     diagnostic_repair::{assertion, compiler_site, current_failure},
 };
 
+pub(super) use crate::completion::wrote_path;
+
 pub(super) fn requested_baseline_check(
     ledger: &Ledger,
     run: &Run,
@@ -1273,7 +1275,11 @@ fn can_recheck(check: &AcceptanceCriterion, history: &[ToolExchange], run: &Run)
             .any(|edit| edit.before.as_deref() != Some(edit.after.as_str()))
 }
 
-pub(super) fn next_check(ledger: &Ledger, tool_limit: u64) -> Option<ToolCall> {
+pub(super) fn next_check(
+    ledger: &Ledger,
+    tool_limit: u64,
+    allows: impl Fn(&str) -> bool,
+) -> Option<ToolCall> {
     // Leave a slot for the model to act on the diagnostic.
     if tool_limit.saturating_sub(ledger.run_tools) <= 1 {
         return None;
@@ -1285,7 +1291,7 @@ pub(super) fn next_check(ledger: &Ledger, tool_limit: u64) -> Option<ToolCall> {
             && !history.iter().any(|entry| {
                 entry.result.status != ToolStatus::Skipped
                     && matches!(&entry.intent.call, ToolCall::Verify { criterion_id } if *criterion_id == check.id)
-            }))
+            }) && allows(&check.id))
         .then(|| ToolCall::Verify {
             criterion_id: check.id.clone(),
         })
@@ -1304,7 +1310,7 @@ pub(super) fn after_first_source_edit(ledger: &Ledger, run: &Run) -> Option<Tool
     }
     let compile = ledger
         .task
-        .criterion("compile")
+        .compile_check()
         .filter(|check| check.after_write.is_none())?;
     let history = ledger.revision_history();
     let first_edit = history.iter().position(|entry| {
@@ -1327,16 +1333,6 @@ pub(super) fn after_first_source_edit(ledger: &Ledger, run: &Run) -> Option<Tool
     })
 }
 
-pub(super) fn wrote_path(history: &[ToolExchange], path: &Path) -> bool {
-    history
-        .iter()
-        .flat_map(ToolExchange::confirmed_file_edits)
-        .any(|change| {
-            Path::new(&change.path) == path
-                && change.before.as_deref() != Some(change.after.as_str())
-        })
-}
-
 pub(super) fn behavior_after_preflight(
     ledger: &Ledger,
     run: &Run,
@@ -1344,19 +1340,18 @@ pub(super) fn behavior_after_preflight(
     missing: &[String],
 ) -> Option<ToolCall> {
     let preflight = match run.profile {
-        ProfileId::DeepSeekFlashMessagesV19 => "compile",
-        ProfileId::OpenAiResponsesV9 => "quality",
-        _ => return None,
-    };
+        ProfileId::DeepSeekFlashMessagesV19 => ledger.task.compile_check(),
+        ProfileId::OpenAiResponsesV9 => ledger.task.criterion("quality"),
+        _ => None,
+    }?;
     if ledger.recovery_start.is_some()
         || !missing.iter().any(|id| id == "behavior")
-        || missing.iter().any(|id| id == preflight)
+        || missing.iter().any(|id| id == &preflight.id)
         || run.budget.tools.saturating_sub(ledger.run_tools) <= missing.len() as u64
     {
         return None;
     }
     let behavior = ledger.task.criterion("behavior")?;
-    ledger.task.criterion(preflight)?;
     if behavior.after_write.is_some() {
         return None;
     }
@@ -1387,17 +1382,17 @@ pub(super) fn compile_after_failed_behavior(
     workspace: &Snapshot,
     missing: &[String],
 ) -> Option<ToolCall> {
+    let compile = ledger
+        .task
+        .compile_check()
+        .filter(|check| check.after_write.is_none())?;
     if !run.profile.stages_cli_dependency()
         || ledger.recovery_start.is_some()
-        || !missing.iter().any(|id| id == "compile")
+        || !missing.iter().any(|id| id == &compile.id)
         || run.budget.tools.saturating_sub(ledger.run_tools) <= missing.len() as u64
     {
         return None;
     }
-    let compile = ledger
-        .task
-        .criterion("compile")
-        .filter(|check| check.after_write.is_none())?;
     let (index, failure) = current_failure(ledger, run, workspace, "behavior")?;
     if run.profile == ProfileId::BaselineV1 {
         cli_contract_search(&ledger.task, &failure.result.output)?;
@@ -2019,6 +2014,8 @@ mod tests {
             before: baseline.clone(),
             after: Some(baseline.clone()),
             no_tests_executed: false,
+            cargo_test: None,
+            isolated_input: None,
             legacy: false,
         }));
         ledger.history = vec![exchange(

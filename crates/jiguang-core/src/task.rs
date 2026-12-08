@@ -23,21 +23,75 @@ pub struct AcceptanceCriterion {
     pub after_write: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AcceptanceKind {
     Behavior,
+    CargoTest { name: String },
+    IsolatedBehavior,
+    IsolatedCargoTest { name: String },
 }
 
 impl AcceptanceCriterion {
+    pub(crate) fn is_cargo_clippy(&self) -> bool {
+        self.cargo_subcommand() == Some("clippy")
+    }
+
+    pub(crate) fn is_compile_check(&self) -> bool {
+        self.id == "compile" || matches!(self.cargo_subcommand(), Some("build" | "check"))
+    }
+
+    fn cargo_subcommand(&self) -> Option<&str> {
+        let [program, args @ ..] = self.argv.as_slice() else {
+            return None;
+        };
+        if !matches!(
+            Path::new(program)
+                .file_name()
+                .and_then(|name| name.to_str()),
+            Some("cargo" | "cargo.exe")
+        ) {
+            return None;
+        }
+        let args = match args {
+            [selector, rest @ ..] if selector.starts_with('+') => rest,
+            _ => args,
+        };
+        args.first().map(String::as_str)
+    }
+
     pub fn is_behavior(&self) -> bool {
-        self.kind == Some(AcceptanceKind::Behavior)
+        self.kind.is_some()
+    }
+
+    pub fn cargo_test_name(&self) -> Option<&str> {
+        match self.kind.as_ref()? {
+            AcceptanceKind::CargoTest { name } | AcceptanceKind::IsolatedCargoTest { name } => {
+                Some(name)
+            }
+            AcceptanceKind::Behavior | AcceptanceKind::IsolatedBehavior => None,
+        }
+    }
+
+    pub fn requires_isolation(&self) -> bool {
+        matches!(
+            self.kind,
+            Some(AcceptanceKind::IsolatedBehavior | AcceptanceKind::IsolatedCargoTest { .. })
+        )
     }
 }
 
 impl Task {
     pub fn criterion(&self, id: &str) -> Option<&AcceptanceCriterion> {
         self.acceptance_criteria.iter().find(|check| check.id == id)
+    }
+
+    pub(crate) fn compile_check(&self) -> Option<&AcceptanceCriterion> {
+        self.criterion("compile").or_else(|| {
+            self.acceptance_criteria
+                .iter()
+                .find(|check| check.is_compile_check())
+        })
     }
 
     /// Strip a generated footer only when every line repeats a registered command.
@@ -117,6 +171,16 @@ impl Task {
             }
             if !ids.insert(&check.id) {
                 return Err(format!("Duplicate acceptance check ID: {}.", check.id));
+            }
+            if let Some(name) = check.cargo_test_name()
+                && (name.is_empty()
+                    || name.len() > 240
+                    || name.chars().any(|ch| ch.is_whitespace() || ch.is_control()))
+            {
+                return Err(format!(
+                    "Acceptance check {} requires an exact Cargo test name of at most 240 bytes.",
+                    check.id
+                ));
             }
             if let Some(path) = &check.after_write
                 && (path.trim().is_empty()
@@ -214,5 +278,56 @@ mod tests {
             assert_eq!(task.goal_without_registered_commands(), task.goal);
             assert!(!task.has_registered_command_footer());
         }
+    }
+
+    #[test]
+    fn recognizes_registered_clippy_by_command_instead_of_criterion_name() {
+        let mut check: AcceptanceCriterion = serde_json::from_value(json!({
+            "id": "lint", "requirement": "Check quality", "argv": ["cargo", "clippy", "--locked"]
+        }))
+        .unwrap();
+        assert!(check.is_cargo_clippy());
+        check.argv = [
+            "/opt/bin/cargo",
+            "+stable",
+            "clippy",
+            "--",
+            "-D",
+            "warnings",
+        ]
+        .map(String::from)
+        .to_vec();
+        assert!(check.is_cargo_clippy());
+        check.id = "quality".into();
+        for argv in [
+            &["cargo", "test", "--", "clippy"][..],
+            &["sh", "-c", "cargo clippy"][..],
+            &["cargo-clippy-wrapper", "clippy"][..],
+            &[][..],
+        ] {
+            check.argv = argv.iter().map(ToString::to_string).collect();
+            assert!(!check.is_cargo_clippy(), "{argv:?}");
+        }
+    }
+
+    #[test]
+    fn selects_a_registered_compile_check_without_treating_runtime_tests_as_builds() {
+        let mut task: Task = serde_json::from_value(json!({
+            "id": "fixture", "revision": 1, "goal": "Fix the crate.",
+            "constraints": [], "allowed_commands": [],
+            "acceptance_criteria": [
+                {"id": "behavior", "requirement": "Exercise behavior", "argv": ["cargo", "test"]},
+                {"id": "public-build", "requirement": "Build succeeds", "argv": ["cargo", "+stable", "check"]}
+            ],
+        }))
+        .unwrap();
+        assert_eq!(task.compile_check().unwrap().id, "public-build");
+        task.acceptance_criteria[1].argv = ["cargo", "build"].map(String::from).to_vec();
+        assert_eq!(task.compile_check().unwrap().id, "public-build");
+        task.acceptance_criteria.pop();
+        assert!(task.compile_check().is_none());
+        task.acceptance_criteria[0].id = "compile".into();
+        task.acceptance_criteria[0].argv = ["sh", "check.sh"].map(String::from).to_vec();
+        assert_eq!(task.compile_check().unwrap().id, "compile");
     }
 }

@@ -31,7 +31,7 @@ impl MeteredWire {
         Self::from_receipt(wire, error.usage, reservation)
     }
 
-    fn from_receipt(
+    pub(super) fn from_receipt(
         wire: Option<Vec<u8>>,
         usage: Option<Usage>,
         reservation: Option<TokenReservation>,
@@ -52,18 +52,24 @@ impl MeteredWire {
         reservation: Option<TokenReservation>,
     ) -> Option<Self> {
         Self::from_receipt(
-            wire.filter(|bytes| bytes.len() as u64 >= LARGE_DISCOVERY_BYTES)
-                .and_then(|bytes| without_output_limit(&bytes)),
+            wire.as_deref().and_then(Self::capture_large_prompt),
             usage,
             reservation,
         )
+    }
+
+    pub(super) fn capture_large_prompt(bytes: &[u8]) -> Option<Vec<u8>> {
+        if (bytes.len() as u64) < LARGE_DISCOVERY_BYTES {
+            return None;
+        }
+        without_output_limit(bytes)
     }
 
     pub(super) fn estimate(&self, next: &[u8]) -> Option<InputTokenEstimate> {
         self.estimate_splice(next, 1024, 8)
     }
 
-    pub(super) fn estimate_opening(&self, next: &[u8]) -> Option<InputTokenEstimate> {
+    pub(super) fn estimate_nearby_prompt(&self, next: &[u8]) -> Option<InputTokenEstimate> {
         self.estimate_splice(&without_output_limit(next)?, 3072, 6)
     }
 
@@ -97,6 +103,7 @@ impl MeteredWire {
                     .saturating_add(changed as u64)
                     .saturating_add(ENVELOPE_TOKENS),
                 method: InputEstimateMethod::ReceiptCalibrated,
+                uncertainty_tokens: 0,
             }
         })
     }
@@ -375,6 +382,7 @@ impl InputCalibration {
         Some(InputTokenEstimate {
             tokens,
             method: InputEstimateMethod::ReceiptCalibrated,
+            uncertainty_tokens: 0,
         })
     }
 
@@ -382,11 +390,10 @@ impl InputCalibration {
         &self,
         sample: Option<InputSample>,
         standard: InputTokenEstimate,
-        remaining: u64,
-        desired_output: u64,
+        standard_fits: bool,
         projection: InputProjection,
     ) -> InputTokenEstimate {
-        if standard.tokens.saturating_add(desired_output) <= remaining {
+        if standard_fits {
             return standard;
         }
         sample
@@ -477,6 +484,7 @@ mod tests {
             input: InputTokenEstimate {
                 tokens: 21042,
                 method: InputEstimateMethod::EncodedBytes,
+                uncertainty_tokens: 0,
             },
             output_tokens: 3200,
         };
@@ -519,25 +527,29 @@ mod tests {
                 input: InputTokenEstimate {
                     tokens: 20660,
                     method: InputEstimateMethod::EncodedBytes,
+                    uncertainty_tokens: 0,
                 },
                 output_tokens: 5340,
             }),
         )
         .unwrap();
         assert_eq!(
-            prior.estimate_opening(&wire("ABC", 6000)).unwrap().tokens,
+            prior
+                .estimate_nearby_prompt(&wire("ABC", 6000))
+                .unwrap()
+                .tokens,
             5317
         );
         assert_eq!(
             prior
-                .estimate_opening(&wire("ABCDEF", 6000))
+                .estimate_nearby_prompt(&wire("ABCDEF", 6000))
                 .unwrap()
                 .tokens,
             5320
         );
         assert!(
             prior
-                .estimate_opening(&wire(&"a".repeat(4000), 6000))
+                .estimate_nearby_prompt(&wire(&"a".repeat(4000), 6000))
                 .is_none()
         );
     }
@@ -719,12 +731,18 @@ mod tests {
             let standard = InputTokenEstimate {
                 tokens: second + 128,
                 method: InputEstimateMethod::EncodedBytes,
+                uncertainty_tokens: 0,
             };
             let output = 6_000;
             let candidate = shape(second, unicode);
             let mut calibration = InputCalibration::new(true);
             let choose = |calibration: &InputCalibration, projection| {
-                calibration.choose(Some(candidate), standard, remaining, output, projection)
+                calibration.choose(
+                    Some(candidate),
+                    standard,
+                    standard.tokens + output <= remaining,
+                    projection,
+                )
             };
             calibration.record(
                 Some(shape(first, unicode)),
@@ -859,14 +877,10 @@ mod tests {
         let standard = InputTokenEstimate {
             tokens: 7728,
             method: InputEstimateMethod::DeepSeekFlashMessages,
+            uncertainty_tokens: 0,
         };
-        let selected = calibration.choose(
-            Some(next),
-            standard,
-            7333,
-            768,
-            InputProjection::ScopedRequest,
-        );
+        let selected =
+            calibration.choose(Some(next), standard, false, InputProjection::ScopedRequest);
         assert!(matches!(
             selected.method,
             InputEstimateMethod::ReceiptCalibrated
@@ -971,9 +985,10 @@ mod tests {
         let standard = InputTokenEstimate {
             tokens: 6128,
             method: InputEstimateMethod::DeepSeekFlashMessages,
+            uncertainty_tokens: 0,
         };
         let reserve = |calibration: &InputCalibration, body, projection| {
-            calibration.choose(Some(body), standard, 6899, 2048, projection)
+            calibration.choose(Some(body), standard, false, projection)
         };
         // The compact request drops ASCII replay while retaining the multilingual instructions.
         for (bytes, tokens) in [(18_438, 5261), (18_749, 5324)] {
@@ -1030,9 +1045,9 @@ mod tests {
                 InputTokenEstimate {
                     tokens: 5299,
                     method: InputEstimateMethod::DeepSeekFlashMessages,
+                    uncertainty_tokens: 0,
                 },
-                6406,
-                6000,
+                false,
                 InputProjection::FocusedSourceRepair,
             )
         };
@@ -1116,6 +1131,7 @@ mod tests {
         let standard = InputTokenEstimate {
             tokens: 11_482,
             method: InputEstimateMethod::EncodedBytes,
+            uncertainty_tokens: 0,
         };
         let ordinary = calibration.measure(&[b'x'; 11_165]);
         calibration.record(ordinary, Some(usage(2564)), None, true);
@@ -1126,8 +1142,7 @@ mod tests {
                 .choose(
                     Some(candidate),
                     standard,
-                    11926,
-                    768,
+                    false,
                     InputProjection::ScopedEdit,
                 )
                 .tokens,
@@ -1138,8 +1153,7 @@ mod tests {
         let selected = calibration.choose(
             Some(candidate),
             standard,
-            11926,
-            768,
+            false,
             InputProjection::ScopedEdit,
         );
         assert!(matches!(
@@ -1163,13 +1177,13 @@ mod tests {
         let standard = InputTokenEstimate {
             tokens: 4_090,
             method: InputEstimateMethod::DeepSeekFlashMessages,
+            uncertainty_tokens: 0,
         };
         let select = |candidate| {
             calibration.choose(
                 Some(candidate),
                 standard,
-                3_800,
-                768,
+                false,
                 InputProjection::ScopedEdit,
             )
         };
@@ -1193,13 +1207,13 @@ mod tests {
         let standard = InputTokenEstimate {
             tokens: 7_774,
             method: InputEstimateMethod::EncodedBytes,
+            uncertainty_tokens: 0,
         };
         let estimate = |calibration: &InputCalibration, sample| {
             calibration.choose(
                 Some(sample),
                 standard,
-                6_347,
-                3_600,
+                false,
                 InputProjection::BaselineDelivery,
             )
         };

@@ -1,7 +1,7 @@
 //! Versioned context behavior and endpoint-specific window declarations.
 use serde::{Deserialize, Serialize};
 
-use crate::model::{MessagesVendor, ModelBinding};
+use crate::model::{InputTokenEstimate, MessagesVendor, ModelBinding};
 
 pub const OPENAI_ENDPOINT: &str = "https://api.openai.com/v1/responses";
 pub const DEEPSEEK_MESSAGES_ENDPOINT: &str = "https://api.deepseek.com/anthropic/v1/messages";
@@ -14,6 +14,29 @@ pub enum ContextStrategy {
     OpenAiSolV1,
     DeepSeekFlashV1,
     BigModelGlmV1,
+}
+
+impl ContextStrategy {
+    /// Leave room for follow-up tool results without rebuilding a large prefix early.
+    pub(crate) fn soft_compaction_savings(
+        self,
+        window: ModelWindow,
+        input: InputTokenEstimate,
+        output: u64,
+    ) -> Option<u64> {
+        let (percent, cap) = match self {
+            Self::ProtocolDefaultV1
+            | Self::OpenAiSolV1
+            | Self::DeepSeekFlashV1
+            | Self::BigModelGlmV1 => (15, 128_000),
+        };
+        let hard = window
+            .input_basis(output)
+            .saturating_sub(window.margin(input));
+        let headroom = hard.saturating_mul(percent).saturating_div(100).min(cap);
+        // Small windows need especially useful cuts before replacing a warm prefix.
+        (headroom > 0 && input.tokens >= hard - headroom).then_some(headroom.div_ceil(2).max(8_192))
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -43,16 +66,31 @@ pub struct ModelWindow {
 }
 
 impl ModelWindow {
-    pub(crate) fn output_room(self, input: u64) -> u64 {
-        if self.input_tokens.is_some_and(|max| input > max) {
+    fn margin(self, input: InputTokenEstimate) -> u64 {
+        // Allow for the remaining uncertainty in the provider's input count.
+        (self.context_tokens / 100)
+            .min(8_192)
+            .saturating_sub(input.uncertainty_tokens.min(input.tokens))
+    }
+
+    fn input_basis(self, output: u64) -> u64 {
+        self.context_tokens
+            .saturating_sub(output)
+            .min(self.input_tokens.unwrap_or(u64::MAX))
+    }
+
+    pub(crate) fn output_room(self, input: InputTokenEstimate) -> u64 {
+        let bounded_input = input.tokens.saturating_add(self.margin(input));
+        if self.input_tokens.is_some_and(|max| bounded_input > max) {
             return 0;
         }
-        // Allow for framing and estimate error while retaining almost the full window.
-        let margin = (self.context_tokens / 100).min(8_192);
         self.context_tokens
-            .saturating_sub(input)
-            .saturating_sub(margin)
+            .saturating_sub(bounded_input)
             .min(self.output_tokens.unwrap_or(u64::MAX))
+    }
+
+    pub(crate) fn minimum_reply_output(preferred: u64, tools: bool) -> u64 {
+        preferred.min(if tools { 2_048 } else { 256 })
     }
 
     pub(crate) fn described_limit(self) -> String {
@@ -284,7 +322,33 @@ fn snapshot_date(value: &str) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::MessagesThinking;
+    use crate::model::{InputEstimateMethod, MessagesThinking};
+
+    fn counted(tokens: u64) -> InputTokenEstimate {
+        InputTokenEstimate::new(tokens, InputEstimateMethod::ReceiptCalibrated)
+    }
+
+    #[test]
+    fn window_applies_only_uncertainty_not_already_in_the_estimate() {
+        let policy = ModelContextPolicy::resolve(&responses("gpt-6.2-sol", OPENAI_ENDPOINT));
+        let window = policy.window.unwrap();
+        let padded = InputTokenEstimate {
+            uncertainty_tokens: 6_000,
+            ..counted(919_808)
+        };
+        assert!(window.output_room(padded) > 100_000);
+        assert_eq!(window.output_room(counted(919_808)), 0);
+        assert_eq!(
+            window.output_room(InputTokenEstimate {
+                tokens: 919_809,
+                ..padded
+            }),
+            0
+        );
+        let legacy: InputTokenEstimate =
+            serde_json::from_str(r#"{"tokens":919808,"method":"receipt_calibrated"}"#).unwrap();
+        assert_eq!(window.output_room(legacy), 0);
+    }
 
     fn responses(model: &str, endpoint: &str) -> ModelBinding {
         ModelBinding::Responses {
@@ -309,9 +373,20 @@ mod tests {
         let sol = ModelContextPolicy::resolve(&responses("gpt-6.2-sol", OPENAI_ENDPOINT));
         let window = sol.window.unwrap();
         assert_eq!(sol.selection, PolicyMatch::Exact);
-        assert!(window.output_room(922_000) > 100_000);
-        assert_eq!(window.output_room(922_001), 0);
-        assert_eq!(window.output_room(0), 128_000);
+        assert!(window.output_room(counted(913_808)) > 100_000);
+        assert_eq!(window.output_room(counted(913_809)), 0);
+        assert_eq!(window.output_room(counted(918_000)), 0);
+        assert_eq!(window.output_room(counted(0)), 128_000);
+        assert_eq!(
+            sol.strategy
+                .soft_compaction_savings(window, counted(785_807), 16_384),
+            None
+        );
+        assert_eq!(
+            sol.strategy
+                .soft_compaction_savings(window, counted(785_808), 16_384),
+            Some(64_000)
+        );
 
         let flash = messages(
             "deepseek-flash",
@@ -325,7 +400,7 @@ mod tests {
             Some("deepseek-v4.1-flash-1017")
         );
         assert_eq!(policy.window.unwrap().context_tokens, 1_048_576);
-        assert_eq!(policy.window.unwrap().output_room(0), 393_216);
+        assert_eq!(policy.window.unwrap().output_room(counted(0)), 393_216);
 
         let glm = messages(
             "glm-5.4",
@@ -334,7 +409,7 @@ mod tests {
         );
         let policy = ModelContextPolicy::resolve(&glm);
         assert_eq!(policy.window.unwrap().context_tokens, 1_000_000);
-        assert_eq!(policy.window.unwrap().output_room(0), 128_000);
+        assert_eq!(policy.window.unwrap().output_room(counted(0)), 128_000);
         assert_eq!(
             serde_json::from_value::<ModelContextPolicy>(serde_json::to_value(&policy).unwrap())
                 .unwrap(),

@@ -278,7 +278,7 @@ pub(super) fn validate_unplanned(
         let simple = writes.len() == 1
             && !writes[0].1
             && ledger.task.acceptance_criteria.len() == 1
-            && (!needs_plan(history) || recent_file(history, writes[0].0).is_some());
+            && (!needs_plan(history) || recent_file_version(history, writes[0].0).is_some());
         if !simple {
             return Err(
                 "Use plan_change before editing. Name the connected entry point, declared write paths and a registered check.",
@@ -333,24 +333,34 @@ pub(super) fn workspace_path(value: &str) -> bool {
             .all(|part| !matches!(part, "" | "." | ".."))
 }
 
-pub(super) fn recent_file<'a>(history: &'a [ToolExchange], path: &str) -> Option<&'a ToolExchange> {
+pub(super) fn recent_file_version<'a>(history: &'a [ToolExchange], path: &str) -> Option<&'a str> {
     history
         .iter()
         .rev()
         .take_while(|entry| !entry.invalidates_file_versions())
-        .find(|entry| entry.file_version().is_some_and(|(seen, _)| seen == path))
+        .find_map(|entry| {
+            entry
+                .file_version()
+                .filter(|(seen, _)| *seen == path)
+                .map(|(_, digest)| digest)
+                .or_else(|| {
+                    entry
+                        .confirmed_file_edits()
+                        .iter()
+                        .find(|change| {
+                            change.path == path
+                                && change.before.as_deref() != Some(change.after.as_str())
+                        })
+                        .map(|change| change.after.as_str())
+                })
+        })
 }
 
 pub(super) fn source_matches(
     history: &[ToolExchange],
     anchor: &crate::ports::SourceAnchor,
 ) -> bool {
-    let Some(latest) = recent_file(history, &anchor.path) else {
-        return false;
-    };
-    latest
-        .file_version()
-        .is_some_and(|(_, digest)| digest == anchor.sha256)
+    recent_file_version(history, &anchor.path) == Some(anchor.sha256.as_str())
         && history
             .iter()
             .rev()

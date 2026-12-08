@@ -7,12 +7,23 @@ use jiguang_core::{
     },
     ports::ToolCall,
     tool_specs::CREATE_FILE_TOOL,
+    tool_validation::{
+        DiagnosticCode, RejectedCall, RejectedToolBatch, ToolDiagnostic, argument_diagnostics,
+        is_model_tool,
+    },
 };
 use reqwest::{Client, Response, StatusCode, Url, header::RETRY_AFTER};
 use serde::Deserialize;
 use serde_json::Value;
 
 const STREAM_LIMIT: usize = 8 * 1024 * 1024;
+
+pub(super) fn context_limit_code(code: &str) -> bool {
+    matches!(
+        code,
+        "context_length_exceeded" | "context_window_exceeded" | "input_too_long"
+    )
+}
 
 pub(super) fn retry_after_ms(response: &Response) -> Option<u64> {
     if !matches!(
@@ -97,10 +108,7 @@ pub(super) fn input_estimate(prepared: &[u8], method: InputEstimateMethod) -> In
                 .div_ceil(20)
         }
     };
-    InputTokenEstimate {
-        tokens: tokens.saturating_add(128),
-        method,
-    }
+    InputTokenEstimate::new(tokens.saturating_add(128), method)
 }
 
 /// A local estimate of rendered text and framing. JSON transport escaping and
@@ -113,9 +121,11 @@ pub(super) fn estimate_rendered_input(prepared: &[u8], sections: &[&str]) -> Inp
         .iter()
         .map(|key| content_tokens(&body[*key]))
         .sum::<u64>();
+    let uncertainty_tokens = tokens.div_ceil(16);
     InputTokenEstimate {
-        tokens: tokens + tokens.div_ceil(16) + 256,
+        tokens: tokens + uncertainty_tokens + 256,
         method: InputEstimateMethod::RenderedInput,
+        uncertainty_tokens,
     }
 }
 
@@ -265,11 +275,22 @@ impl Sse {
     }
 }
 
+pub(super) fn has_replayable_calls(turn: &jiguang_core::model::ModelTurn) -> bool {
+    use jiguang_core::model::ModelTurn;
+    match turn {
+        ModelTurn::Tool(_) | ModelTurn::ToolBatch { .. } => true,
+        ModelTurn::RejectedTools { batch } => batch.native_replay,
+        _ => false,
+    }
+}
+
 #[derive(Default)]
 pub(super) struct ToolBatch {
     calls: Vec<ToolRequest>,
+    records: Vec<RejectedCall>,
     seen_ids: HashSet<String>,
-    user_input: Option<String>,
+    user_input: Option<(usize, String)>,
+    portable_only: bool,
 }
 
 impl ToolBatch {
@@ -279,8 +300,8 @@ impl ToolBatch {
         name: &str,
         arguments: &str,
     ) -> Result<(), String> {
-        if call_id.trim().is_empty() {
-            return Err("Expected a complete function call with a call ID.".into());
+        if call_id.trim().is_empty() || name.trim().is_empty() {
+            return Err("Expected a complete function call with a name and call ID.".into());
         }
         if !self.seen_ids.insert(call_id.into()) {
             return Err("Tool batch contains a duplicate call ID.".into());
@@ -290,52 +311,123 @@ impl ToolBatch {
                 "Limit each response to {MAX_TOOL_BATCH} tool calls."
             ));
         }
-        let args = serde_json::from_str::<Value>(arguments)
-            .map_err(|_| "Function arguments contain invalid JSON.")?;
-        if name == "request_input" {
-            let fields = args
-                .as_object()
-                .ok_or("Function arguments must be an object.")?;
-            let message = fields
-                .get("message")
-                .and_then(Value::as_str)
-                .filter(|message| fields.len() == 1 && !message.trim().is_empty())
-                .ok_or("request_input requires only a nonempty message.")?;
-            if self.user_input.replace(message.into()).is_some() {
-                return Err("Request user input in a separate response.".into());
-            }
-            return Ok(());
-        }
-        let call = if name == CREATE_FILE_TOOL {
-            decode_creation(args)?
-        } else {
-            decode_tool(name, args)?
+        let call = ProviderCall {
+            call_id: call_id.into(),
+            name: name.into(),
+            arguments: arguments.into(),
         };
-        self.calls.push(ToolRequest {
-            call,
-            provider_call: Some(ProviderCall {
-                call_id: call_id.into(),
-                name: name.into(),
-                arguments: arguments.into(),
+        let mut diagnostics = Vec::new();
+        match parse_call(name, &call.arguments) {
+            Ok(ParsedCall::Tool(tool)) => self.calls.push(ToolRequest {
+                call: tool,
+                provider_call: Some(call.clone()),
             }),
+            Ok(ParsedCall::UserInput(message)) if self.user_input.is_none() => {
+                self.user_input = Some((self.records.len(), message));
+            }
+            Ok(ParsedCall::UserInput(_)) => diagnostics.push(ToolDiagnostic::new(
+                DiagnosticCode::Preconditions,
+                "",
+                "Request user input in a separate response.",
+            )),
+            Err(issues) => {
+                self.portable_only |= issues.iter().any(|issue| {
+                    matches!(
+                        issue.code,
+                        DiagnosticCode::InvalidJson | DiagnosticCode::UnavailableTool
+                    )
+                });
+                diagnostics = issues;
+            }
+        }
+        self.records.push(RejectedCall {
+            name: sanitize_code(name),
+            diagnostics,
+            provider_call: Some(call),
+            draft: None,
         });
         Ok(())
     }
 
     pub(super) fn is_empty(&self) -> bool {
-        self.seen_ids.is_empty()
+        self.records.is_empty()
     }
 
-    pub(super) fn into_turn(self) -> Result<ModelTurn, String> {
-        match self.user_input {
-            Some(message) if self.calls.is_empty() => Ok(ModelTurn::NeedsInput { message }),
-            Some(_) => Err("Request user input in a separate response.".into()),
-            None if self.calls.is_empty() => {
-                Err("Completed response returned no tool calls.".into())
+    pub(super) fn into_turn(mut self) -> Result<ModelTurn, String> {
+        if let Some((index, message)) = self.user_input {
+            if self.records.len() == 1 {
+                return Ok(ModelTurn::NeedsInput { message });
             }
-            None => Ok(ModelTurn::ToolBatch { calls: self.calls }),
+            self.records[index].diagnostics.push(ToolDiagnostic::new(
+                DiagnosticCode::Preconditions,
+                "",
+                "Request user input in a separate response.",
+            ));
         }
+        if self.records.iter().any(|call| !call.diagnostics.is_empty()) {
+            return Ok(ModelTurn::RejectedTools {
+                batch: RejectedToolBatch {
+                    calls: self.records,
+                    native_replay: !self.portable_only,
+                },
+            });
+        }
+        if self.calls.is_empty() {
+            return Err("Completed response returned no tool calls.".into());
+        }
+        Ok(ModelTurn::ToolBatch { calls: self.calls })
     }
+}
+
+enum ParsedCall {
+    Tool(ToolCall),
+    UserInput(String),
+}
+
+fn parse_call(name: &str, raw: &str) -> Result<ParsedCall, Vec<ToolDiagnostic>> {
+    if !is_model_tool(name) {
+        return Err(vec![ToolDiagnostic::new(
+            DiagnosticCode::UnavailableTool,
+            "",
+            "This tool is unavailable. Choose a tool from the current request's definitions.",
+        )]);
+    }
+    let input: Value = serde_json::from_str(raw).map_err(|error| {
+        vec![ToolDiagnostic::new(
+            DiagnosticCode::InvalidJson,
+            "",
+            format!(
+                "Supply a JSON object. Invalid JSON at line {}, column {}.",
+                error.line(),
+                error.column()
+            ),
+        )]
+    })?;
+    if !input.is_object() {
+        return Err(vec![ToolDiagnostic::new(
+            DiagnosticCode::InvalidJson,
+            "",
+            "Supply a JSON object for the tool arguments.",
+        )]);
+    }
+    if name == "request_input" {
+        return input["message"]
+            .as_str()
+            .filter(|message| {
+                !message.trim().is_empty()
+                    && input.as_object().is_some_and(|fields| fields.len() == 1)
+            })
+            .map(|message| ParsedCall::UserInput(message.into()))
+            .ok_or_else(|| argument_diagnostics(name, &input, "Provide only a nonempty message."));
+    }
+    let decoded = if name == CREATE_FILE_TOOL {
+        decode_creation(input.clone())
+    } else {
+        decode_tool(name, input.clone())
+    };
+    decoded
+        .map(ParsedCall::Tool)
+        .map_err(|fallback| argument_diagnostics(name, &input, &fallback))
 }
 
 fn decode_creation(arguments: Value) -> Result<ToolCall, String> {
@@ -355,15 +447,15 @@ fn decode_creation(arguments: Value) -> Result<ToolCall, String> {
 }
 
 fn decode_tool(name: &str, mut arguments: Value) -> Result<ToolCall, String> {
-    if name == "verify_command" {
-        return Err("Command verification is internal to the task runner.".into());
-    }
     if name == "submit_solution" {
         return jiguang_core::solution::decode_submission(&arguments);
     }
     let fields = arguments
         .as_object_mut()
         .ok_or("Function arguments must be an object.")?;
+    if fields.contains_key("solution_step") {
+        return Err("solution_step is reserved for runtime solution dispatch.".into());
+    }
     if fields
         .insert("tool".into(), Value::String(name.into()))
         .is_some()
@@ -423,11 +515,17 @@ mod tool_tests {
             r#"{"path":"tests/sample.rs"}"#,
         ] {
             let mut batch = ToolBatch::default();
-            assert!(
-                batch
-                    .push("creation-1", CREATE_FILE_TOOL, arguments)
-                    .is_err()
+            batch
+                .push("creation-1", CREATE_FILE_TOOL, arguments)
+                .unwrap();
+            let ModelTurn::RejectedTools { batch } = batch.into_turn().unwrap() else {
+                panic!("expected a tool rejection");
+            };
+            assert_eq!(
+                batch.calls[0].provider_call.as_ref().unwrap().call_id,
+                "creation-1"
             );
+            assert!(!batch.calls[0].diagnostics.is_empty());
         }
     }
 }

@@ -310,7 +310,7 @@ mod tests {
     fn report(root: &Path, state: &Path) -> String {
         let work = WorkControl::default();
         let workspace = Workspace::discover(root, Some(state), &work).unwrap();
-        workspace.scan_snapshot(&work).unwrap();
+        workspace.scan_snapshot(None, &work).unwrap();
         let (bytes, truncated) = changes(&workspace, &work).unwrap();
         assert!(!truncated);
         String::from_utf8(bytes).unwrap()

@@ -64,10 +64,41 @@ pub enum ToolCall {
     SubmitSolution {
         solution: Box<crate::solution::Solution>,
     },
+    /// Historical placeholder for a call that failed before it was admitted.
+    RejectedCall {
+        name: String,
+        arguments: String,
+    },
     /// Local-only command verification. The executor checks the existing exact grant.
     VerifyCommand {
         argv: Vec<String>,
     },
+}
+
+impl ToolCall {
+    pub(crate) fn wire_name(&self) -> &str {
+        match self {
+            Self::ReadFile { .. } => "read_file",
+            Self::ReadArtifact { .. } => "read_artifact",
+            Self::Search { .. } => "search",
+            Self::ListFiles { .. } => "list_files",
+            Self::ApplyPatch { .. } => "apply_patch",
+            Self::EditFile { .. } => "edit_file",
+            Self::EditLines { .. } => "edit_lines",
+            Self::EditLineRanges { .. } => "edit_line_ranges",
+            Self::WriteFile {
+                expected_sha256: None,
+                ..
+            } => "create_file",
+            Self::WriteFile { .. } => "write_file",
+            Self::RunCommand { .. } => "run_command",
+            Self::PlanChange { .. } => "plan_change",
+            Self::Verify { .. } => "verify",
+            Self::SubmitSolution { .. } => "submit_solution",
+            Self::RejectedCall { .. } => "rejected_call",
+            Self::VerifyCommand { .. } => "verify_command",
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -157,17 +188,40 @@ pub enum Effect {
 pub struct ToolResult {
     pub status: ToolStatus,
     pub output: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub diagnostics: Vec<crate::tool_validation::ToolDiagnostic>,
     pub artifacts: Vec<Artifact>,
-    pub verification: Option<Snapshot>,
+    pub verification: Option<Box<Snapshot>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verification_evidence: Option<Box<VerificationEvidence>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file_read_sha256: Option<Box<FileReadDigest>>,
+    /// Coverage and continuation of the original source or artifact read preview.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_read_page: Option<Box<FileReadPage>>,
+    /// Confirmed subset of a file intent whose recovery found other edits unapplied.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recovered_file_edits: Option<Box<RecoveredFileEdits>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
+pub struct RecoveredFileEdits(Box<[FileChange]>);
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
 pub struct FileReadDigest(pub String);
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileReadPage {
+    pub first_line: usize,
+    pub last_complete_line: Option<usize>,
+    pub next_start_line: Option<usize>,
+    /// The preview contains only a prefix of this line. Starting again at it
+    /// with the same byte limit would not reveal any new text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub oversized_line: Option<usize>,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct VerificationEvidence {
@@ -177,10 +231,48 @@ pub struct VerificationEvidence {
     pub exit_code: Option<i32>,
     pub before: Snapshot,
     pub after: Option<Snapshot>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub isolated_input: Option<Snapshot>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub no_tests_executed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cargo_test: Option<CargoTestEvidence>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub legacy: bool,
+}
+
+impl VerificationEvidence {
+    pub(crate) fn has_isolated_input(&self) -> bool {
+        !self.legacy && self.isolated_input.as_ref() == Some(&self.before)
+    }
+
+    pub(crate) fn matches_check(&self, check: &AcceptanceCriterion, revision: u64) -> bool {
+        self.task_revision == revision && self.criterion_id == check.id && self.argv == check.argv
+    }
+
+    pub(crate) fn proves_named_test(&self, check: &AcceptanceCriterion) -> bool {
+        check.cargo_test_name().is_none_or(|name| {
+            !self.legacy
+                && self
+                    .cargo_test
+                    .as_ref()
+                    .is_some_and(|test| test.name == name && test.status == CargoTestStatus::Passed)
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CargoTestEvidence {
+    pub name: String,
+    pub status: CargoTestStatus,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CargoTestStatus {
+    Passed,
+    NotPassed,
+    Unknown,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -195,14 +287,27 @@ pub enum ToolStatus {
 }
 
 impl ToolResult {
+    pub fn recovered_file_edits(&self) -> Option<&[FileChange]> {
+        self.recovered_file_edits
+            .as_ref()
+            .map(|edits| edits.0.as_ref())
+    }
+
+    pub fn record_recovered_file_edits(&mut self, edits: impl IntoIterator<Item = FileChange>) {
+        self.recovered_file_edits = Some(Box::new(RecoveredFileEdits(edits.into_iter().collect())));
+    }
+
     pub fn new(status: ToolStatus, output: impl Into<String>) -> Self {
         Self {
             status,
             output: output.into(),
+            diagnostics: Vec::new(),
             artifacts: Vec::new(),
             verification: None,
             verification_evidence: None,
             file_read_sha256: None,
+            file_read_page: None,
+            recovered_file_edits: None,
         }
     }
 }
@@ -275,9 +380,7 @@ impl ToolExchange {
             && self.intent.effect == Effect::Command
             && matches!(&self.intent.call, ToolCall::Verify { criterion_id } if *criterion_id == check.id)
             && !proof.legacy
-            && proof.criterion_id == check.id
-            && proof.argv == check.argv
-            && proof.task_revision == revision
+            && proof.matches_check(check, revision)
             && proof.exit_code.is_some_and(|code| {
                 code != 0 || (proof.no_tests_executed && check.after_write.is_some())
             })
@@ -304,16 +407,16 @@ impl ToolExchange {
     }
 
     pub(crate) fn confirmed_file_edits(&self) -> &[FileChange] {
-        if self.result.status == ToolStatus::Ok
-            && matches!(
-                self.intent.call,
-                ToolCall::EditFile { .. }
-                    | ToolCall::WriteFile { .. }
-                    | ToolCall::ApplyPatch { .. }
-            )
-            && let Effect::Files(changes) = &self.intent.effect
+        if matches!(
+            self.intent.call,
+            ToolCall::EditFile { .. } | ToolCall::WriteFile { .. } | ToolCall::ApplyPatch { .. }
+        ) && let Effect::Files(changes) = &self.intent.effect
         {
-            changes
+            match self.result.status {
+                ToolStatus::Ok => changes,
+                ToolStatus::Error => self.result.recovered_file_edits().unwrap_or_default(),
+                _ => &[],
+            }
         } else {
             &[]
         }

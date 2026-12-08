@@ -183,12 +183,16 @@ impl Workspace {
     pub async fn snapshot(&self, work: &WorkControl) -> Result<Snapshot, String> {
         let workspace = self.clone();
         let work = work.clone();
-        tokio::task::spawn_blocking(move || workspace.scan_snapshot(&work))
+        tokio::task::spawn_blocking(move || workspace.scan_snapshot(None, &work))
             .await
             .map_err(|error| format!("Workspace snapshot worker: {error}"))?
     }
 
-    fn scan_snapshot(&self, work: &WorkControl) -> Result<Snapshot, String> {
+    pub(crate) fn scan_snapshot(
+        &self,
+        destination: Option<&Path>,
+        work: &WorkControl,
+    ) -> Result<Snapshot, String> {
         let head = self.head(work)?;
         let mut hash = Sha256::new();
         hash_field(&mut hash, head.as_deref().unwrap_or("").as_bytes());
@@ -204,7 +208,8 @@ impl Workspace {
             work.check()?;
             hash_field(&mut hash, path.as_os_str().as_bytes());
             let root = &self.root;
-            let captured = crate::tools::files::hash_entry(root, &path, work)
+            let target = destination.map(|directory| directory.join(&path));
+            let captured = crate::tools::files::hash_entry(root, &path, target.as_deref(), work)
                 .map_err(|error| format!("Fingerprint {}: {error}", path.display()))?;
             hash_field(&mut hash, &captured);
         }
@@ -451,7 +456,13 @@ mod tests {
                 let cancel = work.cancel.clone();
                 let marker = marker.clone();
                 Some(thread::spawn(move || {
-                    while !marker.exists() && started.elapsed() < Duration::from_secs(2) {
+                    // Redirection creates the marker before the shell writes its PID.
+                    while started.elapsed() < Duration::from_secs(2) {
+                        if fs::read_to_string(&marker)
+                            .is_ok_and(|pid| pid.trim().parse::<libc::pid_t>().is_ok())
+                        {
+                            break;
+                        }
                         thread::sleep(Duration::from_millis(5));
                     }
                     cancel.cancel();

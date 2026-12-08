@@ -1,8 +1,8 @@
 use crate::{
     context::{ModelRequest, PromptItem},
-    model::{ModelError, ModelErrorKind, ModelReply, ToolRequest},
+    model::{ModelReply, ModelTurn, ToolRequest},
     ports::ToolCall,
-    tool_specs::{CREATE_FILE_TOOL, EDIT_LINE_RANGES_TOOL, EDIT_LINES_TOOL, PLAN_CHANGE_TOOL},
+    tool_validation::{DiagnosticCode, RejectedToolBatch, ToolDiagnostic},
 };
 
 /// Bind guidance and runtime validation to the actual, budgeted request.
@@ -30,51 +30,41 @@ pub(super) fn assemble_tools(request: &mut ModelRequest<'_>) -> Vec<&'static str
     request.tools.iter().map(|tool| tool.name).collect()
 }
 
-pub(super) fn validate_tools(
-    reply: &mut ModelReply,
-    advertised: &[&str],
-) -> Result<(), ModelError> {
-    let Some(calls) = reply.turn.tool_requests_mut() else {
-        return Ok(());
+pub(super) fn reject_unavailable(reply: &mut ModelReply, advertised: &[&str]) -> bool {
+    let Some(calls) = reply.turn.tool_requests() else {
+        return false;
     };
-    let Some(unavailable) = calls.iter().find(|call| !is_advertised(call, advertised)) else {
-        return Ok(());
-    };
-    let message = if matches!(unavailable.call, ToolCall::RunCommand { .. }) {
-        "run_command is unavailable for this request. Use list_files, search or read_file for discovery and verify for registered checks."
-    } else {
-        "A requested tool is unavailable for this request. Choose from the current tool definitions. Use create_file for new files or apply_patch on current source for existing files when offered."
-    };
-    Err(ModelError {
-        kind: ModelErrorKind::InvalidOutput,
-        message: message.into(),
-        usage: reply.usage,
-        retry_after_ms: None,
-    })
+    let failures = calls
+        .iter()
+        .enumerate()
+        .filter(|(_, call)| !is_advertised(call, advertised));
+    let mut batch = None::<RejectedToolBatch>;
+    for (index, unavailable) in failures {
+        let message = if matches!(unavailable.call, ToolCall::RunCommand { .. }) {
+            "run_command is unavailable for this request. Use list_files, search or read_file for discovery and verify for registered checks."
+        } else if matches!(unavailable.call, ToolCall::Verify { .. }) {
+            "verify is unavailable for this request. Follow the current instructions for registered checks."
+        } else {
+            "This tool is unavailable for this request. Use create_file for new files or apply_patch on current source when allowed."
+        };
+        batch
+            .get_or_insert_with(|| RejectedToolBatch::from_requests(calls))
+            .reject(
+                index,
+                ToolDiagnostic::new(DiagnosticCode::UnavailableTool, "", message),
+            );
+    }
+    if let Some(mut batch) = batch {
+        batch.native_replay = false;
+        reply.turn = ModelTurn::RejectedTools { batch };
+        return true;
+    }
+    false
 }
 
 fn is_advertised(request: &ToolRequest, advertised: &[&str]) -> bool {
     // Check the executable action as well as its provider-facing name.
-    let name = match &request.call {
-        ToolCall::ReadFile { .. } => "read_file",
-        ToolCall::ReadArtifact { .. } => "read_artifact",
-        ToolCall::Search { .. } => "search",
-        ToolCall::ListFiles { .. } => "list_files",
-        ToolCall::ApplyPatch { .. } => "apply_patch",
-        ToolCall::EditFile { .. } => "edit_file",
-        ToolCall::EditLines { .. } => EDIT_LINES_TOOL,
-        ToolCall::EditLineRanges { .. } => EDIT_LINE_RANGES_TOOL,
-        ToolCall::WriteFile {
-            expected_sha256: None,
-            ..
-        } => CREATE_FILE_TOOL,
-        ToolCall::WriteFile { .. } => "write_file",
-        ToolCall::RunCommand { .. } => "run_command",
-        ToolCall::Verify { .. } => "verify",
-        ToolCall::PlanChange { .. } => PLAN_CHANGE_TOOL,
-        ToolCall::SubmitSolution { .. } => "submit_solution",
-        ToolCall::VerifyCommand { .. } => return false,
-    };
+    let name = request.call.wire_name();
     advertised.contains(&name)
         && request
             .provider_call
@@ -85,7 +75,7 @@ fn is_advertised(request: &ToolRequest, advertised: &[&str]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{ModelTurn, ProviderCall};
+    use crate::{model::ProviderCall, tool_specs::CREATE_FILE_TOOL};
 
     #[test]
     fn create_file_alias_cannot_hide_an_overwrite_or_an_unavailable_command() {
@@ -117,7 +107,28 @@ mod tests {
                 usage: None,
                 assistant_replay: None,
             };
-            assert_eq!(validate_tools(&mut reply, &advertised).is_ok(), valid);
+            assert_eq!(!reject_unavailable(&mut reply, &advertised), valid);
         }
+    }
+
+    #[test]
+    fn verification_outside_the_review_allow_list_is_rejected_before_execution() {
+        let mut reply = ModelReply {
+            turn: ModelTurn::tool(ToolCall::Verify {
+                criterion_id: "behavior".into(),
+            }),
+            usage: None,
+            assistant_replay: None,
+        };
+        assert!(reject_unavailable(
+            &mut reply,
+            &["read_file", "apply_patch"]
+        ));
+        let ModelTurn::RejectedTools { batch } = reply.turn else {
+            panic!("Expected a rejected tool batch.");
+        };
+        let receipt = serde_json::to_string(&batch).unwrap();
+        assert!(receipt.contains("verify is unavailable for this request"));
+        assert!(!batch.native_replay);
     }
 }

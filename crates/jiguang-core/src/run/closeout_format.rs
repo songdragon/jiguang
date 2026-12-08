@@ -6,8 +6,8 @@ use crate::{
 };
 
 use super::{
-    Run, RunControl, RunOutcome, ToolProgress, diagnostic_repair, execute_batch, model_budget_stop,
-    queue_runtime_tool,
+    Run, RunControl, RunLoop, RunOutcome, diagnostic_repair, execute_batch, model_budget_stop,
+    queue_runtime_tool, solution,
 };
 
 pub(super) fn verify_after_batch(
@@ -37,8 +37,16 @@ pub(super) async fn verify_edit(
     run: &Run,
     control: &mut RunControl<'_, impl FnMut(&Envelope), impl FnMut(&str)>,
     work: &WorkControl,
-    progress: &mut ToolProgress,
 ) -> Result<Option<(RunOutcome, String)>, String> {
+    if run.profile.uses_solution() {
+        let snapshot = match tools.snapshot(work).await {
+            Ok(snapshot) => snapshot,
+            Err(error) => return Ok(Some((RunOutcome::Blocked, error))),
+        };
+        if solution::defers_automatic_closeout(ledger, &snapshot) {
+            return Ok(None);
+        }
+    }
     let mut checks = registered_checks(ledger);
     let regression_gate = prioritize_regression(ledger, run, &mut checks);
     let command = authorized_formatter(ledger, run);
@@ -59,7 +67,7 @@ pub(super) async fn verify_edit(
             &mut control.on_event,
         )?;
         if let Some(outcome) =
-            execute_batch(ledger, store, tools, run, control, work, progress).await?
+            execute_batch(ledger, store, tools, run, control, work, RunLoop::Jiguang).await?
         {
             return Ok(Some(outcome));
         }
@@ -83,7 +91,7 @@ pub(super) async fn verify_edit(
                 &mut control.on_event,
             )?;
             if let Some(outcome) =
-                execute_batch(ledger, store, tools, run, control, work, progress).await?
+                execute_batch(ledger, store, tools, run, control, work, RunLoop::Jiguang).await?
             {
                 return Ok(Some(outcome));
             }
@@ -100,7 +108,7 @@ pub(super) async fn verify_edit(
         for (index, check) in checks.iter().enumerate() {
             queue_runtime_tool(ledger, store, check.clone(), &mut control.on_event)?;
             if let Some(outcome) =
-                execute_batch(ledger, store, tools, run, control, work, progress).await?
+                execute_batch(ledger, store, tools, run, control, work, RunLoop::Jiguang).await?
             {
                 return Ok(Some(outcome));
             }
@@ -116,12 +124,16 @@ pub(super) async fn verify_edit(
             Err(error) => return Ok(Some((RunOutcome::Blocked, error))),
         };
         if !run.review_before_completion
+            && (!run.profile.uses_solution() || !solution::delivery_pending(ledger, &snapshot))
             && let Some(outcome) =
                 verified_closeout(ledger, store, &snapshot, formatted, &mut control.on_event)?
         {
             return Ok(Some(outcome));
         }
-        if attempted || !only_format_failed(ledger, run, &snapshot, criterion) {
+        if attempted
+            || run.budget.tools.saturating_sub(ledger.run_tools) <= checks_per_pass
+            || !only_format_failed(ledger, run, &snapshot, criterion)
+        {
             return Ok(None);
         }
         next_formatter = Some(argv);
@@ -211,8 +223,6 @@ fn only_format_failed(ledger: &Ledger, run: &Run, snapshot: &Snapshot, criterion
     let gaps = completion::gaps(&ledger.task, &ledger.history, snapshot);
     matches!(gaps.as_slice(), [gap] if gap.criterion_id == criterion && gap.reason == MissingReason::Failed)
         && diagnostic_repair::current_failure(ledger, run, snapshot, criterion).is_some()
-        && run.budget.tools.saturating_sub(ledger.run_tools)
-            > ledger.task.acceptance_criteria.len() as u64
 }
 
 fn registered_checks(ledger: &Ledger) -> Vec<ToolCall> {
@@ -233,20 +243,20 @@ pub(super) async fn resume(
     run: &Run,
     control: &mut RunControl<'_, impl FnMut(&Envelope), impl FnMut(&str)>,
     work: &WorkControl,
-    progress: &mut ToolProgress,
 ) -> Result<Option<(RunOutcome, String)>, String> {
     let snapshot = match tools.snapshot(work).await {
         Ok(snapshot) => snapshot,
         Err(error) => return Ok(Some((RunOutcome::Blocked, error))),
     };
-    let Some(commands) = resumed_formatters(ledger, run, &snapshot) else {
+    let available = run.budget.tools.saturating_sub(ledger.run_tools);
+    let Some(commands) = resumed_formatters(ledger, run, &snapshot, available) else {
         return Ok(None);
     };
     for action in commands.into_iter().chain(registered_checks(ledger)) {
         let formatting = matches!(action, ToolCall::RunCommand { .. });
         queue_runtime_tool(ledger, store, action, &mut control.on_event)?;
         if let Some(outcome) =
-            execute_batch(ledger, store, tools, run, control, work, progress).await?
+            execute_batch(ledger, store, tools, run, control, work, RunLoop::Jiguang).await?
         {
             return Ok(Some(outcome));
         }
@@ -263,15 +273,31 @@ pub(super) async fn resume(
         return Ok(None);
     }
     match tools.snapshot(work).await {
+        Ok(snapshot)
+            if run.profile.uses_solution() && solution::delivery_pending(ledger, &snapshot) =>
+        {
+            Ok(None)
+        }
         Ok(snapshot) => verified_closeout(ledger, store, &snapshot, true, &mut control.on_event),
         Err(error) => Ok(Some((RunOutcome::Blocked, error))),
     }
 }
 
-fn resumed_formatters(ledger: &Ledger, run: &Run, snapshot: &Snapshot) -> Option<Vec<ToolCall>> {
+pub(super) fn can_resume(ledger: &Ledger, run: &Run) -> bool {
+    resumed_formatters(ledger, run, &run.baseline, run.budget.tools).is_some()
+}
+
+fn resumed_formatters(
+    ledger: &Ledger,
+    run: &Run,
+    snapshot: &Snapshot,
+    available: u64,
+) -> Option<Vec<ToolCall>> {
     if run.resumed_from.is_none()
+        || ledger.pending.is_some()
         || ledger.recovery_start.is_some()
         || ledger.pending_batch.is_some()
+        || (run.profile.uses_solution() && solution::defers_automatic_closeout(ledger, snapshot))
     {
         return None;
     }
@@ -296,7 +322,6 @@ fn resumed_formatters(ledger: &Ledger, run: &Run, snapshot: &Snapshot) -> Option
             registered_formatters(ledger, run, &paths)?
         }
     };
-    let available = run.budget.tools.saturating_sub(ledger.run_tools);
     let required = (ledger.task.acceptance_criteria.len() + formatters.len()) as u64;
     (available >= required).then_some(formatters)
 }

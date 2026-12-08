@@ -19,6 +19,11 @@ pub(in crate::run) enum RecoveryEntry {
     Read(Vec<ToolCall>),
 }
 
+enum CompilerRecovery {
+    Read(ToolCall),
+    Repair(DiagnosticRepair),
+}
+
 struct Focus {
     repair: DiagnosticRepair,
     anchor: Snapshot,
@@ -132,11 +137,13 @@ impl Recovery {
         }
         let repair = match run.profile {
             ProfileId::DeepSeekFlashMessagesV19 => {
-                if let Some(read) = Self::read_compiler_stderr(ledger, run, workspace) {
-                    return Some(RecoveryEntry::Read(vec![read]));
+                match Self::flash_compiler(ledger, run, workspace) {
+                    Some(CompilerRecovery::Read(read)) => {
+                        return Some(RecoveryEntry::Read(vec![read]));
+                    }
+                    Some(CompilerRecovery::Repair(repair)) => repair,
+                    None => behavior::after_edit(ledger, run, workspace)?,
                 }
-                Self::named_flash_compiler(ledger, run, workspace)
-                    .or_else(|| behavior::after_edit(ledger, run, workspace))?
             }
             ProfileId::OpenAiResponsesV4
             | ProfileId::OpenAiResponsesV5
@@ -169,40 +176,50 @@ impl Recovery {
         self.activate(ledger, run, workspace, repair)
     }
 
-    fn named_flash_compiler(
+    fn flash_compiler(
         ledger: &Ledger,
         run: &Run,
         workspace: &Snapshot,
-    ) -> Option<DiagnosticRepair> {
-        let (index, failure) = current_failure(ledger, run, workspace, "compile")?;
+    ) -> Option<CompilerRecovery> {
+        let (index, failure) = ledger
+            .task
+            .acceptance_criteria
+            .iter()
+            .filter(|check| check.is_compile_check())
+            .filter_map(|check| current_failure(ledger, run, workspace, &check.id))
+            .max_by_key(|(index, _)| *index)?;
         let start = ledger.history.len() - ledger.revision_history().len();
-        let recovered = compiler_site::omitted_stderr(failure).and_then(|artifact| {
-            compiler_site::recovered_stderr(artifact, &ledger.history[index + 1..])
-        });
-        compiler_site::from_failure(
-            &ledger.task,
-            index,
-            recovered.as_deref().unwrap_or(&failure.result.output),
-            ledger.history.get(start..index)?,
-        )
+        let before_check = ledger.history.get(start..index)?;
+        let parse = |log: &str| compiler_site::from_failure(&ledger.task, index, log, before_check);
+        let inline = parse(&failure.result.output);
+        let Some(artifact) = compiler_site::omitted_stderr(failure) else {
+            return inline.map(CompilerRecovery::Repair);
+        };
+        // Keep the single-page recovery policy for short logs. For a long
+        // capture, a usable inline diagnostic can already drive the repair.
+        if artifact.bytes > 12 * 1024 && inline.is_some() {
+            return inline.map(CompilerRecovery::Repair);
+        }
+        match compiler_site::recover_stderr(artifact, &ledger.history[index + 1..]) {
+            compiler_site::StderrRecovery::Complete(log) => {
+                parse(&log).map(CompilerRecovery::Repair)
+            }
+            compiler_site::StderrRecovery::Read(read)
+                if Self::can_read_compiler_stderr(ledger, run) =>
+            {
+                Some(CompilerRecovery::Read(read))
+            }
+            _ => inline.map(CompilerRecovery::Repair),
+        }
     }
 
-    fn read_compiler_stderr(ledger: &Ledger, run: &Run, workspace: &Snapshot) -> Option<ToolCall> {
-        let (index, failure) = current_failure(ledger, run, workspace, "compile")?;
-        let read = compiler_site::stderr_read(compiler_site::omitted_stderr(failure)?);
-        if run.budget.tools.saturating_sub(ledger.run_tools)
-            <= ledger.task.acceptance_criteria.len() as u64 + 3
-            || !ledger
+    fn can_read_compiler_stderr(ledger: &Ledger, run: &Run) -> bool {
+        run.budget.tools.saturating_sub(ledger.run_tools)
+            > ledger.task.acceptance_criteria.len() as u64 + 3
+            && ledger
                 .revision_history()
                 .iter()
                 .any(|entry| !entry.confirmed_file_edits().is_empty())
-            || ledger.history[index + 1..]
-                .iter()
-                .any(|entry| entry.intent.call == read)
-        {
-            return None;
-        }
-        Some(read)
     }
 
     fn current_missing_function(
@@ -211,15 +228,12 @@ impl Recovery {
         run: &Run,
         workspace: &Snapshot,
     ) -> Option<DiagnosticRepair> {
-        let (criterion, proof_index, failure) = ledger
+        let (proof_index, failure) = ledger
             .task
             .acceptance_criteria
             .iter()
-            .filter_map(|check| {
-                let (index, failure) = current_failure(ledger, run, workspace, &check.id)?;
-                Some((check.id.as_str(), index, failure))
-            })
-            .max_by_key(|(_, index, _)| *index)?;
+            .filter_map(|check| current_failure(ledger, run, workspace, &check.id))
+            .max_by_key(|(index, _)| *index)?;
         let first_write = if matches!(
             run.profile,
             ProfileId::OpenAiResponsesV5
@@ -236,7 +250,7 @@ impl Recovery {
             self.history_start
         };
         let writes = ledger.history.get(first_write..proof_index)?;
-        missing_function::from_failure(criterion, proof_index, failure, writes)
+        missing_function::from_failure(proof_index, failure, writes)
     }
 
     pub(in crate::run) fn prepare_registered_regression(
@@ -589,8 +603,7 @@ impl Recovery {
                 self.attempted_sites.push(site);
             }
         }
-        self.focus
-            .take_if(|focus| focus.repair.recheck_criterion().is_some());
+        self.focus.take_if(|focus| focus.repair.rechecks_failure());
     }
 }
 

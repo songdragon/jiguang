@@ -14,3 +14,4 @@ pub mod run;
 pub mod solution;
 pub mod task;
 pub mod tool_specs;
+pub mod tool_validation;

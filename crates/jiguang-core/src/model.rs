@@ -1,6 +1,9 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{context::ModelRequest, ports::ToolCall, profile::ProfileId};
+use crate::{
+    context::ModelRequest, ports::ToolCall, profile::ProfileId, tool_specs::ToolSpec,
+    tool_validation::RejectedToolBatch,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "provider", rename_all = "snake_case")]
@@ -27,6 +30,51 @@ pub enum ModelBinding {
     Fake {
         script: String,
     },
+}
+
+impl ModelBinding {
+    /// Compare the connection attributes that determine a model's context limits.
+    /// Replay compatibility still uses the full binding.
+    pub(crate) fn same_context_target(&self, other: &Self) -> bool {
+        match (self, other) {
+            (
+                Self::Responses {
+                    model, endpoint, ..
+                },
+                Self::Responses {
+                    model: next_model,
+                    endpoint: next_endpoint,
+                    ..
+                },
+            )
+            | (
+                Self::DeepSeek {
+                    model, endpoint, ..
+                },
+                Self::DeepSeek {
+                    model: next_model,
+                    endpoint: next_endpoint,
+                    ..
+                },
+            ) => model == next_model && endpoint == next_endpoint,
+            (
+                Self::Messages {
+                    vendor,
+                    model,
+                    endpoint,
+                    ..
+                },
+                Self::Messages {
+                    vendor: next_vendor,
+                    model: next_model,
+                    endpoint: next_endpoint,
+                    ..
+                },
+            ) => vendor == next_vendor && model == next_model && endpoint == next_endpoint,
+            (Self::Fake { .. }, Self::Fake { .. }) => true,
+            _ => false,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -124,6 +172,9 @@ pub enum ModelTurn {
     ToolBatch {
         calls: Vec<ToolRequest>,
     },
+    RejectedTools {
+        batch: RejectedToolBatch,
+    },
     Finish {
         message: String,
     },
@@ -142,6 +193,14 @@ impl ModelTurn {
             call,
             provider_call: None,
         })
+    }
+
+    pub(crate) fn tool_requests(&self) -> Option<&[ToolRequest]> {
+        match self {
+            Self::Tool(call) => Some(std::slice::from_ref(call)),
+            Self::ToolBatch { calls } => Some(calls),
+            _ => None,
+        }
     }
 
     pub(crate) fn tool_requests_mut(&mut self) -> Option<&mut [ToolRequest]> {
@@ -173,13 +232,17 @@ pub struct CachePrefixTrace {
 }
 
 impl CachePrefixTrace {
+    pub(crate) fn shared_prefix(previous: &[String], next: &[String]) -> usize {
+        previous
+            .iter()
+            .zip(next)
+            .take_while(|(old, new)| old == new)
+            .count()
+    }
+
     pub(crate) fn compare(previous: &mut Vec<String>, next: Vec<String>) -> Option<Self> {
         let fingerprint = next.last()?.clone();
-        let shared = previous
-            .iter()
-            .zip(&next)
-            .take_while(|(old, new)| old == new)
-            .count();
+        let shared = Self::shared_prefix(previous, &next);
         let first_changed = (!previous.is_empty() && shared < previous.len()).then_some(shared);
         let shared_blocks = (!previous.is_empty()).then_some(shared);
         *previous = next;
@@ -265,6 +328,23 @@ pub struct ModelReply {
 pub struct InputTokenEstimate {
     pub tokens: u64,
     pub method: InputEstimateMethod,
+    /// Portion of the estimate already allowed for uncertainty in the input count.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub uncertainty_tokens: u64,
+}
+
+fn is_zero(value: &u64) -> bool {
+    *value == 0
+}
+
+impl InputTokenEstimate {
+    pub fn new(tokens: u64, method: InputEstimateMethod) -> Self {
+        Self {
+            tokens,
+            method,
+            uncertainty_tokens: 0,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
@@ -313,6 +393,12 @@ pub trait ModelAdapter {
 
     fn prepare(&self, request: &ModelRequest<'_>) -> Result<Vec<u8>, ModelError>;
 
+    /// Optionally retain a stable wire catalog using a provider-enforced allow-list.
+    /// Every originally callable tool and its schema must remain identical.
+    fn with_stable_tool_catalog(&self, _prepared: &[u8], _catalog: &[ToolSpec]) -> Option<Vec<u8>> {
+        None
+    }
+
     /// Estimate input tokens from the exact prepared request. Offline scripts need no reservation.
     fn estimate_input_tokens(&self, _prepared: &[u8]) -> Option<InputTokenEstimate> {
         None
@@ -320,11 +406,9 @@ pub trait ModelAdapter {
 
     /// Estimate the rendered request without treating transport fields as prompt content.
     fn estimate_window_input(&self, prepared: &[u8]) -> InputTokenEstimate {
-        self.estimate_input_tokens(prepared)
-            .unwrap_or(InputTokenEstimate {
-                tokens: prepared.len() as u64,
-                method: InputEstimateMethod::EncodedBytes,
-            })
+        self.estimate_input_tokens(prepared).unwrap_or_else(|| {
+            InputTokenEstimate::new(prepared.len() as u64, InputEstimateMethod::EncodedBytes)
+        })
     }
 
     /// Diagnostic fingerprints of rendered prefix boundaries. Cache hits come from provider usage.

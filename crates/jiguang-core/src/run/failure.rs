@@ -1,14 +1,64 @@
 use std::time::Duration;
 
-use crate::model::{ModelError, ModelErrorKind};
+use crate::{
+    event::ContextLimitRecovery,
+    model::{ModelError, ModelErrorKind},
+};
 
 use super::RunOutcome;
 
+pub(super) fn context_retry_input_cap(configured_cap: usize, rejected_input_bytes: usize) -> usize {
+    // The configured cap may be much larger than the rejected request.
+    (configured_cap / 2).min(rejected_input_bytes - rejected_input_bytes.div_ceil(4))
+}
+
+pub(super) struct ContextRetry {
+    pub(super) byte_cap: usize,
+    pub(super) byte_ceiling: Option<usize>,
+    pub(super) rejected_input_tokens: Option<u64>,
+}
+
+impl ContextRetry {
+    fn new(cap: usize, rejected_bytes: usize, rejected_tokens: Option<u64>) -> Self {
+        match rejected_tokens {
+            Some(tokens) => Self {
+                byte_cap: cap,
+                byte_ceiling: None,
+                rejected_input_tokens: Some(tokens),
+            },
+            None => Self {
+                byte_cap: context_retry_input_cap(cap, rejected_bytes),
+                byte_ceiling: Some(rejected_bytes.saturating_sub(1)),
+                rejected_input_tokens: None,
+            },
+        }
+    }
+
+    pub(super) fn pending(
+        recovery: Option<&ContextLimitRecovery>,
+        cap: usize,
+    ) -> Result<Option<Self>, String> {
+        match recovery {
+            Some(ContextLimitRecovery::Retry {
+                rejected_input_bytes,
+                rejected_input_tokens,
+            }) => Ok(Some(Self::new(
+                cap,
+                *rejected_input_bytes,
+                *rejected_input_tokens,
+            ))),
+            Some(ContextLimitRecovery::Blocked { message }) => Err(message.clone()),
+            Some(ContextLimitRecovery::InFlight) => Err(
+                "context_limit: The recovery request was started but has no recorded result."
+                    .into(),
+            ),
+            None => Ok(None),
+        }
+    }
+}
+
 #[cfg_attr(test, derive(Debug, PartialEq, Eq))]
 pub(super) enum FailureAction {
-    ShrinkInput {
-        next_input_bytes: usize,
-    },
     Retry {
         next_retry_count: u64,
         backoff: Duration,
@@ -23,9 +73,6 @@ pub(super) enum FailureAction {
 /// Classify a model failure after recording and checking its token usage.
 pub(super) fn decide_model_failure(
     error: ModelError,
-    input_bytes: usize,
-    initial_input_bytes: usize,
-    request_bytes: usize,
     retry_count: u64,
     invalid_output_hint: &str,
 ) -> FailureAction {
@@ -48,10 +95,6 @@ pub(super) fn decide_model_failure(
         ReplayUnavailable => FailureAction::Stop {
             outcome: RunOutcome::Blocked,
             message,
-        },
-        ContextLimit if input_bytes == initial_input_bytes => FailureAction::ShrinkInput {
-            // The configured cap may be much larger than the rejected request.
-            next_input_bytes: (input_bytes / 2).min(request_bytes - request_bytes.div_ceil(4)),
         },
         ContextLimit => FailureAction::Stop {
             outcome: RunOutcome::Blocked,
@@ -114,7 +157,7 @@ mod tests {
             let stored = serde_json::to_string(&error).unwrap();
             assert_eq!(serde_json::from_str::<ModelError>(&stored).unwrap(), error);
             assert_eq!(
-                decide_model_failure(error, 100, 100, 100, 0, ""),
+                decide_model_failure(error, 0, ""),
                 FailureAction::Retry {
                     next_retry_count: 1,
                     backoff: Duration::from_millis(expected),
@@ -138,9 +181,6 @@ mod tests {
                 assert_eq!(
                     decide_model_failure(
                         ModelError::new(kind, "detail"),
-                        100,
-                        100,
-                        100,
                         retry_count,
                         " Use valid arguments."
                     ),
@@ -152,14 +192,7 @@ mod tests {
                 );
             }
             assert_eq!(
-                decide_model_failure(
-                    ModelError::new(kind, "detail"),
-                    100,
-                    100,
-                    100,
-                    2,
-                    " Use valid arguments."
-                ),
+                decide_model_failure(ModelError::new(kind, "detail"), 2, " Use valid arguments."),
                 FailureAction::Stop {
                     outcome: RunOutcome::Failed,
                     message: "detail".into()
@@ -169,15 +202,16 @@ mod tests {
     }
 
     #[test]
-    fn context_limit_shrinks_the_initial_cap_even_after_retry_exhaustion() {
+    fn context_retry_keeps_transport_cap_when_estimate_exists() {
+        let token_retry = ContextRetry::new(101, 81, Some(78));
+        assert_eq!(token_retry.byte_cap, 101);
+        assert_eq!(token_retry.byte_ceiling, None);
+        assert_eq!(token_retry.rejected_input_tokens, Some(78));
+        let old_retry = ContextRetry::new(101, 81, None);
+        assert_eq!(old_retry.byte_cap, 50);
+        assert_eq!(old_retry.byte_ceiling, Some(80));
         assert_eq!(
-            decide_model_failure(ModelError::new(ContextLimit, "detail"), 101, 101, 81, 2, ""),
-            FailureAction::ShrinkInput {
-                next_input_bytes: 50
-            },
-        );
-        assert_eq!(
-            decide_model_failure(ModelError::new(ContextLimit, "detail"), 50, 101, 47, 0, ""),
+            decide_model_failure(ModelError::new(ContextLimit, "detail"), 0, ""),
             FailureAction::Stop {
                 outcome: RunOutcome::Blocked,
                 message: "context_limit: detail".into()
@@ -193,7 +227,7 @@ mod tests {
             (Permanent, RunOutcome::Failed),
         ] {
             assert_eq!(
-                decide_model_failure(ModelError::new(kind, "detail"), 100, 100, 100, 0, ""),
+                decide_model_failure(ModelError::new(kind, "detail"), 0, ""),
                 FailureAction::Stop {
                     outcome,
                     message: "detail".into()

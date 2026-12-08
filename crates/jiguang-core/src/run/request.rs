@@ -1,16 +1,26 @@
+use std::cell::Cell;
+
 use crate::{
+    completion,
     context::{
-        Context, HistoricalBaselineFailure, ObservedCheck, PreEditFailure, PromptItem,
-        RepeatedFailure, RequestPresentation, SourceCoverage, SourceView, VerificationActions,
+        Context, HistoricalBaselineFailure, ObservedCheck, PreEditFailure, PresentedReads,
+        PromptItem, RepeatedFailure, RequestPresentation, SourceCoverage, SourceView,
+        VerificationActions,
+        checkpoint::{
+            CHECKPOINT_SOURCE_BYTES, CheckpointReason, TIGHT_CHECKPOINT_SOURCE_BYTES,
+            final_file_read_batch,
+        },
     },
     event::Ledger,
     model::{
-        InputEstimateMethod, InputSample, InputTokenEstimate, ModelAdapter, ModelErrorKind,
-        ReplayScope, TokenReservation,
+        CachePrefixTrace, InputEstimateMethod, InputSample, InputTokenEstimate, ModelAdapter,
+        ModelErrorKind, ReplayScope, TokenReservation,
     },
+    model_policy::{ContextStrategy, ModelWindow},
     ports::{Effect, Snapshot, ToolCall, ToolExchange, ToolStatus},
     profile::ProfileId,
     task::AcceptanceCriterion,
+    tool_specs::ToolSpec,
 };
 
 use super::{
@@ -54,7 +64,13 @@ pub(super) fn observed_checks<'a>(
                 .acceptance_criteria
                 .iter()
                 .any(|check| check.after_write.is_some()));
-    if !run.profile.shows_check_history() && !tracked_baseline {
+    let full_history = run.profile.shows_check_history() || tracked_baseline;
+    let named_checks = ledger
+        .task
+        .acceptance_criteria
+        .iter()
+        .any(|check| check.cargo_test_name().is_some());
+    if !full_history && !named_checks {
         return Vec::new();
     }
     let show_repeated_failures = run.profile.preserves_responses_task_history();
@@ -63,71 +79,108 @@ pub(super) fn observed_checks<'a>(
     } else {
         &[]
     };
-    ledger
-        .task
-        .acceptance_criteria
-        .iter()
-        .filter_map(|criterion| {
-            ledger.history.iter().rev().find_map(|exchange| {
-                let evidence = exchange.result.verification_evidence.as_deref()?;
-                let exit_code = evidence.exit_code?;
-                if evidence.criterion_id != criterion.id
-                    || evidence.task_revision != run.task_revision
-                {
-                    return None;
-                }
-                let matches_workspace =
-                    evidence.before == *workspace && evidence.after.as_ref() == Some(workspace);
-                let current_untrusted_log_tail = (run.profile.uses_cli_contract()
-                    && criterion.id == "behavior"
-                    && matches_workspace
-                    && exchange
-                        .failed_verification(criterion, run.task_revision)
-                        .is_some())
-                .then(|| {
-                    let output = &exchange.result.output;
-                    (run.profile == ProfileId::OpenAiResponsesV9
-                        || early_checks::cli_contract_search(&ledger.task, output).is_some())
-                    .then(|| {
-                        compiler_site::missing_pattern_diagnostic(output)
-                            .unwrap_or_else(|| log_tail(output, 768))
-                    })
-                })
-                .flatten();
-                Some(ObservedCheck {
-                    criterion_id: &criterion.id,
-                    exit_code,
-                    matches_run_baseline: evidence.before == run.baseline
-                        && evidence.after.as_ref() == Some(&run.baseline),
-                    matches_workspace,
-                    current_untrusted_log_tail,
-                    failure_before_first_recorded_edit: first_failure(
-                        prior_edits,
-                        criterion,
-                        run.task_revision,
-                    ),
-                    repeated_failure: if show_repeated_failures && exit_code != 0 {
-                        repeated_failure(
-                            &ledger.history,
-                            criterion,
-                            run.task_revision,
-                            workspace,
-                            exit_code,
-                        )
-                    } else {
-                        None
-                    },
-                })
-            })
+    completion::assessments(&ledger.task, &ledger.history, workspace)
+        .filter_map(|(criterion, assessment)| {
+            if !full_history && criterion.cargo_test_name().is_none() {
+                return None;
+            }
+            observed_check(criterion, assessment, ledger, run, workspace, prior_edits)
         })
         .collect()
+}
+
+fn observed_check<'a>(
+    criterion: &'a AcceptanceCriterion,
+    assessment: completion::Assessment<'a>,
+    ledger: &'a Ledger,
+    run: &Run,
+    workspace: &Snapshot,
+    prior_edits: &'a [ToolExchange],
+) -> Option<ObservedCheck<'a>> {
+    let exchange = assessment.latest_attempt?;
+    let proof = exchange.result.verification_evidence.as_deref();
+    let exit_code = proof.and_then(|evidence| evidence.exit_code);
+    let gap = assessment.result.err();
+    // Preserve the compact wire shape when a conventional exit code already explains the result.
+    let detailed = criterion.cargo_test_name().is_some()
+        || (gap.is_some() && exit_code.unwrap_or_default() == 0);
+    let matches_workspace = proof.is_some_and(|proof| evidence_matches_snapshot(proof, workspace));
+    let matches_run_baseline =
+        proof.is_some_and(|proof| evidence_matches_snapshot(proof, &run.baseline));
+    let current_untrusted_log_tail = assessment.current_attempt.and_then(|attempt| {
+        if detailed && gap.is_some() {
+            return Some(log_tail(&attempt.result.output, 768));
+        }
+        compact_check_diagnostic(ledger, run, criterion, attempt, matches_workspace)
+    });
+    Some(ObservedCheck {
+        criterion_id: &criterion.id,
+        exit_code,
+        matches_run_baseline,
+        matches_workspace,
+        acceptance_gap: if detailed { gap } else { None },
+        execution_id: detailed.then_some(exchange.intent.execution_id.as_str()),
+        cargo_test: proof.and_then(|evidence| evidence.cargo_test.as_ref()),
+        no_tests_executed: proof.is_some_and(|evidence| evidence.no_tests_executed),
+        current_untrusted_log_tail,
+        failure_before_first_recorded_edit: first_failure(
+            prior_edits,
+            criterion,
+            run.task_revision,
+        ),
+        repeated_failure: exit_code
+            .filter(|code| *code != 0 && run.profile.preserves_responses_task_history())
+            .and_then(|code| {
+                repeated_failure(
+                    &ledger.history,
+                    criterion,
+                    run.task_revision,
+                    workspace,
+                    code,
+                )
+            }),
+    })
+}
+
+fn evidence_matches_snapshot(
+    evidence: &crate::ports::VerificationEvidence,
+    snapshot: &Snapshot,
+) -> bool {
+    &evidence.before == snapshot && evidence.after.as_ref() == Some(snapshot)
+}
+
+fn compact_check_diagnostic<'a>(
+    ledger: &Ledger,
+    run: &Run,
+    check: &AcceptanceCriterion,
+    exchange: &'a ToolExchange,
+    matches_workspace: bool,
+) -> Option<&'a str> {
+    if !run.profile.uses_cli_contract()
+        || check.id != "behavior"
+        || !matches_workspace
+        || exchange
+            .failed_verification(check, run.task_revision)
+            .is_none()
+    {
+        return None;
+    }
+    let output = &exchange.result.output;
+    (run.profile == ProfileId::OpenAiResponsesV9
+        || early_checks::cli_contract_search(&ledger.task, output).is_some())
+    .then(|| {
+        compiler_site::missing_pattern_diagnostic(output).unwrap_or_else(|| log_tail(output, 768))
+    })
 }
 
 pub(super) fn historical_baseline_failures<'a>(
     ledger: &'a Ledger,
     run: &Run,
 ) -> Vec<HistoricalBaselineFailure<'a>> {
-    if !run.profile.preserves_responses_task_history() && !run.profile.uses_flash_recovery() {
+    if !(run.profile.preserves_responses_task_history()
+        || run.profile.uses_flash_recovery()
+        || run.profile.uses_solution())
+    {
         return Vec::new();
     }
     ledger
@@ -138,8 +191,11 @@ pub(super) fn historical_baseline_failures<'a>(
             let recorded = ledger.baseline_failures.get(&check.id)?;
             let result = &ledger.history.get(recorded.history_index)?.result;
             let proof = result.verification_evidence.as_deref()?;
-            (proof.task_revision < run.task_revision && proof.argv == check.argv).then_some(
-                HistoricalBaselineFailure {
+            (proof.task_revision < run.task_revision
+                && proof.argv == check.argv
+                && recorded.criterion.kind == check.kind
+                && recorded.criterion.after_write == check.after_write)
+                .then_some(HistoricalBaselineFailure {
                     criterion_id: &check.id,
                     event_seq: recorded.event_seq,
                     task_revision: proof.task_revision,
@@ -147,8 +203,7 @@ pub(super) fn historical_baseline_failures<'a>(
                     exit_code: proof.exit_code?,
                     untrusted_log_tail: log_tail(&result.output, 1536),
                     artifacts: &result.artifacts,
-                },
-            )
+                })
         })
         .collect()
 }
@@ -205,7 +260,8 @@ fn first_failure<'a>(
 }
 
 pub(super) struct PreparedRequest {
-    pub(super) checkpoint_through: Option<usize>,
+    pub(super) checkpoint: Option<(usize, CheckpointReason)>,
+    continuation_tokens: Option<u64>,
     pub(super) bytes: Vec<u8>,
     pub(super) completion_only: bool,
     pub(super) repair_only: bool,
@@ -219,9 +275,12 @@ pub(super) struct PreparedRequest {
     pub(super) review_decision: bool,
     pub(super) first_action: Option<FirstAction>,
     pub(super) visible_source: SourceCoverage,
+    pub(super) presented_reads: PresentedReads,
+    pub(super) omitted_read_exchanges: usize,
     pub(super) advertised_tools: Option<Vec<&'static str>>,
     pub(super) token_reservation: Option<TokenReservation>,
     pub(super) calibration_sample: Option<InputSample>,
+    pub(super) tool_recovery_batch: Option<String>,
 }
 
 pub(super) enum CliDependencyEdit {
@@ -229,20 +288,67 @@ pub(super) enum CliDependencyEdit {
     Wire(String),
 }
 
+#[derive(Clone, Copy)]
 pub(super) struct RequestLimits<'a> {
     pub(super) input_bytes: usize,
+    pub(super) previous_prefix: &'a [String],
     pub(super) window: Option<crate::model_policy::ModelWindow>,
     pub(super) checkpoint_through: Option<usize>,
     pub(super) native_history_start: usize,
-    pub(super) context_retry: bool,
+    pub(super) context_retry_ceiling: Option<usize>,
+    pub(super) rejected_input_tokens: Option<u64>,
+    pub(super) soft_compaction: Option<SoftCompaction<'a>>,
+    pub(super) has_task_token_limit: bool,
     pub(super) remaining_tokens: u64,
     pub(super) output_budget: u64,
+    pub(super) truncated_output: Option<u64>,
     pub(super) calibration: &'a InputCalibration,
     pub(super) opening_input: Option<&'a super::input_calibration::MeteredWire>,
+    pub(super) nearby_window_input: Option<&'a super::input_calibration::MeteredWire>,
     pub(super) scoped_retry_input: Option<&'a super::input_calibration::MeteredWire>,
     pub(super) review_usage: &'a ReviewUsage,
     pub(super) first_edit_reads: u8,
     pub(super) remaining_requests: u64,
+    pub(super) active_tool_rejection: Option<&'a str>,
+}
+
+fn stable_review_catalog(
+    model: &impl ModelAdapter,
+    catalog: &[ToolSpec],
+    original: &[u8],
+    reservation: TokenReservation,
+    limits: RequestLimits<'_>,
+) -> Option<(Vec<u8>, TokenReservation)> {
+    let window = limits.window?;
+    if limits.is_context_retry() || limits.previous_prefix.len() < 2 {
+        return None;
+    }
+    let body = model.with_stable_tool_catalog(original, catalog)?;
+    if body.len() > limits.input_bytes {
+        return None;
+    }
+    let input = model.estimate_window_input(&body);
+    let input = if input.tokens >= reservation.input.tokens {
+        input
+    } else {
+        reservation.input
+    };
+    let reservation = TokenReservation {
+        input,
+        ..reservation
+    };
+    if window.output_room(input) < reservation.output_tokens
+        || reservation.total() > limits.remaining_tokens
+    {
+        return None;
+    }
+    let shared = |body| {
+        CachePrefixTrace::shared_prefix(
+            limits.previous_prefix,
+            &model.cache_prefix_fingerprints(body),
+        )
+    };
+    (shared(&body) > shared(original)).then_some((body, reservation))
 }
 
 enum RequestLimit {
@@ -259,9 +365,22 @@ enum RequestLimit {
         estimated: u64,
         minimum_output: u64,
     },
+    ProviderContext {
+        rejected: u64,
+    },
 }
 
 impl RequestLimit {
+    fn replay_checkpoint_reason(&self, provider_retry: bool) -> Option<CheckpointReason> {
+        match self {
+            Self::ProviderContext { .. } => Some(CheckpointReason::ProviderContextLimit),
+            Self::Bytes { .. } if provider_retry => Some(CheckpointReason::ProviderContextLimit),
+            Self::Window { .. } => Some(CheckpointReason::ModelWindow),
+            Self::Tokens { .. } => Some(CheckpointReason::TaskTokenBudget),
+            Self::Bytes { .. } => None,
+        }
+    }
+
     fn outcome(self, context: &Context<'_>, remaining_tokens: u64) -> (RunOutcome, String) {
         match self {
             Self::Bytes {
@@ -298,6 +417,12 @@ impl RequestLimit {
                 RunOutcome::BudgetExhausted,
                 format!(
                     "Token budget has {remaining_tokens} remaining. Required context is estimated at {estimated} input tokens and needs {minimum_output} output tokens."
+                ),
+            ),
+            Self::ProviderContext { rejected } => (
+                RunOutcome::Blocked,
+                format!(
+                    "context_limit: Required context could not be reduced below the rejected estimate of {rejected} input tokens."
                 ),
             ),
         }
@@ -680,7 +805,7 @@ impl<'a> RequestMode<'a, '_> {
         review_usage: &ReviewUsage,
     ) -> Option<InputTokenEstimate> {
         let standard = model.estimate_input_tokens(bytes)?;
-        let retrying_full_review = context.last_turn_hit_output_limit
+        let retrying_full_review = context.retrying_truncated_output
             && matches!(
                 self,
                 Self::ReviewDecision {
@@ -930,6 +1055,120 @@ fn next_checkpoint(context: &Context<'_>, through: Option<usize>) -> Option<usiz
     crate::context::checkpoint::checkpoint_cut(context.history, through?)
 }
 
+fn output_checkpoint_reason(
+    task_room: u64,
+    window_room: u64,
+    minimum_task_output: u64,
+    minimum_window_output: u64,
+    has_task_token_limit: bool,
+) -> Option<CheckpointReason> {
+    let task_needs_checkpoint = has_task_token_limit && task_room < minimum_task_output;
+    if window_room < minimum_window_output && (!task_needs_checkpoint || window_room <= task_room) {
+        return Some(CheckpointReason::ModelWindow);
+    }
+    task_needs_checkpoint.then_some(CheckpointReason::TaskTokenBudget)
+}
+
+const MIN_TOOL_OUTPUT: u64 = 2_048;
+const LARGE_WRITE_ARGUMENT_BYTES: usize = 32 * 1024;
+
+fn has_settled_native_write(
+    request: &crate::context::ModelRequest<'_>,
+    history: &[ToolExchange],
+    minimum_bytes: usize,
+) -> bool {
+    request.items.iter().any(|item| {
+        let PromptItem::ToolCall(call) = item else {
+            return false;
+        };
+        call.arguments.len() >= minimum_bytes
+            && history.iter().any(|entry| {
+                !entry.confirmed_file_edits().is_empty()
+                    && entry
+                        .intent
+                        .replay
+                        .as_ref()
+                        .is_some_and(|replay| std::ptr::eq(&replay.call, *call))
+            })
+    })
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct SoftCompaction<'a> {
+    pub(super) strategy: ContextStrategy,
+    pub(super) last_attempt: &'a Cell<Option<usize>>,
+}
+
+enum TrialGoal {
+    Continuation { remaining: u64 },
+    Window { minimum_savings: u64 },
+    ProviderRecovery,
+}
+
+impl TrialGoal {
+    fn reason(&self) -> CheckpointReason {
+        match self {
+            Self::Continuation { .. } => CheckpointReason::TaskContinuationBudget,
+            Self::Window { .. } => CheckpointReason::SoftModelWindow,
+            Self::ProviderRecovery => CheckpointReason::ProviderContextLimit,
+        }
+    }
+
+    fn accepts(&self, original: &PreparedRequest, candidate: &PreparedRequest) -> bool {
+        let Some((before, after)) = original.token_reservation.zip(candidate.token_reservation)
+        else {
+            return false;
+        };
+        let savings = before.input.tokens.saturating_sub(after.input.tokens);
+        match self {
+            Self::Continuation { remaining } => {
+                savings > 0
+                    && candidate
+                        .continuation_tokens
+                        .is_some_and(|needed| needed <= *remaining)
+            }
+            Self::Window { minimum_savings } => {
+                savings >= *minimum_savings && after.output_tokens >= before.output_tokens
+            }
+            Self::ProviderRecovery => savings > 0 && after.output_tokens >= before.output_tokens,
+        }
+    }
+}
+
+impl RequestLimits<'_> {
+    fn is_context_retry(self) -> bool {
+        self.context_retry_ceiling.is_some() || self.rejected_input_tokens.is_some()
+    }
+
+    fn trial_goal(self, request: &PreparedRequest, history_len: usize) -> Option<TrialGoal> {
+        if let Some(rejected) = self.rejected_input_tokens {
+            let retry_target = rejected.saturating_mul(85) / 100;
+            return (request.token_reservation?.input.tokens > retry_target)
+                .then_some(TrialGoal::ProviderRecovery);
+        }
+        if request.checkpoint.is_some() || self.is_context_retry() {
+            return None;
+        }
+        if request
+            .continuation_tokens
+            .is_some_and(|needed| needed > self.remaining_tokens)
+        {
+            return Some(TrialGoal::Continuation {
+                remaining: self.remaining_tokens,
+            });
+        }
+        let policy = self.soft_compaction?;
+        let reservation = request.token_reservation?;
+        let minimum_savings = policy.strategy.soft_compaction_savings(
+            self.window?,
+            reservation.input,
+            reservation.output_tokens,
+        )?;
+        (policy.last_attempt.replace(Some(history_len)) != Some(history_len))
+            .then_some(TrialGoal::Window { minimum_savings })
+    }
+}
+
 pub(super) fn prepare_request(
     context: &mut Context<'_>,
     repair: Option<&RepairView<'_>>,
@@ -939,22 +1178,88 @@ pub(super) fn prepare_request(
     model: &impl ModelAdapter,
     limits: RequestLimits<'_>,
 ) -> Result<PreparedRequest, (RunOutcome, String)> {
+    let original = prepare_candidate(context, repair, review, review_repair, scope, model, limits)?;
+    let existing_cut = original.checkpoint.map(|(through, _)| through);
+    let Some(through) = next_checkpoint(context, existing_cut.or(limits.checkpoint_through)) else {
+        return Ok(original);
+    };
+    let Some(goal) = limits.trial_goal(&original, context.history.len()) else {
+        return Ok(original);
+    };
+    let trial_limits = RequestLimits {
+        checkpoint_through: Some(through),
+        native_history_start: context.history.len(),
+        ..limits
+    };
+    let mut trial_context = context.clone();
+    let Ok(mut trial) = prepare_candidate(
+        &mut trial_context,
+        repair,
+        review,
+        review_repair,
+        scope,
+        model,
+        trial_limits,
+    ) else {
+        return Ok(original);
+    };
+    if !goal.accepts(&original, &trial) {
+        return Ok(original);
+    }
+    trial.checkpoint = trial
+        .checkpoint
+        .map(|(through, _)| through)
+        .or(trial_limits.checkpoint_through)
+        .map(|through| (through, goal.reason()));
+    *context = trial_context;
+    Ok(trial)
+}
+
+fn prepare_candidate(
+    context: &mut Context<'_>,
+    repair: Option<&RepairView<'_>>,
+    review: Option<&ContractReview>,
+    review_repair: Option<&ReviewRepair<'_>>,
+    scope: ReplayScope<'_>,
+    model: &impl ModelAdapter,
+    limits: RequestLimits<'_>,
+) -> Result<PreparedRequest, (RunOutcome, String)> {
+    let original_history = context.history;
+    let original_omitted = context.omitted_tool_exchanges;
     let RequestLimits {
         input_bytes,
+        previous_prefix: _,
         window,
         checkpoint_through,
         native_history_start,
-        context_retry,
+        context_retry_ceiling,
+        rejected_input_tokens,
+        soft_compaction: _,
+        has_task_token_limit,
         remaining_tokens,
         output_budget,
+        truncated_output,
         calibration,
         opening_input,
+        nearby_window_input,
         scoped_retry_input,
         review_usage,
         first_edit_reads,
         remaining_requests,
+        active_tool_rejection,
     } = limits;
+    let context_retry = limits.is_context_retry();
+    let recovery = active_tool_rejection.and_then(|id| {
+        context
+            .history
+            .chunk_by(crate::context::same_batch)
+            .rfind(|batch| batch[0].intent.batch_id.as_deref() == Some(id))
+            .map(|batch| (id, batch))
+    });
     let mut through = checkpoint_through;
+    let mut native_boundary = native_history_start;
+    let mut checkpoint_reason = None;
+    let mut checkpoint_source_bytes = CHECKPOINT_SOURCE_BYTES;
     let preferred_output = output_budget.min(remaining_tokens);
     let preserves_request_prefix = model.preserves_request_prefix();
     let repair_without_inspection = repair.and_then(RepairView::without_sibling_inspection);
@@ -1069,7 +1374,10 @@ pub(super) fn prepare_request(
     };
     let runtime_repair = context.located_runtime_failure(&current_failures);
     let verification_windows = context.verification_windows(&current_failures);
-    let verification_edit = context.verification_edit_ready(&verification_windows);
+    // The solution workflow must be able to inspect counterevidence and replace
+    // an invalid plan even when the diagnostic already identifies editable source.
+    let verification_edit =
+        !context.profile.uses_solution() && context.verification_edit_ready(&verification_windows);
     let mut verification_repair =
         (!current_failures.is_empty()).then_some(RequestMode::VerificationRepair {
             failures: &current_failures,
@@ -1126,7 +1434,10 @@ pub(super) fn prepare_request(
                 tighten_source_view: (first_edit && !expand_first_edit)
                     || (!preserves_request_prefix && context.repeats_opening_discovery()),
             };
-            let checks_need_repair = !context.changed_paths.is_empty()
+            // A failed check may be the evidence for an accepted, still unwritten solution.
+            // Admit the current edit's full source before trying the smaller repair projection.
+            let checks_need_repair = !context.solution_edits_pending
+                && !context.changed_paths.is_empty()
                 && current_failures.len() == context.missing_criteria.len()
                 && current_failures.len() < context.task.acceptance_criteria.len();
             if (checks_need_repair || verification_edit || (review_near_limit && !first_edit))
@@ -1358,7 +1669,7 @@ pub(super) fn prepare_request(
         let mut input = match mode {
             RequestMode::Full { .. } if uses_window_history => {
                 let native_from = if through == checkpoint_through {
-                    native_history_start
+                    native_boundary
                 } else {
                     context.history.len()
                 };
@@ -1367,6 +1678,7 @@ pub(super) fn prepare_request(
                     output_tokens,
                     through.unwrap_or_default(),
                     native_from,
+                    checkpoint_source_bytes,
                 )
             }
             RequestMode::Full {
@@ -1501,7 +1813,12 @@ pub(super) fn prepare_request(
                 compact || review_near_limit,
             ),
         };
+        let tool_recovery_batch = recovery.and_then(|(id, batch)| {
+            Context::append_tool_recovery(&mut input, batch);
+            (input.allow_tools && !input.tools.is_empty()).then_some(id)
+        });
         let advertised_tools = context.profile.uses_engineering_workflow().then(|| {
+            context.retain_engineering_instructions(&mut input);
             if context.profile == ProfileId::BaselineV2
                 && matches!(mode, RequestMode::Full { .. })
                 && input.allow_tools
@@ -1585,6 +1902,9 @@ pub(super) fn prepare_request(
             }
             SourceCoverage::default()
         };
+        let presented_reads = || input.presented_reads(original_history, original_omitted);
+        let omitted_read_exchanges = context.omitted_tool_exchanges
+            + through.filter(|_| uses_window_history).unwrap_or_default();
         let preserves_prefix = preserves_request_prefix
             && input
                 .items
@@ -1599,7 +1919,18 @@ pub(super) fn prepare_request(
             (outcome, error.message)
         })?;
         let checking_support_read = offer_support_read && verification_edit_ready;
-        let limit = if bytes.len() > input_bytes {
+        // Solution repair already omits native history. After shortening the
+        // failure feedback, admit one strictly smaller request without dropping
+        // the tool schema or the accepted problem contract to hit a byte ratio.
+        let byte_limit = if matches!(mode, RequestMode::VerificationRepair { .. })
+            && context.profile.uses_solution()
+            && !preserves_request_prefix
+        {
+            context_retry_ceiling.unwrap_or(input_bytes)
+        } else {
+            input_bytes
+        };
+        let limit = if bytes.len() > byte_limit {
             if checking_support_read {
                 offer_support_read = false;
                 continue;
@@ -1613,20 +1944,48 @@ pub(super) fn prepare_request(
                 && let Some(cut) = next_checkpoint(context, through)
             {
                 through = Some(cut);
+                checkpoint_reason.get_or_insert(CheckpointReason::ProviderContextLimit);
                 output_tokens = preferred_output;
                 continue;
             }
             RequestLimit::Bytes {
                 preserves_prefix,
-                cap: input_bytes,
+                cap: byte_limit,
             }
         } else {
-            let minimum_output = if focused_review_repair {
+            let minimum_output = if uses_window_history {
+                mode.minimum_output(output_budget, context, first_edit)
+            } else if focused_review_repair {
                 // This request offers a bounded edit with the current test and no inspection.
                 output_budget_for_mode.clamp(1, 512)
             } else {
                 mode.minimum_output(output_budget_for_mode, context, first_edit)
             };
+            // Condensing the input does not shrink a pending solution action.
+            let solution_floor = if context.solution_pending && input.allow_tools {
+                output_budget.min(MIN_TOOL_OUTPUT)
+            } else {
+                0
+            };
+            // Keep the provider's truncation evidence when the request changes projection.
+            let retry_floor = truncated_output
+                .map_or(0, |previous| previous.saturating_add(1))
+                .min(output_budget_for_mode);
+            let minimum_output = minimum_output.max(solution_floor).max(retry_floor);
+            let input_request_allows_tools = input.allow_tools;
+            // Keep the existing prefix when this turn can still finish within the window.
+            // Opening and generic turns can have a low task-budget floor, so give
+            // window-limited tool calls and replies more space before they contract.
+            let minimum_window_output = if uses_window_history {
+                minimum_output.max(ModelWindow::minimum_reply_output(
+                    output_budget_for_mode,
+                    input_request_allows_tools,
+                ))
+            } else {
+                minimum_output
+            };
+            let has_large_native_write =
+                || has_settled_native_write(&input, context.history, LARGE_WRITE_ARGUMENT_BYTES);
             let available_input = remaining_tokens.saturating_sub(minimum_output);
             let preferred_input = remaining_tokens.saturating_sub(output_budget_for_mode);
             let legacy_estimate = || {
@@ -1645,9 +2004,15 @@ pub(super) fn prepare_request(
                 legacy_estimate()
             };
             let Some(input) = estimated else {
+                if let Some(rejected) = rejected_input_tokens {
+                    return Err(RequestLimit::ProviderContext { rejected }
+                        .outcome(context, remaining_tokens));
+                }
                 return Ok(PreparedRequest {
-                    checkpoint_through: through
-                        .filter(|_| uses_window_history && through != checkpoint_through),
+                    checkpoint: through
+                        .zip(checkpoint_reason)
+                        .filter(|_| uses_window_history),
+                    continuation_tokens: None,
                     bytes,
                     completion_only,
                     repair_only,
@@ -1661,9 +2026,12 @@ pub(super) fn prepare_request(
                     review_decision,
                     first_action,
                     visible_source: visible_source(),
+                    presented_reads: presented_reads(),
+                    omitted_read_exchanges,
                     advertised_tools,
                     token_reservation: None,
                     calibration_sample: None,
+                    tool_recovery_batch: tool_recovery_batch.map(str::to_owned),
                 });
             };
             let shape = model
@@ -1685,8 +2053,15 @@ pub(super) fn prepare_request(
                 } else {
                     output_budget_for_mode
                 };
+            // The window applies to this request only. An optional follow-up uses
+            // the cumulative task budget, not this request's output space.
+            let window_fits =
+                window.is_none_or(|window| window.output_room(input) >= output_budget_for_mode);
+            let standard_fits = |task_output| {
+                window_fits && input.tokens.saturating_add(task_output) <= remaining_tokens
+            };
             let calibrated =
-                calibration.choose(shape, input, remaining_tokens, desired_output, projection);
+                calibration.choose(shape, input, standard_fits(desired_output), projection);
             let input = if calibrated.tokens == input.tokens
                 && let Some(projection) = mode.discovery_receipt_projection(context)
             {
@@ -1697,16 +2072,14 @@ pub(super) fn prepare_request(
                         ..sample
                     }),
                     input,
-                    remaining_tokens,
-                    desired_output,
+                    standard_fits(desired_output),
                     projection,
                 )
             } else if cli_contract && calibrated.tokens == input.tokens {
                 calibration.choose(
                     shape,
                     input,
-                    remaining_tokens,
-                    output_budget_for_mode,
+                    standard_fits(output_budget_for_mode),
                     InputProjection::ScopedRequest,
                 )
             } else {
@@ -1726,18 +2099,46 @@ pub(super) fn prepare_request(
                         && context.is_opening_discovery()
                         && input.tokens.saturating_add(desired_output) > remaining_tokens
                 })
-                .and_then(|prior| prior.estimate_opening(&bytes))
+                .and_then(|prior| prior.estimate_nearby_prompt(&bytes))
                 .filter(|estimate| estimate.tokens < input.tokens)
                 .unwrap_or(input);
+            let input = nearby_window_input
+                .zip(window)
+                .filter(|(_, window)| {
+                    uses_window_history
+                        && !context_retry
+                        && window.output_room(input) < minimum_window_output
+                })
+                .and_then(|(prior, window)| {
+                    prior.estimate_nearby_prompt(&bytes).filter(|estimate| {
+                        estimate.tokens < input.tokens
+                            && window.output_room(*estimate) >= minimum_window_output
+                            && remaining_tokens.saturating_sub(estimate.tokens) >= minimum_output
+                    })
+                })
+                .unwrap_or(input);
             let task_room = remaining_tokens.saturating_sub(input.tokens);
-            let window_room = window.map_or(u64::MAX, |window| window.output_room(input.tokens));
+            let window_room = window.map_or(u64::MAX, |window| window.output_room(input));
             let affordable_output = task_room.min(window_room);
+            // Prefer doubling a reservation that truncated, but let a smaller
+            // increase through when no safe history boundary can free that much.
+            let retry_target = truncated_output
+                .unwrap_or_default()
+                .saturating_mul(2)
+                .min(output_budget_for_mode)
+                .min(task_room);
             if uses_window_history
-                && window_room < output_budget_for_mode
-                && window_room < task_room
+                && let Some(reason) = output_checkpoint_reason(
+                    task_room,
+                    window_room,
+                    minimum_output,
+                    minimum_window_output.max(retry_target),
+                    has_task_token_limit,
+                )
                 && let Some(cut) = next_checkpoint(context, through)
             {
                 through = Some(cut);
+                checkpoint_reason.get_or_insert(reason);
                 output_tokens = preferred_output;
                 continue;
             }
@@ -1776,14 +2177,53 @@ pub(super) fn prepare_request(
                 mode = smaller;
                 continue;
             }
-            if affordable_output >= minimum_output {
+            let rejected = rejected_input_tokens.filter(|rejected| input.tokens >= *rejected);
+            if uses_window_history
+                && rejected.is_some()
+                && let Some(cut) = next_checkpoint(context, through)
+            {
+                through = Some(cut);
+                checkpoint_reason.get_or_insert(CheckpointReason::ProviderContextLimit);
+                output_tokens = preferred_output;
+                continue;
+            }
+            if rejected.is_none()
+                && affordable_output >= minimum_output
+                && window_room >= minimum_window_output
+            {
                 if output_budget_for_mode > affordable_output {
                     output_tokens = affordable_output;
                     continue;
                 }
+                let reservation = TokenReservation {
+                    input,
+                    output_tokens: output_budget_for_mode,
+                };
+                let reused_catalog = if !review_near_limit
+                    && advertised_tools.is_some()
+                    && matches!(mode, RequestMode::ContractReview { compact: false, .. })
+                {
+                    stable_review_catalog(model, context.tools, &bytes, reservation, limits)
+                } else {
+                    None
+                };
+                let (bytes, reservation) = reused_catalog.unwrap_or((bytes, reservation));
+                let next_turn_cost = reservation
+                    .total()
+                    .saturating_add(reservation.input.tokens)
+                    .saturating_add(minimum_output);
+                let continuation_tokens = (uses_window_history
+                    && has_task_token_limit
+                    && remaining_requests > 1
+                    && context.solution_pending
+                    && input_request_allows_tools
+                    && (next_turn_cost <= remaining_tokens || has_large_native_write()))
+                .then_some(next_turn_cost);
                 return Ok(PreparedRequest {
-                    checkpoint_through: through
-                        .filter(|_| uses_window_history && through != checkpoint_through),
+                    checkpoint: through
+                        .zip(checkpoint_reason)
+                        .filter(|_| uses_window_history),
+                    continuation_tokens,
                     bytes,
                     completion_only,
                     repair_only,
@@ -1797,19 +2237,21 @@ pub(super) fn prepare_request(
                     review_decision,
                     first_action,
                     visible_source: visible_source(),
+                    presented_reads: presented_reads(),
+                    omitted_read_exchanges,
                     advertised_tools,
-                    token_reservation: Some(TokenReservation {
-                        input,
-                        output_tokens: output_budget_for_mode,
-                    }),
+                    token_reservation: Some(reservation),
                     calibration_sample: shape.filter(|_| mode.retains_calibration_sample(context)),
+                    tool_recovery_batch: tool_recovery_batch.map(str::to_owned),
                 });
             }
-            if let Some(window) = window.filter(|_| window_room < minimum_output) {
+            if let Some(rejected) = rejected {
+                RequestLimit::ProviderContext { rejected }
+            } else if let Some(window) = window.filter(|_| window_room < minimum_window_output) {
                 RequestLimit::Window {
                     window,
                     estimated: input.tokens,
-                    minimum_output,
+                    minimum_output: minimum_window_output,
                 }
             } else {
                 RequestLimit::Tokens {
@@ -1828,6 +2270,40 @@ pub(super) fn prepare_request(
             continue;
         }
         if uses_window_history {
+            // A lone settled write batch has no earlier batch boundary to cut.
+            // Keep its receipts and the remaining context, without replaying the edit text.
+            if through == checkpoint_through
+                && native_boundary < context.history.len()
+                && let Some(reason) = limit.replay_checkpoint_reason(context_retry)
+                && has_settled_native_write(&input, &context.history[native_boundary..], 0)
+            {
+                native_boundary = context.history.len();
+                checkpoint_reason.get_or_insert(reason);
+                output_tokens = preferred_output;
+                continue;
+            }
+            if through.unwrap_or_default() > 0 && checkpoint_source_bytes > 0 {
+                // The archive is optional. Keep the latest batch, file locators and
+                // check evidence, and judge each smaller source view after encoding.
+                checkpoint_source_bytes = if checkpoint_source_bytes > TIGHT_CHECKPOINT_SOURCE_BYTES
+                {
+                    TIGHT_CHECKPOINT_SOURCE_BYTES
+                } else {
+                    0
+                };
+                output_tokens = preferred_output;
+                continue;
+            }
+            if through.unwrap_or_default() < context.history.len()
+                && let Some(reason) = limit.replay_checkpoint_reason(context_retry)
+                && final_file_read_batch(context.history).is_some()
+            {
+                through = Some(context.history.len());
+                checkpoint_reason.get_or_insert(reason);
+                checkpoint_source_bytes = CHECKPOINT_SOURCE_BYTES;
+                output_tokens = preferred_output;
+                continue;
+            }
             return Err(limit.outcome(context, remaining_tokens));
         }
         let assertion_fallback = matches!(mode, RequestMode::Full { .. })
@@ -1887,6 +2363,8 @@ mod tests {
             before: snapshot.clone(),
             after: Some(snapshot.clone()),
             no_tests_executed: false,
+            cargo_test: None,
+            isolated_input: None,
             legacy: false,
         }));
         ToolExchange {
@@ -2221,6 +2699,169 @@ mod tests {
     }
 
     #[test]
+    fn compact_check_observation_does_not_treat_zero_exit_as_test_evidence() {
+        use crate::{
+            ports::{CargoTestEvidence, CargoTestStatus},
+            task::AcceptanceKind,
+        };
+
+        let (mut ledger, mut run, mut check) = baseline_fixture();
+        check.kind = Some(AcceptanceKind::CargoTest {
+            name: "checks::escape".into(),
+        });
+        ledger.task.acceptance_criteria = vec![check.clone()];
+        let mut green = verification(&check, &run.baseline, 0);
+        green
+            .result
+            .verification_evidence
+            .as_mut()
+            .unwrap()
+            .cargo_test = Some(CargoTestEvidence {
+            name: "checks::escape".into(),
+            status: CargoTestStatus::Passed,
+        });
+        let mut ignored = green.clone();
+        ignored.intent.execution_id = "current-ignored".into();
+        ignored.result.status = ToolStatus::Error;
+        ignored.result.output = "Target test was ignored".into();
+        ignored
+            .result
+            .verification_evidence
+            .as_mut()
+            .unwrap()
+            .cargo_test
+            .as_mut()
+            .unwrap()
+            .status = CargoTestStatus::NotPassed;
+        ledger.history = vec![green.clone(), ignored];
+        for profile in [
+            ProfileId::OpenAiResponsesV9,
+            ProfileId::DeepSeekFlashMessagesV19,
+            ProfileId::BaselineV4,
+        ] {
+            run.profile = profile;
+            let checks = observed_checks(&ledger, &run, &run.baseline);
+            let observed = serde_json::to_value(&checks).unwrap();
+            assert_eq!(observed[0]["exit_code"], 0);
+            assert_eq!(observed[0]["acceptance_gap"], "failed");
+            assert_eq!(observed[0]["cargo_test"]["status"], "not_passed");
+            assert_eq!(observed[0]["execution_id"], "current-ignored");
+            assert_eq!(
+                observed[0]["current_untrusted_log_tail"],
+                "Target test was ignored"
+            );
+
+            let context = Context {
+                task: &ledger.task,
+                project_instructions: None,
+                baseline: &run.baseline,
+                workspace: &run.baseline,
+                changed_paths: &[],
+                missing_criteria: std::slice::from_ref(&check.id),
+                observed_checks: &checks,
+                historical_baseline_failures: &[],
+                remaining_tool_calls: 2,
+                remaining_tokens: 4096,
+                delivery: None,
+                pending_creation: None,
+                discovery_streak: 0,
+                granted_commands: &[],
+                user_input: "",
+                trailing_user_input: "",
+                profile,
+                tools: &[],
+                feedback: "",
+                retrying_truncated_output: false,
+                solution_pending: false,
+                solution_edits_pending: false,
+                omitted_tool_exchanges: 0,
+                source_history_start: 0,
+                history: &ledger.history,
+                assistant_replays: &ledger.assistant_replays,
+                recovery_start: None,
+            };
+            let scope = ReplayScope {
+                binding: &run.model,
+                version: 1,
+                profile,
+                client: "fixture",
+            };
+            let normal = serde_json::to_string(&context.request(
+                scope,
+                768,
+                false,
+                RequestPresentation::Standard,
+            ))
+            .unwrap();
+            assert!(normal.contains("checks::escape") && normal.contains("not_passed"));
+            // Cut only the first completed check. The later failed check must still be current.
+            let checkpoint = context.window_request(scope, 768, 1, 1, CHECKPOINT_SOURCE_BYTES);
+            let current = checkpoint
+                .items
+                .iter()
+                .find_map(|item| match item {
+                    PromptItem::TaskProjection(facts) => facts.get("observed_checks"),
+                    _ => None,
+                })
+                .unwrap();
+            assert_eq!(*current, observed);
+            assert!(!context.can_use_completion_only());
+        }
+
+        ledger.history.push(green.clone());
+        let observed = serde_json::to_value(observed_checks(&ledger, &run, &run.baseline)).unwrap();
+        assert!(observed[0].get("acceptance_gap").is_none());
+        assert_eq!(observed[0]["cargo_test"]["status"], "passed");
+
+        let mut unknown = green.clone();
+        unknown.result.status = ToolStatus::Error;
+        unknown
+            .result
+            .verification_evidence
+            .as_mut()
+            .unwrap()
+            .cargo_test
+            .as_mut()
+            .unwrap()
+            .status = CargoTestStatus::Unknown;
+        ledger.history.push(unknown);
+        let observed = serde_json::to_value(observed_checks(&ledger, &run, &run.baseline)).unwrap();
+        assert_eq!(observed[0]["acceptance_gap"], "failed");
+        assert_eq!(observed[0]["cargo_test"]["status"], "unknown");
+
+        ledger.history.push(green.clone());
+        ledger.history.push(ToolExchange {
+            intent: ToolIntent {
+                execution_id: "command-after-check".into(),
+                batch_id: None,
+                call: ToolCall::RunCommand {
+                    argv: vec!["other-command".into()],
+                },
+                effect: Effect::Command,
+                replay: None,
+            },
+            result: ToolResult::new(ToolStatus::Ok, "Later command may have side effects"),
+        });
+        let stale = serde_json::to_value(observed_checks(&ledger, &run, &run.baseline)).unwrap();
+        assert_eq!(stale[0]["matches_workspace"], true);
+        assert_eq!(stale[0]["acceptance_gap"], "workspace_changed");
+        assert_eq!(stale[0]["cargo_test"]["status"], "passed");
+        assert_eq!(
+            completion::missing(&ledger.task, &ledger.history, &run.baseline),
+            [check.id]
+        );
+
+        let mut no_proof = green;
+        no_proof.intent.execution_id = "latest-missing-proof".into();
+        no_proof.result = ToolResult::new(ToolStatus::Error, "Could not start verification");
+        ledger.history.push(no_proof);
+        let observed = serde_json::to_value(observed_checks(&ledger, &run, &run.baseline)).unwrap();
+        assert!(observed[0]["exit_code"].is_null());
+        assert_eq!(observed[0]["acceptance_gap"], "failed");
+        assert_eq!(observed[0]["execution_id"], "latest-missing-proof");
+    }
+
+    #[test]
     fn verification_projection_retains_current_diagnostics_and_patch_precondition() {
         let (mut ledger, run, check) = baseline_fixture();
         ledger.task.goal = "Fix `src/lib.rs`".into();
@@ -2270,7 +2911,9 @@ mod tests {
             tools: &[],
             granted_commands: &[],
             feedback: "",
-            last_turn_hit_output_limit: false,
+            retrying_truncated_output: false,
+            solution_pending: false,
+            solution_edits_pending: false,
             omitted_tool_exchanges: 0,
             source_history_start: 0,
             history: &ledger.history,
@@ -2324,15 +2967,10 @@ mod tests {
         let conservative = InputTokenEstimate {
             tokens: 14781,
             method: InputEstimateMethod::EncodedBytes,
+            uncertainty_tokens: 0,
         };
         let estimate = |bank: &InputCalibration| {
-            bank.choose(
-                next,
-                conservative,
-                14748,
-                768,
-                InputProjection::ScopedRequest,
-            )
+            bank.choose(next, conservative, false, InputProjection::ScopedRequest)
         };
         let before = estimate(&calibration);
         assert_eq!(before.tokens, conservative.tokens);
@@ -2379,6 +3017,127 @@ mod tests {
         assert!(wire.contains("fix_me();") && wire.contains("limit exceeded"));
         assert!(!wire.contains("obsolete diagnostic") && !wire.contains("expected_sha256"));
 
+        let profile = ProfileId::BaselineV4;
+        let tools = profile.tools(false);
+        let mut engineering = Context {
+            profile,
+            tools: &tools,
+            solution_pending: true,
+            ..repair.clone()
+        };
+        let scope = ReplayScope {
+            binding: &run.model,
+            version: 1,
+            profile,
+            client: WireFixture.client_id(),
+        };
+        let limits = RequestLimits {
+            previous_prefix: &[],
+            input_bytes: usize::MAX,
+            window: None,
+            checkpoint_through: Some(0),
+            native_history_start: 0,
+            context_retry_ceiling: None,
+            rejected_input_tokens: None,
+            soft_compaction: None,
+            has_task_token_limit: false,
+            remaining_tokens: 60_000,
+            output_budget: 4_000,
+            truncated_output: None,
+            calibration: &InputCalibration::new(false),
+            opening_input: None,
+            nearby_window_input: None,
+            scoped_retry_input: None,
+            review_usage: &ReviewUsage::default(),
+            first_edit_reads: 0,
+            remaining_requests: 5,
+            active_tool_rejection: None,
+        };
+        let prepare = |context: &mut Context<'_>, bounds| {
+            prepare_request(context, None, None, None, scope, &WireFixture, bounds)
+        };
+        let build = |context: &mut Context<'_>, bounds| {
+            let prepared = prepare(context, bounds).unwrap();
+            serde_json::from_slice::<serde_json::Value>(&prepared.bytes).unwrap()
+        };
+        let prepared = prepare(&mut engineering, limits).unwrap();
+        let input_tokens = prepared.token_reservation.unwrap().input.tokens;
+        let compact: serde_json::Value = serde_json::from_slice(&prepared.bytes).unwrap();
+        let wire = compact.to_string();
+        assert!(wire.contains("failed_registered_checks") && wire.contains("current diagnostic"));
+        assert!(wire.contains("Keep the project checks.") && wire.contains("Keep the scope."));
+        assert!(wire.contains("submit_solution"));
+        assert_eq!(compact["items"][0]["kind"], "stable_instructions");
+        assert_eq!(wire.matches("professional software engineer").count(), 1);
+        for (available_output, truncated_output, required_output) in
+            [(2_600, Some(3_000), 3_001), (1_024, None, 2_048)]
+        {
+            let remaining = input_tokens + available_output;
+            let admission = prepare(
+                &mut engineering,
+                RequestLimits {
+                    remaining_tokens: remaining,
+                    has_task_token_limit: true,
+                    truncated_output,
+                    ..limits
+                },
+            );
+            match admission {
+                Err((RunOutcome::BudgetExhausted, reason)) => {
+                    assert!(reason.contains(&format!("needs {required_output} output tokens")));
+                }
+                Ok(request) => panic!(
+                    "compact solution turn reserved {} with a useful minimum of {required_output}",
+                    request.token_reservation.unwrap().output_tokens
+                ),
+                Err((outcome, reason)) => panic!("unexpected {outcome:?}: {reason}"),
+            }
+        }
+        let remaining = input_tokens + 3_100;
+        let larger_retry = prepare(
+            &mut engineering,
+            RequestLimits {
+                remaining_tokens: remaining,
+                has_task_token_limit: true,
+                truncated_output: Some(3_000),
+                ..limits
+            },
+        )
+        .unwrap();
+        let reserved = larger_retry.token_reservation.unwrap();
+        assert!(reserved.output_tokens >= 3_001 && reserved.total() <= remaining);
+        assert!(String::from_utf8_lossy(&larger_retry.bytes).contains("failed_registered_checks"));
+        let caller_cap = prepare(
+            &mut engineering,
+            RequestLimits {
+                remaining_tokens: input_tokens + 1_024,
+                output_budget: 1_024,
+                has_task_token_limit: true,
+                ..limits
+            },
+        )
+        .unwrap();
+        assert_eq!(caller_cap.token_reservation.unwrap().output_tokens, 1_024);
+        engineering.changed_paths = &[];
+        let window = build(&mut engineering, limits);
+        let standard = build(
+            &mut engineering,
+            RequestLimits {
+                checkpoint_through: None,
+                ..limits
+            },
+        );
+        for request in [window, standard] {
+            assert_eq!(request["items"][0], compact["items"][0]);
+            assert_eq!(
+                request
+                    .to_string()
+                    .matches("professional software engineer")
+                    .count(),
+                1
+            );
+        }
+
         let unmodified = Context {
             changed_paths: &[],
             ..repair
@@ -2400,9 +3159,13 @@ mod tests {
         let delivery = crate::run::delivery::DeliveryBudget::plan(&ledger, &missing, 7).unwrap();
         let passing = [ObservedCheck {
             criterion_id: "behavior",
-            exit_code: 0,
+            exit_code: Some(0),
             matches_run_baseline: false,
             matches_workspace: true,
+            acceptance_gap: None,
+            execution_id: None,
+            cargo_test: None,
+            no_tests_executed: false,
             current_untrusted_log_tail: None,
             failure_before_first_recorded_edit: None,
             repeated_failure: None,
@@ -2427,7 +3190,9 @@ mod tests {
             tools: &[],
             granted_commands: &[],
             feedback: "",
-            last_turn_hit_output_limit: false,
+            retrying_truncated_output: false,
+            solution_pending: false,
+            solution_edits_pending: false,
             omitted_tool_exchanges: 0,
             source_history_start: 0,
             history: &[],
@@ -2593,6 +3358,7 @@ mod tests {
             Some(InputTokenEstimate {
                 tokens: prepared.len() as u64,
                 method: InputEstimateMethod::EncodedBytes,
+                uncertainty_tokens: 0,
             })
         }
 
@@ -2603,6 +3369,336 @@ mod tests {
         ) -> Result<ModelReply, ModelError> {
             panic!("request preparation uses no model")
         }
+    }
+
+    #[test]
+    fn stable_review_catalog_requires_a_better_prefix_and_full_cold_budget() {
+        struct StableCatalogFixture;
+        impl ModelAdapter for StableCatalogFixture {
+            fn prepare(&self, request: &ModelRequest<'_>) -> Result<Vec<u8>, ModelError> {
+                WireFixture.prepare(request)
+            }
+
+            fn with_stable_tool_catalog(&self, _: &[u8], _: &[ToolSpec]) -> Option<Vec<u8>> {
+                Some(b"model catalog".to_vec())
+            }
+
+            fn cache_prefix_fingerprints(&self, body: &[u8]) -> Vec<String> {
+                std::str::from_utf8(body)
+                    .unwrap()
+                    .split(' ')
+                    .map(str::to_owned)
+                    .collect()
+            }
+
+            async fn next_turn(
+                &mut self,
+                _: Vec<u8>,
+                _: &mut impl FnMut(&str),
+            ) -> Result<ModelReply, ModelError> {
+                panic!("This test only prepares requests.")
+            }
+        }
+
+        let original = b"model narrow";
+        let expanded = b"model catalog";
+        let prefix = ["model".into(), "catalog".into()];
+        let policy = crate::model_policy::ModelContextPolicy::resolve(&ModelBinding::Responses {
+            model: "gpt-6.2-sol".into(),
+            endpoint: crate::model_policy::OPENAI_ENDPOINT.into(),
+            api_key_env: None,
+        });
+        let window = policy.window.unwrap();
+        let limits = RequestLimits {
+            input_bytes: expanded.len(),
+            previous_prefix: &prefix,
+            window: Some(window),
+            checkpoint_through: None,
+            native_history_start: 0,
+            context_retry_ceiling: None,
+            rejected_input_tokens: None,
+            soft_compaction: None,
+            has_task_token_limit: true,
+            remaining_tokens: expanded.len() as u64 + 512,
+            output_budget: 512,
+            truncated_output: None,
+            calibration: &InputCalibration::new(false),
+            opening_input: None,
+            nearby_window_input: None,
+            scoped_retry_input: None,
+            review_usage: &ReviewUsage::default(),
+            first_edit_reads: 0,
+            remaining_requests: 2,
+            active_tool_rejection: None,
+        };
+        let reservation = TokenReservation {
+            input: InputTokenEstimate {
+                tokens: original.len() as u64,
+                method: InputEstimateMethod::EncodedBytes,
+                uncertainty_tokens: 0,
+            },
+            output_tokens: limits.output_budget,
+        };
+        let reuse = |bounds| {
+            stable_review_catalog(&StableCatalogFixture, &[], original, reservation, bounds)
+        };
+        let (bytes, selected) = reuse(limits).unwrap();
+        assert_eq!(bytes, expanded);
+        assert_eq!(selected.total(), limits.remaining_tokens);
+        assert_eq!(selected.output_tokens, reservation.output_tokens);
+        let mut small_window = window;
+        small_window.input_tokens = Some(original.len() as u64);
+        let different = ["model".into(), "earlier".into()];
+        let original_best = ["model".into(), "narrow".into()];
+        for bounds in [
+            RequestLimits {
+                input_bytes: expanded.len() - 1,
+                ..limits
+            },
+            RequestLimits {
+                remaining_tokens: limits.remaining_tokens - 1,
+                ..limits
+            },
+            RequestLimits {
+                window: Some(small_window),
+                ..limits
+            },
+            RequestLimits {
+                context_retry_ceiling: Some(original.len() - 1),
+                rejected_input_tokens: None,
+                soft_compaction: None,
+                ..limits
+            },
+            RequestLimits {
+                previous_prefix: &[],
+                ..limits
+            },
+            RequestLimits {
+                previous_prefix: &different,
+                ..limits
+            },
+            RequestLimits {
+                previous_prefix: &original_best,
+                ..limits
+            },
+        ] {
+            assert!(reuse(bounds).is_none());
+        }
+    }
+
+    #[test]
+    fn continuation_cut_only_replaces_a_confirmed_large_write_when_it_buys_headroom() {
+        use crate::model::{CallReplay, ProviderCall};
+
+        let (ledger, mut run, _) = baseline_fixture();
+        run.profile = ProfileId::BaselineV4;
+        let scope = ReplayScope {
+            binding: &run.model,
+            version: 1,
+            profile: run.profile,
+            client: WireFixture.client_id(),
+        };
+        let path = "src/changed.rs";
+        let patch_text = "edit payload ".repeat(4_000);
+        let write = ToolExchange {
+            intent: ToolIntent {
+                execution_id: "confirmed".into(),
+                batch_id: Some("write".into()),
+                call: ToolCall::WriteFile {
+                    path: path.into(),
+                    contents: patch_text.clone(),
+                    expected_sha256: Some("before".into()),
+                },
+                effect: Effect::Files(vec![FileChange {
+                    path: path.into(),
+                    before: Some("before".into()),
+                    after: "after".into(),
+                    preserve_displaced: false,
+                }]),
+                replay: Some(CallReplay {
+                    binding: run.model.clone(),
+                    version: scope.version,
+                    profile: scope.profile,
+                    client: Some(scope.client.into()),
+                    call: ProviderCall {
+                        call_id: "native-write".into(),
+                        name: "write_file".into(),
+                        arguments: serde_json::json!({"path":path,"contents":patch_text})
+                            .to_string(),
+                    },
+                }),
+            },
+            result: ToolResult::new(ToolStatus::Ok, "confirmed write"),
+        };
+        let read = ToolExchange {
+            intent: ToolIntent {
+                execution_id: "reading".into(),
+                batch_id: Some("read".into()),
+                call: ToolCall::ReadFile {
+                    path: "src/current.rs".into(),
+                    start_line: None,
+                    end_line: None,
+                },
+                effect: Effect::ReadOnly,
+                replay: None,
+            },
+            result: ToolResult {
+                file_read_sha256: Some(Box::new(FileReadDigest("current".into()))),
+                ..ToolResult::new(
+                    ToolStatus::Ok,
+                    "src/current.rs sha256=current\n1 | fn entry_point() {}",
+                )
+            },
+        };
+        let history = [write.clone(), read.clone()];
+        let context = Context {
+            task: &ledger.task,
+            project_instructions: None,
+            baseline: &run.baseline,
+            workspace: &run.baseline,
+            changed_paths: &[path.into()],
+            missing_criteria: &["behavior".into()],
+            observed_checks: &[],
+            historical_baseline_failures: &[],
+            remaining_tool_calls: 30,
+            remaining_tokens: 300_000,
+            delivery: None,
+            pending_creation: None,
+            discovery_streak: 0,
+            user_input: "",
+            trailing_user_input: "",
+            granted_commands: &[],
+            profile: run.profile,
+            tools: &run.profile.tools(false),
+            feedback: "Preserve the approved solution and verify the next change.",
+            retrying_truncated_output: false,
+            solution_pending: true,
+            solution_edits_pending: false,
+            omitted_tool_exchanges: 0,
+            source_history_start: 0,
+            history: &history,
+            assistant_replays: &ledger.assistant_replays,
+            recovery_start: None,
+        };
+        let limits = RequestLimits {
+            previous_prefix: &[],
+            input_bytes: usize::MAX,
+            window: None,
+            checkpoint_through: Some(0),
+            native_history_start: 0,
+            context_retry_ceiling: None,
+            rejected_input_tokens: None,
+            soft_compaction: None,
+            has_task_token_limit: true,
+            remaining_tokens: 300_000,
+            output_budget: 512,
+            truncated_output: None,
+            calibration: &InputCalibration::new(false),
+            opening_input: None,
+            nearby_window_input: None,
+            scoped_retry_input: None,
+            review_usage: &ReviewUsage::default(),
+            first_edit_reads: 0,
+            remaining_requests: 3,
+            active_tool_rejection: None,
+        };
+        let build = |context: &Context<'_>, options| {
+            prepare_request(
+                &mut context.clone(),
+                None,
+                None,
+                None,
+                scope,
+                &WireFixture,
+                options,
+            )
+            .unwrap()
+        };
+        let hot = build(&context, limits);
+        assert!(hot.checkpoint.is_none());
+        assert!(String::from_utf8_lossy(&hot.bytes).contains("native-write"));
+        let near_limit = RequestLimits {
+            remaining_tokens: hot.token_reservation.unwrap().total() + 100,
+            ..limits
+        };
+        let compact = build(&context, near_limit);
+        assert_eq!(
+            compact.checkpoint,
+            Some((1, CheckpointReason::TaskContinuationBudget))
+        );
+        let wire = String::from_utf8_lossy(&compact.bytes);
+        assert!(!wire.contains("native-write"));
+        assert!(!wire.contains("edit payload"));
+        assert!(wire.contains("confirmed write"));
+        assert!(wire.contains("fn entry_point()"));
+        assert!(wire.contains("Preserve the approved solution"));
+        assert!(compact.continuation_tokens.unwrap() <= near_limit.remaining_tokens);
+
+        assert_eq!(
+            build(
+                &context,
+                RequestLimits {
+                    has_task_token_limit: false,
+                    ..near_limit
+                }
+            )
+            .bytes,
+            hot.bytes
+        );
+        assert_eq!(
+            build(
+                &context,
+                RequestLimits {
+                    remaining_requests: 1,
+                    ..near_limit
+                }
+            )
+            .bytes,
+            hot.bytes
+        );
+
+        let mut rejected_write = write;
+        rejected_write.result.status = ToolStatus::Error;
+        let rejected_history = [rejected_write, read];
+        let rejected = Context {
+            history: &rejected_history,
+            ..context.clone()
+        };
+        let rejected_hot = build(&rejected, limits);
+        assert_eq!(
+            build(
+                &rejected,
+                RequestLimits {
+                    remaining_tokens: rejected_hot.token_reservation.unwrap().total() + 100,
+                    ..limits
+                }
+            )
+            .bytes,
+            rejected_hot.bytes
+        );
+
+        let required_instructions =
+            "Keep the required API and all existing behavior. ".repeat(2_000);
+        let heavy = Context {
+            project_instructions: Some(&required_instructions),
+            ..context
+        };
+        let heavy_hot = build(
+            &heavy,
+            RequestLimits {
+                has_task_token_limit: false,
+                ..limits
+            },
+        );
+        let heavy_near = build(
+            &heavy,
+            RequestLimits {
+                remaining_tokens: heavy_hot.token_reservation.unwrap().total() + 100,
+                ..limits
+            },
+        );
+        assert!(heavy_near.checkpoint.is_none());
+        assert_eq!(heavy_near.bytes, heavy_hot.bytes);
     }
 
     #[test]
@@ -2671,7 +3767,9 @@ mod tests {
             profile: run.profile,
             tools: &run.profile.tools(false),
             feedback: "",
-            last_turn_hit_output_limit: false,
+            retrying_truncated_output: false,
+            solution_pending: false,
+            solution_edits_pending: false,
             omitted_tool_exchanges: 0,
             source_history_start: 0,
             history: &history,
@@ -2708,19 +3806,26 @@ mod tests {
             scope,
             &WireFixture,
             RequestLimits {
+                previous_prefix: &[],
                 input_bytes: usize::MAX,
                 window: None,
                 checkpoint_through: None,
                 native_history_start: 0,
-                context_retry: false,
+                context_retry_ceiling: None,
+                rejected_input_tokens: None,
+                soft_compaction: None,
+                has_task_token_limit: false,
                 remaining_tokens: available,
                 output_budget: 512,
+                truncated_output: None,
                 calibration: &InputCalibration::new(false),
                 opening_input: None,
+                nearby_window_input: None,
                 scoped_retry_input: None,
                 review_usage: &ReviewUsage::default(),
                 first_edit_reads: 0,
                 remaining_requests: 2,
+                active_tool_rejection: None,
             },
         )
         .map_err(|(_, message)| message)
@@ -2809,7 +3914,9 @@ mod tests {
             profile: run.profile,
             tools: &run.profile.tools(false),
             feedback: "",
-            last_turn_hit_output_limit: false,
+            retrying_truncated_output: false,
+            solution_pending: false,
+            solution_edits_pending: false,
             omitted_tool_exchanges: 0,
             source_history_start: 0,
             history: &history,
@@ -2819,19 +3926,26 @@ mod tests {
         let calibration = InputCalibration::new(false);
         let review_usage = ReviewUsage::default();
         let settings = |input_bytes| RequestLimits {
+            previous_prefix: &[],
             input_bytes,
             window: None,
             checkpoint_through: None,
             native_history_start: 0,
-            context_retry: false,
+            context_retry_ceiling: None,
+            rejected_input_tokens: None,
+            soft_compaction: None,
+            has_task_token_limit: false,
             remaining_tokens: 8_000,
             output_budget: 1_024,
+            truncated_output: None,
             calibration: &calibration,
             opening_input: None,
+            nearby_window_input: None,
             scoped_retry_input: None,
             review_usage: &review_usage,
             first_edit_reads: 0,
             remaining_requests: 2,
+            active_tool_rejection: None,
         };
         let request = prepare_request(
             &mut context,
@@ -2948,7 +4062,9 @@ mod tests {
             profile: run.profile,
             tools: &run.profile.tools(false),
             feedback: "",
-            last_turn_hit_output_limit: false,
+            retrying_truncated_output: false,
+            solution_pending: false,
+            solution_edits_pending: false,
             omitted_tool_exchanges: 0,
             source_history_start: 0,
             history: &ledger.history,
@@ -2974,19 +4090,26 @@ mod tests {
             scope,
             &WireFixture,
             RequestLimits {
+                previous_prefix: &[],
                 input_bytes: 32_000,
                 window: None,
                 checkpoint_through: None,
                 native_history_start: 0,
-                context_retry: false,
+                context_retry_ceiling: None,
+                rejected_input_tokens: None,
+                soft_compaction: None,
+                has_task_token_limit: false,
                 remaining_tokens: 8_175,
                 output_budget: 6_000,
+                truncated_output: None,
                 calibration: &InputCalibration::new(false),
                 opening_input: None,
+                nearby_window_input: None,
                 scoped_retry_input: None,
                 review_usage: &ReviewUsage::default(),
                 first_edit_reads: 0,
                 remaining_requests: 2,
+                active_tool_rejection: None,
             },
         )
         .unwrap();
@@ -3006,19 +4129,26 @@ mod tests {
             scope,
             &WireFixture,
             RequestLimits {
+                previous_prefix: &[],
                 input_bytes: 32_000,
                 window: None,
                 checkpoint_through: None,
                 native_history_start: 0,
-                context_retry: false,
+                context_retry_ceiling: None,
+                rejected_input_tokens: None,
+                soft_compaction: None,
+                has_task_token_limit: false,
                 remaining_tokens: 8_175,
                 output_budget: 6_000,
+                truncated_output: None,
                 calibration: &InputCalibration::new(false),
                 opening_input: None,
+                nearby_window_input: None,
                 scoped_retry_input: None,
                 review_usage: &ReviewUsage::default(),
                 first_edit_reads: 2,
                 remaining_requests: 2,
+                active_tool_rejection: None,
             },
         )
         .unwrap();
@@ -3136,7 +4266,9 @@ mod tests {
             profile,
             tools: &profile.tools(false),
             feedback: "",
-            last_turn_hit_output_limit: false,
+            retrying_truncated_output: false,
+            solution_pending: false,
+            solution_edits_pending: false,
             omitted_tool_exchanges: 0,
             source_history_start: 0,
             history: &history,
@@ -3161,19 +4293,26 @@ mod tests {
             scope,
             &WireFixture,
             RequestLimits {
+                previous_prefix: &[],
                 input_bytes: 12_000,
                 window: None,
                 checkpoint_through: None,
                 native_history_start: 0,
-                context_retry: false,
+                context_retry_ceiling: None,
+                rejected_input_tokens: None,
+                soft_compaction: None,
+                has_task_token_limit: false,
                 remaining_tokens: 18_000,
                 output_budget: 6000,
+                truncated_output: None,
                 calibration: &InputCalibration::new(false),
                 opening_input: None,
+                nearby_window_input: None,
                 scoped_retry_input: None,
                 review_usage: &ReviewUsage::default(),
                 first_edit_reads: 0,
                 remaining_requests: 2,
+                active_tool_rejection: None,
             },
         )
         .unwrap();
@@ -3226,6 +4365,16 @@ mod tests {
             ["behavior"]
         );
 
+        run.profile = ProfileId::BaselineV4;
+        assert_eq!(historical_baseline_failures(&ledger, &run).len(), 1);
+        ledger.task.acceptance_criteria[0].kind = Some(crate::task::AcceptanceKind::CargoTest {
+            name: "new_contract".into(),
+        });
+        assert!(historical_baseline_failures(&ledger, &run).is_empty());
+        ledger.task.acceptance_criteria[0] = check.clone();
+        ledger.task.acceptance_criteria[0].after_write = Some("src/lib.rs".into());
+        assert!(historical_baseline_failures(&ledger, &run).is_empty());
+        ledger.task.acceptance_criteria[0] = check;
         ledger.task.acceptance_criteria[0]
             .argv
             .push("different".into());

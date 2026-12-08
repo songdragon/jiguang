@@ -4,12 +4,70 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import time
+from types import SimpleNamespace
 import unittest
 
 import phase_a as a
 import phase_c as c
 import phase_c_judge as j
 from replay_stage_c import reply_for_sse, synthetic_sse
+
+
+class PairReadinessTest(unittest.TestCase):
+    def test_rejects_a_mismatched_budget_or_tool_schema(self):
+        from replay_pair_readiness import compare_pair
+
+        reference = {
+            "model": "gpt-6.2-sol", "arm": "minimal", "profile": "baseline-v2",
+            "budget": {"task_tokens": 300_000}, "binding": {"model": "gpt-6.2-sol"},
+            "baseline": "same-tree", "grants": [], "task_sha256": "same-task",
+            "patch_sha256": "same-patch",
+            "common_tools": {name: {"name": name}
+                             for name in ("apply_patch", "read_file", "verify")},
+        }
+        other = dict(reference, arm="jiguang")
+        with self.assertRaisesRegex(ValueError, "each loop"):
+            compare_pair(reference, dict(reference))
+        for key, value in (("budget", {"task_tokens": 26_000}),
+                           ("common_tools", {}),
+                           ("grants", [["cargo", "fmt"]])):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, key):
+                compare_pair(reference, dict(other, **{key: value}))
+        compare_pair(reference, other)
+        self.assertEqual(reference["tool_schema_sha256"], other["tool_schema_sha256"])
+
+
+class ArchivedReadReplayTest(unittest.TestCase):
+    def test_rebind_keeps_range_sha_and_complete_source_lines(self):
+        from replay_c2_submission import rebind
+
+        call = {"tool": "read_file", "path": "src/lib.rs", "start_line": 1, "end_line": 10}
+        archived = {"status": "ok", "file_read_sha256": "original-sha",
+                    "output": "src/lib.rs sha256=original-sha\n1 | fn public() {}\n2 | fn par\n[preview truncated]"}
+        current = dict(archived, output="src/lib.rs sha256=original-sha\n1 | fn public() {}\n\n[preview truncated]",
+                       file_read_page={"first_line": 1, "last_complete_line": 1, "next_start_line": 2})
+
+        def attempt(read, reply):
+            arm = SimpleNamespace(events=[
+                {"kind": "tool_started", "intent": {"execution_id": "fresh", "call": read}},
+                {"kind": "tool_finished", "execution_id": "fresh", "result": reply},
+            ])
+            item = {"read_execution_id": "archived", "symbol": "fn public()"}
+            rebind({"solution": {"evidence": [item]}}, {"archived": (call, archived)}, arm)
+            return item
+
+        for reply in (archived, current):
+            self.assertEqual(attempt(call, reply), {"read_execution_id": "fresh", "symbol": "fn public()"})
+        for read, reply in (
+            (dict(call, path="src/other.rs"), current),
+            (dict(call, end_line=9), current),
+            (call, dict(current, file_read_sha256="different")),
+            (call, dict(current, output=current["output"].replace("public", "private"))),
+            (call, dict(current, file_read_page=dict(current["file_read_page"], next_start_line=3))),
+            (call, dict(current, file_read_page=None)),
+        ):
+            with self.subTest(read=read, reply=reply), self.assertRaisesRegex(ValueError, "matching source receipt"):
+                attempt(read, reply)
 
 
 def packet(output=4096):
@@ -178,7 +236,13 @@ class FakePairTest(unittest.TestCase):
                     report,status=c.drive(arm,driver,setup)
                     self.assertEqual(status,0,(root/"driver.stderr").read_text())
                     self.assertEqual(report["outcome"],"completed",report)
-                    self.assertIn("Invalid parameters for apply_patch",feedback[1])
+                    messages = json.loads(feedback[1])["messages"]
+                    results = {block["tool_use_id"]: block for message in messages
+                               for block in message["content"] if block["type"] == "tool_result"}
+                    self.assertTrue(results["call_1_0"]["is_error"])
+                    diagnostic, = json.loads(results["call_1_0"]["content"])["diagnostics"]
+                    self.assertEqual(diagnostic["field"], "edits[0].path")
+                    self.assertEqual(json.loads(results["call_1_1"]["content"])["status"], "skipped")
                     self.assertFalse((root/"repo"/"tests/cannot_run.py").exists())
                     self.assertEqual(c.event_metrics(arm.events)["writes"],1)
                     self.assertEqual(c.event_metrics(arm.events)["verification_tools"],1)

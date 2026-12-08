@@ -9,6 +9,7 @@ import unittest
 
 import phase_b as b
 import phase_a as a
+from offline_c2_wire import inspect_native_history
 
 
 def budget(binding=a.BINDINGS[0], pool=None):
@@ -21,6 +22,16 @@ def request(binding):
 
 
 class GuardTest(unittest.TestCase):
+    def test_synthetic_git_metadata_is_stable(self):
+        with TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            cases = [b.long_case(root / label, a.BINDINGS[0].model, 900, "stable-commit", "B1")
+                     for label in ("first", "second")]
+            heads = [b.git(case.repo, "rev-parse", "HEAD") for case in cases]
+            self.assertEqual(heads[0], heads[1])
+            self.assertEqual(b.git(cases[0].repo, "show", "-s", "--format=%at %ct", "HEAD"),
+                             "946684800 946684800")
+
     def test_aggregate_currency_and_per_model_caps_are_checked_before_network(self):
         gate = budget(pool={"USD": a.D("8.54"), "CNY": a.D(0)})
         with self.assertRaisesRegex(a.StopStage, "currency_cap"):
@@ -107,6 +118,55 @@ def fake_service(binding, payload, raw, _timeout):
 
 @unittest.skipUnless(os.environ.get("JG_PHASE_B_DRIVER"), "build and select the fixture driver")
 class FullFixtureTest(unittest.TestCase):
+    def test_interrupted_write_can_resume_with_another_model_and_verify_once(self):
+        bindings = tuple(a.BINDINGS)
+        strategies = {
+            "gpt-6.2-sol": "open_ai_sol_v1",
+            "deepseek-flash": "deep_seek_flash_v1",
+            "glm-5.4": "big_model_glm_v1",
+        }
+        driver = Path(os.environ["JG_PHASE_B_DRIVER"])
+        for source, target in zip(bindings, (*bindings[1:], bindings[0]), strict=True):
+            with self.subTest(source=source.model, target=target.model), TemporaryDirectory() as temp:
+                folder = Path(temp)
+                case = b.recovery_case(folder / "case", source.model, "cross-model-recovery")
+                opening = b.Trial(source, budget(source), folder, driver, time.monotonic()+120, fake_service)
+                status, opening_events, _ = opening.drive(case, ("B3",))
+                self.assertEqual(status, 86)
+                self.assertIsNone(opening.gate.pending)
+                self.assertEqual((case.repo / "src/lib.rs").read_text(), b.EXPECTED)
+                self.assertTrue(any(event["kind"] == "context_checkpointed" for event in opening_events))
+
+                case.fixture.update(model=target.model, resume=True, stop_after_write=False, steps=2, tools=1)
+                case.write()
+                resume_gate = budget(target)
+                # The starting model already settled B3. Track the target's usage separately.
+                resume_gate.attempted.extend(opening.gate.attempted)
+                resume = b.Trial(target, resume_gate, folder, driver, time.monotonic()+120, fake_service)
+                status, resume_events, report = resume.drive(case, ("B4", "B5"))
+                self.assertEqual(status, 0)
+                self.assertIsNone(resume.gate.pending)
+                self.assertEqual([row["step"] for row in resume.rows], ["B4", "B5"])
+                original, resumed = [event["run"] for event in opening_events + resume_events
+                                     if event["kind"] == "run_started"]
+                self.assertEqual(resumed["resumed_from"], original["id"])
+                self.assertEqual(resumed["model"]["model"], target.model)
+                policy = resumed["budget"]["model_policy"]
+                self.assertEqual(policy["strategy"], strategies[target.model])
+                self.assertEqual(policy["window"]["context_tokens"], 96_000)
+
+                first_resume = (folder / "B4.request.json").read_bytes()
+                self.assertEqual(json.loads(first_resume)["model"], target.model)
+                self.assertEqual(inspect_native_history(json.loads(first_resume), target)[0], 0)
+                self.assertNotIn(b"fake sealed reasoning", first_resume)
+                final_request = json.loads((folder / "B5.request.json").read_bytes())
+                self.assertEqual(inspect_native_history(final_request, target)[0], 1)
+                verdict = b.independently_verify(case, opening_events, resume_events, report)
+                self.assertEqual(verdict["outcome"], "completed")
+                self.assertEqual(verdict["actual_writes"], 1)
+                self.assertTrue(verdict["exact_file"] and verdict["changed_only_target"])
+                self.assertTrue(verdict["proof_matches_final_snapshot"])
+
     def test_baseline_v2_uses_consistent_tool_specs_on_three_protocol_paths(self):
         driver = Path(os.environ["JG_PHASE_B_DRIVER"])
         with TemporaryDirectory() as temp:

@@ -6,9 +6,10 @@ use crate::{
     completion::{self, MissingReason},
     context::{Context, ModelRequest, PromptItem},
     event::Ledger,
-    ports::{Snapshot, TextReplacement, ToolCall, ToolExchange, ToolStatus},
+    ports::{Snapshot, TextReplacement, ToolCall, ToolExchange, ToolResult, ToolStatus},
     profile::ProfileId,
     tool_specs::ToolSpec,
+    tool_validation::DiagnosticCode,
 };
 
 use super::Run;
@@ -26,12 +27,28 @@ pub(crate) use assertion::{RESUME_ALREADY_VERIFIED, panic_site, verified_resume_
 pub(super) use in_run::{Recovery, RecoveryEntry};
 use line_edit::LineEdit;
 
+fn ambiguous_anchor(result: &ToolResult, path: &str) -> bool {
+    if result.status != ToolStatus::Error {
+        return false;
+    }
+    if result.diagnostics.iter().any(|issue| {
+        issue.code == DiagnosticCode::AmbiguousPatchAnchor && issue.field == "edits.old"
+    }) {
+        return true;
+    }
+    // Earlier ledgers stored this platform error with only a generic argument code.
+    let legacy = format!("Original text must occur exactly once in {path}.");
+    matches!(
+        result.output.strip_prefix(&legacy),
+        Some("" | " Read the current source and use a complete, unambiguous fragment.")
+    )
+}
+
 enum Cause {
     Formatter,
     Compiler(Signature),
     MissingFunction {
         symbol: String,
-        criterion: String,
     },
     CompilerSite(compiler_site::Kind),
     BehaviorAfterEdit {
@@ -39,7 +56,6 @@ enum Cause {
         observed_origin: bool,
     },
     RegressionBuild {
-        criterion: String,
         missing_helper: Option<String>,
         lexical_failure: bool,
         rebuild_fixture: bool,
@@ -182,9 +198,14 @@ impl DiagnosticRepair {
         }
         let history = context.history.get(self.proof_index + 1..)?;
         let stage = self.stage(history, anchor, context.workspace)?;
-        if self.recheck_criterion().is_some() && !matches!(stage, Stage::Edit) {
-            return None;
-        }
+        let recheck_criterion = if self.rechecks_failure() {
+            if !matches!(stage, Stage::Edit) {
+                return None;
+            }
+            Some(self.recheck_criterion(context.history)?)
+        } else {
+            None
+        };
         if self.is_assertion()
             && !matches!(stage, Stage::Edit)
             && !(matches!(stage, Stage::Verify) && assertion_used && verified)
@@ -230,7 +251,7 @@ impl DiagnosticRepair {
         if context.profile == ProfileId::DeepSeekFlashMessagesV19 && self.is_formatter_edit(stage) {
             tools.retain(|tool| tool.name == "edit_file");
         }
-        if (self.is_assertion() || self.recheck_criterion().is_some())
+        if (self.is_assertion() || self.rechecks_failure())
             && matches!(stage, Stage::Edit)
             && let Some(tool) = tools.iter_mut().find(|tool| tool.name == "edit_file")
         {
@@ -243,7 +264,7 @@ impl DiagnosticRepair {
             if !self.permits_multiple_replacements() {
                 tool.parameters["properties"]["edits"]["maxItems"] = json!(1);
             }
-            if self.registered_assertion_scope() || self.recheck_criterion().is_some() {
+            if self.registered_assertion_scope() || self.rechecks_failure() {
                 tool.parameters["properties"]["path"]["enum"] = json!([self.path]);
             }
             if self.registered_assertion_scope()
@@ -326,6 +347,7 @@ impl DiagnosticRepair {
         Some(RepairView {
             focus: self,
             stage,
+            recheck_criterion,
             tools,
             source,
             caller_source,
@@ -354,10 +376,7 @@ impl DiagnosticRepair {
         let attempt = history.iter().rev().find(|entry| {
             matches!(&entry.intent.call, ToolCall::EditFile { path, .. } if path == &self.path)
         })?;
-        if attempt.result.status != ToolStatus::Error
-            || attempt.result.output
-                != format!("Original text must occur exactly once in {}.", self.path)
-        {
+        if !ambiguous_anchor(&attempt.result, &self.path) {
             return None;
         }
         LineEdit::new(version, source)
@@ -497,7 +516,7 @@ impl DiagnosticRepair {
     fn offers(&self, stage: Stage, name: &str) -> bool {
         stage.offers(name)
             && !((matches!(self.cause, Cause::Compiler(_) | Cause::Assertion { .. })
-                || self.recheck_criterion().is_some())
+                || self.rechecks_failure())
                 && matches!((stage, name), (Stage::Edit, "verify")))
     }
 
@@ -526,15 +545,29 @@ impl DiagnosticRepair {
         matches!((&self.cause, stage), (Cause::Formatter, Stage::Edit))
     }
 
-    fn recheck_criterion(&self) -> Option<&str> {
-        match &self.cause {
-            Cause::MissingFunction { criterion, .. } => Some(criterion),
-            Cause::CompilerSite(_) => Some("compile"),
-            Cause::BehaviorAfterEdit { .. } => Some("behavior"),
-            Cause::RegressionBuild { criterion, .. } => Some(criterion),
-            Cause::SignatureLint(_) | Cause::MinimumRustVersion => Some("quality"),
-            _ => None,
+    fn rechecks_failure(&self) -> bool {
+        matches!(
+            self.cause,
+            Cause::MissingFunction { .. }
+                | Cause::CompilerSite(_)
+                | Cause::BehaviorAfterEdit { .. }
+                | Cause::RegressionBuild { .. }
+                | Cause::SignatureLint(_)
+                | Cause::MinimumRustVersion
+        )
+    }
+
+    fn recheck_criterion<'history>(
+        &self,
+        history: &'history [ToolExchange],
+    ) -> Option<&'history str> {
+        if !self.rechecks_failure() {
+            return None;
         }
+        let ToolCall::Verify { criterion_id } = &history.get(self.proof_index)?.intent.call else {
+            return None;
+        };
+        Some(criterion_id)
     }
 
     fn call_sites(&self) -> &[usize] {
@@ -703,7 +736,7 @@ impl DiagnosticRepair {
                 (6, 6)
             } else if let Cause::BehaviorAfterEdit { changed_lines, .. } = self.cause {
                 (21, changed_lines.saturating_add(8).max(35))
-            } else if self.recheck_criterion().is_some() {
+            } else if self.rechecks_failure() {
                 (21, 35)
             } else if self.registered_assertion_scope() {
                 (31, 42)
@@ -1291,6 +1324,7 @@ impl Stage {
 pub(super) struct RepairView<'a> {
     focus: &'a DiagnosticRepair,
     stage: Stage,
+    recheck_criterion: Option<&'a str>,
     tools: Vec<ToolSpec>,
     source: Option<(usize, &'a str)>,
     caller_source: Option<&'a str>,
@@ -1380,11 +1414,11 @@ impl RepairView<'_> {
     }
 
     pub(super) fn recheck_criterion(&self) -> Option<&str> {
-        self.focus.recheck_criterion()
+        self.recheck_criterion
     }
 
     pub(super) fn awaiting_rechecked_edit(&self) -> bool {
-        matches!(self.stage, Stage::Edit) && self.recheck_criterion().is_some()
+        matches!(self.stage, Stage::Edit) && self.recheck_criterion.is_some()
     }
 
     pub(super) fn repairs_paired_signature(&self) -> bool {
@@ -1472,7 +1506,7 @@ impl RepairView<'_> {
                 .ok_or("Edit each indicated file once using its own version_id and exact source.");
         }
         if self.awaiting_assertion_edit()
-            || self.recheck_criterion().is_some()
+            || self.recheck_criterion.is_some()
             || self.focus.is_formatter_edit(self.stage)
         {
             let [edit] = calls else {
@@ -1800,7 +1834,7 @@ impl RepairView<'_> {
                 "Resolve the signature lint by grouping related inputs. Keep each value in a single source of truth when updating bindings and calls. Preserve command behavior and the lint policy. Submit two edit_file calls in one batch for the function and observed caller, using each file's version_id and exact source. The runtime reruns the registered checks.".into(),
             Stage::Edit if matches!(self.focus.cause, Cause::MinimumRustVersion) =>
                 "Replace the incompatible APIs with equivalents available on the minimum Rust version stated in the diagnostic. Preserve the verified behavior and the lint policy. Use one edit_file call with exact observed source. The runtime reruns the registered quality check.".into(),
-            Stage::Edit if self.recheck_criterion().is_some() =>
+            Stage::Edit if self.recheck_criterion.is_some() =>
                 "Fix the missing function while preserving the task's required behavior. You can define the small helper next to the call or replace the call with a complete local implementation. Use one edit_file call and the exact observed source. The runtime reruns the failed registered check after the edit.".into(),
             Stage::Edit if self.line_edit.is_some() => "Apply the displayed formatter replacement using the single edit_lines call with the supplied version, endpoints and replacement. The runtime reruns registered checks.".into(),
             Stage::Edit => "Apply only the formatter's displayed replacement in one edit_file call. Use the observed version_id and exact old text without line labels. The runtime reruns registered checks.".into(),
@@ -1818,7 +1852,7 @@ impl RepairView<'_> {
         }
         let retry_without_reasoning = self.repairs_unresolved_names()
             && context.profile == ProfileId::DeepSeekFlashMessagesV19
-            && context.last_turn_hit_output_limit;
+            && context.retrying_truncated_output;
         let focused_binding = context.profile == ProfileId::DeepSeekFlashMessagesV19
             && matches!(self.stage, Stage::Edit)
             && matches!(
@@ -1891,7 +1925,7 @@ impl RepairView<'_> {
             }
         }
         let mut task = context.task_requirements();
-        if local_arity || self.repairs_paired_signature() || self.recheck_criterion().is_some() {
+        if local_arity || self.repairs_paired_signature() || self.recheck_criterion.is_some() {
             task["goal"] = json!(context.task.goal_without_registered_commands());
         }
         let needs_regression_example =
@@ -1996,7 +2030,7 @@ fn matches_source(call: &ToolCall, path: &str, (version, source): (usize, &str))
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ports::{Effect, FileChange, FileReadDigest, ToolIntent, ToolResult};
+    use crate::ports::{Effect, FileChange, FileReadDigest, ToolIntent};
 
     const PATH: &str = "src/lib.rs";
 
@@ -2054,6 +2088,28 @@ mod tests {
                 .range_retry(std::slice::from_ref(&edit), observed, ProfileId::BaselineV1)
                 .is_none()
         );
+        edit.result
+            .output
+            .push_str(" Read the current source and use a complete, unambiguous fragment.");
+        assert!(ambiguous_anchor(&edit.result, PATH));
+        assert!(!ambiguous_anchor(&edit.result, "src/other.rs"));
+        edit.result = ToolResult::new(ToolStatus::Error, "Change the wording freely.");
+        edit.result
+            .diagnostics
+            .push(crate::tool_validation::ToolDiagnostic::new(
+                DiagnosticCode::AmbiguousPatchAnchor,
+                "edits.old",
+                "More than one match.",
+            ));
+        assert!(
+            focus
+                .range_retry(
+                    std::slice::from_ref(&edit),
+                    observed,
+                    ProfileId::OpenAiResponsesV7
+                )
+                .is_some()
+        );
         edit.result = ToolResult::new(ToolStatus::Error, "The file version changed.");
         assert!(
             focus
@@ -2084,21 +2140,28 @@ mod tests {
     fn missing_function_requires_one_diagnostic_in_a_confirmed_relative_rust_file() {
         let valid =
             "error[E0425]: cannot find function `helper` in this scope\n  --> src/lib.rs:7:13\n";
-        let detect = |log: String, writes: &[ToolExchange]| {
+        let check = |log: String| {
             let mut failure = exchange(
                 ToolCall::Verify {
-                    criterion_id: "compile".into(),
+                    criterion_id: "public-build".into(),
                 },
                 Effect::Command,
             );
             failure.result.output = log;
-            missing_function::from_failure("compile", 9, &failure, writes)
+            failure
+        };
+        let detect = |log: String, writes: &[ToolExchange]| {
+            missing_function::from_failure(0, &check(log), writes)
         };
         let writes = [changed_file(PATH)];
         let repair = detect(valid.into(), &writes).unwrap();
         assert_eq!(repair.path, PATH);
         assert_eq!(repair.hunk_line, 7);
-        assert_eq!(repair.recheck_criterion(), Some("compile"));
+        assert_eq!(
+            repair.recheck_criterion(&[check(valid.into())]),
+            Some("public-build")
+        );
+        assert_eq!(repair.recheck_criterion(&[]), None);
         assert!(detect(valid.into(), &[]).is_none());
         assert!(detect(valid.replace(PATH, "../src/lib.rs"), &writes).is_none());
         assert!(detect(format!("{valid}error[E0308]: mismatched types\n"), &writes).is_none());
@@ -2493,6 +2556,7 @@ mod tests {
         let view = RepairView {
             focus: &focus,
             stage: Stage::Edit,
+            recheck_criterion: None,
             tools: vec![],
             source: assertion::source_at(&read, PATH, "new", 42, false, false)
                 .map(|source| (2, source)),
@@ -2619,6 +2683,7 @@ mod tests {
         let view = RepairView {
             focus: &focus,
             stage: Stage::Edit,
+            recheck_criterion: None,
             tools: vec![],
             source: Some((2, "42 |     cli.args([\"add\", name]);\n")),
             caller_source: None,
@@ -2669,6 +2734,7 @@ mod tests {
         let view = RepairView {
             focus: &focus,
             stage: Stage::Edit,
+            recheck_criterion: None,
             tools: vec![],
             source: Some((
                 2,
@@ -2788,6 +2854,7 @@ mod tests {
         let view = RepairView {
             focus: &focus,
             stage: Stage::Read,
+            recheck_criterion: None,
             tools: vec![],
             source: None,
             caller_source: None,

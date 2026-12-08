@@ -1,16 +1,34 @@
 //! The comparison loop keeps the conversation and delegates effects to the normal executor.
 
-use std::borrow::Cow;
+use std::{borrow::Cow, collections::HashSet};
 
 use serde_json::json;
 
+use crate::completion::CloseoutCheck;
 use crate::context::{ModelRequest, PriorObservation, PromptItem, same_batch};
 use crate::model::TokenReservation;
+use crate::model_policy::ModelWindow;
 
 use super::*;
 
 const MIN_OUTPUT: u64 = 16;
 type TurnResult = (RunOutcome, String);
+
+struct CloseoutFeedback {
+    history_len: usize,
+    snapshot: Snapshot,
+    text: String,
+}
+
+enum Closeout {
+    Settled(TurnResult),
+    NeedsRepair(CloseoutFeedback),
+}
+
+#[derive(Default)]
+struct CompletionGate {
+    feedback: Vec<CloseoutFeedback>,
+}
 
 pub(super) async fn drive(
     ledger: &mut Ledger,
@@ -18,9 +36,10 @@ pub(super) async fn drive(
     run: &Run,
     model: &mut impl ModelAdapter,
     tools: &mut impl ToolExecutor,
-    control: &mut RunControl<'_, impl FnMut(&Envelope), impl FnMut(&str)>,
-    work: &WorkControl,
+    mut control: RunControl<'_, impl FnMut(&Envelope), impl FnMut(&str)>,
+    completion_gate: bool,
 ) -> Result<TurnResult, String> {
+    let work = control.work;
     let instructions = match tools.project_instructions(work) {
         Ok(instructions) => instructions,
         Err(error) => return Ok((RunOutcome::Blocked, error)),
@@ -35,12 +54,9 @@ pub(super) async fn drive(
         !ledger.task.allowed_commands.is_empty() || !run.granted_commands.is_empty(),
         model.preserves_request_prefix(),
     );
-    let mut progress = ToolProgress {
-        history_start: 0,
-        repeats: 0,
-        run_loop: RunLoop::Minimal,
-    };
     let mut retries = 0;
+    let mut previous_prefix = Vec::new();
+    let mut gate = completion_gate.then(CompletionGate::default);
     loop {
         if let Some((_, outcome, reason)) = stopped(work) {
             return Ok((outcome, reason.into()));
@@ -50,7 +66,12 @@ pub(super) async fn drive(
             return Ok((RunOutcome::BudgetExhausted, reason));
         }
         let request = ModelRequest {
-            items: history_items(ledger, scope, instructions.as_deref()),
+            items: history_items(
+                ledger,
+                scope,
+                instructions.as_deref(),
+                gate.as_ref().map_or(&[], |gate| gate.feedback.as_slice()),
+            ),
             tools: &specs,
             max_output_tokens: run.budget.initial_output().min(remaining),
             allow_tools: ledger.run_tools < run.budget.tools,
@@ -59,8 +80,22 @@ pub(super) async fn drive(
             Ok(prepared) => prepared,
             Err(end) => return Ok(end),
         };
-        let size = bytes.len();
-        let reply = ask(ledger, store, model, bytes, reservation, work, run, control).await?;
+        let cache_prefix = CachePrefixTrace::compare(
+            &mut previous_prefix,
+            model.cache_prefix_fingerprints(&bytes),
+        );
+        let reply = ask(
+            ledger,
+            store,
+            model,
+            bytes,
+            reservation,
+            cache_prefix,
+            work,
+            run,
+            &mut control,
+        )
+        .await?;
         if run.budget.consumed(ledger) > run.budget.token_limit() {
             return Ok((
                 RunOutcome::BudgetExhausted,
@@ -69,16 +104,33 @@ pub(super) async fn drive(
         }
         let reply = match reply {
             Ok(reply) => reply,
-            Err(error) => match retry(error, size, run, work, &mut retries).await {
+            Err(error) => match retry(error, work, &mut retries).await {
                 Ok(()) => continue,
                 Err(end) => return Ok(end),
             },
         };
         retries = 0;
         let calls = match reply.turn {
-            ModelTurn::Finish { message } => return Ok((RunOutcome::Completed, message)),
+            ModelTurn::Finish { message } => {
+                let Some(gate) = &mut gate else {
+                    return Ok((RunOutcome::Completed, message));
+                };
+                let Some(end) = gate
+                    .settle(ledger, store, tools, run, &mut control, message)
+                    .await?
+                else {
+                    continue;
+                };
+                return Ok(end);
+            }
             ModelTurn::NeedsInput { message } | ModelTurn::RepairRegression { message, .. } => {
                 return Ok((RunOutcome::NeedsInput, message));
+            }
+            ModelTurn::RejectedTools { .. } => {
+                if let Some(end) = tool_admission::stop(ledger) {
+                    return Ok(end);
+                }
+                continue;
             }
             ModelTurn::Tool(call) => vec![call],
             ModelTurn::ToolBatch { calls } => calls,
@@ -112,10 +164,105 @@ pub(super) async fn drive(
             },
             &mut control.on_event,
         )?;
-        if let Some(end) =
-            execute_batch(ledger, store, tools, run, control, work, &mut progress).await?
+        if let Some(end) = execute_batch(
+            ledger,
+            store,
+            tools,
+            run,
+            &mut control,
+            work,
+            RunLoop::Minimal,
+        )
+        .await?
         {
             return Ok(end);
+        }
+    }
+}
+
+impl CompletionGate {
+    async fn settle(
+        &mut self,
+        ledger: &mut Ledger,
+        store: &mut impl EventStore,
+        tools: &mut impl ToolExecutor,
+        run: &Run,
+        control: &mut RunControl<'_, impl FnMut(&Envelope), impl FnMut(&str)>,
+        candidate: String,
+    ) -> Result<Option<TurnResult>, String> {
+        let feedback = match evaluate_finish(ledger, store, tools, run, control, candidate).await? {
+            Closeout::Settled(result) => return Ok(Some(result)),
+            Closeout::NeedsRepair(feedback) => feedback,
+        };
+        if self.feedback.last().is_some_and(|prior| {
+            prior.history_len == feedback.history_len && prior.snapshot == feedback.snapshot
+        }) {
+            return Ok(Some((RunOutcome::Blocked, feedback.text)));
+        }
+        self.feedback.push(feedback);
+        Ok(None)
+    }
+}
+
+async fn evaluate_finish(
+    ledger: &mut Ledger,
+    store: &mut impl EventStore,
+    tools: &mut impl ToolExecutor,
+    run: &Run,
+    control: &mut RunControl<'_, impl FnMut(&Envelope), impl FnMut(&str)>,
+    candidate: String,
+) -> Result<Closeout, String> {
+    let work = control.work;
+    let mut attempted = HashSet::new();
+    loop {
+        let snapshot = match tools.snapshot(work).await {
+            Ok(snapshot) => snapshot,
+            Err(error) => return Ok(Closeout::Settled((RunOutcome::Blocked, error))),
+        };
+        let gaps = completion::gaps(&ledger.task, &ledger.history, &snapshot);
+        let missing = gaps
+            .iter()
+            .map(|check| check.criterion_id.clone())
+            .collect();
+        ledger.record(
+            store,
+            Event::CompletionEvaluated {
+                snapshot: snapshot.clone(),
+                missing,
+                missing_checks: gaps.clone(),
+                candidate: candidate.clone(),
+            },
+            &mut control.on_event,
+        )?;
+        if gaps.is_empty() {
+            return Ok(Closeout::Settled((RunOutcome::Completed, candidate)));
+        }
+        let candidate_check = completion::closeout_checks(&ledger.task, &ledger.history, &snapshot)
+            .find_map(|check| match check {
+                CloseoutCheck::Verify(id) if !attempted.contains(id) => Some(id.to_owned()),
+                _ => None,
+            });
+        let Some(criterion_id) = candidate_check else {
+            let explanation = gaps
+                .iter()
+                .map(|check| format!("{} ({})", check.criterion_id, check.reason))
+                .collect::<Vec<_>>()
+                .join(", ");
+            return Ok(Closeout::NeedsRepair(CloseoutFeedback {
+                history_len: ledger.history.len(),
+                snapshot,
+                text: format!(
+                    "Completion rejected. Required checks remain: {explanation}. Use the registered check observations to repair and verify the current workspace before finishing."
+                ),
+            }));
+        };
+        attempted.insert(criterion_id.clone());
+        let call = ToolCall::Verify { criterion_id };
+        queue_runtime_tool(ledger, store, call, &mut control.on_event)?;
+        if let Some(end) =
+            execute_batch(ledger, store, tools, run, control, work, RunLoop::Minimal).await?
+        {
+            return Ok(Closeout::Settled(end));
         }
     }
 }
@@ -124,6 +271,7 @@ fn history_items<'a>(
     ledger: &'a Ledger,
     scope: ReplayScope<'_>,
     project: Option<&str>,
+    closeout_feedback: &'a [CloseoutFeedback],
 ) -> Vec<PromptItem<'a>> {
     let task = &ledger.task;
     let mut items = vec![
@@ -134,7 +282,12 @@ fn history_items<'a>(
             "project_instructions": project, "acceptance_criteria": task.acceptance_criteria})),
     ];
     let mut version = 0;
+    // Append each decision at its original tool boundary so later turns keep the same prefix.
+    let mut feedback = closeout_feedback.iter().peekable();
     for batch in ledger.history.chunk_by(same_batch) {
+        while let Some(decision) = feedback.next_if(|entry| entry.history_len == version) {
+            items.push(PromptItem::Feedback(decision.text.as_str().into()));
+        }
         let native = batch.iter().all(|entry| {
             entry
                 .intent
@@ -171,11 +324,13 @@ fn history_items<'a>(
                 Some(call) if native => PromptItem::ToolResult {
                     call_id: &call.call.call_id,
                     result,
+                    exchange: Some(entry),
                 },
                 _ => PromptItem::Observation(PriorObservation::from_result(entry, result)),
             });
         }
     }
+    items.extend(feedback.map(|decision| PromptItem::Feedback(decision.text.as_str().into())));
     if !ledger.invalid_reply_feedback.is_empty() {
         items.push(PromptItem::Feedback(Cow::Borrowed(
             &ledger.invalid_reply_feedback,
@@ -192,15 +347,17 @@ fn prepare(
 ) -> Result<(Vec<u8>, Option<TokenReservation>), TurnResult> {
     let max_bytes = budget.input_bytes;
     let window = budget.window();
+    let minimum_window_output =
+        ModelWindow::minimum_reply_output(budget.initial_output(), request.allow_tools);
     loop {
         let bytes = model
             .prepare(&request)
             .map_err(|error| (RunOutcome::Blocked, error.message))?;
         if bytes.len() > max_bytes {
             return Err((
-                RunOutcome::BudgetExhausted,
+                RunOutcome::Blocked,
                 format!(
-                    "Full conversation is {} bytes, above the {max_bytes}-byte input cap.",
+                    "input_byte_limit ({max_bytes} bytes): Full conversation is {} bytes.",
                     bytes.len()
                 ),
             ));
@@ -211,23 +368,24 @@ fn prepare(
         let Some(input) = estimate else {
             return Ok((bytes, None));
         };
-        let window_room = window.map_or(u64::MAX, |window| window.output_room(input.tokens));
-        if let Some(window) = window.filter(|_| window_room < MIN_OUTPUT) {
+        let window_room = window.map_or(u64::MAX, |window| window.output_room(input));
+        if let Some(window) = window.filter(|_| window_room < minimum_window_output) {
             return Err((
                 RunOutcome::Blocked,
                 format!(
-                    "model_context_window: {}. Full conversation estimates {} input tokens.",
+                    "model_context_window: {}. Full conversation estimates {} input tokens and needs {minimum_window_output} output tokens.",
                     window.described_limit(),
                     input.tokens
                 ),
             ));
         }
         let affordable = remaining.saturating_sub(input.tokens).min(window_room);
-        if affordable < MIN_OUTPUT {
+        let minimum_output = window.map_or(MIN_OUTPUT, |_| minimum_window_output);
+        if affordable < minimum_output {
             return Err((
                 RunOutcome::BudgetExhausted,
                 format!(
-                    "Full conversation needs {} input tokens and at least {MIN_OUTPUT} output tokens. {remaining} remain.",
+                    "Full conversation needs {} input tokens and at least {minimum_output} output tokens. {remaining} remain.",
                     input.tokens
                 ),
             ));
@@ -252,6 +410,7 @@ async fn ask(
     model: &mut impl ModelAdapter,
     bytes: Vec<u8>,
     reservation: Option<TokenReservation>,
+    cache_prefix: Option<CachePrefixTrace>,
     work: &WorkControl,
     run: &Run,
     control: &mut RunControl<'_, impl FnMut(&Envelope), impl FnMut(&str)>,
@@ -259,9 +418,14 @@ async fn ask(
     ledger.record(
         store,
         Event::ModelStarted {
-            cache_prefix: None,
+            cache_prefix,
             attempt: ledger.run_attempts + 1,
             input_bytes: bytes.len(),
+            tool_recovery_batch: ledger
+                .tool_recovery
+                .active_batch()
+                .filter(|_| ledger.run_tools < run.budget.tools)
+                .map(str::to_owned),
             token_reservation: reservation,
             completion_only: false,
             contract_review: false,
@@ -279,21 +443,14 @@ async fn ask(
         result = timeout(time, model.next_turn(bytes, &mut control.on_text)) =>
             result.unwrap_or_else(|_| Err(ModelError::new(ModelErrorKind::Timeout, "Model request timed out."))),
     };
+    let scope = ReplayScope {
+        binding: &run.model,
+        version: model.replay_version(),
+        profile: run.profile,
+        client: model.client_id(),
+    };
     let reply = reply.and_then(|mut reply| {
-        if let Some(calls) = reply.turn.tool_requests_mut() {
-            let scope = ReplayScope {
-                binding: &run.model,
-                version: model.replay_version(),
-                profile: run.profile,
-                client: model.client_id(),
-            };
-            validate_calls(calls, ledger, scope).map_err(|message| ModelError {
-                kind: ModelErrorKind::InvalidOutput,
-                message: message.into(),
-                usage: reply.usage,
-                retry_after_ms: None,
-            })?;
-        }
+        tool_admission::admit(&mut reply, ledger, scope)?;
         Ok(reply)
     });
     let (usage, error) = match &reply {
@@ -307,33 +464,20 @@ async fn ask(
             usage,
             error,
             input_sample: None,
+            tool_rejection: reply
+                .as_ref()
+                .ok()
+                .and_then(|reply| tool_admission::settlement(reply, scope, true)),
         },
         &mut control.on_event,
     )?;
     Ok(reply)
 }
 
-async fn retry(
-    error: ModelError,
-    size: usize,
-    run: &Run,
-    work: &WorkControl,
-    retries: &mut u64,
-) -> Result<(), TurnResult> {
+async fn retry(error: ModelError, work: &WorkControl, retries: &mut u64) -> Result<(), TurnResult> {
     let provider_delay = error.retry_after_ms;
-    match decide_model_failure(
-        error,
-        run.budget.input_bytes,
-        run.budget.input_bytes,
-        size,
-        *retries,
-        "",
-    ) {
+    match decide_model_failure(error, *retries, "") {
         FailureAction::Stop { outcome, message } => Err((outcome, message)),
-        FailureAction::ShrinkInput { .. } => Err((
-            RunOutcome::Blocked,
-            "Provider rejected the full conversation context.".into(),
-        )),
         FailureAction::Retry {
             next_retry_count,
             backoff,
@@ -421,14 +565,16 @@ mod tests {
                 result: ToolResult::new(ToolStatus::Error, format!("{id}: original failure\nlog")),
             });
         }
-        let items = history_items(&ledger, scope, Some("Project instructions"));
+        let items = history_items(&ledger, scope, Some("Project instructions"), &[]);
         let [
             _,
             _,
             PromptItem::AssistantReplay(reference),
             PromptItem::ToolCall(first),
             PromptItem::ToolCall(second),
-            PromptItem::ToolResult { call_id, result },
+            PromptItem::ToolResult {
+                call_id, result, ..
+            },
             PromptItem::ToolResult {
                 call_id: next_id, ..
             },
@@ -453,6 +599,7 @@ mod tests {
             Some(InputTokenEstimate {
                 tokens: 81,
                 method: InputEstimateMethod::EncodedBytes,
+                uncertainty_tokens: 0,
             })
         }
 
@@ -500,7 +647,7 @@ mod tests {
             )
             .unwrap_err()
             .0,
-            RunOutcome::BudgetExhausted
+            RunOutcome::Blocked
         );
     }
 }

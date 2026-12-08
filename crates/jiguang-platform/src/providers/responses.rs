@@ -4,13 +4,17 @@ use jiguang_core::{
         CacheUsage, InputEstimateMethod, InputTokenEstimate, ModelAdapter, ModelError,
         ModelErrorKind as Kind, ModelReply, ModelTurn, Usage,
     },
+    tool_specs::ToolSpec,
 };
 use reqwest::{Client, StatusCode, Url};
 use serde_json::{Value, json};
 
 use crate::storage::replay::PrivateReplayStore;
 
-use super::protocol::{Sse, ToolBatch, connect, input_estimate, retry_after_ms, sanitize_code};
+use super::protocol::{
+    Sse, ToolBatch, connect, context_limit_code, has_replayable_calls, input_estimate,
+    retry_after_ms, sanitize_code,
+};
 
 pub use jiguang_core::model_policy::OPENAI_ENDPOINT;
 pub const DEEPSEEK_ENDPOINT: &str = "https://api.deepseek.com/responses";
@@ -45,6 +49,25 @@ impl Responses {
         Self::connect(Provider::DeepSeek, endpoint, model, key)
     }
 
+    /// Decode a captured stream locally using the production parser and replay format.
+    pub fn decode_recorded_sse(&self, bytes: &[u8]) -> Result<ModelReply, ModelError> {
+        let mut stream = Stream::default();
+        let mut reply = stream
+            .push(bytes, &mut |_| {})?
+            .ok_or_else(incomplete_stream)?;
+        if let Some(store) = &self.replay
+            && has_replayable_calls(&reply.turn)
+            && let Some(output) = stream.output.take()
+        {
+            reply.assistant_replay = Some(
+                store
+                    .save(&output)
+                    .map_err(|message| private_replay_error(message, reply.usage))?,
+            );
+        }
+        Ok(reply)
+    }
+
     fn connect(
         provider: Provider,
         endpoint: &str,
@@ -60,6 +83,21 @@ impl Responses {
             key,
             replay: None,
             cache_usage: None,
+        })
+    }
+
+    fn is_official_sol(&self) -> bool {
+        matches!(self.provider, Provider::OpenAi)
+            && self.url.as_str() == OPENAI_ENDPOINT
+            && self.model == "gpt-6.2-sol"
+    }
+
+    fn tool_definition(&self, tool: &ToolSpec) -> Value {
+        let strict = matches!(self.provider, Provider::OpenAi)
+            && supports_strict_object_fields(&tool.parameters);
+        json!({
+            "type": "function", "name": tool.name, "description": tool.description,
+            "strict": strict, "parameters": tool.parameters,
         })
     }
 }
@@ -82,12 +120,15 @@ impl ModelAdapter for Responses {
     }
 
     fn estimate_window_input(&self, prepared: &[u8]) -> InputTokenEstimate {
-        super::protocol::estimate_rendered_input(prepared, &["instructions", "input", "tools"])
+        super::protocol::estimate_rendered_input(
+            prepared,
+            &["instructions", "input", "tools", "tool_choice"],
+        )
     }
 
     fn cache_prefix_fingerprints(&self, prepared: &[u8]) -> Vec<String> {
         let tools = ["model", "tools", "reasoning"];
-        if self.url.as_str() == OPENAI_ENDPOINT && self.model == "gpt-6.2-sol" {
+        if self.is_official_sol() {
             super::protocol::prefix_fingerprints(prepared, &tools, "input", &["instructions"])
         } else {
             super::protocol::prefix_fingerprints(
@@ -100,9 +141,41 @@ impl ModelAdapter for Responses {
     }
 
     fn supports_receipt_calibration(&self) -> bool {
-        matches!(self.provider, Provider::OpenAi)
-            && self.url.as_str() == OPENAI_ENDPOINT
-            && self.model == "gpt-6.2-sol"
+        self.is_official_sol()
+    }
+
+    fn with_stable_tool_catalog(&self, prepared: &[u8], catalog: &[ToolSpec]) -> Option<Vec<u8>> {
+        if !self.is_official_sol() {
+            return None;
+        }
+        let mut request: Value = serde_json::from_slice(prepared).ok()?;
+        let active = request.get("tools")?.as_array()?;
+        if active.is_empty()
+            || catalog.len() <= active.len()
+            || request.get("tool_choice").is_some()
+        {
+            return None;
+        }
+        // Only a strict, ordered subset with byte-equivalent definitions can keep its scope.
+        let definitions: Vec<_> = catalog
+            .iter()
+            .map(|tool| self.tool_definition(tool))
+            .collect();
+        if !definitions
+            .iter()
+            .filter(|definition| active.iter().any(|tool| tool["name"] == definition["name"]))
+            .eq(active)
+        {
+            return None;
+        }
+        request["tool_choice"] = json!({
+            "type": "allowed_tools",
+            "mode": "auto",
+            "tools": active.iter().map(|tool| json!({"type": "function", "name": tool["name"]}))
+                .collect::<Vec<_>>(),
+        });
+        request["tools"] = json!(definitions);
+        serde_json::to_vec(&request).ok()
     }
 
     fn prepare(&self, prepared: &ModelRequest<'_>) -> Result<Vec<u8>, ModelError> {
@@ -115,10 +188,7 @@ impl ModelAdapter for Responses {
                     instructions.push(*text);
                     continue;
                 }
-                PromptItem::StableInstructions(text)
-                    if matches!(self.provider, Provider::OpenAi)
-                        && self.url.as_str() == OPENAI_ENDPOINT
-                        && self.model == "gpt-6.2-sol" =>
+                PromptItem::StableInstructions(text) if self.is_official_sol() =>
                 {
                     json!({"role": "developer", "content": text})
                 }
@@ -152,7 +222,7 @@ impl ModelAdapter for Responses {
                         "name": call.name, "arguments": call.arguments,
                     })
                 }
-                PromptItem::ToolResult { call_id, result } => json!({
+                PromptItem::ToolResult { call_id, result, .. } => json!({
                     "type": "function_call_output", "call_id": call_id, "output": encode(result)?,
                 }),
                 PromptItem::Observation(observation) => json!({
@@ -172,16 +242,10 @@ impl ModelAdapter for Responses {
                 "Responses private replay has tool calls without corresponding committed calls.",
             ));
         }
-        let strict = matches!(self.provider, Provider::OpenAi);
         let tools: Vec<_> = prepared
             .tools
             .iter()
-            .map(|tool| {
-                json!({
-                    "type": "function", "name": tool.name, "description": tool.description,
-                    "strict": strict, "parameters": tool.parameters,
-                })
-            })
+            .map(|tool| self.tool_definition(tool))
             .collect();
         let mut request = json!({
             "model": self.model,
@@ -255,7 +319,7 @@ impl ModelAdapter for Responses {
             }
             let body: Value = serde_json::from_slice(&bytes).unwrap_or_default();
             let code = body.pointer("/error/code").and_then(Value::as_str);
-            let kind = if code.is_some_and(context_error) {
+            let kind = if code.is_some_and(context_limit_code) {
                 Kind::ContextLimit
             } else if status == StatusCode::TOO_MANY_REQUESTS
                 || status == StatusCode::REQUEST_TIMEOUT
@@ -289,10 +353,7 @@ impl ModelAdapter for Responses {
             match parsed {
                 Ok(Some(mut result)) => {
                     if let Some(store) = &self.replay
-                        && matches!(
-                            result.turn,
-                            ModelTurn::Tool(_) | ModelTurn::ToolBatch { .. }
-                        )
+                        && has_replayable_calls(&result.turn)
                         && let Some(output) = stream.output.take()
                     {
                         let store = store.clone();
@@ -300,12 +361,7 @@ impl ModelAdapter for Responses {
                             .await
                             .map_err(|_| "Private replay write did not finish.".to_owned())
                             .and_then(|saved| saved)
-                            .map_err(|message| ModelError {
-                                kind: Kind::ReplayUnavailable,
-                                message,
-                                usage: result.usage,
-                                retry_after_ms: None,
-                            })?;
+                            .map_err(|message| private_replay_error(message, result.usage))?;
                         result.assistant_replay = Some(reference);
                     }
                     return Ok(result);
@@ -319,10 +375,23 @@ impl ModelAdapter for Responses {
                 }
             }
         }
-        Err(ModelError::new(
-            Kind::Retryable,
-            "Responses stream ended without a terminal event.",
-        ))
+        Err(incomplete_stream())
+    }
+}
+
+fn incomplete_stream() -> ModelError {
+    ModelError::new(
+        Kind::Retryable,
+        "Responses stream ended without a terminal event.",
+    )
+}
+
+fn private_replay_error(message: String, usage: Option<Usage>) -> ModelError {
+    ModelError {
+        kind: Kind::ReplayUnavailable,
+        message,
+        usage,
+        retry_after_ms: None,
     }
 }
 
@@ -341,6 +410,7 @@ struct Stream {
     sse: Sse,
     output: Option<Vec<Value>>,
     cache_usage: Option<CacheUsage>,
+    output_started: bool,
 }
 
 impl Stream {
@@ -356,17 +426,41 @@ impl Stream {
             let event: Value = serde_json::from_slice(data)
                 .map_err(|_| ModelError::new(Kind::InvalidOutput, "Invalid Responses SSE JSON."))?;
             let response: &Value = &event["response"];
-            if let Some(details) = response.pointer("/usage/input_tokens_details") {
-                self.cache_usage = CacheUsage::reported(
+            self.output_started |= matches!(
+                event["type"].as_str(),
+                Some(
+                    "response.output_item.added"
+                        | "response.output_item.done"
+                        | "response.output_text.delta"
+                        | "response.function_call_arguments.delta"
+                        | "response.refusal.delta"
+                )
+            ) || response["output"]
+                .as_array()
+                .is_some_and(|items| !items.is_empty());
+            let parsed = handle_event(&event, on_text).map_err(|mut error| {
+                if error.kind == Kind::ContextLimit && self.output_started {
+                    error.kind = Kind::ReplayUnavailable;
+                    error.message.push_str(" Output had already started.");
+                }
+                error
+            });
+            let usage = match &parsed {
+                Ok(Some(reply)) => reply.usage,
+                Err(error) => error.usage,
+                Ok(None) => None,
+            };
+            self.cache_usage = usage.and_then(|_| {
+                let details = response.pointer("/usage/input_tokens_details")?;
+                CacheUsage::reported(
                     details["cached_tokens"].as_u64(),
                     details["cache_write_tokens"].as_u64(),
-                );
-            }
-            let parsed = handle_event(&event, on_text)?;
-            if parsed.is_some() {
+                )
+            });
+            if let Ok(Some(_)) = &parsed {
                 self.output = response["output"].as_array().cloned();
             }
-            Ok(parsed)
+            parsed
         })
     }
 }
@@ -430,7 +524,7 @@ fn handle_event(
                 .or_else(|| event.pointer("/error/code").and_then(Value::as_str))
                 .or_else(|| event.get("code").and_then(Value::as_str))
                 .unwrap_or("unknown");
-            let error_kind = if context_error(code) {
+            let error_kind = if context_limit_code(code) {
                 Kind::ContextLimit
             } else if matches!(
                 code,
@@ -512,11 +606,33 @@ fn replay_error(message: impl Into<String>) -> ModelError {
     ModelError::new(Kind::ReplayUnavailable, message)
 }
 
-fn context_error(code: &str) -> bool {
-    matches!(
-        code,
-        "context_length_exceeded" | "context_window_exceeded" | "input_too_long"
-    )
+fn supports_strict_object_fields(schema: &Value) -> bool {
+    let declares_object = schema["type"] == "object"
+        || schema["type"]
+            .as_array()
+            .is_some_and(|types| types.iter().any(|kind| kind == "object"));
+    if declares_object && !closed_required_fields(schema) {
+        return false;
+    }
+    schema
+        .get("items")
+        .is_none_or(supports_strict_object_fields)
+        && schema["anyOf"]
+            .as_array()
+            .is_none_or(|variants| variants.iter().all(supports_strict_object_fields))
+}
+
+fn closed_required_fields(schema: &Value) -> bool {
+    if schema["additionalProperties"] != false {
+        return false;
+    }
+    schema["properties"].as_object().is_none_or(|properties| {
+        let required = schema["required"].as_array();
+        properties.iter().all(|(name, field)| {
+            required.is_some_and(|names| names.iter().any(|listed| listed == name.as_str()))
+                && supports_strict_object_fields(field)
+        })
+    })
 }
 
 fn encode_error(error: serde_json::Error) -> ModelError {
@@ -546,6 +662,87 @@ fn network_error(error: reqwest::Error) -> ModelError {
 mod tests {
     use super::*;
     use jiguang_core::{model::ToolRequest, ports::ToolCall, tool_specs::ToolSpec};
+
+    #[test]
+    fn responses_does_not_retry_overflow_after_partial_output() {
+        let mut stream = Stream::default();
+        let delta = json!({"type":"response.output_text.delta","delta":"partial"});
+        let failure = json!({"type":"error","code":"context_length_exceeded"});
+        let bytes = format!("data: {delta}\n\ndata: {failure}\n\n");
+        let error = stream.push(bytes.as_bytes(), &mut |_| {}).err().unwrap();
+        assert_eq!(error.kind, Kind::ReplayUnavailable);
+        assert!(error.message.contains("Output had already started."));
+    }
+
+    #[test]
+    fn responses_context_failure_uses_only_the_terminal_cache_receipt() {
+        let mut stream = Stream::default();
+        let partial = json!({"type":"response.in_progress","response":{"usage":{
+            "input_tokens":9,"output_tokens":0,"input_tokens_details":{"cached_tokens":9}
+        }}});
+        let failure = json!({"type":"error","code":"context_length_exceeded"});
+        let bytes = format!("data: {partial}\n\ndata: {failure}\n\n");
+        let error = stream
+            .push(bytes.as_bytes(), &mut |_| {})
+            .err()
+            .expect("The stream must stop at an input overflow.");
+        assert_eq!(error.kind, Kind::ContextLimit);
+        assert_eq!(error.usage, None);
+        assert_eq!(stream.cache_usage, None);
+
+        let terminal = json!({"type":"response.failed","response":{"error":{"code":"context_length_exceeded"},
+            "usage":{"input_tokens":73,"output_tokens":2,"input_tokens_details":{"cached_tokens":18}}
+        }});
+        let bytes = format!("data: {partial}\n\ndata: {terminal}\n\n");
+        let mut measured = Stream::default();
+        let error = measured
+            .push(bytes.as_bytes(), &mut |_| {})
+            .err()
+            .expect("The failed response must still settle usage.");
+        assert_eq!(
+            error.usage,
+            Some(Usage {
+                input_tokens: 73,
+                output_tokens: 2
+            })
+        );
+        assert_eq!(measured.cache_usage, CacheUsage::reported(Some(18), None));
+    }
+
+    #[test]
+    fn responses_preserves_optional_nested_arguments_and_strict_simple_tools() {
+        let responses = Responses::new(OPENAI_ENDPOINT, "gpt-6.2-sol", None).unwrap();
+        let tools = [
+            ToolSpec {
+                name: "submit_solution",
+                description: "Submit the proposed steps.",
+                parameters: json!({
+                    "type":"object","additionalProperties":false,"required":["steps"],"properties":{"steps":{
+                        "type":"array","items":{"type":"object","additionalProperties":false,"required":["paths"],"properties":{
+                            "paths":{"type":"array","items":{"type":"string"}},"required_edits":{"type":"array","items":{"type":"string"}}
+                        }}
+                    }}
+                }),
+            },
+            ToolSpec {
+                name: "verify",
+                description: "Run the registered check.",
+                parameters: json!({
+                    "type":"object","additionalProperties":false,"required":["criterion_id"],"properties":{"criterion_id":{"type":"string"}}
+                }),
+            },
+        ];
+        let request = ModelRequest {
+            items: vec![],
+            tools: &tools,
+            max_output_tokens: 1024,
+            allow_tools: true,
+        };
+        let wire: Value = serde_json::from_slice(&responses.prepare(&request).unwrap()).unwrap();
+        assert_eq!(wire["tools"][0]["strict"], false);
+        assert_eq!(wire["tools"][0]["parameters"], tools[0].parameters);
+        assert_eq!(wire["tools"][1]["strict"], true);
+    }
 
     #[test]
     fn required_single_edit_uses_the_named_tool_choice() {
@@ -652,6 +849,72 @@ mod tests {
     }
 
     #[test]
+    fn official_sol_keeps_the_previous_catalog_but_only_allows_the_unchanged_subset() {
+        let sol = Responses::new(OPENAI_ENDPOINT, "gpt-6.2-sol", None).unwrap();
+        let tool = |name| ToolSpec {
+            name,
+            description: "Fixture",
+            parameters: json!({"type":"object","properties":{},"required":[]}),
+        };
+        let catalog = [tool("read_file"), tool("verify"), tool("apply_patch")];
+        let active = [catalog[0].clone(), catalog[2].clone()];
+        let encode = |tools, allow_tools| {
+            sol.prepare(&ModelRequest {
+                items: vec![PromptItem::StableInstructions("Reusable engineering rules")],
+                tools,
+                max_output_tokens: 512,
+                allow_tools,
+            })
+            .unwrap()
+        };
+        let full = encode(&catalog, true);
+        let original = encode(&active, true);
+        let stable = sol.with_stable_tool_catalog(&original, &catalog).unwrap();
+        let decode = |body: &[u8]| serde_json::from_slice::<Value>(body).unwrap();
+        let mut body = decode(&stable);
+        assert_eq!(body["tools"], decode(&full)["tools"]);
+        assert_eq!(
+            body["tool_choice"],
+            json!({
+                "type": "allowed_tools", "mode": "auto",
+                "tools": [{"type":"function","name":"read_file"},{"type":"function","name":"apply_patch"}]
+            })
+        );
+        body.as_object_mut().unwrap().remove("tool_choice");
+        body["tools"] = decode(&original)["tools"].clone();
+        assert_eq!(body, decode(&original));
+        let prefix = sol.cache_prefix_fingerprints(&stable);
+        assert_eq!(prefix, sol.cache_prefix_fingerprints(&full));
+        assert_ne!(prefix, sol.cache_prefix_fingerprints(&original));
+
+        let mut wrong_schema = catalog.clone();
+        wrong_schema[0].parameters["additionalProperties"] = json!(false);
+        let duplicate = [
+            catalog[0].clone(),
+            wrong_schema[0].clone(),
+            catalog[2].clone(),
+        ];
+        for invalid in [&wrong_schema, &duplicate] {
+            assert!(sol.with_stable_tool_catalog(&original, invalid).is_none());
+        }
+        assert!(
+            sol.with_stable_tool_catalog(&encode(&active, false), &catalog)
+                .is_none()
+        );
+        for unsupported in [
+            Responses::new("https://proxy.example/responses", "gpt-6.2-sol", None).unwrap(),
+            Responses::new(OPENAI_ENDPOINT, "gpt-6.2-sol-next", None).unwrap(),
+            Responses::for_deepseek(DEEPSEEK_ENDPOINT, "deepseek-flash", None).unwrap(),
+        ] {
+            assert!(
+                unsupported
+                    .with_stable_tool_catalog(&original, &catalog)
+                    .is_none()
+            );
+        }
+    }
+
+    #[test]
     fn sol_preserves_the_stable_developer_prefix_and_replays_reasoning_with_its_original_call() {
         use jiguang_core::{
             model::ProviderCall,
@@ -664,10 +927,16 @@ mod tests {
             json!({"type": "reasoning", "id": "rs_1", "summary": [], "encrypted_content": "opaque"}),
             write_call(r#"{"path":"a.rs","contents":"ok","expected_sha256":null}"#),
         ];
-        let reference = store.save(&raw).unwrap();
         let adapter = Responses::new(OPENAI_ENDPOINT, "gpt-6.2-sol", None)
             .unwrap()
             .with_replay(store);
+        let reply = adapter.decode_recorded_sse(&completed(json!(raw))).unwrap();
+        assert_eq!(reply.usage.unwrap().total(), 36);
+        let reference = reply.assistant_replay.unwrap();
+        let Err(error) = adapter.decode_recorded_sse(b"data: [DONE]\n\n") else {
+            panic!("A nonterminal capture must be rejected.");
+        };
+        assert_eq!(error.kind, Kind::Retryable);
         let mut call = ProviderCall {
             call_id: "call_1".into(),
             name: "write_file".into(),
@@ -683,6 +952,7 @@ mod tests {
                     PromptItem::ToolResult {
                         call_id: &call.call_id,
                         result: std::borrow::Cow::Borrowed(&result),
+                        exchange: None,
                     },
                 ]);
             }
@@ -740,21 +1010,30 @@ mod tests {
         malformed["call_id"] = json!("call_2");
         let clarification = json!({"type":"function_call", "status":"completed", "call_id":"call_2",
             "name":"request_input", "arguments": r#"{"message":"Please clarify"}"#});
+        for output in [json!([good, good]), json!([missing_id])] {
+            let error = match Stream::default().push(&completed(output), &mut |_| {}) {
+                Err(error) => error,
+                Ok(_) => panic!("invalid call identities were accepted"),
+            };
+            assert_eq!(error.kind, Kind::InvalidOutput);
+            assert_eq!(error.usage.unwrap().total(), 36);
+        }
         for output in [
             json!([good, malformed]),
-            json!([good, good]),
             json!([clarification, good]),
             json!([write_call(
                 r#"{"path":"a.rs","contents":"ok","unexpected":true}"#
             )]),
-            json!([missing_id]),
         ] {
-            let error = match Stream::default().push(&completed(output), &mut |_| {}) {
-                Err(error) => error,
-                Ok(_) => panic!("invalid tool call batch was accepted"),
+            let reply = Stream::default()
+                .push(&completed(output), &mut |_| {})
+                .unwrap()
+                .unwrap();
+            let ModelTurn::RejectedTools { batch } = reply.turn else {
+                panic!("expected a call-specific rejection");
             };
-            assert_eq!(error.kind, Kind::InvalidOutput);
-            assert_eq!(error.usage.unwrap().total(), 36);
+            assert!(batch.calls.iter().any(|call| !call.diagnostics.is_empty()));
+            assert_eq!(reply.usage.unwrap().total(), 36);
         }
     }
 

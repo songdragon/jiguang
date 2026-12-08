@@ -104,16 +104,42 @@ def permitted_path(case_id, path):
     ) and parts[2] in ("src", "tests") and path.endswith(".rs")
 
 
-def check_response_scope(case_id, response):
-    """Restrict addressable writes; Rust validates every call as one complete batch."""
-    if not response.model:
-        raise ValueError("missing_resolved_model")
-    if response.model not in ("glm-5.4", "GLM-5.4"):
+def resolved_model(binding, model, previous=None):
+    if not isinstance(model, str) or not model:
+        raise api.StopStage("missing_resolved_model")
+    accepted = {binding.model}
+    if binding.model == "deepseek-flash":
+        accepted.add("deepseek-v4.1-flash-1017")
+    observed = model.lower()
+    if observed not in accepted or previous is not None and previous != observed:
         raise api.StopStage("resolved_model_changed")
-    for item in response.output:
-        if item.get("type") != "tool_use":
+    return observed
+
+
+def check_response_scope(case_id, response, binding=BINDING):
+    """Restrict addressable writes; Rust validates every call as one complete batch."""
+    resolved_model(binding, response.model)
+    if binding.responses:
+        check_write_scope(case_id, responses_calls(response.output))
+    else:
+        check_write_scope(case_id, ((item.get("name"), item.get("input")) for item in response.output
+                                   if item.get("type") == "tool_use"))
+
+
+def responses_calls(items):
+    for item in items:
+        if item.get("type") != "function_call":
             continue
-        name, args = item.get("name"), item.get("input")
+        try:
+            arguments = json.loads(item.get("arguments", ""))
+        except (TypeError, ValueError):
+            # Malformed arguments are diagnosed by the production decoder.
+            arguments = None
+        yield item.get("name"), arguments
+
+
+def check_write_scope(case_id, calls):
+    for name, args in calls:
         if name in ("edit_lines", "edit_line_ranges"):
             # The external guard cannot resolve a version ID to an approved path.
             raise ScopeDenied("tool_write_without_addressable_scope")
@@ -161,6 +187,22 @@ def environment(root, setup):
     }
 
 
+def terminal_usage(binding, receipt):
+    raw = receipt.raw_usage
+    if not receipt.terminal or not isinstance(raw, dict):
+        return None
+    fields = ("total_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
+    if any(raw.get(key) is not None and api.counter(raw[key]) is None for key in fields):
+        return None
+    details = raw.get("input_tokens_details")
+    if details is not None and (
+            not isinstance(details, dict)
+            or any(details.get(key) is not None and api.counter(details[key]) is None
+                   for key in ("cached_tokens", "cache_write_tokens"))):
+        return None
+    return api.usage_from(binding, raw)
+
+
 @dataclass
 class Arm:
     case_id: str
@@ -173,6 +215,8 @@ class Arm:
     receipts: list = field(default_factory=list)
     events: list = field(default_factory=list)
     stop: str | None = None
+    binding: api.Binding = BINDING
+    resolved_model: str | None = None
 
     def exchange(self, packet):
         argv = json.loads(packet["request"])
@@ -182,32 +226,37 @@ class Arm:
         body, (inp, out, reserve) = self.gate.reserve(argv, packet["estimated_input"])
         count = self.gate.attempts
         start = datetime.now(timezone.utc)
+        currency = self.binding.currency.lower()
         row = {"attempt": count, "input_estimated": packet["estimated_input"], "request_bytes": len(body),
                "request_sha256": api.digest(body), "submitted_at":api.iso(start), "reserved_input":inp,
-               "reserved_output":out, "reserved_cny":str(reserve)}
+               "reserved_output":out, f"reserved_{currency}":str(reserve)}
         (self.root/f"request-{count:02d}.json").write_bytes(body)
         api.append_json(self.root/"provider-journal.jsonl", dict(row, kind="attempt_started"))
         response_path = self.root / f"response-{count:02d}.sse"
-        receipt, http_status, elapsed = self.transport(BINDING, body, response_path, remaining)
+        receipt, http_status, elapsed = self.transport(self.binding, body, response_path, remaining)
         # message_start alone can report provisional usage before a stream dies.
-        usage = api.usage_from(BINDING, receipt.raw_usage) if receipt.terminal else None
+        usage = terminal_usage(self.binding, receipt)
         row.update(http_status=http_status, elapsed_seconds=elapsed, model=receipt.model,
                    terminal=receipt.terminal, transport_error=receipt.error, stop_reason=receipt.stop,
                    request_id=receipt.request_id, response_id=receipt.response_id)
         self.receipts.append(row)
         try:
+            if usage is not None:
+                row.update(input_tokens=usage.input, output_tokens=usage.output,
+                           cache_read_tokens=usage.read, cache_write_tokens=usage.write)
+                # A different resolved model may have a different tariff. Keep the hold.
+                self.resolved_model = resolved_model(self.binding, receipt.model, self.resolved_model)
             amount, source, exceeds = self.gate.settle(usage)
-            row.update(input_tokens=usage.input, output_tokens=usage.output,
-                       cache_read_tokens=usage.read, cache_write_tokens=usage.write,
-                       fee_cny=str(amount), fee_source=source)
+            row.update({f"fee_{currency}": str(amount), "fee_source": source})
             if exceeds:
                 raise api.StopStage("reported_usage_exceeded_reservation")
             measured = {"input_tokens":usage.input,"output_tokens":usage.output}
             sse = None
             try:
-                check_response_scope(self.case_id, receipt)
+                check_response_scope(self.case_id, receipt, self.binding)
                 sse = response_path.read_bytes().decode("utf-8")
-                row["result"] = "forwarded_to_messages_decoder"
+                protocol = "responses" if self.binding.responses else "messages"
+                row["result"] = f"forwarded_to_{protocol}_decoder"
                 error = None
             except ScopeDenied as exc:
                 row["result"] = str(exc)
@@ -215,7 +264,7 @@ class Arm:
             except ValueError as exc:
                 row["result"] = api.checked_label(str(exc)) or type(exc).__name__
                 error = {"kind":"invalid_output", "message":row["result"], "usage":measured}
-            return {"messages_sse":sse, "error":error, "usage":measured,
+            return {"sse" if self.binding.responses else "messages_sse":sse, "error":error, "usage":measured,
                     "cache_usage":{"read_tokens":usage.read,"written_tokens":usage.write}}
         except api.StopStage as exc:
             row["result"] = str(exc)
@@ -223,12 +272,13 @@ class Arm:
         finally:
             api.append_json(self.root/"provider-journal.jsonl", dict(row, kind="attempt_finished"))
             print(f"{self.case_id} {self.name} request={count} {row['result']} "
-                  f"{row.get('input_tokens')}+{row.get('output_tokens')} CNY {row.get('fee_cny')}",
+                  f"{row.get('input_tokens')}+{row.get('output_tokens')} "
+                  f"{self.binding.currency} {row.get(f'fee_{currency}')}",
                   flush=True)
 
 
-def drive(arm, driver, setup):
-    argv = (*sandbox(arm.root, driver, setup), str(arm.root))
+def drive(arm, driver, setup, driver_args=()):
+    argv = (*sandbox(arm.root, driver, setup), str(arm.root), *driver_args)
     env = environment(arm.root, setup)
     report = None
     with (arm.root/"driver.stderr").open("wb") as err, subprocess.Popen(

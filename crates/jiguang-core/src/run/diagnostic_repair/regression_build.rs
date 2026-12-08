@@ -763,7 +763,6 @@ pub(super) fn detect(ledger: &Ledger, run: &Run, workspace: &Snapshot) -> Option
                 diagnostic,
                 proof_index,
                 cause: Cause::RegressionBuild {
-                    criterion: criterion.id.clone(),
                     missing_helper,
                     local_method_error: single_method_error(&failure.result.output),
                     lexical_failure: failure.result.output.lines().any(|line| {
@@ -811,7 +810,6 @@ pub(super) fn method_request<'a>(
     max_output_tokens: u64,
 ) -> ModelRequest<'a> {
     let check = view
-        .focus
         .recheck_criterion()
         .and_then(|id| context.task.criterion(id));
     let facts = json!({

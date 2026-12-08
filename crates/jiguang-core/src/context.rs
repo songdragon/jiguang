@@ -7,8 +7,12 @@ use serde::{Serialize, Serializer};
 use serde_json::json;
 
 use crate::{
+    completion::MissingReason,
     model::{ProviderCall, ReplayRef, ReplayScope},
-    ports::{Artifact, Effect, Snapshot, ToolCall, ToolExchange, ToolResult, ToolStatus},
+    ports::{
+        Artifact, CargoTestEvidence, Effect, Snapshot, ToolCall, ToolExchange, ToolResult,
+        ToolStatus,
+    },
     profile::ProfileId,
     run::{
         contract_review::{
@@ -25,6 +29,10 @@ mod discovery;
 mod source_view;
 mod verification;
 pub use source_view::SourceView;
+
+/// Separates the root instruction text from its labeled local imports.
+pub const IMPORTED_PROJECT_INSTRUCTIONS: &str =
+    "\n\n<!-- jiguang:imported-project-instructions -->\n";
 pub(crate) const REGRESSION_EXAMPLE_BYTES: usize = 5 * 1024;
 const FAKE_CLI_TOOL_RESULT_FIELDS: &str = "In status --events JSONL, filter the top-level kind field. Match tool_started by intent.call and join its intent.execution_id to execution_id on tool_finished. Assert the result status and inspect result.output.";
 const FAKE_CLI_PAGING_EVIDENCE: &str = "When testing paging by run, start one Task. Read its ID from status --json, then change a fixture file to invalidate previous evidence and resume that Task ID with the same fake script, workspace and data directory. Assert both launches succeed. Parse status --events one JSON value per line. Collect two distinct run_id values from run_started rows of that same task; task-only rows may have null run_id. Check the second Run's page against its eligible rows from the unfiltered stream. Starting a second Task cannot exercise this boundary.";
@@ -61,9 +69,10 @@ pub(crate) const FAKE_CLI_FIXTURE: &str = concat!(
     include_str!("context/fake_cli_fixture.json"),
 );
 pub(crate) use source_view::{
-    SourceCoverage, VerificationEdits, hidden_read_range, unseen_read_range,
+    ObservedReadRange, PresentedReads, SourceCoverage, VerificationEdits, hidden_read_range,
+    unseen_read_range,
 };
-pub(crate) use verification::VerificationActions;
+pub(crate) use verification::{VerificationActions, diagnostic as verification_diagnostic};
 
 macro_rules! base_instructions {
     ($edit:literal) => {
@@ -131,7 +140,7 @@ pub(crate) enum RequestPresentation<'a> {
     },
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct Context<'a> {
     pub task: &'a Task,
     pub project_instructions: Option<&'a str>,
@@ -162,7 +171,11 @@ pub struct Context<'a> {
     #[serde(skip)]
     pub feedback: &'a str,
     #[serde(skip)]
-    pub(crate) last_turn_hit_output_limit: bool,
+    pub(crate) retrying_truncated_output: bool,
+    #[serde(skip)]
+    pub(crate) solution_pending: bool,
+    #[serde(skip)]
+    pub(crate) solution_edits_pending: bool,
     pub omitted_tool_exchanges: usize,
     #[serde(skip)]
     pub(crate) source_history_start: usize,
@@ -175,6 +188,23 @@ pub struct Context<'a> {
 }
 
 impl<'history> Context<'history> {
+    /// Retain the active batch even when its original native history is compacted.
+    pub(crate) fn append_tool_recovery(
+        request: &mut ModelRequest<'history>,
+        batch: &'history [ToolExchange],
+    ) {
+        for entry in batch {
+            if !has_tool_result(&request.items, entry) {
+                request
+                    .items
+                    .push(PromptItem::Observation(PriorObservation::from_result(
+                        entry,
+                        Cow::Borrowed(&entry.result),
+                    )));
+            }
+        }
+    }
+
     pub(crate) fn source_history(&self) -> (&'history [ToolExchange], usize) {
         let skip = self
             .source_history_start
@@ -303,7 +333,7 @@ impl Context<'_> {
             && !preview_truncated
             && review.has_complete_text_diff()
             && self.profile == ProfileId::DeepSeekFlashMessagesV19
-            && self.last_turn_hit_output_limit
+            && self.retrying_truncated_output
         {
             items.push(PromptItem::VerifiedCloseout(facts.to_string()));
         } else {
@@ -370,7 +400,9 @@ impl Context<'_> {
                             .unwrap_or_default()
                             .to_owned()
                     };
-                    result.to_mut().output = format!("{header}\n{text}");
+                    let excerpt = result.to_mut();
+                    excerpt.output = format!("{header}\n{text}");
+                    excerpt.file_read_page = None;
                 }
             }
             items.push(PromptItem::Observation(PriorObservation {
@@ -403,8 +435,16 @@ impl Context<'_> {
     fn review_check_evidence(&self) -> Vec<serde_json::Value> {
         self.observed_checks
             .iter()
-            .filter(|check| check.matches_workspace && check.exit_code == 0)
-            .map(|check| json!({"criterion_id": check.criterion_id, "exit_code": check.exit_code}))
+            .filter(|check| check.passed_on_workspace())
+            .map(|check| {
+                let mut proof =
+                    json!({"criterion_id": check.criterion_id, "exit_code": check.exit_code});
+                if let Some(test) = &check.cargo_test {
+                    proof["cargo_test"] = json!(test);
+                    proof["execution_id"] = json!(check.execution_id);
+                }
+                proof
+            })
             .collect()
     }
 
@@ -503,7 +543,7 @@ impl Context<'_> {
         if tests_cli_events {
             items.push(PromptItem::Instructions(FAKE_CLI_TOOL_RESULT_FIELDS));
         }
-        if self.last_turn_hit_output_limit {
+        if self.retrying_truncated_output {
             items.push(PromptItem::Instructions(
                 "The previous response reached its output limit. Send the edit_file call directly. Use a short exact old/new replacement for each changed block and keep untouched source out of the patch.",
             ));
@@ -797,7 +837,9 @@ impl Context<'_> {
     fn formatted_review_closeout_items(&self, correction: String) -> Vec<PromptItem<'_>> {
         let mut facts = json!({
             "exact_correction_untrusted": correction,
+            "goal": self.task.goal_without_registered_commands(),
             "constraints": self.task.constraints,
+            "project_instructions": self.project_instructions,
             "current_workspace_fingerprint": self.workspace.fingerprint,
             "passing_checks_on_current_workspace": self.review_check_evidence(),
         });
@@ -870,7 +912,13 @@ impl Context<'_> {
             .task
             .acceptance_criteria
             .iter()
-            .map(|check| json!({"id": check.id, "requirement": check.requirement}))
+            .map(|check| {
+                let mut requirement = json!({"id": check.id, "requirement": check.requirement});
+                if check.cargo_test_name().is_some() {
+                    requirement["kind"] = json!(check.kind);
+                }
+                requirement
+            })
             .collect();
         json!({
             "revision": self.task.revision,
@@ -889,6 +937,20 @@ impl Context<'_> {
         } else {
             PromptItem::Task(self)
         });
+    }
+
+    pub(crate) fn retain_engineering_instructions(&self, request: &mut ModelRequest<'_>) {
+        let instructions = base_instructions_for(self.profile);
+        if matches!(request.items.first(), Some(PromptItem::StableInstructions(text)) if *text == instructions)
+        {
+            return;
+        }
+        request.items.retain(|item| {
+            !matches!(item, PromptItem::Instructions(text) | PromptItem::StableInstructions(text) if *text == instructions)
+        });
+        request
+            .items
+            .insert(0, PromptItem::StableInstructions(instructions));
     }
 
     fn task_projection(&self) -> serde_json::Value {
@@ -917,7 +979,10 @@ impl Context<'_> {
             && proof.after.as_ref() == Some(&proof.before)
             && self.observed_checks.iter().any(|check| {
                 check.criterion_id == proof.criterion_id
-                    && Some(check.exit_code) == proof.exit_code
+                    && check.exit_code == proof.exit_code
+                    && check
+                        .execution_id
+                        .is_none_or(|id| id == exchange.intent.execution_id)
                     && ((check.matches_run_baseline && &proof.before == self.baseline)
                         || (check.matches_workspace && &proof.before == self.workspace))
             })
@@ -966,6 +1031,7 @@ impl Context<'_> {
 
     pub(crate) fn can_use_completion_only(&self) -> bool {
         self.recovery_start.is_none()
+            && !self.solution_pending
             && !self.task.acceptance_criteria.is_empty()
             && self.missing_criteria.is_empty()
     }
@@ -982,9 +1048,11 @@ impl Context<'_> {
     }
 
     pub(crate) fn instruction_docs(instructions: Option<&str>) -> Vec<&str> {
-        instructions
-            .unwrap_or_default()
-            .split("](")
+        let instructions = instructions.unwrap_or_default();
+        let root = instructions
+            .split_once(IMPORTED_PROJECT_INSTRUCTIONS)
+            .map_or(instructions, |(root, _)| root);
+        root.split("](")
             .skip(1)
             .filter_map(|reference| reference.split_once(')').map(|(path, _)| path))
             .filter(|path| {
@@ -1147,9 +1215,10 @@ impl Context<'_> {
             }
         }
         if self.profile.stages_cli_dependency()
-            && self.observed_checks.iter().any(|check| {
-                check.criterion_id == "compile" && check.matches_workspace && check.exit_code == 0
-            })
+            && self
+                .observed_checks
+                .iter()
+                .any(|check| check.criterion_id == "compile" && check.passed_on_workspace())
             && let Some(path) = evidence["dependency_method"]["path"]
                 .as_str()
                 .map(str::to_owned)
@@ -1361,9 +1430,9 @@ impl Context<'_> {
 
     pub(crate) fn regression_ready(&self) -> bool {
         let current_pass = |id: &str| {
-            self.observed_checks.iter().any(|check| {
-                check.criterion_id == id && check.matches_workspace && check.exit_code == 0
-            })
+            self.observed_checks
+                .iter()
+                .any(|check| check.criterion_id == id && check.passed_on_workspace())
         };
         self.profile.regression_creation_ready(current_pass)
             && self.pending_file_missing()
@@ -1721,6 +1790,7 @@ impl Context<'_> {
                     PromptItem::ToolResult {
                         call_id: &call.call_id,
                         result: present(offset, exchange),
+                        exchange: Some(exchange),
                     }
                 }));
             } else {
@@ -1826,7 +1896,7 @@ impl Context<'_> {
                 self.discovery_streak, self.remaining_tool_calls, self.remaining_tokens
             ).into()));
         }
-        if !self.task.acceptance_criteria.is_empty() && self.missing_criteria.is_empty() {
+        if self.can_use_completion_only() {
             items.push(PromptItem::Feedback(VERIFIED_INSTRUCTIONS.into()));
         }
         if self.remaining_tool_calls == 0 {
@@ -1881,7 +1951,7 @@ impl Context<'_> {
         self.recovery_start.is_none()
             && self.changed_paths.is_empty()
             && self.observed_checks.iter().any(|check| {
-                check.exit_code != 0
+                check.exit_code.is_some_and(|code| code != 0)
                     && check.matches_workspace
                     && check.matches_run_baseline
                     && check
@@ -2196,18 +2266,32 @@ pub(crate) fn successful_discovery(exchange: &ToolExchange) -> bool {
         )
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub(crate) struct ObservedCheck<'a> {
     pub criterion_id: &'a str,
-    pub exit_code: i32,
+    pub exit_code: Option<i32>,
     pub matches_run_baseline: bool,
     pub matches_workspace: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub acceptance_gap: Option<MissingReason>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub execution_id: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cargo_test: Option<&'a CargoTestEvidence>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub no_tests_executed: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub current_untrusted_log_tail: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub failure_before_first_recorded_edit: Option<PreEditFailure<'a>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub repeated_failure: Option<RepeatedFailure<'a>>,
+}
+
+impl ObservedCheck<'_> {
+    fn passed_on_workspace(&self) -> bool {
+        self.matches_workspace && self.exit_code == Some(0) && self.acceptance_gap.is_none()
+    }
 }
 
 #[derive(Serialize)]
@@ -2221,13 +2305,13 @@ pub(crate) struct HistoricalBaselineFailure<'a> {
     pub artifacts: &'a [Artifact],
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub(crate) struct RepeatedFailure<'a> {
     pub attempts: usize,
     pub latest_untrusted_log_tail: &'a str,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub(crate) struct PreEditFailure<'a> {
     pub exit_code: i32,
     pub workspace_fingerprint: &'a str,
@@ -2248,9 +2332,9 @@ fn present_exchange_result(
     inline_limit: Option<usize>,
     check_replay: CheckReplay,
 ) -> Cow<'_, ToolResult> {
+    let source = source_view::observed_read(exchange).map(|(_, _, source)| source);
     if profile.uses_source_view()
-        && let Some((_, _, source)) = source_view::observed_read(exchange)
-        && !source.is_empty()
+        && let Some(source) = source.filter(|source| !source.is_empty())
     {
         let inline = inline_limit.map_or("", |limit| source_view::complete_prefix(source, limit));
         if inline_limit.is_none() || !inline.is_empty() {
@@ -2260,6 +2344,9 @@ fn present_exchange_result(
             } else {
                 format!("version_id={version_id}\n{inline}")
             };
+            if let Some(page) = source_view::shortened_read_page(source, inline) {
+                result.file_read_page = Some(Box::new(page));
+            }
             result.file_read_sha256 = None;
             result.artifacts.clear();
             return Cow::Owned(result);
@@ -2287,7 +2374,7 @@ fn present_exchange_result(
     } else {
         (limit, ARTIFACT_PREVIEW_NOTE)
     };
-    let mut result = present_result(&exchange.result, limit, note);
+    let mut result = present_result(&exchange.result, limit, note, source);
     if !matches!(check_replay, CheckReplay::Full) {
         // Observed checks records the exit and workspace relation. Keep the diagnostic and artifacts.
         result.to_mut().verification_evidence = None;
@@ -2295,6 +2382,12 @@ fn present_exchange_result(
     if exchange.result.file_read_sha256.is_some() {
         let output = result.to_mut();
         output.file_read_sha256 = None;
+        if profile.uses_solution() && matches!(exchange.intent.call, ToolCall::ReadFile { .. }) {
+            output.output = format!(
+                "read_execution_id={}\n{}",
+                exchange.intent.execution_id, output.output
+            );
+        }
         if source_read {
             let source = output
                 .output
@@ -2337,18 +2430,29 @@ fn present_result<'a>(
     result: &'a ToolResult,
     limit: Option<usize>,
     note: &str,
+    source: Option<&str>,
 ) -> Cow<'a, ToolResult> {
     let Some(limit) =
         limit.filter(|limit| result.output.len() > *limit && !result.artifacts.is_empty())
     else {
         return Cow::Borrowed(result);
     };
-    let mut boundary = limit;
-    while !result.output.is_char_boundary(boundary) {
-        boundary -= 1;
-    }
     let mut compacted = result.clone();
-    compacted.output = format!("{}{note}", &result.output[..boundary]);
+    if let Some(source) = source.filter(|source| !source.is_empty())
+        && let Some((header, _)) = result.output.split_once('\n')
+    {
+        let shown = source_view::complete_prefix(source, limit.saturating_sub(header.len() + 1));
+        compacted.output = format!("{header}\n{shown}{note}");
+        if let Some(page) = source_view::shortened_read_page(source, shown) {
+            compacted.file_read_page = Some(Box::new(page));
+        }
+    } else {
+        let mut boundary = limit;
+        while !result.output.is_char_boundary(boundary) {
+            boundary -= 1;
+        }
+        compacted.output = format!("{}{note}", &result.output[..boundary]);
+    }
     Cow::Owned(compacted)
 }
 
@@ -2364,6 +2468,36 @@ pub struct ModelRequest<'a> {
     pub allow_tools: bool,
 }
 
+impl ModelRequest<'_> {
+    pub(crate) fn presented_reads(
+        &self,
+        history: &[ToolExchange],
+        omitted: usize,
+    ) -> PresentedReads {
+        let mut reads = PresentedReads::default();
+        if !self.allow_tools || !self.tools.iter().any(|tool| tool.name == "read_file") {
+            return reads;
+        }
+        for item in &self.items {
+            match item {
+                PromptItem::Observation(observation) => {
+                    reads.record_receipt(observation.exchange, &observation.result)
+                }
+                PromptItem::ToolResult {
+                    result,
+                    exchange: Some(exchange),
+                    ..
+                } => reads.record_receipt(exchange, result),
+                PromptItem::SourceView(view) | PromptItem::ExactEditSource { view, .. } => {
+                    reads.record_view(view, history, omitted)
+                }
+                _ => {}
+            }
+        }
+        reads
+    }
+}
+
 #[derive(Serialize)]
 #[serde(tag = "kind", content = "value", rename_all = "snake_case")]
 pub enum PromptItem<'a> {
@@ -2376,6 +2510,8 @@ pub enum PromptItem<'a> {
     ToolResult {
         call_id: &'a str,
         result: Cow<'a, ToolResult>,
+        #[serde(skip)]
+        exchange: Option<&'a ToolExchange>,
     },
     Observation(PriorObservation<'a>),
     SourceView(SourceView<'a>),
@@ -2398,6 +2534,26 @@ pub struct PriorObservation<'a> {
     result: Cow<'a, ToolResult>,
 }
 
+fn has_tool_result(items: &[PromptItem<'_>], entry: &ToolExchange) -> bool {
+    items.iter().any(|item| match item {
+        PromptItem::Observation(observation) => {
+            std::ptr::eq(observation.exchange, entry)
+                && observation.result.diagnostics == entry.result.diagnostics
+        }
+        PromptItem::ToolResult {
+            call_id, result, ..
+        } => {
+            result.diagnostics == entry.result.diagnostics
+                && entry
+                    .intent
+                    .replay
+                    .as_ref()
+                    .is_some_and(|replay| replay.call.call_id == *call_id)
+        }
+        _ => false,
+    })
+}
+
 impl<'a> PriorObservation<'a> {
     pub(crate) fn from_result(exchange: &'a ToolExchange, result: Cow<'a, ToolResult>) -> Self {
         Self { exchange, result }
@@ -2411,10 +2567,28 @@ impl Serialize for PriorObservation<'_> {
         let call = match &intent.call {
             ToolCall::WriteFile { path, .. } => json!({"tool": "write_file", "path": path}),
             ToolCall::EditFile { path, .. } => json!({"tool": "edit_file", "path": path}),
+            ToolCall::EditLines {
+                version_id,
+                start_line,
+                end_line,
+                ..
+            } => json!({"tool": "edit_lines", "version_id": version_id,
+                        "start_line": start_line, "end_line": end_line}),
+            ToolCall::EditLineRanges { version_id, edits } => {
+                let ranges: Vec<_> = edits
+                    .iter()
+                    .map(|edit| json!({"start_line":edit.start_line, "end_line":edit.end_line}))
+                    .collect();
+                json!({"tool": "edit_line_ranges", "version_id": version_id, "edits": ranges})
+            }
             ToolCall::ApplyPatch { edits } => {
                 let paths: Vec<_> = edits.iter().map(|edit| &edit.path).collect();
                 json!({"tool": "apply_patch", "paths": paths})
             }
+            ToolCall::RejectedCall { name, arguments } => json!({
+                "tool": name, "untrusted_rejected_arguments": arguments,
+                "executed": false
+            }),
             call => serde_json::to_value(call).map_err(serde::ser::Error::custom)?,
         };
         json!({"call": call, "effect": intent.effect, "result": self.result}).serialize(serializer)
@@ -2424,6 +2598,57 @@ impl Serialize for PriorObservation<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_root_links_are_available_as_project_guide_routes() {
+        let instructions = format!(
+            "[Guide](docs/design.md){IMPORTED_PROJECT_INSTRUCTIONS}[Example relative to the import](examples.md)"
+        );
+        assert_eq!(
+            Context::instruction_docs(Some(&instructions)),
+            ["docs/design.md"]
+        );
+    }
+
+    #[test]
+    fn portable_line_edit_keeps_locations_and_effect_without_replacement_text() {
+        use crate::ports::{FileChange, LineReplacement, ToolIntent};
+
+        let exchange = ToolExchange {
+            intent: ToolIntent {
+                execution_id: "edit".into(),
+                batch_id: None,
+                replay: None,
+                call: ToolCall::EditLineRanges {
+                    version_id: 7,
+                    edits: vec![LineReplacement {
+                        start_line: 3,
+                        end_line: 4,
+                        new: "large replacement body".into(),
+                    }],
+                },
+                effect: Effect::Files(vec![FileChange {
+                    path: "src/fixture.rs".into(),
+                    before: Some("old".into()),
+                    after: "new".into(),
+                    preserve_displaced: false,
+                }]),
+            },
+            result: ToolResult::new(ToolStatus::Ok, "Write settled"),
+        };
+        let observation = serde_json::to_value(PriorObservation::from_result(
+            &exchange,
+            Cow::Borrowed(&exchange.result),
+        ))
+        .unwrap();
+        assert_eq!(observation["call"]["version_id"], 7);
+        assert_eq!(
+            observation["call"]["edits"],
+            json!([{"start_line":3,"end_line":4}])
+        );
+        assert_eq!(observation["effect"]["files"][0]["after"], "new");
+        assert!(!observation.to_string().contains("large replacement body"));
+    }
 
     #[test]
     fn remaining_description_guidance_requires_an_explicit_update() {
@@ -2459,7 +2684,13 @@ mod tests {
             revision: 1,
             goal: "Reproduce the defect before editing.".into(),
             constraints: vec![],
-            acceptance_criteria: vec![],
+            acceptance_criteria: vec![crate::task::AcceptanceCriterion {
+                id: "behavior".into(),
+                requirement: "Check the user-observable behavior.".into(),
+                argv: vec!["check".into()],
+                kind: None,
+                after_write: None,
+            }],
             allowed_commands: vec![],
         };
         let current = Snapshot {
@@ -2468,9 +2699,13 @@ mod tests {
         };
         let checks = [ObservedCheck {
             criterion_id: "behavior",
-            exit_code: 0,
+            exit_code: Some(0),
             matches_run_baseline: false,
             matches_workspace: true,
+            acceptance_gap: None,
+            execution_id: None,
+            cargo_test: None,
+            no_tests_executed: false,
             current_untrusted_log_tail: None,
             failure_before_first_recorded_edit: Some(PreEditFailure {
                 exit_code: 1,
@@ -2480,7 +2715,7 @@ mod tests {
         }];
         let context = Context {
             task: &task,
-            project_instructions: None,
+            project_instructions: Some("Preserve the project regression policy."),
             baseline: &current,
             workspace: &current,
             changed_paths: &[],
@@ -2498,7 +2733,9 @@ mod tests {
             profile: ProfileId::OpenAiResponsesV9,
             tools: &[],
             feedback: "",
-            last_turn_hit_output_limit: false,
+            retrying_truncated_output: false,
+            solution_pending: false,
+            solution_edits_pending: false,
             omitted_tool_exchanges: 0,
             source_history_start: 0,
             history: &[],
@@ -2510,9 +2747,19 @@ mod tests {
             "prior_review_finding": "Correct the boundary.",
             "edits": [{"old": "before", "new": "after"}],
         });
+        assert!(context.can_use_completion_only());
+        let remaining_step = Context {
+            solution_pending: true,
+            solution_edits_pending: false,
+            ..context
+        };
+        assert!(!remaining_step.can_use_completion_only());
         for formatted in [false, true] {
             delta["format_verified_unchanged"] = json!(formatted);
             let request = context.review_closeout_request(&delta, 2048);
+            let wire = serde_json::to_string(&request).unwrap();
+            assert!(wire.contains(task.goal.as_str()));
+            assert!(wire.contains("Preserve the project regression policy."));
             assert!(!request.allow_tools);
             assert_eq!(request.max_output_tokens, 1536);
             assert!(
@@ -2535,6 +2782,53 @@ mod tests {
                 )
             );
         }
+
+        let mut task = task.clone();
+        task.acceptance_criteria[0].kind = Some(crate::task::AcceptanceKind::CargoTest {
+            name: "parse::quote".into(),
+        });
+        let unproved = [ObservedCheck {
+            acceptance_gap: Some(MissingReason::EvidenceUnavailable),
+            execution_id: Some("unproved-zero"),
+            ..checks[0].clone()
+        }];
+        let context = Context {
+            task: &task,
+            observed_checks: &unproved,
+            ..context
+        };
+        let request = context.review_closeout_request(&delta, 2048);
+        assert!(
+            matches!(request.items.get(1), Some(PromptItem::VerifiedCloseout(evidence))
+                if serde_json::from_str::<serde_json::Value>(evidence).is_ok_and(|facts| {
+                    facts["passing_checks_on_current_workspace"] == json!([])
+                })
+            )
+        );
+        assert_eq!(
+            context.task_requirements()["acceptance_criteria"][0]["kind"]["cargo_test"]["name"],
+            "parse::quote"
+        );
+
+        let test = CargoTestEvidence {
+            name: "parse::quote".into(),
+            status: crate::ports::CargoTestStatus::Passed,
+        };
+        let proved = [ObservedCheck {
+            cargo_test: Some(&test),
+            execution_id: Some("current-proof"),
+            ..checks[0].clone()
+        }];
+        let context = Context {
+            observed_checks: &proved,
+            ..context
+        };
+        assert_eq!(
+            context.review_check_evidence(),
+            [
+                json!({"criterion_id":"behavior","exit_code":0,"execution_id":"current-proof","cargo_test":test})
+            ]
+        );
     }
 
     #[test]
@@ -2685,7 +2979,9 @@ mod tests {
             profile,
             tools: &[],
             feedback: "",
-            last_turn_hit_output_limit: false,
+            retrying_truncated_output: false,
+            solution_pending: false,
+            solution_edits_pending: false,
             omitted_tool_exchanges: 0,
             source_history_start: 0,
             history: &[],
@@ -2757,7 +3053,9 @@ mod tests {
             profile,
             tools: &[],
             feedback: "",
-            last_turn_hit_output_limit: false,
+            retrying_truncated_output: false,
+            solution_pending: false,
+            solution_edits_pending: false,
             omitted_tool_exchanges: 0,
             source_history_start: 0,
             history: &[],
@@ -2838,6 +3136,8 @@ mod tests {
             before: snapshot.clone(),
             after: Some(snapshot.clone()),
             no_tests_executed: false,
+            cargo_test: None,
+            isolated_input: None,
             legacy: false,
         }));
         let history = [
@@ -2873,9 +3173,13 @@ mod tests {
             missing_criteria: &["regression".into()],
             observed_checks: &[ObservedCheck {
                 criterion_id: "regression",
-                exit_code: 1,
+                exit_code: Some(1),
                 matches_run_baseline: true,
                 matches_workspace: true,
+                acceptance_gap: None,
+                execution_id: None,
+                cargo_test: None,
+                no_tests_executed: false,
                 current_untrusted_log_tail: None,
                 failure_before_first_recorded_edit: None,
                 repeated_failure: None,
@@ -2892,7 +3196,9 @@ mod tests {
             profile,
             tools: &profile.tools(true),
             feedback: "",
-            last_turn_hit_output_limit: false,
+            retrying_truncated_output: false,
+            solution_pending: false,
+            solution_edits_pending: false,
             omitted_tool_exchanges: 0,
             source_history_start: 0,
             history: &history,
@@ -3071,7 +3377,9 @@ mod tests {
             profile,
             tools: &profile.tools(false),
             feedback: "",
-            last_turn_hit_output_limit: false,
+            retrying_truncated_output: false,
+            solution_pending: false,
+            solution_edits_pending: false,
             omitted_tool_exchanges: 0,
             source_history_start: 0,
             history: &history,
@@ -3105,6 +3413,63 @@ mod tests {
         assert!(encoded.contains("\"version_id\":1"));
         assert!(encoded.contains("8 successful discovery calls"));
         assert!(encoded.contains("12 tool calls and 45000 tokens remain"));
+    }
+
+    #[test]
+    fn source_view_read_cursor_starts_at_the_first_line_hidden_from_the_model() {
+        use crate::ports::FileReadPage;
+
+        let mut result = ToolResult::new(
+            ToolStatus::Ok,
+            "src/lib.rs sha256=digest\n15 | visible\n16 | missing evidence\n17 | next\n\n[preview truncated]",
+        );
+        result.file_read_sha256 = Some(Box::new(FileReadDigest("digest".into())));
+        result.file_read_page = Some(Box::new(FileReadPage {
+            first_line: 15,
+            last_complete_line: Some(17),
+            next_start_line: Some(18),
+            oversized_line: None,
+        }));
+        let exchange = ToolExchange {
+            intent: ToolIntent {
+                execution_id: "read".into(),
+                batch_id: None,
+                call: ToolCall::ReadFile {
+                    path: "src/lib.rs".into(),
+                    start_line: Some(15),
+                    end_line: Some(30),
+                },
+                effect: Effect::ReadOnly,
+                replay: None,
+            },
+            result,
+        };
+        let source_view = |limit| {
+            present_exchange_result(
+                &exchange,
+                None,
+                ProfileId::OpenAiResponsesV9,
+                42,
+                limit,
+                CheckReplay::Full,
+            )
+        };
+        let projected = source_view(Some("15 | visible\n".len()));
+        let page = projected.file_read_page.as_deref().unwrap();
+        assert_eq!(page.last_complete_line, Some(15));
+        assert_eq!(page.next_start_line, Some(16));
+        assert!(!projected.output.contains("missing evidence"));
+
+        let reference_only = source_view(None);
+        let page = reference_only.file_read_page.as_deref().unwrap();
+        assert_eq!(page.last_complete_line, None);
+        assert_eq!(page.next_start_line, Some(15));
+        let full = source_view(Some(1024));
+        assert_eq!(full.file_read_page, exchange.result.file_read_page);
+        assert_eq!(
+            exchange.result.file_read_page.unwrap().next_start_line,
+            Some(18)
+        );
     }
 
     #[test]
@@ -3145,6 +3510,9 @@ mod tests {
         assert!(v3.output.ends_with(FILE_PREVIEW_NOTE));
         assert!(v3.artifacts.is_empty());
         assert!(v3.file_read_sha256.is_none());
+        let page = v3.file_read_page.as_deref().unwrap();
+        assert_eq!(page.last_complete_line, Some(1));
+        assert_eq!(page.next_start_line, Some(2));
         let v2 = present_exchange_result(
             &exchange,
             None,
@@ -3157,26 +3525,27 @@ mod tests {
         assert_eq!(v2.artifacts, exchange.result.artifacts);
         assert_eq!(exchange.result.artifacts[0].id, "full-source");
         assert!(exchange.result.file_read_sha256.is_some());
+        assert!(exchange.result.file_read_page.is_none());
     }
 
     #[test]
     fn compact_tool_result_keeps_the_artifact_and_original_evidence() {
         let mut result = ToolResult::new(ToolStatus::Error, "ok é source");
         assert!(matches!(
-            present_result(&result, Some(4), ARTIFACT_PREVIEW_NOTE),
+            present_result(&result, Some(4), ARTIFACT_PREVIEW_NOTE, None),
             Cow::Borrowed(_)
         ));
         let snapshot = Snapshot {
             fingerprint: "current".into(),
             head: None,
         };
-        result.verification = Some(snapshot);
+        result.verification = Some(Box::new(snapshot));
         result.artifacts.push(Artifact {
             id: "source".into(),
             bytes: 12,
             truncated: false,
         });
-        let preview = present_result(&result, Some(4), ARTIFACT_PREVIEW_NOTE);
+        let preview = present_result(&result, Some(4), ARTIFACT_PREVIEW_NOTE, None);
         assert!(
             preview
                 .output
@@ -3265,7 +3634,9 @@ mod tests {
             profile: ProfileId::BaselineV1,
             tools: &tools,
             feedback: "Keep this correction",
-            last_turn_hit_output_limit: false,
+            retrying_truncated_output: false,
+            solution_pending: false,
+            solution_edits_pending: false,
             omitted_tool_exchanges: 0,
             source_history_start: 0,
             history: &history,

@@ -9,6 +9,7 @@ use crate::{
 
 mod arguments;
 pub use arguments::decode_submission;
+pub(crate) use arguments::diagnose;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -83,6 +84,8 @@ pub struct Step {
     pub behavior: String,
     pub entrypoint: String,
     pub paths: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub required_edits: Vec<String>,
     pub evidence_ids: Vec<String>,
     pub criterion_id: String,
     pub behavior_check: Option<BehaviorCheck>,
@@ -203,6 +206,7 @@ pub(crate) fn spec() -> ToolSpec {
     let step = object(
         json!({"id":string,"covers":array(string.clone(),16),"behavior":string,
                "entrypoint":{"type":"string","minLength":1,"description":"An existing workspace-relative file path included in both paths and the cited source evidence."},"paths":array(string.clone(),6),"evidence_ids":array(string.clone(),6),
+               "required_edits":{"type":"array","items":string,"maxItems":6,"description":"Optional subset of paths that must each have a confirmed net edit before the step can automatically verify or finish. Declare it for coupled multi-file changes."},
                "criterion_id":string,"behavior_check":{"anyOf":[registered,authorized,{"type":"null"}]},
                "gap":{"anyOf":[gap,{"type":"null"}]}}),
         &[

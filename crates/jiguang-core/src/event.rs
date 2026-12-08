@@ -4,9 +4,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     completion::MissingCheck,
-    context::{checkpoint::ContextCheckpoint, same_batch},
+    context::{
+        checkpoint::{ContextCheckpoint, final_file_read_batch},
+        same_batch,
+    },
     model::{
-        CachePrefixTrace, CacheUsage, InputSample, ModelError, ReplayRef, TokenReservation, Usage,
+        CachePrefixTrace, CacheUsage, InputSample, ModelError, ModelErrorKind, ReplayRef,
+        TokenReservation, Usage,
     },
     ports::{PlannedTool, Snapshot, ToolCall, ToolExchange, ToolIntent, ToolResult, ToolStatus},
     profile::ProfileId,
@@ -15,7 +19,8 @@ use crate::{
         contract_review::{ReviewFinding, ReviewUsage},
         input_calibration::InputCalibration,
     },
-    task::Task,
+    task::{AcceptanceCriterion, Task},
+    tool_validation::{RecoveryProgress, RejectedToolBatch},
 };
 
 mod tool_projection;
@@ -40,6 +45,8 @@ pub enum Event {
     ModelStarted {
         attempt: u64,
         input_bytes: usize,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tool_recovery_batch: Option<String>,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         completion_only: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -56,6 +63,8 @@ pub enum Event {
         error: Option<ModelError>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         input_sample: Option<InputSample>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tool_rejection: Option<Box<ToolRejection>>,
     },
     ToolBatchAccepted {
         batch_id: String,
@@ -69,6 +78,10 @@ pub enum Event {
     },
     ToolStarted {
         intent: ToolIntent,
+    },
+    IsolatedVerificationObserved {
+        execution_id: String,
+        result: ToolResult,
     },
     ToolUncertain {
         execution_id: String,
@@ -100,6 +113,15 @@ pub enum Event {
     RunSettled {
         report: RunReport,
     },
+}
+
+/// Settlement of a decoded, non-executed model batch.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ToolRejection {
+    pub batch: RejectedToolBatch,
+    pub assistant_replay: Option<ReplayRef>,
+    pub replay_version: u32,
+    pub replay_client: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -162,6 +184,7 @@ pub trait EventStore {
 pub(crate) struct BaselineFailure {
     pub history_index: usize,
     pub event_seq: u64,
+    pub criterion: AcceptanceCriterion,
 }
 
 #[derive(Default)]
@@ -193,6 +216,21 @@ impl ResumeGuidance {
     }
 }
 
+pub(crate) struct OutputLimitRecovery {
+    pub(crate) reserved_output: Option<u64>,
+}
+
+pub(crate) enum ContextLimitRecovery {
+    Retry {
+        rejected_input_bytes: usize,
+        rejected_input_tokens: Option<u64>,
+    },
+    InFlight,
+    Blocked {
+        message: String,
+    },
+}
+
 pub struct Ledger {
     pub task: Task,
     pub version: u64,
@@ -200,10 +238,12 @@ pub struct Ledger {
     pub run: Option<Run>,
     pub report: Option<RunReport>,
     pub pending: Option<ToolIntent>,
+    pub(crate) pending_isolated_verification: Option<ToolResult>,
     pub pending_observation: Option<ToolResult>,
     pub recovery_observation: Option<ToolResult>,
     pub pending_batch: Option<PendingBatch>,
     pub history: Vec<ToolExchange>,
+    pub(crate) tool_recovery: RecoveryProgress,
     pub(crate) context_checkpoint: Option<ContextCheckpoint>,
     pub(crate) baseline_failures: HashMap<String, BaselineFailure>,
     initial_baseline_open: bool,
@@ -215,10 +255,12 @@ pub struct Ledger {
     run_estimated_tokens: u64,
     run_unmeasured_requests: u64,
     pending_reservation: Option<TokenReservation>,
+    pending_input_bytes: Option<usize>,
+    pub(crate) context_limit_recovery: Option<ContextLimitRecovery>,
     pub(crate) review_usage: ReviewUsage,
     pub(crate) input_calibration: InputCalibration,
     pub(crate) invalid_reply_feedback: String,
-    pub(crate) last_turn_hit_output_limit: bool,
+    pub(crate) output_limit_recovery: Option<OutputLimitRecovery>,
     resume_guidance: ResumeGuidance,
     in_contract_review: bool,
     pub(crate) last_review_edit: Option<usize>,
@@ -273,10 +315,12 @@ impl Ledger {
             run: None,
             report: None,
             pending: None,
+            pending_isolated_verification: None,
             pending_observation: None,
             recovery_observation: None,
             pending_batch: None,
             history: Vec::new(),
+            tool_recovery: RecoveryProgress::default(),
             context_checkpoint: None,
             baseline_failures: HashMap::new(),
             initial_baseline_open: false,
@@ -288,10 +332,12 @@ impl Ledger {
             run_estimated_tokens: 0,
             run_unmeasured_requests: 0,
             pending_reservation: None,
+            pending_input_bytes: None,
+            context_limit_recovery: None,
             review_usage: ReviewUsage::default(),
             input_calibration: InputCalibration::new(true),
             invalid_reply_feedback: String::new(),
-            last_turn_hit_output_limit: false,
+            output_limit_recovery: None,
             resume_guidance: ResumeGuidance::default(),
             in_contract_review: false,
             last_review_edit: None,
@@ -344,11 +390,6 @@ impl Ledger {
     }
 
     fn validate_context_checkpoint(&self, checkpoint: &ContextCheckpoint) -> Result<(), String> {
-        let through = checkpoint.through_exchange;
-        let previous = self
-            .context_checkpoint
-            .as_ref()
-            .map_or(0, |item| item.through_exchange);
         if checkpoint.event_cursor != self.version
             || checkpoint.task_revision != self.task.revision
             || self.run.is_none()
@@ -356,14 +397,31 @@ impl Ledger {
             || self.pending_batch.is_some()
             || self.pending_reservation.is_some()
             || self.recovery_start.is_some()
-            || through <= previous
-            || through >= self.history.len()
-            || checkpoint.native_history_start != self.history.len()
-            || same_batch(&self.history[through - 1], &self.history[through])
+            || !self.advances_context_checkpoint(checkpoint)
         {
             return Err("Context checkpoint must advance to a settled tool batch boundary.".into());
         }
         Ok(())
+    }
+
+    fn advances_context_checkpoint(&self, checkpoint: &ContextCheckpoint) -> bool {
+        let through = checkpoint.through_exchange;
+        let native_from = checkpoint.native_history_start;
+        let (previous, previous_native) = self.context_checkpoint.as_ref().map_or((0, 0), |item| {
+            (item.through_exchange, item.native_history_start)
+        });
+        if native_from != self.history.len()
+            || through > native_from
+            || through < previous
+            || (through == previous && native_from <= previous_native)
+        {
+            return false;
+        }
+        if through == native_from {
+            return through > previous
+                && final_file_read_batch(&self.history[previous..]).is_some();
+        }
+        through == 0 || !same_batch(&self.history[through - 1], &self.history[through])
     }
 
     pub fn record(
@@ -389,6 +447,61 @@ impl Ledger {
         self.apply(envelope)
     }
 
+    fn settle_output_limit(
+        &mut self,
+        error: Option<&ModelError>,
+        reservation: Option<TokenReservation>,
+    ) -> bool {
+        let truncated = error.is_some_and(ModelError::hit_output_limit);
+        if truncated {
+            let previous = self
+                .output_limit_recovery
+                .as_ref()
+                .and_then(|recovery| recovery.reserved_output);
+            let current = reservation.map(|reservation| reservation.output_tokens);
+            self.output_limit_recovery = Some(OutputLimitRecovery {
+                reserved_output: previous.max(current),
+            });
+        } else if error.is_none() {
+            // A usable reply closes the outstanding model turn.
+            self.output_limit_recovery = None;
+        }
+        truncated
+    }
+
+    fn settle_context_limit(
+        &mut self,
+        error: Option<&ModelError>,
+        reservation: Option<TokenReservation>,
+    ) {
+        let input = self.pending_input_bytes.take();
+        match (self.context_limit_recovery.as_ref(), error, input) {
+            (_, None, _) => self.context_limit_recovery = None,
+            (Some(ContextLimitRecovery::InFlight), Some(error), _) => {
+                self.context_limit_recovery = Some(ContextLimitRecovery::Blocked {
+                    message: format!("context_limit: {}", error.message),
+                });
+            }
+            (None, Some(error), Some(rejected_input_bytes))
+                if error.kind == ModelErrorKind::ContextLimit && rejected_input_bytes > 0 =>
+            {
+                let rejected_input_tokens = reservation
+                    .filter(|item| {
+                        !matches!(
+                            item.input.method,
+                            crate::model::InputEstimateMethod::EncodedBytes
+                        )
+                    })
+                    .map(|item| item.input.tokens);
+                self.context_limit_recovery = Some(ContextLimitRecovery::Retry {
+                    rejected_input_bytes,
+                    rejected_input_tokens,
+                });
+            }
+            _ => {}
+        }
+    }
+
     pub(crate) fn apply(&mut self, envelope: Envelope) -> Result<(), String> {
         if envelope.schema_version != 1
             || envelope.seq != self.version + 1
@@ -402,7 +515,10 @@ impl Ledger {
                 self.validate_revision(&task)?;
                 self.task = task;
                 self.revision_history_start = self.history.len();
+                self.tool_recovery = RecoveryProgress::default();
                 self.context_checkpoint = None;
+                self.context_limit_recovery = None;
+                self.output_limit_recovery = None;
                 self.last_review_edit = None;
                 self.unchanged_review_format = None;
                 self.review_finding = None;
@@ -412,12 +528,7 @@ impl Ledger {
                     return Err("Run is bound to the wrong task revision.".into());
                 }
                 self.resumed_discovery_start = self.reusable_discovery_start(&run);
-                if self.run.is_some()
-                    && self
-                        .current_report()
-                        .and_then(|report| report.workspace_snapshot.as_ref())
-                        != Some(&run.baseline)
-                {
+                if self.run.is_some() && !self.source_matches_baseline(&run) {
                     self.source_history_start = self.history.len();
                 }
                 self.initial_baseline_open = self.run.is_none();
@@ -430,9 +541,14 @@ impl Ledger {
                 self.review_usage.begin_run(same_model_context);
                 self.input_calibration
                     .begin_run(same_model_context && self.pending_reservation.is_none());
+                if self.context_limit_recovery.is_some()
+                    && !(same_model_context && self.continues_context_limit_recovery(&run))
+                {
+                    self.context_limit_recovery = None;
+                }
                 if !same_model_context || !self.resumes_same_snapshot(&run) {
                     self.invalid_reply_feedback.clear();
-                    self.last_turn_hit_output_limit = false;
+                    self.output_limit_recovery = None;
                 }
                 let previous_input = self.run.as_ref().map(|run| run.user_input.as_str());
                 self.resume_guidance
@@ -457,6 +573,8 @@ impl Ledger {
                 self.run_estimated_tokens = 0;
                 self.run_unmeasured_requests = 0;
                 self.pending_reservation = None;
+                self.pending_input_bytes = None;
+                self.tool_recovery.request_started(None);
                 self.in_contract_review = false;
                 self.run_tools = 0;
                 self.run_history_start = self.history.len();
@@ -471,10 +589,19 @@ impl Ledger {
                 contract_review,
                 completion_only,
                 token_reservation,
+                tool_recovery_batch,
                 ..
             } => {
                 self.run_attempts = attempt;
                 self.pending_reservation = token_reservation;
+                self.pending_input_bytes = Some(input_bytes);
+                if matches!(
+                    self.context_limit_recovery,
+                    Some(ContextLimitRecovery::Retry { .. })
+                ) {
+                    self.context_limit_recovery = Some(ContextLimitRecovery::InFlight);
+                }
+                self.tool_recovery.request_started(tool_recovery_batch);
                 self.in_contract_review = contract_review;
                 self.review_usage
                     .begin_request(input_bytes, contract_review, completion_only);
@@ -483,6 +610,7 @@ impl Ledger {
                 usage,
                 error,
                 input_sample,
+                tool_rejection,
                 ..
             } => {
                 let reservation = self.pending_reservation.take();
@@ -493,24 +621,19 @@ impl Ledger {
                     input_sample.is_some(),
                 );
                 self.in_contract_review &= error.is_none();
-                self.last_turn_hit_output_limit =
-                    error.as_ref().is_some_and(ModelError::hit_output_limit);
+                let truncated = self.settle_output_limit(error.as_ref(), reservation);
+                self.settle_context_limit(error.as_ref(), reservation);
                 self.invalid_reply_feedback.clear();
                 if let Some(error) = &error
-                    && (error.kind == crate::model::ModelErrorKind::InvalidOutput
-                        || self.last_turn_hit_output_limit)
+                    && (error.kind == crate::model::ModelErrorKind::InvalidOutput || truncated)
                 {
                     self.invalid_reply_feedback
                         .push_str("Previous model attempt failed: ");
                     self.invalid_reply_feedback
                         .extend(error.message.chars().take(512));
                 }
-                self.review_usage.settle(
-                    usage,
-                    reservation,
-                    error.is_none(),
-                    self.last_turn_hit_output_limit,
-                );
+                self.review_usage
+                    .settle(usage, reservation, error.is_none(), truncated);
                 if let Some(usage) = usage {
                     self.run_tokens = self.run_tokens.saturating_add(usage.total());
                 } else {
@@ -518,6 +641,17 @@ impl Ledger {
                     self.run_estimated_tokens = self
                         .run_estimated_tokens
                         .saturating_add(reservation.map_or(0, TokenReservation::total));
+                }
+                if let Some(rejection) = tool_rejection {
+                    if error.is_some() {
+                        return Err(
+                            "A model settlement cannot be both a model error and a tool rejection."
+                                .into(),
+                        );
+                    }
+                    self.reject_tool_batch(envelope.seq, *rejection)?;
+                } else if error.is_some() {
+                    self.tool_recovery.request_started(None);
                 }
                 if error.is_none() {
                     self.recovery_start = None;
@@ -532,6 +666,12 @@ impl Ledger {
                 self.skip_tool_batch(batch_id, reason)?
             }
             Event::ToolStarted { intent } => self.start_tool(intent)?,
+            Event::IsolatedVerificationObserved {
+                execution_id,
+                result,
+            } => {
+                self.observe_isolated_verification(&execution_id, result)?;
+            }
             Event::ToolUncertain {
                 execution_id,
                 result,
@@ -540,6 +680,7 @@ impl Ledger {
                     .pending
                     .as_ref()
                     .is_none_or(|intent| intent.execution_id != execution_id)
+                    || self.pending_isolated_verification.is_some()
                 {
                     return Err(
                         "Uncertain tool observation does not match a pending intent.".into(),
@@ -557,6 +698,7 @@ impl Ledger {
                     .as_ref()
                     .is_none_or(|intent| intent.execution_id != execution_id)
                     || result.status != ToolStatus::Uncertain
+                    || self.pending_isolated_verification.is_some()
                 {
                     return Err(
                         "Recovery diagnostic does not match an uncertain pending tool.".into(),
@@ -693,6 +835,68 @@ impl Ledger {
 
     pub(crate) fn run_history(&self) -> &[ToolExchange] {
         &self.history[self.run_history_start..]
+    }
+
+    fn source_matches_baseline(&self, run: &Run) -> bool {
+        let Some(report) = self.current_report() else {
+            return false;
+        };
+        if let Some(snapshot) = &report.workspace_snapshot {
+            return snapshot == &run.baseline;
+        }
+        let Some(previous) = self.run.as_ref().filter(|previous| {
+            previous.task_revision == run.task_revision
+                && run.resumed_from.as_deref() == Some(previous.id.as_str())
+        }) else {
+            return false;
+        };
+        if report.outcome != RunOutcome::Interrupted
+            || self.pending.is_some()
+            || self.pending_batch.is_some()
+        {
+            return false;
+        }
+        // A lost owner cannot settle the workspace. Use its baseline if no
+        // tool could change it, or the most recent durable failed check.
+        let Some(entry) = self.run_history().iter().rev().find(|entry| {
+            entry.may_change_workspace() || entry.result.verification_evidence.is_some()
+        }) else {
+            return previous.baseline == run.baseline;
+        };
+        let ToolCall::Verify { criterion_id } = &entry.intent.call else {
+            return false;
+        };
+        self.task
+            .criterion(criterion_id)
+            .and_then(|check| entry.failed_verification(check, run.task_revision))
+            .is_some_and(|proof| proof.before == run.baseline)
+    }
+
+    fn continues_context_limit_recovery(&self, run: &Run) -> bool {
+        let interrupted = self.current_report().is_some_and(|report| {
+            matches!(
+                report.outcome,
+                RunOutcome::Interrupted
+                    | RunOutcome::Cancelled
+                    | RunOutcome::BudgetExhausted
+                    | RunOutcome::Blocked
+            )
+        });
+        if !interrupted || self.pending.is_some() || self.pending_batch.is_some() {
+            return false;
+        }
+        let same_request_settings = self.run.as_ref().is_some_and(|previous| {
+            run.resumed_from.as_deref() == Some(previous.id.as_str())
+                && run.user_input == previous.user_input
+                && run.granted_commands == previous.granted_commands
+                && run.format_on_closeout == previous.format_on_closeout
+                && run.review_before_completion == previous.review_before_completion
+                && run.repair_regression.is_none()
+                && run.budget.input_bytes == previous.budget.input_bytes
+                && run.budget.output_tokens == previous.budget.output_tokens
+                && run.budget.model_policy == previous.budget.model_policy
+        });
+        same_request_settings && self.source_matches_baseline(run)
     }
 
     fn resumes_same_snapshot(&self, run: &Run) -> bool {

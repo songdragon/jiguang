@@ -1,8 +1,9 @@
 use std::{collections::BTreeSet, path::Path};
 
 use crate::{
+    completion,
     event::Ledger,
-    ports::{Snapshot, ToolCall, ToolExchange, ToolStatus},
+    ports::{Snapshot, ToolCall, ToolExchange},
     task::Task,
 };
 
@@ -84,17 +85,11 @@ fn compact_failure(tail: &str, terminal_error: &str) -> String {
 }
 
 fn compiled_after_edit(ledger: &Ledger, run: &Run, workspace: &Snapshot, last_edit: usize) -> bool {
-    let Some(compile) = ledger.task.criterion("compile") else {
+    if run.task_revision != ledger.task.revision {
         return false;
-    };
-    ledger.history[last_edit + 1..].iter().rev().find(|entry| {
-        matches!(&entry.intent.call, ToolCall::Verify { criterion_id } if *criterion_id == compile.id)
-            && entry.result.status != ToolStatus::Skipped
-    }).and_then(|entry| entry.result.verification_evidence.as_deref()).is_some_and(|proof| {
-        proof.criterion_id == compile.id && proof.argv == compile.argv
-            && proof.task_revision == run.task_revision && proof.exit_code == Some(0)
-            && proof.before == *workspace && proof.after.as_ref() == Some(workspace)
-    })
+    }
+    completion::assessments(&ledger.task, &ledger.history[last_edit + 1..], workspace)
+        .any(|(check, assessment)| check.is_compile_check() && assessment.result.is_ok())
 }
 
 fn observed_error_origin(
@@ -181,6 +176,7 @@ fn edit_line(history: &[ToolExchange], index: usize, path: &str) -> Option<(usiz
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ports::ToolStatus;
     use crate::ports::{Effect, FileChange, FileReadDigest, ToolIntent, ToolResult};
 
     fn observed_edit(path: &str) -> ToolExchange {

@@ -1,6 +1,7 @@
 use jiguang_core::{
     context::ModelRequest,
     model::{CacheUsage, InputTokenEstimate, ModelAdapter, ModelError, ModelErrorKind, ModelReply},
+    tool_specs::ToolSpec,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -12,7 +13,8 @@ use std::{
 #[derive(Deserialize)]
 struct BridgeReply {
     turn: Option<jiguang_core::model::ModelTurn>,
-    messages_sse: Option<String>,
+    #[serde(alias = "messages_sse")]
+    sse: Option<String>,
     usage: Option<jiguang_core::model::Usage>,
     assistant_replay: Option<jiguang_core::model::ReplayRef>,
     cache_usage: Option<CacheUsage>,
@@ -63,6 +65,10 @@ impl<A: ModelAdapter> ModelAdapter for Bridge<'_, A> {
         self.adapter.prepare(request)
     }
 
+    fn with_stable_tool_catalog(&self, body: &[u8], catalog: &[ToolSpec]) -> Option<Vec<u8>> {
+        self.adapter.with_stable_tool_catalog(body, catalog)
+    }
+
     fn estimate_input_tokens(&self, body: &[u8]) -> Option<InputTokenEstimate> {
         self.adapter.estimate_input_tokens(body)
     }
@@ -73,6 +79,18 @@ impl<A: ModelAdapter> ModelAdapter for Bridge<'_, A> {
 
     fn cache_prefix_fingerprints(&self, body: &[u8]) -> Vec<String> {
         self.adapter.cache_prefix_fingerprints(body)
+    }
+
+    fn supports_receipt_calibration(&self) -> bool {
+        self.adapter.supports_receipt_calibration()
+    }
+
+    fn estimate_compact_repair_input(&self, body: &[u8]) -> Option<InputTokenEstimate> {
+        self.adapter.estimate_compact_repair_input(body)
+    }
+
+    fn estimate_compact_review_input(&self, body: &[u8]) -> Option<InputTokenEstimate> {
+        self.adapter.estimate_compact_review_input(body)
     }
 
     fn take_request_cache_usage(&mut self) -> Option<CacheUsage> {
@@ -103,7 +121,7 @@ impl<A: ModelAdapter> ModelAdapter for Bridge<'_, A> {
         if let Some(error) = reply.error {
             return Err(error);
         }
-        if let Some(bytes) = reply.messages_sse {
+        if let Some(bytes) = reply.sse {
             let decode = self
                 .decode_sse
                 .ok_or_else(|| bridge_error(&"missing SSE decoder"))?;

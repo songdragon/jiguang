@@ -5,7 +5,6 @@ use super::{Cause, DiagnosticRepair, compiler_location, confirmed_path};
 const DIAGNOSTIC_START: &str = "error[E0425]: cannot find function `";
 
 pub(super) fn from_failure(
-    criterion: &str,
     proof_index: usize,
     failure: &ToolExchange,
     edits: &[ToolExchange],
@@ -26,7 +25,6 @@ pub(super) fn from_failure(
         proof_index,
         cause: Cause::MissingFunction {
             symbol: symbol.into(),
-            criterion: criterion.into(),
         },
     })
 }

@@ -1,13 +1,15 @@
 use std::{collections::VecDeque, future, time::Duration};
 
 use jiguang_core::{
-    context::{ModelRequest, PromptItem},
+    context::{ModelRequest, PromptItem, checkpoint::CheckpointReason},
     event::{BatchStop, Envelope, Event, Ledger},
     model::{
-        InputEstimateMethod, InputTokenEstimate, ModelAdapter, ModelBinding, ModelError,
+        InputEstimateMethod, InputTokenEstimate, MessagesThinking, MessagesVendor, ModelAdapter,
+        ModelBinding, ModelError,
         ModelErrorKind::{self, *},
         ModelReply, ModelTurn, ReplayRef, Usage,
     },
+    model_policy::{BIGMODEL_MESSAGES_ENDPOINT, DEEPSEEK_MESSAGES_ENDPOINT, OPENAI_ENDPOINT},
     ports::{PlannedTool, ToolCall, ToolStatus, WorkControl},
     profile::ProfileId,
     run::{Budget, Run, RunControl, RunOutcome, RunReport, run_task},
@@ -23,6 +25,7 @@ struct Script {
     estimate: Option<u64>,
     prepare_error: Option<ModelErrorKind>,
     history_bytes: usize,
+    observation_bytes: usize,
     signed: bool,
     calibrate: bool,
 }
@@ -47,6 +50,15 @@ fn reply(turn: ModelTurn, tokens: Option<u64>) -> Step {
         usage: tokens.map(usage),
         assistant_replay: None,
     }))
+}
+
+fn discovery_reply(dir: &str) -> Step {
+    reply(
+        ModelTurn::tool(ToolCall::ListFiles {
+            path: Some(dir.into()),
+        }),
+        Some(100),
+    )
 }
 
 fn usage(input_tokens: u64) -> Usage {
@@ -80,6 +92,12 @@ impl ModelAdapter for Script {
         }) {
             bytes.resize(bytes.len() + self.history_bytes, b' ');
         }
+        let observations = request
+            .items
+            .iter()
+            .filter(|item| matches!(item, PromptItem::Observation(_)))
+            .count();
+        bytes.resize(bytes.len() + self.observation_bytes * observations, b' ');
         Ok(bytes)
     }
 
@@ -91,6 +109,7 @@ impl ModelAdapter for Script {
         self.estimate.map(|tokens| InputTokenEstimate {
             tokens,
             method: InputEstimateMethod::EncodedBytes,
+            uncertainty_tokens: 0,
         })
     }
 
@@ -396,8 +415,208 @@ async fn context_shrink_survives_a_successful_reply() {
     assert!(after_success.contains(r#""omitted_tool_exchanges":2"#));
 }
 
+#[tokio::test]
+async fn window_recovery_keeps_the_checkpoint_and_releases_the_retry_byte_cap() {
+    let bindings = [
+        ModelBinding::Responses {
+            model: "gpt-6.2-sol".into(),
+            endpoint: OPENAI_ENDPOINT.into(),
+            api_key_env: None,
+        },
+        ModelBinding::Messages {
+            vendor: MessagesVendor::DeepSeek,
+            model: "deepseek-flash".into(),
+            endpoint: DEEPSEEK_MESSAGES_ENDPOINT.into(),
+            api_key_env: None,
+            thinking: MessagesThinking::Disabled,
+        },
+        ModelBinding::Messages {
+            vendor: MessagesVendor::Anthropic,
+            model: "glm-5.4".into(),
+            endpoint: BIGMODEL_MESSAGES_ENDPOINT.into(),
+            api_key_env: None,
+            thinking: MessagesThinking::Disabled,
+        },
+    ];
+    for binding in bindings {
+        let mut fixture = Harness::new(Budget::for_model(&binding));
+        fixture.run.model = binding;
+        fixture.tools.results.extend([ToolStatus::Ok; 5]);
+        let mut model = Script::new([
+            discovery_reply("one"),
+            discovery_reply("two"),
+            error(ContextLimit, "first context rejection", None),
+            discovery_reply("three"),
+            error(ContextLimit, "second context rejection", None),
+            reply(
+                ModelTurn::tool(ToolCall::WriteFile {
+                    path: "src/main.rs".into(),
+                    contents: "fixed".into(),
+                    expected_sha256: Some("old".into()),
+                }),
+                Some(100),
+            ),
+            reply(verify(), Some(100)),
+            reply(done(), Some(100)),
+        ]);
+        model.observation_bytes = 16_384;
+        let report = fixture.run(&mut model).await;
+        assert_eq!(report.outcome, RunOutcome::Completed, "{}", report.message);
+        assert_eq!(report.steps, 8);
+        assert_eq!(fixture.tools.generation, 1);
+        assert_eq!(report.verified_checks.len(), 1);
+        let first_cap = model.requests[2].len() * 3 / 4;
+        assert!(model.requests[3].len() <= first_cap);
+        assert!(model.requests[4].len() > first_cap);
+        assert!(model.requests[4].contains(r#""context_checkpoint":{"#));
+        assert!(model.requests[5].len() <= model.requests[4].len() * 3 / 4);
+        let checkpoints: Vec<_> = fixture
+            .events()
+            .into_iter()
+            .filter_map(|event| match event {
+                Event::ContextCheckpointed { checkpoint } => {
+                    Some((checkpoint.reason, checkpoint.through_exchange))
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            checkpoints,
+            vec![
+                (CheckpointReason::ProviderContextLimit, 1),
+                (CheckpointReason::ProviderContextLimit, 2)
+            ]
+        );
+    }
+}
+
+#[tokio::test]
+async fn context_rejection_of_the_compact_window_stops_the_same_recovery() {
+    let binding = ModelBinding::Responses {
+        model: "gpt-6.2-sol".into(),
+        endpoint: OPENAI_ENDPOINT.into(),
+        api_key_env: None,
+    };
+    let mut fixture = Harness::new(Budget::for_model(&binding));
+    fixture.run.model = binding;
+    fixture.tools.results.extend([ToolStatus::Ok; 2]);
+    let mut model = Script::new([
+        discovery_reply("one"),
+        discovery_reply("two"),
+        error(ContextLimit, "first context rejection", None),
+        error(ContextLimit, "compact window rejected", None),
+    ]);
+    model.observation_bytes = 16_384;
+    let report = fixture.run(&mut model).await;
+    assert_eq!(report.outcome, RunOutcome::Blocked);
+    assert_eq!(report.message, "context_limit: compact window rejected");
+    assert_eq!(report.steps, 4);
+    assert_eq!(report.tools, 2);
+    assert_eq!(fixture.tools.generation, 0);
+    assert!(model.requests[3].len() <= model.requests[2].len() * 3 / 4);
+}
+
+#[tokio::test]
+async fn resumed_window_recovery_uses_the_durable_rejection_before_sending() {
+    let binding = ModelBinding::Responses {
+        model: "gpt-6.2-sol".into(),
+        endpoint: OPENAI_ENDPOINT.into(),
+        api_key_env: None,
+    };
+    let mut fixture = Harness::new(Budget::for_model(&binding));
+    fixture.run.model = binding;
+    fixture.tools.results.extend([ToolStatus::Ok; 2]);
+    let mut model = Script::new([
+        discovery_reply("one"),
+        discovery_reply("two"),
+        error(ContextLimit, "first context rejection", Some(100)),
+        error(ContextLimit, "compact window rejected", Some(120)),
+    ]);
+    model.observation_bytes = 16_384;
+    assert_eq!(fixture.run(&mut model).await.outcome, RunOutcome::Blocked);
+    let original = fixture.store.0.clone();
+    let rejection_cursors: Vec<_> = original
+        .iter()
+        .enumerate()
+        .filter_map(|(index, event)| {
+            matches!(&event.event, Event::ModelFinished { error: Some(error), .. }
+            if error.kind == ContextLimit)
+            .then_some(index + 1)
+        })
+        .collect();
+    assert_eq!(rejection_cursors.len(), 2);
+    let first_rejection = rejection_cursors[0];
+    let retry_started = original[first_rejection..]
+        .iter()
+        .position(|entry| matches!(entry.event, Event::ModelStarted { .. }))
+        .map(|offset| first_rejection + offset + 1)
+        .unwrap();
+    let previous = fixture.run.clone();
+    let stop = || {
+        reply(
+            ModelTurn::NeedsInput {
+                message: "Recovery observed.".into(),
+            },
+            Some(120),
+        )
+    };
+    for (index, cursor) in rejection_cursors.into_iter().enumerate() {
+        // Replay the exact durable prefix left by a crash after ModelFinished.
+        fixture.store.0 = original[..cursor].to_vec();
+        fixture.ledger = Ledger::replay(fixture.store.0.clone()).unwrap();
+        fixture.run.id = format!("restart-{index}");
+        fixture.run.resumed_from = Some(previous.id.clone());
+        let mut resumed = Script::new([stop()]);
+        resumed.observation_bytes = model.observation_bytes;
+        let report = fixture.run(&mut resumed).await;
+        if index == 0 {
+            assert_eq!(report.outcome, RunOutcome::NeedsInput);
+            assert!(resumed.requests[0].len() <= model.requests[2].len() * 3 / 4);
+            assert!(resumed.requests[0].contains(r#""context_checkpoint":{"#));
+        } else {
+            assert_eq!(report.outcome, RunOutcome::Blocked);
+            assert_eq!(report.message, "context_limit: compact window rejected");
+            assert!(resumed.requests.is_empty());
+        }
+    }
+
+    fixture.store.0 = original[..retry_started].to_vec();
+    fixture.ledger = Ledger::replay(fixture.store.0.clone()).unwrap();
+    fixture.run = Run {
+        id: "restart-with-unknown-retry".into(),
+        resumed_from: Some(previous.id.clone()),
+        ..previous.clone()
+    };
+    let mut resumed = Script::new([]);
+    let report = fixture.run(&mut resumed).await;
+    assert_eq!(report.outcome, RunOutcome::Blocked);
+    assert!(report.message.contains("has no recorded result"));
+    assert!(resumed.requests.is_empty());
+
+    // Changing the target's window invalidates the observed rejection.
+    fixture.store.0 = original[..first_rejection].to_vec();
+    fixture.ledger = Ledger::replay(fixture.store.0.clone()).unwrap();
+    fixture.run = Run {
+        id: "new-window".into(),
+        resumed_from: Some(previous.id.clone()),
+        ..previous
+    };
+    fixture.run.budget.model_policy = fixture
+        .run
+        .budget
+        .model_policy
+        .map(|policy| policy.with_configured_window(128_000));
+    let mut resumed = Script::new([stop()]);
+    resumed.observation_bytes = model.observation_bytes;
+    assert_eq!(
+        fixture.run(&mut resumed).await.outcome,
+        RunOutcome::NeedsInput
+    );
+    assert!(resumed.requests[0].len() > model.requests[2].len() * 3 / 4);
+}
+
 #[tokio::test(start_paused = true)]
-async fn context_shrink_preserves_the_retry_count_and_feedback() {
+async fn context_recovery_does_not_reenter_transient_retries_after_dispatch() {
     let mut fixture = Harness::new(Budget::default());
     fixture.tools.results.push_back(ToolStatus::Error);
     let mut model = Script::new([
@@ -405,16 +624,15 @@ async fn context_shrink_preserves_the_retry_count_and_feedback() {
         error(Retryable, "first", None),
         error(ContextLimit, "shrink", None),
         error(Retryable, "second", None),
-        error(Retryable, "third", None),
     ]);
     model.history_bytes = 12_001;
     let start = Instant::now();
     let report = fixture.run(&mut model).await;
-    assert_eq!(report.outcome, RunOutcome::Failed);
-    assert_eq!(report.message, "third");
+    assert_eq!(report.outcome, RunOutcome::Blocked);
+    assert_eq!(report.message, "context_limit: second");
+    assert_eq!(model.requests.len(), 4);
     assert!(model.requests[3].contains("Previous model attempt failed: first"));
-    assert!(model.requests[4].contains("Previous model attempt failed: second"));
-    assert_eq!(start.elapsed(), Duration::from_millis(750));
+    assert_eq!(start.elapsed(), Duration::from_millis(250));
 }
 
 #[tokio::test(start_paused = true)]
@@ -502,6 +720,186 @@ async fn invalid_output_preserves_reported_usage_and_recovery_context() {
                 && model_error.usage == Some(usage(15))
                 && model_error.message == "Model returned an empty or oversized tool batch.")
     }));
+}
+
+#[tokio::test(start_paused = true)]
+async fn timeout_keeps_the_output_floor_from_the_unresolved_turn() {
+    let mut fixture = truncated_turn_fixture(false);
+    let mut model = truncated_turn_with_timeout();
+    model.steps.push_back(error(
+        Permanent,
+        "unexpected retry below the proven floor",
+        None,
+    ));
+    let report = fixture.run(&mut model).await;
+    assert_eq!(
+        report.outcome,
+        RunOutcome::BudgetExhausted,
+        "{}",
+        report.message
+    );
+    assert_eq!(report.steps, 2);
+    assert_eq!(report.unmeasured_requests, 1);
+    assert_eq!(report.estimated_tokens, 20_192);
+    assert_eq!(fixture.tools.generation, 0);
+}
+
+#[tokio::test(start_paused = true)]
+async fn output_retry_floor_survives_replay_only_for_the_same_snapshot() {
+    for workspace_changed in [false, true] {
+        let mut fixture = truncated_turn_fixture(true);
+        let initial = fixture.run(&mut truncated_turn_with_timeout()).await;
+        assert_eq!(
+            initial.outcome,
+            RunOutcome::BudgetExhausted,
+            "{}",
+            initial.message
+        );
+        assert_eq!(initial.steps, 2);
+
+        fixture.ledger = Ledger::replay(fixture.store.0.clone()).unwrap();
+        fixture.run.resumed_from = Some(fixture.run.id.clone());
+        fixture.run.id = "resume-output-recovery".into();
+        fixture.run.budget.steps = 10;
+        if workspace_changed {
+            fixture.tools.generation += 1;
+            fixture.run.baseline = fixture.tools.current_snapshot();
+        }
+        let mut model = Script::new([reply(
+            ModelTurn::NeedsInput {
+                message: "Captured the next request.".into(),
+            },
+            Some(12_000),
+        )]);
+        model.estimate = Some(12_000);
+        let resumed = fixture.run(&mut model).await;
+
+        if workspace_changed {
+            assert_eq!(
+                resumed.outcome,
+                RunOutcome::NeedsInput,
+                "{}",
+                resumed.message
+            );
+            assert_eq!(resumed.steps, 1);
+            let payload: serde_json::Value = serde_json::from_str(&model.requests[0]).unwrap();
+            assert_eq!(payload["max_output_tokens"], 4_000);
+        } else {
+            assert_eq!(
+                resumed.outcome,
+                RunOutcome::BudgetExhausted,
+                "{}",
+                resumed.message
+            );
+            assert_eq!(resumed.steps, 0);
+            assert_eq!(fixture.tools.generation, 0);
+        }
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn context_rejection_preserves_output_recovery_through_a_safe_cut() {
+    let mut fixture = truncated_turn_fixture(false);
+    fixture.run.budget.task_tokens = Some(56_584);
+    fixture.tools.results.extend([ToolStatus::Ok; 2]);
+    let mut model = Script::new([
+        discovery_reply("first"),
+        discovery_reply("second"),
+        metered_output_limit(),
+        error(
+            ContextLimit,
+            "The model rejected the enlarged request.",
+            None,
+        ),
+        error(
+            Permanent,
+            "unexpected compact retry below the proven floor",
+            None,
+        ),
+    ]);
+    model.observation_bytes = 16_384;
+    model.estimate = Some(12_000);
+    let report = fixture.run(&mut model).await;
+    assert_eq!(
+        report.outcome,
+        RunOutcome::BudgetExhausted,
+        "{}",
+        report.message
+    );
+    assert_eq!(report.steps, 4);
+    assert_eq!(report.tools, 2);
+    assert_eq!(fixture.tools.generation, 0);
+    assert!(
+        !fixture
+            .events()
+            .iter()
+            .any(|event| matches!(event, Event::ContextCheckpointed { .. }))
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn successful_repair_clears_output_recovery_for_a_tight_closeout() {
+    let mut fixture = truncated_turn_fixture(false);
+    fixture.run.budget.task_tokens = Some(68_384);
+    fixture.tools.results.extend([ToolStatus::Ok; 2]);
+    let mut model = truncated_turn_with_timeout();
+    model.steps.extend([
+        reply(
+            ModelTurn::tool(ToolCall::WriteFile {
+                path: "src/main.rs".into(),
+                contents: "fixed".into(),
+                expected_sha256: Some("old".into()),
+            }),
+            Some(12_000),
+        ),
+        reply(verify(), Some(1_000)),
+        reply(done(), Some(12_000)),
+    ]);
+    let report = fixture.run(&mut model).await;
+    assert_eq!(report.outcome, RunOutcome::Completed, "{}", report.message);
+    assert_eq!(fixture.tools.generation, 1);
+    assert_eq!(report.verified_checks.len(), 1);
+    assert_eq!(report.steps, 5);
+    let verification: serde_json::Value = serde_json::from_str(&model.requests[3]).unwrap();
+    assert_eq!(verification["max_output_tokens"], 4_000);
+    let closeout: serde_json::Value = serde_json::from_str(model.requests.last().unwrap()).unwrap();
+    assert!(closeout["max_output_tokens"].as_u64().unwrap() <= 3_000);
+}
+
+fn truncated_turn_fixture(stop_after_timeout: bool) -> Harness {
+    let binding = ModelBinding::Responses {
+        model: "gpt-6.2-sol".into(),
+        endpoint: OPENAI_ENDPOINT.into(),
+        api_key_env: None,
+    };
+    let mut fixture = Harness::new(Budget {
+        steps: if stop_after_timeout { 2 } else { 10 },
+        // Pay for a metered truncation and an unmetered timeout. The final
+        // reservation can fit 12,000 input tokens and at most 4,000 output.
+        task_tokens: Some(56_384),
+        output_tokens: 8_192,
+        ..Budget::for_model(&binding)
+    });
+    fixture.run.model = binding;
+    fixture
+}
+
+fn truncated_turn_with_timeout() -> Script {
+    let mut model = Script::new([
+        metered_output_limit(),
+        error(Timeout, "Timeout during output recovery.", None),
+    ]);
+    model.estimate = Some(12_000);
+    model
+}
+
+fn metered_output_limit() -> Step {
+    let mut truncated = ModelError::new(OutputLimit, "The response was truncated.");
+    truncated.usage = Some(Usage {
+        input_tokens: 12_000,
+        output_tokens: 8_192,
+    });
+    Step::Return(Err(truncated))
 }
 
 #[tokio::test(start_paused = true)]

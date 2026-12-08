@@ -35,7 +35,7 @@ pub fn decode_submission(input: &Value) -> Result<ToolCall, String> {
     }
 }
 
-fn diagnose(value: &Value, schema: &Value, path: &str, issues: &mut Vec<String>) {
+pub(crate) fn diagnose(value: &Value, schema: &Value, path: &str, issues: &mut Vec<String>) {
     if issues.len() >= 2 {
         return;
     }
@@ -98,8 +98,17 @@ fn diagnose_object(
         .filter_map(Value::as_str)
         .filter(|key| !fields.contains_key(*key))
         .collect::<Vec<_>>();
-    if !missing.is_empty() {
-        issues.push(format!("{field}: Missing {}.", missing.join(", ")));
+    match missing.as_slice() {
+        [] => {}
+        [key] => {
+            let path = if path.is_empty() {
+                key.to_string()
+            } else {
+                format!("{path}.{key}")
+            };
+            issues.push(format!("{path}: Required field is missing."));
+        }
+        _ => issues.push(format!("{field}: Missing {}.", missing.join(", "))),
     }
     let unknown = fields
         .keys()
@@ -159,6 +168,9 @@ fn unknown_fields(
 }
 
 fn matches_type(value: &Value, kind: &Value) -> bool {
+    if let Some(kinds) = kind.as_array() {
+        return kinds.iter().any(|kind| matches_type(value, kind));
+    }
     match kind.as_str() {
         Some("object") => value.is_object(),
         Some("array") => value.is_array(),

@@ -6,6 +6,7 @@ use jiguang_core::{run::RunOutcome, task::AcceptanceCriterion};
 mod commands;
 mod inspection;
 mod render;
+mod task_file;
 
 fn parse_query(s: &str) -> Result<String, String> {
     if s.trim().is_empty() {
@@ -29,11 +30,15 @@ struct Cli {
 enum Action {
     /// Start a coding task.
     Run {
-        goal: String,
+        #[arg(required_unless_present = "task_file")]
+        goal: Option<String>,
+        /// Load the goal, constraints and required checks from one JSON file.
+        #[arg(long, value_name = "PATH", conflicts_with_all = ["goal", "constraint", "verify", "accept"])]
+        task_file: Option<PathBuf>,
         #[arg(long, value_name = "TEXT")]
         constraint: Vec<String>,
         /// Register an acceptance command as a JSON argv array. IDs are check-1, check-2, etc.
-        #[arg(long, required_unless_present = "accept", value_name = "JSON_ARGV", value_parser = parse_argv)]
+        #[arg(long, required_unless_present_any = ["accept", "task_file"], value_name = "JSON_ARGV", value_parser = parse_argv)]
         verify: Vec<CommandArgs>,
         /// Register a check with id, requirement and argv. Optional after_write names a trigger file.
         #[arg(long, value_name = "JSON_CHECK", value_parser = parse_accept)]
@@ -116,6 +121,9 @@ enum Action {
     /// Revise a task's goal, constraints or required checks without starting a run.
     Revise {
         task: Option<String>,
+        /// Replace the goal, constraints and required checks from one JSON file.
+        #[arg(long, value_name = "PATH", conflicts_with_all = ["goal", "constraint", "clear_constraints", "verify", "accept"])]
+        task_file: Option<PathBuf>,
         #[arg(long)]
         goal: Option<String>,
         /// Replace all task constraints with the supplied values.

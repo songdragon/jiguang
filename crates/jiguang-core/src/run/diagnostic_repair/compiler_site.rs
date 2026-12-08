@@ -1,7 +1,7 @@
 use std::{collections::BTreeSet, path::Path};
 
 use crate::{
-    ports::{Artifact, TextReplacement, ToolCall, ToolExchange, ToolStatus},
+    ports::{Artifact, TextReplacement, ToolCall, ToolExchange, ToolResult, ToolStatus},
     task::Task,
 };
 
@@ -235,34 +235,86 @@ pub(super) fn omitted_stderr(failure: &ToolExchange) -> Option<&Artifact> {
     let [_, stderr] = failure.result.artifacts.as_slice() else {
         return None;
     };
-    // A bounded read must fit the artifact tool's numbered line presentation.
-    (!stderr.truncated && (1..=12 * 1024).contains(&stderr.bytes)).then_some(stderr)
+    (!stderr.truncated && stderr.bytes != 0).then_some(stderr)
 }
 
-pub(super) fn stderr_read(artifact: &Artifact) -> ToolCall {
+const STDERR_PAGE_LINES: usize = 500;
+const MAX_STDERR_PAGES: usize = 32;
+const TRUNCATED_PREVIEW: &str = "\n[preview truncated]";
+
+pub(super) enum StderrRecovery {
+    Read(ToolCall),
+    Complete(String),
+    Unavailable,
+}
+
+fn stderr_read(artifact: &Artifact, start: usize) -> ToolCall {
     ToolCall::ReadArtifact {
         id: artifact.id.clone(),
-        start_line: Some(1),
-        end_line: Some(500),
+        start_line: Some(start),
+        end_line: Some(start.saturating_add(STDERR_PAGE_LINES - 1)),
     }
 }
 
-pub(super) fn recovered_stderr(artifact: &Artifact, history: &[ToolExchange]) -> Option<String> {
-    let read = stderr_read(artifact);
-    let observation = history
-        .iter()
-        .rev()
-        .find(|entry| entry.intent.call == read)?;
-    if observation.result.status != ToolStatus::Ok {
+pub(super) fn recover_stderr(artifact: &Artifact, history: &[ToolExchange]) -> StderrRecovery {
+    if artifact.truncated || artifact.bytes == 0 {
+        return StderrRecovery::Unavailable;
+    }
+    let mut log = String::new();
+    let mut start = 1;
+    for _ in 0..MAX_STDERR_PAGES {
+        let read = stderr_read(artifact, start);
+        let Some(observation) = history.iter().rfind(|entry| entry.intent.call == read) else {
+            return StderrRecovery::Read(read);
+        };
+        let result = &observation.result;
+        let Some(next) = append_stderr_page(result, start, &mut log) else {
+            return StderrRecovery::Unavailable;
+        };
+        let cursor = result
+            .file_read_page
+            .as_ref()
+            .and_then(|page| page.next_start_line);
+        if log.len() == artifact.bytes && cursor.is_none() {
+            return StderrRecovery::Complete(log);
+        }
+        // For older receipts, infer progress only from a full, contiguous range.
+        let can_continue = cursor.is_some()
+            || (result.file_read_page.is_none() && next - start == STDERR_PAGE_LINES);
+        if log.len() >= artifact.bytes || !log.ends_with('\n') || !can_continue {
+            return StderrRecovery::Unavailable;
+        }
+        start = next;
+    }
+    StderrRecovery::Unavailable
+}
+
+fn append_stderr_page(result: &ToolResult, start: usize, log: &mut String) -> Option<usize> {
+    if result.status != ToolStatus::Ok {
         return None;
     }
-    let mut log = String::with_capacity(artifact.bytes);
-    for (index, row) in observation.result.output.split_inclusive('\n').enumerate() {
-        let (line, text) = numbered_row(row)?;
-        (line == index + 1).then_some(())?;
-        log.push_str(text);
+    let page = result.file_read_page.as_deref();
+    let prefix = result.output.strip_suffix(TRUNCATED_PREVIEW);
+    if prefix.is_some() && page.and_then(|page| page.next_start_line).is_none() {
+        return None;
     }
-    (log.len() == artifact.bytes).then_some(log)
+    let rows = prefix.unwrap_or(&result.output);
+    let mut next = start;
+    for row in rows.split_inclusive('\n') {
+        let (number, text) = numbered_row(row)?;
+        (number == next).then_some(())?;
+        log.push_str(text);
+        next += 1;
+    }
+    (next > start
+        && next - start <= STDERR_PAGE_LINES
+        && page.is_none_or(|page| {
+            page.oversized_line.is_none()
+                && page.first_line == start
+                && page.last_complete_line == Some(next - 1)
+                && page.next_start_line.is_none_or(|cursor| cursor == next)
+        }))
+    .then_some(next)
 }
 
 pub(super) fn validate_caller_update(
@@ -773,49 +825,158 @@ pub(super) fn module_source<'a>(
 
 #[cfg(test)]
 mod tests {
+    use crate::ports::{Effect, FileReadPage, ToolIntent};
+
     use super::*;
+
+    fn stderr_exchange(artifact: &Artifact, start: usize, result: ToolResult) -> ToolExchange {
+        ToolExchange {
+            intent: ToolIntent {
+                execution_id: format!("read-{start}"),
+                batch_id: None,
+                call: stderr_read(artifact, start),
+                effect: Effect::ReadOnly,
+                replay: None,
+            },
+            result,
+        }
+    }
 
     #[test]
     fn compiler_artifact_must_be_complete_and_match_the_recorded_byte_count() {
-        use crate::ports::{Effect, ToolIntent, ToolResult};
-
         let log = "error[E0061]: missing argument\n  --> src/tool.rs:20:5\n";
         let artifact = Artifact {
             id: "stderr".into(),
             bytes: log.len(),
             truncated: false,
         };
-        let exchange = |output| ToolExchange {
-            intent: ToolIntent {
-                execution_id: "read".into(),
-                batch_id: None,
-                call: stderr_read(&artifact),
-                effect: Effect::ReadOnly,
-                replay: None,
-            },
-            result: ToolResult::new(ToolStatus::Ok, output),
-        };
+        let exchange =
+            |output| stderr_exchange(&artifact, 1, ToolResult::new(ToolStatus::Ok, output));
         let numbered = "1 | error[E0061]: missing argument\n2 |   --> src/tool.rs:20:5\n";
-        assert_eq!(
-            recovered_stderr(&artifact, &[exchange(numbered)]).as_deref(),
-            Some(log)
+        assert!(matches!(recover_stderr(&artifact, &[exchange(numbered)]),
+            StderrRecovery::Complete(recovered) if recovered == log));
+        for invalid in [
+            "1 | error[E0061]: missing argument\n",
+            "1 | error[E0061]: missing argument\n3 |   --> src/tool.rs:20:5\n",
+            "1 | error[E0061]: missing argument\n2 |   --> src/tool.rs:20:5\n3 | extra\n",
+        ] {
+            assert!(matches!(
+                recover_stderr(&artifact, &[exchange(invalid)]),
+                StderrRecovery::Unavailable
+            ));
+        }
+    }
+
+    #[test]
+    fn compiler_stderr_follows_only_the_current_contiguous_page_receipt() {
+        let artifact = Artifact {
+            id: "stderr".into(),
+            bytes: "first\nlast".len(),
+            truncated: false,
+        };
+        let mut first = ToolResult::new(ToolStatus::Ok, "1 | first\n\n[preview truncated]");
+        first.file_read_page = Some(Box::new(FileReadPage {
+            first_line: 1,
+            last_complete_line: Some(1),
+            next_start_line: Some(2),
+            oversized_line: None,
+        }));
+        let last = || stderr_exchange(&artifact, 2, ToolResult::new(ToolStatus::Ok, "2 | last"));
+        assert!(
+            matches!(recover_stderr(&artifact, &[stderr_exchange(&artifact, 1, first.clone())]),
+            StderrRecovery::Read(call) if call == stderr_read(&artifact, 2))
         );
         assert!(
-            recovered_stderr(
-                &artifact,
-                &[exchange("1 | error[E0061]: missing argument\n")]
-            )
-            .is_none()
+            matches!(recover_stderr(&artifact, &[stderr_exchange(&artifact, 1, first.clone()), last()]),
+            StderrRecovery::Complete(log) if log == "first\nlast")
         );
+
+        let receipt = first.file_read_page.as_deref().unwrap().clone();
+        for invalid in [
+            FileReadPage {
+                next_start_line: Some(3),
+                ..receipt.clone()
+            },
+            FileReadPage {
+                oversized_line: Some(1),
+                ..receipt
+            },
+        ] {
+            first.file_read_page = Some(Box::new(invalid));
+            assert!(matches!(
+                recover_stderr(
+                    &artifact,
+                    &[stderr_exchange(&artifact, 1, first.clone()), last()]
+                ),
+                StderrRecovery::Unavailable
+            ));
+        }
+        let failed = ToolResult::new(ToolStatus::Error, "unavailable");
+        assert!(matches!(
+            recover_stderr(&artifact, &[stderr_exchange(&artifact, 1, failed), last()]),
+            StderrRecovery::Unavailable
+        ));
+    }
+
+    #[test]
+    fn compiler_stderr_accepts_explicit_page_receipts_and_proves_eof_by_bytes() {
+        let artifact = Artifact {
+            id: "stderr".into(),
+            bytes: "first\nlast".len(),
+            truncated: false,
+        };
+        let result = |start, text, cursor| {
+            let mut result = ToolResult::new(ToolStatus::Ok, text);
+            result.file_read_page = Some(Box::new(FileReadPage {
+                first_line: start,
+                last_complete_line: Some(start),
+                next_start_line: cursor,
+                oversized_line: None,
+            }));
+            stderr_exchange(&artifact, start, result)
+        };
+        let first = result(1, "1 | first\n", Some(2));
+        let last = result(2, "2 | last", None);
+        assert!(matches!(recover_stderr(&artifact, &[first.clone(), last]),
+            StderrRecovery::Complete(log) if log == "first\nlast"));
+        for invalid in [
+            result(1, "1 | first\n", None),
+            result(1, "1 | first\n", Some(3)),
+        ] {
+            assert!(matches!(
+                recover_stderr(&artifact, &[invalid]),
+                StderrRecovery::Unavailable
+            ));
+        }
+    }
+
+    #[test]
+    fn compiler_stderr_can_continue_after_a_full_explicit_range_without_a_cursor() {
+        use std::fmt::Write;
+
+        let log = "line\n".repeat(STDERR_PAGE_LINES + 1);
+        let artifact = Artifact {
+            id: "stderr".into(),
+            bytes: log.len(),
+            truncated: false,
+        };
+        let mut numbered = String::new();
+        for number in 1..=STDERR_PAGE_LINES {
+            writeln!(numbered, "{number} | line").unwrap();
+        }
+        let first = stderr_exchange(&artifact, 1, ToolResult::new(ToolStatus::Ok, numbered));
+        let next = STDERR_PAGE_LINES + 1;
         assert!(
-            recovered_stderr(
-                &artifact,
-                &[exchange(
-                    "2 | error[E0061]: missing argument\n3 |   --> src/tool.rs:20:5\n"
-                )]
-            )
-            .is_none()
+            matches!(recover_stderr(&artifact, std::slice::from_ref(&first)),
+            StderrRecovery::Read(call) if call == stderr_read(&artifact, next))
         );
+        let last = stderr_exchange(
+            &artifact,
+            next,
+            ToolResult::new(ToolStatus::Ok, format!("{next} | line\n")),
+        );
+        assert!(matches!(recover_stderr(&artifact, &[first, last]),
+            StderrRecovery::Complete(recovered) if recovered == log));
     }
 
     #[test]

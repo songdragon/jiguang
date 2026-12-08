@@ -137,18 +137,18 @@ async fn overlarge_discovery_batch_preserves_tools_for_the_regression_and_check(
     assert!(remaining.contains("Limit each discovery-only batch to 1"));
     assert_eq!(report.outcome, RunOutcome::Completed);
     assert_eq!(report.tools, 3);
+    let executed: Vec<_> = ledger
+        .history
+        .iter()
+        .filter(|entry| !matches!(entry.intent.call, ToolCall::RejectedCall { .. }))
+        .collect();
+    assert_eq!(executed.len(), 3);
+    assert!(matches!(executed[0].intent.call, ToolCall::ReadFile { .. }));
     assert!(matches!(
-        ledger.history[0].intent.call,
-        ToolCall::ReadFile { .. }
-    ));
-    assert!(matches!(
-        ledger.history[1].intent.call,
+        executed[1].intent.call,
         ToolCall::WriteFile { .. }
     ));
-    assert!(matches!(
-        ledger.history[2].intent.call,
-        ToolCall::Verify { .. }
-    ));
+    assert!(matches!(executed[2].intent.call, ToolCall::Verify { .. }));
 }
 
 #[tokio::test]
@@ -188,6 +188,59 @@ async fn failure_from_early_check_reaches_the_next_prompt_and_final_check_can_pa
             })
     );
     assert_eq!(report.outcome, RunOutcome::Completed);
+    assert_eq!(
+        report.verified_checks[0].evidence.as_ref().unwrap().after,
+        report.workspace_snapshot
+    );
+}
+
+#[tokio::test]
+async fn a_failed_triggered_closeout_is_visible_before_the_next_repair() {
+    let (report, model, ledger) = replay_with(
+        with_trigger(),
+        [
+            ModelTurn::tool(regression_write()),
+            ModelTurn::tool(write("src/lib.rs", "old", "next")),
+            done(),
+            ModelTurn::tool(write("src/lib.rs", "next", "fixed")),
+            done(),
+        ],
+        [
+            ToolStatus::Ok,
+            ToolStatus::Error,
+            ToolStatus::Ok,
+            ToolStatus::Error,
+            ToolStatus::Ok,
+            ToolStatus::Ok,
+        ],
+        Budget::default(),
+        &CancellationToken::new(),
+        |_| {},
+    )
+    .await;
+    assert_eq!(report.outcome, RunOutcome::Completed);
+    let failed = &ledger.history[3]
+        .result
+        .verification_evidence
+        .as_ref()
+        .unwrap()
+        .before;
+    let repair_request = &model.requests[3];
+    assert!(
+        repair_request
+            .to_string()
+            .contains("Use current failure evidence to repair")
+    );
+    assert!(
+        repair_request["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| {
+                let proof = &item["value"]["result"]["verification_evidence"];
+                proof["before"]["fingerprint"] == failed.fingerprint && proof["exit_code"] == 1
+            })
+    );
     assert_eq!(
         report.verified_checks[0].evidence.as_ref().unwrap().after,
         report.workspace_snapshot
@@ -250,27 +303,44 @@ async fn a_verify_already_in_the_batch_does_not_trigger_again() {
 }
 
 #[tokio::test]
-async fn final_check_is_missing_after_another_write_until_explicitly_reverified() {
-    let (report, _, _) = replay_with(
-        with_trigger(),
-        [
-            ModelTurn::tool(regression_write()),
-            ModelTurn::tool(write("src/lib.rs", "old", "next")),
-            done(),
-            done(),
-            done(),
-        ],
-        [ToolStatus::Ok, ToolStatus::Ok, ToolStatus::Ok],
-        Budget::default(),
-        &CancellationToken::new(),
-        |_| {},
-    )
-    .await;
-    assert_eq!(report.outcome, RunOutcome::Blocked);
-    assert_eq!(
-        report.missing_checks[0].reason,
-        completion::MissingReason::WorkspaceChanged
-    );
+async fn a_stale_pass_requires_a_current_check_and_a_tool_slot() {
+    for (tools, outcome) in [(3, RunOutcome::Blocked), (4, RunOutcome::Completed)] {
+        let (report, _, ledger) = replay_with(
+            with_trigger(),
+            [
+                ModelTurn::tool(regression_write()),
+                ModelTurn::tool(write("src/lib.rs", "old", "next")),
+                done(),
+                done(),
+                done(),
+            ],
+            [ToolStatus::Ok; 4],
+            Budget {
+                tools,
+                ..Budget::default()
+            },
+            &CancellationToken::new(),
+            |_| {},
+        )
+        .await;
+        assert_eq!(report.outcome, outcome);
+        assert_eq!(report.tools, tools);
+        if outcome == RunOutcome::Completed {
+            let current = report.verified_checks[0].evidence.as_ref().unwrap();
+            let earlier = ledger.history[1]
+                .result
+                .verification_evidence
+                .as_ref()
+                .unwrap();
+            assert_ne!(current.before, earlier.before);
+            assert_eq!(current.after, report.workspace_snapshot);
+        } else {
+            assert_eq!(
+                report.missing_checks[0].reason,
+                completion::MissingReason::WorkspaceChanged
+            );
+        }
+    }
 }
 
 #[tokio::test]
@@ -286,18 +356,20 @@ async fn resume_runs_a_deferred_check_once_before_asking_the_model() {
         (
             ModelTurn::tool(regression_write()),
             1,
+            1,
             RunOutcome::BudgetExhausted,
             1,
         ),
-        (done(), 3, RunOutcome::Completed, 1),
-        (done(), 3, RunOutcome::Completed, 0),
+        (done(), 3, 2, RunOutcome::Completed, 1),
+        (done(), 3, 2, RunOutcome::Completed, 0),
     ];
-    for (index, (turn, steps, outcome, tool_count)) in plans.into_iter().enumerate() {
+    for (index, (turn, steps, tool_limit, outcome, tool_count)) in plans.into_iter().enumerate() {
         ledger = Ledger::replay(store.read(&ledger.task.id, 0).unwrap()).unwrap();
         let mut run = fixture_run(
             tools.current_snapshot(),
             Budget {
                 steps,
+                tools: tool_limit,
                 ..Budget::default()
             },
         );

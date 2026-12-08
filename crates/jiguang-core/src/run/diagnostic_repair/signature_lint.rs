@@ -5,7 +5,7 @@ use std::{
 
 use crate::{
     event::Ledger,
-    ports::{Snapshot, ToolCall},
+    ports::{Snapshot, ToolCall, ToolExchange},
 };
 
 use super::{
@@ -19,7 +19,7 @@ pub(super) struct Caller {
 }
 
 pub(super) fn detect(ledger: &Ledger, run: &Run, workspace: &Snapshot) -> Option<DiagnosticRepair> {
-    let (proof_index, failure) = current_failure(ledger, run, workspace, "quality")?;
+    let (proof_index, failure) = current_clippy_failure(ledger, run, workspace)?;
     let mut rows = failure.result.output.lines();
     let diagnostic =
         rows.find(|line| line.starts_with("error: this function has too many arguments ("))?;
@@ -62,7 +62,7 @@ pub(super) fn minimum_rust_version(
     if run.profile != crate::profile::ProfileId::OpenAiResponsesV9 {
         return None;
     }
-    let (proof_index, failure) = current_failure(ledger, run, workspace, "quality")?;
+    let (proof_index, failure) = current_clippy_failure(ledger, run, workspace)?;
     let (path, hunk_line, diagnostic) = minimum_rust_sites(&failure.result.output)?;
     if !ledger.task.names_path(path)
         || !super::super::early_checks::wrote_path(ledger.revision_history(), path)
@@ -76,6 +76,24 @@ pub(super) fn minimum_rust_version(
         proof_index,
         cause: Cause::MinimumRustVersion,
     })
+}
+
+fn current_clippy_failure<'a>(
+    ledger: &'a Ledger,
+    run: &Run,
+    workspace: &Snapshot,
+) -> Option<(usize, &'a ToolExchange)> {
+    ledger
+        .task
+        .acceptance_criteria
+        .iter()
+        .filter(|check| check.is_cargo_clippy())
+        .filter_map(|check| current_failure(ledger, run, workspace, &check.id))
+        .max_by_key(|(index, _)| *index)
+        .or_else(|| {
+            // Older tasks may register a wrapper under the conventional quality ID.
+            current_failure(ledger, run, workspace, "quality")
+        })
 }
 
 fn minimum_rust_sites(output: &str) -> Option<(&Path, usize, String)> {

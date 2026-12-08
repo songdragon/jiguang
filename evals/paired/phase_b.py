@@ -14,6 +14,7 @@ import subprocess
 import time
 
 import phase_a as protocol
+from shared import environment
 
 STEPS = ("B1", "B2", "B3", "B4", "B5")
 WINDOWS = {
@@ -117,10 +118,11 @@ class Case:
             path = self.repo / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content)
-        git(self.repo, "init", "-q")
+        git(self.repo, "init", "-q", "-b", "main")
         git(self.repo, "add", "-A")
         git(self.repo, "-c", "user.name=JG fixture", "-c", "user.email=fixture@example.invalid",
-            "-c", "commit.gpgsign=false", "commit", "-qm", "Synthetic long-window fixture")
+            "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null",
+            "commit", "-qm", "Synthetic long-window fixture")
         self.write()
 
     def write(self):
@@ -128,8 +130,11 @@ class Case:
 
 
 def git(root, *args):
+    # Fixture commit metadata participates in the rendered workspace fingerprint.
+    stamp = "2000-01-01T00:00:00Z"
+    env = dict(environment(), GIT_AUTHOR_DATE=stamp, GIT_COMMITTER_DATE=stamp)
     return subprocess.run(["/usr/bin/git", "-C", str(root), *args], check=True, timeout=12,
-                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True).stdout.strip()
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env).stdout.strip()
 
 
 def padding(rng, count):
@@ -152,7 +157,7 @@ def base_fixture(model, acceptance, steps, tools, seconds=240):
             "stop_after_write": False, "resume": False}
 
 
-def long_case(root, model, size, seed, step):
+def long_case(root, model, size, seed, step, *, pad=padding):
     rng = random.Random(seed)
     region = hashlib.sha256(f"region:{seed}".encode()).hexdigest()[:10]
     factor, offset, base = rng.randint(11, 30), rng.randint(4, 90), rng.randint(24, 80)
@@ -175,8 +180,8 @@ def long_case(root, model, size, seed, step):
     files = {}
     for i in range(9):
         name = f"generated/part-{i+1:02d}.idx"
-        before = padding(rng, size // 90)
-        after = padding(rng, size // 9 - size // 90)
+        before = pad(rng, size // 90)
+        after = pad(rng, size // 9 - size // 90)
         current = {0: anchors["early"], 4: anchors["middle"], 8: anchors["late"]}.get(i, "INDEX DATA")
         old = {0: f"ROW RETIRED BASE region={region[::-1]} quantity={base+3}",
                4: f"ROW RETIRED MULTIPLIER factor={factor+1}",

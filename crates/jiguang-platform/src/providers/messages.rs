@@ -14,7 +14,10 @@ use serde_json::{Value, json};
 
 use crate::storage::replay::PrivateReplayStore;
 
-use super::protocol::{Sse, ToolBatch, connect, input_estimate, retry_after_ms, sanitize_code};
+use super::protocol::{
+    Sse, ToolBatch, connect, context_limit_code, has_replayable_calls, input_estimate,
+    retry_after_ms, sanitize_code,
+};
 
 pub const ANTHROPIC_ENDPOINT: &str = "https://api.anthropic.com/v1/messages";
 use jiguang_core::model_policy::BIGMODEL_MESSAGES_ENDPOINT;
@@ -135,14 +138,31 @@ impl Messages {
                 "Recorded stateless decoding cannot create a signed replay.",
             ));
         }
+        self.decode_recorded_sse(bytes)
+    }
+
+    /// Decode a local capture whose tool replies do not bind to a signed request prefix.
+    pub fn decode_recorded_sse(&self, bytes: &[u8]) -> Result<ModelReply, ModelError> {
+        if self.prefix_bound {
+            return Err(replay_error(
+                "Recorded decoding needs the original signed request prefix.",
+            ));
+        }
         let mut stream = self.stream();
         let parsed = stream
             .push(&mut Sse::default(), bytes, &mut |_| {})?
             .ok_or_else(|| stream.incomplete())?;
+        let assistant_replay = self
+            .replay
+            .as_ref()
+            .filter(|_| has_replayable_calls(&parsed.turn))
+            .map(|store| store.save(&parsed.assistant))
+            .transpose()
+            .map_err(|error| stream.error(Kind::ReplayUnavailable, error))?;
         Ok(ModelReply {
             turn: parsed.turn,
             usage: stream.settled_usage,
-            assistant_replay: None,
+            assistant_replay,
         })
     }
 
@@ -279,7 +299,7 @@ impl ModelAdapter for Messages {
             let encoded = input_estimate(prepared, method);
             decoded_review_tokens(prepared)
                 .filter(|tokens| *tokens < encoded.tokens)
-                .map_or(encoded, |tokens| InputTokenEstimate { tokens, method })
+                .map_or(encoded, |tokens| InputTokenEstimate::new(tokens, method))
         })
     }
 
@@ -431,7 +451,10 @@ impl ModelAdapter for Messages {
                     }
                     let mut results = Vec::new();
                     for id in ids {
-                        let Some(PromptItem::ToolResult { call_id, result }) = items.next() else {
+                        let Some(PromptItem::ToolResult {
+                            call_id, result, ..
+                        }) = items.next()
+                        else {
                             return Err(history_error("tool result is missing"));
                         };
                         if *call_id != id {
@@ -535,10 +558,7 @@ impl ModelAdapter for Messages {
                 bytes.extend_from_slice(&chunk[..chunk.len().min(16 * 1024 - bytes.len())]);
             }
             let body: Value = serde_json::from_slice(&bytes).unwrap_or_default();
-            let code = body
-                .pointer("/error/type")
-                .and_then(Value::as_str)
-                .unwrap_or("unknown");
+            let error = &body["error"];
             if self.prefix_bound
                 && status == StatusCode::BAD_REQUEST
                 && body
@@ -550,14 +570,7 @@ impl ModelAdapter for Messages {
                     "Anthropic rejected the signed request prefix. Select another model configuration to resume from the recorded tool results.",
                 ));
             }
-            let kind = if status == StatusCode::TOO_MANY_REQUESTS
-                || status == StatusCode::REQUEST_TIMEOUT
-                || status.is_server_error()
-            {
-                Kind::Retryable
-            } else {
-                error_kind(code)
-            };
+            let (kind, code) = http_error(status, error, &self.model);
             return Err(stream
                 .error(
                     kind,
@@ -583,7 +596,7 @@ impl ModelAdapter for Messages {
                     assistant_replay: None,
                 };
                 if let Some(store) = &self.replay
-                    && matches!(reply.turn, ModelTurn::ToolBatch { .. })
+                    && has_replayable_calls(&reply.turn)
                 {
                     let store = store.clone();
                     let assistant = parsed.assistant;
@@ -684,12 +697,13 @@ impl MessageStream {
         let kind = event["type"].as_str();
         if kind == Some("error") || (kind.is_none() && event["error"].is_object()) {
             // The compatible DeepSeek endpoint can send an untyped generation timeout frame.
-            let code = event
-                .pointer("/error/type")
-                .and_then(Value::as_str)
-                .unwrap_or("untyped");
+            let (error_kind, code) = message_error(&event["error"], "untyped");
+            if error_kind == Kind::ContextLimit {
+                return Err(self
+                    .context_limit(&format!("Messages stream error ({}).", sanitize_code(code))));
+            }
             return Err(self.error(
-                error_kind(code),
+                error_kind,
                 format!("Messages stream error ({}).", sanitize_code(code)),
             ));
         }
@@ -793,9 +807,6 @@ impl MessageStream {
                 }
                 let id = required("id")?;
                 let name = required("name")?;
-                if !block["input"].is_object() {
-                    return Err(self.invalid("Messages tool input must be an object."));
-                }
                 self.tool_count += 1;
                 Block::Tool(ToolUse {
                     id: id.into(),
@@ -881,10 +892,7 @@ impl MessageStream {
                 ));
             }
             Some("model_context_window_exceeded") => {
-                return Err(self.error(
-                    Kind::ContextLimit,
-                    "Messages exceeded the model context window.",
-                ));
+                return Err(self.context_limit("Messages exceeded the model context window."));
             }
             Some(reason) if self.active.is_some() => {
                 return Err(self.invalid(format!(
@@ -928,6 +936,16 @@ impl MessageStream {
         })
     }
 
+    fn context_limit(&self, message: &str) -> ModelError {
+        if self.active.is_some() || !self.content.is_empty() {
+            return self.error(
+                Kind::ReplayUnavailable,
+                format!("{message} Output had already started."),
+            );
+        }
+        self.error(Kind::ContextLimit, message)
+    }
+
     fn tools_turn(&self) -> Result<ParsedTurn, ModelError> {
         let mut batch = ToolBatch::default();
         let mut assistant = Vec::new();
@@ -939,8 +957,10 @@ impl MessageStream {
                         .push(&tool.id, &tool.name, &arguments)
                         .map_err(|err| self.invalid(err))?;
                     if self.thinking {
-                        let input: Value = serde_json::from_str(&arguments)
-                            .map_err(|_| self.invalid("Messages tool input must be an object."))?;
+                        let Ok(input) = serde_json::from_str::<Value>(&arguments) else {
+                            // This rejected batch will be projected without native replay.
+                            continue;
+                        };
                         let mut block = tool.original.clone().unwrap_or_else(
                             || json!({"type": "tool_use", "id": tool.id, "name": tool.name}),
                         );
@@ -1046,11 +1066,52 @@ impl TokenCounts {
     }
 }
 
+fn http_error<'a>(status: StatusCode, error: &'a Value, model: &str) -> (Kind, &'a str) {
+    let name = error["type"].as_str().unwrap_or("unknown");
+    if status == StatusCode::TOO_MANY_REQUESTS
+        || status == StatusCode::REQUEST_TIMEOUT
+        || status.is_server_error()
+    {
+        return (Kind::Retryable, name);
+    }
+    if status == StatusCode::BAD_REQUEST {
+        // BigModel defines 1261 as input overflow. Other business codes can mean
+        // malformed parameters, billing limits, or content policy.
+        if model.starts_with("glm-")
+            && (error["code"].as_str() == Some("1261") || error["code"].as_u64() == Some(1261))
+        {
+            return (Kind::ContextLimit, "1261");
+        }
+        return message_error(error, "unknown");
+    }
+    (error_kind(name), name)
+}
+
+fn message_error<'a>(error: &'a Value, fallback: &'static str) -> (Kind, &'a str) {
+    let name = error["type"].as_str().unwrap_or(fallback);
+    let code = error["code"].as_str().unwrap_or(name);
+    if context_limit_code(code) {
+        return (Kind::ContextLimit, code);
+    }
+    if matches!(name, "invalid_request_error" | "invalid_request")
+        && error["message"].as_str().is_some_and(prompt_too_long)
+    {
+        return (Kind::ContextLimit, name);
+    }
+    (error_kind(name), name)
+}
+
+fn prompt_too_long(message: &str) -> bool {
+    let message = message.trim();
+    message
+        .split_once(':')
+        .map_or(message, |(label, _)| label)
+        .eq_ignore_ascii_case("prompt is too long")
+}
+
 fn error_kind(code: &str) -> Kind {
     match code {
-        "context_length_exceeded" | "context_window_exceeded" | "input_too_long" => {
-            Kind::ContextLimit
-        }
+        code if context_limit_code(code) => Kind::ContextLimit,
         "api_error" | "overloaded_error" | "rate_limit_error" | "timeout_error" | "untyped" => {
             Kind::Retryable
         }
@@ -1088,6 +1149,100 @@ fn text_block(text: String) -> Value {
 mod tests {
     use super::*;
     use jiguang_core::tool_specs::ToolSpec;
+
+    #[test]
+    fn messages_does_not_retry_overflow_after_partial_tool_arguments() {
+        let mut stream = MessageStream::default();
+        let events = [
+            json!({"type":"message_start","message":{"role":"assistant","content":[]}}),
+            json!({"type":"content_block_start","index":0,
+                "content_block":{"type":"tool_use","id":"call","name":"read_file","input":{}}}),
+            json!({"type":"content_block_delta","index":0,
+                "delta":{"type":"input_json_delta","partial_json":"{"}}),
+        ];
+        for event in events {
+            assert!(stream.event(event, &mut |_| {}).unwrap().is_none());
+        }
+        let error = stream
+            .event(
+                json!({"type":"error","error":{"code":"context_length_exceeded"}}),
+                &mut |_| {},
+            )
+            .err()
+            .unwrap();
+        assert_eq!(error.kind, Kind::ReplayUnavailable);
+        assert!(error.message.contains("Output had already started."));
+    }
+
+    #[test]
+    fn messages_context_errors_keep_specific_signals_and_ignore_unrelated_errors() {
+        let bd = StatusCode::BAD_REQUEST;
+        for code in [json!("1261"), json!(1261)] {
+            let body = json!({"code":code,"message":"Prompt 超长"});
+            assert_eq!(
+                http_error(bd, &body, "glm-5.4"),
+                (Kind::ContextLimit, "1261")
+            );
+            assert_eq!(http_error(bd, &body, "other"), (Kind::Permanent, "unknown"));
+        }
+        let too_long =
+            json!({"type":"invalid_request_error","message":"Prompt is too long: 201000 > 200000"});
+        let invalid =
+            json!({"type":"invalid_request_error","message":"max_tokens must be positive"});
+        let nested_code = json!({"type":"invalid_request_error","code":"context_length_exceeded"});
+        assert_eq!(
+            http_error(bd, &too_long, "deepseek-flash").0,
+            Kind::ContextLimit
+        );
+        assert_eq!(
+            http_error(bd, &invalid, "deepseek-flash").0,
+            Kind::Permanent
+        );
+        assert_eq!(
+            http_error(bd, &json!({"code":"1210"}), "glm-5.4").0,
+            Kind::Permanent
+        );
+        assert_eq!(
+            http_error(StatusCode::UNAUTHORIZED, &too_long, "deepseek-flash").0,
+            Kind::Permanent
+        );
+        assert_eq!(
+            http_error(StatusCode::TOO_MANY_REQUESTS, &too_long, "deepseek-flash").0,
+            Kind::Retryable
+        );
+        for error in [too_long, nested_code] {
+            let rejection = MessageStream::default()
+                .event(json!({"type":"error","error":error}), &mut |_| {})
+                .err()
+                .unwrap();
+            assert_eq!(rejection.kind, Kind::ContextLimit);
+            assert_eq!(rejection.usage, None);
+        }
+    }
+
+    #[test]
+    fn messages_stream_only_settles_context_overflow_after_the_final_receipt() {
+        let mut stream = MessageStream::default();
+        let start = json!({"type":"message_start","message":{"role":"assistant","content":[],
+            "usage":{"input_tokens":3,"cache_read_input_tokens":4,"output_tokens":1}}});
+        let delta = json!({"type":"message_delta","delta":{"stop_reason":"model_context_window_exceeded"},
+            "usage":{"input_tokens":7,"cache_read_input_tokens":5,"output_tokens":2}});
+        assert!(stream.event(start, &mut |_| {}).unwrap().is_none());
+        assert!(stream.event(delta, &mut |_| {}).unwrap().is_none());
+        assert_eq!(stream.incomplete().usage, None);
+        let error = stream
+            .event(json!({"type":"message_stop"}), &mut |_| {})
+            .err()
+            .unwrap();
+        assert_eq!(error.kind, Kind::ContextLimit);
+        assert_eq!(
+            error.usage,
+            Some(Usage {
+                input_tokens: 12,
+                output_tokens: 2
+            })
+        );
+    }
 
     #[test]
     fn verified_flash_closeout_uses_its_output_allowance_for_text() {
@@ -1487,6 +1642,11 @@ mod tests {
             Some(store),
         )
         .unwrap();
+        let Err(error) = adapter.decode_recorded_sse(b"") else {
+            panic!("Signed replay must be rejected without its request prefix.");
+        };
+        assert_eq!(error.kind, Kind::ReplayUnavailable);
+        assert!(error.message.contains("signed request prefix"));
         let error = adapter
             .prepare(&ModelRequest {
                 items: vec![PromptItem::AssistantReplay(&reference)],

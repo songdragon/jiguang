@@ -14,7 +14,8 @@ use jiguang_core::{
     ports::{Effect, ToolCall, ToolExchange, ToolExecutor, ToolStatus, WorkControl, WorkStop},
     profile::ProfileId,
     run::{
-        Budget, Run, RunControl, RunLoop, RunOutcome, RunReport, RunSettings, run_task_with_loop,
+        Budget, Run, RunControl, RunLoop, RunOutcome, RunReport, RunSettings,
+        requires_solution_workflow, run_local_resume, run_task_with_loop,
     },
     task::{AcceptanceCriterion, Task},
 };
@@ -36,7 +37,7 @@ use tokio::time::Instant;
 
 use crate::{
     Action, BudgetOptions, Cli, CommandArgs, ModelOptions, ProfileChoice, ProtocolChoice, Provider,
-    ThinkingChoice, inspection, render,
+    ThinkingChoice, inspection, render, task_file::TaskContract,
 };
 
 pub(crate) async fn dispatch(cli: Cli) -> Result<Option<RunOutcome>, String> {
@@ -78,6 +79,7 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
     match cli.action {
         Action::Run {
             goal,
+            task_file,
             constraint,
             verify,
             accept,
@@ -89,7 +91,15 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
             model,
             budget,
         } => {
-            if goal.trim().is_empty() {
+            let contract = match task_file {
+                Some(path) => TaskContract::read(&path)?,
+                None => TaskContract {
+                    goal: goal.ok_or("Provide a coding task goal.")?,
+                    constraints: constraint,
+                    acceptance_criteria: checks(verify, accept),
+                },
+            };
+            if contract.goal.trim().is_empty() {
                 return Err("Provide a coding task goal.".into());
             }
             if minimal_loop && max_runs != 1 {
@@ -99,9 +109,9 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
             let task = Task {
                 id: new_id(),
                 revision: 1,
-                goal,
-                constraints: constraint,
-                acceptance_criteria: checks(verify, accept),
+                goal: contract.goal,
+                constraints: contract.constraints,
+                acceptance_criteria: contract.acceptance_criteria,
                 allowed_commands: allow_command.into_iter().map(|args| args.0).collect(),
             };
             let profile_choice = model.profile;
@@ -149,24 +159,15 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
             let id = task_id(&store, task)?;
             let mut ledger = Ledger::replay(store.read(&id, 0)?)?;
             let previous = ledger.resume_settings();
-            let profile_choice = model.profile;
+            let profile_choice = match model.profile {
+                None | Some(ProfileChoice::Auto) if requires_solution_workflow(&ledger) => {
+                    Some(ProfileChoice::BaselineV4)
+                }
+                explicit => explicit,
+            };
             let model = model.binding(previous.as_ref().map(|settings| &settings.model))?;
             let profile = resolve_profile(profile_choice, &model, previous.as_ref())?;
-            let base = match previous {
-                Some(settings)
-                    if settings.model == model || settings.budget.model_policy.is_none() =>
-                {
-                    settings.budget
-                }
-                Some(settings) => Budget {
-                    model_policy: Some(jiguang_core::model_policy::ModelContextPolicy::resolve(
-                        &model,
-                    )),
-                    ..settings.budget
-                },
-                None => Budget::for_model(&model),
-            };
-            let budget = budget.apply(base, &model);
+            let budget = budget.apply_to_resume(previous, &model);
             let mut user_input = ledger
                 .run
                 .as_ref()
@@ -212,6 +213,7 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
         }
         Action::Revise {
             task,
+            task_file,
             goal,
             constraint,
             clear_constraints,
@@ -222,14 +224,18 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
             let id = task_id(&store, task)?;
             let mut ledger = Ledger::replay(store.read(&id, 0)?)?;
             let mut updated = ledger.task.clone();
-            if let Some(goal) = goal {
-                updated.goal = goal;
-            }
-            if clear_constraints || !constraint.is_empty() {
-                updated.constraints = constraint;
-            }
-            if !verify.is_empty() || !accept.is_empty() {
-                updated.acceptance_criteria = checks(verify, accept);
+            if let Some(path) = task_file {
+                TaskContract::read(&path)?.replace(&mut updated);
+            } else {
+                if let Some(goal) = goal {
+                    updated.goal = goal;
+                }
+                if clear_constraints || !constraint.is_empty() {
+                    updated.constraints = constraint;
+                }
+                if !verify.is_empty() || !accept.is_empty() {
+                    updated.acceptance_criteria = checks(verify, accept);
+                }
             }
             if updated == ledger.task {
                 return Err("No task changes specified.".into());
@@ -398,6 +404,23 @@ impl ModelOptions {
 }
 
 impl BudgetOptions {
+    fn apply_to_resume(self, previous: Option<RunSettings>, binding: &ModelBinding) -> Budget {
+        let base = previous.map_or_else(
+            || Budget::for_model(binding),
+            |settings| {
+                let explicit_run_cap = !settings.budget.uses_task_token_budget()
+                    && self.max_tokens.is_some()
+                    && self.context_window_tokens.is_none();
+                let mut budget = settings.budget.rebind_model(&settings.model, binding);
+                if explicit_run_cap && budget.model_policy.is_some() {
+                    budget.per_run_token_limit = true;
+                }
+                budget
+            },
+        );
+        self.apply(base, binding)
+    }
+
     fn apply(self, mut budget: Budget, binding: &ModelBinding) -> Budget {
         if let Some(tokens) = self.context_window_tokens {
             let policy = budget.model_policy.take().unwrap_or_else(|| {
@@ -405,8 +428,14 @@ impl BudgetOptions {
             });
             budget.model_policy = Some(policy.with_configured_window(tokens));
         }
+        let task_scoped = budget.uses_task_token_budget();
+        if let Some(limits) = &mut budget.configured_model_limits {
+            limits.input_bytes |= self.max_input_bytes.is_some();
+            limits.output_tokens |= self.max_output_tokens.is_some();
+            limits.run_tokens |= self.max_tokens.is_some() && !task_scoped;
+        }
         if let Some(tokens) = self.max_tokens {
-            if budget.model_policy.is_some() {
+            if task_scoped {
                 budget.task_tokens = Some(tokens);
             } else {
                 budget.tokens = tokens;
@@ -489,8 +518,10 @@ fn resolve_profile(
         Some(ProfileChoice::DeepSeekFlashMessagesV17) => ProfileId::DeepSeekFlashMessagesV17,
         Some(ProfileChoice::DeepSeekFlashMessagesV18) => ProfileId::DeepSeekFlashMessagesV18,
         Some(ProfileChoice::DeepSeekFlashMessagesV19) => ProfileId::DeepSeekFlashMessagesV19,
+        // A structured solution belongs to the task. Its provider-specific
+        // request history is still checked against the new model binding.
         None => previous
-            .filter(|run| run.model == *binding)
+            .filter(|run| run.model == *binding || run.profile == ProfileId::BaselineV4)
             .map_or_else(automatic, |run| run.profile),
     };
     if !profile.supports(binding) {
@@ -502,7 +533,13 @@ fn resolve_profile(
     Ok(profile)
 }
 
-fn model_key(env_name: Option<&str>) -> Result<Option<String>, String> {
+fn model_key(binding: &ModelBinding) -> Result<Option<String>, String> {
+    let env_name = match binding {
+        ModelBinding::Responses { api_key_env, .. }
+        | ModelBinding::DeepSeek { api_key_env, .. }
+        | ModelBinding::Messages { api_key_env, .. } => api_key_env.as_deref(),
+        ModelBinding::Fake { .. } => None,
+    };
     env_name
         .map(|name| {
             env::var(name)
@@ -549,7 +586,9 @@ async fn execute_runs(
         if outcome != RunOutcome::BudgetExhausted {
             return Ok(outcome);
         }
-        if let Some(reason) = continuation_stop_reason(ledger, chain_start, history_start) {
+        if let Some(reason) =
+            continuation_stop_reason(&options.settings.budget, ledger, chain_start, history_start)
+        {
             eprintln!("Stopping automatic continuation: {reason}.");
             return Ok(outcome);
         }
@@ -562,10 +601,14 @@ async fn execute_runs(
 }
 
 fn continuation_stop_reason(
+    budget: &Budget,
     ledger: &Ledger,
     chain_start: usize,
     history_start: usize,
 ) -> Option<&'static str> {
+    if budget.task_token_budget_exhausted(ledger) {
+        return Some("the task token budget cannot fund another model request");
+    }
     let current = &ledger.history[history_start..];
     if ledger.pending.is_some()
         || ledger.pending_batch.is_some()
@@ -692,6 +735,29 @@ async fn execute(
         repair_regression: options.repair_regression,
         acknowledge_uncertain: options.acknowledge_uncertain,
     };
+    let key = match model_key(&run.model) {
+        Ok(key) => key,
+        Err(error) => {
+            let Some(report) = run_local_resume(
+                ledger,
+                store,
+                run,
+                &mut tools,
+                RunControl {
+                    work: &work,
+                    on_event: render::event,
+                    on_text: |_: &str| {},
+                },
+                &error,
+            )
+            .await?
+            else {
+                return Err(error);
+            };
+            render::report(&report, &artifacts);
+            return Ok(report.outcome);
+        }
+    };
     let report = match &run.model {
         ModelBinding::Fake { script } => {
             let mut adapter = match demo_model {
@@ -710,16 +776,11 @@ async fn execute(
             .await?
         }
         ModelBinding::Responses {
-            model,
-            endpoint,
-            api_key_env,
+            model, endpoint, ..
         }
         | ModelBinding::DeepSeek {
-            model,
-            endpoint,
-            api_key_env,
+            model, endpoint, ..
         } => {
-            let key = model_key(api_key_env.as_deref())?;
             let mut adapter = if matches!(run.model, ModelBinding::DeepSeek { .. }) {
                 Responses::for_deepseek(endpoint, model, key)?
             } else {
@@ -751,10 +812,9 @@ async fn execute(
             vendor,
             model,
             endpoint,
-            api_key_env,
             thinking,
+            ..
         } => {
-            let key = model_key(api_key_env.as_deref())?;
             let replay = if thinking.is_disabled() {
                 None
             } else {
@@ -1001,6 +1061,59 @@ mod tests {
         );
         assert!(
             resolve_profile(Some(ProfileChoice::DeepSeekFlashMessages), &binding, None).is_err()
+        );
+    }
+
+    #[test]
+    fn switching_models_keeps_the_solution_workflow_on_resume() {
+        use jiguang_core::model_policy::BIGMODEL_MESSAGES_ENDPOINT;
+        let openai = ModelBinding::Responses {
+            model: "gpt-6.2-sol".into(),
+            endpoint: OPENAI_ENDPOINT.into(),
+            api_key_env: None,
+        };
+        let flash = ModelBinding::Messages {
+            vendor: MessagesVendor::DeepSeek,
+            model: "deepseek-flash".into(),
+            endpoint: DEEPSEEK_MESSAGES_ENDPOINT.into(),
+            api_key_env: None,
+            thinking: MessagesThinking::Disabled,
+        };
+        let glm = ModelBinding::Messages {
+            vendor: MessagesVendor::Anthropic,
+            model: "glm-5.4".into(),
+            endpoint: BIGMODEL_MESSAGES_ENDPOINT.into(),
+            api_key_env: None,
+            thinking: MessagesThinking::Disabled,
+        };
+        for (from, to) in [(&openai, &flash), (&flash, &glm), (&glm, &openai)] {
+            let prior = RunSettings {
+                model: from.clone(),
+                profile: ProfileId::BaselineV4,
+                budget: Budget::for_model(from),
+            };
+            assert_eq!(
+                resolve_profile(None, to, Some(&prior)).unwrap(),
+                ProfileId::BaselineV4
+            );
+            let automatic = resolve_profile(None, to, None).unwrap();
+            assert_eq!(
+                resolve_profile(Some(ProfileChoice::Auto), to, Some(&prior)).unwrap(),
+                automatic
+            );
+            assert_eq!(
+                resolve_profile(Some(ProfileChoice::Baseline), to, Some(&prior)).unwrap(),
+                ProfileId::BaselineV1
+            );
+        }
+        let old = RunSettings {
+            model: flash.clone(),
+            profile: ProfileId::DeepSeekFlashMessagesV19,
+            budget: Budget::for_model(&flash),
+        };
+        assert_eq!(
+            resolve_profile(None, &glm, Some(&old)).unwrap(),
+            ProfileId::BaselineV1
         );
     }
 

@@ -1,16 +1,29 @@
-use std::{borrow::Cow, collections::BTreeMap};
+use std::{
+    borrow::Cow,
+    collections::{BTreeMap, HashSet},
+};
 
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::{
-    CheckReplay, Context, ModelRequest, PriorObservation, PromptItem, TOOLS_EXHAUSTED_INSTRUCTIONS,
-    VERIFIED_INSTRUCTIONS, base_instructions_for, present_exchange_result, same_batch,
+    CheckReplay, Context, HISTORICAL_BASELINE_INSTRUCTIONS, ModelRequest, PriorObservation,
+    PromptItem, TOOLS_EXHAUSTED_INSTRUCTIONS, VERIFIED_INSTRUCTIONS, base_instructions_for,
+    present_exchange_result, same_batch,
 };
 use crate::{
+    completion,
     model::ReplayScope,
-    ports::{Snapshot, ToolCall, ToolExchange, ToolStatus},
+    ports::{
+        Effect, FileReadPage, Snapshot, ToolCall, ToolExchange, ToolStatus, VerificationEvidence,
+    },
+    task::Task,
 };
+
+pub(super) const WINDOW_TOOL_PREVIEW_BYTES: usize = 16 * 1024;
+pub(crate) const CHECKPOINT_SOURCE_BYTES: usize = 24 * 1024;
+pub(crate) const TIGHT_CHECKPOINT_SOURCE_BYTES: usize = 8 * 1024;
+const CHECKPOINT_BEHAVIOR_CHECKS: usize = 12;
 
 /// Boundary of the settled tool history represented by a portable checkpoint.
 /// The event stream remains the source of the observations and verification.
@@ -18,7 +31,10 @@ use crate::{
 pub struct ContextCheckpoint {
     pub task_revision: u64,
     pub event_cursor: u64,
+    /// Earlier exchanges are summarized into the checkpoint.
     pub through_exchange: usize,
+    /// Native call/result replay can resume here. Retained exchanges before
+    /// this boundary are sent as portable observations.
     pub native_history_start: usize,
     pub workspace: Snapshot,
     pub reason: CheckpointReason,
@@ -28,7 +44,10 @@ pub struct ContextCheckpoint {
 #[serde(rename_all = "snake_case")]
 pub enum CheckpointReason {
     ModelWindow,
+    SoftModelWindow,
     ProviderContextLimit,
+    TaskTokenBudget,
+    TaskContinuationBudget,
 }
 
 pub(crate) fn checkpoint_cut(history: &[ToolExchange], previous: usize) -> Option<usize> {
@@ -38,13 +57,26 @@ pub(crate) fn checkpoint_cut(history: &[ToolExchange], previous: usize) -> Optio
     if removable == 0 {
         return None;
     }
-    // Move by a meaningful amount, while leaving the latest complete native batch.
+    // Move by a meaningful amount, while leaving the latest complete batch.
     let target = removable.div_ceil(2);
     let mut removed = target;
     while removed < removable && same_batch(&active[removed - 1], &active[removed]) {
         removed += 1;
     }
     Some(previous + removed)
+}
+
+/// Only successful, versioned file reads have enough portable evidence to archive
+/// the entire last batch. Other batches still need a live tail.
+pub(crate) fn final_file_read_batch(history: &[ToolExchange]) -> Option<&[ToolExchange]> {
+    let batch = history.chunk_by(same_batch).next_back()?;
+    (batch.len() > 1
+        && batch.iter().all(|exchange| {
+            exchange.intent.effect == Effect::ReadOnly
+                && matches!(exchange.intent.call, ToolCall::ReadFile { .. })
+                && exchange.file_version().is_some()
+        }))
+    .then_some(batch)
 }
 
 impl Context<'_> {
@@ -54,7 +86,12 @@ impl Context<'_> {
         max_output_tokens: u64,
         through: usize,
         native_from: usize,
+        source_bytes: usize,
     ) -> ModelRequest<'a> {
+        // A fully archived read batch remains portable after new batches arrive.
+        let final_reads = (through > 0 && through == native_from)
+            .then(|| final_file_read_batch(&self.history[..through]))
+            .flatten();
         let instructions = base_instructions_for(self.profile);
         let mut items = vec![
             PromptItem::StableInstructions(instructions),
@@ -72,29 +109,64 @@ impl Context<'_> {
             items.insert(1, PromptItem::StableInstructions(profile));
         }
         if through != 0 {
-            items.push(PromptItem::TaskProjection(checkpoint_projection(
-                &self.history[..through],
-                self.task.revision,
-            )));
+            let mut projection =
+                checkpoint_projection(&self.history[..through], self.task, self.workspace);
+            let portable_through = native_from.max(through).min(self.history.len());
+            if portable_through > through {
+                projection["context_checkpoint"]["observed_file_ranges"] =
+                    json!(observed_file_ranges(&self.history[..portable_through]));
+            }
+            // After a native reset the remaining old pages are portable observations.
+            // Their original pagination still takes precedence over a bounded look-back.
+            let artifact_pages = archived_artifact_pages(self.history, portable_through);
+            if !artifact_pages.is_empty() {
+                projection["context_checkpoint"]["artifact_read_pages"] = json!(artifact_pages);
+                projection["context_checkpoint"]["artifact_read_guidance"] = json!(
+                    "Continue a log from its checkpoint next_start_line. A bounded lookup can have its own earlier continuation line."
+                );
+            }
+            if let Some(batch) = final_reads {
+                projection["context_checkpoint"]["archived_read_receipts"] =
+                    archived_read_receipts(batch, through);
+            }
+            items.push(PromptItem::TaskProjection(projection));
         }
         self.append_window_history(&mut items, scope, through, native_from);
-        if through != 0 {
+        if through != 0 && source_bytes != 0 {
             let (source, offset) = self.source_history();
-            if let Some(view) = super::SourceView::checkpoint(source, offset, through, self.task) {
+            if let Some(view) = super::SourceView::checkpoint(
+                source,
+                offset,
+                through,
+                self.task,
+                self.profile,
+                source_bytes,
+                final_reads.is_none(),
+            ) {
                 items.push(PromptItem::SourceView(view));
             }
-            items.push(PromptItem::TaskProjection(json!({
+        }
+        if through != 0
+            || !self.observed_checks.is_empty()
+            || !self.historical_baseline_failures.is_empty()
+        {
+            let mut current = json!({
                 "current_workspace": self.workspace.fingerprint,
                 "changed_paths": self.changed_paths,
                 "pending_checks": self.missing_criteria,
                 "observed_checks": self.observed_checks,
-                "next": "Continue the pending task. Use current source versions and the latest failed check. Read only missing ranges, make the required change and verify it.",
-            })));
+                "next": "Use current source versions and check results. Read only missing ranges, make any remaining required change, and verify it.",
+            });
+            if !self.historical_baseline_failures.is_empty() {
+                current["historical_baseline_failures"] = json!(self.historical_baseline_failures);
+                current["historical_baseline_guidance"] = json!(HISTORICAL_BASELINE_INSTRUCTIONS);
+            }
+            items.push(PromptItem::TaskProjection(current));
         }
         if !self.feedback.is_empty() {
             items.push(PromptItem::Feedback(self.feedback.into()));
         }
-        if !self.task.acceptance_criteria.is_empty() && self.missing_criteria.is_empty() {
+        if self.can_use_completion_only() {
             items.push(PromptItem::Feedback(VERIFIED_INSTRUCTIONS.into()));
         }
         if self.remaining_tool_calls == 0 {
@@ -131,8 +203,8 @@ impl Context<'_> {
                 })
                 .collect();
             let mut present = |offset, entry: &'a ToolExchange| {
-                let can_reference =
-                    entry.may_change_workspace() || entry.result.output.len() <= 16 * 1024;
+                let can_reference = entry.may_change_workspace()
+                    || entry.result.output.len() <= WINDOW_TOOL_PREVIEW_BYTES;
                 let repeat = can_reference.then(|| reads.compact_repeat(entry)).flatten();
                 repeat
                     .map(Cow::Owned)
@@ -156,6 +228,7 @@ impl Context<'_> {
                         .map(|(index, (entry, call))| PromptItem::ToolResult {
                             call_id: &call.call_id,
                             result: present(index, entry),
+                            exchange: Some(entry),
                         }),
                 );
             } else {
@@ -178,16 +251,47 @@ impl Context<'_> {
         // Apply the same rendering when a result first appears and on every replay.
         present_exchange_result(
             exchange,
-            Some(16 * 1024),
+            Some(WINDOW_TOOL_PREVIEW_BYTES),
             self.profile,
             index,
-            Some(16 * 1024),
+            Some(WINDOW_TOOL_PREVIEW_BYTES),
             CheckReplay::Full,
         )
     }
 }
 
-fn checkpoint_projection(history: &[ToolExchange], revision: u64) -> serde_json::Value {
+fn archived_read_receipts(batch: &[ToolExchange], through: usize) -> serde_json::Value {
+    let receipts: Vec<_> = batch
+        .iter()
+        .enumerate()
+        .filter_map(|(index, exchange)| {
+            let ToolCall::ReadFile {
+                start_line,
+                end_line,
+                ..
+            } = &exchange.intent.call
+            else {
+                return None;
+            };
+            let (path, digest) = exchange.file_version()?;
+            Some(json!({
+                "path": path,
+                "read_execution_id": exchange.intent.execution_id,
+                "version_id": through - batch.len() + index + 1,
+                "sha256_at_read": digest,
+                "range": [start_line, end_line],
+                "original_file_read_page": exchange.result.file_read_page,
+            }))
+        })
+        .collect();
+    json!(receipts)
+}
+
+fn checkpoint_projection(
+    history: &[ToolExchange],
+    task: &Task,
+    workspace: &Snapshot,
+) -> serde_json::Value {
     let mut edited = BTreeMap::new();
     let mut checks = BTreeMap::new();
     for (index, exchange) in history.iter().enumerate() {
@@ -201,18 +305,8 @@ fn checkpoint_projection(history: &[ToolExchange], revision: u64) -> serde_json:
                 }),
             );
         }
-        if let Some(proof) = exchange.result.verification_evidence.as_deref()
-            && proof.task_revision == revision
-        {
-            checks.insert(
-                &proof.criterion_id,
-                json!({
-                    "exit_code": proof.exit_code, "workspace": proof.before.fingerprint,
-                    "execution_id": exchange.intent.execution_id,
-                    "status": exchange.result.status,
-                    "artifacts": exchange.result.artifacts,
-                }),
-            );
+        if let Some((id, observation)) = archived_check(task, workspace, exchange) {
+            checks.insert(id, observation);
         }
     }
     let reads = observed_file_ranges(history);
@@ -232,7 +326,7 @@ fn checkpoint_projection(history: &[ToolExchange], revision: u64) -> serde_json:
             })
         })
         .collect();
-    json!({
+    let mut checkpoint = json!({
         "context_checkpoint": {
             "through_exchange": history.len(),
             "edited_paths": edited,
@@ -241,7 +335,109 @@ fn checkpoint_projection(history: &[ToolExchange], revision: u64) -> serde_json:
             "observed_file_ranges": reads,
             "guidance": "Historical records describe earlier workspace versions. Use current source, or reread the recorded range if needed. A past check is evidence only for its recorded workspace.",
         }
-    })
+    });
+    let behavior = archived_behavior_checks(history, task);
+    if !behavior.is_empty() {
+        checkpoint["context_checkpoint"]["previous_behavior_checks"] = json!(behavior);
+    }
+    checkpoint
+}
+
+fn archived_check<'a>(
+    task: &Task,
+    workspace: &Snapshot,
+    exchange: &'a ToolExchange,
+) -> Option<(&'a str, serde_json::Value)> {
+    let ToolCall::Verify { criterion_id } = &exchange.intent.call else {
+        return None;
+    };
+    if !can_archive_check(task, exchange) {
+        return None;
+    }
+    let proof = exchange.result.verification_evidence.as_deref();
+    let mut record = archived_check_record(exchange, proof);
+    if let Some(check) = task.criterion(criterion_id)
+        && (proof
+            .and_then(|evidence| evidence.exit_code)
+            .unwrap_or_default()
+            == 0
+            || check.cargo_test_name().is_some())
+    {
+        // Current acceptance uses the full history, including changes after this checkpoint.
+        let observed_workspace = proof.map_or(workspace, |evidence| &evidence.before);
+        if let Err(reason) =
+            completion::assess_receipt(check, task.revision, exchange, observed_workspace, false)
+        {
+            record["acceptance_gap"] = json!(reason);
+            record["untrusted_log_tail"] = json!(diagnostic_tail(&exchange.result.output));
+        }
+    }
+    Some((criterion_id, record))
+}
+
+fn archived_behavior_checks(history: &[ToolExchange], task: &Task) -> Vec<serde_json::Value> {
+    let mut commands = HashSet::new();
+    history
+        .iter()
+        .rev()
+        .filter_map(|exchange| {
+            let ToolCall::VerifyCommand { argv } = &exchange.intent.call else {
+                return None;
+            };
+            if !can_archive_check(task, exchange) || !commands.insert(argv.as_slice()) {
+                return None;
+            }
+            let proof = exchange.result.verification_evidence.as_deref();
+            let bound = proof.filter(|evidence| &evidence.argv == argv);
+            let mut record = archived_check_record(exchange, bound);
+            record["argv"] = json!(argv);
+            record["workspace_after"] = json!(
+                bound
+                    .and_then(|evidence| evidence.after.as_ref())
+                    .map(|workspace| &workspace.fingerprint)
+            );
+            if proof.is_some() && bound.is_none() {
+                record["status"] = json!(ToolStatus::Uncertain);
+                record["proof_matches_argv"] = json!(false);
+            }
+            if exchange.result.status != ToolStatus::Ok {
+                record["untrusted_log_tail"] = json!(diagnostic_tail(&exchange.result.output));
+            }
+            Some(record)
+        })
+        .take(CHECKPOINT_BEHAVIOR_CHECKS)
+        .collect()
+}
+
+fn can_archive_check(task: &Task, exchange: &ToolExchange) -> bool {
+    exchange.result.status != ToolStatus::Skipped
+        && exchange
+            .result
+            .verification_evidence
+            .as_deref()
+            .is_none_or(|proof| proof.task_revision == task.revision)
+}
+
+fn archived_check_record(
+    exchange: &ToolExchange,
+    proof: Option<&VerificationEvidence>,
+) -> serde_json::Value {
+    let mut record = json!({
+        "exit_code": proof.and_then(|evidence| evidence.exit_code),
+        "workspace": proof.map(|evidence| &evidence.before.fingerprint),
+        "execution_id": exchange.intent.execution_id,
+        "status": exchange.result.status,
+        "artifacts": exchange.result.artifacts,
+    });
+    if let Some(evidence) = proof {
+        if let Some(test) = &evidence.cargo_test {
+            record["cargo_test"] = json!(test);
+        }
+        if evidence.no_tests_executed {
+            record["no_tests_executed"] = json!(true);
+        }
+    }
+    record
 }
 
 fn observed_file_ranges(history: &[ToolExchange]) -> BTreeMap<&str, serde_json::Value> {
@@ -255,10 +451,15 @@ fn observed_file_ranges(history: &[ToolExchange]) -> BTreeMap<&str, serde_json::
             && let Some((_, digest)) = exchange.file_version()
         {
             ranges.entry(path.as_str()).or_insert_with(|| {
-                json!({
+                let mut locator = json!({
                     "version_id": index + 1, "sha256_at_read": digest,
+                    "read_execution_id": exchange.intent.execution_id,
                     "range": [start_line, end_line],
-                })
+                });
+                if let Some(page) = &exchange.result.file_read_page {
+                    locator["original_file_read_page"] = json!(page);
+                }
+                locator
             });
             if ranges.len() == 32 {
                 break;
@@ -266,6 +467,64 @@ fn observed_file_ranges(history: &[ToolExchange]) -> BTreeMap<&str, serde_json::
         }
     }
     ranges
+}
+
+fn archived_artifact_pages(
+    history: &[ToolExchange],
+    through: usize,
+) -> BTreeMap<&str, &FileReadPage> {
+    let mut latest = BTreeMap::<&str, (usize, Option<&FileReadPage>)>::new();
+    for (index, exchange) in history.iter().enumerate() {
+        let ToolCall::ReadArtifact {
+            id,
+            start_line,
+            end_line,
+        } = &exchange.intent.call
+        else {
+            continue;
+        };
+        let page = exchange.result.file_read_page.as_deref();
+        if exchange.result.status != ToolStatus::Ok || (page.is_none() && end_line.is_some()) {
+            // Old receipts for bounded reads omitted the page even when there were more lines.
+            continue;
+        }
+        if latest.get(id.as_str()).is_some_and(|(_, previous)| {
+            !advances_artifact_cursor(*previous, start_line.unwrap_or(1), *end_line, page)
+        }) {
+            continue;
+        }
+        latest.insert(id, (index, page));
+    }
+    let mut archived: Vec<_> = latest
+        .into_iter()
+        .filter_map(|(id, (index, page))| {
+            let page = page.filter(|page| page.next_start_line.is_some() && index < through)?;
+            Some((index, id, page))
+        })
+        .collect();
+    archived.sort_unstable_by_key(|(index, _, _)| std::cmp::Reverse(*index));
+    archived
+        .into_iter()
+        .take(32)
+        .map(|(_, id, page)| (id, page))
+        .collect()
+}
+
+fn advances_artifact_cursor(
+    previous: Option<&FileReadPage>,
+    start: usize,
+    end: Option<usize>,
+    page: Option<&FileReadPage>,
+) -> bool {
+    let Some(pending) = previous.and_then(|page| page.next_start_line) else {
+        return false;
+    };
+    // A separate lookup may inspect any line. Only continuous coverage settles the pending range.
+    start <= pending
+        && end.is_none_or(|end| end >= pending)
+        && page
+            .and_then(|page| page.next_start_line)
+            .is_none_or(|next| next > pending)
 }
 
 fn diagnostic_tail(text: &str) -> &str {
@@ -279,7 +538,343 @@ fn diagnostic_tail(text: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ports::{Effect, ToolIntent, ToolResult};
+    use crate::ports::{FileReadDigest, ToolIntent, ToolResult};
+
+    #[test]
+    fn final_batch_requires_successful_versioned_file_reads() {
+        let mut result = ToolResult::new(ToolStatus::Ok, "7 | current source");
+        result.file_read_sha256 = Some(Box::new(FileReadDigest("current".into())));
+        let read = ToolExchange {
+            intent: ToolIntent {
+                execution_id: "source-read".into(),
+                batch_id: Some("one-batch".into()),
+                replay: None,
+                call: ToolCall::ReadFile {
+                    path: "src/lib.rs".into(),
+                    start_line: Some(7),
+                    end_line: Some(7),
+                },
+                effect: Effect::ReadOnly,
+            },
+            result,
+        };
+        assert!(final_file_read_batch(std::slice::from_ref(&read)).is_none());
+        let mut companion = read.clone();
+        companion.intent.execution_id = "second-read".into();
+        assert!(final_file_read_batch(&[read.clone(), companion]).is_some());
+        let mut failed = read.clone();
+        failed.result.status = ToolStatus::Error;
+        let mut unproved = read.clone();
+        unproved.result.file_read_sha256 = None;
+        let mut verify = read.clone();
+        verify.intent.call = ToolCall::Verify {
+            criterion_id: "behavior".into(),
+        };
+        verify.intent.effect = Effect::Command;
+        for other in [failed, unproved, verify] {
+            assert!(final_file_read_batch(&[read.clone(), other]).is_none());
+        }
+        assert!(final_file_read_batch(&[]).is_none());
+    }
+
+    #[test]
+    fn archived_artifact_cursor_only_advances_with_contiguous_successful_pages() {
+        let read = |status, start, end, coverage: Option<(usize, Option<usize>)>| {
+            let mut result = ToolResult::new(status, "log preview");
+            result.file_read_page = coverage.map(|(last, next)| {
+                Box::new(FileReadPage {
+                    first_line: start,
+                    last_complete_line: Some(last),
+                    next_start_line: next,
+                    oversized_line: None,
+                })
+            });
+            ToolExchange {
+                intent: ToolIntent {
+                    execution_id: "artifact-read".into(),
+                    batch_id: None,
+                    replay: None,
+                    call: ToolCall::ReadArtifact {
+                        id: "diagnostic-log".into(),
+                        start_line: Some(start),
+                        end_line: end,
+                    },
+                    effect: Effect::ReadOnly,
+                },
+                result,
+            }
+        };
+        let first = read(ToolStatus::Ok, 1, None, Some((54, Some(55))));
+        let newer = read(ToolStatus::Ok, 52, Some(72), Some((72, Some(73))));
+        for separate_lookup in [
+            read(ToolStatus::Ok, 1, Some(10), None),
+            read(ToolStatus::Ok, 1, Some(10), Some((10, Some(11)))),
+            read(ToolStatus::Error, 55, None, None),
+            read(ToolStatus::Ok, 100, None, Some((120, None))),
+        ] {
+            let history = [first.clone(), separate_lookup];
+            for through in [1, 2] {
+                assert_eq!(
+                    archived_artifact_pages(&history, through)["diagnostic-log"].next_start_line,
+                    Some(55)
+                );
+            }
+        }
+        assert!(archived_artifact_pages(&[first.clone(), newer.clone()], 1).is_empty());
+        assert_eq!(
+            archived_artifact_pages(&[first.clone(), newer.clone()], 2)["diagnostic-log"]
+                .next_start_line,
+            Some(73)
+        );
+        let exhausted = read(ToolStatus::Ok, 73, Some(90), Some((80, None)));
+        let earlier = read(ToolStatus::Ok, 1, Some(10), Some((10, Some(11))));
+        assert!(
+            archived_artifact_pages(&[first.clone(), newer.clone(), exhausted, earlier], 4)
+                .is_empty()
+        );
+        let legacy_exhausted = read(ToolStatus::Ok, 73, None, None);
+        assert!(archived_artifact_pages(&[first, newer, legacy_exhausted], 3).is_empty());
+    }
+
+    #[test]
+    fn checkpoint_keeps_truncated_read_coverage_separate_from_the_requested_range() {
+        use crate::ports::{FileReadDigest, FileReadPage};
+
+        let mut result = ToolResult::new(
+            ToolStatus::Ok,
+            "src/main.rs sha256=digest\n5 | source\n\n[preview truncated]",
+        );
+        result.file_read_sha256 = Some(Box::new(FileReadDigest("digest".into())));
+        result.file_read_page = Some(Box::new(FileReadPage {
+            first_line: 5,
+            last_complete_line: Some(5),
+            next_start_line: Some(6),
+            oversized_line: None,
+        }));
+        let history = [ToolExchange {
+            intent: ToolIntent {
+                execution_id: "read".into(),
+                batch_id: Some("one".into()),
+                replay: None,
+                call: ToolCall::ReadFile {
+                    path: "src/main.rs".into(),
+                    start_line: Some(5),
+                    end_line: Some(90),
+                },
+                effect: Effect::ReadOnly,
+            },
+            result,
+        }];
+        let ranges = observed_file_ranges(&history);
+        let locator = &ranges["src/main.rs"];
+        assert_eq!(locator["range"], json!([5, 90]));
+        assert_eq!(locator["original_file_read_page"]["last_complete_line"], 5);
+        assert_eq!(locator["original_file_read_page"]["next_start_line"], 6);
+    }
+
+    #[test]
+    fn archived_check_retains_named_failure_and_receipt_location() {
+        use crate::ports::{CargoTestEvidence, CargoTestStatus, VerificationEvidence};
+
+        let snapshot = Snapshot {
+            fingerprint: "before-edit".into(),
+            head: None,
+        };
+        let mut result = ToolResult::new(ToolStatus::Error, "Required test was ignored");
+        result.verification_evidence = Some(Box::new(VerificationEvidence {
+            task_revision: 1,
+            criterion_id: "behavior".into(),
+            argv: vec!["cargo".into(), "test".into()],
+            exit_code: Some(0),
+            before: snapshot.clone(),
+            after: Some(snapshot.clone()),
+            cargo_test: Some(CargoTestEvidence {
+                name: "parse::quote".into(),
+                status: CargoTestStatus::NotPassed,
+            }),
+            no_tests_executed: false,
+            isolated_input: None,
+            legacy: false,
+        }));
+        let exchange = ToolExchange {
+            intent: ToolIntent {
+                execution_id: "check-ignored".into(),
+                batch_id: None,
+                replay: None,
+                call: ToolCall::Verify {
+                    criterion_id: "behavior".into(),
+                },
+                effect: Effect::Command,
+            },
+            result,
+        };
+        let task: Task = serde_json::from_value(json!({
+            "id": "test", "revision": 1, "goal": "Check quoting", "constraints": [],
+            "acceptance_criteria": [{
+                "id": "behavior", "requirement": "Run parse::quote", "argv": ["cargo", "test"],
+                "kind": {"cargo_test": {"name": "parse::quote"}}
+            }],
+            "allowed_commands": []
+        }))
+        .unwrap();
+        let archived = checkpoint_projection(std::slice::from_ref(&exchange), &task, &snapshot);
+        let proof = &archived["context_checkpoint"]["previous_checks"]["behavior"];
+        assert_eq!(proof["cargo_test"]["status"], "not_passed");
+        assert_eq!(proof["cargo_test"]["name"], "parse::quote");
+        assert_eq!(proof["execution_id"], "check-ignored");
+        assert_eq!(proof["acceptance_gap"], "failed");
+        assert_eq!(proof["workspace"], "before-edit");
+        assert_eq!(proof["untrusted_log_tail"], "Required test was ignored");
+
+        let mut latest = exchange.clone();
+        latest.intent.execution_id = "check-before-spawn".into();
+        latest.result = ToolResult::new(ToolStatus::Error, "Command could not start");
+        let archived = checkpoint_projection(&[exchange, latest], &task, &snapshot);
+        let proof = &archived["context_checkpoint"]["previous_checks"]["behavior"];
+        assert_eq!(proof["acceptance_gap"], "failed");
+        assert_eq!(proof["execution_id"], "check-before-spawn");
+        assert!(proof["cargo_test"].is_null());
+        assert_eq!(proof["untrusted_log_tail"], "Command could not start");
+    }
+
+    #[test]
+    fn archived_solution_commands_keep_distinct_receipts_by_exact_argv() {
+        use crate::ports::VerificationEvidence;
+
+        let task: Task = serde_json::from_value(json!({
+            "id": "test", "revision": 2, "goal": "Preserve import and export behavior", "constraints": [],
+            "acceptance_criteria": [{
+                "id": "solution-command", "requirement": "Run the registered build", "argv": ["cargo", "check"]
+            }],
+            "allowed_commands": [["cargo","test","imports"], ["cargo","test","exports"]],
+        })).unwrap();
+        let snapshot = |fingerprint: &str| Snapshot {
+            fingerprint: fingerprint.into(),
+            head: None,
+        };
+        let checked =
+            |id: &str, call: ToolCall, argv: &[&str], state: &str, output: &str, exit: i32| {
+                let status = if exit == 0 {
+                    ToolStatus::Ok
+                } else {
+                    ToolStatus::Error
+                };
+                let mut result = ToolResult::new(status, output);
+                result.verification_evidence = Some(Box::new(VerificationEvidence {
+                    task_revision: 2,
+                    criterion_id: "solution-command".into(),
+                    argv: argv.iter().map(|part| (*part).into()).collect(),
+                    exit_code: Some(exit),
+                    before: snapshot(state),
+                    after: Some(snapshot(state)),
+                    cargo_test: None,
+                    no_tests_executed: false,
+                    isolated_input: None,
+                    legacy: false,
+                }));
+                ToolExchange {
+                    intent: ToolIntent {
+                        execution_id: id.into(),
+                        batch_id: None,
+                        replay: None,
+                        call,
+                        effect: Effect::Command,
+                    },
+                    result,
+                }
+            };
+        let behavior = |name: &str| ToolCall::VerifyCommand {
+            argv: vec!["cargo".into(), "test".into(), name.into()],
+        };
+        let first = checked(
+            "first-imports",
+            behavior("imports"),
+            &["cargo", "test", "imports"],
+            "before",
+            "Imports passed.",
+            0,
+        );
+        let registered = checked(
+            "registered-build",
+            ToolCall::Verify {
+                criterion_id: "solution-command".into(),
+            },
+            &["cargo", "check"],
+            "intermediate",
+            "Compiled.",
+            0,
+        );
+        let latest = checked(
+            "latest-imports",
+            behavior("imports"),
+            &["cargo", "test", "imports"],
+            "intermediate",
+            "Import returned the wrong value.",
+            1,
+        );
+        let exports = checked(
+            "exports",
+            behavior("exports"),
+            &["cargo", "test", "exports"],
+            "after",
+            "Exports passed.",
+            0,
+        );
+        let mut skipped = latest.clone();
+        skipped.intent.execution_id = "skipped-imports".into();
+        skipped.result = ToolResult::new(ToolStatus::Skipped, "Skipped.");
+        let mut prior_revision = exports.clone();
+        prior_revision.intent.execution_id = "older-contract".into();
+        prior_revision
+            .result
+            .verification_evidence
+            .as_mut()
+            .unwrap()
+            .task_revision = 1;
+        let archived = checkpoint_projection(
+            &[first, registered, latest, exports, skipped, prior_revision],
+            &task,
+            &snapshot("after"),
+        );
+        let checkpoint = &archived["context_checkpoint"];
+        assert_eq!(
+            checkpoint["previous_checks"]["solution-command"]["execution_id"],
+            "registered-build"
+        );
+        let commands = checkpoint["previous_behavior_checks"].as_array().unwrap();
+        let [exports, imports] = commands.as_slice() else {
+            panic!("expected one receipt for each behavioral command");
+        };
+        assert_eq!(exports["argv"], json!(["cargo", "test", "exports"]));
+        assert_eq!(exports["execution_id"], "exports");
+        assert_eq!(exports["workspace"], "after");
+        assert_eq!(exports["workspace_after"], "after");
+        assert_eq!(exports["exit_code"], 0);
+        assert_eq!(imports["argv"], json!(["cargo", "test", "imports"]));
+        assert_eq!(imports["execution_id"], "latest-imports");
+        assert_eq!(imports["workspace"], "intermediate");
+        assert_eq!(imports["status"], "error");
+        assert_eq!(imports["exit_code"], 1);
+        assert_eq!(
+            imports["untrusted_log_tail"],
+            "Import returned the wrong value."
+        );
+
+        let wrong_proof = checked(
+            "mismatched-imports",
+            behavior("imports"),
+            &["cargo", "test", "exports"],
+            "after",
+            "Wrong invocation.",
+            0,
+        );
+        let mismatched = checkpoint_projection(&[wrong_proof], &task, &snapshot("after"));
+        let record = &mismatched["context_checkpoint"]["previous_behavior_checks"][0];
+        assert_eq!(record["argv"], json!(["cargo", "test", "imports"]));
+        assert_eq!(record["status"], "uncertain");
+        assert_eq!(record["proof_matches_argv"], false);
+        assert!(record["exit_code"].is_null() && record["workspace_after"].is_null());
+    }
 
     #[test]
     fn cut_moves_past_an_entire_batch_and_never_drops_the_last_batch() {

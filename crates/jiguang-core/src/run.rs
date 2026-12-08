@@ -1,4 +1,4 @@
-use std::{collections::HashSet, time::Duration};
+use std::{cell::Cell, collections::HashSet, time::Duration};
 
 use serde::{Deserialize, Serialize};
 use tokio::time::{Instant, sleep, timeout};
@@ -6,11 +6,10 @@ use tokio::time::{Instant, sleep, timeout};
 use crate::{
     completion,
     context::{
-        Context, SourceCoverage, VerificationActions,
-        checkpoint::{CheckpointReason, ContextCheckpoint},
+        Context, SourceCoverage, VerificationActions, checkpoint::ContextCheckpoint,
         successful_discovery,
     },
-    event::{BatchStop, Envelope, Event, EventStore, Ledger},
+    event::{BatchStop, ContextLimitRecovery, Envelope, Event, EventStore, Ledger},
     model::ModelTurn,
     model::{
         CachePrefixTrace, CallReplay, MAX_TOOL_BATCH, ModelAdapter, ModelBinding, ModelError,
@@ -33,6 +32,8 @@ mod solution;
 pub(crate) use diagnostic_repair::{
     RESUME_ALREADY_VERIFIED, compiler_location, panic_site, verified_resume_caller,
 };
+pub use solution::requires_solution_workflow;
+pub(crate) use solution::verified_solution_outcomes;
 mod early_checks;
 pub(crate) use early_checks::{CLI_DEPENDENCY_LINES, cli_contract_sources};
 mod failure;
@@ -40,20 +41,42 @@ mod file_version;
 pub(crate) mod input_calibration;
 mod minimal;
 mod request;
+mod stall;
+mod tool_admission;
 mod workflow;
 
 use contract_review::{ContractReview, ReviewRepair};
 use diagnostic_repair::{Recovery, RecoveryEntry};
-use failure::{FailureAction, decide_model_failure, retry_delay};
+use failure::{ContextRetry, FailureAction, decide_model_failure, retry_delay};
 use file_version::bind_file_version;
 use input_calibration::MeteredWire;
-use request::{CliDependencyEdit, PreparedRequest, RequestLimits};
+use request::{CliDependencyEdit, PreparedRequest, RequestLimits, SoftCompaction};
+use stall::{StallGuard, ToolProgress};
+
+const MIN_MODEL_REQUEST_TOKENS: u64 = 16;
+
+/// Records which of the model-dependent limits the caller set explicitly.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ConfiguredModelLimits {
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub input_bytes: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub output_tokens: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub run_tokens: bool,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Budget {
-    /// Absent in legacy run records, which retain their original per-Run accounting.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model_policy: Option<crate::model_policy::ModelContextPolicy>,
+    /// A cap inherited from a run without a task token budget.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub per_run_token_limit: bool,
+    /// Absent for older records. Their persisted values may be explicit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub configured_model_limits: Option<ConfiguredModelLimits>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub task_tokens: Option<u64>,
     pub steps: u64,
@@ -69,6 +92,8 @@ impl Default for Budget {
     fn default() -> Self {
         Self {
             model_policy: None,
+            per_run_token_limit: false,
+            configured_model_limits: None,
             task_tokens: None,
             steps: 30,
             tools: 24,
@@ -84,7 +109,10 @@ impl Default for Budget {
 impl Budget {
     pub fn for_model(binding: &ModelBinding) -> Self {
         if matches!(binding, ModelBinding::Fake { .. }) {
-            return Self::default();
+            return Self {
+                configured_model_limits: Some(ConfiguredModelLimits::default()),
+                ..Self::default()
+            };
         }
         let model_policy = crate::model_policy::ModelContextPolicy::resolve(binding);
         let output_tokens = model_policy
@@ -93,6 +121,7 @@ impl Budget {
             .unwrap_or_else(|| Self::default().output_tokens);
         Self {
             model_policy: Some(model_policy),
+            configured_model_limits: Some(ConfiguredModelLimits::default()),
             output_tokens,
             steps: u64::MAX,
             tools: u64::MAX,
@@ -101,6 +130,36 @@ impl Budget {
             input_bytes: 16 * 1024 * 1024,
             ..Self::default()
         }
+    }
+
+    /// Reselect context capabilities while preserving explicit or unattributed limits.
+    pub fn rebind_model(mut self, previous: &ModelBinding, binding: &ModelBinding) -> Self {
+        if previous.same_context_target(binding) {
+            return self;
+        }
+        let previous_defaults = Self::for_model(previous);
+        let next_defaults = Self::for_model(binding);
+        if self.model_policy.is_none() {
+            self.per_run_token_limit = self
+                .configured_model_limits
+                .as_ref()
+                .is_none_or(|limits| limits.run_tokens)
+                || self.tokens != previous_defaults.tokens;
+        }
+        if let Some(limits) = &self.configured_model_limits {
+            if !limits.input_bytes && self.input_bytes == previous_defaults.input_bytes {
+                self.input_bytes = next_defaults.input_bytes;
+            }
+            if !limits.output_tokens && self.output_tokens == previous_defaults.output_tokens {
+                self.output_tokens = next_defaults.output_tokens;
+            }
+        }
+        self.model_policy = next_defaults.model_policy.or_else(|| {
+            self.model_policy
+                .as_ref()
+                .map(|_| crate::model_policy::ModelContextPolicy::resolve(binding))
+        });
+        self
     }
 
     fn window(&self) -> Option<crate::model_policy::ModelWindow> {
@@ -114,8 +173,13 @@ impl Budget {
         })
     }
 
+    /// Whether token limits and usage are shared by all runs of the task.
+    pub fn uses_task_token_budget(&self) -> bool {
+        self.model_policy.is_some() && !self.per_run_token_limit
+    }
+
     fn token_limit(&self) -> u64 {
-        if self.model_policy.is_some() {
+        if self.uses_task_token_budget() {
             self.task_tokens.unwrap_or(u64::MAX)
         } else {
             self.tokens
@@ -123,7 +187,7 @@ impl Budget {
     }
 
     fn consumed(&self, ledger: &Ledger) -> u64 {
-        if self.model_policy.is_some() {
+        if self.uses_task_token_budget() {
             ledger.task_accounted_tokens()
         } else {
             ledger.accounted_tokens()
@@ -132,6 +196,13 @@ impl Budget {
 
     fn remaining(&self, ledger: &Ledger) -> u64 {
         self.token_limit().saturating_sub(self.consumed(ledger))
+    }
+
+    /// A new Run can renew per-Run limits but cannot replenish a task token cap.
+    pub fn task_token_budget_exhausted(&self, ledger: &Ledger) -> bool {
+        self.uses_task_token_budget()
+            && self.task_tokens.is_some()
+            && self.remaining(ledger) < MIN_MODEL_REQUEST_TOKENS
     }
 
     fn initial_output(&self) -> u64 {
@@ -236,6 +307,8 @@ pub enum RunLoop {
     Jiguang,
     /// Fresh-task comparison baseline. Completion is the model's own verdict.
     Minimal,
+    /// The same fresh-task loop, with registered checks enforced on a finish proposal.
+    MinimalWithCompletionGate,
 }
 
 fn validate_requested_regression(
@@ -285,7 +358,7 @@ pub async fn run_task_with_loop(
     mut control: RunControl<'_, impl FnMut(&Envelope), impl FnMut(&str)>,
     run_loop: RunLoop,
 ) -> Result<RunReport, String> {
-    if run_loop == RunLoop::Minimal
+    if run_loop != RunLoop::Jiguang
         && (ledger.run.is_some()
             || run.review_before_completion
             || run.format_on_closeout.is_some()
@@ -295,8 +368,111 @@ pub async fn run_task_with_loop(
             "The minimal loop needs a fresh task with no change planning, automatic closeout or review.".into(),
         );
     }
+    validate_run_contract(ledger, &run)?;
+    if run.review_before_completion && model.preserves_request_prefix() {
+        return Err("Contract review requires a model adapter that permits a new context.".into());
+    }
+    if let Some(request) = &run.repair_regression {
+        validate_requested_regression(ledger, &run, request)?;
+    }
+    run.client = Some(model.client_id().into());
+    let work = run_work_control(control.work, &run);
+    start_run(ledger, store, &run, &mut control.on_event)?;
+    let result = match run_loop {
+        RunLoop::Jiguang => drive(ledger, store, &run, model, tools, &mut control, &work).await?,
+        RunLoop::Minimal | RunLoop::MinimalWithCompletionGate => {
+            minimal::drive(
+                ledger,
+                store,
+                &run,
+                model,
+                tools,
+                RunControl {
+                    work: &work,
+                    on_event: &mut control.on_event,
+                    on_text: &mut control.on_text,
+                },
+                run_loop == RunLoop::MinimalWithCompletionGate,
+            )
+            .await?
+        }
+    };
+    settle_run(
+        ledger,
+        store,
+        tools,
+        &work,
+        result,
+        run_loop,
+        &mut control.on_event,
+    )
+    .await
+}
+
+/// Reconcile interrupted tools or settle an eligible format closeout without a model client.
+/// Leave the ledger untouched when there is no local work to resume.
+pub async fn run_local_resume(
+    ledger: &mut Ledger,
+    store: &mut impl EventStore,
+    mut run: Run,
+    tools: &mut impl ToolExecutor,
+    mut control: RunControl<'_, impl FnMut(&Envelope), impl FnMut(&str)>,
+    model_unavailable: &str,
+) -> Result<Option<RunReport>, String> {
+    let needs_recovery = ledger.pending.is_some() || ledger.pending_batch.is_some();
+    if run.resumed_from.is_none()
+        || run.repair_regression.is_some()
+        || (!needs_recovery && !closeout_format::can_resume(ledger, &run))
+    {
+        return Ok(None);
+    }
+    validate_run_contract(ledger, &run)?;
+    run.client = None;
+    let work = run_work_control(control.work, &run);
+    start_run(ledger, store, &run, &mut control.on_event)?;
+    let result = if let Some((_, outcome, reason)) = stopped(&work) {
+        (outcome, reason.into())
+    } else if needs_recovery {
+        match recover_pending(
+            ledger,
+            store,
+            tools,
+            run.acknowledge_uncertain,
+            &mut control.on_event,
+        )? {
+            Some(message) => (RunOutcome::Blocked, message),
+            None => (
+                RunOutcome::NeedsInput,
+                format!("Interrupted tool state recorded. {model_unavailable}"),
+            ),
+        }
+    } else {
+        closeout_format::resume(ledger, store, tools, &run, &mut control, &work)
+            .await?
+            .unwrap_or_else(|| (RunOutcome::NeedsInput, model_unavailable.into()))
+    };
+    settle_run(
+        ledger,
+        store,
+        tools,
+        &work,
+        result,
+        RunLoop::Jiguang,
+        &mut control.on_event,
+    )
+    .await
+    .map(Some)
+}
+
+fn validate_run_contract(ledger: &Ledger, run: &Run) -> Result<(), String> {
     if run.task_revision != ledger.task.revision {
         return Err("Run must use the current task revision.".into());
+    }
+    if !run.profile.uses_solution() && requires_solution_workflow(ledger) {
+        return Err(
+            "This task revision has an accepted solution. Resume with baseline-v4 or revise the task before changing workflows."
+                .into(),
+        );
     }
     if let Some(id) = &run.format_on_closeout
         && ledger.task.criterion(id).is_none()
@@ -309,16 +485,22 @@ pub async fn run_task_with_loop(
             run.profile.label()
         ));
     }
-    if run.review_before_completion && model.preserves_request_prefix() {
-        return Err("Contract review requires a model adapter that permits a new context.".into());
-    }
-    if let Some(request) = &run.repair_regression {
-        validate_requested_regression(ledger, &run, request)?;
-    }
-    run.client = Some(model.client_id().into());
-    let mut work = control.work.clone();
+    Ok(())
+}
+
+fn run_work_control(control: &WorkControl, run: &Run) -> WorkControl {
+    let mut work = control.clone();
     work.deadline
         .get_or_insert_with(|| Instant::now() + Duration::from_secs(run.budget.seconds));
+    work
+}
+
+fn start_run(
+    ledger: &mut Ledger,
+    store: &mut impl EventStore,
+    run: &Run,
+    observe: &mut impl FnMut(&Envelope),
+) -> Result<(), String> {
     if ledger.run.is_some() && ledger.report.is_none() {
         let interrupted = report(
             ledger,
@@ -331,30 +513,31 @@ pub async fn run_task_with_loop(
             Event::RunSettled {
                 report: interrupted,
             },
-            &mut control.on_event,
+            observe,
         )?;
     }
-    ledger.record(
-        store,
-        Event::RunStarted { run: run.clone() },
-        &mut control.on_event,
-    )?;
-    let (mut outcome, mut message) = match run_loop {
-        RunLoop::Jiguang => drive(ledger, store, &run, model, tools, &mut control, &work).await?,
-        RunLoop::Minimal => {
-            minimal::drive(ledger, store, &run, model, tools, &mut control, &work).await?
-        }
-    };
+    ledger.record(store, Event::RunStarted { run: run.clone() }, observe)
+}
+
+async fn settle_run(
+    ledger: &mut Ledger,
+    store: &mut impl EventStore,
+    tools: &mut impl ToolExecutor,
+    work: &WorkControl,
+    (mut outcome, mut message): (RunOutcome, String),
+    run_loop: RunLoop,
+    observe: &mut impl FnMut(&Envelope),
+) -> Result<RunReport, String> {
     let diff = if work.check().is_ok() {
-        tools.changes(&work).await
+        tools.changes(work).await
     } else {
         Ok(None)
     };
     let mut snapshot = None;
     if work.check().is_ok() {
-        match tools.snapshot(&work).await {
+        match tools.snapshot(work).await {
             Ok(current) => {
-                if run_loop == RunLoop::Jiguang
+                if run_loop != RunLoop::Minimal
                     && outcome == RunOutcome::Completed
                     && !completion::missing(&ledger.task, &ledger.history, &current).is_empty()
                 {
@@ -370,7 +553,7 @@ pub async fn run_task_with_loop(
             Err(_) => {}
         }
     }
-    if let Some((_, stopped_outcome, reason)) = stopped(&work)
+    if let Some((_, stopped_outcome, reason)) = stopped(work)
         && outcome != stopped_outcome
     {
         outcome = stopped_outcome;
@@ -388,7 +571,7 @@ pub async fn run_task_with_loop(
         Event::RunSettled {
             report: report.clone(),
         },
-        &mut control.on_event,
+        observe,
     )?;
     Ok(report)
 }
@@ -470,24 +653,36 @@ async fn drive(
     )? {
         return Ok((RunOutcome::Blocked, message));
     }
+    let revision_start = ledger.history.len() - ledger.revision_history().len();
+    let recovery_start = ledger
+        .recovery_start
+        .unwrap_or(ledger.history.len())
+        .max(revision_start);
+    let refresh_recovered_solution = run.profile.uses_solution()
+        && !model.preserves_request_prefix()
+        && ledger.history[recovery_start..].iter().any(|entry| {
+            entry
+                .confirmed_file_edits()
+                .iter()
+                .any(|edit| edit.before.as_deref() != Some(edit.after.as_str()))
+        });
 
     let project_instructions = match tools.project_instructions(work) {
         Ok(instructions) => instructions,
         Err(error) => return Ok((RunOutcome::Blocked, error)),
     };
-    let mut progress = ToolProgress {
-        history_start: ledger.history.len(),
-        repeats: 0,
-        run_loop: RunLoop::Jiguang,
-    };
+    let run_history_start = ledger.history.len();
+    let mut stall = StallGuard::default();
     let mut feedback = String::new();
-    let mut completion_retries = 0;
+    let mut completion_retries = completion::CloseoutRetries::default();
     let mut retry_count = 0;
     let mut scoped_retry_input = None;
     let mut opening_input = None;
+    let mut nearby_window_input = None;
     let mut first_edit_reads = 0_u8;
     let mut restored_source = SourceCoverage::default();
-    let mut input_bytes = run.budget.input_bytes;
+    let last_soft_compaction = Cell::new(None);
+    let mut legacy_byte_cap = None;
     let mut output_budget = run.budget.initial_output();
     let mut previous_prefix = Vec::new();
     let mut try_resumed_closeout = run.format_on_closeout.is_some();
@@ -509,6 +704,13 @@ async fn drive(
         if cancel.is_cancelled() {
             return Ok((RunOutcome::Cancelled, "Run cancelled.".into()));
         }
+        let context_retry = match ContextRetry::pending(
+            ledger.context_limit_recovery.as_ref(),
+            run.budget.input_bytes,
+        ) {
+            Ok(retry) => retry,
+            Err(reason) => return Ok((RunOutcome::Blocked, reason)),
+        };
         let remaining_tokens = run.budget.remaining(ledger);
         if Instant::now() >= deadline {
             return Ok((
@@ -531,38 +733,39 @@ async fn drive(
         if let Some(check) = planned_tool {
             queue_runtime_tool(ledger, store, check, &mut control.on_event)?;
             if let Some(outcome) =
-                execute_batch(ledger, store, tools, run, control, work, &mut progress).await?
+                execute_batch(ledger, store, tools, run, control, work, RunLoop::Jiguang).await?
             {
                 return Ok(outcome);
             }
             continue;
         }
-        if let Some(mut reason) =
-            model_budget_stop(&run.budget, ledger.run_attempts, remaining_tokens)
-        {
-            if ledger.run_attempts > 0 && ledger.last_turn_hit_output_limit {
-                reason.push_str(" The last model response reached its per-request output limit.");
-            }
-            return Ok((RunOutcome::BudgetExhausted, reason));
-        }
-        if let Some(check) = early_checks::next_check(ledger, run.budget.tools)
+        let model_stop = model_budget_stop(&run.budget, ledger.run_attempts, remaining_tokens);
+        if model_stop.is_none()
+            && let Some(check) = early_checks::next_check(ledger, run.budget.tools, |id| {
+                solution_snapshot.as_ref().is_none_or(|workspace| {
+                    !solution::defers_triggered_check(ledger, workspace, id)
+                })
+            })
             .or_else(|| behavior::next_check(ledger, run))
             .or_else(|| early_checks::after_first_source_edit(ledger, run))
         {
             queue_runtime_tool(ledger, store, check, &mut control.on_event)?;
             if let Some(outcome) =
-                execute_batch(ledger, store, tools, run, control, work, &mut progress).await?
+                execute_batch(ledger, store, tools, run, control, work, RunLoop::Jiguang).await?
             {
                 return Ok(outcome);
             }
             continue;
         }
+        // Resumed formatting and verification use the local tool and time budgets.
         if std::mem::take(&mut try_resumed_closeout)
             && let Some(outcome) =
-                closeout_format::resume(ledger, store, tools, run, control, work, &mut progress)
-                    .await?
+                closeout_format::resume(ledger, store, tools, run, control, work).await?
         {
             return Ok(outcome);
+        }
+        if let Some(reason) = model_stop {
+            return settle_model_limit(ledger, store, tools, run, control, work, reason).await;
         }
         let workspace = match solution_snapshot {
             Some(snapshot) => snapshot,
@@ -572,6 +775,8 @@ async fn drive(
             },
         };
         let missing = completion::missing(&ledger.task, &ledger.history, &workspace);
+        let solution_pending =
+            run.profile.uses_solution() && solution::delivery_pending(ledger, &workspace);
         if ledger.review_finding.as_ref().is_some_and(|finding| {
             finding.externally_reported && !finding.edited && workspace != finding.snapshot
         }) {
@@ -585,22 +790,25 @@ async fn drive(
             .then(|| ReviewRepair::for_workspace(ledger, &workspace))
             .flatten()
             .filter(|repair| run.profile.uses_version_id() || repair.finding.externally_reported);
-        let review_turn =
-            if run.review_before_completion && missing.is_empty() && review_repair.is_none() {
-                if review
-                    .as_ref()
-                    .is_none_or(|current| current.snapshot != workspace)
-                {
-                    match ContractReview::capture(tools, &workspace, ledger, work).await {
-                        Ok(captured) => review = Some(captured),
-                        Err(error) => return Ok((RunOutcome::Blocked, error)),
-                    }
+        let review_turn = if run.review_before_completion
+            && missing.is_empty()
+            && !solution_pending
+            && review_repair.is_none()
+        {
+            if review
+                .as_ref()
+                .is_none_or(|current| current.snapshot != workspace)
+            {
+                match ContractReview::capture(tools, &workspace, ledger, work).await {
+                    Ok(captured) => review = Some(captured),
+                    Err(error) => return Ok((RunOutcome::Blocked, error)),
                 }
-                review.as_ref()
-            } else {
-                review = None;
-                None
-            };
+            }
+            review.as_ref()
+        } else {
+            review = None;
+            None
+        };
         let remaining_tools = run.budget.tools.saturating_sub(ledger.run_tools);
         let mut delivery = delivery::DeliveryBudget::plan(ledger, &missing, remaining_tools);
         let changed_paths = request::changed_paths(ledger);
@@ -711,7 +919,8 @@ async fn drive(
             for action in runtime_actions {
                 queue_runtime_tool(ledger, store, action, &mut control.on_event)?;
                 if let Some(outcome) =
-                    execute_batch(ledger, store, tools, run, control, work, &mut progress).await?
+                    execute_batch(ledger, store, tools, run, control, work, RunLoop::Jiguang)
+                        .await?
                 {
                     return Ok(outcome);
                 }
@@ -741,7 +950,7 @@ async fn drive(
         let behavior_feedback = if run.profile.uses_solution() {
             Some(format!(
                 "{retry_feedback}\n{}",
-                solution::guidance(ledger, &workspace)
+                solution::guidance(ledger, &workspace, context_retry.is_some())
             ))
         } else if run.profile.uses_change_plan() {
             [
@@ -772,7 +981,7 @@ async fn drive(
             discovery_streak: if run.profile.compacts_discovery() {
                 ledger
                     .resumed_discovery(&workspace)
-                    .unwrap_or(&ledger.history[progress.history_start..])
+                    .unwrap_or(&ledger.history[run_history_start..])
                     .iter()
                     .rev()
                     .take_while(|exchange| exchange.intent.effect == Effect::ReadOnly)
@@ -787,7 +996,10 @@ async fn drive(
             tools: &model_tools,
             granted_commands: &run.granted_commands,
             feedback: behavior_feedback.as_deref().unwrap_or(retry_feedback),
-            last_turn_hit_output_limit: ledger.last_turn_hit_output_limit,
+            retrying_truncated_output: ledger.output_limit_recovery.is_some(),
+            solution_pending,
+            solution_edits_pending: solution_pending
+                && solution::defers_automatic_closeout(ledger, &workspace),
             omitted_tool_exchanges: 0,
             source_history_start: ledger.source_history_start,
             history: &ledger.history,
@@ -821,7 +1033,7 @@ async fn drive(
         {
             queue_runtime_tool(ledger, store, read, &mut control.on_event)?;
             if let Some(outcome) =
-                execute_batch(ledger, store, tools, run, control, work, &mut progress).await?
+                execute_batch(ledger, store, tools, run, control, work, RunLoop::Jiguang).await?
             {
                 return Ok(outcome);
             }
@@ -839,8 +1051,16 @@ async fn drive(
                 .as_ref()
                 .map_or(0, |item| item.through_exchange)
         });
+        let truncated_output = ledger
+            .output_limit_recovery
+            .as_ref()
+            .and_then(|recovery| recovery.reserved_output);
+        let retry_output = truncated_output
+            .unwrap_or_default()
+            .saturating_mul(2)
+            .min(run.budget.max_output());
         let PreparedRequest {
-            checkpoint_through,
+            checkpoint,
             bytes: request,
             completion_only,
             repair_only,
@@ -854,9 +1074,13 @@ async fn drive(
             review_decision,
             first_action,
             visible_source,
+            presented_reads,
+            omitted_read_exchanges,
             advertised_tools,
             token_reservation,
             calibration_sample,
+            tool_recovery_batch,
+            ..
         } = match request::prepare_request(
             &mut context,
             repair_view.as_ref(),
@@ -865,22 +1089,46 @@ async fn drive(
             scope,
             model,
             RequestLimits {
-                input_bytes,
+                input_bytes: context_retry
+                    .as_ref()
+                    .map_or(legacy_byte_cap.unwrap_or(run.budget.input_bytes), |retry| {
+                        retry.byte_cap
+                    }),
+                previous_prefix: &previous_prefix,
                 window: run.budget.window(),
                 checkpoint_through,
                 native_history_start: ledger
                     .context_checkpoint
                     .as_ref()
                     .map_or(0, |item| item.native_history_start),
-                context_retry: input_bytes < run.budget.input_bytes,
+                context_retry_ceiling: context_retry.as_ref().and_then(|retry| retry.byte_ceiling),
+                rejected_input_tokens: context_retry
+                    .as_ref()
+                    .and_then(|retry| retry.rejected_input_tokens),
+                soft_compaction: run
+                    .budget
+                    .model_policy
+                    .as_ref()
+                    // Let the model see valid supplied or resumed evidence before
+                    // reconsidering its value after the first settled tool turn.
+                    .filter(|_| !ledger.run_history().is_empty())
+                    .map(|policy| SoftCompaction {
+                        strategy: policy.strategy,
+                        last_attempt: &last_soft_compaction,
+                    }),
+                has_task_token_limit: run.budget.uses_task_token_budget()
+                    && run.budget.task_tokens.is_some(),
                 remaining_tokens,
-                output_budget,
+                output_budget: output_budget.max(retry_output),
+                truncated_output,
                 calibration: &ledger.input_calibration,
                 opening_input: opening_input.as_ref(),
+                nearby_window_input: nearby_window_input.as_ref(),
                 scoped_retry_input: scoped_retry_input.as_ref(),
                 review_usage: &ledger.review_usage,
                 first_edit_reads,
                 remaining_requests: run.budget.steps.saturating_sub(ledger.run_attempts),
+                active_tool_rejection: ledger.tool_recovery.active_batch(),
             },
         ) {
             Ok(prepared) => prepared,
@@ -900,7 +1148,7 @@ async fn drive(
                                 run,
                                 control,
                                 work,
-                                &mut progress,
+                                RunLoop::Jiguang,
                             )
                             .await?
                             {
@@ -909,28 +1157,43 @@ async fn drive(
                         }
                         continue;
                     }
-                    None => return Ok(outcome),
+                    None => {
+                        return settle_model_limit(
+                            ledger, store, tools, run, control, work, outcome.1,
+                        )
+                        .await;
+                    }
                 }
             }
         };
-        if let Some(through_exchange) = checkpoint_through {
+        if let Some((through_exchange, reason)) = checkpoint {
+            let recovery_reads = if refresh_recovered_solution {
+                solution::recovery_reads(ledger, run, &workspace, through_exchange)
+            } else {
+                Vec::new()
+            };
             let checkpoint = ContextCheckpoint {
                 task_revision: ledger.task.revision,
                 event_cursor: ledger.version,
                 through_exchange,
                 native_history_start: ledger.history.len(),
                 workspace: workspace.clone(),
-                reason: if input_bytes < run.budget.input_bytes {
-                    CheckpointReason::ProviderContextLimit
-                } else {
-                    CheckpointReason::ModelWindow
-                },
+                reason,
             };
             ledger.record(
                 store,
                 Event::ContextCheckpointed { checkpoint },
                 &mut control.on_event,
             )?;
+            for call in recovery_reads {
+                queue_runtime_tool(ledger, store, call, &mut control.on_event)?;
+                if let Some(outcome) =
+                    execute_batch(ledger, store, tools, run, control, work, RunLoop::Jiguang)
+                        .await?
+                {
+                    return Ok(outcome);
+                }
+            }
             continue;
         }
         if repair_only
@@ -970,6 +1233,13 @@ async fn drive(
                 )
             }))
         .then(|| request.clone());
+        let window_wire = (run.budget.window().is_some()
+            && attempts < run.budget.steps
+            && !completion_only
+            && token_reservation.is_some()
+            && model.supports_receipt_calibration())
+        .then(|| MeteredWire::capture_large_prompt(&request))
+        .flatten();
         let request_bytes = request.len();
         let start = store.append(
             &ledger.task.id,
@@ -982,6 +1252,7 @@ async fn drive(
                 ),
                 attempt: attempts,
                 input_bytes: request_bytes,
+                tool_recovery_batch,
                 completion_only,
                 contract_review: review_turn.is_some(),
                 token_reservation,
@@ -997,92 +1268,117 @@ async fn drive(
                 result.unwrap_or_else(|_| Err(ModelError::new(ModelErrorKind::Timeout, "Model request timed out."))),
         };
         let decoded_reply = model_reply.is_ok();
-        let result = model_reply.and_then(|mut reply| {
-            if let Some(advertised) = &advertised_tools {
-                workflow::validate_tools(&mut reply, advertised)?;
-            }
-            if let Some(repair) = &review_repair {
-                normalize_review_edit(&mut reply, repair, ledger, scope)?;
-            }
-            if compact_named_review && let Some(review) = review_turn {
-                review
-                    .validate_named_review(&mut reply.turn)
-                    .map_err(|message| ModelError {
-                        kind: ModelErrorKind::InvalidOutput,
-                        message: message.into(),
-                        usage: reply.usage,
-                        retry_after_ms: None,
-                    })?;
-                if matches!(reply.turn, ModelTurn::Finish { .. })
-                    && context.has_named_tool_description(review)
+        let result = model_reply.and_then(|reply| {
+            tool_admission::check_turn(reply, ledger, scope, |mut reply| {
+                if let Some(advertised) = &advertised_tools
+                    && workflow::reject_unavailable(&mut reply, advertised)
                 {
-                    reply.turn = ModelTurn::NeedsInput {
-                        message: "The focused description check has no full-diff review verdict."
-                            .into(),
-                    };
+                    return Ok((reply, false));
                 }
-            }
-            if run.profile.uses_version_id()
-                && let Some(finding) = review_turn
-                    .and_then(|review| review.regression_assertion(&ledger.task, &ledger.history))
-            {
-                finding
-                    .validate(&mut reply.turn)
-                    .map_err(|message| ModelError {
-                        kind: ModelErrorKind::InvalidOutput,
-                        message: message.into(),
-                        usage: reply.usage,
-                        retry_after_ms: None,
-                    })?;
-            }
-            if completion_only {
-                let mut reply = normalize_completion_only(reply, review_decision)?;
+                if let Some(repair) = &review_repair {
+                    normalize_review_edit(&mut reply, repair, ledger, scope)?;
+                }
+                if compact_named_review && let Some(review) = review_turn {
+                    review
+                        .validate_named_review(&mut reply.turn)
+                        .map_err(|message| ModelError {
+                            kind: ModelErrorKind::InvalidOutput,
+                            message: message.into(),
+                            usage: reply.usage,
+                            retry_after_ms: None,
+                        })?;
+                    if matches!(reply.turn, ModelTurn::Finish { .. })
+                        && context.has_named_tool_description(review)
+                    {
+                        reply.turn = ModelTurn::NeedsInput {
+                            message:
+                                "The focused description check has no full-diff review verdict."
+                                    .into(),
+                        };
+                    }
+                }
+                if run.profile.uses_version_id()
+                    && let Some(finding) = review_turn.and_then(|review| {
+                        review.regression_assertion(&ledger.task, &ledger.history)
+                    })
+                {
+                    finding
+                        .validate(&mut reply.turn)
+                        .map_err(|message| ModelError {
+                            kind: ModelErrorKind::InvalidOutput,
+                            message: message.into(),
+                            usage: reply.usage,
+                            retry_after_ms: None,
+                        })?;
+                }
+                if completion_only {
+                    let mut reply = normalize_completion_only(reply, review_decision)?;
+                    validate_planned_reply(&mut reply, ledger, run, &workspace)?;
+                    return Ok((reply, false));
+                }
+                let repair = repair_view.as_ref().filter(|_| repair_only);
+                let guide_paths = if cli_contract {
+                    Context::instruction_docs(project_instructions.as_deref())
+                } else {
+                    Vec::new()
+                };
+                let mode = match first_action {
+                    Some(action) => {
+                        DeliveryMode::FirstAction(action, &visible_source, &restored_source)
+                    }
+                    None if compact_delivery => DeliveryMode::Regression,
+                    None if cli_contract => DeliveryMode::CliContract(
+                        &guide_paths,
+                        &visible_source,
+                        pending_creation,
+                        cli_edit_ready,
+                        cli_dependency.as_ref(),
+                    ),
+                    None if let Some(scope) = verification_edit.as_ref() => {
+                        DeliveryMode::VerificationEdit(scope)
+                    }
+                    None => DeliveryMode::Normal(pending_creation, &visible_source),
+                };
+                let (mut reply, restores_source) =
+                    validate_reply(reply, repair, delivery.as_ref(), mode, ledger, scope)?;
                 validate_planned_reply(&mut reply, ledger, run, &workspace)?;
-                return Ok((reply, false));
-            }
-            let repair = repair_view.as_ref().filter(|_| repair_only);
-            let guide_paths = if cli_contract {
-                Context::instruction_docs(project_instructions.as_deref())
-            } else {
-                Vec::new()
-            };
-            let mode = match first_action {
-                Some(action) => {
-                    DeliveryMode::FirstAction(action, &visible_source, &restored_source)
-                }
-                None if compact_delivery => DeliveryMode::Regression,
-                None if cli_contract => DeliveryMode::CliContract(
-                    &guide_paths,
-                    &visible_source,
-                    pending_creation,
-                    cli_edit_ready,
-                    cli_dependency.as_ref(),
-                ),
-                None if let Some(scope) = verification_edit.as_ref() => {
-                    DeliveryMode::VerificationEdit(scope)
-                }
-                None => DeliveryMode::Normal(pending_creation, &visible_source),
-            };
-            let (mut reply, restores_source) =
-                validate_reply(reply, repair, delivery.as_ref(), mode, ledger, scope)?;
-            validate_planned_reply(&mut reply, ledger, run, &workspace)?;
-            Ok((reply, restores_source))
+                Ok((reply, restores_source))
+            })
         });
         ledger.apply(start)?;
         let (usage, error) = match &result {
             Ok((reply, _)) => (reply.usage, None),
             Err(error) => (error.usage, Some(error.clone())),
         };
+        let rejected_tools = matches!(
+            &result,
+            Ok((
+                ModelReply {
+                    turn: ModelTurn::RejectedTools { .. },
+                    ..
+                },
+                _
+            ))
+        );
         opening_input = MeteredWire::from_opening(
-            opening_wire.filter(|_| result.is_ok()),
+            opening_wire.filter(|_| result.is_ok() && !rejected_tools),
             usage,
             token_reservation,
         );
-        scoped_retry_input = MeteredWire::from_rejection(
-            scoped_wire,
-            error.as_ref().filter(|_| decoded_reply),
+        nearby_window_input = MeteredWire::from_receipt(
+            window_wire.filter(|_| result.is_ok() && !rejected_tools),
+            usage,
             token_reservation,
         );
+        scoped_retry_input = if rejected_tools {
+            MeteredWire::from_receipt(scoped_wire, usage, token_reservation)
+        } else {
+            MeteredWire::from_rejection(
+                scoped_wire,
+                error.as_ref().filter(|_| decoded_reply),
+                token_reservation,
+            )
+        };
         let metered_response = error.as_ref().is_none_or(|error| {
             input_calibration::accepts_failure_receipt(run.profile, error.kind, decoded_reply)
         });
@@ -1093,6 +1389,16 @@ async fn drive(
                 usage,
                 error,
                 input_sample: calibration_sample.filter(|_| metered_response && usage.is_some()),
+                tool_rejection: result.as_ref().ok().and_then(|(reply, _)| {
+                    tool_admission::settlement(
+                        reply,
+                        scope,
+                        !dispatch_focused_checks
+                            && !compact_delivery
+                            && repair_recheck.is_none()
+                            && review_turn.is_none(),
+                    )
+                }),
             },
             &mut control.on_event,
         )?;
@@ -1110,9 +1416,33 @@ async fn drive(
             Ok((reply, restores_source)) => {
                 retry_count = 0;
                 output_budget = run.budget.initial_output();
+                if !run.budget.uses_window_history()
+                    && !run.profile.uses_solution()
+                    && let Some(retry) = &context_retry
+                    && retry.byte_ceiling.is_some()
+                {
+                    // Older profiles scoped the byte limit to the rest of this Run.
+                    legacy_byte_cap = Some(retry.byte_cap);
+                }
                 (reply.turn, reply.assistant_replay, restores_source)
             }
             Err(error) => {
+                if error.kind == ModelErrorKind::ContextLimit
+                    && legacy_byte_cap.is_none()
+                    && matches!(
+                        ledger.context_limit_recovery,
+                        Some(ContextLimitRecovery::Retry { .. })
+                    )
+                {
+                    continue;
+                }
+                if error.kind != ModelErrorKind::Cancelled
+                    && error.kind != ModelErrorKind::ContextLimit
+                    && let Some(ContextLimitRecovery::Blocked { message }) =
+                        &ledger.context_limit_recovery
+                {
+                    return Ok((RunOutcome::Blocked, message.clone()));
+                }
                 let provider_delay = error.retry_after_ms;
                 if error.hit_output_limit() {
                     let sent_output =
@@ -1122,17 +1452,7 @@ async fn drive(
                         .max(output_budget)
                         .min(run.budget.max_output());
                 }
-                match decide_model_failure(
-                    error,
-                    input_bytes,
-                    run.budget.input_bytes,
-                    request_bytes,
-                    retry_count,
-                    run.profile.invalid_output_hint(),
-                ) {
-                    FailureAction::ShrinkInput { next_input_bytes } => {
-                        input_bytes = next_input_bytes;
-                    }
+                match decide_model_failure(error, retry_count, run.profile.invalid_output_hint()) {
                     FailureAction::Retry {
                         next_retry_count,
                         backoff,
@@ -1165,6 +1485,11 @@ async fn drive(
             }
         };
         match turn {
+            ModelTurn::RejectedTools { .. } => {
+                if let Some(end) = tool_admission::stop(ledger) {
+                    return Ok(end);
+                }
+            }
             ModelTurn::NeedsInput { message } => return Ok((RunOutcome::NeedsInput, message)),
             ModelTurn::RepairRegression {
                 criterion_id,
@@ -1203,6 +1528,19 @@ async fn drive(
                         "Workspace changed during contract review.".into(),
                     ));
                 }
+                let snapshot = match verify_triggered_closeout(
+                    ledger, store, tools, run, control, work, snapshot,
+                )
+                .await?
+                {
+                    Ok(snapshot) => snapshot,
+                    Err(outcome) => return Ok(outcome),
+                };
+                // Triggered checks can settle on a newer snapshot than the model saw.
+                if run.profile.uses_solution() && solution::delivery_pending(ledger, &snapshot) {
+                    feedback = "Completion deferred. The accepted solution still needs proof on the current workspace. Use any new failed checks to continue.".into();
+                    continue;
+                }
                 let gaps = completion::gaps(&ledger.task, &ledger.history, &snapshot);
                 let missing: Vec<_> = gaps
                     .iter()
@@ -1230,7 +1568,9 @@ async fn drive(
                     .map(|check| format!("{} ({})", check.criterion_id, check.reason))
                     .collect::<Vec<_>>()
                     .join(", ");
-                if completion_retries == 2 || ledger.run_attempts == run.budget.steps {
+                if ledger.run_attempts == run.budget.steps
+                    || !completion_retries.allow_feedback(missing.len())
+                {
                     return Ok((
                         RunOutcome::Blocked,
                         format!(
@@ -1239,15 +1579,15 @@ async fn drive(
                         ),
                     ));
                 }
-                completion_retries += 1;
                 feedback = format!(
-                    "Completion rejected. Run verify for missing or stale checks: {}.",
-                    explanation
+                    "Completion rejected. Checks still required: {explanation}. Use current failure evidence to repair before rechecking. Run verify for checks that are missing or stale."
                 );
             }
             turn => {
                 // A full reservation without a receipt cannot prove this batch is affordable.
-                if usage.is_none() && run.budget.token_limit() - accounted_tokens < 16 {
+                if usage.is_none()
+                    && run.budget.token_limit() - accounted_tokens < MIN_MODEL_REQUEST_TOKENS
+                {
                     return Ok((
                         RunOutcome::BudgetExhausted,
                         "The model did not report usage and its reservation exhausted the token budget."
@@ -1303,7 +1643,8 @@ async fn drive(
                     &mut control.on_event,
                 )?;
                 if let Some(outcome) =
-                    execute_batch(ledger, store, tools, run, control, work, &mut progress).await?
+                    execute_batch(ledger, store, tools, run, control, work, RunLoop::Jiguang)
+                        .await?
                 {
                     return Ok(outcome);
                 }
@@ -1345,9 +1686,16 @@ async fn drive(
                             .is_some()
                     {
                         queue_runtime_tool(ledger, store, check, &mut control.on_event)?;
-                        if let Some(outcome) =
-                            execute_batch(ledger, store, tools, run, control, work, &mut progress)
-                                .await?
+                        if let Some(outcome) = execute_batch(
+                            ledger,
+                            store,
+                            tools,
+                            run,
+                            control,
+                            work,
+                            RunLoop::Jiguang,
+                        )
+                        .await?
                         {
                             return Ok(outcome);
                         }
@@ -1357,23 +1705,115 @@ async fn drive(
                     run,
                     before_batch,
                     focused || verification_edit.is_some() || review_turn.is_some(),
-                ) && let Some(outcome) = closeout_format::verify_edit(
-                    ledger,
-                    store,
-                    tools,
-                    run,
-                    control,
-                    work,
-                    &mut progress,
-                )
-                .await?
+                ) && let Some(outcome) =
+                    closeout_format::verify_edit(ledger, store, tools, run, control, work).await?
                 {
                     return Ok(outcome);
                 }
-                feedback.clear();
+                feedback = match stall.observe_batch(
+                    &ledger.history[run_history_start..],
+                    before_batch - run_history_start,
+                    &presented_reads,
+                    omitted_read_exchanges.saturating_sub(run_history_start),
+                ) {
+                    ToolProgress::Continue => String::new(),
+                    ToolProgress::Redirect(message) => message,
+                    ToolProgress::Stalled => {
+                        return Ok((
+                            RunOutcome::ProgressStalled,
+                            "Three consecutive tool batches yielded no new evidence.".into(),
+                        ));
+                    }
+                };
             }
         }
     }
+}
+
+async fn settle_model_limit(
+    ledger: &mut Ledger,
+    store: &mut impl EventStore,
+    tools: &mut impl ToolExecutor,
+    run: &Run,
+    control: &mut RunControl<'_, impl FnMut(&Envelope), impl FnMut(&str)>,
+    work: &WorkControl,
+    mut reason: String,
+) -> Result<(RunOutcome, String), String> {
+    let triggered = ledger.task.acceptance_criteria.iter().any(|check| {
+        check.after_write.as_deref().is_some_and(|path| {
+            completion::wrote_path(ledger.revision_history(), std::path::Path::new(path))
+        })
+    });
+    if triggered && ledger.run_tools < run.budget.tools {
+        let snapshot = match tools.snapshot(work).await {
+            Ok(snapshot) => snapshot,
+            Err(error) => return Ok((RunOutcome::Blocked, error)),
+        };
+        if let Err(outcome) =
+            verify_triggered_closeout(ledger, store, tools, run, control, work, snapshot).await?
+        {
+            return Ok(outcome);
+        }
+    }
+    if ledger.run_attempts > 0 && ledger.output_limit_recovery.is_some() {
+        reason.push_str(" The unresolved model response reached its per-request output limit.");
+    }
+    Ok((RunOutcome::BudgetExhausted, reason))
+}
+
+async fn verify_triggered_closeout(
+    ledger: &mut Ledger,
+    store: &mut impl EventStore,
+    tools: &mut impl ToolExecutor,
+    run: &Run,
+    control: &mut RunControl<'_, impl FnMut(&Envelope), impl FnMut(&str)>,
+    work: &WorkControl,
+    mut snapshot: Snapshot,
+) -> Result<Result<Snapshot, (RunOutcome, String)>, String> {
+    if !ledger
+        .task
+        .acceptance_criteria
+        .iter()
+        .any(|criterion| criterion.after_write.is_some())
+    {
+        return Ok(Ok(snapshot));
+    }
+    let mut attempted = HashSet::new();
+    while ledger.run_tools < run.budget.tools {
+        let due = completion::closeout_checks(&ledger.task, ledger.revision_history(), &snapshot)
+            .find_map(|check| match check {
+                completion::CloseoutCheck::Verify(id)
+                    if ledger
+                        .task
+                        .criterion(id)
+                        .is_some_and(|criterion| criterion.after_write.is_some())
+                        && !attempted.contains(id)
+                        && (!run.profile.uses_solution()
+                            || !solution::defers_triggered_check(ledger, &snapshot, id)) =>
+                {
+                    Some(id.to_owned())
+                }
+                _ => None,
+            });
+        let Some(criterion_id) = due else { break };
+        attempted.insert(criterion_id.clone());
+        queue_runtime_tool(
+            ledger,
+            store,
+            ToolCall::Verify { criterion_id },
+            &mut control.on_event,
+        )?;
+        if let Some(outcome) =
+            execute_batch(ledger, store, tools, run, control, work, RunLoop::Jiguang).await?
+        {
+            return Ok(Err(outcome));
+        }
+        snapshot = match tools.snapshot(work).await {
+            Ok(snapshot) => snapshot,
+            Err(error) => return Ok(Err((RunOutcome::Blocked, error))),
+        };
+    }
+    Ok(Ok(snapshot))
 }
 
 fn model_budget_stop(budget: &Budget, attempts: u64, remaining_tokens: u64) -> Option<String> {
@@ -1383,8 +1823,8 @@ fn model_budget_stop(budget: &Budget, attempts: u64, remaining_tokens: u64) -> O
             budget.steps
         ));
     }
-    (remaining_tokens < 16).then(|| {
-        format!("Task token budget exhausted. {remaining_tokens} tokens remain, below the 16-token request minimum.")
+    (remaining_tokens < MIN_MODEL_REQUEST_TOKENS).then(|| {
+        format!("Task token budget exhausted. {remaining_tokens} tokens remain, below the {MIN_MODEL_REQUEST_TOKENS}-token request minimum.")
     })
 }
 
@@ -1397,7 +1837,10 @@ fn recover_pending(
 ) -> Result<Option<String>, String> {
     if let Some(intent) = &ledger.pending {
         let execution_id = intent.execution_id.clone();
-        let mut result = tools.reconcile(intent);
+        let mut result = ledger
+            .pending_isolated_verification
+            .clone()
+            .unwrap_or_else(|| tools.reconcile(intent));
         if result.status == ToolStatus::Uncertain {
             if !acknowledge_uncertain {
                 let message = result.output.clone();
@@ -1839,28 +2282,12 @@ fn validate_calls(
             "Only the runtime has a formatter command for closeout. Use built-in search, list_files, or read_file for discovery and verify for registered checks.",
         );
     }
-    let mut ids = HashSet::new();
-    for call in calls
-        .iter()
-        .filter_map(|request| request.provider_call.as_ref())
-    {
-        if call.call_id.trim().is_empty() || !ids.insert(call.call_id.as_str()) {
-            return Err("Model returned a missing or duplicate tool call ID.");
-        }
-    }
-    if !ids.is_empty() && ids.len() != calls.len() {
-        return Err("Model returned IDs for only part of the tool batch.");
-    }
-    if !ids.is_empty()
-        && ledger.history.iter().any(|exchange| {
-            exchange.intent.replay.as_ref().is_some_and(|replay| {
-                replay.matches(scope) && ids.contains(replay.call.call_id.as_str())
-            })
-        })
-    {
-        return Err("Model reused a recorded tool call ID.");
-    }
-    Ok(())
+    tool_admission::validate_ids(
+        calls.len(),
+        calls.iter().filter_map(|call| call.provider_call.as_ref()),
+        ledger,
+        scope,
+    )
 }
 
 fn skip_remainder(
@@ -1880,12 +2307,6 @@ fn skip_remainder(
         )?;
     }
     Ok(())
-}
-
-struct ToolProgress {
-    history_start: usize,
-    repeats: usize,
-    run_loop: RunLoop,
 }
 
 fn stopped(work: &WorkControl) -> Option<(BatchStop, RunOutcome, &'static str)> {
@@ -1940,7 +2361,7 @@ async fn execute_batch(
     run: &Run,
     control: &mut RunControl<'_, impl FnMut(&Envelope), impl FnMut(&str)>,
     work: &WorkControl,
-    progress: &mut ToolProgress,
+    run_loop: RunLoop,
 ) -> Result<Option<(RunOutcome, String)>, String> {
     let observe = &mut control.on_event;
     while let Some(batch) = &ledger.pending_batch {
@@ -2045,6 +2466,10 @@ async fn execute_batch(
             _ => None,
         };
         let status = result.status;
+        let recoverable_conflict = status == ToolStatus::Conflict
+            && result.diagnostics.iter().any(|diagnostic| {
+                diagnostic.code == crate::tool_validation::DiagnosticCode::FileVersionConflict
+            });
         let output = result.output.clone();
         if status == ToolStatus::Uncertain {
             ledger.record(
@@ -2058,18 +2483,16 @@ async fn execute_batch(
             let outcome = stopped(work).map_or(RunOutcome::Blocked, |(_, outcome, _)| outcome);
             return Ok(Some((outcome, output)));
         }
-        let repeated = progress.run_loop == RunLoop::Jiguang
-            && status != ToolStatus::Skipped
-            && ledger.history[progress.history_start..]
-                .iter()
-                .rev()
-                .take(8)
-                .any(|exchange| {
-                    exchange.intent.call == intent.call
-                        && exchange.intent.effect == intent.effect
-                        && exchange.result == result
-                });
-        progress.repeats = if repeated { progress.repeats + 1 } else { 0 };
+        if ledger.can_observe_isolated_verification(&intent.execution_id, &result) {
+            ledger.record(
+                store,
+                Event::IsolatedVerificationObserved {
+                    execution_id: intent.execution_id.clone(),
+                    result: result.clone(),
+                },
+                observe,
+            )?;
+        }
         ledger.record(
             store,
             Event::ToolFinished {
@@ -2086,23 +2509,22 @@ async fn execute_batch(
             return Ok(Some((outcome, message.into())));
         }
         let stop = match status {
-            ToolStatus::Conflict => Some((BatchStop::Conflict, RunOutcome::Blocked, output)),
+            ToolStatus::Conflict if !recoverable_conflict => {
+                Some((BatchStop::Conflict, RunOutcome::Blocked, output))
+            }
             ToolStatus::NeedsApproval => {
                 Some((BatchStop::ApprovalRequired, RunOutcome::NeedsInput, output))
             }
-            _ if progress.repeats >= 3 => Some((
-                BatchStop::NoProgress,
-                RunOutcome::ProgressStalled,
-                "Repeated tool calls yielded the same observations.".into(),
-            )),
             _ => None,
         };
         if let Some((reason, outcome, message)) = stop {
             skip_remainder(ledger, store, observe, reason)?;
             return Ok(Some((outcome, message)));
         }
-        if status == ToolStatus::Error
-            && (progress.run_loop == RunLoop::Minimal
+        if recoverable_conflict {
+            skip_remainder(ledger, store, observe, BatchStop::Conflict)?;
+        } else if status == ToolStatus::Error
+            && (run_loop == RunLoop::Minimal
                 || !early_checks::continue_baseline_discovery(ledger, run))
         {
             // The model can inspect the error before proposing the remaining operations again.
@@ -2137,6 +2559,118 @@ async fn execute_until(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{
+        model::{MessagesThinking, MessagesVendor},
+        model_policy::{
+            BIGMODEL_MESSAGES_ENDPOINT, ContextStrategy, DEEPSEEK_MESSAGES_ENDPOINT,
+            OPENAI_ENDPOINT,
+        },
+    };
+
+    fn sol() -> ModelBinding {
+        ModelBinding::Responses {
+            model: "gpt-6.2-sol".into(),
+            endpoint: OPENAI_ENDPOINT.into(),
+            api_key_env: None,
+        }
+    }
+
+    fn flash() -> ModelBinding {
+        ModelBinding::Messages {
+            model: "deepseek-flash".into(),
+            endpoint: DEEPSEEK_MESSAGES_ENDPOINT.into(),
+            vendor: MessagesVendor::DeepSeek,
+            api_key_env: None,
+            thinking: MessagesThinking::Disabled,
+        }
+    }
+
+    #[test]
+    fn rebind_uses_each_provider_window_and_preserves_total_budget() {
+        let sol = sol();
+        let flash = flash();
+        let glm = ModelBinding::Messages {
+            model: "glm-5.4".into(),
+            endpoint: BIGMODEL_MESSAGES_ENDPOINT.into(),
+            vendor: MessagesVendor::Anthropic,
+            api_key_env: None,
+            thinking: MessagesThinking::Disabled,
+        };
+        let original = Budget {
+            task_tokens: Some(1_500_000),
+            steps: 1000,
+            ..Budget::for_model(&sol)
+        };
+        let budget = original.rebind_model(&sol, &flash);
+        assert_eq!(budget.window().unwrap().context_tokens, 1_048_576);
+        assert_eq!(budget.max_output(), 393_216);
+        assert_eq!(budget.token_limit(), 1_500_000);
+        assert_eq!(budget.steps, 1000);
+        let budget = budget.rebind_model(&flash, &glm);
+        assert_eq!(budget.window().unwrap().context_tokens, 1_000_000);
+        assert_eq!(budget.max_output(), 128_000);
+        assert_eq!(budget.token_limit(), 1_500_000);
+        assert_eq!(
+            budget.model_policy.unwrap().strategy,
+            ContextStrategy::BigModelGlmV1
+        );
+    }
+
+    #[test]
+    fn rebind_keeps_a_connection_limit_when_only_credentials_change() {
+        let original = sol();
+        let mut rotated = original.clone();
+        if let ModelBinding::Responses { api_key_env, .. } = &mut rotated {
+            *api_key_env = Some("ROTATED_KEY".into());
+        }
+        let mut budget = Budget::for_model(&original);
+        let policy = budget.model_policy.take().unwrap();
+        budget.model_policy = Some(policy.with_configured_window(96_000));
+        let budget = budget.rebind_model(&original, &rotated);
+        assert_eq!(budget.window().unwrap().context_tokens, 96_000);
+        let switched = budget.rebind_model(&rotated, &flash());
+        assert_eq!(switched.window().unwrap().context_tokens, 1_048_576);
+    }
+
+    #[test]
+    fn rebind_preserves_legacy_and_explicit_numeric_limits() {
+        let fake = ModelBinding::Fake {
+            script: "fixture.json".into(),
+        };
+        let legacy = Budget {
+            input_bytes: 48_000,
+            output_tokens: 512,
+            tokens: 30_000,
+            ..Budget::default()
+        };
+        let serialized = serde_json::to_vec(&legacy).unwrap();
+        let decoded: Budget = serde_json::from_slice(&serialized).unwrap();
+        let switched = decoded.rebind_model(&fake, &sol());
+        assert_eq!(switched.window().unwrap().context_tokens, 1_050_000);
+        assert_eq!(switched.input_bytes, 48_000);
+        assert_eq!(switched.max_output(), 512);
+        assert!(!switched.uses_task_token_budget());
+        assert_eq!(switched.token_limit(), 30_000);
+        let restored: Budget =
+            serde_json::from_value(serde_json::to_value(switched).unwrap()).unwrap();
+        assert!(!restored.uses_task_token_budget());
+        assert_eq!(restored.token_limit(), 30_000);
+
+        let budget = Budget::for_model(&fake).rebind_model(&fake, &sol());
+        assert!(budget.uses_task_token_budget());
+        assert_eq!(budget.token_limit(), u64::MAX);
+        assert_eq!(budget.input_bytes, 16_777_216);
+        let mut explicit = Budget::for_model(&sol());
+        explicit
+            .configured_model_limits
+            .as_mut()
+            .unwrap()
+            .output_tokens = true;
+        assert_eq!(
+            explicit.rebind_model(&sol(), &flash()).max_output(),
+            128_000
+        );
+    }
 
     #[test]
     fn completion_accepts_a_single_fenced_verdict_and_preserves_its_scope() {

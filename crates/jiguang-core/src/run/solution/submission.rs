@@ -4,7 +4,8 @@ use std::collections::BTreeSet;
 use crate::{
     event::Ledger,
     ports::{ChangePlan, SourceAnchor, ToolCall, ToolExchange, ToolStatus},
-    solution::{BehaviorCheck, Solution, Step},
+    solution::{BehaviorCheck, Expected, Revision, Solution, Step},
+    tool_validation::{DiagnosticCode, ToolDiagnostic},
 };
 
 use super::{Run, behavior, change_plan, evidence, state::State};
@@ -24,26 +25,50 @@ pub(super) fn validate_submission(
     ledger: &Ledger,
     run: &Run,
     state: Option<&State<'_>>,
-) -> Result<(), String> {
-    validate_contract(solution)?;
+) -> Result<(), Vec<ToolDiagnostic>> {
+    let mut contract_issues = revision_issues(solution, state, ledger);
+    if let Err(message) = validate_contract(solution) {
+        contract_issues.extend(issue("solution", message));
+        return Err(contract_issues);
+    }
     let (anchors, evidence_issues) = bind_evidence(solution, ledger);
+    let expected = state.map_or(solution.problem.expected.as_slice(), |state| {
+        &state.accepted.solution.problem.expected
+    });
     let step_issues = solution
         .steps
         .iter()
         .enumerate()
         .flat_map(|(index, step)| {
-            step_errors(step, solution, &anchors, ledger, run)
+            step_errors(step, solution, expected, &anchors, ledger, run)
                 .into_iter()
-                .map(move |(field, message)| format!("solution.steps[{index}].{field}: {message}"))
+                .map(move |(field, message)| {
+                    ToolDiagnostic::new(
+                        DiagnosticCode::InvalidSolutionField,
+                        format!("solution.steps[{index}].{field}"),
+                        message,
+                    )
+                })
         })
         .collect::<Vec<_>>();
-    if !evidence_issues.is_empty() || !step_issues.is_empty() {
-        return Err(submission_feedback(&evidence_issues, &step_issues));
+    if !contract_issues
+        .iter()
+        .any(|issue| issue.field == "solution.problem.expected")
+        && let Err(message) = validate_outcomes(solution, state)
+    {
+        contract_issues.extend(issue("solution.problem.expected", message));
     }
-    validate_revision(solution, state, ledger)?;
-    validate_outcomes(solution, state)?;
+    let issues = interleave(contract_issues, interleave(evidence_issues, step_issues));
+    if !issues.is_empty() {
+        return Err(issues);
+    }
     for (source, anchor) in solution.evidence.iter_mut().zip(anchors) {
-        let anchor = anchor.ok_or("The solution contains an unbound read receipt.")?;
+        let anchor = anchor.ok_or_else(|| {
+            issue(
+                "solution.evidence",
+                "The solution contains an unbound read receipt.",
+            )
+        })?;
         source.path = Some(anchor.path);
         source.sha256 = Some(anchor.sha256);
     }
@@ -113,64 +138,142 @@ fn validate_outcomes(solution: &Solution, state: Option<&State<'_>>) -> Result<(
     Ok(())
 }
 
-fn bind_evidence(solution: &Solution, ledger: &Ledger) -> (Vec<Option<SourceAnchor>>, Vec<String>) {
+fn issue(field: &str, message: impl Into<String>) -> Vec<ToolDiagnostic> {
+    vec![ToolDiagnostic::new(
+        DiagnosticCode::InvalidSolutionField,
+        field,
+        message,
+    )]
+}
+
+fn bind_evidence(
+    solution: &Solution,
+    ledger: &Ledger,
+) -> (Vec<Option<SourceAnchor>>, Vec<ToolDiagnostic>) {
     let mut issues = Vec::new();
-    let anchors = solution.evidence.iter().enumerate().map(|(index, source)| {
-        let anchor = evidence::bind(ledger, source).map_err(|(field, message)| {
-            issues.push(format!("solution.evidence[{index}].{field}: {message}"));
-        }).ok();
-        if !required_text(&source.finding) {
-            issues.push(format!("solution.evidence[{index}].finding: Describe what this source establishes in 1–4096 bytes."));
-        }
-        anchor
-    }).collect();
+    let anchors = solution
+        .evidence
+        .iter()
+        .enumerate()
+        .map(|(index, source)| {
+            let anchor = evidence::bind_diagnostic(ledger, source, index)
+                .map_err(|issue| issues.push(issue))
+                .ok();
+            if !required_text(&source.finding) {
+                issues.push(ToolDiagnostic::new(
+                    DiagnosticCode::InvalidSolutionField,
+                    format!("solution.evidence[{index}].finding"),
+                    "Describe what this source establishes in 1–4096 bytes.",
+                ));
+            }
+            anchor
+        })
+        .collect();
     (anchors, issues)
 }
 
-fn submission_feedback(evidence: &[String], steps: &[String]) -> String {
-    // Reserve room for both kinds even when one evidence list has many bad citations.
-    let mut lines = Vec::new();
-    for index in 0..2 {
-        lines.extend(evidence.get(index).map(String::as_str));
-        lines.extend(steps.get(index).map(String::as_str));
+fn interleave(first: Vec<ToolDiagnostic>, second: Vec<ToolDiagnostic>) -> Vec<ToolDiagnostic> {
+    // Keep both kinds visible even if the result projection limits display.
+    let mut first = first.into_iter();
+    let mut second = second.into_iter();
+    let mut issues = Vec::new();
+    loop {
+        let pair = [first.next(), second.next()];
+        if pair.iter().all(Option::is_none) {
+            return issues;
+        }
+        issues.extend(pair.into_iter().flatten());
     }
-    let mut message = lines.join("\n");
-    let remaining = evidence.len() + steps.len() - lines.len();
-    if remaining > 0 {
-        message.push_str(&format!("\n{remaining} more diagnostics remain."));
-    }
-    message.push_str("\nKeep the other fields and resubmit the complete solution.");
-    message
 }
 
-fn validate_revision(
+fn revision_issues(
     solution: &Solution,
     state: Option<&State<'_>>,
     ledger: &Ledger,
-) -> Result<(), String> {
-    let (Some(revision), Some(state)) = (&solution.revision_of, state) else {
-        return if solution.revision_of.is_none() && state.is_none() {
-            Ok(())
-        } else {
-            Err("Revisions must name the current accepted solution ID and version.".into())
-        };
+) -> Vec<ToolDiagnostic> {
+    let Some(state) = state else {
+        return solution.revision_of.as_ref().map_or_else(Vec::new, |_| {
+            issue(
+                "solution.revision_of",
+                "No accepted solution exists for this task revision.",
+            )
+        });
     };
-    if revision.solution_id != state.accepted.receipt.solution_id
-        || revision.version != state.accepted.receipt.version
-        || !required_text(&revision.reason)
-        || !(1..=8).contains(&revision.receipt_ids.len())
+    let mut issues = Vec::new();
+    let binding = &state.accepted.receipt;
+    if solution.problem.expected != state.accepted.solution.problem.expected {
+        issues.extend(issue(
+            "solution.problem.expected",
+            format!(
+                "Copy the expected outcomes, in order, from accepted solution {} version {}.",
+                binding.solution_id, binding.version,
+            ),
+        ));
+    }
+    if solution.problem.constraints != state.accepted.solution.problem.constraints {
+        issues.extend(issue(
+            "solution.problem.constraints",
+            format!(
+                "Copy the constraints, in order, from accepted solution {} version {}.",
+                binding.solution_id, binding.version,
+            ),
+        ));
+    }
+    match &solution.revision_of {
+        Some(revision) => issues.extend(revision_binding_issues(solution, revision, state, ledger)),
+        None => issues.extend(issue("solution.revision_of", format!(
+            "Name the accepted solution {} version {} and cite the new evidence for revising it.",
+            binding.solution_id, binding.version,
+        ))),
+    }
+    issues
+}
+
+fn revision_binding_issues(
+    solution: &Solution,
+    revision: &Revision,
+    state: &State<'_>,
+    ledger: &Ledger,
+) -> Vec<ToolDiagnostic> {
+    let mut issues = Vec::new();
+    let binding = &state.accepted.receipt;
+    if revision.solution_id != binding.solution_id {
+        issues.extend(issue(
+            "solution.revision_of.solution_id",
+            format!("Use {:?}.", binding.solution_id),
+        ));
+    }
+    if revision.version != binding.version {
+        issues.extend(issue(
+            "solution.revision_of.version",
+            format!("Use {}.", binding.version),
+        ));
+    }
+    if !required_text(&revision.reason) {
+        issues.extend(issue(
+            "solution.revision_of.reason",
+            "Explain what contradicted the accepted solution.",
+        ));
+    }
+    if !(1..=8).contains(&revision.receipt_ids.len())
         || !unique(revision.receipt_ids.iter().map(String::as_str))
     {
-        return Err(
-            "Provide the current solution binding, reason and distinct contradictory receipt IDs."
-                .into(),
-        );
+        issues.extend(issue(
+            "solution.revision_of.receipt_ids",
+            "Provide 1–8 distinct contradictory receipt IDs.",
+        ));
+    } else {
+        issues.extend(revision_receipt_issues(solution, revision, state, ledger));
     }
-    if solution.problem.expected != state.accepted.solution.problem.expected
-        || solution.problem.constraints != state.accepted.solution.problem.constraints
-    {
-        return Err("Keep the same expected outcomes and task constraints when revising the implementation.".into());
-    }
+    issues
+}
+
+fn revision_receipt_issues(
+    solution: &Solution,
+    revision: &Revision,
+    state: &State<'_>,
+    ledger: &Ledger,
+) -> Vec<ToolDiagnostic> {
     let prior_ids = state
         .accepted
         .solution
@@ -178,23 +281,15 @@ fn validate_revision(
         .as_ref()
         .map(|prior| prior.receipt_ids.as_slice())
         .unwrap_or_default();
-    for id in &revision.receipt_ids {
-        let Some(entry) = state
+    revision.receipt_ids.iter().enumerate().filter_map(|(index, id)| {
+        let entry = state
             .accepted
             .history
             .iter()
-            .find(|entry| entry.intent.execution_id == *id)
-        else {
-            return Err(format!(
-                "Revision evidence {id:?} must come from work after the current solution was accepted."
-            ));
-        };
-        let failure = entry.result.status == ToolStatus::Error
-            && matches!(
-                entry.intent.call,
-                ToolCall::Verify { .. } | ToolCall::VerifyCommand { .. }
-            )
-            && !behavior::environment_failure(entry);
+            .find(|entry| entry.intent.execution_id == *id);
+        let failure = entry.is_some_and(|entry| entry.result.status == ToolStatus::Error
+            && matches!(entry.intent.call, ToolCall::Verify { .. } | ToolCall::VerifyCommand { .. })
+            && !behavior::environment_failure(entry));
         let source = solution.evidence.iter().any(|source| {
             &source.read_execution_id == id && evidence::bind(ledger, source).is_ok()
         }) && state
@@ -203,18 +298,20 @@ fn validate_revision(
             .evidence
             .iter()
             .all(|prior| prior.read_execution_id != *id);
-        if prior_ids.contains(id) || (!failure && !source) {
-            return Err(format!(
-                "Revision evidence {id:?} must be a failed check or a new, cited source read."
-            ));
-        }
-    }
-    Ok(())
+        (entry.is_none() || prior_ids.contains(id) || (!failure && !source)).then(|| {
+            ToolDiagnostic::new(
+                DiagnosticCode::InvalidSolutionField,
+                format!("solution.revision_of.receipt_ids[{index}]"),
+                format!("{id:?} must be a failed check or a new, cited source read after the current solution was accepted."),
+            )
+        })
+    }).collect()
 }
 
 fn step_errors(
     step: &Step,
     solution: &Solution,
+    expected: &[Expected],
     anchors: &[Option<SourceAnchor>],
     ledger: &Ledger,
     run: &Run,
@@ -244,16 +341,30 @@ fn step_errors(
             },
         ));
     }
+    if !unique(step.required_edits.iter().map(String::as_str))
+        || !step
+            .required_edits
+            .iter()
+            .all(|path| step.paths.contains(path))
+    {
+        issues.push(("required_edits", "List distinct paths already in this step's paths. Include only the files that must actually change before verification.".into()));
+    }
     if step.covers.is_empty()
         || !unique(step.covers.iter().map(String::as_str))
         || step
             .covers
             .iter()
-            .any(|id| !solution.problem.expected.iter().any(|item| &item.id == id))
+            .any(|id| !expected.iter().any(|item| &item.id == id))
     {
         issues.push((
             "covers",
-            "Select distinct IDs of defined observable results.".into(),
+            format!(
+                "Select distinct observable outcome IDs from {:?}.",
+                expected
+                    .iter()
+                    .map(|outcome| outcome.id.as_str())
+                    .collect::<Vec<_>>()
+            ),
         ));
     }
     if let Some((field, message)) = step_evidence_error(

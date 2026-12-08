@@ -14,6 +14,109 @@ use jiguang_platform::storage::artifacts::sha256;
 use serde_json::{Value, json};
 
 #[test]
+fn loads_explicit_project_rules_on_run_and_refreshes_them_on_resume() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("repo");
+    fs::create_dir_all(root.join("docs")).unwrap();
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(&root)
+            .status()
+            .unwrap()
+            .success()
+    );
+    fs::write(
+        root.join("AGENTS.md"),
+        concat!(
+            "<!-- jiguang:include docs/engineering rules.md -->\n",
+            "<!-- jiguang:include docs/engineering rules.md -->\n",
+            "# Root engineering requirements\n",
+            "[Additional examples](docs/examples.md)\n",
+            "\n```md\n<!-- jiguang:include docs/example-only.md -->\n```\n"
+        ),
+    )
+    .unwrap();
+    let rules = root.join("docs/engineering rules.md");
+    fs::write(
+        &rules,
+        "PROJECT_RULE_FIRST\n<!-- jiguang:include examples.md -->\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("docs/examples.md"),
+        "REFERENCE_BODY_NOT_IMPORTED\n",
+    )
+    .unwrap();
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let endpoint = format!("http://{}/responses", listener.local_addr().unwrap());
+    let server = thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(15);
+        [0, 1].map(|_| {
+            let mut stream = accept_until(&listener, deadline);
+            let (request, _) = read_request(&stream);
+            let reply = json!({
+                "type":"response.completed","response":{"status":"completed","output":[
+                    function_call("request_input", json!({"message":"Fixture paused."}))
+                ],"usage":{"input_tokens":500,"output_tokens":20}}
+            });
+            send_body(&mut stream, &format!("data: {reply}\n\n"));
+            request
+        })
+    });
+    let cli = || {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_jiguang"));
+        command
+            .arg("--workspace")
+            .arg(&root)
+            .arg("--data-dir")
+            .arg(temp.path().join("state"))
+            .env("NO_PROXY", "127.0.0.1")
+            .env("JIGUANG_TEST_API_KEY", "test-only-token");
+        command
+    };
+    let first = cli()
+        .args([
+            "run",
+            "Verify the project.",
+            "--verify",
+            r#"["true"]"#,
+            "--model",
+            "fixture",
+            "--endpoint",
+            &endpoint,
+            "--api-key-env",
+            "JIGUANG_TEST_API_KEY",
+            "--max-steps",
+            "1",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        String::from_utf8_lossy(&first.stdout).contains("Run outcome: NeedsInput"),
+        "{first:?}"
+    );
+    fs::write(&rules, "PROJECT_RULE_UPDATED\n").unwrap();
+    let resumed = cli().arg("resume").output().unwrap();
+    assert!(
+        String::from_utf8_lossy(&resumed.stdout).contains("Run outcome: NeedsInput"),
+        "{resumed:?}"
+    );
+    let [first, resumed] = server.join().unwrap();
+    for (request, active, previous) in [
+        (first, "PROJECT_RULE_FIRST", "PROJECT_RULE_UPDATED"),
+        (resumed, "PROJECT_RULE_UPDATED", "PROJECT_RULE_FIRST"),
+    ] {
+        let request = request.to_string();
+        assert!(request.contains("Root engineering requirements"));
+        assert_eq!(request.matches(active).count(), 1);
+        assert!(!request.contains(previous));
+        assert!(!request.contains("REFERENCE_BODY_NOT_IMPORTED"));
+    }
+}
+
+#[test]
 fn compact_delivery_verifies_missing_file_creation_after_the_last_model_token() {
     assert_compact_delivery(FormatCloseout::Unconfigured);
 }
@@ -170,6 +273,15 @@ fn assert_late_regression(compiler: bool) {
 
 #[test]
 fn resume_reuses_the_current_snapshot_compiler_diagnostic_and_read() {
+    assert_resumed_compiler_closeout("30000", false);
+}
+
+#[test]
+fn resume_preserves_current_compiler_evidence_in_compact_closeout() {
+    assert_resumed_compiler_closeout("13500", true);
+}
+
+fn assert_resumed_compiler_closeout(max_tokens: &str, expects_compact: bool) {
     const BROKEN: &str = "pub fn production() -> u8 { helper() }";
     const FIXED: &str = "pub fn production() -> u8 { helper() }\nfn helper() -> u8 { 1 }";
     let directory = tempfile::tempdir().unwrap();
@@ -238,14 +350,30 @@ fn resume_reuses_the_current_snapshot_compiler_diagnostic_and_read() {
         send_body(&mut edit, &format!("data: {response}\n\n"));
         let mut finish = accept_until(&listener, deadline);
         let (request, _) = read_request(&finish);
-        assert!(
-            request
-                .to_string()
-                .contains("registered acceptance checks have passed")
-        );
+        assert_eq!(request.get("tools").is_none(), expects_compact, "{request}");
+        let output_text = if expects_compact {
+            let input = request["input"].as_array().unwrap();
+            assert_eq!(input.len(), 1);
+            let facts: Value = serde_json::from_str(input[0]["content"].as_str().unwrap()).unwrap();
+            assert_eq!(facts["missing_criteria"], json!([]));
+            let checks = facts["observed_checks"].as_array().unwrap();
+            assert!(checks.iter().any(|check| {
+                check["criterion_id"] == "compile"
+                    && check["exit_code"] == 0
+                    && check["matches_workspace"] == true
+            }));
+            json!({"outcome":"finish","message":"The helper compiles."}).to_string()
+        } else {
+            assert!(
+                request
+                    .to_string()
+                    .contains("registered acceptance checks have passed")
+            );
+            "The helper compiles.".to_owned()
+        };
         let response = json!({"type":"response.completed","response":{
             "status":"completed","output":[{"type":"message","role":"assistant","status":"completed",
-                "content":[{"type":"output_text","text":"The helper compiles."}]}],
+                "content":[{"type":"output_text","text":output_text}]}],
             "usage":{"input_tokens":600,"output_tokens":50}
         }});
         send_body(&mut finish, &format!("data: {response}\n\n"));
@@ -262,7 +390,7 @@ fn resume_reuses_the_current_snapshot_compiler_diagnostic_and_read() {
             "--api-key-env",
             "JIGUANG_TEST_RESUMED_COMPILER_KEY",
             "--max-tokens",
-            "15000",
+            max_tokens,
             "--max-output-tokens",
             "3500",
             "--request-timeout",
@@ -275,11 +403,23 @@ fn resume_reuses_the_current_snapshot_compiler_diagnostic_and_read() {
     assert!(output.status.success(), "{stderr}");
     server.join().unwrap();
     assert!(!stderr.contains("Tool: read_file"));
-    assert!(stderr.contains("Tool: verify"));
+    assert_eq!(stderr.matches("Tool: verify").count(), 1, "{stderr}");
     assert_eq!(
         fs::read_to_string(root.join("production.rs")).unwrap(),
         FIXED
     );
+    let status = cli().args(["status", "--json"]).output().unwrap();
+    assert!(status.status.success());
+    let status: Value = serde_json::from_slice(&status.stdout).unwrap();
+    let report = &status["report"];
+    assert_eq!(report["outcome"], "completed");
+    let checks = report["verified_checks"].as_array().unwrap();
+    assert_eq!(checks.len(), 1);
+    let check = &checks[0];
+    assert_eq!(check["criterion_id"], "compile");
+    assert_eq!(check["evidence"]["exit_code"], 0);
+    assert_eq!(check["evidence"]["before"], report["workspace_snapshot"]);
+    assert_eq!(check["evidence"]["after"], report["workspace_snapshot"]);
 }
 
 #[test]
@@ -511,6 +651,511 @@ fn registered_format_closeout_rechecks_everything_without_another_model_turn() {
 #[test]
 fn resumed_format_closeout_uses_the_granted_formatter_without_a_model_turn() {
     assert_compact_delivery(FormatCloseout::AuthorizedOnResume);
+}
+
+#[test]
+fn resumed_format_closeout_can_finish_at_the_cumulative_task_token_limit() {
+    assert_resumed_format_closeout_at_task_limit(false, true);
+}
+
+#[tokio::test]
+async fn a_missing_model_credential_does_not_block_local_write_reconciliation() {
+    const KEY: &str = "JIGUANG_TEST_RECOVERY_CREDENTIAL";
+    for conflict in [false, true] {
+        let directory = tempfile::tempdir().unwrap();
+        let repo = directory.path().join("repo");
+        fs::create_dir(&repo).unwrap();
+        assert!(
+            Command::new("git")
+                .args(["init", "-q", "--template="])
+                .current_dir(&repo)
+                .status()
+                .unwrap()
+                .success()
+        );
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let endpoint = format!("http://{}/responses", listener.local_addr().unwrap());
+        let execution_id = seed_pending_write(
+            directory.path(),
+            jiguang_core::model::ModelBinding::Responses {
+                model: "fixture".into(),
+                endpoint,
+                api_key_env: Some(KEY.into()),
+            },
+        )
+        .await;
+        let path = repo.join("answer.txt");
+        if conflict {
+            fs::write(&path, "independent edit\n").unwrap();
+        }
+        let cli = || {
+            let mut command = Command::new(env!("CARGO_BIN_EXE_jiguang"));
+            command
+                .arg("--workspace")
+                .arg(&repo)
+                .arg("--data-dir")
+                .arg(directory.path().join("state"))
+                .env("NO_PROXY", "127.0.0.1")
+                .env_remove(KEY);
+            command
+        };
+        let output = cli().arg("resume").output().unwrap();
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "{stdout}\n{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(stdout.contains("Model requests: 0 | Tools: 0"), "{stdout}");
+        assert_eq!(
+            listener.accept().unwrap_err().kind(),
+            std::io::ErrorKind::WouldBlock
+        );
+        let events = || {
+            let output = cli().args(["status", "--events"]).output().unwrap();
+            assert!(output.status.success());
+            String::from_utf8(output.stdout)
+                .unwrap()
+                .lines()
+                .map(|line| serde_json::from_str::<Value>(line).unwrap())
+                .collect::<Vec<_>>()
+        };
+        let ledger = events();
+        if conflict {
+            assert!(stdout.contains("Run outcome: Blocked"), "{stdout}");
+            assert!(ledger.iter().any(|event| {
+                event["kind"] == "recovery_blocked" && event["execution_id"] == execution_id
+            }));
+            assert!(!ledger.iter().any(|event| event["kind"] == "tool_finished"));
+            let confirmed = cli()
+                .args(["resume", "--acknowledge-uncertain"])
+                .output()
+                .unwrap();
+            let trace = String::from_utf8(confirmed.stdout).unwrap();
+            assert_eq!(confirmed.status.code(), Some(1), "{trace}");
+            assert!(trace.contains("Run outcome: NeedsInput"), "{trace}");
+            assert!(trace.contains("Model requests: 0 | Tools: 0"), "{trace}");
+            assert!(events().iter().any(|event| {
+                event["kind"] == "tool_finished"
+                    && event["reconciled"] == true
+                    && event["execution_id"] == execution_id
+                    && event["result"]["status"] == "uncertain"
+            }));
+            assert_eq!(fs::read_to_string(path).unwrap(), "independent edit\n");
+            assert!(!repo.join("unstarted.txt").exists());
+            continue;
+        }
+        assert!(stdout.contains("Run outcome: NeedsInput"), "{stdout}");
+        assert!(stdout.contains(KEY), "{stdout}");
+        assert!(ledger.iter().any(|event| {
+            event["kind"] == "tool_finished"
+                && event["reconciled"] == true
+                && event["execution_id"] == execution_id
+                && event["result"]["status"] == "ok"
+        }));
+        assert!(
+            ledger
+                .iter()
+                .any(|event| event["kind"] == "tool_batch_skipped")
+        );
+        assert!(!ledger.iter().any(|event| event["kind"] == "model_started"));
+        let server = thread::spawn(move || {
+            let deadline = Instant::now() + Duration::from_secs(15);
+            let turns = [
+                function_call("verify", json!({"criterion_id":"behavior"})),
+                json!({"type":"message","content":[{"type":"output_text","text":"The check passed."}]}),
+            ];
+            for (index, turn) in turns.into_iter().enumerate() {
+                let mut stream = accept_until(&listener, deadline);
+                let (request, _) = read_request(&stream);
+                if index == 0 {
+                    let context = request.to_string();
+                    assert!(
+                        context.contains("Recovered recorded changes")
+                            && context.contains("answer.txt")
+                    );
+                }
+                let reply = json!({"type":"response.completed","response":{
+                    "status":"completed","output":[turn],"usage":{"input_tokens":100,"output_tokens":2}
+                }});
+                send_body(&mut stream, &format!("data: {reply}\n\n"));
+            }
+        });
+        let resumed = cli()
+            .arg("resume")
+            .env(KEY, "test-only-token")
+            .output()
+            .unwrap();
+        server.join().unwrap();
+        assert!(
+            resumed.status.success(),
+            "{}\n{}",
+            String::from_utf8_lossy(&resumed.stdout),
+            String::from_utf8_lossy(&resumed.stderr)
+        );
+        assert_eq!(fs::read_to_string(path).unwrap(), "ready\n");
+        assert!(!repo.join("unstarted.txt").exists());
+        assert_eq!(
+            events()
+                .iter()
+                .filter(|event| {
+                    event["kind"] == "tool_started"
+                        && event["intent"]["call"]["tool"] == "write_file"
+                })
+                .count(),
+            1
+        );
+    }
+}
+
+async fn seed_pending_write(
+    root: &std::path::Path,
+    binding: jiguang_core::model::ModelBinding,
+) -> String {
+    use jiguang_core::{
+        event::{Event, Ledger},
+        ports::{PlannedTool, ToolCall, ToolExecutor, ToolIntent, ToolStatus, WorkControl},
+        run::{Budget, Run},
+        task::{AcceptanceCriterion, Task},
+    };
+    use jiguang_platform::{
+        storage::{artifacts::ArtifactStore, sqlite::SqliteStore},
+        tools::WorkspaceTools,
+        workspace::Workspace,
+    };
+
+    let work = WorkControl::default();
+    let workspace =
+        Workspace::discover(&root.join("repo"), Some(&root.join("state")), &work).unwrap();
+    let mut store = SqliteStore::open(&workspace.state.join("tasks.sqlite3")).unwrap();
+    let task = Task {
+        id: "interrupted-task".into(),
+        revision: 1,
+        goal: "Create answer.txt with the expected value.".into(),
+        constraints: vec![],
+        acceptance_criteria: vec![AcceptanceCriterion {
+            id: "behavior".into(),
+            requirement: "The answer is ready.".into(),
+            argv: ["grep", "-Fx", "ready", "answer.txt"]
+                .map(str::to_owned)
+                .to_vec(),
+            kind: None,
+            after_write: None,
+        }],
+        allowed_commands: vec![],
+    };
+    let artifacts = ArtifactStore::open(workspace.state.join(&task.id).join("artifacts")).unwrap();
+    let mut tools = WorkspaceTools {
+        workspace: &workspace,
+        artifacts: &artifacts,
+        task: &task,
+        grants: &[],
+    };
+    let mut ledger = Ledger::create(&mut store, task.clone(), None).unwrap();
+    let run = Run {
+        id: "interrupted-run".into(),
+        resumed_from: None,
+        task_revision: task.revision,
+        baseline: tools.snapshot(&work).await.unwrap(),
+        baseline_diff: None,
+        budget: Budget::for_model(&binding),
+        model: binding,
+        profile: Default::default(),
+        client: Some("jiguang-responses-v1".into()),
+        user_input: String::new(),
+        granted_commands: vec![],
+        format_on_closeout: None,
+        review_before_completion: false,
+        repair_regression: None,
+        acknowledge_uncertain: false,
+    };
+    ledger
+        .record(&mut store, Event::RunStarted { run }, &mut |_| {})
+        .unwrap();
+    let write = |path: &str| ToolCall::WriteFile {
+        path: path.into(),
+        expected_sha256: None,
+        contents: "ready\n".into(),
+    };
+    let batch_id = "interrupted-batch".to_string();
+    let execution_id = uuid::Uuid::new_v4().to_string();
+    ledger
+        .record(
+            &mut store,
+            Event::ToolBatchAccepted {
+                batch_id: batch_id.clone(),
+                calls: vec![
+                    PlannedTool {
+                        execution_id: execution_id.clone(),
+                        call: write("answer.txt"),
+                        replay: None,
+                    },
+                    PlannedTool {
+                        execution_id: uuid::Uuid::new_v4().to_string(),
+                        call: write("unstarted.txt"),
+                        replay: None,
+                    },
+                ],
+                assistant_replay: None,
+            },
+            &mut |_| {},
+        )
+        .unwrap();
+    let call = write("answer.txt");
+    let intent = ToolIntent {
+        execution_id: execution_id.clone(),
+        batch_id: Some(batch_id),
+        effect: tools.prepare(&call, &work).unwrap(),
+        call,
+        replay: None,
+    };
+    ledger
+        .record(
+            &mut store,
+            Event::ToolStarted {
+                intent: intent.clone(),
+            },
+            &mut |_| {},
+        )
+        .unwrap();
+    // Stop at the durable boundary after the write and before its receipt.
+    let result = tools.execute(&intent, &work).await;
+    assert_eq!(result.status, ToolStatus::Ok, "{}", result.output);
+    execution_id
+}
+
+#[test]
+fn resumed_format_closeout_at_the_token_limit_still_requires_requested_review() {
+    assert_resumed_format_closeout_at_task_limit(true, true);
+}
+
+#[test]
+fn resumed_format_closeout_works_without_a_model_credential() {
+    assert_resumed_format_closeout_at_task_limit(false, false);
+}
+
+#[test]
+fn local_format_closeout_without_credentials_keeps_requested_review_pending() {
+    assert_resumed_format_closeout_at_task_limit(true, false);
+}
+
+fn assert_resumed_format_closeout_at_task_limit(require_review: bool, credential_available: bool) {
+    const KEY: &str = "JIGUANG_TEST_CLOSEOUT_CREDENTIAL";
+    const SOURCE: &str = "fn answer(){let n=42;}\n";
+    const FORMATTED: &str = "fn answer() {\n    let n = 42;\n}\n";
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().join("repo");
+    fs::create_dir(&root).unwrap();
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(&root)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let formatter = [
+        "rustfmt",
+        "--edition",
+        "2024",
+        "--config",
+        "skip_children=true",
+        "answer.rs",
+    ];
+    let format_check = json!({
+        "id":"format","requirement":"The resulting file is formatted.",
+        "argv":["rustfmt","--check","--edition","2024","--config","skip_children=true","answer.rs"]
+    });
+    let behavior_check = json!({
+        "id":"behavior","requirement":"The answer remains forty-two.",
+        "argv":["grep","-E","let[ ]+n[ ]*=[ ]*42;","answer.rs"]
+    });
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let endpoint = format!("http://{}/responses", listener.local_addr().unwrap());
+    let server = thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(15);
+        let turns = [
+            function_call(
+                "write_file",
+                json!({"path":"answer.rs","contents":SOURCE,"expected_sha256":null}),
+            ),
+            function_call("verify", json!({"criterion_id":"behavior"})),
+            function_call("verify", json!({"criterion_id":"format"})),
+        ];
+        for (index, mut turn) in turns.into_iter().enumerate() {
+            turn["call_id"] = json!(format!("closeout_{index}"));
+            let mut stream = accept_until(&listener, deadline);
+            read_request(&stream);
+            let event = json!({"type":"response.completed","response":{
+                "status":"completed","output":[turn],"usage":{"input_tokens":100,"output_tokens":2}
+            }});
+            send_body(&mut stream, &format!("data: {event}\n\n"));
+        }
+    });
+    let cli = || {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_jiguang"));
+        command
+            .arg("--workspace")
+            .arg(&root)
+            .arg("--data-dir")
+            .arg(directory.path().join("state"))
+            .env("NO_PROXY", "127.0.0.1")
+            .env(KEY, "test-only-token");
+        command
+    };
+    let start = cli()
+        .args([
+            "run",
+            "Create answer.rs and preserve the answer value.",
+            "--accept",
+            &behavior_check.to_string(),
+            "--accept",
+            &format_check.to_string(),
+            "--model",
+            "fixture",
+            "--endpoint",
+            &endpoint,
+            "--api-key-env",
+            KEY,
+            "--max-steps",
+            "3",
+            "--max-tokens",
+            "60000",
+            "--max-output-tokens",
+            "128",
+        ])
+        .output()
+        .unwrap();
+    server.join().unwrap_or_else(|_| {
+        panic!(
+            "{}\n{}",
+            String::from_utf8_lossy(&start.stdout),
+            String::from_utf8_lossy(&start.stderr)
+        )
+    });
+    assert_eq!(start.status.code(), Some(1));
+    let trace = String::from_utf8(start.stdout).unwrap();
+    assert!(trace.contains("Known tokens: 306"));
+    assert!(
+        trace.contains("Missing acceptance criteria: format"),
+        "{trace}"
+    );
+    let resume = || {
+        let mut command = cli();
+        command.args(["resume", "--max-tokens", "306"]);
+        if !credential_available {
+            command.env_remove(KEY);
+        }
+        command
+    };
+    let grant = serde_json::to_string(&formatter).unwrap();
+    if !require_review {
+        for stopped in [
+            resume().output().unwrap(),
+            resume()
+                .args([
+                    "--max-tools",
+                    "2",
+                    "--format-on-closeout",
+                    "format",
+                    "--allow-command",
+                    &grant,
+                ])
+                .output()
+                .unwrap(),
+        ] {
+            if credential_available {
+                assert_eq!(stopped.status.code(), Some(1));
+                let trace = String::from_utf8(stopped.stdout).unwrap();
+                assert!(
+                    trace.contains("Task token budget exhausted. 0 tokens remain"),
+                    "{trace}"
+                );
+                assert!(trace.contains("Model requests: 0 | Tools: 0"), "{trace}");
+            } else {
+                assert_eq!(stopped.status.code(), Some(2));
+                assert!(String::from_utf8_lossy(&stopped.stderr).contains(&format!("Set {KEY}")));
+            }
+        }
+    }
+    assert_eq!(fs::read_to_string(root.join("answer.rs")).unwrap(), SOURCE);
+    let mut closeout = resume();
+    closeout.args([
+        "--max-tools",
+        "3",
+        "--format-on-closeout",
+        "format",
+        "--allow-command",
+        &grant,
+    ]);
+    if require_review {
+        closeout.arg("--review-before-completion");
+    }
+    let output = closeout.output().unwrap();
+    let trace = String::from_utf8(output.stdout).unwrap();
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert_eq!(
+        output.status.success(),
+        !require_review,
+        "{trace}\n{stderr}"
+    );
+    if require_review {
+        if credential_available {
+            assert!(trace.contains("Run outcome: BudgetExhausted"), "{trace}");
+        } else {
+            assert!(
+                trace.contains("Run outcome: NeedsInput"),
+                "{trace}\n{stderr}"
+            );
+            assert!(trace.contains(&format!("Set {KEY}")), "{trace}");
+        }
+    } else {
+        assert!(trace.contains("Run outcome: Completed"), "{trace}");
+    }
+    assert!(
+        trace.contains("Model requests: 0 | Tools: 3 | Known tokens: 0"),
+        "{trace}"
+    );
+    assert_eq!(
+        fs::read_to_string(root.join("answer.rs")).unwrap(),
+        FORMATTED
+    );
+    let status = cli().args(["status", "--json"]).output().unwrap();
+    let status: Value = serde_json::from_slice(&status.stdout).unwrap();
+    let report = &status["report"];
+    let checks = report["verified_checks"].as_array().unwrap();
+    assert_eq!(checks.len(), 2);
+    assert!(checks.iter().all(
+        |check| check["evidence"]["after"] == report["workspace_snapshot"]
+            && check["evidence"]["before"] == report["workspace_snapshot"]
+    ));
+    let events = cli().args(["status", "--events"]).output().unwrap();
+    assert!(events.status.success());
+    let events: Vec<Value> = String::from_utf8(events.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .collect();
+    let verdicts = events
+        .iter()
+        .filter(|event| event["kind"] == "completion_evaluated")
+        .count();
+    assert_eq!(verdicts, usize::from(!require_review));
+    if !credential_available {
+        let runs: Vec<_> = events
+            .iter()
+            .filter(|event| event["kind"] == "run_started")
+            .collect();
+        assert_eq!(
+            runs.len(),
+            2,
+            "ineligible attempts must leave the ledger untouched"
+        );
+        assert!(runs[1]["run"]["client"].is_null());
+    }
 }
 
 #[test]
@@ -1450,6 +2095,248 @@ fn reserves_output_and_handles_missing_or_excessive_usage() {
 }
 
 #[test]
+fn automatic_continuation_replenishes_steps_but_preserves_the_task_token_limit() {
+    const LIMIT: u64 = 60_000;
+    for exhaust_task_tokens in [true, false] {
+        let directory = tempfile::tempdir().unwrap();
+        let workspace = directory.path().join("repo");
+        fs::create_dir(&workspace).unwrap();
+        assert!(
+            Command::new("git")
+                .args(["init", "-q"])
+                .current_dir(&workspace)
+                .status()
+                .unwrap()
+                .success()
+        );
+        fs::write(workspace.join("proof.txt"), "ready\n").unwrap();
+        let contract = directory.path().join("task.json");
+        fs::write(
+            &contract,
+            json!({
+                "goal":"Check the current workspace.",
+                "constraints":["Preserve the existing content."],
+                "acceptance_criteria":[{
+                    "id":"behavior","requirement":"The observed value is ready.",
+                    "argv":["grep","-Fx","ready","proof.txt"]
+                }]
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let endpoint = format!("http://{}/responses", listener.local_addr().unwrap());
+        let server = thread::spawn(move || {
+            let deadline = Instant::now() + Duration::from_secs(15);
+            let verify = function_call("verify", json!({"criterion_id":"behavior"}));
+            let finish = json!({"type":"message","content":[{
+                "type":"output_text","text":"{\"outcome\":\"finish\",\"message\":\"The check passed.\"}"
+            }]});
+            let first_input = if exhaust_task_tokens { LIMIT - 12 } else { 100 };
+            let turns = [(verify, first_input), (finish, 100)];
+            for (item, input_tokens) in turns {
+                let mut stream = accept_until(&listener, deadline);
+                read_request(&stream);
+                let event = json!({
+                    "type":"response.completed","response":{"status":"completed","output":[item],
+                    "usage":{"input_tokens":input_tokens,"output_tokens":2}}
+                });
+                send_body(&mut stream, &format!("data: {event}\n\n"));
+            }
+        });
+        let cli = || {
+            let mut command = Command::new(env!("CARGO_BIN_EXE_jiguang"));
+            command
+                .arg("--workspace")
+                .arg(&workspace)
+                .arg("--data-dir")
+                .arg(directory.path().join("state"))
+                .env("NO_PROXY", "127.0.0.1")
+                .env("JIGUANG_TEST_API_KEY", "test-only-token");
+            command
+        };
+        let run = cli()
+            .args(["run", "--task-file"])
+            .arg(&contract)
+            .args([
+                "--model",
+                "fixture",
+                "--endpoint",
+                &endpoint,
+                "--api-key-env",
+                "JIGUANG_TEST_API_KEY",
+                "--max-tokens",
+                &LIMIT.to_string(),
+                "--max-steps",
+                "1",
+                "--max-runs",
+                "3",
+                "--max-output-tokens",
+                "64",
+            ])
+            .output()
+            .unwrap();
+        let events = cli().args(["status", "--events"]).output().unwrap();
+        assert!(events.status.success(), "{:?}", events.stderr);
+        let events: Vec<Value> = String::from_utf8(events.stdout)
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        let count = |kind| events.iter().filter(|row| row["kind"] == kind).count();
+        assert_eq!(count("tool_finished"), 1);
+        let expected_runs = if exhaust_task_tokens { 1 } else { 2 };
+        assert_eq!(count("run_started"), expected_runs);
+        assert_eq!(count("model_started"), expected_runs);
+        assert_eq!(run.status.success(), !exhaust_task_tokens);
+        if exhaust_task_tokens {
+            let stderr = String::from_utf8(run.stderr).unwrap();
+            assert!(stderr.contains("the task token budget cannot fund another model request"));
+            let resumed = cli()
+                .args(["resume", "--max-tokens", &(2 * LIMIT).to_string()])
+                .output()
+                .unwrap();
+            assert!(resumed.status.success(), "{:?}", resumed.stderr);
+            let stdout = String::from_utf8(resumed.stdout).unwrap();
+            assert!(stdout.contains("Run outcome: Completed"));
+            assert!(stdout.contains("Model requests: 1 | Tools: 0"));
+        }
+        server.join().unwrap();
+    }
+}
+
+#[test]
+fn resuming_a_fake_task_adopts_the_remote_policy_and_preserves_explicit_limits() {
+    for explicit_input_limit in [false, true] {
+        let token_limit = if explicit_input_limit {
+            24_000
+        } else {
+            200_000
+        };
+        let directory = tempfile::tempdir().unwrap();
+        let workspace = directory.path().join("repo");
+        fs::create_dir(&workspace).unwrap();
+        assert!(
+            Command::new("git")
+                .args(["init", "-q"])
+                .current_dir(&workspace)
+                .status()
+                .unwrap()
+                .success()
+        );
+        let script = directory.path().join("script.json");
+        fs::write(
+            &script,
+            r#"[{"action":"needs_input","message":"Continue with the configured remote model."}]"#,
+        )
+        .unwrap();
+        let cli = || {
+            let mut command = Command::new(env!("CARGO_BIN_EXE_jiguang"));
+            command
+                .arg("--workspace")
+                .arg(&workspace)
+                .arg("--data-dir")
+                .arg(directory.path().join("state"))
+                .env("NO_PROXY", "127.0.0.1")
+                .env("JIGUANG_TEST_API_KEY", "test-only-token");
+            command
+        };
+        let mut start = cli();
+        start
+            .args([
+                "run",
+                "Verify the task using its registered command.",
+                "--verify",
+                r#"["true"]"#,
+                "--max-tokens",
+                &token_limit.to_string(),
+                "--max-output-tokens",
+                "256",
+                "--fake-script",
+            ])
+            .arg(&script);
+        if explicit_input_limit {
+            start.args(["--max-input-bytes", "96000"]);
+        }
+        let first = start.output().unwrap();
+        assert!(
+            String::from_utf8(first.stdout)
+                .unwrap()
+                .contains("Run outcome: NeedsInput")
+        );
+
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let endpoint = format!("http://{}/responses", listener.local_addr().unwrap());
+        let server = thread::spawn(move || {
+            let deadline = Instant::now() + Duration::from_secs(15);
+            let turns = [
+                function_call("verify", json!({"criterion_id":"check-1"})),
+                json!({"type":"message","content":[{
+                    "type":"output_text","text":"{\"outcome\":\"finish\",\"message\":\"The check passed.\"}"
+                }]}),
+            ];
+            for turn in turns {
+                let mut stream = accept_until(&listener, deadline);
+                let (request, body_bytes) = read_request(&stream);
+                assert_eq!(body_bytes > 96_000, !explicit_input_limit);
+                if !explicit_input_limit {
+                    assert!(request.to_string().contains("END_OF_RESUME_EVIDENCE"));
+                }
+                assert_eq!(request["max_output_tokens"], 256);
+                let event = json!({"type":"response.completed","response":{"status":"completed",
+                    "output":[turn],"usage":{"input_tokens":100,"output_tokens":2}}});
+                send_body(&mut stream, &format!("data: {event}\n\n"));
+            }
+        });
+        let mut resume = cli();
+        resume.args([
+            "resume",
+            "--model",
+            "fixture",
+            "--endpoint",
+            &endpoint,
+            "--api-key-env",
+            "JIGUANG_TEST_API_KEY",
+        ]);
+        if !explicit_input_limit {
+            let evidence = format!("{}\nEND_OF_RESUME_EVIDENCE", "evidence ".repeat(12_000));
+            resume.args(["--input", &evidence]);
+        }
+        let resumed = resume.output().unwrap();
+        server.join().unwrap();
+        assert!(resumed.status.success(), "{:?}", resumed.stderr);
+        let events = cli().args(["status", "--events"]).output().unwrap();
+        let recorded: Vec<Value> = String::from_utf8(events.stdout)
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        let runs: Vec<_> = recorded
+            .iter()
+            .filter(|event| event["kind"] == "run_started")
+            .collect();
+        assert_eq!(runs.len(), 2);
+        assert_eq!(runs[1]["run"]["resumed_from"], runs[0]["run"]["id"]);
+        let budget = &runs[1]["run"]["budget"];
+        assert_eq!(budget["model_policy"]["strategy"], "protocol_default_v1");
+        assert_eq!(
+            budget["input_bytes"],
+            if explicit_input_limit {
+                96_000
+            } else {
+                16_777_216
+            }
+        );
+        assert_eq!(budget["output_tokens"], 256);
+        assert_eq!(budget["tokens"], token_limit);
+        assert_eq!(budget["per_run_token_limit"], true);
+        assert!(budget["task_tokens"].is_null());
+    }
+}
+
+#[test]
 fn a_truncated_or_disconnected_response_never_starts_a_tool() {
     for (terminal, expected) in [
         (false, "stream ended without a terminal event"),
@@ -2255,6 +3142,20 @@ fn flash_restores_source_omitted_from_the_request_then_edits_its_current_version
 
 #[test]
 fn flash_follows_compiler_diagnostics_across_two_named_files() {
+    assert_flash_follows_compiler_diagnostics("compile", false);
+}
+
+#[test]
+fn flash_recovers_a_paginated_compiler_diagnostic_before_scoped_editing() {
+    assert_flash_follows_compiler_diagnostics("compile", true);
+}
+
+#[test]
+fn flash_recovers_and_rechecks_a_registered_build_with_a_custom_id() {
+    assert_flash_follows_compiler_diagnostics("public-build", false);
+}
+
+fn assert_flash_follows_compiler_diagnostics(criterion: &'static str, paginated: bool) {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("repo");
     fs::create_dir_all(root.join("src")).unwrap();
@@ -2268,6 +3169,18 @@ edition = "2024"
     )
     .unwrap();
     fs::write(root.join(".gitignore"), "target/\nCargo.lock\n").unwrap();
+    let compile = if paginated {
+        let padding = format!("cargo diagnostic padding {}\n", " detail".repeat(35)).repeat(70);
+        let script = format!(
+            "output=$(cargo check --offline --quiet 2>&1)\nstatus=$?\n\
+             if [ \"$status\" -ne 0 ]; then\ncat >&2 <<'PADDING'\n{padding}PADDING\n\
+             printf '%s\\n' \"$output\" >&2\ncat >&2 <<'PADDING'\n{padding}PADDING\nfi\nexit \"$status\"\n"
+        );
+        fs::write(root.join("compile-check.sh"), script).unwrap();
+        json!(["sh", "compile-check.sh"])
+    } else {
+        json!(["cargo", "check", "--offline", "--quiet"])
+    };
     fs::write(
         root.join("src/inspect.rs"),
         "pub fn status(after: u64) -> u64 { after }\n",
@@ -2304,11 +3217,18 @@ edition = "2024"
             "contents":"pub enum Action { Status { after: u64, limit: u64 } }\n","expected_sha256":null}},
         {"action":"needs_input","message":"Stop after introducing the new arguments."}
     ]).to_string()).unwrap();
-    let seed = cli().args([
-        "run","Use the new limit in `src/{flags,lib,inspect}.rs`.",
-        "--accept",r#"{"id":"compile","requirement":"Compile the workspace","argv":["cargo","check","--offline","--quiet"]}"#,
-        "--fake-script",
-    ]).arg(script).output().unwrap();
+    let criteria = json!({"id":criterion,"requirement":"Compile the workspace","argv":compile});
+    let seed = cli()
+        .args([
+            "run",
+            "Use the new limit in `src/{flags,lib,inspect}.rs`.",
+            "--accept",
+            &criteria.to_string(),
+            "--fake-script",
+        ])
+        .arg(script)
+        .output()
+        .unwrap();
     assert_eq!(seed.status.code(), Some(1));
 
     let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
@@ -2332,7 +3252,7 @@ edition = "2024"
         );
         let edit = messages_tool(
             "edit_file",
-            json!({"path":"src/lib.rs","version_id":3,
+            json!({"path":"src/lib.rs","version_id":compiler_source_version(&request),
                 "edits":[{"old":"Action::Status { after } => after","new":"Action::Status { after, limit } => inspect::status(after, limit)"}]
             }),
         );
@@ -2356,7 +3276,7 @@ edition = "2024"
         );
         let callee = messages_tool(
             "edit_file",
-            json!({"path":"src/inspect.rs","version_id":6,
+            json!({"path":"src/inspect.rs","version_id":compiler_source_version(&request),
                 "edits":[
                     {"old":"pub fn status(after: u64)","new":"pub fn status(after: u64, limit: u64)"},
                     {"old":"{ after }","new":"{ after + limit }"}
@@ -2407,10 +3327,64 @@ edition = "2024"
             .contains("pub fn status(after: u64, limit: u64)")
     );
     assert_eq!(stderr.matches("Tool: verify").count(), 3);
+    let events = cli().args(["status", "--events"]).output().unwrap();
+    assert!(events.status.success());
+    let checks: Vec<_> = String::from_utf8(events.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .filter_map(|event| {
+            event["intent"]["call"]["criterion_id"]
+                .as_str()
+                .map(str::to_owned)
+        })
+        .collect();
+    assert_eq!(checks, [criterion; 3]);
+    let status = cli().args(["status", "--json"]).output().unwrap();
+    assert!(status.status.success());
+    let status: Value = serde_json::from_slice(&status.stdout).unwrap();
+    let report = &status["report"];
+    assert_eq!(report["outcome"], "completed");
+    let [recheck] = report["verified_checks"].as_array().unwrap().as_slice() else {
+        panic!("Expected the registered build check: {report}");
+    };
+    assert_eq!(recheck["criterion_id"], criterion);
+    assert_eq!(recheck["evidence"]["exit_code"], 0);
+    assert_eq!(recheck["evidence"]["after"], report["workspace_snapshot"]);
+    if paginated {
+        let pages = stderr.matches("Tool: read_artifact").count();
+        assert!(
+            pages >= 4,
+            "expected multiple artifact pages for each diagnostic: {stderr}"
+        );
+        println!("Flash repaired two compiler diagnostics with {pages} local artifact reads");
+    }
+}
+
+fn compiler_source_version(request: &Value) -> u64 {
+    request["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|message| message["content"].as_array())
+        .flatten()
+        .filter_map(|block| block["text"].as_str())
+        .filter_map(|text| serde_json::from_str::<Value>(text).ok())
+        .find_map(|evidence| evidence["source_observation"]["version_id"].as_u64())
+        .expect("current compiler repair source version")
 }
 
 #[test]
 fn flash_can_repair_a_quality_lint_at_a_definition_and_its_caller() {
+    flash_repairs_declared_clippy_check("quality");
+}
+
+#[test]
+fn flash_rechecks_the_registered_clippy_id_after_repairing_both_files() {
+    flash_repairs_declared_clippy_check("strict-clippy");
+}
+
+fn flash_repairs_declared_clippy_check(criterion: &'static str) {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().join("repo");
     fs::create_dir_all(root.join("src")).unwrap();
@@ -2448,12 +3422,17 @@ fn flash_can_repair_a_quality_lint_at_a_definition_and_its_caller() {
     fs::write(&script, json!([
         {"action":"tool","call":{"tool":"write_file","path":"src/arithmetic.rs","contents":format!("{definition}\n"),"expected_sha256":null}},
         {"action":"tool","call":{"tool":"read_file","path":"src/lib.rs","start_line":1,"end_line":4}},
-        {"action":"tool","call":{"tool":"verify","criterion_id":"quality"}},
+        {"action":"tool","call":{"tool":"verify","criterion_id":criterion}},
         {"action":"needs_input","message":"Pause after quality reports the signature."}
     ]).to_string()).unwrap();
+    let acceptance = json!({
+        "id": criterion,
+        "requirement": "Pass strict Clippy",
+        "argv": ["cargo", "clippy", "--offline", "--quiet", "--", "-D", "warnings"],
+    });
     let seed = cli().args([
         "run","Keep the same sum in `src/arithmetic.rs` and `src/lib.rs` while passing strict Clippy.",
-        "--accept", r#"{"id":"quality","requirement":"Pass strict Clippy","argv":["cargo","clippy","--offline","--quiet","--","-D","warnings"]}"#,
+        "--accept", &acceptance.to_string(),
         "--fake-script",
     ]).arg(script).output().unwrap();
     assert_eq!(seed.status.code(), Some(1));
@@ -2507,7 +3486,8 @@ fn flash_can_repair_a_quality_lint_at_a_definition_and_its_caller() {
             &messages_body(&edits, "tool_use", true, true),
         );
         let mut connection = accept_until(&listener, Instant::now() + Duration::from_secs(20));
-        read_protocol_request(&connection, true);
+        let (request, _) = read_protocol_request(&connection, true);
+        assert!(request.to_string().contains(criterion));
         let completion =
             json!({"outcome":"finish","message":"The registered quality check passed."});
         let wire = messages_body(&[], "end_turn", true, true).replace(
@@ -2542,6 +3522,18 @@ fn flash_can_repair_a_quality_lint_at_a_definition_and_its_caller() {
     server.join().unwrap();
     assert_eq!(stderr.matches("Tool: edit_file").count(), 2);
     assert_eq!(stderr.matches("Tool: verify").count(), 1);
+    let status = cli().args(["status", "--json"]).output().unwrap();
+    assert!(status.status.success());
+    let status: Value = serde_json::from_slice(&status.stdout).unwrap();
+    let report = &status["report"];
+    assert_eq!(report["outcome"], "completed");
+    let [recheck] = report["verified_checks"].as_array().unwrap().as_slice() else {
+        panic!("Expected only the registered Clippy check: {report}");
+    };
+    assert_eq!(recheck["criterion_id"], criterion);
+    assert_eq!(recheck["evidence"]["exit_code"], 0);
+    assert_eq!(recheck["evidence"]["before"], report["workspace_snapshot"]);
+    assert_eq!(recheck["evidence"]["after"], report["workspace_snapshot"]);
 }
 
 #[test]
@@ -3344,6 +4336,20 @@ fn cancelling_an_inflight_response_never_starts_a_tool() {
 
 #[test]
 fn revised_task_projects_original_failure_on_both_wire_protocols() {
+    assert_revised_task_evidence(None, false);
+}
+
+#[test]
+fn windowed_revised_task_projects_original_failure_on_both_wire_protocols() {
+    assert_revised_task_evidence(Some("16000"), false);
+}
+
+#[test]
+fn checkpointed_revised_task_projects_original_failure_on_both_wire_protocols() {
+    assert_revised_task_evidence(Some("16000"), true);
+}
+
+fn assert_revised_task_evidence(window: Option<&'static str>, expects_checkpoint: bool) {
     for (messages, provider, profile) in [
         (false, "openai", "openai-responses-v2"),
         (true, "deepseek", "deepseek-flash-messages-v7"),
@@ -3402,6 +4408,26 @@ fn revised_task_projects_original_failure_on_both_wire_protocols() {
                 .unwrap()
                 .success()
         );
+        if expects_checkpoint {
+            let mut turns =
+                vec![json!({"action":"tool","call":{"tool":"verify","criterion_id":"behavior"}})];
+            for file in 0..8 {
+                let path = format!("notes-{file}.txt");
+                let notes = (0..60)
+                    .map(|line| {
+                        format!(
+                            "note {file}:{line} {}\n",
+                            "[derived diagnostic detail]; ".repeat(4)
+                        )
+                    })
+                    .collect::<String>();
+                fs::write(repo.join(&path), notes).unwrap();
+                turns.push(json!({"action":"tool","call":{"tool":"read_file","path":path,"start_line":1,"end_line":60}}));
+            }
+            turns
+                .push(json!({"action":"needs_input","message":"Resume with the recorded checks."}));
+            fs::write(&script, serde_json::to_vec(&turns).unwrap()).unwrap();
+        }
         let revised = cli()
             .args(["resume", "--provider", "fake", "--fake-script"])
             .arg(&script)
@@ -3424,15 +4450,11 @@ fn revised_task_projects_original_failure_on_both_wire_protocols() {
         let server = thread::spawn(move || {
             let mut connection = accept_until(&listener, Instant::now() + Duration::from_secs(5));
             let (request, _) = read_protocol_request(&connection, messages);
-            let content = if messages {
-                request["messages"][0]["content"][0]["text"]
-                    .as_str()
-                    .unwrap()
-            } else {
-                request["input"][0]["content"].as_str().unwrap()
-            };
-            let context: Value = serde_json::from_str(content).unwrap();
-            assert_eq!(context["task"]["revision"], 2);
+            let facts: Vec<Value> = prompt_facts(&request, messages).collect();
+            let context = facts
+                .iter()
+                .find(|fact| fact.get("historical_baseline_failures").is_some())
+                .expect("The request must preserve the original failure as structured evidence.");
             let proof = &context["historical_baseline_failures"][0];
             assert_eq!(proof["task_revision"], 1);
             assert_eq!(proof["criterion_id"], "behavior");
@@ -3445,13 +4467,39 @@ fn revised_task_projects_original_failure_on_both_wire_protocols() {
                     .contains("differ:")
             );
             assert!(!proof["artifacts"].as_array().unwrap().is_empty());
-            assert_ne!(
-                proof["baseline"]["fingerprint"],
-                context["workspace"]["fingerprint"]
-            );
+            if window.is_some() {
+                assert!(facts.iter().any(|fact| fact["task_revision"] == 2));
+                assert_eq!(
+                    facts.iter().any(|fact| fact
+                        .pointer("/context_checkpoint/through_exchange")
+                        .and_then(Value::as_u64)
+                        .is_some_and(|through| through >= 2)),
+                    expects_checkpoint
+                );
+                assert_ne!(
+                    proof["baseline"]["fingerprint"],
+                    context["current_workspace"]
+                );
+                assert!(context["current_workspace"].is_string());
+                assert_eq!(context["pending_checks"], json!([]));
+            } else {
+                assert_eq!(context["task"]["revision"], 2);
+                assert_ne!(
+                    proof["baseline"]["fingerprint"],
+                    context["workspace"]["fingerprint"]
+                );
+                assert_eq!(context["missing_criteria"], json!([]));
+            }
+            if expects_checkpoint {
+                let archived = facts
+                    .iter()
+                    .find_map(|fact| fact.pointer("/context_checkpoint/observed_file_ranges"))
+                    .unwrap();
+                assert!(archived.as_object().is_some_and(|paths| !paths.is_empty()));
+                assert!(request.to_string().contains("note 7:59"));
+            }
             assert_eq!(context["observed_checks"][0]["exit_code"], 0);
             assert_eq!(context["observed_checks"][0]["matches_workspace"], true);
-            assert_eq!(context["missing_criteria"], json!([]));
 
             if messages {
                 send_body(&mut connection, &messages_body(&[], "end_turn", true, true));
@@ -3484,17 +4532,49 @@ fn revised_task_projects_original_failure_on_both_wire_protocols() {
                 "--request-timeout",
                 "4",
             ])
+            .args(window.into_iter().flat_map(|tokens| {
+                [
+                    "--context-window-tokens",
+                    tokens,
+                    "--max-output-tokens",
+                    "1024",
+                ]
+            }))
             .env("JIGUANG_TEST_API_KEY", "test-only-token")
             .env("NO_PROXY", "127.0.0.1")
             .env("no_proxy", "127.0.0.1")
             .output()
             .unwrap();
-        server.join().unwrap();
         assert!(
             finish.status.success(),
-            "{}",
+            "{}\n{}",
+            String::from_utf8_lossy(&finish.stdout),
             String::from_utf8_lossy(&finish.stderr)
         );
+        server.join().unwrap();
+        if let Some(limit) = window {
+            let output = cli().args(["status", "--events"]).output().unwrap();
+            assert!(output.status.success());
+            let body = String::from_utf8(output.stdout).unwrap();
+            let events: Vec<Value> = body
+                .lines()
+                .map(|line| serde_json::from_str(line).unwrap())
+                .collect();
+            let start = events
+                .iter()
+                .rev()
+                .find(|event| event["kind"] == "model_started")
+                .unwrap();
+            let reservation = &start["token_reservation"];
+            let input = reservation["input"]["tokens"].as_u64().unwrap();
+            let output = reservation["output_tokens"].as_u64().unwrap();
+            assert!(input + output <= limit.parse::<u64>().unwrap());
+            let checkpoint = events
+                .iter()
+                .any(|event| event["kind"] == "context_checkpointed");
+            assert_eq!(checkpoint, expects_checkpoint);
+            eprintln!("{provider} checkpoint={checkpoint} reserved={input}+{output}/{limit}");
+        }
     }
 }
 
@@ -3716,6 +4796,959 @@ fn read_protocol_request(stream: &TcpStream, messages: bool) -> (Value, usize) {
 fn function_call(name: &str, arguments: Value) -> Value {
     json!({"type": "function_call", "status": "completed", "call_id": format!("call_{name}"),
            "name": name, "arguments": arguments.to_string()})
+}
+
+#[test]
+fn native_adapters_resume_verification_after_a_large_settled_write() {
+    for (provider, model) in [
+        ("openai", "gpt-6.2-sol"),
+        ("deepseek", "deepseek-flash"),
+        ("anthropic", "glm-5.4"),
+    ] {
+        let messages = provider != "openai";
+        let protocol = if messages { "messages" } else { "responses" };
+        let directory = tempfile::tempdir().unwrap();
+        let repo = directory.path().join("repo");
+        fs::create_dir(&repo).unwrap();
+        assert!(
+            Command::new("git")
+                .args(["init", "-q"])
+                .current_dir(&repo)
+                .status()
+                .unwrap()
+                .success()
+        );
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let endpoint = format!("http://{}/{protocol}", listener.local_addr().unwrap());
+        let contents = "large-native-write-marker\n".repeat(5_000);
+        let expected_bytes = contents.len() as u64;
+        let expected_digest = sha256(contents.as_bytes());
+        let server = thread::spawn(move || {
+            let mut connection = accept_until(&listener, Instant::now() + Duration::from_secs(10));
+            let (request, _) = read_protocol_request(&connection, messages);
+            assert!(
+                request["tools"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|tool| tool["name"] == "create_file")
+            );
+            send_tool_stream_fixture(
+                &mut connection,
+                messages,
+                Some((
+                    "tool_create_file",
+                    "create_file",
+                    json!({"path":"notes.txt", "contents":contents}),
+                )),
+            );
+
+            let mut connection = accept_until(&listener, Instant::now() + Duration::from_secs(10));
+            let (request, _) = read_protocol_request(&connection, messages);
+            let request = request.to_string();
+            assert!(!request.contains("large-native-write-marker"));
+            assert!(!request.contains("tool_create_file"));
+            assert!(request.contains("notes.txt") && request.contains(&expected_digest));
+            send_tool_stream_fixture(
+                &mut connection,
+                messages,
+                Some(("tool_verify", "verify", json!({"criterion_id":"check-1"}))),
+            );
+
+            let mut connection = accept_until(&listener, Instant::now() + Duration::from_secs(10));
+            let (request, _) = read_protocol_request(&connection, messages);
+            let request = request.to_string();
+            assert!(!request.contains("large-native-write-marker"));
+            assert!(request.contains("tool_verify") && request.contains("exit status: 0"));
+            send_tool_stream_fixture(&mut connection, messages, None);
+        });
+        let cli = || {
+            let mut command = Command::new(env!("CARGO_BIN_EXE_jiguang"));
+            command
+                .arg("--workspace")
+                .arg(&repo)
+                .arg("--data-dir")
+                .arg(directory.path().join("state"));
+            command
+        };
+        let run = cli()
+            .args([
+                "run",
+                "Create the provided guide.",
+                "--verify",
+                r#"["test","-s","notes.txt"]"#,
+                "--profile",
+                "baseline-v2",
+                "--provider",
+                provider,
+                "--protocol",
+                protocol,
+                "--model",
+                model,
+                "--endpoint",
+                &endpoint,
+                "--api-key-env",
+                "JIGUANG_TEST_API_KEY",
+                "--context-window-tokens",
+                "16000",
+                "--max-output-tokens",
+                "1024",
+                "--max-steps",
+                "3",
+            ])
+            .env("JIGUANG_TEST_API_KEY", "test-only-token")
+            .env("NO_PROXY", "127.0.0.1")
+            .env("no_proxy", "127.0.0.1")
+            .output()
+            .unwrap();
+        assert!(
+            run.status.success(),
+            "{model}: {}\n{}",
+            String::from_utf8_lossy(&run.stdout),
+            String::from_utf8_lossy(&run.stderr)
+        );
+        server.join().unwrap();
+        let events = cli().args(["status", "--events"]).output().unwrap();
+        assert!(events.status.success());
+        let events: Vec<Value> = serde_json::Deserializer::from_slice(&events.stdout)
+            .into_iter()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        let checkpoint = events
+            .iter()
+            .find(|event| event["kind"] == "context_checkpointed")
+            .unwrap();
+        assert_eq!(checkpoint["checkpoint"]["through_exchange"], 0);
+        assert_eq!(checkpoint["checkpoint"]["native_history_start"], 1);
+        let request_after_write = events
+            .iter()
+            .filter(|event| event["kind"] == "model_started")
+            .nth(1)
+            .unwrap();
+        let reservation = &request_after_write["token_reservation"];
+        let input = reservation["input"]["tokens"].as_u64().unwrap();
+        let output = reservation["output_tokens"].as_u64().unwrap();
+        assert!(input + output < 16_000);
+        println!("{model} portable write receipt reserved {input}+{output} tokens");
+        assert_eq!(
+            fs::metadata(repo.join("notes.txt")).unwrap().len(),
+            expected_bytes
+        );
+    }
+}
+
+#[test]
+fn native_read_pages_can_continue_into_a_verified_edit() {
+    for (provider, model) in [
+        ("openai", "gpt-6.2-sol"),
+        ("deepseek", "deepseek-flash"),
+        ("anthropic", "glm-5.4"),
+    ] {
+        let messages = provider != "openai";
+        let protocol = if messages { "messages" } else { "responses" };
+        let directory = tempfile::tempdir().unwrap();
+        let repo = directory.path().join("repo");
+        fs::create_dir(&repo).unwrap();
+        assert!(
+            Command::new("git")
+                .args(["init", "-q"])
+                .current_dir(&repo)
+                .status()
+                .unwrap()
+                .success()
+        );
+        let original: String = (1..=120)
+            .map(|line| {
+                if line == 50 {
+                    "target-before\n".into()
+                } else {
+                    format!("{line:03} {}\n", "源码".repeat(45))
+                }
+            })
+            .collect();
+        fs::write(repo.join("notes.txt"), &original).unwrap();
+        let digest = sha256(original.as_bytes());
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let endpoint = format!("http://{}/{protocol}", listener.local_addr().unwrap());
+
+        let server = thread::spawn(move || {
+            let next_request = || {
+                let connection = accept_until(&listener, Instant::now() + Duration::from_secs(10));
+                let (request, _) = read_protocol_request(&connection, messages);
+                (connection, request)
+            };
+            let (mut connection, _) = next_request();
+            send_tool_stream_fixture(
+                &mut connection,
+                messages,
+                Some((
+                    "read-first",
+                    "read_file",
+                    json!({"path":"notes.txt", "start_line":1, "end_line":100}),
+                )),
+            );
+            let (mut connection, request) = next_request();
+            let first = native_result(&request, messages, "read-first");
+            let page = &first["file_read_page"];
+            let next = page["next_start_line"]
+                .as_u64()
+                .expect("read preview must tell the model which line to request next");
+            assert_eq!(page["last_complete_line"].as_u64(), Some(next - 1));
+            println!(
+                "{model} read page ends at {}, next line is {next}",
+                next - 1
+            );
+            assert!(first["output"].as_str().unwrap().contains(&digest));
+            assert!(!first["output"].as_str().unwrap().contains("target-before"));
+            send_tool_stream_fixture(
+                &mut connection,
+                messages,
+                Some((
+                    "read-next",
+                    "read_file",
+                    json!({"path":"notes.txt", "start_line":next, "end_line":60}),
+                )),
+            );
+            let (mut connection, request) = next_request();
+            let second = native_result(&request, messages, "read-next");
+            assert!(
+                second["output"]
+                    .as_str()
+                    .unwrap()
+                    .contains("50 | target-before")
+            );
+            assert!(second["output"].as_str().unwrap().contains(&digest));
+            send_tool_stream_fixture(
+                &mut connection,
+                messages,
+                Some((
+                    "apply-edit",
+                    "apply_patch",
+                    json!({"edits":[{"path":"notes.txt","expected_sha256":digest,
+                                 "old":"target-before","new":"target-after"}]}),
+                )),
+            );
+            let (mut connection, request) = next_request();
+            assert_eq!(
+                native_result(&request, messages, "apply-edit")["status"],
+                "ok"
+            );
+            send_tool_stream_fixture(
+                &mut connection,
+                messages,
+                Some(("check-edit", "verify", json!({"criterion_id":"check-1"}))),
+            );
+            let (mut connection, request) = next_request();
+            assert_eq!(
+                native_result(&request, messages, "check-edit")["status"],
+                "ok"
+            );
+            send_tool_stream_fixture(&mut connection, messages, None);
+        });
+
+        let result = Command::new(env!("CARGO_BIN_EXE_jiguang"))
+            .arg("--workspace")
+            .arg(&repo)
+            .arg("--data-dir")
+            .arg(directory.path().join("state"))
+            .args([
+                "run",
+                "Update the sentinel after examining its source.",
+                "--verify",
+                r#"["grep","-qx","target-after","notes.txt"]"#,
+                "--profile",
+                "baseline-v2",
+                "--provider",
+                provider,
+                "--protocol",
+                protocol,
+                "--model",
+                model,
+                "--endpoint",
+                &endpoint,
+                "--api-key-env",
+                "JIGUANG_TEST_API_KEY",
+                "--context-window-tokens",
+                "64000",
+                "--max-output-tokens",
+                "1024",
+                "--max-steps",
+                "5",
+            ])
+            .env("JIGUANG_TEST_API_KEY", "test-only-token")
+            .env("NO_PROXY", "127.0.0.1")
+            .env("no_proxy", "127.0.0.1")
+            .output()
+            .unwrap();
+        server.join().unwrap();
+        assert!(
+            result.status.success(),
+            "{model}: {}\n{}",
+            String::from_utf8_lossy(&result.stdout),
+            String::from_utf8_lossy(&result.stderr)
+        );
+        assert_eq!(
+            fs::read_to_string(repo.join("notes.txt")).unwrap(),
+            original.replace("target-before", "target-after")
+        );
+    }
+}
+
+#[test]
+fn native_overlapping_reads_prompt_a_repair_when_the_source_is_already_visible() {
+    let directory = tempfile::tempdir().unwrap();
+    let repo = directory.path().join("repo");
+    fs::create_dir(&repo).unwrap();
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(&repo)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let original = "first\nsecond\nthird\nfourth\nfifth\nwrong-marker\nseventh\neighth\n";
+    fs::write(repo.join("notes.txt"), original).unwrap();
+    let digest = sha256(original.as_bytes());
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let endpoint = format!("http://{}/responses", listener.local_addr().unwrap());
+
+    let server = thread::spawn(move || {
+        let next_request = || {
+            let connection = accept_until(&listener, Instant::now() + Duration::from_secs(10));
+            let (request, _) = read_request(&connection);
+            (connection, request)
+        };
+        for (call_id, start, end) in [
+            ("wide", 1, 8),
+            ("first-subset", 2, 3),
+            ("second-subset", 4, 5),
+        ] {
+            let (mut connection, request) = next_request();
+            assert!(!request.to_string().contains("No new tool evidence"));
+            send_tool_stream_fixture(
+                &mut connection,
+                false,
+                Some((
+                    call_id,
+                    "read_file",
+                    json!({"path":"notes.txt", "start_line":start, "end_line":end}),
+                )),
+            );
+        }
+        let (mut connection, request) = next_request();
+        let request = request.to_string();
+        assert!(request.contains("6 | wrong-marker"));
+        assert!(
+            request.contains("No new tool evidence"),
+            "subset reads must not count as new evidence"
+        );
+        send_tool_stream_fixture(
+            &mut connection,
+            false,
+            Some((
+                "write",
+                "apply_patch",
+                json!({"edits":[{"path":"notes.txt", "expected_sha256":digest, "old":"wrong-marker", "new":"right-marker"}]}),
+            )),
+        );
+        let (mut connection, request) = next_request();
+        assert_eq!(native_result(&request, false, "write")["status"], "ok");
+        send_tool_stream_fixture(
+            &mut connection,
+            false,
+            Some(("check", "verify", json!({"criterion_id":"check-1"}))),
+        );
+        let (mut connection, request) = next_request();
+        assert_eq!(native_result(&request, false, "check")["status"], "ok");
+        send_tool_stream_fixture(&mut connection, false, None);
+    });
+
+    let result = Command::new(env!("CARGO_BIN_EXE_jiguang"))
+        .arg("--workspace")
+        .arg(&repo)
+        .arg("--data-dir")
+        .arg(directory.path().join("state"))
+        .args([
+            "run",
+            "Correct the marker after inspecting the source.",
+            "--verify",
+            r#"["grep","-qx","right-marker","notes.txt"]"#,
+            "--profile",
+            "baseline-v2",
+            "--provider",
+            "openai",
+            "--model",
+            "fixture",
+            "--endpoint",
+            &endpoint,
+            "--api-key-env",
+            "JIGUANG_TEST_API_KEY",
+            "--max-steps",
+            "6",
+            "--request-timeout",
+            "5",
+        ])
+        .env("JIGUANG_TEST_API_KEY", "test-only-token")
+        .env("NO_PROXY", "127.0.0.1")
+        .env("no_proxy", "127.0.0.1")
+        .output()
+        .unwrap();
+    server.join().unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(
+        fs::read_to_string(repo.join("notes.txt")).unwrap(),
+        original.replace("wrong-marker", "right-marker")
+    );
+}
+
+#[test]
+fn native_read_pages_resume_from_source_hidden_by_the_context_preview() {
+    const TARGET_LINE: usize = 37;
+    let directory = tempfile::tempdir().unwrap();
+    let repo = directory.path().join("repo");
+    fs::create_dir(&repo).unwrap();
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(&repo)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let mut lines: Vec<_> = (1..=120)
+        .map(|line| {
+            if line == TARGET_LINE {
+                format!("target-before {}\n", "x".repeat(1900))
+            } else {
+                format!("{line:03} {}\n", "源码".repeat(45))
+            }
+        })
+        .collect();
+    let numbered_bytes: usize = lines[..TARGET_LINE]
+        .iter()
+        .enumerate()
+        .map(|(index, row)| format!("{} | {row}", index + 1).len())
+        .sum();
+    let end_of_row = lines[0].len() - 1;
+    // Put the target at the end of the executor's complete 12 KiB page.
+    lines[0].insert_str(end_of_row, &"a".repeat(12 * 1024 - 1 - numbered_bytes));
+    let original = lines.concat();
+    fs::write(repo.join("notes.txt"), &original).unwrap();
+    fs::write(
+        repo.join("companion.txt"),
+        "Other evidence in the same batch.\n",
+    )
+    .unwrap();
+
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let endpoint = format!("http://{}/responses", listener.local_addr().unwrap());
+    let server = thread::spawn(move || {
+        let next_request = || {
+            let connection = accept_until(&listener, Instant::now() + Duration::from_secs(10));
+            let (request, _) = read_request(&connection);
+            (connection, request)
+        };
+        let (mut connection, _) = next_request();
+        let output: Vec<_> = [
+            (
+                "read-first",
+                json!({"path":"notes.txt", "start_line":1, "end_line":100}),
+            ),
+            (
+                "read-companion",
+                json!({"path":"companion.txt", "start_line":1, "end_line":1}),
+            ),
+        ]
+        .into_iter()
+        .map(|(id, args)| {
+            json!({"type":"function_call", "status":"completed",
+            "call_id":id, "name":"read_file", "arguments":args.to_string()})
+        })
+        .collect();
+        let event = json!({"type":"response.completed","response":{"status":"completed",
+            "output":output,"usage":{"input_tokens":100,"output_tokens":15}}});
+        send_body(&mut connection, &format!("data: {event}\n\n"));
+
+        let (mut connection, request) = next_request();
+        let first = native_result(&request, false, "read-first");
+        let next = first["file_read_page"]["next_start_line"].as_u64().unwrap();
+        assert_eq!(
+            first["file_read_page"]["last_complete_line"].as_u64(),
+            Some(next - 1)
+        );
+        assert!(!request.to_string().contains("target-before"));
+        assert!(
+            next <= TARGET_LINE as u64,
+            "cursor {next} skipped the unread target at {TARGET_LINE}"
+        );
+        println!("Context preview ends at {}, next line is {next}", next - 1);
+        send_tool_stream_fixture(
+            &mut connection,
+            false,
+            Some((
+                "read-next",
+                "read_file",
+                json!({"path":"notes.txt", "start_line":next, "end_line":60}),
+            )),
+        );
+
+        let (mut connection, request) = next_request();
+        assert!(
+            request
+                .to_string()
+                .contains(&format!("{TARGET_LINE} | target-before"))
+        );
+        let next_read = native_result(&request, false, "read-next");
+        let version_id: usize = next_read["output"]
+            .as_str()
+            .unwrap()
+            .lines()
+            .next()
+            .unwrap()
+            .strip_prefix("version_id=")
+            .unwrap()
+            .parse()
+            .unwrap();
+        send_tool_stream_fixture(
+            &mut connection,
+            false,
+            Some((
+                "apply-edit",
+                "edit_file",
+                json!({"path":"notes.txt","version_id":version_id,
+                "edits":[{"old":"target-before","new":"target-after"}]}),
+            )),
+        );
+
+        let (mut connection, request) = next_request();
+        assert_eq!(native_result(&request, false, "apply-edit")["status"], "ok");
+        send_tool_stream_fixture(
+            &mut connection,
+            false,
+            Some(("check-edit", "verify", json!({"criterion_id":"check-1"}))),
+        );
+        let (mut connection, request) = next_request();
+        assert_eq!(native_result(&request, false, "check-edit")["status"], "ok");
+        send_tool_stream_fixture(&mut connection, false, None);
+    });
+
+    let cli = || {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_jiguang"));
+        command
+            .arg("--workspace")
+            .arg(&repo)
+            .arg("--data-dir")
+            .arg(directory.path().join("state"));
+        command
+    };
+    let result = cli()
+        .args([
+            "run",
+            "Update the sentinel after examining its source.",
+            "--verify",
+            r#"["grep","-q","^target-after ","notes.txt"]"#,
+            "--profile",
+            "openai-responses-v9",
+            "--provider",
+            "openai",
+            "--model",
+            "fixture",
+            "--endpoint",
+            &endpoint,
+            "--api-key-env",
+            "JIGUANG_TEST_API_KEY",
+            "--max-output-tokens",
+            "1024",
+            "--max-steps",
+            "5",
+        ])
+        .env("JIGUANG_TEST_API_KEY", "test-only-token")
+        .env("NO_PROXY", "127.0.0.1")
+        .env("no_proxy", "127.0.0.1")
+        .output()
+        .unwrap();
+    server.join().unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(
+        fs::read_to_string(repo.join("notes.txt")).unwrap(),
+        original.replace("target-before", "target-after")
+    );
+
+    let output = cli().args(["status", "--events"]).output().unwrap();
+    assert!(output.status.success());
+    let events: Vec<Value> = serde_json::Deserializer::from_slice(&output.stdout)
+        .into_iter()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let first_read = events
+        .iter()
+        .find(|event| {
+            event["kind"] == "tool_started"
+                && event["intent"]["call"]["path"] == "notes.txt"
+                && event["intent"]["call"]["start_line"] == 1
+        })
+        .unwrap();
+    let receipt = &events
+        .iter()
+        .find(|event| {
+            event["kind"] == "tool_finished"
+                && event["execution_id"] == first_read["intent"]["execution_id"]
+        })
+        .unwrap()["result"];
+    assert_eq!(receipt["file_read_page"]["last_complete_line"], TARGET_LINE);
+    assert_eq!(
+        receipt["file_read_page"]["next_start_line"],
+        TARGET_LINE + 1
+    );
+    assert!(
+        receipt["output"]
+            .as_str()
+            .unwrap()
+            .contains("target-before")
+    );
+}
+
+#[test]
+fn native_artifact_pages_reveal_a_repair_beyond_the_verification_preview() {
+    for (provider, model) in [
+        ("openai", "gpt-6.2-sol"),
+        ("deepseek", "deepseek-flash"),
+        ("anthropic", "glm-5.4"),
+    ] {
+        let messages = provider != "openai";
+        let protocol = if messages { "messages" } else { "responses" };
+        let directory = tempfile::tempdir().unwrap();
+        let repo = directory.path().join("repo");
+        fs::create_dir(&repo).unwrap();
+        assert!(
+            Command::new("git")
+                .args(["init", "-q"])
+                .current_dir(&repo)
+                .status()
+                .unwrap()
+                .success()
+        );
+        fs::write(repo.join("settings.txt"), "state=stale\n").unwrap();
+        let diagnostic = json!({"path":"settings.txt","old":"state=stale","new":"state=verified"});
+        let log: String = (1..=120)
+            .map(|line| {
+                if line == 73 {
+                    format!("repair {diagnostic}\n")
+                } else {
+                    format!("record {line} {}\n", "diagnostic padding ".repeat(15))
+                }
+            })
+            .collect();
+        fs::write(repo.join("check.sh"), format!(
+            "if grep -qx state=verified settings.txt; then exit 0; fi\ncat >&2 <<'DIAGNOSTIC'\n{log}DIAGNOSTIC\nexit 3\n"
+        )).unwrap();
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let endpoint = format!("http://{}/{protocol}", listener.local_addr().unwrap());
+
+        let server = thread::spawn(move || {
+            let next_request = || {
+                let connection = accept_until(&listener, Instant::now() + Duration::from_secs(10));
+                let (request, _) = read_protocol_request(&connection, messages);
+                (connection, request)
+            };
+            let (mut connection, _) = next_request();
+            send_tool_stream_fixture(
+                &mut connection,
+                messages,
+                Some(("red", "verify", json!({"criterion_id":"check-1"}))),
+            );
+            let (mut connection, request) = next_request();
+            let failure = native_result(&request, messages, "red");
+            assert_eq!(failure["status"], "error");
+            assert!(!failure["output"].as_str().unwrap().contains("repair {"));
+            let artifact = failure["artifacts"][1]["id"].as_str().unwrap();
+            assert_eq!(failure["artifacts"][1]["truncated"], false);
+            send_tool_stream_fixture(
+                &mut connection,
+                messages,
+                Some((
+                    "log-first",
+                    "read_artifact",
+                    json!({"id":artifact,"start_line":1,"end_line":120}),
+                )),
+            );
+
+            let (mut connection, request) = next_request();
+            let first = native_result(&request, messages, "log-first");
+            assert!(!first["output"].as_str().unwrap().contains("repair {"));
+            let page = &first["file_read_page"];
+            let next = page["next_start_line"]
+                .as_u64()
+                .expect("the artifact preview needs a continuation line");
+            assert_eq!(page["last_complete_line"].as_u64(), Some(next - 1));
+            assert!(first.get("file_read_sha256").is_none());
+            send_tool_stream_fixture(
+                &mut connection,
+                messages,
+                Some((
+                    "log-look-back",
+                    "read_artifact",
+                    json!({"id":artifact,"start_line":1,"end_line":3}),
+                )),
+            );
+
+            let (mut connection, request) = next_request();
+            let look_back = native_result(&request, messages, "log-look-back");
+            assert_eq!(look_back["file_read_page"]["last_complete_line"], 3);
+            assert_eq!(look_back["file_read_page"]["next_start_line"], 4);
+            match provider {
+                "openai" => {
+                    let rejected = json!({"type":"response.failed","response":{
+                        "status":"failed", "error":{"code":"context_length_exceeded"},
+                        "usage":{"input_tokens":73,"output_tokens":2,
+                                 "input_tokens_details":{"cached_tokens":18}}
+                    }});
+                    send_body(&mut connection, &format!("data: {rejected}\n\n"));
+                }
+                "deepseek" => send_bad_request(
+                    &mut connection,
+                    json!({"type":"error","error":{"type":"invalid_request_error",
+                           "message":"prompt is too long: 64001 tokens > 64000 maximum"}}),
+                ),
+                _ => send_bad_request(
+                    &mut connection,
+                    json!({"error":{"code":"1261","message":"Prompt 超长"}}),
+                ),
+            }
+
+            let (mut connection, request) = next_request();
+            let checkpoint = prompt_facts(&request, messages)
+                .find(|facts| facts["context_checkpoint"].is_object())
+                .expect("The next request must use the compacted checkpoint.");
+            let recovered = checkpoint["context_checkpoint"]["artifact_read_pages"][artifact]
+                ["next_start_line"]
+                .as_u64()
+                .expect("The archived log must retain its continuation line after looking back.");
+            assert_eq!(recovered, next);
+            println!("{model} resumes the archived log at line {recovered}");
+            send_tool_stream_fixture(
+                &mut connection,
+                messages,
+                Some((
+                    "log-next",
+                    "read_artifact",
+                    json!({"id":artifact,"start_line":recovered,"end_line":80}),
+                )),
+            );
+
+            let (mut connection, request) = next_request();
+            let second = native_result(&request, messages, "log-next");
+            assert_eq!(second["file_read_page"]["last_complete_line"], 80);
+            assert_eq!(second["file_read_page"]["next_start_line"], 81);
+            let repair: Value = second["output"]
+                .as_str()
+                .unwrap()
+                .lines()
+                .find_map(|line| line.strip_prefix("73 | repair "))
+                .map(|encoded| serde_json::from_str(encoded).unwrap())
+                .expect("the next page must contain the diagnostic repair");
+            send_tool_stream_fixture(
+                &mut connection,
+                messages,
+                Some((
+                    "read-source",
+                    "read_file",
+                    json!({"path":repair["path"],"start_line":1,"end_line":1}),
+                )),
+            );
+
+            let (mut connection, request) = next_request();
+            let read = native_result(&request, messages, "read-source");
+            let source = read["output"].as_str().unwrap();
+            assert!(source.contains(repair["old"].as_str().unwrap()));
+            let digest = source
+                .lines()
+                .next()
+                .unwrap()
+                .split_once(" sha256=")
+                .unwrap()
+                .1;
+            send_tool_stream_fixture(
+                &mut connection,
+                messages,
+                Some((
+                    "apply-fix",
+                    "apply_patch",
+                    json!({"edits":[{"path":repair["path"],"expected_sha256":digest,
+                    "old":repair["old"],"new":repair["new"]}]}),
+                )),
+            );
+
+            let (mut connection, request) = next_request();
+            assert_eq!(
+                native_result(&request, messages, "apply-fix")["status"],
+                "ok"
+            );
+            send_tool_stream_fixture(
+                &mut connection,
+                messages,
+                Some(("green", "verify", json!({"criterion_id":"check-1"}))),
+            );
+            let (mut connection, request) = next_request();
+            assert_eq!(native_result(&request, messages, "green")["status"], "ok");
+            send_tool_stream_fixture(&mut connection, messages, None);
+        });
+        let result = Command::new(env!("CARGO_BIN_EXE_jiguang"))
+            .arg("--workspace")
+            .arg(&repo)
+            .arg("--data-dir")
+            .arg(directory.path().join("state"))
+            .args([
+                "run",
+                "Find and fix the failing configuration check.",
+                "--verify",
+                r#"["sh","check.sh"]"#,
+                "--profile",
+                "baseline-v2",
+                "--provider",
+                provider,
+                "--protocol",
+                protocol,
+                "--model",
+                model,
+                "--endpoint",
+                &endpoint,
+                "--api-key-env",
+                "JIGUANG_TEST_API_KEY",
+                "--context-window-tokens",
+                "64000",
+                "--max-output-tokens",
+                "1024",
+                "--max-steps",
+                "9",
+            ])
+            .env("JIGUANG_TEST_API_KEY", "test-only-token")
+            .env("NO_PROXY", "127.0.0.1")
+            .env("no_proxy", "127.0.0.1")
+            .output()
+            .unwrap();
+        server.join().unwrap();
+        assert!(
+            result.status.success(),
+            "{model}: {}\n{}",
+            String::from_utf8_lossy(&result.stdout),
+            String::from_utf8_lossy(&result.stderr)
+        );
+        assert_eq!(
+            fs::read_to_string(repo.join("settings.txt")).unwrap(),
+            "state=verified\n"
+        );
+        let events = Command::new(env!("CARGO_BIN_EXE_jiguang"))
+            .arg("--workspace")
+            .arg(&repo)
+            .arg("--data-dir")
+            .arg(directory.path().join("state"))
+            .args(["status", "--events"])
+            .output()
+            .unwrap();
+        assert!(events.status.success());
+        let refusal = serde_json::Deserializer::from_slice(&events.stdout)
+            .into_iter::<Value>()
+            .map(Result::unwrap)
+            .find(|event| event["error"]["kind"] == "context_limit")
+            .expect("The adapter must record the native failure as a context limit.");
+        if messages {
+            assert!(refusal["usage"].is_null(), "{refusal}");
+            assert!(refusal["cache_usage"].is_null(), "{refusal}");
+        } else {
+            assert_eq!(
+                refusal["usage"],
+                json!({"input_tokens":73,"output_tokens":2})
+            );
+            assert_eq!(refusal["cache_usage"]["read_tokens"], 18);
+        }
+    }
+}
+
+fn send_bad_request(stream: &mut TcpStream, body: Value) {
+    let body = body.to_string();
+    write!(stream,
+        "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    ).unwrap();
+}
+
+fn prompt_facts(request: &Value, messages: bool) -> impl Iterator<Item = Value> {
+    request[if messages { "messages" } else { "input" }]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|message| {
+            let content = &message["content"];
+            content.as_str().into_iter().chain(
+                content
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|block| block["text"].as_str()),
+            )
+        })
+        .filter_map(|content| serde_json::from_str(content).ok())
+}
+
+fn native_result(request: &Value, messages: bool, id: &str) -> Value {
+    let body = if messages {
+        request["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|message| message["content"].as_array())
+            .flatten()
+            .find(|block| block["tool_use_id"] == id)
+            .and_then(|block| block["content"].as_str())
+    } else {
+        request["input"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["type"] == "function_call_output" && item["call_id"] == id)
+            .and_then(|item| item["output"].as_str())
+    };
+    serde_json::from_str(body.expect("paired tool result")).unwrap()
+}
+
+fn send_tool_stream_fixture(
+    connection: &mut TcpStream,
+    messages: bool,
+    call: Option<(&str, &str, Value)>,
+) {
+    if messages {
+        let tools: Vec<_> = call
+            .into_iter()
+            .map(|(id, name, parameters)| json!({"type":"tool_use","id":id,"name":name,"input":parameters}))
+            .collect();
+        send_body(connection, &messages_body(&tools, "tool_use", true, true));
+    } else {
+        let item = match call {
+            Some((id, name, parameters)) => {
+                json!({"type":"function_call", "status":"completed", "call_id":id,
+                "name":name, "arguments":parameters.to_string()})
+            }
+            None => json!({"type":"message", "content":[{"type":"output_text", "text":"Done."}]}),
+        };
+        let event = json!({"type":"response.completed", "response":{"status":"completed",
+            "output":[item], "usage":{"input_tokens":100, "output_tokens":15}}});
+        send_body(connection, &format!("data: {event}\n\n"));
+    }
 }
 
 fn messages_tool(name: &str, input: Value) -> Value {

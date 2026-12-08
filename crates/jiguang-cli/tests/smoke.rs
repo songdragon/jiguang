@@ -27,6 +27,140 @@ fn demo_early_stop_reports_the_missing_check() {
 }
 
 #[test]
+fn settles_registered_path_checks_after_the_last_model_step() {
+    use serde_json::{Value, json};
+    use std::fs;
+
+    let write = |contents: &str, expected: Option<String>| {
+        json!({"action":"tool","call":{
+            "tool":"write_file", "path":"result.txt", "contents":contents, "expected_sha256":expected
+        }})
+    };
+    let rest = json!({"action":"tool","call":{"tool":"read_file","path":"result.txt"}});
+    let repair = write(
+        "ready\n",
+        Some(jiguang_platform::storage::artifacts::sha256(b"wrong\n")),
+    );
+    for (state, tool_limit, trigger, turns, contents, check_statuses) in [
+        (
+            "passing",
+            "2",
+            "result.txt",
+            vec![write("ready\n", None)],
+            "ready\n",
+            ["ok"].as_slice(),
+        ),
+        (
+            "failing",
+            "2",
+            "result.txt",
+            vec![write("wrong\n", None)],
+            "wrong\n",
+            ["error"].as_slice(),
+        ),
+        (
+            "tool-limit",
+            "1",
+            "result.txt",
+            vec![write("ready\n", None)],
+            "ready\n",
+            [].as_slice(),
+        ),
+        (
+            "unrelated",
+            "2",
+            "other.txt",
+            vec![write("ready\n", None)],
+            "ready\n",
+            [].as_slice(),
+        ),
+        (
+            "stale",
+            "4",
+            "result.txt",
+            vec![write("wrong\n", None), repair],
+            "ready\n",
+            ["error", "ok"].as_slice(),
+        ),
+        (
+            "current-failure",
+            "4",
+            "result.txt",
+            vec![write("wrong\n", None), rest],
+            "wrong\n",
+            ["error"].as_slice(),
+        ),
+    ] {
+        let fixture = WorkspaceFixture::new();
+        let script = fixture.dir.path().join("write.json");
+        let steps = turns.len();
+        fs::write(&script, json!(turns).to_string()).unwrap();
+        let criterion = json!({
+            "id":"behavior", "requirement":"The result contains ready",
+            "argv":["grep","-Fx","ready","result.txt"], "after_write":trigger
+        });
+        let run = fixture
+            .command(state)
+            .args([
+                "run",
+                "Create the result and check it.",
+                "--accept",
+                &criterion.to_string(),
+                "--max-steps",
+                &steps.to_string(),
+                "--max-tools",
+                tool_limit,
+                "--fake-script",
+            ])
+            .arg(&script)
+            .output()
+            .unwrap();
+        let trace = String::from_utf8_lossy(&run.stdout);
+        let stderr = String::from_utf8_lossy(&run.stderr);
+        assert_eq!(run.status.code(), Some(1), "{state}: {trace}\n{stderr}");
+        assert!(
+            trace.contains("Run outcome: BudgetExhausted"),
+            "{state}: {trace}\n{stderr}"
+        );
+        assert_eq!(
+            fs::read_to_string(fixture.dir.path().join("repo/result.txt")).unwrap(),
+            contents
+        );
+        let events = fixture
+            .command(state)
+            .args(["status", "--events"])
+            .output()
+            .unwrap();
+        assert!(events.status.success());
+        let rows: Vec<Value> = String::from_utf8(events.stdout)
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        assert_eq!(
+            rows.iter()
+                .filter(|row| row["kind"] == "model_started")
+                .count(),
+            steps
+        );
+        let checks: Vec<_> = rows
+            .iter()
+            .filter_map(|row| {
+                let result = &row["result"];
+                (row["kind"] == "tool_finished"
+                    && result["verification_evidence"]["criterion_id"] == "behavior")
+                    .then(|| result["status"].as_str().unwrap())
+            })
+            .collect();
+        assert_eq!(checks, check_statuses, "{state}: {trace}");
+        assert_eq!(
+            !trace.contains("Missing acceptance criteria: behavior"),
+            check_statuses.last() == Some(&"ok")
+        );
+    }
+}
+
+#[test]
 fn automatic_continuation_honors_progress_and_run_limit() {
     let fixture = WorkspaceFixture::new();
     std::fs::write(fixture.dir.path().join("repo/file.txt"), "content\n").unwrap();
