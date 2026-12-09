@@ -38,9 +38,16 @@ pub fn requires_solution_workflow(ledger: &Ledger) -> bool {
     Accepted::restore(ledger).is_some()
 }
 
-pub(super) fn delivery_pending(ledger: &Ledger, workspace: &Snapshot) -> bool {
+pub(super) fn delivery_pending(
+    ledger: &Ledger,
+    workspace: &Snapshot,
+    profile: crate::profile::ProfileId,
+) -> bool {
     State::restore(ledger, workspace).map_or_else(
-        || ledger.task.acceptance_criteria.len() > 1,
+        || {
+            profile == crate::profile::ProfileId::BaselineV4
+                && ledger.task.acceptance_criteria.len() > 1
+        },
         |state| state.step().is_some() || state.needs_closeout_check(ledger, workspace).is_some(),
     )
 }
@@ -155,7 +162,10 @@ fn live_anchor(source: &[ToolExchange], evidence: &SourceEvidence) -> Option<Sou
 }
 
 fn step_plan(state: &State<'_>, ledger: &Ledger, step: &Step) -> Option<ChangePlan> {
-    let plan = step.change_plan(
+    let source = ledger.current_revision_source();
+    let evidence = if step.evidence_ids.is_empty() {
+        vec![deferred_anchor(source, &step.entrypoint)?]
+    } else {
         step.evidence_ids
             .iter()
             .map(|id| {
@@ -165,12 +175,33 @@ fn step_plan(state: &State<'_>, ledger: &Ledger, step: &Step) -> Option<ChangePl
                     .evidence
                     .iter()
                     .find(|evidence| &evidence.id == id)?;
-                live_anchor(ledger.current_revision_source(), reference)
+                live_anchor(source, reference)
             })
-            .collect::<Option<Vec<_>>>()?,
-    );
-    change_plan::validate_definition(&plan, ledger, ledger.current_revision_source()).ok()?;
+            .collect::<Option<Vec<_>>>()?
+    };
+    let plan = step.change_plan(evidence);
+    change_plan::validate_definition(&plan, ledger, source).ok()?;
     Some(plan)
+}
+
+fn deferred_anchor(source: &[ToolExchange], entrypoint: &str) -> Option<SourceAnchor> {
+    let version = change_plan::recent_file_version(source, entrypoint)?;
+    source
+        .iter()
+        .rev()
+        .take_while(|entry| !entry.invalidates_file_versions())
+        .filter(|entry| {
+            matches!(entry.intent.call, ToolCall::ReadFile { .. })
+                && entry.file_version() == Some((entrypoint, version))
+        })
+        .flat_map(change_plan::numbered_lines)
+        .map(|(_, code)| code.trim())
+        .find(|line| !line.is_empty() && line.len() <= 160)
+        .map(|symbol| SourceAnchor {
+            path: entrypoint.into(),
+            sha256: version.into(),
+            symbol: symbol.into(),
+        })
 }
 
 pub(super) fn next_tool(ledger: &Ledger, run: &Run, workspace: &Snapshot) -> Option<ToolCall> {
@@ -308,7 +339,7 @@ pub(super) fn validate_reply(
         ModelTurn::Finish { .. } if state.as_ref().is_some_and(|state| state.step().is_some()
                 || state.needs_closeout_check(ledger, workspace).is_some()) =>
             Err("The submitted solution still has a step or behavior check awaiting proof.".into()),
-        ModelTurn::Finish { .. } if state.is_none() && ledger.task.acceptance_criteria.len() > 1 =>
+        ModelTurn::Finish { .. } if state.is_none() && run.profile == crate::profile::ProfileId::BaselineV4 && ledger.task.acceptance_criteria.len() > 1 =>
             Err("Define the problem and submit the requested implementation solution before finishing.".into()),
         _ => reply.turn.tool_requests_mut().map_or(Ok(()), |calls| {
             validate_calls(calls, ledger, run, workspace, state.as_ref())
@@ -372,6 +403,9 @@ fn validate_calls(
             }
         }
     }
+    if run.profile == crate::profile::ProfileId::Adaptive {
+        return Ok(());
+    }
     validate_opening(
         calls,
         ledger,
@@ -406,7 +440,9 @@ fn validate_selected(
     workspace: &Snapshot,
 ) -> Result<(), String> {
     let gap = change_plan::solution_gap(selected.plan, selected.progress);
-    let exhausted = gap.is_some() && change_plan::exploration_batches(selected.progress) >= 2;
+    let exhausted = run.profile != crate::profile::ProfileId::Adaptive
+        && gap.is_some()
+        && change_plan::exploration_batches(selected.progress) >= 2;
     let failure = selected.last_failure(step, workspace);
     if let Some(receipt) = failure
         && accepts_repair_reads(selected, receipt, calls)
@@ -579,6 +615,12 @@ fn step_action(
     compact_failure: bool,
 ) -> String {
     let Some(selected) = selected else {
+        if step.evidence_ids.is_empty() {
+            return format!(
+                "Read a focused source range at {:?} to bind this step before editing.",
+                step.entrypoint
+            );
+        }
         return format!(
             "Refresh the stale source for this step. References: {:?}",
             step.evidence_ids

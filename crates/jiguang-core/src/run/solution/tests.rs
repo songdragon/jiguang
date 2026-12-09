@@ -523,7 +523,7 @@ fn dispatch_survives_serialized_history_and_schedules_checks_after_real_edits() 
     assert_eq!(
         (
             scheduled_after_wrong_build,
-            delivery_pending(&ledger, &modified)
+            delivery_pending(&ledger, &modified, crate::profile::ProfileId::BaselineV4)
         ),
         (None, true),
         "wrong-command builds must not schedule behavior, and old-revision behavior must not settle it"
@@ -542,7 +542,11 @@ fn dispatch_survives_serialized_history_and_schedules_checks_after_real_edits() 
         .argv
         .push("--doc".into());
     ledger.history.push(different_command);
-    assert!(delivery_pending(&ledger, &modified));
+    assert!(delivery_pending(
+        &ledger,
+        &modified,
+        crate::profile::ProfileId::BaselineV4
+    ));
     assert!(guidance(&ledger, &modified, false).contains("executed command does not match"));
     let mut finish = ModelReply {
         turn: ModelTurn::Finish {
@@ -581,7 +585,11 @@ fn dispatch_survives_serialized_history_and_schedules_checks_after_real_edits() 
     let instructions = guidance(&ledger, &modified, false);
     assert!(instructions.contains("clippy-failure"));
     assert!(instructions.contains("too_many_arguments"));
-    assert!(!delivery_pending(&ledger, &modified));
+    assert!(!delivery_pending(
+        &ledger,
+        &modified,
+        crate::profile::ProfileId::BaselineV4
+    ));
     ledger.history.push(check_receipt(quality, &modified, 0));
     assert!(
         next_tool(&ledger, &run, &modified).is_none(),
@@ -796,7 +804,11 @@ fn a_required_edit_must_be_confirmed_and_still_present_before_the_step_check() {
     ledger
         .history
         .push(edit(helper, "old", "new", ToolStatus::Error));
-    assert!(delivery_pending(&ledger, &halfway));
+    assert!(delivery_pending(
+        &ledger,
+        &halfway,
+        crate::profile::ProfileId::BaselineV4
+    ));
     assert!(next_tool(&ledger, &run, &halfway).is_none());
 
     ledger
@@ -818,7 +830,11 @@ fn a_required_edit_must_be_confirmed_and_still_present_before_the_step_check() {
     let behavior = next_tool(&ledger, &run, &together).unwrap();
     assert!(matches!(behavior, ToolCall::VerifyCommand { .. }));
     ledger.history.push(check_receipt(behavior, &together, 0));
-    assert!(!delivery_pending(&ledger, &together));
+    assert!(!delivery_pending(
+        &ledger,
+        &together,
+        crate::profile::ProfileId::BaselineV4
+    ));
 }
 
 #[test]

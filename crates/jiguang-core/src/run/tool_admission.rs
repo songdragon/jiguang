@@ -67,6 +67,66 @@ pub(super) fn admit(
     }
 }
 
+/// Bind source edits to facts in the task ledger, before any batch is accepted.
+pub(super) fn reject_unbound_edit(reply: &mut ModelReply, ledger: &Ledger) -> bool {
+    let Some(calls) = reply.turn.tool_requests() else {
+        return false;
+    };
+    let mut batch = None;
+    for (index, request) in calls.iter().enumerate() {
+        let ToolCall::ApplyPatch { edits } = &request.call else {
+            continue;
+        };
+        for (edit_index, edit) in edits.iter().enumerate() {
+            if let Some(diagnostic) =
+                edit_precondition(ledger, &edit.path, &edit.expected_sha256, edit_index)
+            {
+                batch
+                    .get_or_insert_with(|| RejectedToolBatch::from_requests(calls))
+                    .reject(index, diagnostic);
+            }
+        }
+    }
+    if let Some(batch) = batch {
+        reply.turn = ModelTurn::RejectedTools { batch };
+        return true;
+    }
+    false
+}
+
+fn edit_precondition(
+    ledger: &Ledger,
+    path: &str,
+    expected: &str,
+    index: usize,
+) -> Option<ToolDiagnostic> {
+    let history = ledger.current_revision_source();
+    let current = super::change_plan::recent_file_version(history, path);
+    let read_matches = history
+        .iter()
+        .rev()
+        .take_while(|entry| !entry.invalidates_file_versions())
+        .any(|entry| {
+            matches!(entry.intent.call, ToolCall::ReadFile { .. })
+                && entry.file_version() == Some((path, expected))
+        });
+    if current == Some(expected) && read_matches {
+        return None;
+    }
+    let code = if current.is_some_and(|digest| digest != expected) {
+        DiagnosticCode::StaleReadReceipt
+    } else {
+        DiagnosticCode::UnknownReadReceipt
+    };
+    Some(ToolDiagnostic::new(
+        code,
+        format!("edits[{index}].expected_sha256"),
+        format!(
+            "Read the current workspace file {path:?} and use that read's SHA-256 for this edit."
+        ),
+    ))
+}
+
 pub(super) fn validate_ids<'a>(
     len: usize,
     calls: impl Iterator<Item = &'a ProviderCall>,

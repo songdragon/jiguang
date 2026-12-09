@@ -2,10 +2,18 @@ use crate::{
     context::{ModelRequest, PromptItem},
     model::{ModelReply, ModelTurn, ToolRequest},
     ports::ToolCall,
+    tool_specs::ToolSpec,
     tool_validation::{DiagnosticCode, RejectedToolBatch, ToolDiagnostic},
 };
 
-/// Bind guidance and runtime validation to the actual, budgeted request.
+pub(super) fn action_names(catalog: &[ToolSpec], allows_calls: bool) -> Vec<&'static str> {
+    if !allows_calls {
+        return Vec::new();
+    }
+    catalog.iter().map(|tool| tool.name).collect()
+}
+
+/// Retain the historical profile's guidance and tool selection.
 pub(super) fn assemble_tools(request: &mut ModelRequest<'_>) -> Vec<&'static str> {
     if !request.allow_tools {
         return Vec::new();
@@ -27,7 +35,7 @@ pub(super) fn assemble_tools(request: &mut ModelRequest<'_>) -> Vec<&'static str
             .iter()
             .filter_map(|tool| tool.workflow_guidance().map(PromptItem::StableInstructions)),
     );
-    request.tools.iter().map(|tool| tool.name).collect()
+    action_names(request.tools, request.allow_tools)
 }
 
 pub(super) fn reject_unavailable(reply: &mut ModelReply, advertised: &[&str]) -> bool {

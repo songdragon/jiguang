@@ -317,6 +317,8 @@ fn assert_resumed_compiler_closeout(max_tokens: &str, expects_compact: bool) {
     let original = cli()
         .args([
             "run",
+            "--profile",
+            "baseline",
             "Implement the helper and verify.",
             "--accept",
             &behavior.to_string(),
@@ -1009,6 +1011,8 @@ fn assert_resumed_format_closeout_at_task_limit(require_review: bool, credential
     let start = cli()
         .args([
             "run",
+            "--profile",
+            "baseline",
             "Create answer.rs and preserve the answer value.",
             "--accept",
             &behavior_check.to_string(),
@@ -1684,6 +1688,8 @@ fn budget_continuation_resumes_the_task_with_passed_checks() {
     let output = cli()
         .args([
             "run",
+            "--profile",
+            "baseline",
             "Check the workspace",
             "--verify",
             r#"["true"]"#,
@@ -3221,6 +3227,8 @@ edition = "2024"
     let seed = cli()
         .args([
             "run",
+            "--profile",
+            "baseline",
             "Use the new limit in `src/{flags,lib,inspect}.rs`.",
             "--accept",
             &criteria.to_string(),
@@ -4387,6 +4395,8 @@ fn assert_revised_task_evidence(window: Option<&'static str>, expects_checkpoint
         let original = cli()
             .args([
                 "run",
+                "--profile",
+                "baseline",
                 "Reproduce and fix",
                 "--accept",
                 &accept,

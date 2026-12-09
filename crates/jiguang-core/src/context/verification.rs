@@ -37,6 +37,11 @@ const SUPPORT_SOURCE_BYTES: usize = 2304;
 const SEARCH_SCOPE_BEFORE_DECLARATION: usize = 40;
 const SEARCH_SCOPE_AFTER_DECLARATION: usize = 55;
 
+pub(crate) struct VerificationRequest<'a> {
+    pub(crate) projection: ModelRequest<'a>,
+    pub(crate) edits: Option<VerificationEdits>,
+}
+
 pub(crate) struct VerificationActions {
     pub(crate) edits: VerificationEdits,
     pub(crate) read_paths: Vec<String>,
@@ -1005,7 +1010,7 @@ impl Context<'_> {
         tools: &'a [ToolSpec],
         windows: &[SourceWindow],
         edit_ready: bool,
-    ) -> ModelRequest<'a> {
+    ) -> VerificationRequest<'a> {
         if edit_ready
             && let Some(quality) = self.closeout_quality_failure(failures)
             && let Some(source) = self.verification_view(windows)
@@ -1215,18 +1220,23 @@ impl Context<'_> {
                 "The registered integration test must exercise behavior. The observed sibling starts the actual CLI with --fake-script and a fixture --accept criterion, then uses a Fake verify turn for that same criterion before finishing. Assert the recorded tool result; constructing a fixture alone does not verify behavior."
             ));
         }
-        if let Some(view) = self.verification_view(windows) {
+        let source = self.verification_view(windows);
+        let edits = source.as_ref().map(SourceView::verification_edits);
+        if let Some(view) = source {
             items.push(PromptItem::SourceView(view));
         }
         if !self.feedback.is_empty() {
             items.push(PromptItem::Feedback(self.feedback.into()));
         }
         self.append_user_input(&mut items);
-        ModelRequest {
-            items,
-            tools,
-            max_output_tokens: output,
-            allow_tools: self.remaining_tool_calls > 0,
+        VerificationRequest {
+            projection: ModelRequest {
+                items,
+                tools,
+                max_output_tokens: output,
+                allow_tools: self.remaining_tool_calls > 0,
+            },
+            edits,
         }
     }
 
@@ -1236,7 +1246,7 @@ impl Context<'_> {
         output: u64,
         tools: &'a [ToolSpec],
         windows: &[SourceWindow],
-    ) -> Option<ModelRequest<'a>> {
+    ) -> Option<VerificationRequest<'a>> {
         let fixture = self.failing_fixture()?;
         let lints = fixture.lint_sites(failures);
         let mut facts = json!({
@@ -1292,7 +1302,7 @@ impl Context<'_> {
         source: SourceView<'a>,
         output: u64,
         tools: &'a [ToolSpec],
-    ) -> ModelRequest<'a> {
+    ) -> VerificationRequest<'a> {
         let behavior = self.task.criterion("behavior").and_then(|check| {
             self.history.iter().rev().find_map(|entry| {
                 let proof = entry.failed_verification(check, self.task.revision)?;
@@ -1321,7 +1331,7 @@ impl Context<'_> {
         tools: &'a [ToolSpec],
         instructions: &'static str,
         mut facts: Value,
-    ) -> ModelRequest<'a> {
+    ) -> VerificationRequest<'a> {
         source.clear_digests();
         let resume = facts["resume_failure"].is_object();
         if resume {
@@ -1363,6 +1373,7 @@ impl Context<'_> {
         } else {
             instructions
         };
+        let edits = Some(source.verification_edits());
         let source = if exact_fixture_source {
             PromptItem::ExactEditSource {
                 text: source.edit_source_text(),
@@ -1384,11 +1395,14 @@ impl Context<'_> {
             items.push(PromptItem::Feedback(self.feedback.into()));
         }
         self.append_user_input(&mut items);
-        ModelRequest {
-            items,
-            tools,
-            max_output_tokens: output,
-            allow_tools: self.remaining_tool_calls > 0,
+        VerificationRequest {
+            projection: ModelRequest {
+                items,
+                tools,
+                max_output_tokens: output,
+                allow_tools: self.remaining_tool_calls > 0,
+            },
+            edits,
         }
     }
 

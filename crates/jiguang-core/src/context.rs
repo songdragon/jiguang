@@ -91,7 +91,9 @@ const FILE_VERSION_INSTRUCTIONS: &str = base_instructions!(
 );
 
 fn base_instructions_for(profile: ProfileId) -> &'static str {
-    if profile.uses_engineering_workflow() {
+    if profile == ProfileId::Adaptive {
+        include_str!("context/adaptive_prompt.md").trim_end()
+    } else if profile.uses_engineering_workflow() {
         include_str!("context/engineering_prompt.md").trim_end()
     } else if profile.uses_version_id() {
         FILE_VERSION_INSTRUCTIONS

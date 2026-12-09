@@ -705,6 +705,7 @@ async fn drive(
         Ok(instructions) => instructions,
         Err(error) => return Ok((RunOutcome::Blocked, error)),
     };
+    let adaptive = run.profile == ProfileId::Adaptive;
     let run_history_start = ledger.history.len();
     let mut stall = StallGuard::default();
     let mut feedback = String::new();
@@ -721,7 +722,8 @@ async fn drive(
     let mut output_budget = run.budget.initial_output();
     let mut previous_prefix = Vec::new();
     let verified_resume = ledger.resumed_verified_closeout
-        && (!run.profile.uses_solution() || !solution::delivery_pending(ledger, &run.baseline));
+        && (!run.profile.uses_solution()
+            || !solution::delivery_pending(ledger, &run.baseline, run.profile));
     let mut try_resumed_closeout = !verified_resume && run.format_on_closeout.is_some();
     let scope = ReplayScope {
         binding: &run.model,
@@ -767,7 +769,13 @@ async fn drive(
             Some(workspace) => solution::next_tool(ledger, run, workspace),
             None => change_plan::next_check(ledger, run),
         };
-        if !verified_resume && let Some(check) = planned_tool {
+        if !verified_resume
+            && let Some(check) = planned_tool.or_else(|| {
+                adaptive
+                    .then(|| early_checks::next_after_adaptive_edit(ledger, run))
+                    .flatten()
+            })
+        {
             queue_runtime_tool(ledger, store, check, &mut control.on_event)?;
             if let Some(outcome) =
                 execute_batch(ledger, store, tools, run, control, work, RunLoop::Jiguang).await?
@@ -784,8 +792,14 @@ async fn drive(
                     !solution::defers_triggered_check(ledger, workspace, id)
                 })
             })
-            .or_else(|| behavior::next_check(ledger, run))
-            .or_else(|| early_checks::after_first_source_edit(ledger, run))
+            .or_else(|| {
+                (!adaptive)
+                    .then(|| {
+                        behavior::next_check(ledger, run)
+                            .or_else(|| early_checks::after_first_source_edit(ledger, run))
+                    })
+                    .flatten()
+            })
         {
             queue_runtime_tool(ledger, store, check, &mut control.on_event)?;
             if let Some(outcome) =
@@ -822,8 +836,8 @@ async fn drive(
             ));
         }
         let missing = completion::missing(&ledger.task, &ledger.history, &workspace);
-        let solution_pending =
-            run.profile.uses_solution() && solution::delivery_pending(ledger, &workspace);
+        let solution_pending = run.profile.uses_solution()
+            && solution::delivery_pending(ledger, &workspace, run.profile);
         if ledger.review_finding.as_ref().is_some_and(|finding| {
             finding.externally_reported && !finding.edited && workspace != finding.snapshot
         }) {
@@ -857,7 +871,9 @@ async fn drive(
             None
         };
         let remaining_tools = run.budget.tools.saturating_sub(ledger.run_tools);
-        let mut delivery = delivery::DeliveryBudget::plan(ledger, &missing, remaining_tools);
+        let mut delivery = (!adaptive)
+            .then(|| delivery::DeliveryBudget::plan(ledger, &missing, remaining_tools))
+            .flatten();
         let changed_paths = request::changed_paths(ledger);
         let near_delivery = early_checks::near_delivery_budget(run, remaining_tokens);
         if !changed_paths.is_empty()
@@ -866,51 +882,19 @@ async fn drive(
         {
             plan.observe_pending_file(|path| tools.file_is_missing(path, work));
         }
-        let delivery_action = early_checks::requested_baseline_check(
-            ledger,
-            run,
-            &workspace,
-            remaining_tools,
-            delivery.as_ref(),
-        )
-        .or_else(|| early_checks::compile_after_failed_behavior(ledger, run, &workspace, &missing))
-        .or_else(|| {
-            (!model.preserves_request_prefix())
-                .then(|| {
-                    early_checks::cli_contract_observation(
-                        ledger,
-                        run,
-                        &workspace,
-                        delivery.as_ref(),
-                    )
-                })
-                .flatten()
-        })
-        .or_else(|| early_checks::behavior_after_preflight(ledger, run, &workspace, &missing))
-        .or_else(|| early_checks::quality_after_test_failure(ledger, run, &workspace, &missing))
-        .or_else(|| {
-            early_checks::quality_after_verified_behavior(ledger, run, &missing, delivery.as_ref())
-        })
-        .or_else(|| {
-            near_delivery
-                .then(|| {
-                    early_checks::delivery_recheck(
-                        ledger,
-                        run,
-                        &workspace,
-                        &missing,
-                        delivery.as_ref(),
-                    )
-                })
-                .flatten()
-        })
-        .or_else(|| {
-            (!model.preserves_request_prefix())
-                .then(|| {
-                    early_checks::prewrite_search_action(ledger, run, &workspace, delivery.as_ref())
-                })
-                .flatten()
-        });
+        let delivery_action = (!adaptive)
+            .then(|| {
+                early_checks::legacy_delivery_action(
+                    ledger,
+                    run,
+                    &workspace,
+                    &missing,
+                    delivery.as_ref(),
+                    near_delivery,
+                    model.preserves_request_prefix(),
+                )
+            })
+            .flatten();
         let runtime_actions = if let Some(repair) = &review_repair {
             repair
                 .observation(&ledger.history)
@@ -940,6 +924,8 @@ async fn drive(
                 })
         }) {
             vec![read]
+        } else if adaptive {
+            Vec::new()
         } else if let Some(read) = recovery.prepare_formatter_read(ledger, run, &workspace) {
             vec![read]
         } else {
@@ -994,24 +980,25 @@ async fn drive(
         } else {
             &feedback
         };
-        let behavior_feedback = if run.profile.uses_solution() {
-            Some(format!(
-                "{retry_feedback}\n{}",
-                solution::guidance(ledger, &workspace, context_retry.is_some())
-            ))
-        } else if run.profile.uses_change_plan() {
-            [
-                Some(retry_feedback.to_string()),
-                change_plan::guidance(ledger, &workspace),
-                change_plan::failure_feedback(ledger, &workspace),
-            ]
-            .into_iter()
-            .flatten()
-            .reduce(|first, line| format!("{first}\n{line}"))
-        } else {
-            behavior::feedback(ledger, run, &workspace)
-                .map(|behavior| [retry_feedback.as_str(), &behavior].join("\n"))
-        };
+        let behavior_feedback =
+            if run.profile.uses_solution() && (!adaptive || requires_solution_workflow(ledger)) {
+                Some(format!(
+                    "{retry_feedback}\n{}",
+                    solution::guidance(ledger, &workspace, context_retry.is_some())
+                ))
+            } else if run.profile.uses_change_plan() {
+                [
+                    Some(retry_feedback.to_string()),
+                    change_plan::guidance(ledger, &workspace),
+                    change_plan::failure_feedback(ledger, &workspace),
+                ]
+                .into_iter()
+                .flatten()
+                .reduce(|first, line| format!("{first}\n{line}"))
+            } else {
+                behavior::feedback(ledger, run, &workspace)
+                    .map(|behavior| [retry_feedback.as_str(), &behavior].join("\n"))
+            };
         let mut context = Context {
             task: &ledger.task,
             project_instructions: project_instructions.as_deref(),
@@ -1053,7 +1040,7 @@ async fn drive(
             assistant_replays: &ledger.assistant_replays,
             recovery_start: ledger.recovery_start,
         };
-        let mut repair_view = recovery.view(&context);
+        let mut repair_view = (!adaptive).then(|| recovery.view(&context)).flatten();
         let preparation_read = || {
             let failures = context.current_failures();
             if ledger.run_attempts > 0
@@ -1073,6 +1060,7 @@ async fn drive(
             })
         };
         if !verified_resume
+            && !adaptive
             && repair_view.is_none()
             && review_turn.is_none()
             && review_repair.is_none()
@@ -1087,10 +1075,11 @@ async fn drive(
             }
             continue;
         }
-        let checkpoint_through = (run.budget.uses_window_history()
-            && !model.preserves_request_prefix()
+        let checkpoint_through = ((adaptive
+            || run.budget.uses_window_history()
+                && !model.preserves_request_prefix()
+                && !context.can_focus_first_edit())
             && context.recovery_start.is_none()
-            && !context.can_focus_first_edit()
             && ledger.pending.is_none()
             && ledger.pending_batch.is_none())
         .then(|| {
@@ -1124,7 +1113,7 @@ async fn drive(
             visible_source,
             presented_reads,
             omitted_read_exchanges,
-            advertised_tools,
+            allowed_actions,
             token_reservation,
             calibration_sample,
             tool_recovery_batch,
@@ -1185,7 +1174,10 @@ async fn drive(
                 if outcome.0 != RunOutcome::BudgetExhausted {
                     return Ok(outcome);
                 }
-                match recovery.enter(ledger, run, &workspace) {
+                match (!adaptive)
+                    .then(|| recovery.enter(ledger, run, &workspace))
+                    .flatten()
+                {
                     Some(RecoveryEntry::WithSource) => continue,
                     Some(RecoveryEntry::Read(calls)) => {
                         for call in calls {
@@ -1319,9 +1311,12 @@ async fn drive(
         let decoded_reply = model_reply.is_ok();
         let result = model_reply.and_then(|reply| {
             tool_admission::check_turn(reply, ledger, scope, |mut reply| {
-                if let Some(advertised) = &advertised_tools
+                if let Some(advertised) = &allowed_actions
                     && workflow::reject_unavailable(&mut reply, advertised)
                 {
+                    return Ok((reply, false));
+                }
+                if adaptive && tool_admission::reject_unbound_edit(&mut reply, ledger) {
                     return Ok((reply, false));
                 }
                 if let Some(repair) = &review_repair {
@@ -1459,6 +1454,26 @@ async fn drive(
                     "Reported usage exceeded the token budget by {}.",
                     accounted_tokens - run.budget.token_limit()
                 ),
+            ));
+        }
+        if adaptive
+            && !run.budget.request_policy().is_legacy()
+            && usage.is_none()
+            && (result.is_ok()
+                || result.as_ref().is_err_and(|error| {
+                    matches!(
+                        error.kind,
+                        ModelErrorKind::Retryable
+                            | ModelErrorKind::InvalidOutput
+                            | ModelErrorKind::OutputLimit
+                            | ModelErrorKind::Timeout
+                    )
+                }))
+        {
+            return Ok((
+                RunOutcome::Failed,
+                "The model request has no terminal usage receipt. Its reservation remains held."
+                    .into(),
             ));
         }
         let (turn, assistant_replay, restores_source) = match result {
@@ -1599,7 +1614,9 @@ async fn drive(
                     Err(outcome) => return Ok(outcome),
                 };
                 // Triggered checks can settle on a newer snapshot than the model saw.
-                if run.profile.uses_solution() && solution::delivery_pending(ledger, &snapshot) {
+                if run.profile.uses_solution()
+                    && solution::delivery_pending(ledger, &snapshot, run.profile)
+                {
                     feedback = "Completion deferred. The accepted solution still needs proof on the current workspace. Use any new failed checks to continue.".into();
                     continue;
                 }

@@ -30,7 +30,7 @@ target/debug/jiguang resume --input "空配置应使用默认值"
 
 - `--provider openai` 使用 OpenAI Responses 和 `OPENAI_API_KEY`。`--provider deepseek` 使用 `DEEPSEEK_API_KEY`，默认走 Responses，加 `--protocol messages` 可走 DeepSeek Messages。用 `--model` 指定支持工具调用的模型 ID，单独使用时默认选择 OpenAI。`--endpoint` 可指定完整的协议 URL，替代端点仅在显式指定 `--api-key-env` 时收到对应凭证。模型会收到任务描述、选取的代码和工具输出。
 - 回环模型端点直接连接。例如可以用 `--endpoint http://127.0.0.1:1234/v1/responses` 连接本机兼容服务。
-- `--profile` 可选择 `auto`、`baseline`、`deepseek-v4-pro` 或 `deepseek-flash-messages`。新 Run 默认自动选择。官方 DeepSeek V4 Pro 和 Messages 上的 Flash 使用各自的定向提示及只读目录发现工具。对同一连接和模型执行 `resume` 时默认沿用上次生效的版本。`status --json` 保存生效的 Profile 和实际客户端标识。可用 `--profile baseline` 复跑通用配置。
+- `--profile` 可选择 `auto`、`baseline`、`baseline-v4`、`deepseek-v4-pro` 或 `deepseek-flash-messages` 等配置。新 Run 默认自动选择。普通新任务默认使用 `adaptive`，由模型执行定位、修改和验证，按需提交完整方案。原厂商定向 Profile 可显式选择。对同一连接和模型执行 `resume` 时默认沿用上次生效的版本。`status --json` 保存生效的 Profile 和实际客户端标识。可用 `--profile baseline` 复跑通用配置。
 - OpenAI Responses 可显式选择 `--profile openai-responses-v1`。使用按文件版本归并的源码视图、有前置条件的局部编辑和可重放的验收观察。已用 `gpt-6.2-sol` 完成公开 Rust 发行包的跨文件任务。[实跑与对照](docs/tasks/foundations/openai-source-context.md)
 - 实验配置 `--profile openai-responses-v2` 沿用 V1 工具，将 `resume --input` 放在历史工具观察之后。 [续跑提示验收](docs/tasks/foundations/README.md#cli-任务与续跑)
 - 当旧的续作指令已完成或被替换时，`resume --clear-input --input "当前指令"` 只使用这次的续作输入。任务目标、已登记约束和事件历史保留。仍有效的临时要求可随当前指令重新提供。 [续作验收](docs/tasks/foundations/README.md#cli-任务与续跑)
@@ -42,6 +42,7 @@ target/debug/jiguang resume --input "空配置应使用默认值"
 - `--verify` 可重复使用，按顺序生成 `check-1`、`check-2` 等验收项。每条命令使用 JSON argv 直接执行。吉光核对退出状态及验证前后的工作区指纹，通过后记录日志引用。
 - 用 `--accept '{"id":"behavior","requirement":"空配置使用默认值","argv":["cargo","test","empty_config_uses_defaults"]}'` 指定验收目标、稳定 ID 和对应命令。可与 `--verify` 一起使用，所有登记的检查均须通过。
 - 可在 `--accept` 增加 `"after_write":"tests/regression.rs"`。该文件被工具确认修改、当前批次结束且仍有工具额度时，吉光提前跑一次对应检查。检查仍按最终工作区快照验收。
+- 多步骤工程任务可在任务合同中要求结构化方案，默认 `adaptive` 支持方案获接受后自动派发。历史 `baseline-v4` 的完整表单与回放仍可显式选择。方案受理后，当前任务版本的 `resume` 和 `resume --profile auto` 保留工程工作流，继续跟踪必需编辑和验收。需要切换到其他工作流时先修订任务合同。 [续跑验收](docs/tasks/foundations/README.md#cli-任务与续跑)
 - `jiguang revise [TASK]` 可更新 `--goal`、`--constraint` 或验收。修订时传入 `--verify`、`--accept` 会替换检查集。下一次 `resume` 使用新任务版本，同 ID 的旧检查也须重跑。旧 Run 可通过事件查询。
 - `--allow-command` 授权验收之外的一条精确 argv。模型请求其他命令时，运行暂停并给出待授权 argv。可通过 `resume --allow-command` 授权该次运行，或用 `resume --input` 提供替代路径。
 - Ctrl-C 或 SIGTERM 取消当前运行。恢复会先对账已记账的文件写入。对于结果无法确认的中断操作，检查工作区和进程状态后可用 `resume --acknowledge-uncertain` 继续。

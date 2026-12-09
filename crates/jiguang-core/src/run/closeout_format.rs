@@ -124,7 +124,8 @@ pub(super) async fn verify_edit(
             Err(error) => return Ok(Some((RunOutcome::Blocked, error))),
         };
         if !run.review_before_completion
-            && (!run.profile.uses_solution() || !solution::delivery_pending(ledger, &snapshot))
+            && (!run.profile.uses_solution()
+                || !solution::delivery_pending(ledger, &snapshot, run.profile))
             && let Some(outcome) =
                 verified_closeout(ledger, store, &snapshot, formatted, &mut control.on_event)?
         {
@@ -274,7 +275,8 @@ pub(super) async fn resume(
     }
     match tools.snapshot(work).await {
         Ok(snapshot)
-            if run.profile.uses_solution() && solution::delivery_pending(ledger, &snapshot) =>
+            if run.profile.uses_solution()
+                && solution::delivery_pending(ledger, &snapshot, run.profile) =>
         {
             Ok(None)
         }

@@ -40,7 +40,7 @@ pub(super) fn validate_submission(
         .iter()
         .enumerate()
         .flat_map(|(index, step)| {
-            step_errors(step, solution, expected, &anchors, ledger, run)
+            step_errors(step, solution, expected, &anchors, ledger, run, index)
                 .into_iter()
                 .map(move |(field, message)| {
                     ToolDiagnostic::new(
@@ -315,6 +315,7 @@ fn step_errors(
     anchors: &[Option<SourceAnchor>],
     ledger: &Ledger,
     run: &Run,
+    step_index: usize,
 ) -> Vec<(&'static str, String)> {
     let mut issues = Vec::new();
     let cited = step
@@ -367,13 +368,18 @@ fn step_errors(
             ),
         ));
     }
-    if let Some((field, message)) = step_evidence_error(
-        step,
-        &plan,
-        cited.is_some(),
-        invalid_entrypoint,
-        ledger.current_revision_source(),
-    ) {
+    let deferred = run.profile == crate::profile::ProfileId::Adaptive
+        && step_index > 0
+        && step.evidence_ids.is_empty();
+    if !deferred
+        && let Some((field, message)) = step_evidence_error(
+            step,
+            &plan,
+            cited.is_some(),
+            invalid_entrypoint,
+            ledger.current_revision_source(),
+        )
+    {
         issues.push((field, message));
     }
     issues.extend(behavior_check_errors(step, ledger, run));

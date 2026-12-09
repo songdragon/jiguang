@@ -278,7 +278,7 @@ pub(super) struct PreparedRequest {
     pub(super) visible_source: SourceCoverage,
     pub(super) presented_reads: PresentedReads,
     pub(super) omitted_read_exchanges: usize,
-    pub(super) advertised_tools: Option<Vec<&'static str>>,
+    pub(super) allowed_actions: Option<Vec<&'static str>>,
     pub(super) token_reservation: Option<TokenReservation>,
     pub(super) calibration_sample: Option<InputSample>,
     pub(super) tool_recovery_batch: Option<String>,
@@ -1278,6 +1278,7 @@ fn prepare_candidate(
     let mut native_boundary = native_history_start;
     let mut checkpoint_reason = None;
     let mut checkpoint_source_bytes = CHECKPOINT_SOURCE_BYTES;
+    let adaptive = context.profile == ProfileId::Adaptive;
     let preserve_output = !model.request_policy().is_legacy();
     let preferred_output = if preserve_output {
         output_budget
@@ -1291,7 +1292,7 @@ fn prepare_candidate(
     } else {
         repair
     };
-    let first_edit = !preserves_request_prefix && context.can_focus_first_edit();
+    let first_edit = !adaptive && !preserves_request_prefix && context.can_focus_first_edit();
     let bounded_prepared_edit = context.profile == ProfileId::DeepSeekFlashMessagesV19
         && context.has_prepared_first_edit_source();
     let first_action = (first_edit
@@ -1371,7 +1372,7 @@ fn prepare_candidate(
     let review_assertion = review
         .filter(|_| context.profile.uses_version_id())
         .and_then(|review| review.regression_assertion(context.task, context.history));
-    let cli_contract = (!preserves_request_prefix)
+    let cli_contract = (!adaptive && !preserves_request_prefix)
         .then(|| context.cli_contract_evidence())
         .flatten();
     let cli_edit_ready = cli_contract
@@ -1390,11 +1391,12 @@ fn prepare_candidate(
             .map(|path| CliDependencyEdit::Implement(path.to_owned()))
             .or_else(|| wiring_path.map(|path| CliDependencyEdit::Wire(path.to_owned())))
     };
-    let current_failures = if !preserves_request_prefix && context.recovery_start.is_none() {
-        context.current_failures()
-    } else {
-        Vec::new()
-    };
+    let current_failures =
+        if !adaptive && !preserves_request_prefix && context.recovery_start.is_none() {
+            context.current_failures()
+        } else {
+            Vec::new()
+        };
     let runtime_repair = context.located_runtime_failure(&current_failures);
     let verification_windows = context.verification_windows(&current_failures);
     // The solution workflow must be able to inspect counterevidence and replace
@@ -1447,15 +1449,16 @@ fn prepare_candidate(
             RequestMode::Repair(view)
         }
         _ if let Some(evidence) = &cli_contract => RequestMode::CliContract(evidence),
-        _ if !preserves_request_prefix && context.regression_ready() => {
+        _ if !adaptive && !preserves_request_prefix && context.regression_ready() => {
             RequestMode::CompactDelivery {
                 example_limit: None,
             }
         }
         _ => {
             let full = RequestMode::Full {
-                tighten_source_view: (first_edit && !expand_first_edit)
-                    || (!preserves_request_prefix && context.repeats_opening_discovery()),
+                tighten_source_view: !adaptive
+                    && ((first_edit && !expand_first_edit)
+                        || (!preserves_request_prefix && context.repeats_opening_discovery())),
             };
             // A failed check may be the evidence for an accepted, still unwritten solution.
             // Admit the current edit's full source before trying the smaller repair projection.
@@ -1707,8 +1710,9 @@ fn prepare_candidate(
                 checkpoint_source_bytes,
             )
         };
+        let mut verification_edits = None;
         let mut input = match mode {
-            RequestMode::Full { .. } if uses_window_history => {
+            RequestMode::Full { .. } if adaptive || uses_window_history => {
                 window_request(through.unwrap_or_default())
             }
             RequestMode::Full {
@@ -1741,17 +1745,21 @@ fn prepare_candidate(
             RequestMode::VerificationRepair {
                 failures,
                 edit_ready,
-            } => context.verification_request(
-                failures,
-                output_tokens,
-                if offer_support_read {
-                    &verification_tools_with_read
-                } else {
-                    &verification_tools
-                },
-                &verification_windows,
-                edit_ready,
-            ),
+            } => {
+                let request = context.verification_request(
+                    failures,
+                    output_tokens,
+                    if offer_support_read {
+                        &verification_tools_with_read
+                    } else {
+                        &verification_tools
+                    },
+                    &verification_windows,
+                    edit_ready,
+                );
+                verification_edits = request.edits;
+                request.projection
+            }
             RequestMode::Repair(repair) => repair.request(context, output_tokens, false),
             RequestMode::CompactRepair(repair) => repair.request(context, output_tokens, true),
             RequestMode::Completion => {
@@ -1861,7 +1869,11 @@ fn prepare_candidate(
             Context::append_tool_recovery(&mut input, batch);
             (input.allow_tools && !input.tools.is_empty()).then_some(id)
         });
-        let advertised_tools = context.profile.uses_engineering_workflow().then(|| {
+        let allowed_actions = if adaptive {
+            // The adaptive catalog is fixed by the runtime. A projected source
+            // block or a provider tool_choice cannot confer an action.
+            Some(workflow::action_names(input.tools, input.allow_tools))
+        } else if context.profile.uses_engineering_workflow() {
             context.retain_engineering_instructions(&mut input);
             if context.profile == ProfileId::BaselineV2
                 && matches!(mode, RequestMode::Full { .. })
@@ -1869,9 +1881,11 @@ fn prepare_candidate(
             {
                 context.append_first_edit_focus(&mut input);
             }
-            workflow::assemble_tools(&mut input)
-        });
-        if preserve_output {
+            Some(workflow::assemble_tools(&mut input))
+        } else {
+            None
+        };
+        if preserve_output && !adaptive {
             input.max_output_tokens = preferred_output;
         }
         let output_budget_for_mode = input.max_output_tokens;
@@ -1899,15 +1913,17 @@ fn prepare_candidate(
                     && context.profile == ProfileId::BaselineV1)
                     || (matches!(mode, RequestMode::ReviewRepair(_))
                         && !context.profile.uses_version_id()),
-                edits: source_view
-                    .or(review_source.as_ref())
-                    .ok_or_else(|| {
-                        (
-                            RunOutcome::Failed,
-                            "The prepared edit has no source view.".to_owned(),
-                        )
-                    })?
-                    .verification_edits(),
+                edits: if matches!(mode, RequestMode::ReviewRepair(_)) {
+                    review_source.as_ref().map(SourceView::verification_edits)
+                } else {
+                    verification_edits
+                }
+                .ok_or_else(|| {
+                    (
+                        RunOutcome::Failed,
+                        "The prepared edit has no source view.".to_owned(),
+                    )
+                })?,
                 read_paths: if offer_support_read {
                     support_paths.clone()
                 } else {
@@ -2002,7 +2018,9 @@ fn prepare_candidate(
                 cap: byte_limit,
             }
         } else {
-            let minimum_output = if preserve_output {
+            let minimum_output = if adaptive {
+                ModelWindow::minimum_reply_output(preferred_output, input.allow_tools)
+            } else if preserve_output {
                 output_budget_for_mode
             } else if uses_window_history {
                 mode.minimum_output(output_budget, context, first_edit)
@@ -2049,7 +2067,7 @@ fn prepare_candidate(
                     review_usage,
                 )
             };
-            let estimated = if window.is_some() {
+            let estimated = if window.is_some() || adaptive {
                 Some(model.estimate_window_input(&bytes))
             } else {
                 legacy_estimate()
@@ -2079,7 +2097,7 @@ fn prepare_candidate(
                     visible_source: visible_source(),
                     presented_reads: presented_reads(),
                     omitted_read_exchanges,
-                    advertised_tools,
+                    allowed_actions,
                     token_reservation: None,
                     calibration_sample: None,
                     tool_recovery_batch: tool_recovery_batch.map(str::to_owned),
@@ -2251,7 +2269,7 @@ fn prepare_candidate(
                     output_tokens: output_budget_for_mode,
                 };
                 let reused_catalog = if !review_near_limit
-                    && advertised_tools.is_some()
+                    && allowed_actions.is_some()
                     && matches!(mode, RequestMode::ContractReview { compact: false, .. })
                 {
                     stable_review_catalog(model, context.tools, &bytes, reservation, limits)
@@ -2266,9 +2284,11 @@ fn prepare_candidate(
                 let continuation_tokens = (uses_window_history
                     && has_task_token_limit
                     && remaining_requests > 1
-                    && context.solution_pending
+                    && (adaptive || context.solution_pending)
                     && input_request_allows_tools
-                    && (next_turn_cost <= remaining_tokens || has_large_native_write()))
+                    && (adaptive
+                        || next_turn_cost <= remaining_tokens
+                        || has_large_native_write()))
                 .then_some(next_turn_cost);
                 return Ok(PreparedRequest {
                     checkpoint: through
@@ -2290,7 +2310,7 @@ fn prepare_candidate(
                     visible_source: visible_source(),
                     presented_reads: presented_reads(),
                     omitted_read_exchanges,
-                    advertised_tools,
+                    allowed_actions,
                     token_reservation: Some(reservation),
                     calibration_sample: shape.filter(|_| mode.retains_calibration_sample(context)),
                     tool_recovery_batch: tool_recovery_batch.map(str::to_owned),
@@ -2974,8 +2994,24 @@ mod tests {
         let failures = context.current_failures();
         assert_eq!(failures.len(), 1);
         assert_eq!(failures[0]["untrusted_diagnostic"], "current diagnostic");
-        let request = context.verification_request(&failures, 1000, &[], &[], false);
-        let body = serde_json::to_value(request).unwrap();
+        let mut request = context.verification_request(&failures, 1000, &[], &[], false);
+        let body = serde_json::to_value(&request.projection).unwrap();
+
+        let edits = request.edits.take().unwrap();
+        // Prompt reordering and omission cannot confer or remove edit authority.
+        request.projection.items.reverse();
+        request.projection.items.clear();
+        let edit = |path: &str, digest: &str| ToolCall::ApplyPatch {
+            edits: vec![crate::ports::FileEdit {
+                path: path.into(),
+                expected_sha256: digest.into(),
+                old: "fix_me();".into(),
+                new: "fixed();".into(),
+            }],
+        };
+        assert!(edits.validate(&edit("src/lib.rs", "abc")).is_ok());
+        assert!(edits.validate(&edit("src/lib.rs", "obsolete")).is_err());
+        assert!(edits.validate(&edit("other.rs", "abc")).is_err());
         assert_eq!(
             body["items"][3]["value"]["source_view"][0]["expected_sha256"],
             "abc"
@@ -3064,7 +3100,9 @@ mod tests {
         );
         assert_eq!(repair.verification_edit_output_floor(&located), 1536);
         let compact = repair.verification_request(&located, 1536, &[], &windows, true);
-        let wire = serde_json::to_value(compact).unwrap().to_string();
+        let wire = serde_json::to_value(compact.projection)
+            .unwrap()
+            .to_string();
         assert!(wire.contains("fix_me();") && wire.contains("limit exceeded"));
         assert!(!wire.contains("obsolete diagnostic") && !wire.contains("expected_sha256"));
 
@@ -3713,6 +3751,48 @@ mod tests {
             .bytes,
             hot.bytes
         );
+
+        let adaptive_scope = ReplayScope {
+            profile: ProfileId::Adaptive,
+            ..scope
+        };
+        let mut adaptive_write = write.clone();
+        adaptive_write.intent.replay.as_mut().unwrap().profile = ProfileId::Adaptive;
+        let adaptive_history = [adaptive_write, read.clone()];
+        let adaptive_context = Context {
+            history: &adaptive_history,
+            profile: ProfileId::Adaptive,
+            solution_pending: false,
+            ..context.clone()
+        };
+        let adaptive_request = |options| {
+            prepare_request(
+                &mut adaptive_context.clone(),
+                None,
+                None,
+                None,
+                adaptive_scope,
+                &WireFixture,
+                options,
+            )
+            .unwrap()
+        };
+        let adaptive_hot = adaptive_request(limits);
+        assert!(adaptive_hot.checkpoint.is_none());
+        let adaptive_near = adaptive_request(RequestLimits {
+            remaining_tokens: adaptive_hot.token_reservation.unwrap().total() + 100,
+            ..limits
+        });
+        assert_eq!(
+            adaptive_near.checkpoint,
+            Some((1, CheckpointReason::TaskContinuationBudget))
+        );
+        assert!(
+            adaptive_near.token_reservation.unwrap().input.tokens
+                < adaptive_hot.token_reservation.unwrap().input.tokens
+        );
+        assert!(String::from_utf8_lossy(&adaptive_near.bytes).contains("fn entry_point()"));
+        assert_eq!(adaptive_near.allowed_actions, adaptive_hot.allowed_actions);
 
         let mut rejected_write = write;
         rejected_write.result.status = ToolStatus::Error;

@@ -103,6 +103,8 @@ fn settles_registered_path_checks_after_the_last_model_step() {
             .command(state)
             .args([
                 "run",
+                "--profile",
+                "baseline",
                 "Create the result and check it.",
                 "--accept",
                 &criterion.to_string(),
@@ -382,6 +384,8 @@ fn exact_command_approval_is_required_before_the_process_starts() {
     let run = cli()
         .args([
             "run",
+            "--profile",
+            "baseline",
             "Create the marker",
             "--verify",
             &verify,
@@ -438,6 +442,8 @@ fn automatic_continuation_keeps_resume_grants_in_the_first_run() {
     let start = cli()
         .args([
             "run",
+            "--profile",
+            "baseline",
             "Request a command",
             "--verify",
             r#"["true"]"#,
@@ -491,6 +497,8 @@ fn registered_verify_mistaken_for_a_command_recovers_in_the_same_run() {
         .command("data")
         .args([
             "run",
+            "--profile",
+            "baseline",
             "Verify once",
             "--verify",
             r#"["true"]"#,

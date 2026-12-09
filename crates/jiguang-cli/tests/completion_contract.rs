@@ -221,6 +221,166 @@ fn plan_events(fixture: &Fixture) -> Vec<Value> {
 }
 
 #[test]
+fn adaptive_default_validates_the_first_slice_with_multiple_registered_checks() {
+    let original = "value = 1\n";
+    let fixture = Fixture::new(original);
+    let behavior = fixture.acceptance("expected", "value = 3\n");
+    let audit = behavior.replace("\"behavior\"", "\"audit\"");
+    fixture.run(
+        &[
+            "run",
+            "Change the value to three",
+            "--accept",
+            &behavior,
+            "--accept",
+            &audit,
+        ],
+        &[
+            tool_action(json!({"tool":"read_file","path":"app.py"})),
+            tool_action(patch_call(original, "value = 1", "value = 3")),
+            verify("audit"),
+        ],
+        0,
+    );
+    let events = plan_events(&fixture);
+    let calls: Vec<_> = events
+        .iter()
+        .filter_map(|event| event.get("intent"))
+        .map(|intent| &intent["call"])
+        .collect();
+    assert_eq!(
+        calls
+            .iter()
+            .map(|call| call["tool"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["read_file", "apply_patch", "verify", "verify"]
+    );
+    assert_eq!(calls[2]["criterion_id"], "behavior");
+    assert_eq!(calls[3]["criterion_id"], "audit");
+    let verification = events
+        .iter()
+        .filter_map(|event| event["result"].get("verification_evidence"));
+    assert!(
+        verification
+            .into_iter()
+            .all(|proof| proof["exit_code"] == 0)
+    );
+    assert!(
+        events
+            .iter()
+            .any(|event| event["kind"] == "completion_evaluated" && event["missing"] == json!([]))
+    );
+}
+
+#[test]
+fn adaptive_rejects_unbound_and_stale_source_then_uses_actual_check_feedback() {
+    let original = "value = 1\n";
+    let intermediate = "value = 2\n";
+    let fixture = Fixture::new(original);
+    let behavior = fixture.acceptance("expected", "value = 3\n");
+    fixture.run(
+        &["run", "Change the value to three", "--accept", &behavior],
+        &[
+            tool_action(patch_call(original, "value = 1", "value = 3")),
+            tool_action(json!({"tool":"read_file","path":"app.py"})),
+            tool_action(patch_call(original, "value = 1", "value = 2")),
+            tool_action(patch_call(original, "value = 2", "value = 3")),
+            tool_action(patch_call(intermediate, "value = 2", "value = 3")),
+            tool_action(json!({"tool":"read_file","path":"app.py"})),
+            tool_action(patch_call(intermediate, "value = 2", "value = 3")),
+        ],
+        0,
+    );
+    let events = plan_events(&fixture);
+    assert_eq!(
+        events
+            .iter()
+            .filter(|event| rejection_contains(event, "use that read's SHA-256"))
+            .count(),
+        3
+    );
+    let results: Vec<_> = events
+        .iter()
+        .filter_map(|event| event["result"].get("verification_evidence"))
+        .map(|proof| proof["exit_code"].as_i64().unwrap())
+        .collect();
+    assert_eq!(results, [1, 0]);
+    assert_eq!(
+        fs::read_to_string(fixture.workspace.join("app.py")).unwrap(),
+        "value = 3\n"
+    );
+}
+
+#[test]
+fn adaptive_verified_resume_keeps_the_snapshot_and_denies_further_writes() {
+    let original = "value = 1\n";
+    let changed = "value = 3\n";
+    let fixture = Fixture::new(original);
+    let behavior = fixture.acceptance("expected", changed);
+    let stopped = fixture.run(
+        &[
+            "run",
+            "Change the value to three",
+            "--accept",
+            &behavior,
+            "--max-steps",
+            "2",
+        ],
+        &[
+            tool_action(json!({"tool":"read_file","path":"app.py"})),
+            tool_action(patch_call(original, "value = 1", "value = 3")),
+        ],
+        1,
+    );
+    assert_eq!(stopped["outcome"], "budget_exhausted");
+    assert_eq!(
+        stopped["report"]["verified_checks"][0]["criterion_id"],
+        "behavior"
+    );
+    let completed = fixture.run(
+        &["resume", "--max-steps", "3"],
+        &[
+            tool_action(patch_call(changed, "value = 3", "value = 4")),
+            json!({"action":"finish","message":r#"{"outcome":"finish","message":"Verified result."}"#}),
+        ],
+        0,
+    );
+    assert_eq!(completed["report"]["tools"], 0);
+    assert_eq!(
+        completed["report"]["workspace_snapshot"],
+        stopped["report"]["workspace_snapshot"]
+    );
+    assert_eq!(
+        fs::read_to_string(fixture.workspace.join("app.py")).unwrap(),
+        changed
+    );
+}
+
+#[test]
+fn adaptive_preserves_exact_command_authority() {
+    let authorized = r#"["touch","approved-marker"]"#;
+    let fixture = Fixture::new("value = 1\n");
+    let denied = fixture.run(
+        &[
+            "run",
+            "Exercise the scoped grant",
+            "--verify",
+            r#"["true"]"#,
+            "--allow-command",
+            authorized,
+        ],
+        &[tool_action(
+            json!({"tool":"run_command","argv":["touch","other-marker"]}),
+        )],
+        1,
+    );
+    assert_eq!(denied["outcome"], "needs_input");
+    assert_eq!(denied["pending_approval"], json!(["touch", "other-marker"]));
+    assert!(!fixture.workspace.join("other-marker").exists());
+    assert!(!fixture.workspace.join("approved-marker").exists());
+}
+
+#[test]
 fn baseline_v3_scopes_exploration_and_rechecks_the_selected_failure() {
     let initial = "# entrypoint\nvalue = 1\n";
     let fixture = Fixture::new(initial);
@@ -873,7 +1033,14 @@ fn an_empty_registered_cargo_regression_cannot_complete_the_task() {
         }})
     };
     let failed = fixture.run(
-        &["run", "Add `tests/regression.rs`", "--accept", &check],
+        &[
+            "run",
+            "--profile",
+            "baseline",
+            "Add `tests/regression.rs`",
+            "--accept",
+            &check,
+        ],
         &[write(placeholder, Value::Null), verify("regression")],
         1,
     );
@@ -919,7 +1086,14 @@ fn a_wrong_creation_digest_reports_the_null_value_needed_to_recover() {
         }})
     };
     let status = fixture.run(
-        &["run", "Create the regression fixture", "--accept", &check],
+        &[
+            "run",
+            "--profile",
+            "baseline",
+            "Create the regression fixture",
+            "--accept",
+            &check,
+        ],
         &[write(json!("null")), write(Value::Null), verify("behavior")],
         0,
     );
@@ -965,7 +1139,14 @@ fn registered_acceptance_command_can_be_corrected_to_verify_in_the_same_run() {
     let accept = fixture.acceptance("expected", expected);
     let criterion: Value = serde_json::from_str(&accept).unwrap();
     let status = fixture.run(
-        &["run", "Accept age 18", "--accept", &accept],
+        &[
+            "run",
+            "--profile",
+            "baseline",
+            "Accept age 18",
+            "--accept",
+            &accept,
+        ],
         &[
             json!({"action":"tool","call":{"tool":"run_command","argv":criterion["argv"]}}),
             verify("behavior"),
@@ -1017,6 +1198,8 @@ fn a_command_with_different_arguments_still_requires_approval() {
     let status = fixture.run(
         &[
             "run",
+            "--profile",
+            "baseline",
             "Accept age 18",
             "--verify",
             r#"["touch","registered-marker"]"#,
@@ -1037,6 +1220,8 @@ fn green_existing_check_cannot_replace_required_behavior_check() {
     let status = fixture.run(
         &[
             "run",
+            "--profile",
+            "baseline",
             "Accept age 18",
             "--verify",
             r#"["test","-f","app.py"]"#,
@@ -1607,7 +1792,14 @@ fn stale_edit_is_rejected_before_writing_and_retries_with_current_source() {
         }})
     };
     let status = fixture.run(
-        &["run", "Accept age 18", "--accept", &accept],
+        &[
+            "run",
+            "--profile",
+            "baseline",
+            "Accept age 18",
+            "--accept",
+            &accept,
+        ],
         &[
             edit("boundary = 19\n"),
             json!({"action":"tool","call":{"tool":"read_file","path":"app.py"}}),
@@ -1638,6 +1830,8 @@ fn disjoint_fragments_share_one_file_effect_and_final_fingerprint() {
     let status = fixture.run(
         &[
             "run",
+            "--profile",
+            "baseline",
             "Change the first and last values",
             "--accept",
             &accept,
@@ -2277,6 +2471,8 @@ fn closeout_rechecks_a_triggered_regression_after_the_implementation_changes() {
         let status = fixture.run(
             &[
                 "run",
+                "--profile",
+                "baseline",
                 "Add the boundary regression and correct the implementation",
                 "--accept",
                 &criterion,
@@ -2312,7 +2508,7 @@ fn closeout_recheck_respects_the_trigger_path_and_tool_budget() {
             "argv":["/bin/sh", "-c", "test -s regression.txt && test \"$(cat app.py)\" = 'boundary = 18'"]
         }).to_string();
         let report = fixture.run(
-            &["run", "Implement the boundary with a regression", "--accept", &check, "--max-tools", budget],
+            &["run", "--profile", "baseline", "Implement the boundary with a regression", "--accept", &check, "--max-tools", budget],
             &[
                 tool_action(json!({"tool":"write_file","path":"regression.txt","contents":"expect boundary 18\n","expected_sha256":null})),
                 tool_action(patch_call(initial, initial, "boundary = 18\n")),

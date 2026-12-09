@@ -231,6 +231,21 @@ pub(crate) fn spec() -> ToolSpec {
     }
 }
 
+/// The adaptive profile can bind future steps once their source is relevant.
+pub(crate) fn adaptive_spec() -> ToolSpec {
+    let mut tool = spec();
+    tool.description = "Use for dependent changes that need a shared plan. Cite current reads for the first active step. A future step can use an empty evidence_ids array; read its entry point when the step becomes active. The runner dispatches plan_change. Revise only when evidence invalidates the plan.";
+    let step = &mut tool.parameters["properties"]["solution"]["properties"]["steps"]["items"]["properties"];
+    step["entrypoint"]["description"] = json!(
+        "A workspace-relative file in paths. Cite a current read for the active step; read a future entry point when it becomes active."
+    );
+    step["evidence_ids"]["minItems"] = json!(0);
+    step["evidence_ids"]["description"] = json!(
+        "IDs of current source receipts for the active step. Use [] to defer a future step's source binding."
+    );
+    tool
+}
+
 /// Links a locally scheduled plan to the proposal that selected it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

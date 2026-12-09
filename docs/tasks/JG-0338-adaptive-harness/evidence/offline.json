@@ -1,0 +1,244 @@
+{
+  "freeze_sha256": "7ec7196ae24fc0ff3140f7f191b71c233457e10828129fb62a5015dfe1fa171e",
+  "driver_sha256": "712e9b7d9e260ef014262f6647c3bcbcb1fa02f7c204b72f7611d2d5a9799c05",
+  "meter_sha256": "504c4ec413df024e913baf1320edd3e0cfcdd8995c773e79e3b47271e72d56ca",
+  "remote_requests": 0,
+  "rust_workspace_serial": {
+    "passed": 507,
+    "failed": 0,
+    "ignored": 2
+  },
+  "c2": [
+    {
+      "model": "glm-5.4",
+      "scenario": "compile_repair",
+      "outcome": "completed",
+      "fake_requests": 11,
+      "remote_requests": 0,
+      "first_write_round": 4,
+      "first_behavior_verified_round": 6,
+      "solution_versions": [
+        1
+      ],
+      "plans": [
+        {
+          "round": 3,
+          "step": "projection",
+          "solution_version": 1
+        },
+        {
+          "round": 7,
+          "step": "cli",
+          "solution_version": 1
+        }
+      ],
+      "verifications": [
+        {
+          "round": 4,
+          "step": "projection",
+          "criterion": "compile",
+          "exit_code": 101,
+          "snapshot": "13ca8b7f95103f0b46bd6badd48c627ad5f9002cc2fb734351c9920081ad31b7"
+        },
+        {
+          "round": 6,
+          "step": "projection",
+          "criterion": "compile",
+          "exit_code": 0,
+          "snapshot": "f7c4b950ce311bcd51b0d1a9924fbe87af24bf9e3774c8b7e424d6d370d910be"
+        },
+        {
+          "round": 6,
+          "step": "projection",
+          "criterion": "solution-command",
+          "exit_code": 0,
+          "snapshot": "f7c4b950ce311bcd51b0d1a9924fbe87af24bf9e3774c8b7e424d6d370d910be"
+        },
+        {
+          "round": 8,
+          "step": "cli",
+          "criterion": "compile",
+          "exit_code": 0,
+          "snapshot": "db2ca2350e3e2df2499f7c56808f41589fb4938955f7b2f79053f83a52b21877"
+        },
+        {
+          "round": 8,
+          "step": "cli",
+          "criterion": "solution-command",
+          "exit_code": 0,
+          "snapshot": "db2ca2350e3e2df2499f7c56808f41589fb4938955f7b2f79053f83a52b21877"
+        },
+        {
+          "round": 8,
+          "step": "cli",
+          "criterion": "format",
+          "exit_code": 1,
+          "snapshot": "db2ca2350e3e2df2499f7c56808f41589fb4938955f7b2f79053f83a52b21877"
+        },
+        {
+          "round": 9,
+          "step": "cli",
+          "criterion": "compile",
+          "exit_code": 0,
+          "snapshot": "e0d87a70361a47432075f9765611c63c83326476a7264c11531fd42e0a56e438"
+        },
+        {
+          "round": 9,
+          "step": "cli",
+          "criterion": "solution-command",
+          "exit_code": 0,
+          "snapshot": "e0d87a70361a47432075f9765611c63c83326476a7264c11531fd42e0a56e438"
+        },
+        {
+          "round": 9,
+          "step": "cli",
+          "criterion": "format",
+          "exit_code": 0,
+          "snapshot": "e0d87a70361a47432075f9765611c63c83326476a7264c11531fd42e0a56e438"
+        }
+      ],
+      "argument_recovery": true,
+      "checkpoints": 0,
+      "simulated_usage": {
+        "input": 657227,
+        "output": 704
+      },
+      "final_snapshot": "e0d87a70361a47432075f9765611c63c83326476a7264c11531fd42e0a56e438",
+      "patch_sha256": "7da7ea7cf43ae80f2d3b97a2325085044250083d23776142788daae06499c11c",
+      "events_sha256": "9b6c7aa82bf6e7fc302a6d7086076198ee7d0aefb884857f3db29f8fa0b09212",
+      "independent": {
+        "format": true,
+        "clippy": true,
+        "regression": true,
+        "build": true,
+        "passed": true,
+        "hidden_passed": 11,
+        "hidden_total": 11
+      },
+      "checkpoint_reasons": []
+    },
+    {
+      "model": "deepseek-flash",
+      "scenario": "solution_revision",
+      "outcome": "completed",
+      "fake_requests": 12,
+      "remote_requests": 0,
+      "first_write_round": 4,
+      "first_behavior_verified_round": 4,
+      "solution_versions": [
+        1,
+        2
+      ],
+      "plans": [
+        {
+          "round": 3,
+          "step": "projection",
+          "solution_version": 1
+        },
+        {
+          "round": 5,
+          "step": "cli",
+          "solution_version": 1
+        },
+        {
+          "round": 8,
+          "step": "cli",
+          "solution_version": 2
+        }
+      ],
+      "verifications": [
+        {
+          "round": 4,
+          "step": "projection",
+          "criterion": "compile",
+          "exit_code": 0,
+          "snapshot": "f7c4b950ce311bcd51b0d1a9924fbe87af24bf9e3774c8b7e424d6d370d910be"
+        },
+        {
+          "round": 4,
+          "step": "projection",
+          "criterion": "solution-command",
+          "exit_code": 0,
+          "snapshot": "f7c4b950ce311bcd51b0d1a9924fbe87af24bf9e3774c8b7e424d6d370d910be"
+        },
+        {
+          "round": 6,
+          "step": "cli",
+          "criterion": "compile",
+          "exit_code": 0,
+          "snapshot": "05877adf3a7815105a06cbe1fc63f0c9745a9873a8f8bbdaf44ec197eb2fbd65"
+        },
+        {
+          "round": 6,
+          "step": "cli",
+          "criterion": "solution-command",
+          "exit_code": 101,
+          "snapshot": "05877adf3a7815105a06cbe1fc63f0c9745a9873a8f8bbdaf44ec197eb2fbd65"
+        },
+        {
+          "round": 9,
+          "step": "cli",
+          "criterion": "compile",
+          "exit_code": 0,
+          "snapshot": "db2ca2350e3e2df2499f7c56808f41589fb4938955f7b2f79053f83a52b21877"
+        },
+        {
+          "round": 9,
+          "step": "cli",
+          "criterion": "solution-command",
+          "exit_code": 0,
+          "snapshot": "db2ca2350e3e2df2499f7c56808f41589fb4938955f7b2f79053f83a52b21877"
+        },
+        {
+          "round": 9,
+          "step": "cli",
+          "criterion": "format",
+          "exit_code": 1,
+          "snapshot": "db2ca2350e3e2df2499f7c56808f41589fb4938955f7b2f79053f83a52b21877"
+        },
+        {
+          "round": 10,
+          "step": "cli",
+          "criterion": "compile",
+          "exit_code": 0,
+          "snapshot": "e0d87a70361a47432075f9765611c63c83326476a7264c11531fd42e0a56e438"
+        },
+        {
+          "round": 10,
+          "step": "cli",
+          "criterion": "solution-command",
+          "exit_code": 0,
+          "snapshot": "e0d87a70361a47432075f9765611c63c83326476a7264c11531fd42e0a56e438"
+        },
+        {
+          "round": 10,
+          "step": "cli",
+          "criterion": "format",
+          "exit_code": 0,
+          "snapshot": "e0d87a70361a47432075f9765611c63c83326476a7264c11531fd42e0a56e438"
+        }
+      ],
+      "argument_recovery": true,
+      "checkpoints": 1,
+      "simulated_usage": {
+        "input": 815622,
+        "output": 768
+      },
+      "final_snapshot": "e0d87a70361a47432075f9765611c63c83326476a7264c11531fd42e0a56e438",
+      "patch_sha256": "7da7ea7cf43ae80f2d3b97a2325085044250083d23776142788daae06499c11c",
+      "events_sha256": "c50c4c9c42fa34281bec2125700ca9a78a61b78e02b0f268e7cd935c3bc84bc9",
+      "independent": {
+        "format": true,
+        "clippy": true,
+        "regression": true,
+        "build": true,
+        "passed": true,
+        "hidden_passed": 11,
+        "hidden_total": 11
+      },
+      "checkpoint_reasons": [
+        "task_continuation_budget"
+      ]
+    }
+  ]
+}

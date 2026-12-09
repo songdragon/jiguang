@@ -164,9 +164,16 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
             let mut ledger = Ledger::replay(store.read(&id, 0)?)?;
             let previous = ledger.resume_settings();
             let profile_choice = match model.profile {
-                None | Some(ProfileChoice::Auto) if requires_solution_workflow(&ledger) => {
-                    Some(ProfileChoice::BaselineV4)
-                }
+                None | Some(ProfileChoice::Auto) if requires_solution_workflow(&ledger) => Some(
+                    if previous
+                        .as_ref()
+                        .is_some_and(|run| run.profile == ProfileId::Adaptive)
+                    {
+                        ProfileChoice::Adaptive
+                    } else {
+                        ProfileChoice::BaselineV4
+                    },
+                ),
                 explicit => explicit,
             };
             let explicitly_selected = model.model.is_some();
@@ -481,32 +488,8 @@ fn resolve_profile(
     binding: &ModelBinding,
     previous: Option<&RunSettings>,
 ) -> Result<ProfileId, String> {
-    let automatic = || match binding {
-        ModelBinding::DeepSeek {
-            model, endpoint, ..
-        } if model == "deepseek-v4-pro" && endpoint == DEEPSEEK_ENDPOINT => {
-            ProfileId::DeepSeekV4ProV1
-        }
-        ModelBinding::Messages {
-            vendor: MessagesVendor::DeepSeek,
-            model,
-            endpoint,
-            ..
-        } if model == "deepseek-v4-pro" && endpoint == DEEPSEEK_MESSAGES_ENDPOINT => {
-            ProfileId::DeepSeekV4ProV1
-        }
-        ModelBinding::Messages {
-            vendor: MessagesVendor::DeepSeek,
-            model,
-            endpoint,
-            ..
-        } if model == "deepseek-flash" && endpoint == DEEPSEEK_MESSAGES_ENDPOINT => {
-            ProfileId::DeepSeekFlashMessagesV1
-        }
-        _ => ProfileId::BaselineV1,
-    };
     let profile = match choice {
-        Some(ProfileChoice::Auto) => automatic(),
+        Some(ProfileChoice::Auto | ProfileChoice::Adaptive) => ProfileId::Adaptive,
         Some(ProfileChoice::Baseline) => ProfileId::BaselineV1,
         Some(ProfileChoice::BaselineV2) => ProfileId::BaselineV2,
         Some(ProfileChoice::BaselineV3) => ProfileId::BaselineV3,
@@ -543,8 +526,8 @@ fn resolve_profile(
         // A structured solution belongs to the task. Its provider-specific
         // request history is still checked against the new model binding.
         None => previous
-            .filter(|run| run.model == *binding || run.profile == ProfileId::BaselineV4)
-            .map_or_else(automatic, |run| run.profile),
+            .filter(|run| run.model == *binding || run.profile.uses_solution())
+            .map_or(ProfileId::Adaptive, |run| run.profile),
     };
     if !profile.supports(binding) {
         return Err(format!(
@@ -943,7 +926,8 @@ async fn demo(
     if early_stop && !builtin {
         return Err("--early-stop is specific to the built-in Fake demo.".into());
     }
-    let profile_choice = model.profile;
+    // Keep the teaching/demo fixture's established wire transcript by default.
+    let profile_choice = model.profile.or(Some(ProfileChoice::Baseline));
     let binding = if builtin {
         ModelBinding::Fake {
             script: "demo".into(),
@@ -999,22 +983,33 @@ async fn demo(
         None,
     )?;
     let demo_model = builtin.then(|| {
-        let mut script = vec![
-            ModelTurn::tool(ToolCall::ReadFile {
-                path: FILE.into(),
-                start_line: None,
-                end_line: None,
-            }),
-            ModelTurn::tool(ToolCall::WriteFile {
+        let mut script = vec![ModelTurn::tool(ToolCall::ReadFile {
+            path: FILE.into(),
+            start_line: None,
+            end_line: None,
+        })];
+        if profile == ProfileId::Adaptive {
+            if !early_stop {
+                script.push(ModelTurn::tool(ToolCall::ApplyPatch {
+                    edits: vec![jiguang_core::ports::FileEdit {
+                        path: FILE.into(),
+                        old: BEFORE.into(),
+                        new: AFTER.into(),
+                        expected_sha256: sha256(BEFORE.as_bytes()),
+                    }],
+                }));
+            }
+        } else {
+            script.push(ModelTurn::tool(ToolCall::WriteFile {
                 path: FILE.into(),
                 contents: AFTER.into(),
                 expected_sha256: Some(sha256(BEFORE.as_bytes())),
-            }),
-        ];
-        if !early_stop {
-            script.push(ModelTurn::tool(ToolCall::Verify {
-                criterion_id: CHECK.into(),
             }));
+            if !early_stop {
+                script.push(ModelTurn::tool(ToolCall::Verify {
+                    criterion_id: CHECK.into(),
+                }));
+            }
         }
         script.extend((0..3).map(|_| ModelTurn::Finish {
             message: "The boundary fix is complete.".into(),
@@ -1051,7 +1046,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn profile_selection_distinguishes_official_connections_from_model_aliases() {
+    fn adaptive_is_default_and_explicit_profiles_keep_their_model_binding_checks() {
         let binding = ModelBinding::DeepSeek {
             model: "deepseek-v4-pro".into(),
             endpoint: DEEPSEEK_ENDPOINT.into(),
@@ -1069,7 +1064,7 @@ mod tests {
         };
         assert_eq!(
             resolve_profile(None, &binding, None).unwrap(),
-            ProfileId::DeepSeekV4ProV1
+            ProfileId::Adaptive
         );
         assert_eq!(
             resolve_profile(Some(ProfileChoice::Baseline), &binding, None).unwrap(),
@@ -1077,7 +1072,7 @@ mod tests {
         );
         assert_eq!(
             resolve_profile(None, &gateway, None).unwrap(),
-            ProfileId::BaselineV1
+            ProfileId::Adaptive
         );
         assert!(resolve_profile(Some(ProfileChoice::DeepSeekV4Pro), &other, None).is_err());
         let flash = ModelBinding::Messages {
@@ -1089,7 +1084,7 @@ mod tests {
         };
         assert_eq!(
             resolve_profile(None, &flash, None).unwrap(),
-            ProfileId::DeepSeekFlashMessagesV1
+            ProfileId::Adaptive
         );
         assert_eq!(
             resolve_profile(Some(ProfileChoice::DeepSeekFlashMessagesV9), &flash, None).unwrap(),
@@ -1152,7 +1147,7 @@ mod tests {
         };
         assert_eq!(
             resolve_profile(None, &glm, Some(&old)).unwrap(),
-            ProfileId::BaselineV1
+            ProfileId::Adaptive
         );
     }
 

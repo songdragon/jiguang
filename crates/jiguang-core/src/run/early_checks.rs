@@ -16,6 +16,39 @@ use super::{
 
 pub(super) use crate::completion::wrote_path;
 
+/// Preserve the existing diagnostic shortcuts for recorded legacy profiles.
+pub(super) fn legacy_delivery_action(
+    ledger: &Ledger,
+    run: &Run,
+    workspace: &Snapshot,
+    missing: &[String],
+    delivery: Option<&DeliveryBudget<'_>>,
+    near_delivery: bool,
+    preserves_prefix: bool,
+) -> Option<ToolCall> {
+    let remaining_tools = run.budget.tools.saturating_sub(ledger.run_tools);
+    requested_baseline_check(ledger, run, workspace, remaining_tools, delivery)
+        .or_else(|| compile_after_failed_behavior(ledger, run, workspace, missing))
+        .or_else(|| {
+            (!preserves_prefix)
+                .then(|| cli_contract_observation(ledger, run, workspace, delivery))
+                .flatten()
+        })
+        .or_else(|| behavior_after_preflight(ledger, run, workspace, missing))
+        .or_else(|| quality_after_test_failure(ledger, run, workspace, missing))
+        .or_else(|| quality_after_verified_behavior(ledger, run, missing, delivery))
+        .or_else(|| {
+            near_delivery
+                .then(|| delivery_recheck(ledger, run, workspace, missing, delivery))
+                .flatten()
+        })
+        .or_else(|| {
+            (!preserves_prefix)
+                .then(|| prewrite_search_action(ledger, run, workspace, delivery))
+                .flatten()
+        })
+}
+
 pub(super) fn requested_baseline_check(
     ledger: &Ledger,
     run: &Run,
@@ -1295,6 +1328,44 @@ pub(super) fn next_check(
         .then(|| ToolCall::Verify {
             criterion_id: check.id.clone(),
         })
+    })
+}
+
+/// Inspect a settled ordinary edit batch once, with an existing registered check.
+pub(super) fn next_after_adaptive_edit(ledger: &Ledger, run: &Run) -> Option<ToolCall> {
+    if super::solution::requires_solution_workflow(ledger)
+        || run.budget.tools.saturating_sub(ledger.run_tools) <= 1
+    {
+        return None;
+    }
+    let history = ledger.revision_history();
+    let last_edit = history.iter().rposition(|entry| {
+        entry
+            .confirmed_file_edits()
+            .iter()
+            .any(|change| change.before.as_deref() != Some(change.after.as_str()))
+    })?;
+    let check = ledger
+        .task
+        .criterion("behavior")
+        .or_else(|| ledger.task.compile_check())
+        .or(match ledger.task.acceptance_criteria.as_slice() {
+            [only] => Some(only),
+            _ => None,
+        })?;
+    if check
+        .after_write
+        .as_deref()
+        .is_some_and(|path| !wrote_path(history, Path::new(path)))
+    {
+        return None;
+    }
+    let already_checked = history[last_edit + 1..].iter().any(|entry| {
+        entry.result.status != ToolStatus::Skipped
+            && matches!(&entry.intent.call, ToolCall::Verify { criterion_id } if *criterion_id == check.id)
+    });
+    (!already_checked).then(|| ToolCall::Verify {
+        criterion_id: check.id.clone(),
     })
 }
 

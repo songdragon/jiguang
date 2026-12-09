@@ -9,9 +9,12 @@ import time
 import phase_a as api
 import phase_c as phase
 import phase_c_judge as judge
+from offline_c2_wire import MODELS, OfflineArm, inspect_native_history, recorded_reply
+import metered_c2
 from phase_c_solution import CAP, FROZEN_SHA256, LIMITS, PROFILE, load_freeze
 from replay_c2_change_plan import tools
-from replay_stage_c import reply_for_sse, synthetic_sse
+from replay_stage_c import decode, reply_for_sse, synthetic_sse
+from shadow_meter import RustRequestMeter
 
 FIXTURE = Path(__file__).with_name("fixtures") / "c2_solution"
 EVENT = "crates/jiguang-core/src/event.rs"
@@ -257,22 +260,48 @@ def cli(repo, command_baseline, faulty, revised):
     return patch(repo, updates)
 
 
+def deferred_proposal(arm, references, faulty):
+    refs = source(arm, references)
+    projection_step = step("projection", EVENT, [EVENT, PROJECTION], refs,
+                           "Project measured and unknown usage by Run.",
+                           "Public accounting tests verify empty totals and known zero.")
+    cli_paths = [COMMANDS, MAIN, TEST]
+    if not faulty:
+        cli_paths.extend([WORKSPACE, SQLITE])
+    cli_step = step("cli", COMMANDS, cli_paths, [], "Expose a read-only budget report.",
+                    "Public tests show the report does not create workspace state.")
+    return ("submit_solution", {"solution": {"problem": PROBLEM, "evidence": refs,
+            "approach": {"flow": "Project events in core and expose the result through a read-only CLI.",
+                         "invariants": ["Attribute each receipt once.", "The report only reads committed events."],
+                         "failure_handling": "Keep missing usage and measured totals separate."},
+            "steps": [projection_step, cli_step]}})
+
+
 def continuation(arm, wire, index, actions):
     repo = arm.root / "repo"
     yield tools(index(), *reads(repo, actions["core"]))
-    yield tools(index(), *reads(repo, actions["initial_cli"]))
-    if not actions["faulty"]:
-        yield tools(index(), *reads(repo, actions["extra_cli"]))
-    references = actions["core"] + actions["initial_cli"] + ([] if actions["faulty"] else actions["extra_cli"])
+    adaptive = actions.get("adaptive", False)
+    cli_references = actions["initial_cli"] + ([] if actions["faulty"] else actions["extra_cli"])
+    if not adaptive:
+        yield tools(index(), *reads(repo, actions["initial_cli"]))
+        if not actions["faulty"]:
+            yield tools(index(), *reads(repo, actions["extra_cli"]))
     assert "submit_solution" in next_wire(wire)
-    yield tools(index(), proposal(arm, references, False, actions["faulty"]))
+    if adaptive:
+        yield tools(index(), deferred_proposal(arm, actions["core"], actions["faulty"]))
+    else:
+        yield tools(index(), proposal(arm, actions["core"] + cli_references, False, actions["faulty"]))
     assert "Current step projection" in next_wire(wire)
     yield tools(index(), *projection(repo, not actions["faulty"]))
     if not actions["faulty"]:
         assert "inpt_tokens" in next_wire(wire)
         current = (repo / PROJECTION).read_text()
+        if adaptive:
+            yield tools(index(), *reads(repo, [(PROJECTION, "usage.inpt_tokens")]))
         yield tools(index(), *patch(repo, {PROJECTION: current.replace("usage.inpt_tokens", "usage.input_tokens", 1)}))
     assert "Current step cli" in next_wire(wire)
+    if adaptive:
+        yield tools(index(), *reads(repo, cli_references))
     command_baseline = (repo / COMMANDS).read_text()
     yield tools(index(), *cli(repo, command_baseline, actions["faulty"], False))
     if actions["faulty"]:
@@ -327,36 +356,186 @@ def frozen_fixture(config):
                 tokens=LIMITS["input"] + LIMITS["output"], output_tokens=LIMITS["output_per_request"])
 
 
-def run_arm(scenario, config, driver, out):
+def run_arm(scenario, config, driver, out, model=None, context_window=None, resume_model=None,
+            task_token_budget=None, metered_preflight=False, adaptive=False, meter=None):
     case = config["cases"]["C2"]
     setup = judge.setup_from(config)
     fixture = frozen_fixture(config)
+    if model:
+        fixture.update(model=model, context_window_tokens=context_window)
+    if task_token_budget is not None:
+        fixture["tokens"] = task_token_budget
+    if metered_preflight:
+        fixture = metered_c2.fixture(config, MODELS[model])
+    if adaptive:
+        fixture["profile"] = "adaptive"
+    if meter is not None:
+        fixture["coding_requests"] = True
     root = out / scenario
     phase.initialize(root, Path(case["source"]), fixture)
     wire = {}
+    paused = False
     count = iter(range(1, LIMITS["steps"] + 1))
     actions = {"core": [(EVENT, "pub enum Event"), (MODEL, "pub struct Usage")],
                "initial_cli": [(COMMANDS, "async fn dispatch_with_control"), (MAIN, "Status {")],
                "extra_cli": [(WORKSPACE, "pub fn discover("), (SQLITE, "pub fn open(")],
-               "faulty": scenario == REVISE}
+               "faulty": scenario == REVISE, "adaptive": adaptive}
 
     def fake(binding, request, destination, _remaining):
         wire["current"] = request.decode()
         return reply_for_sse(binding, destination, next(script))
 
-    arm = phase.Arm("C2", scenario, root, LIMITS, phase.Gate(LIMITS, {"held_and_spent": api.D(0)}, currency_cap=CAP),
-                    time.monotonic() + LIMITS["seconds"], fake)
+    def offline(request):
+        nonlocal paused
+        wire["current"] = request
+        if resume_model and not paused and "Current step cli" in request:
+            paused = True
+            return tools(next(count), ("request_input", {"message": "Save the accepted projection and continue on the other model."}))
+        return next(script)
+
+    deadline = time.monotonic() + LIMITS["seconds"]
+    native_sizes = []
+
+    def metered_reply(binding, payload, destination, _remaining):
+        body = json.loads(payload)
+        native_sizes.append(inspect_native_history(body, binding))
+        staged = offline(payload.decode())
+        # Translate the dynamic engineering fixture into this arm's native protocol.
+        blocks = decode(phase.BINDING, staged).output
+        if meter is not None:
+            assert body["thinking"] == {"type": "enabled"} and body["output_config"] == {"effort": "high"}
+        input_tokens = len(payload) // 2
+        if meter is not None:
+            input_tokens = min(input_tokens, gate.pending[0] * 85 // 100)
+        usage = {"input_tokens": input_tokens, "output_tokens": 64}
+        data = recorded_reply(binding, blocks, len(native_sizes), usage,
+                              meter is not None or binding.model == "deepseek-flash")
+        destination.write_bytes(data)
+        return decode(binding, data), 200, .01
+
+    if metered_preflight:
+        binding = MODELS[model]
+        # Deliberately injected local transport. No provider connection or key.
+        if meter is None:
+            gate = metered_c2.Gate(binding, api.D("100"), metered_c2.LIMITS)
+        else:
+            cap = {"CNY": api.D("12"), "USD": api.D("0.80")}[binding.currency]
+            gate = phase.Gate(metered_c2.LIMITS, {"held_and_spent": api.D(0)}, currency_cap=cap,
+                              high_reasoning=True, binding=binding, meter=meter)
+        arm = phase.Arm("C2", scenario, root, metered_c2.LIMITS, gate, deadline,
+                        transport=metered_reply, binding=binding)
+    elif model:
+        arm = OfflineArm(scenario, root, MODELS[model], LIMITS, deadline, offline)
+    else:
+        arm = phase.Arm("C2", scenario, root, LIMITS,
+                        phase.Gate(LIMITS, {"held_and_spent": api.D(0)}, currency_cap=CAP), deadline, fake)
     script = continuation(arm, wire, lambda: next(count), actions)
+    if model:
+        script = with_argument_recovery(script, arm, wire, count)
     report, exit_code = phase.drive(arm, driver, setup)
+    if resume_model:
+        assert paused and exit_code == 0 and report["outcome"] == "needs_input"
+        assert report["workspace_snapshot"] and report["verified_checks"]
+        arm.binding = MODELS[resume_model]
+        api.save_json(root / "case.json", dict(fixture, model=resume_model))
+        report, exit_code = phase.drive(arm, driver, setup, ("--resume-ledger",))
     patch_bytes = judge.capture_patch(root / "repo", "C2")
     (root / "candidate.patch").write_bytes(patch_bytes)
     assert exit_code == 0 and report is not None, (scenario, exit_code, arm.stop)
     assert report["outcome"] == "completed", (scenario, report, arm.stop)
     trace = attest(arm, scenario)
     assert trace["path_confirmed"], (scenario, trace)
+    if metered_preflight:
+        assert len(native_sizes) == gate.attempts and gate.pending is None
+        if meter is not None:
+            assert any(pairs and signed for pairs, signed in native_sizes)
+            assert all(row["terminal"] and row["request_sha256"] for row in arm.receipts)
+        for row, (pairs, reasoning) in zip(arm.receipts, native_sizes, strict=True):
+            row.update(request=row["attempt"], input_estimate=row["input_estimated"],
+                       native_pairs=pairs, native_reasoning_blocks=reasoning)
+        trace["metered"] = {"requests": gate.attempts, "input": gate.input,
+                            "output": gate.output, "fee_upper_bound": str(gate.cost),
+                            "currency": binding.currency, "high_reasoning": meter is not None}
+    if model:
+        trace.update(attest_model(arm, model, context_window, resume_model, fixture["profile"]))
+    if adaptive:
+        trace["profile"] = "adaptive"
+        projection = [row for row in trace["checks"] if row["check"] == "authorized-workspace-tests"]
+        assert projection and projection[0]["status"] == "ok"
+    if task_token_budget is not None:
+        trace["task_budget"] = attest_task_budget(arm.events, task_token_budget)
     grade = judge.grade("C2", config, judge.private_grading_root(config, "C2", scenario), patch_bytes)
-    return {"scenario": scenario, "outcome": report["outcome"], "requests": len(arm.receipts),
-            "independent": grade, "patch_sha256": api.digest(patch_bytes), **trace}
+    result = {"scenario": scenario, "outcome": report["outcome"], "requests": len(arm.receipts),
+              "independent": grade, "patch_sha256": api.digest(patch_bytes), **trace}
+    api.save_json(root / "result.json", result)
+    return result
+
+
+def with_argument_recovery(script, arm, wire, count):
+    yield tools(next(count), ("read_file", {"path": EVENT, "start_line": 60, "end_line": 1}))
+    rejection, = [event for event in arm.events if event.get("tool_rejection")]
+    call, = rejection["tool_rejection"]["batch"]["calls"]
+    assert any(issue["field"] == "end_line" for issue in call["diagnostics"])
+    assert "end_line" in wire["current"] and "invalid_range" in wire["current"]
+    yield from script
+
+
+def attest_model(arm, model, context_window, resume_model, profile):
+    windows = [event["checkpoint"] for event in arm.events if event["kind"] == "context_checkpointed"]
+    starts = [event for event in arm.events if event["kind"] == "model_started"]
+    runs = [event["run"] for event in arm.events if event["kind"] == "run_started"]
+    assert [run["model"]["model"] for run in runs] == [model] + ([resume_model] if resume_model else [])
+    assert all(run["profile"] == profile for run in runs)
+    policies = {run["id"]: run["budget"]["model_policy"] for run in runs}
+    for start in starts:
+        budget = start["token_reservation"]
+        window = policies[start["run_id"]]["window"]
+        input_tokens = budget["input"]["tokens"]
+        output_tokens = budget["output_tokens"]
+        assert input_tokens <= (window["input_tokens"] or window["context_tokens"])
+        assert output_tokens <= (window["output_tokens"] or window["context_tokens"])
+        assert input_tokens + output_tokens <= window["context_tokens"]
+    assert starts[1].get("tool_recovery_batch")
+    assert all(row["native_pairs"] > 0 for row in arm.receipts if row["request"] == 2)
+    if model != "glm-5.4":
+        assert max(row["native_reasoning_blocks"] for row in arm.receipts) > 0
+    if context_window:
+        assert windows
+    if resume_model:
+        assert runs[1]["resumed_from"] == runs[0]["id"]
+        resumed = next(row for row in arm.receipts if row["model"] == resume_model)
+        assert resumed["native_pairs"] == 0 and resumed["native_reasoning_blocks"] == 0
+    return {"model": model, "resumed_model": resume_model,
+            "policies": [run["budget"]["model_policy"] for run in runs],
+            "checkpoints": len(windows), "argument_recovery": True,
+            "max_input_estimate": max(row["input_estimate"] for row in arm.receipts),
+            "max_native_pairs": max(row["native_pairs"] for row in arm.receipts),
+            "max_reasoning_blocks": max(row["native_reasoning_blocks"] for row in arm.receipts)}
+
+
+def attest_task_budget(events, limit):
+    spent = 0
+    peak_reserved_total = 0
+    checkpoints = []
+    for event in events:
+        kind = event["kind"]
+        if kind == "run_started":
+            assert event["run"]["budget"]["task_tokens"] == limit
+        elif kind == "model_started":
+            reservation = event["token_reservation"]
+            total = spent + reservation["input"]["tokens"] + reservation["output_tokens"]
+            assert total <= limit
+            peak_reserved_total = max(peak_reserved_total, total)
+        elif kind == "model_finished":
+            usage = event["usage"]
+            assert usage is not None
+            spent += usage["input_tokens"] + usage["output_tokens"]
+            assert spent <= limit
+        elif kind == "context_checkpointed":
+            checkpoints.append(event["checkpoint"]["reason"])
+    assert {"task_token_budget", "task_continuation_budget"}.intersection(checkpoints)
+    return {"limit": limit, "accounted": spent, "peak_reserved_total": peak_reserved_total,
+            "checkpoint_reasons": checkpoints}
 
 
 def replay_archived_opening(recorded, config, driver, out):
@@ -401,15 +580,56 @@ def main():
     for name in ("driver", "freeze", "output"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--archived-opening", type=Path)
+    parser.add_argument("--models", nargs="+", choices=tuple(MODELS))
+    parser.add_argument("--context-window-tokens", type=int)
+    parser.add_argument("--task-token-budget", type=int)
+    parser.add_argument("--metered-preflight", action="store_true")
+    parser.add_argument("--request-meter", type=Path,
+                        help="Check the official high-reasoning Messages request with the original offline proxy admission.")
+    parser.add_argument("--adaptive", action="store_true",
+                        help="Use the adaptive harness and bind the second step only when active.")
+    parser.add_argument("--scenario", choices=(GOOD, REVISE))
+    parser.add_argument("--resume-model", choices=tuple(MODELS))
     args = parser.parse_args()
+    if args.request_meter and (not args.adaptive or not args.metered_preflight
+                               or not args.models or "gpt-6.2-sol" in args.models):
+        parser.error("The original high-reasoning proxy is available for adaptive Messages offline only.")
+    meter = None
+    if args.request_meter:
+        executable = args.request_meter.resolve(strict=True)
+        meter = RustRequestMeter(executable, api.digest(executable.read_bytes()))
+    if args.adaptive and (args.resume_model or args.archived_opening):
+        parser.error("Use the historical profile for archived opening or cross-model fixtures.")
+    if args.archived_opening and args.models:
+        parser.error("The archived opening uses only the pinned GLM transport.")
+    if args.context_window_tokens and not args.models:
+        parser.error("Select the models when using the offline pressure window.")
+    if args.task_token_budget is not None and (not args.models or args.task_token_budget <= 0):
+        parser.error("The offline task token budget must be positive and requires model selection.")
+    if args.metered_preflight and (not args.models or args.resume_model or args.context_window_tokens
+                                 or args.task_token_budget is not None):
+        parser.error("Metered preflight uses the real plan's model bindings and limits.")
+    if args.models and len(set(args.models)) != len(args.models):
+        parser.error("Each offline model can be selected once.")
+    if args.resume_model and (not args.models or len(args.models) != 1 or args.resume_model in args.models):
+        parser.error("Select one different starting model for the offline switch.")
     driver, out = args.driver.resolve(strict=True), args.output.resolve()
     os.umask(0o077)
     config = load_freeze(args.freeze)
     if out.parent != judge.setup_from(config)["private_root"].resolve():
         parser.error("Use the pinned private directory outside the candidate's Cargo workspace.")
     out.mkdir(mode=0o700)
-    with ThreadPoolExecutor(max_workers=3) as workers:
-        tasks = [workers.submit(run_arm, scenario, config, driver, out) for scenario in (GOOD, REVISE)]
+    # Match the serialized funded runner and avoid racing time-sensitive workspace tests.
+    with ThreadPoolExecutor(max_workers=1 if args.metered_preflight else 3) as workers:
+        cases = (args.scenario,) if args.scenario else (GOOD, REVISE)
+        if args.models:
+            tasks = [workers.submit(run_arm, case, config, driver, out / model, model,
+                                    args.context_window_tokens, args.resume_model, args.task_token_budget,
+                                    args.metered_preflight, args.adaptive, meter)
+                     for model in args.models for case in cases]
+        else:
+            tasks = [workers.submit(run_arm, case, config, driver, out, adaptive=args.adaptive)
+                     for case in cases]
         replay = (workers.submit(replay_archived_opening, args.archived_opening.resolve(), config, driver, out)
                   if args.archived_opening else None)
         runs = [task.result() for task in tasks]
@@ -418,6 +638,8 @@ def main():
               "driver_sha256": api.digest(driver.read_bytes()), "runs": runs}
     if archived:
         report["archived_opening"] = archived
+    if args.metered_preflight:
+        report["metered_preflight"] = True
     api.save_json(out / "summary.json", report)
     return 0 if all(row["independent"]["passed"] for row in runs) else 1
 
