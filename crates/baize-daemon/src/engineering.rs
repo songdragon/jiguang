@@ -117,6 +117,10 @@ fn local_index(root: &Path, data: Option<&Path>, selector: &str) -> Result<(Stri
             .today(&ws, project.as_ref(), &work)
             .map_err(|e| anyhow!(e))?,
     );
+    let discovery = handle
+        .block_on(index.discover(&ws, None, None, false, &work))
+        .map_err(|e| anyhow!(e))?;
+    message.push_str(&discovery.summary());
     Ok((message, summary))
 }
 

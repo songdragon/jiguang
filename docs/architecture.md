@@ -34,6 +34,12 @@ flowchart TB
 3. 吉光内置运行沿用自己的模型和权限控制、任务编号与检查点。只有从当前登记生成、未自行修订的任务能回填匹配的证据。
 4. 原生运行与内置运行通过同一工作树文件锁互斥。原生派发另存精确回合标记，不确定时保留。原生执行成功和验收通过分别展示。
 
+### 项目行为与测试发现
+
+[知识索引](../crates/jiguang-project/src/knowledge.rs)按内容摘要缓存符号、模块和断言。`Workspace::project_versions` 只读固定提交和索引中的 Git 对象。[发现模块](../crates/jiguang-project/src/knowledge/discovery.rs)按符号比较两侧差异，使用限定包、最多两跳调用、HTTP 路由、命令选项及可观察结果寻找测试。Cargo 目标由实际入口和模块声明确定。建议与正式登记结果单独展示，终端工作台通过守护进程读取同一份摘要。
+
+用户偏好保存在工作树私有目录的 `associations.sqlite3`，与可重建的 `knowledge-v4.json` 分开。[登记预览](../crates/jiguang-project/src/knowledge/discovery/review.rs)在工作树锁内重建合并结果，用确认摘要绑定原版本、基准和快照。明确确认后才进入现有 Catalog 存储。建议没有执行器权限，也不自动进入模型请求。
+
 ### 运行循环与请求准入
 
 [运行入口](../crates/jiguang-core/src/run.rs)把单次 Run 交给 [driver](../crates/jiguang-core/src/run/driver.rs)。先恢复未结算工具，再准备当前工作树和剩余额度。`driver/prepare.rs` 选择本地动作或准备请求，`exchange.rs` 发送请求、核对回执并结算用量，`dispatch.rs` 执行工具批次和写后复验。重试计数和本次投影只在单次 Run 内保留，重启按持久化事件重建任务状态。

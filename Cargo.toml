@@ -22,6 +22,7 @@ baize-adapters = { path = "crates/baize-adapters" }
 baize-config = { path = "crates/baize-config" }
 baize-storage = { path = "crates/baize-storage" }
 syn = { version = "2", features = ["full", "visit"] }
+quote = "1"
 proc-macro2 = { version = "1", features = ["span-locations"] }
 baize-cli = { path = "crates/baize-cli" }
 jiguang-project = { path = "crates/jiguang-project" }

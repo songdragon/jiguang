@@ -1,6 +1,6 @@
 # 吉光项目工作台
 
-[产品愿景](vision.md) · [架构图](architecture.md) · [源代码分工](repository-layout.md) · [验收结果](tasks/JG-0342-workbench-reliability/README.md)
+[产品愿景](vision.md) · [架构图](architecture.md) · [源代码分工](repository-layout.md) · [验收结果](tasks/JG-0343-behavior-discovery/README.md)
 
 ## 每天从哪里开始
 
@@ -27,9 +27,44 @@ target/debug/jiguang project history impact
 
 1. 输入 `project trace <名称>`，也可以用仓库相对路径或 `'路径#模块::名称'`。先看定义行号、可能的调用方、测试和文档章节，再看相关路径的近期提交。Git 记录限前 8 条路径、每条最多 5 次提交，提交说明只能当线索。
 2. 输入 `project impact <路径>`。`direct`、`downstream` 和 `unmapped` 依照用户登记的路径和行为依赖计算。`advisory` 单列语法推断。被推断关联的路径仍可能在未覆盖清单内。
-3. 输入 `project suggest [路径或符号]`。标准 Cargo 库测试可生成带 `--lib` 和 `--exact` 的 JSON 草案。先核对测试名、实际覆盖、目标、决策与路径，并合入自己的定义。`register` 用整个文件创建当前版本，没有自动合并。草案本身不会修改文件或授予权限。
+3. 输入 `project suggest [路径或符号]`。按照 Cargo 包、模块声明及目标生成带 `--lib`、`--bin` 或 `--test` 和 `--exact` 的 JSON 草案。先核对测试名、实际覆盖、目标、决策与路径，并合入自己的定义。`register` 用整个文件创建当前版本，没有自动合并。草案本身不会修改文件或授予权限。
 
 索引读取 Git 可见的普通 Rust、Cargo.toml 与 Markdown 文件，单文件至多 1 MiB。缓存按内容摘要复用，扫描前后快照不一致就要求刷新。关联来自语法树、依赖方向、显式文档引用和文件名。重名、超过限制及解析失败会降低覆盖，查看 `ambiguous` 和 `incomplete`。未做编译器级类型推导、宏展开或自动裁决需求矛盾。
+
+### 从一次改动找到测试
+
+直接在 Git 根目录执行，不需要预先登记。CLI 和终端工作台 `/project` 都显示至多三个不同的建议检查。首屏优先展示能定位到调用或路由的建议，同一证据等级再按风险和分数排序。完整 JSON 保留按风险查看的顺序。
+
+```sh
+jiguang project discover --summary
+jiguang project discover --base HEAD~1
+jiguang project discover --path crates/jiguang-core/src/completion.rs
+jiguang project why crates/jiguang-core/src/completion.rs --recommendations
+```
+
+默认比较当前 HEAD、索引和工作树。对干净项目会先看入口和已保存的关联。`--path` 聚焦单个文件，未变化时查看其全部实现符号。`--base` 选择已存在的提交。`--production-only` 去掉本次新增或修改测试的排序加分，便于核对生产代码本身能找到哪些测试。
+
+完整 JSON 中 `paths` 提供变化符号、登记匹配原因、参考文档及缺口，`groups` 提供建议 ID、源码位置、推荐依据、精确命令、测试条件和断言数。`by_check` 汇总引用同一命令的多个 ID，可一起预览。`changed_tests` 列出识别到的测试变动，`previous_failures` 指向当前登记版本最近两次记录中的失败序号。已有项目也可在 `project review` 的 `recommendations` 中查看。建议不影响现有 `project gate` 的退出码。
+
+**先保留线索。** 用实际 ID 替换下方占位值，多个 ID 以逗号分隔。如果发现时使用 `--base` 或 `--path` 等选项，后续操作也应使用相同选项。
+
+```sh
+jiguang project discover --select ID1,ID2 --decision saved
+```
+
+`saved` 优先保留，`dismissed` 排除，`deferred` 暂缓，`reset` 撤销当前选择。仅写本机的 `associations.sqlite3`，不会登记或执行命令。同名测试的断言、条件和实现摘要变化后会提示复查。内容未变且能唯一定位的实现文件移动可以沿用选择。明确更换测试选择器需要重新确认。
+
+**需要长期复验时再登记。** 以下第一条命令输出拟合并的完整定义、增量和确认摘要。核对具体路径、行为表述、构建目标和命令，确认后第二条命令才会写本机登记。不要让脚本自动回填确认摘要。
+
+```sh
+jiguang project discover --select ID1,ID2
+jiguang project discover --select ID1,ID2 --confirm REVIEWED_DIGEST
+jiguang project verify changed --pending
+```
+
+单独的 `--select` 只生成预览。同一精确检查只登记一次。确认绑定工作树、候选快照、基准、原登记版本和完整定义。工作树已变、存在未修复写入或尚未对账的执行时，先处理原任务。登记后需在当前快照实际复验，新版本需单独授权引擎与自动复验。不会自动更改团队的 `.jiguang/project.json`。没有受影响的登记项时，可指定检查 ID 进行复验。
+
+`linked` 表示可定位的语法调用或 HTTP 路由线索，`candidate` 包含字段、词义和断言等启发式匹配。两者都不证明覆盖。仅建议支持的 Cargo 目标，忽略项、无法确认的条件和跨语言脚本需另行审阅。代码发现不执行 Cargo、构建脚本、测试、Python 或模型。细节与已知漏项见 [JG-0343](tasks/JG-0343-behavior-discovery/README.md)。
 
 ## 一次实际工作流
 

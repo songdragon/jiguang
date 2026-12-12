@@ -1,7 +1,10 @@
 //! Disposable, content-addressed local knowledge. References are candidates, never grants.
+mod discovery;
 mod graph;
+pub use discovery::Discovery;
 mod rust;
 mod suggest;
+mod targets;
 
 use crate::{Catalog, Project, store::err};
 use jiguang_core::ports::{Snapshot, WorkControl};
@@ -20,12 +23,19 @@ struct Symbol {
     line: usize,
     kind: String,
     uses: BTreeSet<String>,
+    digest: String,
+    signals: rust::Signals,
+    conditions: Vec<String>,
 }
 
 #[derive(Default, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct Facts {
     digest: String,
     symbols: Vec<Symbol>,
+    modules: Vec<rust::Module>,
+    targets: Vec<targets::Target>,
+    disabled_auto: BTreeSet<String>,
+    routes: Vec<rust::Route>,
     package: Option<String>,
     dependencies: BTreeSet<String>,
     sections: Vec<Section>,
@@ -60,7 +70,6 @@ impl Knowledge {
     ) -> Result<String, String> {
         use std::fmt::Write;
         let changes = ws.changed_paths(work)?;
-        let impact = self.inferred(&changes, project);
         let summary = self.summary();
         let mut text = format!(
             "Index: {} files, {} Rust symbols, {} tests. {} changed paths.\n",
@@ -69,16 +78,6 @@ impl Knowledge {
             summary["tests"],
             changes.len()
         );
-        for key in ["caller_files", "test_candidates", "ambiguous", "incomplete"] {
-            if let Some(values) = impact[key].as_array().filter(|v| !v.is_empty()) {
-                let _ = writeln!(
-                    text,
-                    "Advisory {key} ({}): {}",
-                    values.len(),
-                    serde_json::Value::Array(values.iter().take(5).cloned().collect())
-                );
-            }
-        }
         if let Some(project) = project {
             for issue in project.conflicts(self) {
                 let _ = writeln!(text, "Review: {issue}");
@@ -105,7 +104,7 @@ impl Knowledge {
     }
 
     fn scan(ws: &Workspace, work: &WorkControl, snapshot: Snapshot) -> Result<Self, String> {
-        let file = ws.state.join("knowledge-v2.json");
+        let file = ws.state.join("knowledge-v4.json");
         let mut cache: Cache = fs::read(&file)
             .ok()
             .and_then(|b| serde_json::from_slice(&b).ok())
@@ -183,7 +182,7 @@ impl Knowledge {
     /// Structural conflicts prompt review. They cannot tell whether prose is semantically correct.
     pub fn conflicts(&self, catalog: &Catalog) -> Vec<String> {
         let mut issues = vec![];
-        let tests: BTreeSet<_> = self.tests().map(|(_, _, _, name)| name).collect();
+        let tests = self.tests();
         for b in &catalog.behaviors {
             for path in b.paths.iter().chain(&b.references) {
                 if !self.paths.iter().any(|p| Path::new(p).starts_with(path)) {
@@ -191,10 +190,12 @@ impl Knowledge {
                 }
             }
             if let Some(test) = &b.cargo_test
-                && !tests.contains(test)
+                && !tests
+                    .iter()
+                    .any(|t| &t.name == test && !t.unavailable() && t.matches(&b.argv))
             {
                 issues.push(format!(
-                    "{}: no indexed unit test named {test}; check target or macro expansion",
+                    "{}: no indexed test on the selected target named {test}. Check target or macro expansion",
                     b.id
                 ));
             }
@@ -215,7 +216,11 @@ fn extract(name: &str, text: &str, digest: String) -> Facts {
     };
     if name.ends_with(".rs") {
         match rust::parse(text) {
-            Ok(s) => facts.symbols = s,
+            Ok(s) => {
+                facts.symbols = s.symbols;
+                facts.modules = s.modules;
+                facts.routes = s.routes;
+            }
             Err(e) => facts.error = Some(e),
         }
     } else if name.ends_with(".md") {
@@ -233,6 +238,14 @@ fn extract(name: &str, text: &str, digest: String) -> Facts {
                             .and_then(|v| v.as_str())
                             .unwrap_or(alias);
                         facts.dependencies.insert(name.into());
+                    }
+                }
+                facts.targets = targets::manifest(name, &table);
+                if let Some(package) = table.get("package") {
+                    for (kind, key) in [("test", "autotests"), ("bin", "autobins")] {
+                        if package.get(key).and_then(|v| v.as_bool()) == Some(false) {
+                            facts.disabled_auto.insert(kind.into());
+                        }
                     }
                 }
                 facts.package = table

@@ -1322,6 +1322,7 @@ dependencies = [
  "jiguang-core",
  "jiguang-platform",
  "proc-macro2",
+ "quote",
  "rusqlite",
  "serde",
  "serde_json",

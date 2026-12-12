@@ -4168,6 +4168,12 @@ async fn project_turn_rechecks_real_files_even_when_the_agent_reports_success() 
             .unwrap()
     };
     let view = json_response(app.clone(), req("/project")).await;
+    assert!(
+        view["message"]
+            .as_str()
+            .is_some_and(|v| v.contains("Suggested checks")),
+        "{view}"
+    );
     let preview=json_response(app.clone(),Request::builder().method(Method::GET)
         .uri(format!("/sessions/{session}/context-preview?provider_id=codex&prompt=%2Fwork%20entry%20fix"))
         .body(Body::empty()).unwrap()).await;

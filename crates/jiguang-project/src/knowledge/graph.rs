@@ -17,7 +17,7 @@ pub(super) fn location(path: &str, s: &Symbol) -> String {
 }
 
 impl Knowledge {
-    fn manifest(&self, file: &str) -> Option<&Facts> {
+    pub(super) fn manifest(&self, file: &str) -> Option<&Facts> {
         std::path::Path::new(file)
             .ancestors()
             .skip(1)
@@ -30,7 +30,7 @@ impl Knowledge {
 
     pub(super) fn walk<'a>(&'a self, query: &[String]) -> Walk<'a> {
         let mut walk = Walk::default();
-        let mut definitions = BTreeMap::<&str, Vec<&str>>::new();
+        let mut definitions = BTreeMap::<&str, Vec<(&str, &Symbol)>>::new();
         let packages = self
             .files
             .keys()
@@ -44,7 +44,9 @@ impl Knowledge {
                 walk.roots.insert(path);
             }
             for s in &f.symbols {
-                definitions.entry(&s.name).or_default().push(path);
+                if s.kind != "export" {
+                    definitions.entry(&s.name).or_default().push((path, s));
+                }
                 for name in &s.uses {
                     incoming.entry(name).or_default().push((path, s));
                 }
@@ -61,15 +63,18 @@ impl Knowledge {
             }
             walk.affected.insert(key.clone(), (path, s, via));
             for (next, target) in incoming.get(&*s.name).into_iter().flatten() {
-                if !visible(packages[next], packages[path]) {
+                if !symbol_visible(packages[next], packages[path], s) {
                     continue;
                 }
-                if definitions[s.name.as_str()]
-                    .iter()
-                    .filter(|f| visible(packages[next], packages[*f]))
+                // An external re-export may have no indexed definition.
+                if definitions
+                    .get(s.name.as_str())
+                    .into_iter()
+                    .flatten()
+                    .filter(|(f, def)| symbol_visible(packages[next], packages[f], def))
                     .take(2)
                     .count()
-                    > 1
+                    != 1
                 {
                     walk.ambiguous.insert(&s.name);
                     continue;
@@ -158,7 +163,19 @@ impl Knowledge {
     }
 }
 
-fn visible(caller: Option<&Facts>, source: Option<&Facts>) -> bool {
+/// Cross-package calls require a public item. This is a necessary condition,
+/// not full Rust name resolution (e.g. traits, re-exports and module visibility).
+pub(super) fn symbol_visible(
+    caller: Option<&Facts>,
+    source: Option<&Facts>,
+    symbol: &Symbol,
+) -> bool {
+    visible(caller, source)
+        && (symbol.signals.public
+            || caller.and_then(|f| f.package.as_ref()) == source.and_then(|f| f.package.as_ref()))
+}
+
+pub(super) fn visible(caller: Option<&Facts>, source: Option<&Facts>) -> bool {
     match (caller, source) {
         (Some(c), Some(s)) => {
             c.package == s.package

@@ -289,6 +289,80 @@ impl Workspace {
         Ok((base, paths.into_iter().collect()))
     }
 
+    /// Read only Git blobs, without checking out another tree or invoking textconv.
+    /// Keep the index side even if an unstaged edit undoes a staged change.
+    pub fn project_versions(
+        &self,
+        base: Option<&str>,
+        path: &str,
+        work: &WorkControl,
+    ) -> Result<(Option<String>, Option<String>), String> {
+        let path = Path::new(path);
+        if path.is_absolute()
+            || path
+                .components()
+                .any(|c| !matches!(c, std::path::Component::Normal(_)))
+        {
+            return Err("Expected a relative Git path.".into());
+        }
+        let path = path.to_str().ok_or("Expected UTF-8")?;
+        let oid = |args: &[&str], index: bool| -> Result<Option<String>, String> {
+            let (bytes, _) = git_output(&self.root, args, 4096, false, work)?;
+            let header = bytes.split(|b| *b == b'\t').next().unwrap_or_default();
+            let fields = std::str::from_utf8(header)
+                .map_err(|e| e.to_string())?
+                .split_whitespace()
+                .collect::<Vec<_>>();
+            if index && !bytes.is_empty() && fields.get(2) != Some(&"0") {
+                return Err("Unmerged Git index".into());
+            }
+            Ok(fields
+                .get(if index { 1 } else { 2 })
+                .filter(|_| matches!(fields.first(), Some(&"100644" | &"100755")))
+                .map(|s| s.to_string()))
+        };
+        let blob = |id: &str| -> Result<String, String> {
+            let (bytes, _) = git_output(
+                &self.root,
+                &["cat-file", "blob", id],
+                1024 * 1024,
+                false,
+                work,
+            )?;
+            String::from_utf8(bytes).map_err(|e| e.to_string())
+        };
+        let before = match base {
+            Some(id)
+                if matches!(id.len(), 40 | 64) && id.bytes().all(|b| b.is_ascii_hexdigit()) =>
+            {
+                oid(
+                    &["--literal-pathspecs", "ls-tree", "-z", id, "--", path],
+                    false,
+                )?
+            }
+            Some(_) => return Err("Expected a pinned commit ID".into()),
+            None => None,
+        };
+        let staged = oid(
+            &[
+                "--literal-pathspecs",
+                "ls-files",
+                "--stage",
+                "-z",
+                "--",
+                path,
+            ],
+            true,
+        )?;
+        let old = before.as_deref().map(blob).transpose()?;
+        let index = if staged == before {
+            old.clone()
+        } else {
+            staged.as_deref().map(blob).transpose()?
+        };
+        Ok((old, index))
+    }
+
     fn resolve_commit(&self, name: &str, work: &WorkControl) -> Result<String, String> {
         if name.trim().is_empty() || name.starts_with('-') {
             return Err("Expected a Git base commit.".into());

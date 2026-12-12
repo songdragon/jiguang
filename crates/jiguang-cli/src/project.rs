@@ -14,7 +14,9 @@ pub(crate) enum Command {
     Index,
     /// Trace file, name or file#qualified::name to callers, tests, docs and commits.
     Trace { query: String },
-    /// Print a reviewable catalog draft for indexed Rust library tests. No grants.
+    /// Rank related tests and inspect coverage gaps. Does not run any check.
+    Discover(Discover),
+    /// Print a reviewable catalog draft for indexed Cargo tests. No grants.
     Suggest { query: Option<String> },
     /// Emit a redacted snapshot gate for CI. Non-zero unless mapped and verified.
     Gate {
@@ -45,7 +47,11 @@ pub(crate) enum Command {
         base: Option<String>,
     },
     /// Trace a file back to requirements, decisions and downstream checks.
-    Why { path: String },
+    Why {
+        path: String,
+        #[arg(long)]
+        recommendations: bool,
+    },
     /// Show the exact current project brief for an agent (ID, changed, all).
     Brief {
         #[arg(default_value = "all")]
@@ -77,6 +83,30 @@ pub(crate) enum Command {
         #[arg(long, required = true)]
         confirmed_stopped: bool,
     },
+}
+
+#[derive(clap::Args)]
+pub(crate) struct Discover {
+    #[arg(long, value_name = "COMMIT")]
+    base: Option<String>,
+    /// Limit to one path. With a clean path, inspect all its symbols.
+    #[arg(long)]
+    path: Option<String>,
+    /// Hide the fact that tests were edited in the current change.
+    #[arg(long)]
+    production_only: bool,
+    /// Show the first three distinct checks instead of the full JSON report.
+    #[arg(long, conflicts_with = "select")]
+    summary: bool,
+    /// Store a preference, without registering commands.
+    #[arg(long,value_parser=["saved","dismissed","deferred","reset"],requires="select",conflicts_with="confirm")]
+    decision: Option<String>,
+    /// Preview merging one or more suggestion IDs.
+    #[arg(long, value_delimiter = ',')]
+    select: Vec<String>,
+    /// Confirm a displayed preview digest. Does not execute the checks.
+    #[arg(long, requires = "select")]
+    confirm: Option<String>,
 }
 
 #[derive(Subcommand)]
@@ -180,19 +210,96 @@ pub(crate) async fn dispatch(
         inspect(command, workspace, work).await?;
         return Ok(None);
     }
+    if let Command::Discover(options) = command {
+        return discover(options, workspace, work).await.map(|()| None);
+    }
+    if let Command::Why {
+        path,
+        recommendations: true,
+    } = command
+    {
+        return explain(workspace, &path, work).await.map(|()| None);
+    }
+    registered(command, workspace, work).await
+}
+
+async fn discover(
+    options: Discover,
+    workspace: &Workspace,
+    work: &WorkControl,
+) -> Result<(), String> {
+    let index = Knowledge::load(workspace, work).await?;
+    let result = index
+        .discover(
+            workspace,
+            options.base.as_deref(),
+            options.path.as_deref(),
+            options.production_only,
+            work,
+        )
+        .await?;
+    if options.summary {
+        print!("{}", safe(&result.summary()));
+    } else if let Some(decision) = options.decision {
+        print_json(
+            &result
+                .decide(workspace, &decision, &options.select, work)
+                .await?,
+        )?;
+    } else if !options.select.is_empty() {
+        print_json(
+            &result
+                .propose(workspace, &options.select, options.confirm.as_deref(), work)
+                .await?,
+        )?;
+    } else {
+        print_json(&result)?;
+    }
+    Ok(())
+}
+async fn explain(workspace: &Workspace, path: &str, work: &WorkControl) -> Result<(), String> {
+    let index = Knowledge::load(workspace, work).await?;
+    let suggestions = index
+        .discover(workspace, None, Some(path), false, work)
+        .await?;
+    let registered = Project::registered(workspace)?;
+    let known = registered
+        .as_ref()
+        .and_then(|p| p.why(path).ok())
+        .unwrap_or_default();
+    print_json(&serde_json::json!({"registered":known,"recommendations":suggestions}))?;
+    Ok(())
+}
+
+async fn registered(
+    command: Command,
+    workspace: &Workspace,
+    work: &WorkControl,
+) -> Result<Option<RunOutcome>, String> {
     let project = Project::open(workspace)?;
     match command {
         Command::Engine(command) => configure(&project, command)?,
         Command::Gate { base } => return gate(&project, base.as_deref(), work).await,
         Command::Review { base } => {
-            print_json(&project.review(&project.gate_since(base.as_deref(), work).await?, work)?)?
+            let report = project.gate_since(base.as_deref(), work).await?;
+            let mut view = project.review(&report, work)?;
+            let index = Knowledge::load(workspace, work).await?;
+            let suggestions = index
+                .discover(workspace, report.base.as_deref(), None, false, work)
+                .await?;
+            if !suggestions.matches_report(&report) {
+                return Err("Refresh this review after workspace changes.".into());
+            }
+            view["recommendations"] =
+                serde_json::to_value(suggestions).map_err(|e| e.to_string())?;
+            print_json(&view)?
         }
         Command::Status { json } => display(&project, &project.report(work).await?, json)?,
         Command::Show { revision } => {
             print_json(&project.definition(revision.unwrap_or(project.revision()))?)?
         }
         Command::History { id, limit } => print_json(&project.history(id.as_deref(), limit)?)?,
-        Command::Why { path } => print_json(&project.why(&path)?)?,
+        Command::Why { path, .. } => print_json(&project.why(&path)?)?,
         Command::Brief { selector } => println!(
             "{}",
             safe(&project.brief(&project.report(work).await?, &selector)?)
@@ -212,7 +319,8 @@ pub(crate) async fn dispatch(
         Command::Reconcile { .. } => {
             return Err("Confirm the native process has stopped first.".into());
         }
-        Command::Register { .. }
+        Command::Discover(_)
+        | Command::Register { .. }
         | Command::Index
         | Command::Suggest { .. }
         | Command::Trace { .. }
@@ -287,6 +395,10 @@ pub(crate) async fn today(
         println!("Workbench: {}", safe(&p.engine_status()?));
     }
     print!("{}", safe(&index.today(ws, project.as_ref(), work)?));
+    print!(
+        "{}",
+        safe(&index.discover(ws, None, None, false, work).await?.summary())
+    );
     Ok(None)
 }
 

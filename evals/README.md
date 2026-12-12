@@ -133,3 +133,9 @@ python3.11 evals/release_candidate.py \
 ```
 
 交叉构建可传入 `--target`、目标链接器及相应的 `--cc`、`--cxx` 和 `--ar`，并在目标系统使用生成的 `jiguang` 运行独立验收。发布与运行回执见 [生产候选评估](../docs/tasks/foundations/release-baseline.md)。
+
+## 项目关联推荐
+
+在包含历史提交的完整吉光仓库执行 `cargo build --release -p jiguang-cli --locked --offline` 和 `python3 -B evals/discovery.py`。脚本创建独立的本地克隆和数据目录，使用当前 Release 读取不同历史版本，不运行历史项目里的测试或脚本。缺少原始提交时需要完整历史才能比较，脚本不会去远端补拉。
+
+第一组检查 JG-0342 的变更路径、目标名、无登记变动、冷启动和热读取，并在隐藏任务总结和测试变更加分后核对四条关联。第二组按事先选定的 10 个提交、查询文件、参考测试名，比较整文件默认候选列表与推荐前两项，并用 `--production-only` 复算取消测试变更加分后的名次。标签放在评分器和任务记录里，不进入项目发现的输入。这里衡量指定测试的找回能力，不衡量覆盖率、模型编码效果或测试通过率。具体命中和漏项见 [JG-0343](../docs/tasks/JG-0343-behavior-discovery/README.md)。
