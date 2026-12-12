@@ -8,6 +8,7 @@
       <sourceFolder url="file://$MODULE_DIR$/crates/jiguang-core/tests" isTestSource="true" />
       <sourceFolder url="file://$MODULE_DIR$/crates/jiguang-platform/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/crates/jiguang-platform/tests" isTestSource="true" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/jiguang-platform/examples" isTestSource="false" />
       <excludeFolder url="file://$MODULE_DIR$/target" />
     </content>
     <orderEntry type="inheritedJdk" />

@@ -8,6 +8,7 @@ use crate::{
         checkpoint::{ContextCheckpoint, final_file_read_batch},
         same_batch,
     },
+    memory::DocumentReference,
     model::{
         CachePrefixTrace, CacheUsage, InputSample, ModelError, ModelErrorKind, ReplayRef,
         TokenReservation, Usage,
@@ -32,9 +33,13 @@ pub enum Event {
         task: Task,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         initial_run_settings: Option<RunSettings>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        documents: Vec<DocumentReference>,
     },
     TaskRevised {
         task: Task,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        documents: Option<Vec<DocumentReference>>,
     },
     RunStarted {
         run: Run,
@@ -44,6 +49,8 @@ pub enum Event {
     },
     ModelStarted {
         attempt: u64,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        presented_source: Vec<crate::memory::PresentedSource>,
         input_bytes: usize,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         tool_recovery_batch: Option<String>,
@@ -71,6 +78,8 @@ pub enum Event {
         calls: Vec<PlannedTool>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         assistant_replay: Option<ReplayRef>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        grounded_on: Option<Snapshot>,
     },
     ToolBatchSkipped {
         batch_id: String,
@@ -157,6 +166,7 @@ pub struct PendingBatch {
     pub id: String,
     pub calls: Vec<PlannedTool>,
     pub next: usize,
+    pub(crate) grounded_on: Option<Snapshot>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -171,6 +181,17 @@ pub struct Envelope {
 }
 
 pub trait EventStore {
+    /// Metered work must stop on a missing receipt before executing any reply tools.
+    fn requires_usage_receipt(&self) -> bool {
+        false
+    }
+
+    /// A durable store can decline a model-start transaction without sending it.
+    /// Other write failures must propagate as storage errors.
+    fn request_denied(&self, _reason: &str) -> bool {
+        false
+    }
+
     fn append(
         &mut self,
         task_id: &str,
@@ -178,6 +199,18 @@ pub trait EventStore {
         run_id: Option<&str>,
         event: &Event,
     ) -> Result<Envelope, String>;
+    /// Atomically append consecutive events. Production stores must commit all
+    /// events or leave the task's version and history unchanged.
+    fn append_batch(
+        &mut self,
+        _task_id: &str,
+        _expected_version: u64,
+        _run_id: Option<&str>,
+        _events: &[Event],
+    ) -> Result<Vec<Envelope>, String> {
+        Err("This event store does not support atomic model tool batches.".into())
+    }
+
     fn read(&self, task_id: &str, after: u64) -> Result<Vec<Envelope>, String>;
 }
 
@@ -253,6 +286,7 @@ pub struct Ledger {
     pub run_attempts: u64,
     pub run_tokens: u64,
     previous_accounted_tokens: u64,
+    accounted_directions: Usage,
     run_estimated_tokens: u64,
     run_unmeasured_requests: u64,
     pending_reservation: Option<TokenReservation>,
@@ -273,6 +307,7 @@ pub struct Ledger {
     pub(crate) source_history_start: usize,
     resumed_discovery_start: Option<usize>,
     revision_history_start: usize,
+    documents: Vec<DocumentReference>,
 }
 
 impl Ledger {
@@ -281,7 +316,17 @@ impl Ledger {
         task: Task,
         initial_run_settings: Option<RunSettings>,
     ) -> Result<Self, String> {
+        Self::create_with_documents(store, task, initial_run_settings, Vec::new())
+    }
+
+    pub fn create_with_documents(
+        store: &mut impl EventStore,
+        task: Task,
+        initial_run_settings: Option<RunSettings>,
+        documents: Vec<DocumentReference>,
+    ) -> Result<Self, String> {
         task.validate()?;
+        DocumentReference::validate_all(&documents)?;
         let id = task.id.clone();
         Self::replay(vec![store.append(
             &id,
@@ -290,6 +335,7 @@ impl Ledger {
             &Event::TaskCreated {
                 task,
                 initial_run_settings,
+                documents,
             },
         )?])
     }
@@ -303,6 +349,7 @@ impl Ledger {
         let Event::TaskCreated {
             task,
             initial_run_settings,
+            documents,
         } = first.event
         else {
             return Err("Task history does not start with task_created.".into());
@@ -310,8 +357,10 @@ impl Ledger {
         if first.task_id != task.id {
             return Err("Task ID differs from its event stream.".into());
         }
+        DocumentReference::validate_all(&documents)?;
         let mut ledger = Self {
             task,
+            documents,
             version: 1,
             initial_run_settings,
             run: None,
@@ -332,6 +381,7 @@ impl Ledger {
             run_attempts: 0,
             run_tokens: 0,
             previous_accounted_tokens: 0,
+            accounted_directions: Usage::default(),
             run_estimated_tokens: 0,
             run_unmeasured_requests: 0,
             pending_reservation: None,
@@ -364,6 +414,10 @@ impl Ledger {
     }
 
     /// Prefer the last actual run. A task interrupted during setup can use its original settings.
+    pub fn documents(&self) -> &[DocumentReference] {
+        &self.documents
+    }
+
     pub fn resume_settings(&self) -> Option<RunSettings> {
         self.run
             .as_ref()
@@ -393,6 +447,51 @@ impl Ledger {
             .saturating_add(self.accounted_tokens())
     }
 
+    pub(crate) fn pending_token_reservation(&self) -> Option<TokenReservation> {
+        self.pending_reservation
+    }
+
+    pub(crate) fn settled_directional_usage(&self) -> Usage {
+        self.accounted_directions
+    }
+
+    pub(crate) fn task_directional_usage(&self) -> Usage {
+        let held = self
+            .pending_reservation
+            .map_or(Usage::default(), Self::reserved_directions);
+        Usage {
+            input_tokens: self
+                .accounted_directions
+                .input_tokens
+                .saturating_add(held.input_tokens),
+            output_tokens: self
+                .accounted_directions
+                .output_tokens
+                .saturating_add(held.output_tokens),
+        }
+    }
+
+    fn reserved_directions(reservation: TokenReservation) -> Usage {
+        Usage {
+            input_tokens: reservation.input.tokens,
+            output_tokens: reservation.output_tokens,
+        }
+    }
+
+    fn account_directions(&mut self, usage: Option<Usage>, reservation: Option<TokenReservation>) {
+        let measured = usage
+            .or_else(|| reservation.map(Self::reserved_directions))
+            .unwrap_or_default();
+        self.accounted_directions.input_tokens = self
+            .accounted_directions
+            .input_tokens
+            .saturating_add(measured.input_tokens);
+        self.accounted_directions.output_tokens = self
+            .accounted_directions
+            .output_tokens
+            .saturating_add(measured.output_tokens);
+    }
+
     fn validate_context_checkpoint(&self, checkpoint: &ContextCheckpoint) -> Result<(), String> {
         if checkpoint.event_cursor != self.version
             || checkpoint.task_revision != self.task.revision
@@ -414,18 +513,24 @@ impl Ledger {
         let (previous, previous_native) = self.context_checkpoint.as_ref().map_or((0, 0), |item| {
             (item.through_exchange, item.native_history_start)
         });
-        if native_from != self.history.len()
+        if native_from > self.history.len()
+            || native_from < previous_native
             || through > native_from
             || through < previous
             || (through == previous && native_from <= previous_native)
         {
             return false;
         }
-        if through == native_from {
+        if through == self.history.len() {
             return through > previous
                 && final_file_read_batch(&self.history[previous..]).is_some();
         }
-        through == 0 || !same_batch(&self.history[through - 1], &self.history[through])
+        let boundary = |index| {
+            index == 0
+                || index == self.history.len()
+                || !same_batch(&self.history[index - 1], &self.history[index])
+        };
+        boundary(through) && boundary(native_from)
     }
 
     pub fn record(
@@ -435,8 +540,11 @@ impl Ledger {
         on_event: &mut impl FnMut(&Envelope),
     ) -> Result<(), String> {
         let run_id = match &event {
-            Event::TaskRevised { task } => {
+            Event::TaskRevised { task, documents } => {
                 self.validate_revision(task)?;
+                if let Some(documents) = documents {
+                    DocumentReference::validate_all(documents)?;
+                }
                 None
             }
             Event::RunStarted { run } => Some(run.id.as_str()),
@@ -449,6 +557,33 @@ impl Ledger {
         let envelope = store.append(&self.task.id, self.version, run_id, &event)?;
         on_event(&envelope);
         self.apply(envelope)
+    }
+
+    pub(crate) fn record_model_batch(
+        &mut self,
+        store: &mut impl EventStore,
+        settlement: Event,
+        batch: Event,
+        on_event: &mut impl FnMut(&Envelope),
+    ) -> Result<(), String> {
+        let Event::ToolBatchAccepted {
+            batch_id,
+            calls,
+            assistant_replay,
+            ..
+        } = &batch
+        else {
+            return Err("Expected a model tool batch.".into());
+        };
+        self.validate_tool_batch(batch_id, calls, assistant_replay.as_ref())?;
+        let run_id = self.run.as_ref().map(|run| run.id.as_str());
+        let envelopes =
+            store.append_batch(&self.task.id, self.version, run_id, &[settlement, batch])?;
+        for envelope in envelopes {
+            on_event(&envelope);
+            self.apply(envelope)?;
+        }
+        Ok(())
     }
 
     fn settle_output_limit(
@@ -515,8 +650,12 @@ impl Ledger {
         }
         match envelope.event {
             Event::TaskCreated { .. } => return Err("Duplicate task creation.".into()),
-            Event::TaskRevised { task } => {
+            Event::TaskRevised { task, documents } => {
                 self.validate_revision(&task)?;
+                if let Some(documents) = documents {
+                    DocumentReference::validate_all(&documents)?;
+                    self.documents = documents;
+                }
                 self.task = task;
                 self.revision_history_start = self.history.len();
                 self.tool_recovery = RecoveryProgress::default();
@@ -574,6 +713,22 @@ impl Ledger {
                 self.previous_accounted_tokens = self
                     .previous_accounted_tokens
                     .saturating_add(self.accounted_tokens());
+                if let Some(batch) = &mut self.pending_batch
+                    && !self.run.as_ref().is_some_and(|previous| {
+                        run.resumed_from.as_deref() == Some(previous.id.as_str())
+                            && previous.task_revision == run.task_revision
+                            && previous.profile == run.profile
+                            && previous.model == run.model
+                            && previous.client == run.client
+                            && previous.granted_commands == run.granted_commands
+                            && previous.user_input == run.user_input
+                            && previous.format_on_closeout == run.format_on_closeout
+                            && previous.review_before_completion == run.review_before_completion
+                    })
+                {
+                    batch.grounded_on = None;
+                }
+                self.account_directions(None, self.pending_reservation);
                 self.run = Some(run);
                 self.report = None;
                 self.run_attempts = 0;
@@ -624,6 +779,7 @@ impl Ledger {
                 ..
             } => {
                 let reservation = self.pending_reservation.take();
+                self.account_directions(usage, reservation);
                 self.input_calibration.record(
                     input_sample,
                     usage,
@@ -674,7 +830,8 @@ impl Ledger {
                 batch_id,
                 calls,
                 assistant_replay,
-            } => self.accept_tool_batch(batch_id, calls, assistant_replay)?,
+                grounded_on,
+            } => self.accept_tool_batch(batch_id, calls, assistant_replay, grounded_on)?,
             Event::ToolBatchSkipped { batch_id, reason } => {
                 self.skip_tool_batch(batch_id, reason)?
             }
@@ -838,6 +995,19 @@ impl Ledger {
             })
     }
 
+    /// A generic command can succeed even if an attempted edit was refused.
+    pub(crate) fn unresolved_edit(&self) -> bool {
+        self.run
+            .as_ref()
+            .is_some_and(|run| run.profile == crate::profile::ProfileId::Adaptive)
+            && !self
+                .task
+                .acceptance_criteria
+                .iter()
+                .any(|c| c.is_behavior())
+            && completion::unresolved_edit(self.revision_history())
+    }
+
     /// A lost owner leaves the verification receipts durable even if the run
     /// could not save a final workspace snapshot.
     pub fn has_interrupted_verified_snapshot(&self, snapshot: &Snapshot) -> bool {
@@ -848,6 +1018,7 @@ impl Ledger {
             _ => false,
         };
         interrupted
+            && !self.unresolved_edit()
             && self
                 .run
                 .as_ref()

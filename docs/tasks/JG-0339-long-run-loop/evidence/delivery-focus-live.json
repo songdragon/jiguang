@@ -1,0 +1,877 @@
+{
+  "driver_sha256": "eda402330bd7f16c46c57bf293263d7c66a91b407f58de2f23f9c1ba925b6814",
+  "meter_sha256": "1a652610c24b98757b58b5f71652a5956d05c450c42be0d64fe19878e25b524f",
+  "freeze_sha256": "7ec7196ae24fc0ff3140f7f191b71c233457e10828129fb62a5015dfe1fa171e",
+  "plan_sha256": "dd9c0b50759fa0abc63c1dabdad6026c18fb4509fbccaadc451ce57ccd1b4800",
+  "limits": {
+    "input": 1080000,
+    "output": 120000,
+    "output_per_request": 32768,
+    "seconds": 3000,
+    "steps": 1000,
+    "tools": 100
+  },
+  "currency_caps": {
+    "CNY": "12",
+    "USD": "0.80"
+  },
+  "started_at": "2026-12-09T17:02:46.445+00:00",
+  "updated_at": "2026-12-09T17:04:49.562+00:00",
+  "series_stop": null,
+  "meets_commit_gate": false,
+  "runs": [
+    {
+      "model": "deepseek-flash",
+      "before": {
+        "outcome": "budget_exhausted",
+        "stop": null,
+        "first_effective_write": {
+          "event": 77,
+          "paths": [
+            "crates/jiguang-core/src/event.rs"
+          ],
+          "round": 12
+        },
+        "first_compile_pass_after_write": 15,
+        "first_snapshotted_behavior_pass_after_write": 15,
+        "first_cli_dispatch": 15,
+        "first_cli_write": null,
+        "verified_on_final": [
+          "compile"
+        ],
+        "judge": {
+          "build": true,
+          "clippy": true,
+          "format": false,
+          "regression": true
+        },
+        "hidden_passed": 5,
+        "hidden_total": 11,
+        "independent_passed": false,
+        "independent_outcome": "isolated_rust_judge",
+        "usage": {
+          "sent": 26,
+          "settled": 26,
+          "input": 1057911,
+          "output": 38472,
+          "cache_read": 812160,
+          "cache_write": 0,
+          "currency": "USD",
+          "fee": "0.062382330",
+          "held": null
+        }
+      },
+      "after": {
+        "outcome": "progress_stalled",
+        "stop": null,
+        "runtime_message": "Three consecutive tool batches yielded no new evidence.",
+        "resolved_models": [
+          "deepseek-flash"
+        ],
+        "first_effective_write": null,
+        "first_compile_pass_after_write": null,
+        "first_snapshotted_behavior_pass_after_write": null,
+        "first_cli_dispatch": null,
+        "first_cli_write": null,
+        "verified_on_final": [],
+        "judge": {},
+        "hidden_passed": 0,
+        "hidden_total": 0,
+        "independent_passed": false,
+        "independent_outcome": "empty_patch",
+        "patch_bytes": 0,
+        "passed": false,
+        "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "usage": {
+          "sent": 18,
+          "settled": 18,
+          "input": 134490,
+          "output": 3339,
+          "cache_read": 80000,
+          "cache_write": 0,
+          "currency": "USD",
+          "fee": "0.010416900",
+          "held": null
+        },
+        "per_round": [
+          {
+            "round": 1,
+            "terminal": true,
+            "http_status": 200,
+            "input": 4233,
+            "output": 79,
+            "cache_read": 4096,
+            "cache_write": 0,
+            "fee": "0.000080238",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "74af6e4f0c74509181a0993b05dc33a10f3b14cfe5a5bf9c54ab65eaaf25b241",
+            "response_sha256": "2116fe57cbc9259de577f990c22cd86b4fea9a73c8ec47c9b9d93bbc3ad86f17",
+            "result": "forwarded_to_messages_decoder",
+            "window_input_estimate": 8779,
+            "proxy_input_reserved": 9105,
+            "request_bytes": 15513
+          },
+          {
+            "round": 2,
+            "terminal": true,
+            "http_status": 200,
+            "input": 4488,
+            "output": 37,
+            "cache_read": 3968,
+            "cache_write": 0,
+            "fee": "0.000112104",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "a89b94045bf9f8e9593724cfdc117ec1c4c12043363ab628c13914f6898cd6d6",
+            "response_sha256": "b2b6463287b290f006d598cb285e87b17efc8374be0dd11cffe1725c5900b7d8",
+            "result": "forwarded_to_messages_decoder",
+            "window_input_estimate": 9508,
+            "proxy_input_reserved": 9860,
+            "request_bytes": 16849
+          },
+          {
+            "round": 3,
+            "terminal": true,
+            "http_status": 200,
+            "input": 4657,
+            "output": 52,
+            "cache_read": 4224,
+            "cache_write": 0,
+            "fee": "0.000108822",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "75c8233afae4b90b2447cb4c7169bd8272af9ef0de640369b61cf5ebb23770f4",
+            "response_sha256": "c10d5bc903334721b03778715e20fa9e59b9a0eeaddb202cba1febb336db1b57",
+            "result": "forwarded_to_messages_decoder",
+            "window_input_estimate": 9996,
+            "proxy_input_reserved": 10366,
+            "request_bytes": 17740
+          },
+          {
+            "round": 4,
+            "terminal": true,
+            "http_status": 200,
+            "input": 4843,
+            "output": 90,
+            "cache_read": 4608,
+            "cache_write": 0,
+            "fee": "0.000103074",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "206e601b5a02f076759ea2cd0d1963840d00ccbe4ecb9ee52ef325d88e31b245",
+            "response_sha256": "8305d14b07803ce0c9454ae7930c8a0f6803d80cfa9c2697631d4b5a0f39e7db",
+            "result": "forwarded_to_messages_decoder",
+            "window_input_estimate": 10534,
+            "proxy_input_reserved": 10922,
+            "request_bytes": 18732
+          },
+          {
+            "round": 5,
+            "terminal": true,
+            "http_status": 200,
+            "input": 6098,
+            "output": 115,
+            "cache_read": 4736,
+            "cache_write": 0,
+            "fee": "0.000287508",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "ff4fe7d3b2c06d931fdfd24f8fd45dcc58505c480318520fb0b44b688a86a417",
+            "response_sha256": "195616eb6e29a3fceed77fa79f3b83233342a063be313f01e9f5a785b78fa5fa",
+            "result": "forwarded_to_messages_decoder",
+            "window_input_estimate": 12911,
+            "proxy_input_reserved": 13383,
+            "request_bytes": 23253
+          },
+          {
+            "round": 6,
+            "terminal": true,
+            "http_status": 200,
+            "input": 8262,
+            "output": 165,
+            "cache_read": 6016,
+            "cache_write": 0,
+            "fee": "0.000453948",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "3c6e430ba89a3071a9d83080366a861ea2a8364752f05dea7804ab2eadd94373",
+            "response_sha256": "d554cd147af14207362a5b711431a1deb29a4583a3816ede7ea24b2ef77ee123",
+            "result": "forwarded_to_messages_decoder",
+            "window_input_estimate": 17024,
+            "proxy_input_reserved": 17641,
+            "request_bytes": 30996
+          },
+          {
+            "round": 7,
+            "terminal": true,
+            "http_status": 200,
+            "input": 7790,
+            "output": 91,
+            "cache_read": 3968,
+            "cache_write": 0,
+            "fee": "0.000639804",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "4d0821328990e979e40a674d6b2b43fcb5b5c98e475135b5214a41d675ed2266",
+            "response_sha256": "a106dbc2af240084d3724f514fcc5f725d83f994f8f548d4994b0cc8d4981f42",
+            "result": "forwarded_to_messages_decoder",
+            "window_input_estimate": 14875,
+            "proxy_input_reserved": 15417,
+            "request_bytes": 28450
+          },
+          {
+            "round": 8,
+            "terminal": true,
+            "http_status": 200,
+            "input": 8675,
+            "output": 265,
+            "cache_read": 3968,
+            "cache_write": 0,
+            "fee": "0.000876954",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "510710f9127d0456f8c186a2d8021d46c7dc132f060161c5a681ef30994ad766",
+            "response_sha256": "967e1b1ff7bff0302f1e16b8b0109252a7f3cfdae068cea475246ab6512c9911",
+            "result": "forwarded_to_messages_decoder",
+            "window_input_estimate": 16649,
+            "proxy_input_reserved": 17253,
+            "request_bytes": 31747
+          },
+          {
+            "round": 9,
+            "terminal": true,
+            "http_status": 200,
+            "input": 8361,
+            "output": 274,
+            "cache_read": 3968,
+            "cache_write": 0,
+            "fee": "0.000835254",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "df915b484f01140b4fefb3eaaf904c10ac9ee0106ce945db3041583880790fde",
+            "response_sha256": "69879ae7c0c684c7a1fb53a4d8e2e09a5ec995ea1b635ca22f7c24e88824e155",
+            "result": "forwarded_to_messages_decoder",
+            "window_input_estimate": 15517,
+            "proxy_input_reserved": 16081,
+            "request_bytes": 29675
+          },
+          {
+            "round": 10,
+            "terminal": true,
+            "http_status": 200,
+            "input": 8374,
+            "output": 224,
+            "cache_read": 4096,
+            "cache_write": 0,
+            "fee": "0.000788388",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "66a6f70e4181b36679d53b58f225f73bbc93601537f79521a269ab792c732416",
+            "response_sha256": "153ce969008f7daccac92c3a35e1228c1b31bd83327485292d0bf1891f46331c",
+            "result": "forwarded_to_messages_decoder",
+            "window_input_estimate": 15554,
+            "proxy_input_reserved": 16120,
+            "request_bytes": 29919
+          },
+          {
+            "round": 11,
+            "terminal": true,
+            "http_status": 200,
+            "input": 8421,
+            "output": 253,
+            "cache_read": 4096,
+            "cache_write": 0,
+            "fee": "0.000812838",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "a3817491ad2fe0f2cfd0b54fc792b17c0bebccaf2d4a73b93c9d12d368b01270",
+            "response_sha256": "471c64f0d77ecbbb64f1721da69f189e0fdbf4d31ec0ac5e1403da30c027c8fa",
+            "result": "forwarded_to_messages_decoder",
+            "window_input_estimate": 15578,
+            "proxy_input_reserved": 16144,
+            "request_bytes": 29910
+          },
+          {
+            "round": 12,
+            "terminal": true,
+            "http_status": 200,
+            "input": 9817,
+            "output": 307,
+            "cache_read": 3968,
+            "cache_write": 0,
+            "fee": "0.001073454",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "ed71efa9fc1618c1969207561819a7cf397d84952be0da34dc0679018148d386",
+            "response_sha256": "ca03acfaed14ca18f5a148df81da79975db6bdf09f3f98f2da6cac78a0d58434",
+            "result": "forwarded_to_messages_decoder",
+            "window_input_estimate": 18313,
+            "proxy_input_reserved": 18975,
+            "request_bytes": 35149
+          },
+          {
+            "round": 13,
+            "terminal": true,
+            "http_status": 200,
+            "input": 8483,
+            "output": 174,
+            "cache_read": 4096,
+            "cache_write": 0,
+            "fee": "0.000774738",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "39f38018b1775d869170b0fd9ba89564e053373be595709ed23773d1be33a7d9",
+            "response_sha256": "38959f1369555b4d6cb0eb110461a88629cfc2dd56b0eaf0effdf6977472cec8",
+            "result": "forwarded_to_messages_decoder",
+            "window_input_estimate": 15797,
+            "proxy_input_reserved": 16371,
+            "request_bytes": 30192
+          },
+          {
+            "round": 14,
+            "terminal": true,
+            "http_status": 200,
+            "input": 8423,
+            "output": 222,
+            "cache_read": 4096,
+            "cache_write": 0,
+            "fee": "0.000794538",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "3968d0d530901aab8b7acbbd75ecb3f4ce037301ef38141610f424bcc39a7484",
+            "response_sha256": "73850dbb10ef7b5f75ffa28201f8ea71a13cdb5acf44c927e75b2c272cb4b115",
+            "result": "forwarded_to_messages_decoder",
+            "window_input_estimate": 15578,
+            "proxy_input_reserved": 16144,
+            "request_bytes": 29910
+          },
+          {
+            "round": 15,
+            "terminal": true,
+            "http_status": 200,
+            "input": 8611,
+            "output": 203,
+            "cache_read": 7936,
+            "cache_write": 0,
+            "fee": "0.000246858",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "538d96c95580caa4491b809866fd12c7eef8a7e3fb5232772a290dbb6ec83ef0",
+            "response_sha256": "3d23ea1eea5553d9899150f32a6e8d9646c4b76b355b6af5dc8318d71f62ef98",
+            "result": "forwarded_to_messages_decoder",
+            "window_input_estimate": 15869,
+            "proxy_input_reserved": 16445,
+            "request_bytes": 30530
+          },
+          {
+            "round": 16,
+            "terminal": true,
+            "http_status": 200,
+            "input": 8183,
+            "output": 232,
+            "cache_read": 3968,
+            "cache_write": 0,
+            "fee": "0.000783354",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "06772542190ed7049dfdce2c13753767f2edc7ef7ab3db42f9a39822b438411f",
+            "response_sha256": "77a0695d7426a5bdf5d96b63fea7229180ff99c26ac9c6c7efdab0e4061a8b4a",
+            "result": "forwarded_to_messages_decoder",
+            "window_input_estimate": 15417,
+            "proxy_input_reserved": 15978,
+            "request_bytes": 29630
+          },
+          {
+            "round": 17,
+            "terminal": true,
+            "http_status": 200,
+            "input": 8338,
+            "output": 255,
+            "cache_read": 4096,
+            "cache_write": 0,
+            "fee": "0.000801588",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "7a2b52fd50723b7e97646749ce6f991545504ab6ad917670bbf7d4d38e0e2898",
+            "response_sha256": "3c2fd22313a06371ca90387cf71f87773927376b668ca5dbbd473464b8fd80cc",
+            "result": "forwarded_to_messages_decoder",
+            "window_input_estimate": 15464,
+            "proxy_input_reserved": 16026,
+            "request_bytes": 29665
+          },
+          {
+            "round": 18,
+            "terminal": true,
+            "http_status": 200,
+            "input": 8433,
+            "output": 301,
+            "cache_read": 4096,
+            "cache_write": 0,
+            "fee": "0.000843438",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "7e25513519d3a47aacfc899cee0637b83b0d105f010605f0abbdb1aabdaf9789",
+            "response_sha256": "302ae8db99e6b018ce7c8cea0cdeb205903b387f0f9ab48a7b518d1eaeab4019",
+            "result": "forwarded_to_messages_decoder",
+            "window_input_estimate": 15655,
+            "proxy_input_reserved": 16224,
+            "request_bytes": 30060
+          }
+        ],
+        "plan_dispatches": [],
+        "verified_checks": [],
+        "writes": [],
+        "read_errors": [
+          {
+            "round": 1,
+            "tool": "list_files",
+            "path": "null",
+            "diagnostics": [
+              "invalid_arguments"
+            ]
+          },
+          {
+            "round": 2,
+            "tool": "list_files",
+            "path": "{}",
+            "diagnostics": [
+              "invalid_arguments"
+            ]
+          },
+          {
+            "round": 3,
+            "tool": "list_files",
+            "path": "null",
+            "diagnostics": [
+              "invalid_arguments"
+            ]
+          }
+        ],
+        "tool_rejections": [],
+        "handoffs_in_request": [],
+        "context_checkpoints": [
+          {
+            "after_round": 6,
+            "checkpoints": [
+              {
+                "reason": "delivery_focus",
+                "event": 38
+              }
+            ],
+            "before": {
+              "round": 6,
+              "input": 8262,
+              "output": 165,
+              "cache_read": 6016,
+              "cache_write": 0,
+              "fee": "0.000453948"
+            },
+            "after": {
+              "round": 7,
+              "input": 7790,
+              "output": 91,
+              "cache_read": 3968,
+              "cache_write": 0,
+              "fee": "0.000639804"
+            },
+            "input_difference": -472,
+            "fee_difference": "0.000185856"
+          }
+        ],
+        "read_progress_after_cli_dispatch": {
+          "versioned_reads": 0,
+          "covered_reads": 0,
+          "read_only_rounds": []
+        },
+        "delivery_focus_checkpoints": 1,
+        "read_progress_after_delivery_focus": {
+          "versioned_reads": 11,
+          "covered_reads": 6,
+          "read_only_rounds": [
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18
+          ]
+        }
+      },
+      "difference": {
+        "rounds_saved_at_common_milestones": {
+          "first_effective_write": null,
+          "first_compile_pass_after_write": null,
+          "first_snapshotted_behavior_pass_after_write": null,
+          "first_cli_dispatch": null
+        },
+        "sent_request_difference_new_minus_old": -8,
+        "input_token_difference_new_minus_old": -923421,
+        "output_token_difference_new_minus_old": -35133,
+        "fee_difference_new_minus_old": "-0.051965430",
+        "end_to_end_rounds_saved": null
+      }
+    },
+    {
+      "model": "glm-5.4",
+      "before": {
+        "outcome": "budget_exhausted",
+        "stop": null,
+        "first_effective_write": null,
+        "first_compile_pass_after_write": null,
+        "first_snapshotted_behavior_pass_after_write": null,
+        "first_cli_dispatch": null,
+        "first_cli_write": null,
+        "verified_on_final": [],
+        "judge": {},
+        "hidden_passed": 0,
+        "hidden_total": 0,
+        "independent_passed": false,
+        "independent_outcome": "empty_patch",
+        "usage": {
+          "sent": 29,
+          "settled": 29,
+          "input": 1051611,
+          "output": 84737,
+          "cache_read": 701632,
+          "cache_write": null,
+          "currency": "CNY",
+          "fee": "6.575732",
+          "held": null
+        }
+      },
+      "after": {
+        "outcome": "progress_stalled",
+        "stop": null,
+        "runtime_message": "Three consecutive tool batches yielded no new evidence.",
+        "resolved_models": [
+          "glm-5.4"
+        ],
+        "first_effective_write": null,
+        "first_compile_pass_after_write": null,
+        "first_snapshotted_behavior_pass_after_write": null,
+        "first_cli_dispatch": null,
+        "first_cli_write": null,
+        "verified_on_final": [],
+        "judge": {},
+        "hidden_passed": 0,
+        "hidden_total": 0,
+        "independent_passed": false,
+        "independent_outcome": "empty_patch",
+        "patch_bytes": 0,
+        "passed": false,
+        "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "usage": {
+          "sent": 11,
+          "settled": 11,
+          "input": 71594,
+          "output": 1295,
+          "cache_read": 0,
+          "cache_write": null,
+          "currency": "CNY",
+          "fee": "0.609012",
+          "held": null
+        },
+        "per_round": [
+          {
+            "round": 1,
+            "terminal": true,
+            "http_status": 200,
+            "input": 3979,
+            "output": 52,
+            "cache_read": 0,
+            "cache_write": null,
+            "fee": "0.033288",
+            "tariff": "public_token_tariff",
+            "request_sha256": "b4615bb44de3353cca72654b2a1bd2fce96104be821d7e4f24f0214013e3a4fb",
+            "response_sha256": "5c827cd4d8cb9daf1734c3d28905544aacb30130e2bc86bb7ae137d637babfe4",
+            "result": "forwarded_to_messages_decoder",
+            "window_input_estimate": 8779,
+            "proxy_input_reserved": 9105,
+            "request_bytes": 15506
+          },
+          {
+            "round": 2,
+            "terminal": true,
+            "http_status": 200,
+            "input": 4182,
+            "output": 39,
+            "cache_read": 0,
+            "cache_write": null,
+            "fee": "0.034548",
+            "tariff": "public_token_tariff",
+            "request_sha256": "1fdc226852fb88cdb5a1fc551ffa888deaa69d11aa2645d81e3f1fc792abe16b",
+            "response_sha256": "03bbcd5ee52e92579a18758b30be2257bb9d2131d29b909916faaab2a057c715",
+            "result": "forwarded_to_messages_decoder",
+            "window_input_estimate": 9500,
+            "proxy_input_reserved": 9852,
+            "request_bytes": 16884
+          },
+          {
+            "round": 3,
+            "terminal": true,
+            "http_status": 200,
+            "input": 4371,
+            "output": 21,
+            "cache_read": 0,
+            "cache_write": null,
+            "fee": "0.035556",
+            "tariff": "public_token_tariff",
+            "request_sha256": "f472649c37bbecbdf8068f6b519e0b9fe7f0dc51d12dc21a78235f0ea9fefbb7",
+            "response_sha256": "51f0b79b3124b020e6219987a359d95ca319a96cc28010ccbdb59c819a55370a",
+            "result": "forwarded_to_messages_decoder",
+            "window_input_estimate": 10142,
+            "proxy_input_reserved": 10516,
+            "request_bytes": 18075
+          },
+          {
+            "round": 4,
+            "terminal": true,
+            "http_status": 200,
+            "input": 4548,
+            "output": 112,
+            "cache_read": 0,
+            "cache_write": null,
+            "fee": "0.03952",
+            "tariff": "public_token_tariff",
+            "request_sha256": "9bd87b59637c62dd4d2588b9b96440ad2e8d6355b4aad0c0d8778dcc78ccef12",
+            "response_sha256": "68cc26087d7d137919c08db9363506d22c50e15f785a93304eed77b256e004ea",
+            "result": "forwarded_to_messages_decoder",
+            "window_input_estimate": 10732,
+            "proxy_input_reserved": 11127,
+            "request_bytes": 19239
+          },
+          {
+            "round": 5,
+            "terminal": true,
+            "http_status": 200,
+            "input": 4738,
+            "output": 131,
+            "cache_read": 0,
+            "cache_write": null,
+            "fee": "0.041572",
+            "tariff": "public_token_tariff",
+            "request_sha256": "1d97b0fa8a647b79958544d847165ddd3c0089bc19a2702157765393b8a3cae5",
+            "response_sha256": "72abb289a22be36bd5c5c3eed2e32e518f4e213ca2dd35c58c66d05e34c5d413",
+            "result": "forwarded_to_messages_decoder",
+            "window_input_estimate": 11331,
+            "proxy_input_reserved": 11747,
+            "request_bytes": 20352
+          },
+          {
+            "round": 6,
+            "terminal": true,
+            "http_status": 200,
+            "input": 9098,
+            "output": 123,
+            "cache_read": 0,
+            "cache_write": null,
+            "fee": "0.076228",
+            "tariff": "public_token_tariff",
+            "request_sha256": "ee904e2f0a5f19f8695bd72e071c10c837c750cb966108274f5887749b84339d",
+            "response_sha256": "ae212e9288f66db966358ecdb1720ecfd375b74a43c824e3ed36e6150b1847ac",
+            "result": "forwarded_to_messages_decoder",
+            "window_input_estimate": 22370,
+            "proxy_input_reserved": 23176,
+            "request_bytes": 38197
+          },
+          {
+            "round": 7,
+            "terminal": true,
+            "http_status": 200,
+            "input": 7672,
+            "output": 156,
+            "cache_read": 0,
+            "cache_write": null,
+            "fee": "0.065744",
+            "tariff": "public_token_tariff",
+            "request_sha256": "88ea076a81e0d33a348a8f9a4d39e28ee14702eab091deb45d943f1a3cc8026a",
+            "response_sha256": "0c0f8f0b543d685cdb9e353cdd11ee45bc3f60f6f324092c2160b92a869caaea",
+            "result": "forwarded_to_messages_decoder",
+            "window_input_estimate": 15804,
+            "proxy_input_reserved": 16378,
+            "request_bytes": 29478
+          },
+          {
+            "round": 8,
+            "terminal": true,
+            "http_status": 200,
+            "input": 8859,
+            "output": 111,
+            "cache_read": 0,
+            "cache_write": null,
+            "fee": "0.07398",
+            "tariff": "public_token_tariff",
+            "request_sha256": "53eb78a0c7bdf47842acc3ca1344df2a410121c645672c3d0909edee5bf90c6f",
+            "response_sha256": "0305954b1779e61dddd753eb56bfe070fd8c598cd121e31e33662f55544e0ac4",
+            "result": "forwarded_to_messages_decoder",
+            "window_input_estimate": 18635,
+            "proxy_input_reserved": 19309,
+            "request_bytes": 34914
+          },
+          {
+            "round": 9,
+            "terminal": true,
+            "http_status": 200,
+            "input": 7773,
+            "output": 403,
+            "cache_read": 0,
+            "cache_write": null,
+            "fee": "0.073468",
+            "tariff": "public_token_tariff",
+            "request_sha256": "cc4b08f1e3b39da54f9a684c79bfae2480d577abe51ad491a60460b01fb4530d",
+            "response_sha256": "34e4834da19b26608ebf33ea959070b3e53158a246ae11f9bc69213ebc11182b",
+            "result": "forwarded_to_messages_decoder",
+            "window_input_estimate": 15928,
+            "proxy_input_reserved": 16507,
+            "request_bytes": 29539
+          },
+          {
+            "round": 10,
+            "terminal": true,
+            "http_status": 200,
+            "input": 8327,
+            "output": 84,
+            "cache_read": 0,
+            "cache_write": null,
+            "fee": "0.068968",
+            "tariff": "public_token_tariff",
+            "request_sha256": "acfaa915629920c8ea6235ac44a596d866c548147b204c6523fd085b367e06aa",
+            "response_sha256": "c61db9d47a22864e666aead03bd5886fabfda6cf72959de08f5f2c5ec7f2327f",
+            "result": "forwarded_to_messages_decoder",
+            "window_input_estimate": 17448,
+            "proxy_input_reserved": 18080,
+            "request_bytes": 32652
+          },
+          {
+            "round": 11,
+            "terminal": true,
+            "http_status": 200,
+            "input": 8047,
+            "output": 63,
+            "cache_read": 0,
+            "cache_write": null,
+            "fee": "0.06614",
+            "tariff": "public_token_tariff",
+            "request_sha256": "afaa8b31f611c2f647bfd02b86c30aeba18f24e8ba69dc4993ad7735b2383fdf",
+            "response_sha256": "053d9409343ed6132d32157aeb5bae132e7c991598910c76b2464735374d5fb7",
+            "result": "forwarded_to_messages_decoder",
+            "window_input_estimate": 16795,
+            "proxy_input_reserved": 17405,
+            "request_bytes": 31236
+          }
+        ],
+        "plan_dispatches": [],
+        "verified_checks": [],
+        "writes": [],
+        "read_errors": [
+          {
+            "round": 1,
+            "tool": "list_files",
+            "path": "null",
+            "diagnostics": [
+              "invalid_arguments"
+            ]
+          },
+          {
+            "round": 2,
+            "tool": "list_files",
+            "path": "null",
+            "diagnostics": [
+              "invalid_arguments"
+            ]
+          },
+          {
+            "round": 3,
+            "tool": "list_files",
+            "path": "null",
+            "diagnostics": [
+              "invalid_arguments"
+            ]
+          },
+          {
+            "round": 4,
+            "tool": "list_files",
+            "path": "{}",
+            "diagnostics": [
+              "invalid_arguments"
+            ]
+          },
+          {
+            "round": 9,
+            "tool": "list_files",
+            "path": "null",
+            "diagnostics": [
+              "invalid_arguments"
+            ]
+          },
+          {
+            "round": 10,
+            "tool": "list_files",
+            "path": "{}",
+            "diagnostics": [
+              "invalid_arguments"
+            ]
+          },
+          {
+            "round": 11,
+            "tool": "list_files",
+            "path": "null",
+            "diagnostics": [
+              "invalid_arguments"
+            ]
+          }
+        ],
+        "tool_rejections": [],
+        "handoffs_in_request": [],
+        "context_checkpoints": [
+          {
+            "after_round": 6,
+            "checkpoints": [
+              {
+                "reason": "delivery_focus",
+                "event": 39
+              }
+            ],
+            "before": {
+              "round": 6,
+              "input": 9098,
+              "output": 123,
+              "cache_read": 0,
+              "cache_write": null,
+              "fee": "0.076228"
+            },
+            "after": {
+              "round": 7,
+              "input": 7672,
+              "output": 156,
+              "cache_read": 0,
+              "cache_write": null,
+              "fee": "0.065744"
+            },
+            "input_difference": -1426,
+            "fee_difference": "-0.010484"
+          }
+        ],
+        "read_progress_after_cli_dispatch": {
+          "versioned_reads": 0,
+          "covered_reads": 0,
+          "read_only_rounds": []
+        },
+        "delivery_focus_checkpoints": 1,
+        "read_progress_after_delivery_focus": {
+          "versioned_reads": 2,
+          "covered_reads": 0,
+          "read_only_rounds": [
+            7,
+            8,
+            9,
+            10,
+            11
+          ]
+        }
+      },
+      "difference": {
+        "rounds_saved_at_common_milestones": {
+          "first_effective_write": null,
+          "first_compile_pass_after_write": null,
+          "first_snapshotted_behavior_pass_after_write": null,
+          "first_cli_dispatch": null
+        },
+        "sent_request_difference_new_minus_old": -18,
+        "input_token_difference_new_minus_old": -980017,
+        "output_token_difference_new_minus_old": -83442,
+        "fee_difference_new_minus_old": "-5.966720",
+        "end_to_end_rounds_saved": null
+      }
+    }
+  ]
+}

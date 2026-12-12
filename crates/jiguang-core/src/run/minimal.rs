@@ -50,10 +50,17 @@ pub(super) async fn drive(
         profile: run.profile,
         client: model.client_id(),
     };
-    let specs = run.profile.runtime_tools(
+    let mut specs = run.profile.runtime_tools(
         !ledger.task.allowed_commands.is_empty() || !run.granted_commands.is_empty(),
         model.preserves_request_prefix(),
     );
+    if !ledger.documents().is_empty() {
+        specs.extend(crate::tool_specs::MEMORY_TOOLS.iter().cloned());
+    }
+    let memory = match super::memory::prompt(ledger, &run.baseline, tools, work) {
+        Ok(content) => content.projection(true),
+        Err(error) => return Ok((RunOutcome::Blocked, error)),
+    };
     let mut retries = 0;
     let mut output_retries = 0;
     let mut planned_output = run.budget.initial_output();
@@ -67,7 +74,7 @@ pub(super) async fn drive(
         if let Some(reason) = model_budget_stop(&run.budget, ledger.run_attempts, remaining) {
             return Ok((RunOutcome::BudgetExhausted, reason));
         }
-        let request = ModelRequest {
+        let mut request = ModelRequest {
             items: history_items(
                 ledger,
                 scope,
@@ -82,7 +89,18 @@ pub(super) async fn drive(
             },
             allow_tools: ledger.run_tools < run.budget.tools,
         };
-        let (bytes, reservation) = match prepare(model, request, remaining, &run.budget) {
+        if let Some(memory) = &memory {
+            request
+                .items
+                .push(PromptItem::TaskProjection(memory.clone()));
+        }
+        let (bytes, reservation) = match prepare(
+            model,
+            request,
+            remaining,
+            &run.budget,
+            run.budget.directional_room(ledger),
+        ) {
             Ok(prepared) => prepared,
             Err(end) => return Ok(end),
         };
@@ -102,11 +120,8 @@ pub(super) async fn drive(
             &mut control,
         )
         .await?;
-        if run.budget.consumed(ledger) > run.budget.token_limit() {
-            return Ok((
-                RunOutcome::BudgetExhausted,
-                "Reported usage exceeded the token budget.".into(),
-            ));
+        if let Some(reason) = run.budget.usage_overrun(ledger, None) {
+            return Ok((RunOutcome::BudgetExhausted, reason));
         }
         let reply = match reply {
             Ok(reply) => reply,
@@ -180,6 +195,7 @@ pub(super) async fn drive(
                 batch_id: uuid::Uuid::new_v4().to_string(),
                 calls,
                 assistant_replay: reply.assistant_replay,
+                grounded_on: None,
             },
             &mut control.on_event,
         )?;
@@ -363,6 +379,7 @@ fn prepare(
     mut request: ModelRequest<'_>,
     remaining: u64,
     budget: &Budget,
+    directions: Option<DirectionalRoom>,
 ) -> Result<(Vec<u8>, Option<TokenReservation>), TurnResult> {
     let max_bytes = budget.input_bytes;
     let window = budget.window();
@@ -401,7 +418,20 @@ fn prepare(
                 ),
             ));
         }
-        let affordable = remaining.saturating_sub(input.tokens).min(window_room);
+        let input = directions.map_or(input, |room| room.bound_input(input));
+        if let Some(room) = directions.filter(|room| room.input < input.tokens) {
+            return Err((
+                RunOutcome::BudgetExhausted,
+                format!(
+                    "Cumulative task input token limit: {} remaining, {} required.",
+                    room.input, input.tokens
+                ),
+            ));
+        }
+        let affordable = remaining
+            .saturating_sub(input.tokens)
+            .min(window_room)
+            .min(directions.map_or(u64::MAX, |room| room.output));
         let minimum_output = if window.is_some() || !budget.request_policy().is_legacy() {
             minimum_window_output
         } else {
@@ -444,6 +474,7 @@ async fn ask(
     ledger.record(
         store,
         Event::ModelStarted {
+            presented_source: Vec::new(),
             cache_prefix,
             attempt: ledger.run_attempts + 1,
             input_bytes: bytes.len(),
@@ -561,6 +592,7 @@ mod tests {
                     allowed_commands: vec![],
                 },
                 initial_run_settings: None,
+                documents: vec![],
             },
         }])
         .unwrap();
@@ -650,7 +682,7 @@ mod tests {
             input_bytes: 250,
             ..Budget::default()
         };
-        let (bytes, reservation) = prepare(&Metered, request(), 99, &budget).unwrap();
+        let (bytes, reservation) = prepare(&Metered, request(), 99, &budget, None).unwrap();
         assert_eq!(reservation.unwrap().output_tokens, 18);
         assert!(
             std::str::from_utf8(&bytes)
@@ -658,7 +690,9 @@ mod tests {
                 .contains("original diagnostic")
         );
         assert_eq!(
-            prepare(&Metered, request(), 96, &budget).unwrap_err().0,
+            prepare(&Metered, request(), 96, &budget, None)
+                .unwrap_err()
+                .0,
             RunOutcome::BudgetExhausted
         );
         assert_eq!(
@@ -669,7 +703,8 @@ mod tests {
                 &Budget {
                     input_bytes: 1,
                     ..budget
-                }
+                },
+                None,
             )
             .unwrap_err()
             .0,

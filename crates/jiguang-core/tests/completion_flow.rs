@@ -53,6 +53,20 @@ impl EventStore for MemoryStore {
         Ok(entry)
     }
 
+    fn append_batch(
+        &mut self,
+        task: &str,
+        version: u64,
+        run: Option<&str>,
+        events: &[Event],
+    ) -> Result<Vec<Envelope>, String> {
+        events
+            .iter()
+            .enumerate()
+            .map(|(offset, event)| self.append(task, version + offset as u64, run, event))
+            .collect()
+    }
+
     fn read(&self, _: &str, after: u64) -> Result<Vec<Envelope>, String> {
         Ok(self.0[after as usize..].to_vec())
     }
@@ -316,6 +330,7 @@ async fn replays_legacy_single_tool_verification_with_snapshot_evidence() {
         event: Event::TaskCreated {
             task: original_task.clone(),
             initial_run_settings: None,
+            documents: vec![],
         },
     }];
     let (report, _, _) = replay_with(

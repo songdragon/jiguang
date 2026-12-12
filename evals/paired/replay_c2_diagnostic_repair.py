@@ -13,11 +13,12 @@ import phase_c as phase
 import phase_c_judge as judge
 from phase_c_solution import CAP, FROZEN_SHA256, LIMITS, load_freeze
 from replay_c2_change_plan import tools
-from replay_c2_solution import COMMANDS, EVENT, MAIN, MODEL, cli, finished, frozen_fixture, projection, proposal, reads
+from replay_c2_discovery import turn_trace
+from replay_c2_solution import COMMANDS, EVENT, FIXTURE, MAIN, MODEL, cli, finished, frozen_fixture, patch, projection, proposal, reads
 from replay_c2_submission import (
-    EXPECTED, FOCUSED_READS, REFERENCES, archive, first_write_proof, message_texts, rebind,
+    EXPECTED, FOCUSED_READS, REFERENCES, archive, first_write_proof, message_texts, rebind, rejection_message,
 )
-from replay_stage_c import reply_for_sse, synthetic_sse
+from replay_stage_c import reply_for_sse, synthetic_sse, tool_args
 
 FIELD = re.compile(
     r"^(?:Previous model attempt failed: )?solution\.(evidence|steps)\[(\d+)\]\.(symbol|entrypoint): (.+)$",
@@ -26,11 +27,14 @@ FIELD = re.compile(
 LITERAL = re.compile(r'\bL\d+ ("(?:[^"\\]|\\.)*")')
 
 
-def repair(arguments, feedback):
+def repair(arguments, feedback, only=None):
     """Use one unambiguous replacement explicitly provided for a diagnosed field."""
     updated = deepcopy(arguments)
     edits = []
     for section, index, field, message in FIELD.findall(feedback):
+        slot = f"solution.{section}[{index}].{field}"
+        if only is not None and slot not in only:
+            continue
         if (section, field) == ("evidence", "symbol"):
             candidates = [json.loads(value) for value in LITERAL.findall(message)]
         elif (section, field) == ("steps", "entrypoint") and "Entry-point candidates: " in message:
@@ -42,7 +46,7 @@ def repair(arguments, feedback):
             if candidates[0] == record[field]:
                 continue
             record[field] = candidates[0]
-            edits.append(f"solution.{section}[{index}].{field}")
+            edits.append(slot)
     return updated, edits
 
 
@@ -53,12 +57,15 @@ def open_arm(config, root, name):
                      time.monotonic() + LIMITS["seconds"], None)
 
 
-def drive_fake(config, driver, arm, script):
+def drive_fake(config, driver, arm, script, inspect=None):
     request = {}
     responses = script(arm, count(1).__next__, lambda: request["text"])
 
     def fake(binding, body, destination, _remaining):
-        request["text"] = "\n".join(message_texts(json.loads(body)["messages"]))
+        wire = json.loads(body)
+        request["text"] = "\n".join(message_texts(wire["messages"]))
+        if inspect is not None:
+            inspect(wire)
         return reply_for_sse(binding, destination, next(responses))
 
     arm.transport = fake
@@ -68,9 +75,9 @@ def drive_fake(config, driver, arm, script):
 
 
 def last_error(arm):
-    error = next(e["error"] for e in reversed(arm.events) if e["kind"] == "model_finished")
-    assert error["kind"] == "invalid_output", error
-    return error["message"]
+    error = next(rejection_message(e) for e in reversed(arm.events) if e["kind"] == "model_finished")
+    assert error
+    return error
 
 
 def assert_no_dispatch(arm):
@@ -107,7 +114,7 @@ def recorded_failures(config, driver, root, raw):
             archive_results.append({"archived_round": number, "sse_sha256": api.digest(frame),
                                     "feedback": error})
             if number == 11:
-                updated, fields = repair(proposals[number], request())
+                updated, fields = repair(proposals[number], request(), only={"solution.evidence[2].symbol"})
                 assert fields == ["solution.evidence[2].symbol"], fields
                 yield tools(turn(), ("submit_solution", updated))
                 after = last_error(arm)
@@ -173,7 +180,7 @@ def staged_case(config, driver, root, archived, scenario):
             report["rejections"].append(result["output"])
             yield tools(turn(), ("request_input", {"message": "The source version changed after read."}))
             return
-        for attempt in range(3):
+        for attempt in range(7):
             yield tools(turn(), ("submit_solution", draft))
             if "Current step projection" in request():
                 assert scenario == "guided" and attempt == 1
@@ -193,12 +200,16 @@ def staged_case(config, driver, root, archived, scenario):
     report["offline_requests"] = len(arm.receipts)
     if scenario != "guided":
         assert_no_dispatch(arm)
-        assert report["outcome"] == ("needs_input" if scenario == "stale" else "failed")
+        assert report["outcome"] == ("needs_input" if scenario == "stale" else "progress_stalled")
         if scenario != "stale":
             report["rejections"].append(last_error(arm))
-        assert len(report["rejections"]) == (1 if scenario == "stale" else 3)
+        if scenario == "stale":
+            assert len(report["rejections"]) == 1
+        else:
+            assert 3 <= len(report["rejections"]) <= 7
         if scenario in ("withheld_feedback", "unchanged"):
-            assert not report["fields"] and len(set(report["rejections"])) == 1
+            assert len(report["rejections"]) == 3 and not report["fields"]
+            assert len(set(report["rejections"])) == 1
         if scenario == "cross_path":
             assert "solution.evidence[0].path:" in report["rejections"][0]
         if scenario == "ambiguous":
@@ -223,10 +234,110 @@ def staged_case(config, driver, root, archived, scenario):
             "patch_sha256": api.digest(patch), "independent": score}
 
 
+
+# Response digests from the redacted JG-0234 continuation receipt.
+CONTINUATION_RESPONSES = {
+    25: "72614b6ec41461d581303e6842d7fb5b7152738e2a233dc0a2ae5cbd17bb4931",
+    26: "347ffc4d0b0dc05ad4c188cf84cdf9a00799aca713201416ba1eb2af69e1782d",
+    27: "a3376b8521c49f0a4de3fc6ddae49b9a567663bc41e9674823a0b0a1267862d8",
+}
+
+
+def continuation_frames(root):
+    run = root / "C2" / "baseline-v4"
+    receipt = json.loads((root / "resume-summary.json").read_bytes())
+    assert receipt["freeze_sha256"] == FROZEN_SHA256
+    assert receipt["patch_bytes"] == 0 and receipt["cumulative_requests"] == 27
+    frames = {}
+    for row in receipt["requests"]:
+        number = row["attempt"]
+        frame = (run / f"response-{number:02d}.sse").read_bytes()
+        assert row["terminal"] and api.digest(frame) == CONTINUATION_RESPONSES[number]
+        frames[number] = frame
+    assert set(frames) == {25, 26, 27}
+    events = (json.loads(line) for line in (run / "events.jsonl").read_bytes().splitlines())
+    prior_reads = {
+        intent["execution_id"]: (intent["call"], result)
+        for _, intent, result in turn_trace(events)
+        if intent["call"]["tool"] == "read_file" and result["status"] == "ok"
+    }
+    return frames, prior_reads
+
+
+def remap_known_receipts(arguments, prior_reads, arm):
+    known = [entry for entry in arguments["solution"]["evidence"]
+             if entry["read_execution_id"] in prior_reads]
+    rebind({"solution": {"evidence": known}}, prior_reads, arm)
+
+
+def scoped_receipt_repair(messages, call_id):
+    for message in messages:
+        for block in message["content"]:
+            if not isinstance(block, dict) or block.get("tool_use_id") != call_id:
+                continue
+            assert block["is_error"]
+            result = json.loads(block["content"])
+            diagnostic, = [d for d in result["diagnostics"] if d["code"] == "receipt_scope_mismatch"]
+            assert diagnostic["field"] == "solution.evidence[5].read_execution_id"
+            source = diagnostic["source"]
+            assert (source["path"], source["start_line"], source["end_line"]) == (MAIN, 82, 82)
+            return source
+    raise AssertionError("No call-bound source diagnosis reached the model")
+
+
+def exact_continuation(config, driver, root, archived):
+    frames, prior_reads = continuation_frames(archived)
+    arm = open_arm(config, root, "exact-continuation")
+    evidence = {}
+    messages = {}
+
+    def script(arm, turn, request):
+        replica = [("read_file", {key: value for key, value in call.items() if key != "tool"})
+                   for call, _ in prior_reads.values()]
+        for start in range(0, len(replica), 4):
+            yield tools(turn(), *replica[start:start + 4])
+        for number in sorted(frames):
+            proposal = tool_args(frames[number], "submit_solution")
+            remap_known_receipts(proposal, prior_reads, arm)
+            index = turn()
+            yield tools(index, ("submit_solution", proposal))
+            error = last_error(arm)
+            assert all(line in request() for line in error.splitlines()[:8]), error
+        frame = tools(index, ("submit_solution", proposal))
+        original_id = next(
+            block["id"] for line in frame.decode().splitlines() if line.startswith("data: ")
+            for block in [json.loads(line[6:]).get("content_block", {})]
+            if block.get("type") == "tool_use"
+        )
+        source = scoped_receipt_repair(messages["items"], original_id)
+        fixed = proposal["solution"]["evidence"][5]
+        assert fixed["symbol"] in source["source"] and fixed["read_execution_id"] != source["read_execution_id"]
+        fixed["read_execution_id"] = source["read_execution_id"]
+        evidence["locally_repaired_field"] = "solution.evidence[5].read_execution_id"
+        evidence["source_line"] = source["start_line"]
+        yield tools(turn(), ("submit_solution", proposal))
+        assert "Current step S1" in request()
+        repo = arm.root / "repo"
+        fixture = (FIXTURE / "projection.rs").read_text()
+        inline = "\n".join("    " + line if line else "" for line in fixture.splitlines())
+        body = (repo / EVENT).read_text()
+        body += "\nmod budget_projection {\n" + inline + "\n}\npub use budget_projection::budget_report;\n"
+        yield tools(turn(), *patch(repo, {EVENT: body}))
+        proof = first_write_proof(arm, step_id="S1")
+        evidence.update(proof)
+        yield tools(turn(), ("request_input", {"message": "Stop after the independently observed first write and compile."}))
+
+    outcome = drive_fake(config, driver, arm, script, inspect=lambda wire: messages.update(items=wire["messages"]))
+    assert outcome == "needs_input" and evidence["compile_exit"] == 0
+    return {"outcome": outcome, "offline_requests": len(arm.receipts),
+            "archived_response_27_sha256": api.digest(frames[27]), **evidence}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("freeze", "driver", "archived", "output"):
         parser.add_argument(f"--{name}", type=Path, required=True)
+    parser.add_argument("--continuation", type=Path)
     args = parser.parse_args()
     config = load_freeze(args.freeze)
     output = args.output.resolve()
@@ -241,6 +352,10 @@ def main():
     report["controls"] = {name: staged_case(config, driver, output / name, archived, name)
                           for name in ("withheld_feedback", "unchanged", "stale", "cross_path", "ambiguous")}
     report["guided"] = staged_case(config, driver, output / "guided", archived, "guided")
+    if args.continuation:
+        report["exact_continuation"] = exact_continuation(
+            config, driver, output / "exact-continuation", args.continuation
+        )
     api.save_json(output / "summary.json", report)
 
 

@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="784" viewBox="0 0 1280 784" role="img" aria-labelledby="title description">
+  <title id="title">吉光长任务的本地记忆架构</title>
+  <desc id="description">项目文档、SQLite 账本和任务目录供吉光查找和核验引用。每轮请求直接发送固定义务和当前证据，详细资料只附定位引用，已授权的工具输出与验收回执写回账本。</desc>
+  <defs>
+    <style>
+      text { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; fill: #172c3b; }
+      .heading { font-size: 41px; font-weight: 700; }
+      .subtitle { font-size: 22px; fill: #455b68; }
+      .lane { font-size: 22px; font-weight: 700; }
+      .label { font-size: 23px; font-weight: 700; }
+      .body { font-size: 19px; fill: #304c5b; }
+      .storage { fill: #edf7f2; stroke: #9bc4b0; }
+      .planner { fill: #edf4fc; stroke: #aac2db; }
+      .request { fill: #fff; stroke: #bac8d2; }
+      .ref { fill: #fff6e8; stroke: #d8bd91; }
+      .line { fill: none; stroke: #57758b; stroke-width: 2.5; }
+      .head { fill: #57758b; }
+    </style>
+  </defs>
+  <rect width="1280" height="784" rx="22" fill="#f7f9fb"/>
+  <rect x="46" y="42" width="6" height="79" rx="3" fill="#267064"/>
+  <text class="heading" x="66" y="77">吉光长任务的本地记忆架构</text>
+  <text class="subtitle" x="68" y="113">账本记录事实 · 文件保存原文 · 每轮按当前工作项组织请求</text>
+
+  <text class="lane" x="46" y="165">本地资料与事件</text>
+  <text class="lane" x="445" y="165">吉光上下文规划</text>
+  <text class="lane" x="861" y="165">本轮发给模型的内容</text>
+
+  <rect class="storage" x="46" y="184" width="341" height="112" rx="12"/>
+  <text class="label" x="67" y="220">项目 Git 文档</text>
+  <text class="body" x="67" y="252">AGENTS.md、设计、规范</text>
+  <text class="body" x="67" y="277">登记相对路径、章节和版本</text>
+
+  <rect class="storage" x="46" y="315" width="341" height="122" rx="12"/>
+  <text class="label" x="67" y="351">SQLite 任务账本</text>
+  <text class="body" x="67" y="383">任务、方案、工具效果、用量</text>
+  <text class="body" x="67" y="410">引用版本、检查点、验收回执</text>
+
+  <rect class="storage" x="46" y="455" width="341" height="190" rx="12"/>
+  <text class="label" x="67" y="491">每个任务的本地目录</text>
+  <text class="body" x="67" y="522">checkpoint.md · 可读的续作状态</text>
+  <text class="body" x="67" y="550">index.json · 可重建的引用目录</text>
+  <text class="body" x="67" y="578">documents/ · 登记的文档版本</text>
+  <text class="body" x="67" y="606">artifacts/ · 日志、diff、源码页</text>
+
+  <rect class="planner" x="445" y="184" width="354" height="125" rx="12"/>
+  <text class="label" x="468" y="221">确定当步要用的证据</text>
+  <text class="body" x="468" y="254">按任务版本、活动步骤和检查状态</text>
+  <text class="body" x="468" y="280">区分必需原文与可查背景</text>
+
+  <rect class="planner" x="445" y="342" width="354" height="136" rx="12"/>
+  <text class="label" x="468" y="379">按引用读取并校验</text>
+  <text class="body" x="468" y="412">已知目标由运行时主动加载</text>
+  <text class="body" x="468" y="438">未知缺口由模型用工具按需查找</text>
+
+  <rect class="planner" x="445" y="511" width="354" height="134" rx="12"/>
+  <text class="label" x="468" y="548">装配、计量和分级裁剪</text>
+  <text class="body" x="468" y="581">保留当步必要原文和合法工具对</text>
+  <text class="body" x="468" y="607">对最终编码检查窗口、输出和预算</text>
+
+  <path class="line" d="M387 240 H445"/>
+  <polygon class="head" points="445,240 434,234 434,246"/>
+  <path class="line" d="M387 374 H420 V282 H445"/>
+  <polygon class="head" points="445,282 434,276 434,288"/>
+  <path class="line" d="M387 505 H420 V448 H445"/>
+  <polygon class="head" points="445,448 434,442 434,454"/>
+  <path class="line" d="M622 309 V342"/>
+  <polygon class="head" points="622,342 616,331 628,331"/>
+  <path class="line" d="M622 478 V511"/>
+  <polygon class="head" points="622,511 616,500 628,500"/>
+
+  <rect class="request" x="861" y="184" width="372" height="461" rx="14"/>
+  <rect class="request" x="881" y="204" width="332" height="111" rx="10"/>
+  <text class="label" x="903" y="243">固定要求</text>
+  <text class="body" x="903" y="273">任务、硬约束、验收与工具契约</text>
+  <rect class="planner" x="881" y="329" width="332" height="111" rx="10"/>
+  <text class="label" x="903" y="366">当前工作项与精确原文</text>
+  <text class="body" x="903" y="396">修改位置、失败断言、有效检查</text>
+  <rect class="ref" x="881" y="454" width="332" height="89" rx="10"/>
+  <text class="label" x="903" y="489">按需资料的摘要和引用</text>
+  <text class="body" x="903" y="517">路径、章节或工件 ID，加版本</text>
+  <rect class="request" x="881" y="557" width="332" height="68" rx="10"/>
+  <text class="label" x="903" y="600">相容的完整原生批次</text>
+  <path class="line" d="M799 576 H861"/>
+  <polygon class="head" points="861,576 850,570 850,582"/>
+
+  <rect x="46" y="676" width="1187" height="74" rx="12" fill="#e1f1ec"/>
+  <text class="label" x="67" y="720">完成一轮后</text>
+  <text class="body" x="215" y="720">工具与验收回执入账，按进展更新检查点和引用目录，下一轮按新事实选取证据</text>
+</svg>

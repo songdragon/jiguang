@@ -41,6 +41,7 @@ fn ledger() -> Ledger {
                 allowed_commands: vec![],
             },
             initial_run_settings: None,
+            documents: vec![],
         },
     }])
     .unwrap()
@@ -448,6 +449,7 @@ fn dispatch_survives_serialized_history_and_schedules_checks_after_real_edits() 
     });
     ledger.history = serde_json::from_value(json!(ledger.history)).unwrap();
     ledger.context_checkpoint = Some(ContextCheckpoint {
+        required_documents: vec![],
         task_revision: 1,
         event_cursor: ledger.version,
         through_exchange: ledger.history.len() - 1,
@@ -455,7 +457,7 @@ fn dispatch_survives_serialized_history_and_schedules_checks_after_real_edits() 
         workspace: initial.clone(),
         reason: CheckpointReason::ModelWindow,
     });
-    assert!(guidance(&ledger, &initial, false).contains("Current step step"));
+    assert!(guidance(&ledger, &initial, false, None).contains("Current step step"));
     assert!(
         next_tool(&ledger, &run, &initial).is_none(),
         "already settled selection"
@@ -485,7 +487,7 @@ fn dispatch_survives_serialized_history_and_schedules_checks_after_real_edits() 
         .argv = vec!["cargo".into(), "metadata".into()];
     ledger.history.push(wrong_compile);
     let scheduled_after_wrong_build = next_tool(&ledger, &run, &modified);
-    assert!(guidance(&ledger, &modified, false).contains("executed command does not match"));
+    assert!(guidance(&ledger, &modified, false, None).contains("executed command does not match"));
     let mut failed_compile = check_receipt(
         ToolCall::Verify {
             criterion_id: "compile".into(),
@@ -497,8 +499,8 @@ fn dispatch_survives_serialized_history_and_schedules_checks_after_real_edits() 
     failed_compile.result.output =
         "Command [cargo, check] failed\nstdout:\n\nstderr:\nerror: missing implementation".into();
     ledger.history.push(failed_compile);
-    let full = guidance(&ledger, &modified, false);
-    let compact = guidance(&ledger, &modified, true);
+    let full = guidance(&ledger, &modified, false, None);
+    let compact = guidance(&ledger, &modified, true, None);
     assert!(full.contains("Command [cargo, check]"));
     assert!(!compact.contains("Command [cargo, check]"));
     for required in [
@@ -530,7 +532,7 @@ fn dispatch_survives_serialized_history_and_schedules_checks_after_real_edits() 
     );
     assert!(verified_solution_outcomes(&ledger, &modified).is_empty());
     assert!(
-        guidance(&ledger, &modified, false)
+        guidance(&ledger, &modified, false, None)
             .contains("evidence was recorded for an earlier task revision")
     );
     let mut different_command = correct_behavior.clone();
@@ -547,7 +549,7 @@ fn dispatch_survives_serialized_history_and_schedules_checks_after_real_edits() 
         &modified,
         crate::profile::ProfileId::BaselineV4
     ));
-    assert!(guidance(&ledger, &modified, false).contains("executed command does not match"));
+    assert!(guidance(&ledger, &modified, false, None).contains("executed command does not match"));
     let mut finish = ModelReply {
         turn: ModelTurn::Finish {
             message: "All checks passed.".into(),
@@ -577,12 +579,12 @@ fn dispatch_survives_serialized_history_and_schedules_checks_after_real_edits() 
     lint.result.output = "Clippy: too_many_arguments in the public entry point.".into();
     ledger.history.push(lint);
     assert!(next_tool(&ledger, &run, &modified).is_none());
-    let instructions = guidance(&ledger, &modified, false);
+    let instructions = guidance(&ledger, &modified, false, None);
     assert!(instructions.contains("format-failure"));
     assert!(instructions.contains("Problem contract: "));
     assert!(instructions.contains("Print the result."));
     ledger.history.push(check_receipt(format, &modified, 0));
-    let instructions = guidance(&ledger, &modified, false);
+    let instructions = guidance(&ledger, &modified, false, None);
     assert!(instructions.contains("clippy-failure"));
     assert!(instructions.contains("too_many_arguments"));
     assert!(!delivery_pending(
@@ -792,7 +794,7 @@ fn a_required_edit_must_be_confirmed_and_still_present_before_the_step_check() {
     ledger
         .history
         .push(check_receipt(check.clone(), &halfway, 1));
-    let next = guidance(&ledger, &halfway, false);
+    let next = guidance(&ledger, &halfway, false, None);
     assert!(next.contains("Complete the required edits in [\"src/helper.rs\"]"));
     assert!(!next.contains("Repair within the step"));
     ledger
@@ -956,7 +958,10 @@ fn directory_queries_do_not_prevent_first_usable_source_reads() {
         None,
     )
     .unwrap();
-    assert!(guidance(&ledger, &snapshot("before"), false).contains("first successful source read"));
+    assert!(
+        guidance(&ledger, &snapshot("before"), false, None)
+            .contains("first successful source read")
+    );
 }
 
 #[test]
@@ -982,7 +987,7 @@ fn recognizes_c2_anchor_outside_the_cited_read_even_after_recent_reads() {
     let mut proposal = proposal();
     proposal.evidence[0].symbol = symbol.into();
     proposal.evidence[0].read_execution_id = "read-starting-280".into();
-    assert!(!guidance(&ledger, &snapshot("before"), false).contains("read-covering-82"));
+    assert!(!guidance(&ledger, &snapshot("before"), false, None).contains("read-covering-82"));
     let issues = submission::validate_submission(&mut proposal, &ledger, &run, None).unwrap_err();
     let issue = &issues[0];
     assert_eq!(issue.field, "solution.evidence[0].read_execution_id");
@@ -1047,4 +1052,90 @@ fn missing_anchor_receipt_can_be_refreshed_by_a_focused_read() {
     proposed.evidence[0].read_execution_id = "fresh-focused-read".into();
     submission::validate_submission(&mut proposed, &ledger, &run(), None).unwrap();
     assert_eq!(proposed.evidence[0].symbol, symbol);
+}
+
+#[test]
+fn adaptive_handoff_keeps_reads_independent_and_projects_verified_current_source() {
+    let mut ledger = ledger();
+    let initial = snapshot("before");
+    let modified = snapshot("wired-upstream");
+    let mut run = run();
+    run.profile = ProfileId::Adaptive;
+    ledger.history.push(read("read", DIGEST));
+    let mut solution = proposal();
+    let downstream = "src/downstream.rs";
+    solution.steps[0].behavior_check = None;
+    let mut step = solution.steps[0].clone();
+    step.id = "downstream".into();
+    step.entrypoint = downstream.into();
+    step.paths = vec![downstream.into()];
+    step.evidence_ids.clear();
+    step.behavior = "Connect the downstream caller.".into();
+    solution.steps.push(step);
+    accept(&mut ledger, "proposal", solution, &initial);
+
+    let plan = next_tool(&ledger, &run, &initial).unwrap();
+    ledger.history.push(ToolExchange {
+        intent: intent("selected", plan, Effect::ReadOnly),
+        result: change_plan::record_selection(Ok(initial)),
+    });
+    let change = |path: &str| FileChange {
+        path: path.into(),
+        before: Some(DIGEST.into()),
+        after: "new-sha".into(),
+        preserve_displaced: false,
+    };
+    let outside = Effect::Files(vec![change(downstream)]);
+    let refusal = write_scope_error(&ledger, &outside).unwrap();
+    assert_eq!(
+        refusal.diagnostics[0].code,
+        DiagnosticCode::ReceiptScopeMismatch
+    );
+    assert!(write_scope_error(&ledger, &Effect::Files(vec![change(SOURCE)])).is_none());
+
+    ledger.history.push(ToolExchange {
+        intent: intent(
+            "upstream-write",
+            ToolCall::ApplyPatch { edits: vec![] },
+            Effect::Files(vec![change(SOURCE)]),
+        ),
+        result: ToolResult::new(ToolStatus::Ok, "applied"),
+    });
+    let check = next_tool(&ledger, &run, &modified).unwrap();
+    ledger.history.push(check_receipt(check, &modified, 0));
+    let state = State::restore(&ledger, &modified).unwrap();
+    assert_eq!(state.step().unwrap().id, "downstream");
+    let mut calls = [ToolRequest {
+        call: ToolCall::ReadFile {
+            path: SOURCE.into(),
+            start_line: Some(1),
+            end_line: Some(200),
+        },
+        provider_call: None,
+    }];
+    assert!(validate_calls(&mut calls, &ledger, &run, &modified, Some(&state)).is_ok());
+    let mut legacy = run.clone();
+    legacy.profile = ProfileId::BaselineV4;
+    assert!(validate_calls(&mut calls, &ledger, &legacy, &modified, Some(&state)).is_err());
+
+    let upstream_read = next_tool(&ledger, &run, &modified).unwrap();
+    let mut exchange = read("handoff-read", "new-sha");
+    exchange.intent.call = upstream_read.clone();
+    exchange.result.output = "1 | pub fn budget_report() {}".into();
+    exchange.result.file_read_page = Some(Box::new(crate::ports::FileReadPage {
+        first_line: 1,
+        last_complete_line: Some(1),
+        next_start_line: None,
+        oversized_line: None,
+    }));
+    ledger.history.push(exchange);
+    assert!(next_tool(&ledger, &run, &modified).is_none());
+    let instructions = guidance(&ledger, &modified, false, Some(&|_, _| true));
+    assert!(instructions.contains("pub fn budget_report()"));
+    assert!(instructions.contains("handoff-read"));
+    assert!(instructions.contains("upstream-write"));
+    assert!(instructions.contains("checked_snapshot"));
+    let invalidated = guidance(&ledger, &modified, false, Some(&|_, _| false));
+    assert!(!invalidated.contains("pub fn budget_report()"));
+    assert!(invalidated.contains("upstream-write"));
 }

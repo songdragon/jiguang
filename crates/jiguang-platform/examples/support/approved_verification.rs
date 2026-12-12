@@ -141,6 +141,21 @@ fn validate_evidence(
 }
 
 impl ToolExecutor for CheckTools<'_> {
+    fn load_task_document(
+        &self,
+        reference: &jiguang_core::memory::DocumentReference,
+        work: &WorkControl,
+    ) -> Result<String, String> {
+        self.workspace.load_task_document(reference, work)
+    }
+
+    fn publish_task_memory(
+        &self,
+        view: &jiguang_core::memory::TaskMemory<'_>,
+    ) -> Result<(), String> {
+        self.workspace.publish_task_memory(view)
+    }
+
     fn project_instructions(&self, work: &WorkControl) -> Result<Option<String>, String> {
         self.workspace.project_instructions(work)
     }

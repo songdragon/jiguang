@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1080" viewBox="0 0 1280 1080" role="img" aria-labelledby="title description">
+  <title id="title">吉光请求选择、换窗与重启</title>
+  <desc id="description">常规续轮、同任务换窗和进程重启从账本得到当步状态，按引用加载必需原文。依压力等级选原请求、轻量裁剪或归档旧批次。候选通过最终准入后发送，完整回复执行工具和验证并记账。明确服务商超窗时按安全条件回到同一步重组一次。</desc>
+  <defs>
+    <style>
+      text { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; fill: #172c3b; }
+      .heading { font-size: 41px; font-weight: 700; }
+      .subtitle { font-size: 22px; fill: #455b68; }
+      .label { font-size: 23px; font-weight: 700; }
+      .body { font-size: 19px; fill: #304c5b; }
+      .note { font-size: 17px; fill: #445969; }
+      .storage { fill: #edf7f2; stroke: #9bc4b0; }
+      .planner { fill: #edf4fc; stroke: #aac2db; }
+      .warning { fill: #fff6e8; stroke: #d8bd91; }
+      .join { fill: none; stroke: #57758b; stroke-width: 2.5; }
+      .line { fill: none; stroke: #57758b; stroke-width: 2.5; }
+      .retry { fill: none; stroke: #9a682d; stroke-width: 2.5; stroke-dasharray: 7 6; }
+      .head { fill: #57758b; }
+      .retry-head { fill: #9a682d; }
+    </style>
+  </defs>
+  <rect width="1280" height="1080" rx="22" fill="#f7f9fb"/>
+  <rect x="46" y="35" width="6" height="79" rx="3" fill="#267064"/>
+  <text class="heading" x="66" y="70">吉光请求选择、换窗与重启</text>
+  <text class="subtitle" x="68" y="106">三个入口共用同一套引用加载与分级准入</text>
+
+  <rect class="storage" x="46" y="136" width="374" height="108" rx="12"/>
+  <text class="label" x="67" y="172">常规续轮</text>
+  <text class="body" x="67" y="202">使用刚提交的工具结果和验证回执</text>
+  <text class="body" x="67" y="227">沿用相容的原生前缀</text>
+  <rect class="storage" x="453" y="136" width="374" height="108" rx="12"/>
+  <text class="label" x="474" y="172">同一任务换窗</text>
+  <text class="body" x="474" y="202">按事件游标和当前快照恢复</text>
+  <text class="body" x="474" y="227">从本地重载活跃证据</text>
+  <rect class="storage" x="860" y="136" width="374" height="108" rx="12"/>
+  <text class="label" x="881" y="172">重启或换模型</text>
+  <text class="body" x="881" y="202">重放 SQLite，核对写入和用量</text>
+  <text class="body" x="881" y="227">重建落后的记忆视图</text>
+  <path class="join" d="M233 244 V263 H1047 V244"/>
+  <path class="line" d="M640 244 V286"/>
+  <polygon class="head" points="640,286 634,275 646,275"/>
+
+  <rect class="planner" x="304" y="286" width="672" height="83" rx="12"/>
+  <text class="label" x="326" y="320">选定当步义务，核对引用并加载必需原文</text>
+  <text class="body" x="326" y="351">组装原候选，按协议编码并计量</text>
+
+  <path class="join" d="M640 369 V390 H233 M640 390 H1047"/>
+  <path class="line" d="M233 390 V411"/>
+  <polygon class="head" points="233,411 227,400 239,400"/>
+  <path class="line" d="M640 390 V411"/>
+  <polygon class="head" points="640,411 634,400 646,400"/>
+  <path class="line" d="M1047 390 V411"/>
+  <polygon class="head" points="1047,411 1041,400 1053,400"/>
+
+  <rect class="planner" x="46" y="411" width="374" height="103" rx="12"/>
+  <text class="label" x="67" y="447">正常 · 继续原请求</text>
+  <text class="body" x="67" y="480">保留稳定前缀，追加新证据</text>
+  <rect class="warning" x="453" y="411" width="374" height="103" rx="12"/>
+  <text class="label" x="474" y="447">软预警 · 本地试算</text>
+  <text class="body" x="474" y="480">轻裁重复和旧预览，收益足才采用</text>
+  <rect class="warning" x="860" y="411" width="374" height="103" rx="12"/>
+  <text class="label" x="881" y="447">硬压力 · 逐批归档</text>
+  <text class="body" x="881" y="480">保留必需原文，每批重算到够用</text>
+
+  <path class="join" d="M233 514 V532 H1047 V514"/>
+  <path class="line" d="M640 514 V555"/>
+  <polygon class="head" points="640,555 634,544 646,544"/>
+  <rect class="planner" x="261" y="555" width="758" height="78" rx="12"/>
+  <text class="label" x="283" y="586">选定候选的最终准入</text>
+  <text class="body" x="283" y="615">核对证据覆盖、原生配对、窗口、累计余量与费用预留</text>
+
+  <path class="line" d="M640 633 V685"/>
+  <polygon class="head" points="640,685 634,674 646,674"/>
+  <rect class="planner" x="400" y="685" width="480" height="76" rx="12"/>
+  <text class="label" x="424" y="730">向模型发送选定的最终正文</text>
+
+  <path class="line" d="M320 633 V651 H173 V685"/>
+  <polygon class="head" points="173,685 167,674 179,674"/>
+  <rect class="warning" x="46" y="685" width="254" height="120" rx="12"/>
+  <text class="label" x="67" y="721">必要证据仍放不下</text>
+  <text class="body" x="67" y="751">拆成可验证的子步</text>
+  <text class="body" x="67" y="778">或在安全边界停机</text>
+
+  <path class="line" d="M880 724 H902"/>
+  <polygon class="head" points="902,724 891,718 891,730"/>
+  <rect class="warning" x="902" y="680" width="332" height="131" rx="12"/>
+  <text class="label" x="920" y="716">服务商明确超窗</text>
+  <text class="body" x="920" y="747">确认可恢复时，同一步重组一次</text>
+  <text class="body" x="920" y="776">缺终结用量则保留预留并停止</text>
+  <path class="retry" d="M1234 731 H1256 V323 H976"/>
+  <polygon class="retry-head" points="976,323 987,317 987,329"/>
+
+  <path class="line" d="M640 761 V807"/>
+  <polygon class="head" points="640,807 634,796 646,796"/>
+  <text class="note" x="655" y="789">完整回复与用量先入账</text>
+  <rect class="planner" x="400" y="807" width="480" height="82" rx="12"/>
+  <text class="label" x="424" y="842">执行工具，按快照做写后验证</text>
+  <text class="body" x="424" y="871">沿用原读写权限、工具关联和验收条件</text>
+
+  <path class="line" d="M640 889 V929"/>
+  <polygon class="head" points="640,929 634,918 646,918"/>
+  <rect class="storage" x="261" y="929" width="758" height="92" rx="12"/>
+  <text class="label" x="283" y="966">工具与验收回执写回 SQLite</text>
+  <text class="body" x="283" y="995">更新任务记忆，从新事实进入下一轮，或按最终快照交付</text>
+</svg>

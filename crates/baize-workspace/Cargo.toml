@@ -1,0 +1,12 @@
+[package]
+name = "baize-workspace"
+version.workspace = true
+edition = "2021"
+license = "MIT"
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

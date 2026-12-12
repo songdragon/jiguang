@@ -1,0 +1,170 @@
+{
+  "admission": {
+    "archived_pressure_sha256": "408c77fb5a1d21c38150d07cd88adcba0dbe2e3be814d3954b6080102680b89b",
+    "blocked_before_sending": [
+      "directional_token_cap",
+      "combined_currency_cap"
+    ],
+    "meter_sha256": "1a652610c24b98757b58b5f71652a5956d05c450c42be0d64fe19878e25b524f",
+    "missing_terminal_usage_preserves_reservation": true,
+    "offline_checked_models": [
+      "deepseek-flash",
+      "glm-5.4"
+    ],
+    "remote_requests": 0
+  },
+  "archived_continuation": [
+    {
+      "archived_driver_sha256": "5abb05a75ff692bb4b6e77a146f6b1db358d13b3ee0e4bacc9bd6065d2398ec0",
+      "checkpoint_reasons": [
+        "delivery_focus"
+      ],
+      "driver_sha256": "eda402330bd7f16c46c57bf293263d7c66a91b407f58de2f23f9c1ba925b6814",
+      "estimated_input_reduction": 15518,
+      "exact_current_sources": [
+        {
+          "exact_lines": 56,
+          "first_line": 1,
+          "last_line": 56,
+          "path": "crates/jiguang-cli/src/main.rs",
+          "sha256": "2e6c8dd3d519f5257e6b95271a4eafba493ecf027cd017b0284347ad04afd8fd",
+          "version_id": 3
+        },
+        {
+          "exact_lines": 62,
+          "first_line": 330,
+          "last_line": 391,
+          "path": "crates/jiguang-cli/tests/smoke.rs",
+          "sha256": "8765171ca0c5247e8577d4165d6cb258ec26a9eaa4a96f96ec1d5f6288406447",
+          "version_id": 42
+        },
+        {
+          "exact_lines": 46,
+          "first_line": 1,
+          "last_line": 46,
+          "path": "crates/jiguang-cli/src/inspection.rs",
+          "sha256": "554911fd2cf40741ba728dd3027eb3548291b92e66929901e719adf3e2d1a3dc",
+          "version_id": 40
+        }
+      ],
+      "model": "deepseek-flash",
+      "original_case_unchanged": true,
+      "previous_input_estimate_at_stop": 35672,
+      "request_bytes": 37467,
+      "request_sha256": "8e4fd342cd93f16f75df1aa30a8f493a80aa3212eb118ae826a9b3dd73d6b668",
+      "reserved_input": 20154,
+      "reserved_output": 32768,
+      "settled_input_remaining": 22089,
+      "snapshot_unchanged": true,
+      "terminal_fake_only": true
+    },
+    {
+      "archived_driver_sha256": "5abb05a75ff692bb4b6e77a146f6b1db358d13b3ee0e4bacc9bd6065d2398ec0",
+      "checkpoint_reasons": [
+        "delivery_focus"
+      ],
+      "driver_sha256": "eda402330bd7f16c46c57bf293263d7c66a91b407f58de2f23f9c1ba925b6814",
+      "estimated_input_reduction": 41732,
+      "exact_current_sources": [
+        {
+          "exact_lines": 66,
+          "first_line": 250,
+          "last_line": 315,
+          "path": "crates/jiguang-core/src/event.rs",
+          "sha256": "70c639f91dd06ca086ed5cc4efbf34c57f883154ac988f73557fb77023877899",
+          "version_id": 69
+        },
+        {
+          "exact_lines": 57,
+          "first_line": 1,
+          "last_line": 57,
+          "path": "crates/jiguang-cli/tests/smoke.rs",
+          "sha256": "8765171ca0c5247e8577d4165d6cb258ec26a9eaa4a96f96ec1d5f6288406447",
+          "version_id": 67
+        },
+        {
+          "exact_lines": 69,
+          "first_line": 1,
+          "last_line": 69,
+          "path": "crates/jiguang-cli/src/inspection.rs",
+          "sha256": "554911fd2cf40741ba728dd3027eb3548291b92e66929901e719adf3e2d1a3dc",
+          "version_id": 66
+        },
+        {
+          "exact_lines": 41,
+          "first_line": 1,
+          "last_line": 41,
+          "path": "crates/jiguang-core/src/model.rs",
+          "sha256": "b784a79a04eb0448a34fbe4eb2a66fd9ddf60119396ad91df2927a6d4a1c2d3e",
+          "version_id": 65
+        }
+      ],
+      "model": "glm-5.4",
+      "original_case_unchanged": true,
+      "previous_input_estimate_at_stop": 56925,
+      "request_bytes": 27663,
+      "request_sha256": "773c49d33abac946ebfda04ae12746ed7e330b285c91c07d3f72d692aa9a1710",
+      "reserved_input": 15193,
+      "reserved_output": 18948,
+      "settled_input_remaining": 28389,
+      "snapshot_unchanged": true,
+      "terminal_fake_only": true
+    }
+  ],
+  "driver_sha256": "eda402330bd7f16c46c57bf293263d7c66a91b407f58de2f23f9c1ba925b6814",
+  "freeze_sha256": "7ec7196ae24fc0ff3140f7f191b71c233457e10828129fb62a5015dfe1fa171e",
+  "frozen_c2": [
+    {
+      "argument_recovery": true,
+      "checkpoints": 1,
+      "hidden_passed": 11,
+      "hidden_total": 11,
+      "independent": true,
+      "model": "deepseek-flash",
+      "model_rounds": 13,
+      "outcome": "completed",
+      "patch_sha256": "7da7ea7cf43ae80f2d3b97a2325085044250083d23776142788daae06499c11c",
+      "path_confirmed": true,
+      "scenario": "solution_revision",
+      "summary_sha256": "e49e11636ecde7f159e311f5c23a1c3e6f0c3fc303fba7490a2c8caaa15812b5"
+    },
+    {
+      "argument_recovery": true,
+      "checkpoints": 0,
+      "hidden_passed": 11,
+      "hidden_total": 11,
+      "independent": true,
+      "model": "glm-5.4",
+      "model_rounds": 12,
+      "outcome": "completed",
+      "patch_sha256": "7da7ea7cf43ae80f2d3b97a2325085044250083d23776142788daae06499c11c",
+      "path_confirmed": true,
+      "scenario": "compile_repair",
+      "summary_sha256": "9fdceaef4314fa2b40014f07351f2b1b9e72e065daf91748122223cfc4664890"
+    },
+    {
+      "argument_recovery": true,
+      "checkpoints": 0,
+      "hidden_passed": 11,
+      "hidden_total": 11,
+      "independent": true,
+      "model": "gpt-6.2-sol",
+      "model_rounds": 12,
+      "outcome": "completed",
+      "patch_sha256": "7da7ea7cf43ae80f2d3b97a2325085044250083d23776142788daae06499c11c",
+      "path_confirmed": true,
+      "scenario": "compile_repair",
+      "summary_sha256": "7b53986c96e386b8513986f0326a9c209b5ec0d51c621097ff83e2c7f24bfd35"
+    }
+  ],
+  "meter_sha256": "1a652610c24b98757b58b5f71652a5956d05c450c42be0d64fe19878e25b524f",
+  "remote_requests": 0,
+  "scope": "adaptive_context_delivery_focus",
+  "workspace": {
+    "clippy_warnings": 0,
+    "failed": 0,
+    "format": "passed",
+    "ignored": 2,
+    "passed": 519
+  }
+}

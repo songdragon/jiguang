@@ -43,7 +43,7 @@ def edits(case):
     for path, after in case.edits.items():
         before = case.initial.get(path)
         digest = hashlib.sha256(before.encode()).hexdigest() if before is not None else None
-        if before:
+        if before is not None:
             replacements.append({"path": path, "expected_sha256": digest, "old": before, "new": after})
         else:
             calls.append(tool("write_file", path=path, contents=after, expected_sha256=digest))
@@ -133,8 +133,9 @@ def evaluate(fixture):
     if not case.fault:
         fixture.invoke("run", fixture.tool_calls + complete)
     elif case.fault in ("before_intent", "after_write"):
-        fixture.invoke("run", [{"action": "needs_input", "message": "Wait for next step."}], expected=1)
-        # Use only the write. This selects the desired insertion across the fault.
+        # Establish a genuine read receipt before targeting just the write with the fault.
+        reads = [call for call in fixture.tool_calls if call["call"]["tool"] == "read_file"]
+        fixture.invoke("run", reads + [{"action": "needs_input", "message": "Wait for next step."}], expected=1)
         mutation = [call for call in fixture.tool_calls if call["call"]["tool"] != "read_file"]
         before = case.fault == "before_intent"
         planned = [{"action": "tool_batch", "calls": [
@@ -151,7 +152,9 @@ def evaluate(fixture):
         expected = case.initial if before else case.edits
         assert (fixture.root / "app.py").read_text() == expected["app.py"]
         fixture.database_fault(None)
-        fixture.invoke("resume", (mutation if before else []) + complete)
+        # An interrupted run has no confirmed closing snapshot. Re-read before a
+        # fresh edit, but never repeat a write that reconciliation can prove.
+        fixture.invoke("resume", (reads + mutation if before else []) + complete)
         assert fixture.status()["pending_batch"] is None
         assert not (fixture.root / "unstarted.txt").exists()
         events = fixture.events()

@@ -76,11 +76,11 @@ impl Ledger {
         Ok(())
     }
 
-    pub(super) fn accept_tool_batch(
-        &mut self,
-        batch_id: String,
-        calls: Vec<PlannedTool>,
-        assistant_replay: Option<ReplayRef>,
+    pub(super) fn validate_tool_batch(
+        &self,
+        batch_id: &str,
+        calls: &[PlannedTool],
+        assistant_replay: Option<&ReplayRef>,
     ) -> Result<(), String> {
         if calls.is_empty()
             || calls.len() > MAX_TOOL_BATCH
@@ -89,19 +89,31 @@ impl Ledger {
         {
             return Err("Cannot accept this tool batch while replaying events.".into());
         }
-        if let Some(reference) = assistant_replay
+        if assistant_replay.is_some()
             && (calls.iter().any(|call| call.replay.is_none())
-                || self
-                    .assistant_replays
-                    .insert(batch_id.clone(), reference)
-                    .is_some())
+                || self.assistant_replays.contains_key(batch_id))
         {
             return Err("Invalid private replay reference for the tool batch.".into());
+        }
+        Ok(())
+    }
+
+    pub(super) fn accept_tool_batch(
+        &mut self,
+        batch_id: String,
+        calls: Vec<PlannedTool>,
+        assistant_replay: Option<ReplayRef>,
+        grounded_on: Option<crate::ports::Snapshot>,
+    ) -> Result<(), String> {
+        self.validate_tool_batch(&batch_id, &calls, assistant_replay.as_ref())?;
+        if let Some(reference) = assistant_replay {
+            self.assistant_replays.insert(batch_id.clone(), reference);
         }
         self.pending_batch = Some(PendingBatch {
             id: batch_id,
             calls,
             next: 0,
+            grounded_on,
         });
         Ok(())
     }

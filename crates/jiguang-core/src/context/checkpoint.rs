@@ -20,7 +20,7 @@ use crate::{
     task::Task,
 };
 
-pub(super) const WINDOW_TOOL_PREVIEW_BYTES: usize = 16 * 1024;
+pub(crate) const WINDOW_TOOL_PREVIEW_BYTES: usize = 16 * 1024;
 pub(crate) const CHECKPOINT_SOURCE_BYTES: usize = 24 * 1024;
 pub(crate) const TIGHT_CHECKPOINT_SOURCE_BYTES: usize = 8 * 1024;
 const CHECKPOINT_BEHAVIOR_CHECKS: usize = 12;
@@ -30,6 +30,8 @@ const CHECKPOINT_BEHAVIOR_CHECKS: usize = 12;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ContextCheckpoint {
     pub task_revision: u64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub required_documents: Vec<String>,
     pub event_cursor: u64,
     /// Earlier exchanges are summarized into the checkpoint.
     pub through_exchange: usize,
@@ -48,6 +50,7 @@ pub enum CheckpointReason {
     ProviderContextLimit,
     TaskTokenBudget,
     TaskContinuationBudget,
+    DeliveryFocus,
 }
 
 pub(crate) fn checkpoint_cut(history: &[ToolExchange], previous: usize) -> Option<usize> {
@@ -92,22 +95,7 @@ impl Context<'_> {
         let final_reads = (through > 0 && through == native_from)
             .then(|| final_file_read_batch(&self.history[..through]))
             .flatten();
-        let instructions = base_instructions_for(self.profile);
-        let mut items = vec![
-            PromptItem::StableInstructions(instructions),
-            PromptItem::TaskProjection(json!({
-                "goal": self.task.goal,
-                "constraints": self.task.constraints,
-                "task_revision": self.task.revision,
-                "acceptance_criteria": self.task.acceptance_criteria,
-                "project_instructions": self.project_instructions,
-                "user_guidance": self.user_input,
-                "granted_commands": self.granted_commands,
-            })),
-        ];
-        if let Some(profile) = self.profile.instructions() {
-            items.insert(1, PromptItem::StableInstructions(profile));
-        }
+        let mut items = self.window_instructions();
         if through != 0 {
             let mut projection =
                 checkpoint_projection(&self.history[..through], self.task, self.workspace);
@@ -146,7 +134,50 @@ impl Context<'_> {
                 items.push(PromptItem::SourceView(view));
             }
         }
-        if through != 0
+        if self.profile == crate::profile::ProfileId::Adaptive && (through != 0 || native_from != 0)
+        {
+            let (source, offset) = self.source_history();
+            let presented = presented_in_window(&items, source, offset);
+            if let Some(active) = super::SourceView::active_checkpoint(
+                source,
+                offset,
+                self.task,
+                self.solution_edits_pending,
+                &presented,
+            ) {
+                items.push(PromptItem::SourceView(active));
+            }
+        }
+        self.complete_window(items, max_output_tokens, through != 0)
+    }
+
+    fn window_instructions(&self) -> Vec<PromptItem<'_>> {
+        let instructions = base_instructions_for(self.profile);
+        let mut items = vec![
+            PromptItem::StableInstructions(instructions),
+            PromptItem::TaskProjection(json!({
+                "goal": self.task.goal,
+                "constraints": self.task.constraints,
+                "task_revision": self.task.revision,
+                "acceptance_criteria": self.task.acceptance_criteria,
+                "project_instructions": self.project_instructions,
+                "user_guidance": self.user_input,
+                "granted_commands": self.granted_commands,
+            })),
+        ];
+        if let Some(profile) = self.profile.instructions() {
+            items.insert(1, PromptItem::StableInstructions(profile));
+        }
+        items
+    }
+
+    fn complete_window<'a>(
+        &'a self,
+        mut items: Vec<PromptItem<'a>>,
+        max_output_tokens: u64,
+        archived: bool,
+    ) -> ModelRequest<'a> {
+        if archived
             || !self.observed_checks.is_empty()
             || !self.historical_baseline_failures.is_empty()
         {
@@ -179,6 +210,84 @@ impl Context<'_> {
             max_output_tokens,
             allow_tools: self.remaining_tool_calls > 0,
         }
+    }
+
+    /// Generate a portable request for the active action from the immutable ledger.
+    /// Recent observations can be included beside the source; all old native
+    /// payloads and workspace-wide discovery indexes stay on the ledger.
+    pub(crate) fn delivery_window_request(
+        &self,
+        max_output_tokens: u64,
+        source_bytes: usize,
+        recent: Option<(ReplayScope<'_>, usize)>,
+    ) -> ModelRequest<'_> {
+        let mut items = self.window_instructions();
+        let has_recent_tail = recent.is_some_and(|(scope, native_from)| {
+            let Some(start) = self.recent_native_tail(scope, native_from) else {
+                return false;
+            };
+            self.append_window_history(&mut items, scope, start, native_from);
+            true
+        });
+        let (source, offset) = self.source_history();
+        if let Some(view) = super::SourceView::delivery_checkpoint(
+            source,
+            offset,
+            self.task,
+            self.solution_edits_pending,
+            source_bytes,
+            presented_in_window(&items, source, offset),
+        ) {
+            items.push(PromptItem::SourceView(view));
+        }
+        let snapshot = self.workspace;
+        let last_failure = latest_action_failure(source, snapshot);
+        let recent: Vec<_> = source
+            .chunk_by(same_batch)
+            .next_back()
+            .into_iter()
+            .flatten()
+            .rev()
+            .filter(|entry| {
+                !matches!(
+                    entry.intent.call,
+                    ToolCall::ReadFile { .. } | ToolCall::RejectedCall { .. }
+                )
+            })
+            .filter(|entry| last_failure.is_none_or(|failure| !std::ptr::eq(failure, *entry)))
+            .take(if recent.is_some() && !has_recent_tail {
+                3
+            } else {
+                0
+            })
+            .map(delivery_receipt)
+            .collect();
+        items.push(PromptItem::TaskProjection(json!({
+            "delivery_checkpoint": {
+                "latest_failure": last_failure.map(failure_receipt),
+                "recent": recent,
+                "guidance": "Use the current source and check evidence to make the next verifiable change. Archived observations can be retrieved when a specific missing fact changes the edit. Source snippets show complete numbered lines with their original version."
+            }
+        })));
+        self.complete_window(items, max_output_tokens, true)
+    }
+
+    pub(crate) fn recent_native_tail(
+        &self,
+        scope: ReplayScope<'_>,
+        native_from: usize,
+    ) -> Option<usize> {
+        let batch = self.history.chunk_by(same_batch).next_back()?;
+        let start = self.history.len() - batch.len();
+        (start >= native_from
+            && batch.iter().all(|entry| {
+                entry
+                    .intent
+                    .replay
+                    .as_ref()
+                    .is_some_and(|replay| replay.matches(scope))
+            }))
+        .then_some(start)
     }
 
     fn append_window_history<'a>(
@@ -235,7 +344,15 @@ impl Context<'_> {
                 items.extend(group.iter().enumerate().map(|(index, entry)| {
                     PromptItem::Observation(PriorObservation::from_result(
                         entry,
-                        present(index, entry),
+                        if self.profile == crate::profile::ProfileId::Adaptive
+                            && index + position < native_from
+                            && position + group.len() < self.history.len()
+                            && let Some(result) = portable_observation(entry)
+                        {
+                            Cow::Owned(result)
+                        } else {
+                            present(index, entry)
+                        },
                     ))
                 }));
             }
@@ -258,6 +375,105 @@ impl Context<'_> {
             CheckReplay::Full,
         )
     }
+}
+
+fn presented_in_window(
+    items: &[PromptItem<'_>],
+    source: &[ToolExchange],
+    offset: usize,
+) -> super::PresentedReads {
+    let mut presented = super::PresentedReads::default();
+    for item in items {
+        match item {
+            PromptItem::Observation(observation) => {
+                presented.record_receipt(observation.exchange, &observation.result);
+            }
+            PromptItem::ToolResult {
+                exchange: Some(entry),
+                result,
+                ..
+            } => {
+                presented.record_receipt(entry, result);
+            }
+            PromptItem::SourceView(view) => presented.record_view(view, source, offset),
+            _ => {}
+        }
+    }
+    presented
+}
+
+fn portable_observation(entry: &ToolExchange) -> Option<crate::ports::ToolResult> {
+    const PREVIEW_BYTES: usize = 2048;
+    if entry.result.status != ToolStatus::Ok
+        || entry.result.output.len() <= PREVIEW_BYTES
+        || !matches!(
+            entry.intent.call,
+            ToolCall::Search { .. } | ToolCall::ListFiles { .. } | ToolCall::RunCommand { .. }
+        )
+    {
+        return None;
+    }
+    let mut result = entry.result.clone();
+    result.output = format!(
+        "{}\n[Earlier output shortened. Receipt {}.]",
+        first_bytes(&result.output, PREVIEW_BYTES),
+        entry.intent.execution_id,
+    );
+    Some(result)
+}
+
+fn latest_action_failure<'a>(
+    history: &'a [ToolExchange],
+    workspace: &Snapshot,
+) -> Option<&'a ToolExchange> {
+    history
+        .iter()
+        .rev()
+        .take_while(|entry| entry.confirmed_file_edits().is_empty())
+        .find(|entry| {
+            entry.result.status == ToolStatus::Error
+                && matches!(
+                    entry.intent.call,
+                    ToolCall::Verify { .. }
+                        | ToolCall::VerifyCommand { .. }
+                        | ToolCall::RunCommand { .. }
+                        | ToolCall::ApplyPatch { .. }
+                        | ToolCall::WriteFile { .. }
+                )
+                && entry
+                    .result
+                    .verification_evidence
+                    .as_ref()
+                    .is_none_or(|proof| {
+                        &proof.before == workspace && proof.after.as_ref() == Some(workspace)
+                    })
+        })
+}
+
+fn failure_receipt(entry: &ToolExchange) -> serde_json::Value {
+    let diagnostic = command_diagnostic(&entry.result.output);
+    let mut result = delivery_receipt(entry);
+    result["diagnostic"] = json!(first_bytes(diagnostic, 2048));
+    result
+}
+
+fn delivery_receipt(entry: &ToolExchange) -> serde_json::Value {
+    let heading = entry.result.output.lines().next().unwrap_or_default();
+    json!({
+        "tool": entry.intent.call.wire_name(),
+        "receipt": entry.intent.execution_id,
+        "status": entry.result.status,
+        "observation": first_bytes(heading, 192),
+        "artifacts": entry.result.artifacts.iter().take(2).map(|artifact| &artifact.id).collect::<Vec<_>>(),
+    })
+}
+
+fn first_bytes(text: &str, limit: usize) -> &str {
+    let mut end = text.len().min(limit);
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    &text[..end]
 }
 
 fn archived_read_receipts(batch: &[ToolExchange], through: usize) -> serde_json::Value {
@@ -314,15 +530,20 @@ fn checkpoint_projection(
         .iter()
         .rev()
         .filter(|entry| {
-            matches!(&entry.intent.call, ToolCall::Verify { .. })
-                && entry.result.status == ToolStatus::Error
+            matches!(
+                &entry.intent.call,
+                ToolCall::Verify { .. }
+                    | ToolCall::VerifyCommand { .. }
+                    | ToolCall::RunCommand { .. }
+            ) && entry.result.status == ToolStatus::Error
         })
         .take(3)
         .map(|entry| {
             json!({
                 "execution_id": entry.intent.execution_id,
                 "call": entry.intent.call,
-                "diagnostic_tail": diagnostic_tail(&entry.result.output),
+                "diagnostic_tail": command_diagnostic(&entry.result.output),
+                "artifacts": entry.result.artifacts,
             })
         })
         .collect();
@@ -525,6 +746,14 @@ fn advances_artifact_cursor(
         && page
             .and_then(|page| page.next_start_line)
             .is_none_or(|next| next > pending)
+}
+
+fn command_diagnostic(text: &str) -> &str {
+    let Some((_, excerpt)) = text.split_once("[failure excerpt]\n") else {
+        return diagnostic_tail(text);
+    };
+    let (excerpt, _) = excerpt.split_once("\nstderr:\n").unwrap_or((excerpt, ""));
+    excerpt
 }
 
 fn diagnostic_tail(text: &str) -> &str {

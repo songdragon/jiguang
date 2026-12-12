@@ -12,6 +12,9 @@ use tokio::process::Command;
 
 use crate::workspace::{Workspace, command_environment};
 
+#[path = "bubblewrap.rs"]
+mod bubblewrap;
+
 const SANDBOX: &str = "/usr/bin/sandbox-exec";
 const PROFILE_HEADER: &str = "(version 1)\n(allow default)\n";
 const PROFILE: &str = r#"
@@ -59,8 +62,10 @@ impl IsolatedCheck {
         expected: Option<&Snapshot>,
         work: &WorkControl,
     ) -> Result<Self, String> {
-        if !cfg!(target_os = "macos") || !Path::new(SANDBOX).is_file() {
-            return Err("This host cannot provide isolated verification. A supported macOS sandbox is required.".into());
+        if !(cfg!(target_os = "macos") && Path::new(SANDBOX).is_file()
+            || cfg!(target_os = "linux") && Path::new(bubblewrap::PROGRAM).is_file())
+        {
+            return Err("This host cannot provide isolated verification. Requires macOS sandbox-exec or Linux /usr/bin/bwrap.".into());
         }
         let workspace = workspace.clone();
         let work = work.clone();
@@ -102,7 +107,28 @@ impl IsolatedCheck {
         workspace: &Workspace,
         argv: &[String],
         read_scope: Option<&IsolatedReadScope<'_>>,
-    ) -> Command {
+    ) -> Result<Command, String> {
+        if cfg!(target_os = "linux") {
+            let mut command = Command::new(bubblewrap::PROGRAM);
+            command_environment(command.as_std_mut());
+            let mut private = vec![workspace.root.as_path(), workspace.state.as_path()];
+            if let Some(scope) = read_scope {
+                if !scope.readable_roots.is_empty() {
+                    return Err(
+                        "Additional read grants are unsupported in the Linux verifier.".into(),
+                    );
+                }
+                private.extend(scope.private_roots.iter().map(PathBuf::as_path));
+            }
+            bubblewrap::configure(
+                command.as_std_mut(),
+                &self.input,
+                &self.output,
+                &private,
+                argv,
+            )?;
+            return Ok(command);
+        }
         let mut command = Command::new(SANDBOX);
         command_environment(command.as_std_mut());
         let mut profile = PROFILE_HEADER.to_owned();
@@ -130,7 +156,7 @@ impl IsolatedCheck {
             .env("CARGO_TARGET_DIR", self.output.join("target"))
             .env("CARGO_BUILD_BUILD_DIR", self.output.join("build"))
             .env("CARGO_NET_OFFLINE", "true");
-        command
+        Ok(command)
     }
 }
 

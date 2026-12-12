@@ -17,6 +17,17 @@ serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
-clap = { version = "4.6", features = ["derive"] }
+clap.workspace = true
 uuid.workspace = true
 tempfile.workspace = true
+baize-cli.workspace = true
+jiguang-project.workspace = true
+
+[dev-dependencies]
+baize-daemon.workspace = true
+baize-adapters.workspace = true
+baize-config.workspace = true
+baize-storage.workspace = true
+tower.workspace = true
+axum.workspace = true
+anyhow.workspace = true

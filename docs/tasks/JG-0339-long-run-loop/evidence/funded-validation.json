@@ -1,0 +1,215 @@
+{
+  "driver_sha256": "29b28f3ad04b472c661599ec3f8072ece3aac3f782cba668545236b886e5c614",
+  "meter_sha256": "5076ab518e2cb12ce9e65c7e4035fec260eb3e0b317550a4b2d9e3161451099d",
+  "freeze_sha256": "7ec7196ae24fc0ff3140f7f191b71c233457e10828129fb62a5015dfe1fa171e",
+  "plan_sha256": "21c067de9591d74543245a4bc6443920e53b61b4fa3187acd52d3afa22170dc1",
+  "started_at": "2026-12-09T14:12:34.477+00:00",
+  "updated_at": "2026-12-09T14:32:33.198+00:00",
+  "unit_and_offline": {
+    "rust_passed": 512,
+    "budget_guards": {
+      "request_sha256": "10161f746603a39ea771ae875c5640a13dd39aab9ca5afe863d43370967b9517",
+      "meter_sha256": "5076ab518e2cb12ce9e65c7e4035fec260eb3e0b317550a4b2d9e3161451099d",
+      "blocked_before_sending": [
+        "directional_token_cap",
+        "combined_currency_cap"
+      ],
+      "missing_terminal_usage_preserves_reservation": true,
+      "remote_requests": 0
+    },
+    "frozen": {
+      "glm-5.4": {
+        "outcome": "completed",
+        "independent_passed": true,
+        "hidden_passed": 11,
+        "hidden_total": 11,
+        "remote_requests": 0
+      },
+      "deepseek-flash": {
+        "outcome": "completed",
+        "independent_passed": true,
+        "hidden_passed": 11,
+        "hidden_total": 11,
+        "remote_requests": 0
+      },
+      "gpt-6.2-sol": {
+        "outcome": "completed",
+        "independent_passed": true,
+        "hidden_passed": 11,
+        "hidden_total": 11,
+        "remote_requests": 0
+      }
+    }
+  },
+  "currency_caps": {
+    "CNY": "12",
+    "USD": "0.80"
+  },
+  "live_stopped": null,
+  "runs": [
+    {
+      "model": "deepseek-flash",
+      "profile": "high_reasoning_v1",
+      "resolved_models": [
+        "deepseek-flash"
+      ],
+      "outcome": "progress_stalled",
+      "stop": null,
+      "first_effective_write": {
+        "event": 91,
+        "paths": [
+          "crates/jiguang-core/src/event/accounting.rs"
+        ],
+        "round": 13
+      },
+      "first_post_write_pass": 13,
+      "solution_rounds": [
+        10
+      ],
+      "plan_steps": [
+        {
+          "round": 10,
+          "step_id": "ledger-projection"
+        },
+        {
+          "round": 21,
+          "step_id": "cli-integration"
+        }
+      ],
+      "verification": [
+        {
+          "round": 13,
+          "criterion": "compile",
+          "status": "ok",
+          "exit": 0,
+          "after_first_write": true
+        },
+        {
+          "round": 13,
+          "criterion": "solution-command",
+          "status": "error",
+          "exit": 101,
+          "after_first_write": true
+        },
+        {
+          "round": 18,
+          "criterion": "compile",
+          "status": "ok",
+          "exit": 0,
+          "after_first_write": true
+        },
+        {
+          "round": 18,
+          "criterion": "solution-command",
+          "status": "ok",
+          "exit": 0,
+          "after_first_write": true
+        }
+      ],
+      "verified_on_final": [
+        "compile"
+      ],
+      "usage": {
+        "sent": 27,
+        "settled": 27,
+        "input": 972506,
+        "output": 27461,
+        "cache_read": 839296,
+        "cache_write": 0,
+        "currency": "USD",
+        "amount": "0.038975988",
+        "held": null
+      },
+      "judge": {
+        "format": false,
+        "clippy": true,
+        "regression": true,
+        "build": true
+      },
+      "patch_sha256": "a2898b209c9671e5535342723ff7a7dca06164ee7ae7119cc53d9f3ce2dfbec9",
+      "patch_bytes": 15265,
+      "hidden_passed": 5,
+      "hidden_total": 11,
+      "independent": false,
+      "independent_outcome": "isolated_rust_judge",
+      "passed": false
+    },
+    {
+      "model": "glm-5.4",
+      "profile": "high_reasoning_v1",
+      "resolved_models": [
+        "glm-5.4"
+      ],
+      "outcome": "budget_exhausted",
+      "stop": null,
+      "first_effective_write": {
+        "event": 88,
+        "paths": [
+          "crates/jiguang-core/src/event/budget_projection.rs"
+        ],
+        "round": 13
+      },
+      "first_post_write_pass": 13,
+      "solution_rounds": [],
+      "plan_steps": [],
+      "verification": [
+        {
+          "round": 13,
+          "criterion": "compile",
+          "status": "ok",
+          "exit": 0,
+          "after_first_write": true
+        },
+        {
+          "round": 14,
+          "criterion": "compile",
+          "status": "ok",
+          "exit": 0,
+          "after_first_write": true
+        },
+        {
+          "round": 22,
+          "criterion": "compile",
+          "status": "error",
+          "exit": 101,
+          "after_first_write": true
+        },
+        {
+          "round": 24,
+          "criterion": "compile",
+          "status": "ok",
+          "exit": 0,
+          "after_first_write": true
+        }
+      ],
+      "verified_on_final": [
+        "compile"
+      ],
+      "usage": {
+        "sent": 30,
+        "settled": 30,
+        "input": 1055760,
+        "output": 34653,
+        "cache_read": 651904,
+        "cache_write": null,
+        "currency": "CNY",
+        "amount": "5.504940",
+        "held": null
+      },
+      "judge": {
+        "format": true,
+        "clippy": false,
+        "regression": true,
+        "build": true
+      },
+      "patch_sha256": "07ff7bb56035397b810d17305fbeb0d776c6143b59584ba650daf02d46d7e7b2",
+      "patch_bytes": 19259,
+      "hidden_passed": 5,
+      "hidden_total": 11,
+      "independent": false,
+      "independent_outcome": "isolated_rust_judge",
+      "passed": false
+    }
+  ],
+  "meets_commit_gate": false
+}

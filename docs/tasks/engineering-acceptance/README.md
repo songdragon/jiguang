@@ -11,7 +11,7 @@ H3 的反例在构建、行为、格式、严格 Clippy 及 358 项回归均绿�
 | 题组 | 已保存结论 |
 | --- | --- |
 | JG-0223，三模型六题真实配对 | 吉光和最小循环各 0/18，36 次运行中 34 次无补丁。原评测给每臂 26k 累计 token 和 32,000 字节输入上限。 [逐题结果](six-task-paid-results.md) · [用量和评分](evidence/0223-results.json) |
-| 冻结 C1，SWE-bench Flask | 三种协议的离线流程能提交方案、自动派发、收到真实本地行为失败并修复。独立评分是修复 1/1、回归 59/59。已有相同账本下的进程中断恢复和外部编辑对照。 [中断恢复 JG-0328](c1-interruption.md) · [完整方案 JG-0325](../JG-0235-tool-validation-recovery/evidence/0325-local-verification.json) |
+| 冻结 C1，SWE-bench Flask | 三种协议的离线流程能提交方案、自动派发、收到真实本地行为失败并修复。独立评分是修复 1/1、回归 59/59。已有相同账本下的进程中断恢复和外部编辑对照。 [中断恢复 JG-0328](c1-interruption.md) · [完整方案 JG-0325](../JG-0235-tool-validation-recovery/evidence/0325-local-verification.json) · [四产品首轮对照](c1-product-comparison.md) |
 | 冻结 C2，预算报告 | GLM 历史真实运行通过 11/11 的行为要求，格式与严格 Clippy 失败。之后在原补丁上通过离线定向修复与独立复判。 [实际 C2 续跑](../JG-0235-tool-validation-recovery/glm-c2-continuation.md) · [质量复验 JG-0324](../JG-0235-tool-validation-recovery/evidence/0324-local-verification.json) |
 | H2，多文件恢复 | 已验证跨进程中断对账、模型切换、实际公开失败后修复和独立评分。 [中断对照 JG-0251](evidence/0251-recovery.json) · [完整路径 JG-0261](evidence/0261-structured-holdout.json) |
 | H4，保留工程题 | 同一候选、本机三协议各跑两种循环，六臂共 51 次本机请求，六臂独立验收通过。 [预检 JG-0275](evidence/0275-h4-offline-delivery.json) · [当前逐轮审计 JG-0331](h4-turn-audit.md) |
@@ -21,6 +21,8 @@ H3 的反例在构建、行为、格式、严格 Clippy 及 358 项回归均绿�
 ## H4 真实配对边界
 
 独立裁判按补丁评判。比较吉光与最小循环须共享同一模型、题目、初始树、授权、额度和停止规则。首笔落盘、写后行为通过、完整独立通过及运行状态分列。每笔请求先预留，供应商有完整终结用量后结算。缺量或超额停整批，保留已生成补丁，关闭自动补跑。真实模型运行需要获准的计划摘要。 [计量方式与预算](h4-metered-plan.md) · [逐轮账本及缓存审计](h4-turn-audit.md)
+
+[三方独立评审与方案对比](harness-review-comparison.md)记录落账恢复、终审前缀和评测质量合同的改进顺序。
 
 ## 历史长任务迭代
 

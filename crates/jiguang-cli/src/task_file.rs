@@ -1,5 +1,6 @@
 use std::{fs, path::Path};
 
+use jiguang_core::memory::DocumentInput;
 use jiguang_core::task::{AcceptanceCriterion, AcceptanceKind, Task};
 use serde::{Deserialize, Deserializer};
 
@@ -7,6 +8,8 @@ use serde::{Deserialize, Deserializer};
 #[serde(deny_unknown_fields)]
 pub(crate) struct TaskContract {
     pub(crate) goal: String,
+    #[serde(default)]
+    pub(crate) documents: Option<Vec<DocumentInput>>,
     #[serde(default)]
     pub(crate) constraints: Vec<String>,
     #[serde(deserialize_with = "strict_checks")]

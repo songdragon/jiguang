@@ -1,0 +1,449 @@
+{
+  "additional_cli_test": {
+    "failures": 0,
+    "passed": 1
+  },
+  "archive_admission": [
+    {
+      "archived_driver_sha256": "5abb05a75ff692bb4b6e77a146f6b1db358d13b3ee0e4bacc9bd6065d2398ec0",
+      "checkpoint_reasons": [
+        "delivery_focus"
+      ],
+      "driver_sha256": "2d51e1594c10c9c4d439ee504b3d0fcc4b82f73f7ac8a938d57cb77630094762",
+      "exact_current_sources": [
+        {
+          "exact_lines": 56,
+          "first_line": 1,
+          "last_line": 56,
+          "path": "crates/jiguang-cli/src/main.rs",
+          "sha256": "2e6c8dd3d519f5257e6b95271a4eafba493ecf027cd017b0284347ad04afd8fd",
+          "version_id": 3
+        },
+        {
+          "exact_lines": 60,
+          "first_line": 330,
+          "last_line": 389,
+          "path": "crates/jiguang-cli/tests/smoke.rs",
+          "sha256": "8765171ca0c5247e8577d4165d6cb258ec26a9eaa4a96f96ec1d5f6288406447",
+          "version_id": 42
+        }
+      ],
+      "model": "deepseek-flash",
+      "original_case_unchanged": true,
+      "request_bytes": 36128,
+      "request_sha256": "f3801cfb9420dbd81b054b425489790ae63782148d011e07c3ad29592d4413dd",
+      "reserved_input": 19582,
+      "reserved_output": 32768,
+      "settled_input_remaining": 22089,
+      "snapshot_unchanged": true,
+      "terminal_fake_only": true
+    },
+    {
+      "archived_driver_sha256": "5abb05a75ff692bb4b6e77a146f6b1db358d13b3ee0e4bacc9bd6065d2398ec0",
+      "checkpoint_reasons": [
+        "delivery_focus"
+      ],
+      "driver_sha256": "2d51e1594c10c9c4d439ee504b3d0fcc4b82f73f7ac8a938d57cb77630094762",
+      "exact_current_sources": [
+        {
+          "exact_lines": 66,
+          "first_line": 250,
+          "last_line": 315,
+          "path": "crates/jiguang-core/src/event.rs",
+          "sha256": "70c639f91dd06ca086ed5cc4efbf34c57f883154ac988f73557fb77023877899",
+          "version_id": 69
+        },
+        {
+          "exact_lines": 57,
+          "first_line": 1,
+          "last_line": 57,
+          "path": "crates/jiguang-cli/tests/smoke.rs",
+          "sha256": "8765171ca0c5247e8577d4165d6cb258ec26a9eaa4a96f96ec1d5f6288406447",
+          "version_id": 67
+        },
+        {
+          "exact_lines": 69,
+          "first_line": 1,
+          "last_line": 69,
+          "path": "crates/jiguang-cli/src/inspection.rs",
+          "sha256": "554911fd2cf40741ba728dd3027eb3548291b92e66929901e719adf3e2d1a3dc",
+          "version_id": 66
+        },
+        {
+          "exact_lines": 83,
+          "first_line": 1,
+          "last_line": 83,
+          "path": "crates/jiguang-core/src/model.rs",
+          "sha256": "b784a79a04eb0448a34fbe4eb2a66fd9ddf60119396ad91df2927a6d4a1c2d3e",
+          "version_id": 65
+        },
+        {
+          "exact_lines": 60,
+          "first_line": 316,
+          "last_line": 375,
+          "path": "crates/jiguang-core/src/event.rs",
+          "sha256": "70c639f91dd06ca086ed5cc4efbf34c57f883154ac988f73557fb77023877899",
+          "version_id": 69
+        },
+        {
+          "exact_lines": 14,
+          "first_line": 58,
+          "last_line": 71,
+          "path": "crates/jiguang-cli/tests/smoke.rs",
+          "sha256": "8765171ca0c5247e8577d4165d6cb258ec26a9eaa4a96f96ec1d5f6288406447",
+          "version_id": 67
+        }
+      ],
+      "model": "glm-5.4",
+      "original_case_unchanged": true,
+      "request_bytes": 33337,
+      "request_sha256": "30efe50eb6b54c579861d99eaecd635222032385b7189d5f4cc14f09f47d08d2",
+      "reserved_input": 18061,
+      "reserved_output": 12790,
+      "settled_input_remaining": 28389,
+      "snapshot_unchanged": true,
+      "terminal_fake_only": true
+    }
+  ],
+  "driver_sha256": "2d51e1594c10c9c4d439ee504b3d0fcc4b82f73f7ac8a938d57cb77630094762",
+  "freeze_sha256": "7ec7196ae24fc0ff3140f7f191b71c233457e10828129fb62a5015dfe1fa171e",
+  "hybrid_runs": [
+    {
+      "accepted_solution_versions": [
+        1,
+        2
+      ],
+      "checkpoint_transitions": [
+        {
+          "after_round": 18,
+          "native_history_start": 41,
+          "reason": "delivery_focus",
+          "required_documents": [],
+          "through_exchange": 40
+        }
+      ],
+      "hidden_passed": 11,
+      "hidden_total": 11,
+      "independent_checks": {
+        "build": true,
+        "clippy": true,
+        "format": true,
+        "regression": true
+      },
+      "independent_passed": true,
+      "milestones": {
+        "effective_file_changes": 8,
+        "first_passing_post_write_check": {
+          "criterion": "compile",
+          "round": 11,
+          "snapshot": "f7c4b950ce311bcd51b0d1a9924fbe87af24bf9e3774c8b7e424d6d370d910be"
+        },
+        "first_write_path": "crates/jiguang-core/src/event.rs",
+        "first_write_round": 11
+      },
+      "model": "deepseek-flash",
+      "native_source_manifest_at_round_7": [
+        {
+          "path": "crates/jiguang-cli/src/main.rs",
+          "ranges": [
+            [
+              1,
+              281
+            ]
+          ],
+          "sha256": "2e6c8dd3d519f5257e6b95271a4eafba493ecf027cd017b0284347ad04afd8fd"
+        },
+        {
+          "path": "crates/jiguang-core/src/event.rs",
+          "ranges": [
+            [
+              1,
+              333
+            ]
+          ],
+          "sha256": "70c639f91dd06ca086ed5cc4efbf34c57f883154ac988f73557fb77023877899"
+        }
+      ],
+      "outcome": "completed",
+      "patch_sha256": "7da7ea7cf43ae80f2d3b97a2325085044250083d23776142788daae06499c11c",
+      "plan_dispatches": [
+        {
+          "round": 10,
+          "step": "projection"
+        },
+        {
+          "round": 13,
+          "step": "cli"
+        },
+        {
+          "round": 17,
+          "step": "cli"
+        }
+      ],
+      "post_write_checks": [
+        {
+          "check": "compile",
+          "exit_code": 0,
+          "round": 11,
+          "snapshot": "f7c4b950ce311bcd51b0d1a9924fbe87af24bf9e3774c8b7e424d6d370d910be",
+          "status": "ok"
+        },
+        {
+          "check": "solution-command",
+          "exit_code": 0,
+          "round": 11,
+          "snapshot": "f7c4b950ce311bcd51b0d1a9924fbe87af24bf9e3774c8b7e424d6d370d910be",
+          "status": "ok"
+        },
+        {
+          "check": "compile",
+          "exit_code": 0,
+          "round": 15,
+          "snapshot": "05877adf3a7815105a06cbe1fc63f0c9745a9873a8f8bbdaf44ec197eb2fbd65",
+          "status": "ok"
+        },
+        {
+          "check": "solution-command",
+          "exit_code": 101,
+          "round": 15,
+          "snapshot": "05877adf3a7815105a06cbe1fc63f0c9745a9873a8f8bbdaf44ec197eb2fbd65",
+          "status": "error"
+        },
+        {
+          "check": "compile",
+          "exit_code": 0,
+          "round": 18,
+          "snapshot": "db2ca2350e3e2df2499f7c56808f41589fb4938955f7b2f79053f83a52b21877",
+          "status": "ok"
+        },
+        {
+          "check": "solution-command",
+          "exit_code": 0,
+          "round": 18,
+          "snapshot": "db2ca2350e3e2df2499f7c56808f41589fb4938955f7b2f79053f83a52b21877",
+          "status": "ok"
+        },
+        {
+          "check": "format",
+          "exit_code": 1,
+          "round": 18,
+          "snapshot": "db2ca2350e3e2df2499f7c56808f41589fb4938955f7b2f79053f83a52b21877",
+          "status": "error"
+        },
+        {
+          "check": "compile",
+          "exit_code": 0,
+          "round": 19,
+          "snapshot": "e0d87a70361a47432075f9765611c63c83326476a7264c11531fd42e0a56e438",
+          "status": "ok"
+        },
+        {
+          "check": "solution-command",
+          "exit_code": 0,
+          "round": 19,
+          "snapshot": "e0d87a70361a47432075f9765611c63c83326476a7264c11531fd42e0a56e438",
+          "status": "ok"
+        },
+        {
+          "check": "format",
+          "exit_code": 0,
+          "round": 19,
+          "snapshot": "e0d87a70361a47432075f9765611c63c83326476a7264c11531fd42e0a56e438",
+          "status": "ok"
+        }
+      ],
+      "recorded_rounds": 6,
+      "restart_same_task": true,
+      "scenario": "solution_revision",
+      "state": {
+        "cursor_before_restart": 84,
+        "opening_coverage": {
+          "crates/jiguang-cli/src/main.rs": 281,
+          "crates/jiguang-core/src/event.rs": 333
+        },
+        "paused": true,
+        "rebuilt": true
+      },
+      "summary_sha256": "83d1f20a198bcd148d0ce05dd197fb42870fee3f040fdd77b1f52b3db7fd5a21",
+      "total_requests": 21
+    },
+    {
+      "accepted_solution_versions": [
+        1
+      ],
+      "checkpoint_transitions": [
+        {
+          "after_round": 18,
+          "native_history_start": 42,
+          "reason": "task_token_budget",
+          "required_documents": [],
+          "through_exchange": 21
+        }
+      ],
+      "hidden_passed": 11,
+      "hidden_total": 11,
+      "independent_checks": {
+        "build": true,
+        "clippy": true,
+        "format": true,
+        "regression": true
+      },
+      "independent_passed": true,
+      "milestones": {
+        "effective_file_changes": 8,
+        "first_passing_post_write_check": {
+          "criterion": "compile",
+          "round": 13,
+          "snapshot": "f7c4b950ce311bcd51b0d1a9924fbe87af24bf9e3774c8b7e424d6d370d910be"
+        },
+        "first_write_path": "crates/jiguang-core/src/event.rs",
+        "first_write_round": 11
+      },
+      "model": "glm-5.4",
+      "native_source_manifest_at_round_7": [
+        {
+          "path": "crates/jiguang-cli/src/commands.rs",
+          "ranges": [
+            [
+              1,
+              298
+            ]
+          ],
+          "sha256": "f7662c55645576d80a3e3c7f5ddcced7d5d107473f96d823783078f779bb9d77"
+        },
+        {
+          "path": "crates/jiguang-core/src/event.rs",
+          "ranges": [
+            [
+              1,
+              333
+            ]
+          ],
+          "sha256": "70c639f91dd06ca086ed5cc4efbf34c57f883154ac988f73557fb77023877899"
+        },
+        {
+          "path": "docs/architecture.md",
+          "ranges": [
+            [
+              1,
+              97
+            ]
+          ],
+          "sha256": "fe67cc7384d81e18a7b9eb355ba73c33fe8d8128ad3af0f06a78b1ac2498cba5"
+        }
+      ],
+      "outcome": "completed",
+      "patch_sha256": "7da7ea7cf43ae80f2d3b97a2325085044250083d23776142788daae06499c11c",
+      "plan_dispatches": [
+        {
+          "round": 10,
+          "step": "projection"
+        },
+        {
+          "round": 13,
+          "step": "cli"
+        }
+      ],
+      "post_write_checks": [
+        {
+          "check": "compile",
+          "exit_code": 101,
+          "round": 11,
+          "snapshot": "13ca8b7f95103f0b46bd6badd48c627ad5f9002cc2fb734351c9920081ad31b7",
+          "status": "error"
+        },
+        {
+          "check": "compile",
+          "exit_code": 0,
+          "round": 13,
+          "snapshot": "f7c4b950ce311bcd51b0d1a9924fbe87af24bf9e3774c8b7e424d6d370d910be",
+          "status": "ok"
+        },
+        {
+          "check": "solution-command",
+          "exit_code": 0,
+          "round": 13,
+          "snapshot": "f7c4b950ce311bcd51b0d1a9924fbe87af24bf9e3774c8b7e424d6d370d910be",
+          "status": "ok"
+        },
+        {
+          "check": "compile",
+          "exit_code": 0,
+          "round": 17,
+          "snapshot": "db2ca2350e3e2df2499f7c56808f41589fb4938955f7b2f79053f83a52b21877",
+          "status": "ok"
+        },
+        {
+          "check": "solution-command",
+          "exit_code": 0,
+          "round": 17,
+          "snapshot": "db2ca2350e3e2df2499f7c56808f41589fb4938955f7b2f79053f83a52b21877",
+          "status": "ok"
+        },
+        {
+          "check": "format",
+          "exit_code": 1,
+          "round": 17,
+          "snapshot": "db2ca2350e3e2df2499f7c56808f41589fb4938955f7b2f79053f83a52b21877",
+          "status": "error"
+        },
+        {
+          "check": "compile",
+          "exit_code": 0,
+          "round": 18,
+          "snapshot": "e0d87a70361a47432075f9765611c63c83326476a7264c11531fd42e0a56e438",
+          "status": "ok"
+        },
+        {
+          "check": "solution-command",
+          "exit_code": 0,
+          "round": 18,
+          "snapshot": "e0d87a70361a47432075f9765611c63c83326476a7264c11531fd42e0a56e438",
+          "status": "ok"
+        },
+        {
+          "check": "format",
+          "exit_code": 0,
+          "round": 18,
+          "snapshot": "e0d87a70361a47432075f9765611c63c83326476a7264c11531fd42e0a56e438",
+          "status": "ok"
+        }
+      ],
+      "recorded_rounds": 6,
+      "restart_same_task": true,
+      "scenario": "compile_repair",
+      "state": {
+        "cursor_before_restart": 101,
+        "opening_coverage": {
+          "crates/jiguang-cli/src/commands.rs": 298,
+          "crates/jiguang-core/src/event.rs": 333
+        },
+        "paused": true,
+        "rebuilt": true
+      },
+      "summary_sha256": "02ef552ebe88cb7ccdc7803f62cb54c85d52eaf6c5b8716aa35355e04c0d6903",
+      "total_requests": 20
+    }
+  ],
+  "meter_sha256": "0a85e4e37a3978189af554e2668e07a825f4e882b105574852eca198dc8fdbcb",
+  "negative_guards": {
+    "archived_pressure_sha256": "aa1d1a180cf482443dc620c694f3f3bef547c232f93f35d29bc19b56fa748d66",
+    "blocked_before_sending": [
+      "directional_token_cap",
+      "combined_currency_cap"
+    ],
+    "meter_sha256": "0a85e4e37a3978189af554e2668e07a825f4e882b105574852eca198dc8fdbcb",
+    "missing_terminal_usage_preserves_reservation": true,
+    "offline_checked_models": [
+      "deepseek-flash",
+      "glm-5.4"
+    ],
+    "remote_requests": 0
+  },
+  "remote_requests": 0,
+  "workspace_tests": {
+    "failures": 0,
+    "ignored": 2,
+    "passed": 523
+  }
+}

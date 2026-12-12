@@ -432,7 +432,9 @@ fn verified_closeout(
     formatted: bool,
     observe: &mut impl FnMut(&Envelope),
 ) -> Result<Option<(RunOutcome, String)>, String> {
-    if !completion::missing(&ledger.task, &ledger.history, snapshot).is_empty() {
+    if ledger.unresolved_edit()
+        || !completion::missing(&ledger.task, &ledger.history, snapshot).is_empty()
+    {
         return Ok(None);
     }
     let candidate = if formatted {

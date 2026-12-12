@@ -3,17 +3,18 @@ use std::{collections::BTreeSet, fs, path::PathBuf};
 
 use jiguang_core::{
     event::{Envelope, Event, EventStore, Ledger},
+    memory::{DocumentInput, DocumentReference},
     model::{MessagesThinking, MessagesVendor, ModelAdapter, ModelBinding},
     model_policy::{BIGMODEL_MESSAGES_ENDPOINT, DEEPSEEK_MESSAGES_ENDPOINT, OPENAI_ENDPOINT},
     ports::{Effect, Snapshot, ToolExecutor, ToolStatus, WorkControl},
     profile::ProfileId,
-    run::{Budget, Run, RunControl, RunLoop, run_task_with_loop},
+    run::{Budget, Run, RunControl, RunLoop, TaskTokenLimits, run_task_with_loop},
     task::Task,
 };
 use jiguang_platform::{
     providers::{messages::Messages, responses::Responses},
     storage::{artifacts::ArtifactStore, replay::PrivateReplayStore, sqlite::SqliteStore},
-    tools::WorkspaceTools,
+    tools::{WorkspaceTools, register_documents},
     workspace::Workspace,
 };
 use serde::Deserialize;
@@ -104,6 +105,16 @@ impl EventStore for ProbeStore {
         self.inner.append(task_id, version, run_id, event)
     }
 
+    fn append_batch(
+        &mut self,
+        task: &str,
+        version: u64,
+        run: Option<&str>,
+        events: &[Event],
+    ) -> Result<Vec<Envelope>, String> {
+        self.inner.append_batch(task, version, run, events)
+    }
+
     fn read(&self, task_id: &str, after: u64) -> Result<Vec<Envelope>, String> {
         self.inner.read(task_id, after)
     }
@@ -112,6 +123,8 @@ impl EventStore for ProbeStore {
 #[derive(Deserialize)]
 struct Case {
     task: Task,
+    #[serde(default)]
+    documents: Vec<DocumentInput>,
     grants: Vec<Vec<String>>,
     #[serde(default)]
     write_paths: Option<BTreeSet<String>>,
@@ -134,6 +147,8 @@ struct Case {
     tools: u64,
     seconds: u64,
     tokens: u64,
+    #[serde(default)]
+    task_token_limits: Option<TaskTokenLimits>,
     output_tokens: u64,
 }
 
@@ -212,6 +227,7 @@ impl Case {
             seconds: self.seconds,
             request_seconds: 240,
             task_tokens: Some(self.tokens),
+            task_token_limits: self.task_token_limits,
             input_bytes: self.input_bytes.unwrap_or(defaults.input_bytes),
             output_tokens: self.output_tokens,
             ..defaults
@@ -224,9 +240,13 @@ fn start_ledger(
     fixture: &Case,
     mode: StartMode,
     current: Snapshot,
+    documents: Vec<DocumentReference>,
 ) -> Result<(Ledger, Snapshot), String> {
     if !mode.resumes() {
-        return Ok((Ledger::create(store, fixture.task.clone(), None)?, current));
+        return Ok((
+            Ledger::create_with_documents(store, fixture.task.clone(), None, documents)?,
+            current,
+        ));
     }
     let ledger = Ledger::replay(store.read(&fixture.task.id, 0)?)?;
     let Some(parent) = ledger.run.as_ref() else {
@@ -338,7 +358,17 @@ async fn main() -> Result<(), String> {
         write_paths: fixture.write_paths.clone(),
     };
     let current = tools.snapshot(&work).await?;
-    let (mut ledger, baseline) = start_ledger(&mut store, &fixture, mode, current)?;
+    let documents = if mode.resumes() {
+        vec![]
+    } else {
+        register_documents(
+            &workspace,
+            &fixture.task.id,
+            fixture.documents.clone(),
+            &work,
+        )?
+    };
+    let (mut ledger, baseline) = start_ledger(&mut store, &fixture, mode, current, documents)?;
     let binding = fixture.model.binding(fixture.coding_requests);
     let budget = fixture.budget(&binding, ledger.run.as_ref());
     let run = Run {

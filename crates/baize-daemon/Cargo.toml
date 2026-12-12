@@ -1,0 +1,32 @@
+[package]
+name = "baize-daemon"
+version.workspace = true
+edition = "2021"
+license = "MIT"
+
+[dependencies]
+jiguang-project.workspace = true
+jiguang-platform.workspace = true
+jiguang-core.workspace = true
+anyhow.workspace = true
+axum.workspace = true
+baize-adapters = { path = "../baize-adapters" }
+baize-config = { path = "../baize-config" }
+baize-core = { path = "../baize-core" }
+baize-storage = { path = "../baize-storage" }
+baize-workspace = { path = "../baize-workspace" }
+chrono.workspace = true
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-stream.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+rusqlite.workspace = true
+tempfile.workspace = true
+tower = { version = "0.5.3", features = ["util"] }

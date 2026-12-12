@@ -5,6 +5,7 @@ use jiguang_core::{run::RunOutcome, task::AcceptanceCriterion};
 
 mod commands;
 mod inspection;
+mod project;
 mod render;
 mod task_file;
 
@@ -16,7 +17,7 @@ fn parse_query(s: &str) -> Result<String, String> {
 }
 
 #[derive(Parser)]
-#[command(about = "Run, inspect and resume a local coding agent in a Git workspace.")]
+#[command(about = "Manage project behavior and evidence across native and built-in coding agents.")]
 struct Cli {
     #[arg(long, global = true, value_name = "PATH")]
     workspace: Option<PathBuf>,
@@ -28,6 +29,15 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Action {
+    /// Show project health, changed behaviors and next action without using a model.
+    Today,
+    /// Trace decisions, inspect impact and verify registered project behaviors.
+    #[command(subcommand)]
+    Project(project::Command),
+    /// Open the Baize terminal workbench, or use its native agent commands.
+    Workbench(baize_cli::Cli),
+    /// Run the native session service used by the workbench.
+    Daemon,
     /// Start a coding task.
     Run {
         #[arg(required_unless_present = "task_file")]
@@ -38,8 +48,11 @@ enum Action {
         #[arg(long, value_name = "TEXT")]
         constraint: Vec<String>,
         /// Register an acceptance command as a JSON argv array. IDs are check-1, check-2, etc.
-        #[arg(long, required_unless_present_any = ["accept", "task_file"], value_name = "JSON_ARGV", value_parser = parse_argv)]
+        #[arg(long, required_unless_present_any = ["accept", "task_file", "project"], value_name = "JSON_ARGV", value_parser = parse_argv)]
         verify: Vec<CommandArgs>,
+        /// Use reviewed project context and registered isolated checks (ID, changed, all).
+        #[arg(long, conflicts_with_all = ["accept","verify","task_file"])]
+        project: Option<String>,
         /// Register a check with id, requirement and argv. Optional after_write names a trigger file.
         #[arg(long, value_name = "JSON_CHECK", value_parser = parse_accept)]
         accept: Vec<AcceptanceCriterion>,

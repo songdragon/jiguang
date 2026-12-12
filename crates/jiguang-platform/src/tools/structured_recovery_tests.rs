@@ -231,6 +231,16 @@ impl EventStore for FixtureStore<'_> {
         Ok(envelope)
     }
 
+    fn append_batch(
+        &mut self,
+        task: &str,
+        version: u64,
+        run: Option<&str>,
+        events: &[Event],
+    ) -> Result<Vec<Envelope>, String> {
+        self.inner.append_batch(task, version, run, events)
+    }
+
     fn read(&self, task: &str, after: u64) -> Result<Vec<Envelope>, String> {
         self.inner.read(task, after)
     }

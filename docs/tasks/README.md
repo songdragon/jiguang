@@ -2,7 +2,7 @@
 
 ## 当前状态
 
-吉光的当前目标是用同一个 Rust Agent Loop 跨模型完成可恢复的长程编码，并用独立测试检验功能与工程质量。先读[当前结果与问题](current-status.md)，其中记录最新候选、已证实的能力和待验证的缺口。
+当前版本见 [JG-0341 项目知识、同会话执行和复验](JG-0341-project-intelligence/README.md) 和 [操作与边界](../project-workbench.md)。首次合并记录见 [JG-0340 项目工作台](JG-0340-project-workbench/README.md)。原有循环的证据见[已有结果与问题](current-status.md)。
 
 ## 开发主题
 
@@ -16,7 +16,7 @@
 
 近期证据来自当时封存的候选构建。文档中标为候选工作区的实现与回放工具随候选源码交付。
 
-长任务循环重构与离线验收见 [JG-0338 定位、修改、验证](JG-0338-adaptive-harness/README.md)。
+长任务循环重构与离线验收见 [JG-0339 长程编码循环重构](JG-0339-long-run-loop/README.md)。首笔修改的上一版设计及其真实基线见 [JG-0338 定位、修改、验证](JG-0338-adaptive-harness/README.md)。
 
 当前模型调用重构与实测见 [JG-0337 高推理请求、计量和工具接续](JG-0337-model-request-policy/README.md)。
 

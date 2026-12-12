@@ -15,7 +15,6 @@ use crate::{
         CachePrefixTrace, CallReplay, MAX_TOOL_BATCH, ModelAdapter, ModelBinding, ModelError,
         ModelErrorKind, ModelReply, ReplayScope, ToolRequest,
     },
-    model_policy::RequestPolicy,
     ports::{
         Artifact, Effect, PlannedTool, Snapshot, ToolCall, ToolExecutor, ToolIntent, ToolResult,
         ToolStatus, WorkControl, WorkStop,
@@ -23,8 +22,11 @@ use crate::{
     profile::ProfileId,
 };
 
+mod adaptive;
 mod behavior;
+mod budget;
 mod change_plan;
+mod closeout;
 mod closeout_format;
 pub(crate) mod contract_review;
 pub(crate) mod delivery;
@@ -37,17 +39,25 @@ pub use solution::requires_solution_workflow;
 pub(crate) use solution::verified_solution_outcomes;
 mod early_checks;
 pub(crate) use early_checks::{CLI_DEPENDENCY_LINES, cli_contract_sources};
+mod execution;
 mod failure;
 mod file_version;
 pub(crate) mod input_calibration;
+mod memory;
 mod minimal;
 mod request;
 mod stall;
 mod tool_admission;
 mod workflow;
 
+use budget::DirectionalRoom;
+pub use budget::{Budget, ConfiguredModelLimits, TaskTokenLimits};
+use closeout::{CompletionAttempt, FinishDecision, verify_triggered_closeout};
 use contract_review::{ContractReview, ReviewRepair};
 use diagnostic_repair::{Recovery, RecoveryEntry};
+use execution::{
+    execute_batch, model_batch, queue_runtime_tool, recover_pending, recover_tool_work, stopped,
+};
 use failure::{ContextRetry, FailureAction, decide_model_failure, retry_delay};
 use file_version::bind_file_version;
 use input_calibration::MeteredWire;
@@ -57,203 +67,6 @@ use stall::{StallGuard, ToolProgress};
 const MIN_MODEL_REQUEST_TOKENS: u64 = 16;
 
 /// Records which of the model-dependent limits the caller set explicitly.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(default)]
-pub struct ConfiguredModelLimits {
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub input_bytes: bool,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub output_tokens: bool,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub run_tokens: bool,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Budget {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub model_policy: Option<crate::model_policy::ModelContextPolicy>,
-    /// A cap inherited from a run without a task token budget.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub per_run_token_limit: bool,
-    /// Absent for older records. Their persisted values may be explicit.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub configured_model_limits: Option<ConfiguredModelLimits>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub task_tokens: Option<u64>,
-    pub steps: u64,
-    pub tools: u64,
-    pub tokens: u64,
-    pub seconds: u64,
-    pub request_seconds: u64,
-    pub input_bytes: usize,
-    pub output_tokens: u64,
-}
-
-impl Default for Budget {
-    fn default() -> Self {
-        Self {
-            model_policy: None,
-            per_run_token_limit: false,
-            configured_model_limits: None,
-            task_tokens: None,
-            steps: 30,
-            tools: 24,
-            tokens: 200_000,
-            seconds: 600,
-            request_seconds: 90,
-            input_bytes: 96_000,
-            output_tokens: 8_192,
-        }
-    }
-}
-
-impl Budget {
-    pub fn for_model(binding: &ModelBinding) -> Self {
-        if matches!(binding, ModelBinding::Fake { .. }) {
-            return Self {
-                configured_model_limits: Some(ConfiguredModelLimits::default()),
-                ..Self::default()
-            };
-        }
-        let model_policy = crate::model_policy::ModelContextPolicy::resolve(binding);
-        let output_tokens = model_policy
-            .window
-            .and_then(|window| window.output_tokens)
-            .unwrap_or_else(|| Self::default().output_tokens);
-        Self {
-            model_policy: Some(model_policy),
-            configured_model_limits: Some(ConfiguredModelLimits::default()),
-            output_tokens,
-            steps: u64::MAX,
-            tools: u64::MAX,
-            seconds: 14_400,
-            request_seconds: 600,
-            input_bytes: 16 * 1024 * 1024,
-            ..Self::default()
-        }
-    }
-
-    /// Promote the registered coding default at a normal entry point.
-    /// Historical fixtures and implicit resume keep their recorded policy.
-    pub fn with_coding_requests(mut self, binding: &ModelBinding) -> Self {
-        if let Some(context) = &mut self.model_policy {
-            context.request = RequestPolicy::for_coding(binding);
-            if !context.request.is_legacy() && context.window.is_none() {
-                let resolved = crate::model_policy::ModelContextPolicy::resolve(binding);
-                self.output_tokens = resolved
-                    .window
-                    .and_then(|window| window.output_tokens)
-                    .filter(|_| {
-                        self.configured_model_limits
-                            .as_ref()
-                            .is_some_and(|limits| !limits.output_tokens)
-                    })
-                    .unwrap_or(self.output_tokens);
-                context.window = resolved.window;
-            }
-        }
-        self
-    }
-
-    pub fn request_policy(&self) -> RequestPolicy {
-        self.model_policy
-            .as_ref()
-            .map_or(RequestPolicy::Legacy, |policy| policy.request)
-    }
-
-    /// Reselect context capabilities while preserving explicit or unattributed limits.
-    pub fn rebind_model(mut self, previous: &ModelBinding, binding: &ModelBinding) -> Self {
-        if previous.same_context_target(binding) {
-            return self;
-        }
-        let previous_defaults = Self::for_model(previous);
-        let next_defaults = Self::for_model(binding);
-        if self.model_policy.is_none() {
-            self.per_run_token_limit = self
-                .configured_model_limits
-                .as_ref()
-                .is_none_or(|limits| limits.run_tokens)
-                || self.tokens != previous_defaults.tokens;
-        }
-        if let Some(limits) = &self.configured_model_limits {
-            if !limits.input_bytes && self.input_bytes == previous_defaults.input_bytes {
-                self.input_bytes = next_defaults.input_bytes;
-            }
-            if !limits.output_tokens && self.output_tokens == previous_defaults.output_tokens {
-                self.output_tokens = next_defaults.output_tokens;
-            }
-        }
-        self.model_policy = next_defaults.model_policy.or_else(|| {
-            self.model_policy
-                .as_ref()
-                .map(|_| crate::model_policy::ModelContextPolicy::resolve(binding))
-        });
-        self
-    }
-
-    fn window(&self) -> Option<crate::model_policy::ModelWindow> {
-        self.model_policy.as_ref().and_then(|policy| policy.window)
-    }
-
-    fn uses_window_history(&self) -> bool {
-        self.model_policy.as_ref().is_some_and(|policy| {
-            policy.window.is_some()
-                || policy.selection == crate::model_policy::PolicyMatch::NearestCompatible
-        })
-    }
-
-    /// Whether token limits and usage are shared by all runs of the task.
-    pub fn uses_task_token_budget(&self) -> bool {
-        self.model_policy.is_some() && !self.per_run_token_limit
-    }
-
-    fn token_limit(&self) -> u64 {
-        if self.uses_task_token_budget() {
-            self.task_tokens.unwrap_or(u64::MAX)
-        } else {
-            self.tokens
-        }
-    }
-
-    fn consumed(&self, ledger: &Ledger) -> u64 {
-        if self.uses_task_token_budget() {
-            ledger.task_accounted_tokens()
-        } else {
-            ledger.accounted_tokens()
-        }
-    }
-
-    fn remaining(&self, ledger: &Ledger) -> u64 {
-        self.token_limit().saturating_sub(self.consumed(ledger))
-    }
-
-    /// A new Run can renew per-Run limits but cannot replenish a task token cap.
-    pub fn task_token_budget_exhausted(&self, ledger: &Ledger) -> bool {
-        self.uses_task_token_budget()
-            && self.task_tokens.is_some()
-            && self.remaining(ledger) < MIN_MODEL_REQUEST_TOKENS
-    }
-
-    fn initial_output(&self) -> u64 {
-        let preferred = if !self.request_policy().is_legacy() {
-            RequestPolicy::HIGH_OUTPUT
-        } else if self.model_policy.is_some() {
-            16_384
-        } else {
-            u64::MAX
-        };
-        self.max_output().min(preferred)
-    }
-
-    fn max_output(&self) -> u64 {
-        self.output_tokens.min(
-            self.window()
-                .and_then(|window| window.output_tokens)
-                .unwrap_or(u64::MAX),
-        )
-    }
-}
-
 /// Settings that are known before scanning a workspace or constructing a model client.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RunSettings {
@@ -607,6 +420,19 @@ async fn settle_run(
         },
         observe,
     )?;
+    let changed = request::changed_paths(ledger);
+    if let Err(error) = memory::publish(
+        ledger,
+        report.workspace_snapshot.as_ref(),
+        &changed,
+        &report.missing_criteria,
+        Some(report.outcome),
+        tools,
+    ) {
+        report
+            .message
+            .push_str(&format!(" Task memory view unavailable: {error}"));
+    }
     Ok(report)
 }
 
@@ -678,14 +504,8 @@ async fn drive(
             "Define at least one acceptance check.".into(),
         ));
     }
-    if let Some(message) = recover_pending(
-        ledger,
-        store,
-        tools,
-        run.acknowledge_uncertain,
-        &mut control.on_event,
-    )? {
-        return Ok((RunOutcome::Blocked, message));
+    if let Some(outcome) = recover_tool_work(ledger, store, run, tools, control, work).await? {
+        return Ok(outcome);
     }
     let revision_start = ledger.history.len() - ledger.revision_history().len();
     let recovery_start = ledger
@@ -708,6 +528,7 @@ async fn drive(
     let adaptive = run.profile == ProfileId::Adaptive;
     let run_history_start = ledger.history.len();
     let mut stall = StallGuard::default();
+    let mut observed_reads = adaptive.then(|| adaptive::archived_reads(ledger));
     let mut feedback = String::new();
     let mut completion_retries = completion::CloseoutRetries::default();
     let mut retry_count = 0;
@@ -736,9 +557,12 @@ async fn drive(
     let model_has_commands = (!ledger.task.allowed_commands.is_empty()
         || !run.granted_commands.is_empty())
         && !closeout_format::formatter_only_for_model(ledger, run);
-    let model_tools = run
+    let mut model_tools = run
         .profile
         .runtime_tools(model_has_commands, model.preserves_request_prefix());
+    if adaptive || !ledger.documents().is_empty() {
+        model_tools.extend(crate::tool_specs::MEMORY_TOOLS.iter().cloned());
+    }
     loop {
         if cancel.is_cancelled() {
             return Ok((RunOutcome::Cancelled, "Run cancelled.".into()));
@@ -980,11 +804,21 @@ async fn drive(
         } else {
             &feedback
         };
+        let is_current_source = |path: &str, digest: &str| {
+            tools
+                .source_matches(std::path::Path::new(path), digest, work)
+                .unwrap_or(false)
+        };
         let behavior_feedback =
             if run.profile.uses_solution() && (!adaptive || requires_solution_workflow(ledger)) {
                 Some(format!(
                     "{retry_feedback}\n{}",
-                    solution::guidance(ledger, &workspace, context_retry.is_some())
+                    solution::guidance(
+                        ledger,
+                        &workspace,
+                        context_retry.is_some(),
+                        adaptive.then_some(&is_current_source),
+                    )
                 ))
             } else if run.profile.uses_change_plan() {
                 [
@@ -999,6 +833,31 @@ async fn drive(
                 behavior::feedback(ledger, run, &workspace)
                     .map(|behavior| [retry_feedback.as_str(), &behavior].join("\n"))
             };
+        let turn_feedback = behavior_feedback.as_deref().unwrap_or(retry_feedback);
+        let adaptive_feedback = adaptive.then(|| {
+            adaptive::TurnPhase::from_workspace(
+                ledger,
+                &workspace,
+                &missing,
+                solution_pending,
+                verified_resume,
+            )
+            .combine(turn_feedback)
+        });
+        let memory_prompt = match memory::prompt(ledger, &workspace, tools, work) {
+            Ok(prompt) => prompt,
+            Err(error) => return Ok((RunOutcome::Blocked, error)),
+        };
+        if let Err(error) = memory::publish(
+            ledger,
+            Some(&workspace),
+            &changed_paths,
+            &missing,
+            None,
+            tools,
+        ) {
+            return Ok((RunOutcome::Blocked, error));
+        }
         let mut context = Context {
             task: &ledger.task,
             project_instructions: project_instructions.as_deref(),
@@ -1029,7 +888,7 @@ async fn drive(
             profile: run.profile,
             tools: &model_tools,
             granted_commands: &run.granted_commands,
-            feedback: behavior_feedback.as_deref().unwrap_or(retry_feedback),
+            feedback: adaptive_feedback.as_deref().unwrap_or(turn_feedback),
             retrying_truncated_output: ledger.output_limit_recovery.is_some(),
             solution_pending,
             solution_edits_pending: solution_pending
@@ -1117,6 +976,7 @@ async fn drive(
             token_reservation,
             calibration_sample,
             tool_recovery_batch,
+            checkpoint_native_from,
             ..
         } = match request::prepare_request(
             &mut context,
@@ -1127,6 +987,7 @@ async fn drive(
             model,
             RequestLimits {
                 verified_resume,
+                memory: Some(&memory_prompt),
                 input_bytes: context_retry
                     .as_ref()
                     .map_or(legacy_byte_cap.unwrap_or(run.budget.input_bytes), |retry| {
@@ -1135,6 +996,10 @@ async fn drive(
                 previous_prefix: &previous_prefix,
                 window: run.budget.window(),
                 checkpoint_through,
+                checkpoint_reason: ledger
+                    .context_checkpoint
+                    .as_ref()
+                    .map(|checkpoint| checkpoint.reason),
                 native_history_start: ledger
                     .context_checkpoint
                     .as_ref()
@@ -1154,9 +1019,11 @@ async fn drive(
                         strategy: policy.strategy,
                         last_attempt: &last_soft_compaction,
                     }),
-                has_task_token_limit: run.budget.uses_task_token_budget()
-                    && run.budget.task_tokens.is_some(),
+                has_task_token_limit: (run.budget.uses_task_token_budget()
+                    && run.budget.task_tokens.is_some())
+                    || run.budget.task_token_limits.is_some(),
                 remaining_tokens,
+                directional_room: run.budget.directional_room(ledger),
                 output_budget: output_budget.max(retry_output),
                 truncated_output,
                 calibration: &ledger.input_calibration,
@@ -1215,9 +1082,10 @@ async fn drive(
             };
             let checkpoint = ContextCheckpoint {
                 task_revision: ledger.task.revision,
+                required_documents: memory_prompt.required_ids(),
                 event_cursor: ledger.version,
                 through_exchange,
-                native_history_start: ledger.history.len(),
+                native_history_start: checkpoint_native_from.unwrap_or(ledger.history.len()),
                 workspace: workspace.clone(),
                 reason,
             };
@@ -1282,11 +1150,12 @@ async fn drive(
         .then(|| MeteredWire::capture_large_prompt(&request))
         .flatten();
         let request_bytes = request.len();
-        let start = store.append(
+        let start = match store.append(
             &ledger.task.id,
             ledger.version,
             Some(&run.id),
             &Event::ModelStarted {
+                presented_source: presented_reads.manifest(),
                 cache_prefix: CachePrefixTrace::compare(
                     &mut previous_prefix,
                     model.cache_prefix_fingerprints(&request),
@@ -1298,7 +1167,13 @@ async fn drive(
                 contract_review: review_turn.is_some(),
                 token_reservation,
             },
-        )?;
+        ) {
+            Ok(event) => event,
+            Err(reason) if store.request_denied(&reason) => {
+                return Ok((RunOutcome::BudgetExhausted, reason));
+            }
+            Err(error) => return Err(error),
+        };
         (control.on_event)(&start);
         let request_time = Duration::from_secs(run.budget.request_seconds)
             .min(deadline.saturating_duration_since(Instant::now()));
@@ -1426,39 +1301,53 @@ async fn drive(
         let metered_response = error.as_ref().is_none_or(|error| {
             input_calibration::accepts_failure_receipt(run.profile, error.kind, decoded_reply)
         });
-        ledger.record(
-            store,
-            Event::ModelFinished {
-                cache_usage: model.take_request_cache_usage(),
-                usage,
-                error,
-                input_sample: calibration_sample.filter(|_| metered_response && usage.is_some()),
-                tool_rejection: result.as_ref().ok().and_then(|(reply, _)| {
-                    tool_admission::settlement(
-                        reply,
-                        scope,
-                        !dispatch_focused_checks
-                            && !compact_delivery
-                            && repair_recheck.is_none()
-                            && review_turn.is_none(),
-                    )
-                }),
-            },
-            &mut control.on_event,
-        )?;
-        let accounted_tokens = run.budget.consumed(ledger);
-        if accounted_tokens > run.budget.token_limit() {
-            return Ok((
-                RunOutcome::BudgetExhausted,
-                format!(
-                    "Reported usage exceeded the token budget by {}.",
-                    accounted_tokens - run.budget.token_limit()
-                ),
-            ));
+        let settlement = Event::ModelFinished {
+            cache_usage: model.take_request_cache_usage(),
+            usage,
+            error,
+            input_sample: calibration_sample.filter(|_| metered_response && usage.is_some()),
+            tool_rejection: result.as_ref().ok().and_then(|(reply, _)| {
+                tool_admission::settlement(
+                    reply,
+                    scope,
+                    !dispatch_focused_checks
+                        && !compact_delivery
+                        && repair_recheck.is_none()
+                        && review_turn.is_none(),
+                )
+            }),
+        };
+        let overrun = run.budget.usage_overrun(ledger, usage);
+        let focused = dispatch_focused_checks || compact_delivery || repair_recheck.is_some();
+        let replay_native = !focused && review_turn.is_none();
+        let atomic_batch = (adaptive
+            && usage.is_some()
+            && overrun.is_none()
+            && replay_native
+            && !repairing_review)
+            .then(|| {
+                let (reply, _) = result.as_ref().ok()?;
+                model_batch(
+                    reply.turn.clone(),
+                    reply.assistant_replay.clone(),
+                    scope,
+                    true,
+                    Some(workspace.clone()),
+                )
+            })
+            .flatten();
+        let batch_committed = atomic_batch.is_some();
+        if let Some(batch) = atomic_batch {
+            ledger.record_model_batch(store, settlement, batch, &mut control.on_event)?;
+        } else {
+            ledger.record(store, settlement, &mut control.on_event)?;
         }
-        if adaptive
+        let accounted_tokens = run.budget.consumed(ledger);
+        if let Some(reason) = overrun {
+            return Ok((RunOutcome::BudgetExhausted, reason));
+        }
+        let needs_receipt = adaptive
             && !run.budget.request_policy().is_legacy()
-            && usage.is_none()
             && (result.is_ok()
                 || result.as_ref().is_err_and(|error| {
                     matches!(
@@ -1468,8 +1357,8 @@ async fn drive(
                             | ModelErrorKind::OutputLimit
                             | ModelErrorKind::Timeout
                     )
-                }))
-        {
+                }));
+        if usage.is_none() && (store.requires_usage_receipt() || needs_receipt) {
             return Ok((
                 RunOutcome::Failed,
                 "The model request has no terminal usage receipt. Its reservation remains held."
@@ -1589,78 +1478,18 @@ async fn drive(
                 feedback.clear();
             }
             ModelTurn::Finish { message } => {
-                let snapshot = match tools.snapshot(work).await {
-                    Ok(snapshot) => snapshot,
-                    Err(error) => return Ok((RunOutcome::Blocked, error)),
+                let attempt = CompletionAttempt {
+                    verified_resume,
+                    review_snapshot: review_turn.map(|review| &review.snapshot),
+                    retries: &mut completion_retries,
                 };
-                if verified_resume && snapshot != run.baseline {
-                    return Ok((
-                        RunOutcome::Blocked,
-                        "The workspace changed during resumed closeout.".into(),
-                    ));
-                }
-                if review_turn.is_some_and(|review| review.snapshot != snapshot) {
-                    return Ok((
-                        RunOutcome::Blocked,
-                        "Workspace changed during contract review.".into(),
-                    ));
-                }
-                let snapshot = match verify_triggered_closeout(
-                    ledger, store, tools, run, control, work, snapshot,
-                )
-                .await?
+                match attempt
+                    .evaluate(ledger, store, tools, run, control, work, message)
+                    .await?
                 {
-                    Ok(snapshot) => snapshot,
-                    Err(outcome) => return Ok(outcome),
-                };
-                // Triggered checks can settle on a newer snapshot than the model saw.
-                if run.profile.uses_solution()
-                    && solution::delivery_pending(ledger, &snapshot, run.profile)
-                {
-                    feedback = "Completion deferred. The accepted solution still needs proof on the current workspace. Use any new failed checks to continue.".into();
-                    continue;
+                    FinishDecision::End(outcome) => return Ok(outcome),
+                    FinishDecision::Continue(instructions) => feedback = instructions,
                 }
-                let gaps = completion::gaps(&ledger.task, &ledger.history, &snapshot);
-                let missing: Vec<_> = gaps
-                    .iter()
-                    .map(|check| check.criterion_id.clone())
-                    .collect();
-                ledger.record(
-                    store,
-                    Event::CompletionEvaluated {
-                        snapshot,
-                        missing: missing.clone(),
-                        missing_checks: gaps.clone(),
-                        candidate: message.clone(),
-                    },
-                    &mut control.on_event,
-                )?;
-                if missing.is_empty() && (!run.review_before_completion || review_turn.is_some()) {
-                    return Ok((RunOutcome::Completed, message));
-                }
-                if missing.is_empty() {
-                    feedback = "Passing checks are current. Review the task contract on the resulting workspace before finishing.".into();
-                    continue;
-                }
-                let explanation = gaps
-                    .iter()
-                    .map(|check| format!("{} ({})", check.criterion_id, check.reason))
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                if ledger.run_attempts == run.budget.steps
-                    || !completion_retries.allow_feedback(missing.len())
-                {
-                    return Ok((
-                        RunOutcome::Blocked,
-                        format!(
-                            "Completion requires passing checks: {}. Model reported: {message}",
-                            explanation
-                        ),
-                    ));
-                }
-                feedback = format!(
-                    "Completion rejected. Checks still required: {explanation}. Use current failure evidence to repair before rechecking. Run verify for checks that are missing or stale."
-                );
             }
             turn => {
                 // A full reservation without a receipt cannot prove this batch is affordable.
@@ -1673,9 +1502,6 @@ async fn drive(
                             .into(),
                     ));
                 }
-                let focused =
-                    dispatch_focused_checks || compact_delivery || repair_recheck.is_some();
-                let replay_native = !focused && review_turn.is_none();
                 if focused || repairing_review {
                     match tools.snapshot(work).await {
                         Ok(current) if current == workspace => {}
@@ -1689,38 +1515,12 @@ async fn drive(
                         Err(error) => return Ok((RunOutcome::Blocked, error)),
                     }
                 }
-                let calls = match turn {
-                    ModelTurn::Tool(call) => vec![call],
-                    ModelTurn::ToolBatch { calls } => calls,
-                    _ => unreachable!("non-tool turns handled above"),
-                };
                 let before_batch = ledger.history.len();
-                // Replay focused edits as observations because their request can use a different thinking mode.
-                let calls = calls
-                    .into_iter()
-                    .map(|request| PlannedTool {
-                        execution_id: uuid::Uuid::new_v4().to_string(),
-                        call: request.call,
-                        replay: request.provider_call.filter(|_| replay_native).map(|call| {
-                            CallReplay {
-                                binding: run.model.clone(),
-                                version: scope.version,
-                                profile: run.profile,
-                                client: Some(scope.client.into()),
-                                call,
-                            }
-                        }),
-                    })
-                    .collect();
-                ledger.record(
-                    store,
-                    Event::ToolBatchAccepted {
-                        batch_id: uuid::Uuid::new_v4().to_string(),
-                        calls,
-                        assistant_replay: assistant_replay.filter(|_| replay_native),
-                    },
-                    &mut control.on_event,
-                )?;
+                if !batch_committed {
+                    let batch = model_batch(turn, assistant_replay, scope, replay_native, None)
+                        .ok_or("Expected a validated model tool batch.")?;
+                    ledger.record(store, batch, &mut control.on_event)?;
+                }
                 if let Some(outcome) =
                     execute_batch(ledger, store, tools, run, control, work, RunLoop::Jiguang)
                         .await?
@@ -1794,6 +1594,7 @@ async fn drive(
                     before_batch - run_history_start,
                     &presented_reads,
                     omitted_read_exchanges.saturating_sub(run_history_start),
+                    observed_reads.as_mut(),
                 ) {
                     ToolProgress::Continue => String::new(),
                     ToolProgress::Redirect(message) => message,
@@ -1840,63 +1641,14 @@ async fn settle_model_limit(
     Ok((RunOutcome::BudgetExhausted, reason))
 }
 
-async fn verify_triggered_closeout(
-    ledger: &mut Ledger,
-    store: &mut impl EventStore,
-    tools: &mut impl ToolExecutor,
-    run: &Run,
-    control: &mut RunControl<'_, impl FnMut(&Envelope), impl FnMut(&str)>,
-    work: &WorkControl,
-    mut snapshot: Snapshot,
-) -> Result<Result<Snapshot, (RunOutcome, String)>, String> {
-    if !ledger
-        .task
-        .acceptance_criteria
-        .iter()
-        .any(|criterion| criterion.after_write.is_some())
-    {
-        return Ok(Ok(snapshot));
-    }
-    let mut attempted = HashSet::new();
-    while ledger.run_tools < run.budget.tools {
-        let due = completion::closeout_checks(&ledger.task, ledger.revision_history(), &snapshot)
-            .find_map(|check| match check {
-                completion::CloseoutCheck::Verify(id)
-                    if ledger
-                        .task
-                        .criterion(id)
-                        .is_some_and(|criterion| criterion.after_write.is_some())
-                        && !attempted.contains(id)
-                        && (!run.profile.uses_solution()
-                            || !solution::defers_triggered_check(ledger, &snapshot, id)) =>
-                {
-                    Some(id.to_owned())
-                }
-                _ => None,
-            });
-        let Some(criterion_id) = due else { break };
-        attempted.insert(criterion_id.clone());
-        queue_runtime_tool(
-            ledger,
-            store,
-            ToolCall::Verify { criterion_id },
-            &mut control.on_event,
-        )?;
-        if let Some(outcome) =
-            execute_batch(ledger, store, tools, run, control, work, RunLoop::Jiguang).await?
-        {
-            return Ok(Err(outcome));
-        }
-        snapshot = match tools.snapshot(work).await {
-            Ok(snapshot) => snapshot,
-            Err(error) => return Ok(Err((RunOutcome::Blocked, error))),
-        };
-    }
-    Ok(Ok(snapshot))
-}
-
 fn model_budget_stop(budget: &Budget, attempts: u64, remaining_tokens: u64) -> Option<String> {
     if attempts >= budget.steps {
+        if budget.token_limit() == u64::MAX {
+            return Some(format!(
+                "Model request limit reached ({attempts}/{}). No cumulative token limit configured.",
+                budget.steps
+            ));
+        }
         return Some(format!(
             "Model request limit reached ({attempts}/{}). {remaining_tokens} task-budget tokens remain.",
             budget.steps
@@ -1905,52 +1657,6 @@ fn model_budget_stop(budget: &Budget, attempts: u64, remaining_tokens: u64) -> O
     (remaining_tokens < MIN_MODEL_REQUEST_TOKENS).then(|| {
         format!("Task token budget exhausted. {remaining_tokens} tokens remain, below the {MIN_MODEL_REQUEST_TOKENS}-token request minimum.")
     })
-}
-
-fn recover_pending(
-    ledger: &mut Ledger,
-    store: &mut impl EventStore,
-    tools: &mut impl ToolExecutor,
-    acknowledge_uncertain: bool,
-    observe: &mut impl FnMut(&Envelope),
-) -> Result<Option<String>, String> {
-    if let Some(intent) = &ledger.pending {
-        let execution_id = intent.execution_id.clone();
-        let mut result = ledger
-            .pending_isolated_verification
-            .clone()
-            .unwrap_or_else(|| tools.reconcile(intent));
-        if result.status == ToolStatus::Uncertain {
-            if !acknowledge_uncertain {
-                let message = result.output.clone();
-                ledger.record(
-                    store,
-                    Event::RecoveryBlocked {
-                        execution_id,
-                        result,
-                    },
-                    observe,
-                )?;
-                return Ok(Some(message));
-            }
-            if let Some(previous) = &ledger.pending_observation {
-                result.artifacts.clone_from(&previous.artifacts);
-            }
-            result.output.push_str("\nThe user acknowledged the uncertainty. Inspect current state before proposing new actions.");
-        }
-        ledger.record(
-            store,
-            Event::ToolFinished {
-                execution_id,
-                result,
-                reconciled: true,
-                unchanged_workspace_after_review_format: None,
-            },
-            observe,
-        )?;
-    }
-    skip_remainder(ledger, store, observe, BatchStop::Interrupted)?;
-    Ok(None)
 }
 
 enum DeliveryMode<'a> {
@@ -2369,34 +2075,6 @@ fn validate_calls(
     )
 }
 
-fn skip_remainder(
-    ledger: &mut Ledger,
-    store: &mut impl EventStore,
-    observe: &mut impl FnMut(&Envelope),
-    reason: BatchStop,
-) -> Result<(), String> {
-    if let Some(batch) = &ledger.pending_batch {
-        ledger.record(
-            store,
-            Event::ToolBatchSkipped {
-                batch_id: batch.id.clone(),
-                reason,
-            },
-            observe,
-        )?;
-    }
-    Ok(())
-}
-
-fn stopped(work: &WorkControl) -> Option<(BatchStop, RunOutcome, &'static str)> {
-    let stop = work.stopped()?;
-    let (batch, run) = match stop {
-        WorkStop::Cancelled => (BatchStop::Cancelled, RunOutcome::Cancelled),
-        WorkStop::Deadline => (BatchStop::BudgetExhausted, RunOutcome::BudgetExhausted),
-    };
-    Some((batch, run, stop.message()))
-}
-
 fn validate_planned_reply(
     reply: &mut ModelReply,
     ledger: &Ledger,
@@ -2409,229 +2087,6 @@ fn validate_planned_reply(
         change_plan::validate_reply(reply, ledger, run, workspace)
     } else {
         Ok(())
-    }
-}
-
-fn queue_runtime_tool(
-    ledger: &mut Ledger,
-    store: &mut impl EventStore,
-    call: ToolCall,
-    observe: &mut impl FnMut(&Envelope),
-) -> Result<(), String> {
-    ledger.record(
-        store,
-        Event::ToolBatchAccepted {
-            batch_id: uuid::Uuid::new_v4().to_string(),
-            calls: vec![PlannedTool {
-                execution_id: uuid::Uuid::new_v4().to_string(),
-                call,
-                replay: None,
-            }],
-            assistant_replay: None,
-        },
-        observe,
-    )
-}
-
-async fn execute_batch(
-    ledger: &mut Ledger,
-    store: &mut impl EventStore,
-    tools: &mut impl ToolExecutor,
-    run: &Run,
-    control: &mut RunControl<'_, impl FnMut(&Envelope), impl FnMut(&str)>,
-    work: &WorkControl,
-    run_loop: RunLoop,
-) -> Result<Option<(RunOutcome, String)>, String> {
-    let observe = &mut control.on_event;
-    while let Some(batch) = &ledger.pending_batch {
-        let limit = stopped(work).or_else(|| {
-            // An admitted model turn can finish its local work even when it spent the last token.
-            (ledger.run_tools >= run.budget.tools).then_some((
-                BatchStop::BudgetExhausted,
-                RunOutcome::BudgetExhausted,
-                "Run tool budget exhausted.",
-            ))
-        });
-        if let Some((reason, outcome, message)) = limit {
-            skip_remainder(ledger, store, observe, reason)?;
-            return Ok(Some((outcome, message.into())));
-        }
-        let call = &batch.calls[batch.next];
-        let (prepared, executable) =
-            match bind_file_version(&call.call, &ledger.history, run.profile.uses_version_id()) {
-                Ok(_)
-                    if matches!(
-                        call.call,
-                        ToolCall::PlanChange { .. } | ToolCall::SubmitSolution { .. }
-                    ) =>
-                {
-                    (Ok(Effect::ReadOnly), None)
-                }
-                Ok(executable) => (
-                    tools.prepare(executable.as_ref().unwrap_or(&call.call), work),
-                    executable,
-                ),
-                Err(error) => (Err(error), None),
-            };
-        if let Some((reason, outcome, message)) = stopped(work) {
-            skip_remainder(ledger, store, observe, reason)?;
-            return Ok(Some((outcome, message.into())));
-        }
-        let effect = prepared.as_ref().cloned().unwrap_or(Effect::ReadOnly);
-        let intent = call.clone().into_intent(batch.id.clone(), effect);
-        ledger.record(
-            store,
-            Event::ToolStarted {
-                intent: intent.clone(),
-            },
-            observe,
-        )?;
-        let format_before =
-            if prepared.is_ok() && closeout_format::tracks_review_formatter(ledger, run, &intent) {
-                tools.snapshot(work).await.ok()
-            } else {
-                None
-            };
-        let result = match (stopped(work), prepared) {
-            (Some((reason, _, _)), _) => ToolResult::new(ToolStatus::Skipped, reason.observation()),
-            (None, Ok(_))
-                if let ToolCall::PlanChange {
-                    plan,
-                    solution_step,
-                } = &intent.call =>
-            {
-                let snapshot = if solution_step.is_some() {
-                    let anchors = plan
-                        .evidence
-                        .iter()
-                        .map(|entry| (entry.path.as_str(), entry.sha256.as_str()));
-                    match solution::confirm_sources(anchors, tools, work) {
-                        Ok(()) => tools.snapshot(work).await,
-                        Err(error) => Err(error),
-                    }
-                } else {
-                    tools.snapshot(work).await
-                };
-                change_plan::record_selection(snapshot)
-            }
-            (None, Ok(_)) if let ToolCall::SubmitSolution { solution: proposal } = &intent.call => {
-                let snapshot = solution::submission_snapshot(proposal, tools, work).await;
-                solution::record_submission(&intent, proposal, ledger, snapshot)
-            }
-            (None, Ok(_)) => {
-                if let Some(call) = executable {
-                    // The ledger keeps the original model call and the exact prepared effect.
-                    let execution = ToolIntent {
-                        call,
-                        ..intent.clone()
-                    };
-                    execute_until(tools, &execution, work).await
-                } else {
-                    execute_until(tools, &intent, work).await
-                }
-            }
-            (None, Err(error)) => error,
-        };
-        let unchanged_workspace_after_review_format = match format_before {
-            Some(before)
-                if result.status == ToolStatus::Ok
-                    && tools
-                        .snapshot(work)
-                        .await
-                        .is_ok_and(|after| after == before) =>
-            {
-                Some(before)
-            }
-            _ => None,
-        };
-        let status = result.status;
-        let recoverable_conflict = status == ToolStatus::Conflict
-            && result.diagnostics.iter().any(|diagnostic| {
-                diagnostic.code == crate::tool_validation::DiagnosticCode::FileVersionConflict
-            });
-        let output = result.output.clone();
-        if status == ToolStatus::Uncertain {
-            ledger.record(
-                store,
-                Event::ToolUncertain {
-                    execution_id: intent.execution_id,
-                    result,
-                },
-                observe,
-            )?;
-            let outcome = stopped(work).map_or(RunOutcome::Blocked, |(_, outcome, _)| outcome);
-            return Ok(Some((outcome, output)));
-        }
-        if ledger.can_observe_isolated_verification(&intent.execution_id, &result) {
-            ledger.record(
-                store,
-                Event::IsolatedVerificationObserved {
-                    execution_id: intent.execution_id.clone(),
-                    result: result.clone(),
-                },
-                observe,
-            )?;
-        }
-        ledger.record(
-            store,
-            Event::ToolFinished {
-                execution_id: intent.execution_id,
-                result,
-                reconciled: false,
-                unchanged_workspace_after_review_format,
-            },
-            observe,
-        )?;
-
-        if let Some((reason, outcome, message)) = stopped(work) {
-            skip_remainder(ledger, store, observe, reason)?;
-            return Ok(Some((outcome, message.into())));
-        }
-        let stop = match status {
-            ToolStatus::Conflict if !recoverable_conflict => {
-                Some((BatchStop::Conflict, RunOutcome::Blocked, output))
-            }
-            ToolStatus::NeedsApproval => {
-                Some((BatchStop::ApprovalRequired, RunOutcome::NeedsInput, output))
-            }
-            _ => None,
-        };
-        if let Some((reason, outcome, message)) = stop {
-            skip_remainder(ledger, store, observe, reason)?;
-            return Ok(Some((outcome, message)));
-        }
-        if recoverable_conflict {
-            skip_remainder(ledger, store, observe, BatchStop::Conflict)?;
-        } else if status == ToolStatus::Error
-            && (run_loop == RunLoop::Minimal
-                || !early_checks::continue_baseline_discovery(ledger, run))
-        {
-            // The model can inspect the error before proposing the remaining operations again.
-            skip_remainder(ledger, store, observe, BatchStop::ToolFailed)?;
-        }
-    }
-    Ok(None)
-}
-
-async fn execute_until(
-    tools: &mut impl ToolExecutor,
-    intent: &ToolIntent,
-    work: &WorkControl,
-) -> ToolResult {
-    let tool_work = WorkControl {
-        cancel: work.cancel.child_token(),
-        deadline: work.deadline,
-    };
-    let deadline = work.deadline.expect("run has a deadline");
-    let execution = tools.execute(intent, &tool_work);
-    tokio::pin!(execution);
-    tokio::select! {
-        biased;
-        _ = tokio::time::sleep_until(deadline) => {
-            tool_work.cancel.cancel();
-            execution.await
-        }
-        result = &mut execution => result,
     }
 }
 
@@ -2662,6 +2117,18 @@ mod tests {
             api_key_env: None,
             thinking: MessagesThinking::Disabled,
         }
+    }
+
+    #[test]
+    fn request_cap_does_not_report_the_unbounded_sentinel_as_remaining_tokens() {
+        let budget = Budget {
+            steps: 1,
+            ..Budget::for_model(&sol())
+        };
+        let message = model_budget_stop(&budget, 1, u64::MAX - 1024).unwrap();
+        assert!(message.contains("(1/1)"));
+        assert!(message.contains("No cumulative token limit"), "{message}");
+        assert!(!message.contains("18446744"));
     }
 
     #[test]

@@ -662,6 +662,7 @@ mod tests {
             event: Event::TaskCreated {
                 task,
                 initial_run_settings: None,
+                documents: vec![],
             },
         }])
         .unwrap();

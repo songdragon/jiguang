@@ -1,0 +1,85 @@
+{
+  "frozen_manifest_sha256": "7ec7196ae24fc0ff3140f7f191b71c233457e10828129fb62a5015dfe1fa171e",
+  "remote_requests": 0,
+  "workspace_tests": {
+    "passed": 512,
+    "failed": 0,
+    "ignored": 2
+  },
+  "proxy_unit_tests": {
+    "passed": 12,
+    "failed": 0,
+    "skipped": 1
+  },
+  "demo": {
+    "first_write_request": 2,
+    "first_behavior_pass_request": 2,
+    "requests": 3,
+    "outcome": "completed"
+  },
+  "runs": [
+    {
+      "model": "glm-5.4",
+      "scenario": "compile_repair",
+      "driver_sha256": "ae6d727cc27ccdf2375dd4f9723c92f95e6042cdb1991bcf937622bae2df01c6",
+      "patch_sha256": "7da7ea7cf43ae80f2d3b97a2325085044250083d23776142788daae06499c11c",
+      "outcome": "completed",
+      "requests": 11,
+      "first_write_request": 4,
+      "first_behavior_pass_request": 6,
+      "accepted_solution_versions": [
+        1
+      ],
+      "plan_steps": [
+        "projection",
+        "cli"
+      ],
+      "independent_passed": true,
+      "hidden_passed": 11,
+      "hidden_total": 11
+    },
+    {
+      "model": "deepseek-flash",
+      "scenario": "solution_revision",
+      "driver_sha256": "29b28f3ad04b472c661599ec3f8072ece3aac3f782cba668545236b886e5c614",
+      "patch_sha256": "7da7ea7cf43ae80f2d3b97a2325085044250083d23776142788daae06499c11c",
+      "outcome": "completed",
+      "requests": 12,
+      "first_write_request": 4,
+      "first_behavior_pass_request": 4,
+      "accepted_solution_versions": [
+        1,
+        2
+      ],
+      "plan_steps": [
+        "projection",
+        "cli",
+        "cli"
+      ],
+      "independent_passed": true,
+      "hidden_passed": 11,
+      "hidden_total": 11
+    },
+    {
+      "model": "gpt-6.2-sol",
+      "scenario": "compile_repair",
+      "driver_sha256": "ae6d727cc27ccdf2375dd4f9723c92f95e6042cdb1991bcf937622bae2df01c6",
+      "patch_sha256": "7da7ea7cf43ae80f2d3b97a2325085044250083d23776142788daae06499c11c",
+      "outcome": "completed",
+      "requests": 11,
+      "first_write_request": 4,
+      "first_behavior_pass_request": 6,
+      "accepted_solution_versions": [
+        1
+      ],
+      "plan_steps": [
+        "projection",
+        "cli"
+      ],
+      "independent_passed": true,
+      "hidden_passed": 11,
+      "hidden_total": 11
+    }
+  ],
+  "frozen_rerun_note": "Flash was rerun serially. The GLM and Sol arms were fresh-task runs on the preceding build. The later build adds a guard that discards a queued batch when the user changes instructions on resume."
+}

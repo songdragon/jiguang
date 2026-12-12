@@ -262,7 +262,7 @@ impl Selected<'_> {
         self.connected() && self.pending_edits(step).is_empty()
     }
 
-    fn complete(&self, task: &Task, step: &Step, workspace: &Snapshot) -> bool {
+    pub(super) fn complete(&self, task: &Task, step: &Step, workspace: &Snapshot) -> bool {
         self.ready_to_check(step)
             && self
                 .checked(step, workspace)

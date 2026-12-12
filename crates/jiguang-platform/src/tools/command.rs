@@ -19,6 +19,22 @@ use crate::{storage::artifacts::CAPTURE_LIMIT, workspace::command_environment};
 pub struct Captured {
     pub bytes: Vec<u8>,
     pub truncated: bool,
+    pub tail: Vec<u8>,
+}
+
+impl Captured {
+    fn retain_tail(&mut self, overflow: &[u8]) {
+        const TAIL_BYTES: usize = 8192;
+        if !self.truncated {
+            let start = self.bytes.len().saturating_sub(TAIL_BYTES);
+            self.tail.extend_from_slice(&self.bytes[start..]);
+            self.truncated = true;
+        }
+        let overflow = &overflow[overflow.len().saturating_sub(TAIL_BYTES)..];
+        let discard = (self.tail.len() + overflow.len()).saturating_sub(TAIL_BYTES);
+        self.tail.drain(..discard);
+        self.tail.extend_from_slice(overflow);
+    }
 }
 
 pub struct CommandResult {
@@ -325,8 +341,10 @@ async fn capture(
             summary.observe(&buffer[..read]);
         }
         let keep = read.min(CAPTURE_LIMIT - captured.bytes.len());
-        captured.truncated |= keep < read;
         captured.bytes.extend_from_slice(&buffer[..keep]);
+        if keep < read {
+            captured.retain_tail(&buffer[keep..read]);
+        }
     }
     if let Some(summary) = cargo_tests {
         summary.finish_line();
@@ -378,6 +396,8 @@ mod regression_tests {
             .unwrap();
         assert!(captured.truncated);
         assert_eq!(captured.bytes.len(), CAPTURE_LIMIT);
+        assert!(captured.tail.ends_with(IGNORED.as_bytes()));
+        assert!(captured.tail.len() <= 8192);
         assert!(summaries.empty_only());
     }
 

@@ -1331,42 +1331,123 @@ pub(super) fn next_check(
     })
 }
 
-/// Inspect a settled ordinary edit batch once, with an existing registered check.
+/// Inspect a settled ordinary edit batch using the narrowest existing check.
 pub(super) fn next_after_adaptive_edit(ledger: &Ledger, run: &Run) -> Option<ToolCall> {
-    if super::solution::requires_solution_workflow(ledger)
-        || run.budget.tools.saturating_sub(ledger.run_tools) <= 1
-    {
+    let remaining = run.budget.tools.saturating_sub(ledger.run_tools);
+    if super::solution::requires_solution_workflow(ledger) || remaining == 0 {
         return None;
     }
     let history = ledger.revision_history();
-    let last_edit = history.iter().rposition(|entry| {
-        entry
-            .confirmed_file_edits()
-            .iter()
-            .any(|change| change.before.as_deref() != Some(change.after.as_str()))
-    })?;
-    let check = ledger
-        .task
-        .criterion("behavior")
-        .or_else(|| ledger.task.compile_check())
-        .or(match ledger.task.acceptance_criteria.as_slice() {
-            [only] => Some(only),
-            _ => None,
-        })?;
-    if check
-        .after_write
-        .as_deref()
-        .is_some_and(|path| !wrote_path(history, Path::new(path)))
+    let last_edit = super::change_plan::last_edit(history)?;
+    let eligible = |check: &&AcceptanceCriterion| {
+        check
+            .after_write
+            .as_deref()
+            .is_none_or(|path| wrote_path(history, Path::new(path)))
+    };
+    let mut checks = ledger.task.acceptance_criteria.iter().filter(eligible);
+    let behavior = checks
+        .clone()
+        .find(|check| check.id == "behavior" || check.is_behavior());
+    let fallback = || {
+        ledger.task.compile_check().filter(eligible).or_else(|| {
+            let only = checks.next()?;
+            checks.next().is_none().then_some(only)
+        })
+    };
+    let settled = &history[last_edit + 1..];
+    if behavior.is_none()
+        && remaining > 1
+        && let Some(call) = authorized_behavior(&ledger.task, &run.granted_commands, settled)
     {
-        return None;
+        return Some(call);
     }
-    let already_checked = history[last_edit + 1..].iter().any(|entry| {
-        entry.result.status != ToolStatus::Skipped
-            && matches!(&entry.intent.call, ToolCall::Verify { criterion_id } if *criterion_id == check.id)
-    });
-    (!already_checked).then(|| ToolCall::Verify {
-        criterion_id: check.id.clone(),
-    })
+    let criterion = behavior.or_else(fallback)?;
+    let call = ToolCall::Verify {
+        criterion_id: criterion.id.clone(),
+    };
+    (!attempted(settled, &call)).then_some(call)
+}
+
+fn attempted(history: &[ToolExchange], call: &ToolCall) -> bool {
+    history
+        .iter()
+        .any(|entry| entry.result.status != ToolStatus::Skipped && entry.intent.call == *call)
+}
+
+fn authorized_behavior(
+    task: &Task,
+    grants: &[Vec<String>],
+    settled: &[ToolExchange],
+) -> Option<ToolCall> {
+    // Choose only an unambiguous existing Cargo test grant. Never construct a
+    // new argv or guess which of several authorized suites is relevant.
+    let suites: BTreeSet<_> = task
+        .allowed_commands
+        .iter()
+        .chain(grants)
+        .filter(|argv| {
+            is_running_cargo_test(argv)
+                && !task
+                    .acceptance_criteria
+                    .iter()
+                    .any(|check| &check.argv == *argv)
+        })
+        .collect();
+    let argv = suites.first().filter(|_| suites.len() == 1)?;
+    let observed = ToolCall::RunCommand {
+        argv: (*argv).to_vec(),
+    };
+    let call = ToolCall::VerifyCommand {
+        argv: (*argv).to_vec(),
+    };
+    (!attempted(settled, &call) && !attempted(settled, &observed)).then_some(call)
+}
+
+fn is_running_cargo_test(argv: &[String]) -> bool {
+    let [command, args @ ..] = argv else {
+        return false;
+    };
+    let args = match args {
+        [selector, rest @ ..] if selector.starts_with('+') => rest,
+        _ => args,
+    };
+    Path::new(command)
+        .file_name()
+        .is_some_and(|file| file == "cargo" || file == "cargo.exe")
+        && args.first().is_some_and(|arg| arg == "test")
+        && !args.iter().any(|arg| arg == "--no-run" || arg == "--list")
+}
+
+#[cfg(test)]
+#[test]
+fn automatic_behavior_uses_only_one_exact_grant_that_runs_tests() {
+    let task = Task {
+        id: "task".into(),
+        revision: 1,
+        goal: "Run focused behavior checks".into(),
+        constraints: vec![],
+        acceptance_criteria: vec![],
+        allowed_commands: vec![],
+    };
+    let args = |values: &[&str]| {
+        values
+            .iter()
+            .map(|value| (*value).into())
+            .collect::<Vec<String>>()
+    };
+    let suite = args(&["cargo", "test", "--workspace", "--locked", "--offline"]);
+    assert_eq!(
+        authorized_behavior(&task, std::slice::from_ref(&suite), &[]),
+        Some(ToolCall::VerifyCommand {
+            argv: suite.clone()
+        })
+    );
+    assert!(
+        authorized_behavior(&task, &[suite, args(&["cargo", "test", "-p", "core"])], &[]).is_none()
+    );
+    assert!(authorized_behavior(&task, &[args(&["cargo", "test", "--no-run"])], &[]).is_none());
+    assert!(authorized_behavior(&task, &[args(&["cargo", "test", "--", "--list"])], &[]).is_none());
 }
 
 pub(super) fn after_first_source_edit(ledger: &Ledger, run: &Run) -> Option<ToolCall> {
@@ -2050,6 +2131,7 @@ mod tests {
             event: Event::TaskCreated {
                 task,
                 initial_run_settings: None,
+                documents: vec![],
             },
         }])
         .unwrap();

@@ -54,11 +54,7 @@ class Gate:
         if self.pending:
             raise protocol.StopStage("unknown_usage_reservation_held")
         order = STEPS.index(step)
-        if (step in self.attempted or self.attempted and order <= STEPS.index(self.attempted[-1])
-                or (step == "B2" and "B1" not in self.attempted)
-                or (step == "B4" and "B3" not in self.attempted)
-                or (step == "B5" and "B4" not in self.attempted)):
-            raise protocol.StopStage("unplanned_or_duplicate_attempt")
+        self._check_order(step, order)
         body = protocol.wire(request)
         # Controlled near one-token-per-byte ASCII plus a provider-framing allowance.
         estimate = max(estimate, len(body) + protocol.FRAMING_ALLOWANCE)
@@ -81,6 +77,13 @@ class Gate:
         self.pending = (estimate, output, reserve)
         self.pool[currency] += reserve
         return body, self.pending
+
+    def _check_order(self, step, order):
+        if (step in self.attempted or self.attempted and order <= STEPS.index(self.attempted[-1])
+                or (step == "B2" and "B1" not in self.attempted)
+                or (step == "B4" and "B3" not in self.attempted)
+                or (step == "B5" and "B4" not in self.attempted)):
+            raise protocol.StopStage("unplanned_or_duplicate_attempt")
 
     def settle(self, usage, started, ended):
         if usage is None:

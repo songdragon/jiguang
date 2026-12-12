@@ -19,10 +19,12 @@ pub mod command;
 pub mod files;
 mod instructions;
 mod isolated;
+mod memory;
 #[cfg(test)]
 mod structured_recovery_tests;
 
 pub use isolated::IsolatedReadScope;
+pub use memory::register_documents;
 
 struct VerificationBoundary<'a> {
     expected: &'a Snapshot,
@@ -37,6 +39,21 @@ pub struct WorkspaceTools<'a> {
 }
 
 impl ToolExecutor for WorkspaceTools<'_> {
+    fn load_task_document(
+        &self,
+        reference: &jiguang_core::memory::DocumentReference,
+        work: &WorkControl,
+    ) -> Result<String, String> {
+        memory::load_document(self.workspace, &self.task.id, reference, work)
+    }
+
+    fn publish_task_memory(
+        &self,
+        view: &jiguang_core::memory::TaskMemory<'_>,
+    ) -> Result<(), String> {
+        memory::write_view(self.workspace, view)
+    }
+
     fn project_instructions(&self, work: &WorkControl) -> Result<Option<String>, String> {
         instructions::load(self.workspace, work)
     }
@@ -331,9 +348,9 @@ impl WorkspaceTools<'_> {
         match &intent.call {
             ToolCall::PlanChange { .. }
             | ToolCall::SubmitSolution { .. }
-            | ToolCall::RejectedCall { .. } => {
-                Err(error("The task runner handles planning calls."))
-            }
+            | ToolCall::RejectedCall { .. }
+            | ToolCall::SearchMemory { .. }
+            | ToolCall::ReadMemory { .. } => Err(error("The task runner handles planning calls.")),
             ToolCall::ReadFile {
                 path,
                 start_line,
@@ -692,13 +709,27 @@ impl WorkspaceTools<'_> {
             .invoke_command(
                 argv,
                 required_test,
-                isolated.as_ref().map(|environment| {
-                    environment.command(self.workspace, argv, boundary.map(|b| b.read_scope))
-                }),
+                isolated
+                    .as_ref()
+                    .map(|environment| {
+                        environment.command(self.workspace, argv, boundary.map(|b| b.read_scope))
+                    })
+                    .transpose()
+                    .map_err(error)?,
                 criterion_id.is_some(),
                 work,
             )
             .await?;
+        if cfg!(target_os = "linux")
+            && isolated.is_some()
+            && !result.status.success()
+            && result.stderr.bytes.starts_with(b"bwrap:")
+        {
+            return Err(error(format!(
+                "Linux isolation failed: {}",
+                String::from_utf8_lossy(&result.stderr.bytes)
+            )));
+        }
         let after_write = criterion
             .and_then(|check| check.after_write.as_deref())
             .map(Path::new);
@@ -715,7 +746,11 @@ impl WorkspaceTools<'_> {
             format!("Command {:?} exited with {}.", argv, result.status),
             result.stdout,
             result.stderr,
-            criterion_id.is_some() && !passed,
+            match (passed, criterion_id) {
+                (true, _) => CommandPreview::Head,
+                (false, Some(id)) if id != "solution-command" => CommandPreview::Tail,
+                (false, _) => CommandPreview::Diagnostic,
+            },
         );
         if no_tests_executed {
             observation.output.push_str(
@@ -778,7 +813,13 @@ impl WorkspaceTools<'_> {
                 message,
                 stdout,
                 stderr,
-            } => self.command_observation(ToolStatus::Uncertain, message, stdout, stderr, false),
+            } => self.command_observation(
+                ToolStatus::Uncertain,
+                message,
+                stdout,
+                stderr,
+                CommandPreview::Head,
+            ),
         })
     }
 
@@ -812,14 +853,14 @@ impl WorkspaceTools<'_> {
         message: String,
         stdout: command::Captured,
         stderr: command::Captured,
-        failed_verification: bool,
+        preview_mode: CommandPreview,
     ) -> ToolResult {
         let mut result = ToolResult::new(
             status,
             format!(
                 "{message}\nstdout:\n{}\nstderr:\n{}",
-                command_preview(&stdout, failed_verification),
-                command_preview(&stderr, failed_verification),
+                command_preview(&stdout, preview_mode),
+                command_preview(&stderr, preview_mode),
             ),
         );
         for stream in [stdout, stderr] {
@@ -858,12 +899,21 @@ fn with_recovery_paths(mut result: ToolResult, paths: &[PathBuf]) -> ToolResult 
 }
 
 fn patch_file(text: &str, edits: &[&FileEdit]) -> Result<String, ToolResult> {
+    // An already read, zero-byte file has exactly one insertion point. The caller
+    // has checked its digest. Never interpret an empty anchor as append/overwrite.
+    if text.is_empty()
+        && let [edit] = edits
+        && edit.old.is_empty()
+        && !edit.new.is_empty()
+    {
+        return Ok(edit.new.clone());
+    }
     let mut replacements = Vec::with_capacity(edits.len());
     for edit in edits {
         let Some(first) = edit.old.chars().next() else {
             return Err(input_error(
                 "edits.old",
-                "Patch edits require non-empty original text.",
+                "Use exact non-empty original text. Only a zero-byte file accepts one insertion with empty old text.",
             ));
         };
         let offset = text.find(&edit.old).ok_or_else(|| {
@@ -1007,19 +1057,83 @@ pub fn validate_argv(argv: &[String]) -> Result<(), ToolResult> {
     Ok(())
 }
 
-fn command_preview(captured: &command::Captured, failed_verification: bool) -> String {
+#[derive(Clone, Copy)]
+enum CommandPreview {
+    Head,
+    Tail,
+    Diagnostic,
+}
+
+fn command_preview(captured: &command::Captured, mode: CommandPreview) -> String {
     let text = String::from_utf8_lossy(&captured.bytes);
     const STREAM_PREVIEW: usize = 4096;
-    const OMITTED_HEAD: &str = "[earlier output omitted]\n";
-    const FAILURE_PREVIEW: usize = 2048;
-    if !failed_verification || captured.truncated || captured.bytes.len() <= STREAM_PREVIEW {
+    if matches!(mode, CommandPreview::Head)
+        || (!captured.truncated && captured.bytes.len() <= STREAM_PREVIEW)
+    {
         return preview(&text, STREAM_PREVIEW);
     }
-    let mut start = text.len() - (FAILURE_PREVIEW - OMITTED_HEAD.len());
+    match mode {
+        CommandPreview::Head => preview(&text, STREAM_PREVIEW),
+        CommandPreview::Tail if captured.truncated => preview(&text, STREAM_PREVIEW),
+        CommandPreview::Tail => failure_tail(&text),
+        CommandPreview::Diagnostic => {
+            let tail = String::from_utf8_lossy(&captured.tail);
+            failure_excerpt(&tail)
+                .or_else(|| failure_excerpt(&text))
+                .unwrap_or_else(|| {
+                    if captured.truncated && !tail.is_empty() {
+                        failure_tail(&tail)
+                    } else {
+                        failure_tail(&text)
+                    }
+                })
+        }
+    }
+}
+
+fn failure_tail(text: &str) -> String {
+    const OMITTED_HEAD: &str = "[earlier output omitted]\n";
+    let mut start = text.len().saturating_sub(2048 - OMITTED_HEAD.len());
     while !text.is_char_boundary(start) {
         start += 1;
     }
     format!("{OMITTED_HEAD}{}", &text[start..])
+}
+
+/// A failed suite can print many pages after an assertion. Keep the failing
+/// location and values together while leaving the original stream in its artifact.
+fn failure_excerpt(text: &str) -> Option<String> {
+    let mut lines = text.lines().peekable();
+    let mut excerpt = String::new();
+    let mut blocks = 0;
+    while let Some(line) = lines.next() {
+        let line = line.trim();
+        if !line.contains("panicked at ")
+            && !line.starts_with("error[")
+            && !line.starts_with("error: ")
+        {
+            continue;
+        }
+        // The unstructured tail remains the fallback for single diagnostics.
+        if line.starts_with("error: ") && lines.peek().is_none() {
+            continue;
+        }
+        blocks += 1;
+        excerpt.push_str(line);
+        excerpt.push('\n');
+        for detail in lines
+            .clone()
+            .take(5)
+            .take_while(|line| !line.trim().is_empty())
+        {
+            excerpt.push_str(detail);
+            excerpt.push('\n');
+        }
+        if excerpt.len() >= 1900 || blocks == 3 {
+            break;
+        }
+    }
+    (!excerpt.is_empty()).then(|| format!("[failure excerpt]\n{}", preview(&excerpt, 2000)))
 }
 
 const OBSERVATION_PREVIEW_BYTES: usize = 12 * 1024;
@@ -1212,18 +1326,47 @@ mod tests {
         let mut captured = command::Captured {
             bytes: log.as_bytes().to_vec(),
             truncated: false,
+            tail: Vec::new(),
         };
-        let diagnostic = command_preview(&captured, true);
+        let diagnostic = command_preview(&captured, CommandPreview::Tail);
         assert!(diagnostic.len() <= 2048);
         assert!(diagnostic.starts_with("[earlier output omitted]\n"));
         assert!(diagnostic.ends_with("error: unexpected argument '--run-id' found\n"));
         assert_eq!(captured.bytes, log.as_bytes());
-        assert!(command_preview(&captured, false).starts_with("Compiling dependency\n"));
+        assert!(
+            command_preview(&captured, CommandPreview::Head).starts_with("Compiling dependency\n")
+        );
         captured.truncated = true;
-        assert!(command_preview(&captured, true).starts_with("Compiling dependency\n"));
+        assert!(
+            command_preview(&captured, CommandPreview::Tail).starts_with("Compiling dependency\n")
+        );
         captured.bytes = b"short diagnostic".to_vec();
         captured.truncated = false;
-        assert_eq!(command_preview(&captured, true), "short diagnostic");
+        assert_eq!(
+            command_preview(&captured, CommandPreview::Tail),
+            "short diagnostic"
+        );
+    }
+
+    #[test]
+    fn failed_command_preview_keeps_a_middle_assertion_and_its_artifact_unchanged() {
+        let stream = format!(
+            "{}\nthread 'projection' panicked at crates/jiguang-core/src/event/budget_projection.rs:432:9:\nassertion `left == right` failed\n  left: reserved_tokens_without_receipt: 120\n right: reserved_tokens_without_receipt: 0\n\n{}",
+            "test unrelated ... ok\n".repeat(260),
+            "test unrelated ... ok\n".repeat(200),
+        );
+        let captured = command::Captured {
+            bytes: stream.as_bytes().to_vec(),
+            ..Default::default()
+        };
+        let diagnostic = command_preview(&captured, CommandPreview::Diagnostic);
+        assert!(diagnostic.contains("budget_projection.rs:432:9"));
+        assert!(diagnostic.contains(
+            "left: reserved_tokens_without_receipt: 120\n right: reserved_tokens_without_receipt: 0"
+        ));
+        assert!(diagnostic.len() <= 2048);
+        assert!(!command_preview(&captured, CommandPreview::Head).contains("projection.rs"));
+        assert_eq!(captured.bytes, stream.as_bytes());
     }
 
     #[test]
@@ -1306,6 +1449,25 @@ mod tests {
             assert!(failure.output.contains(r#""path":null"#));
             assert!(!failure.output.contains("private.rs"));
         }
+    }
+
+    #[test]
+    fn an_empty_anchor_only_initializes_one_empty_file_once() {
+        let edit = FileEdit {
+            path: "app.py".into(),
+            expected_sha256: sha256(b""),
+            old: String::new(),
+            new: "ready".into(),
+        };
+        assert_eq!(patch_file("", &[&edit]).unwrap(), "ready");
+        assert!(patch_file(" ", &[&edit]).is_err());
+        assert!(patch_file("ready", &[&edit]).is_err());
+        assert!(patch_file("", &[&edit, &edit]).is_err());
+        let noop = FileEdit {
+            new: String::new(),
+            ..edit
+        };
+        assert!(patch_file("", &[&noop]).is_err());
     }
 
     #[test]

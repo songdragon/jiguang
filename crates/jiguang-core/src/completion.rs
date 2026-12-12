@@ -134,6 +134,59 @@ pub(crate) fn closeout_checks<'a>(
     })
 }
 
+/// Generic checks cannot establish that a refused edit ran. Resolve it only
+/// with later effective writes, including ones recovered after an interruption.
+pub(crate) fn unresolved_edit(history: &[ToolExchange]) -> bool {
+    let mut changed = std::collections::HashSet::new();
+    let observed: std::collections::HashSet<_> = history
+        .iter()
+        .filter_map(|x| x.file_version().map(|(path, _)| path))
+        .collect();
+    for entry in history.iter().rev() {
+        changed.extend(
+            entry
+                .confirmed_file_edits()
+                .iter()
+                .filter(|edit| edit.before.as_deref() != Some(edit.after.as_str()))
+                .map(|edit| edit.path.as_str()),
+        );
+        if entry.result.status != ToolStatus::Error {
+            continue;
+        }
+        let call = &entry.intent.call;
+        let name = match call {
+            ToolCall::RejectedCall { name, .. } => name.as_str(),
+            _ => call.wire_name(),
+        };
+        if crate::tool_validation::source_write(name)
+            && (changed.is_empty()
+                || missing_target(call, |p| observed.contains(p) && !changed.contains(p)))
+        {
+            return true;
+        }
+    }
+    false
+}
+
+// A successful change in a caller cannot initialize a missing implementation.
+// Only bind paths we actually observed, so a corrected typo can still converge.
+fn missing_target(call: &ToolCall, missing: impl Fn(&str) -> bool) -> bool {
+    match call {
+        ToolCall::RejectedCall { arguments, .. } => {
+            let Ok(args) = serde_json::from_str::<serde_json::Value>(arguments) else {
+                return false;
+            };
+            std::iter::once(&args)
+                .chain(args["edits"].as_array().into_iter().flatten())
+                .filter_map(|arg| arg["path"].as_str())
+                .any(missing)
+        }
+        ToolCall::WriteFile { path, .. } | ToolCall::EditFile { path, .. } => missing(path),
+        ToolCall::ApplyPatch { edits } => edits.iter().any(|e| missing(&e.path)),
+        _ => false,
+    }
+}
+
 pub(crate) fn wrote_path(history: &[ToolExchange], path: &Path) -> bool {
     history
         .iter()

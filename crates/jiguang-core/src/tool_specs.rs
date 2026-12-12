@@ -98,6 +98,21 @@ pub(crate) fn versioned_edit_tool() -> ToolSpec {
     }
 }
 
+pub(crate) static MEMORY_TOOLS: LazyLock<Vec<ToolSpec>> = LazyLock::new(|| {
+    vec![
+        ToolSpec {
+            name: "search_memory",
+            description: "Search registered task documents and receipts by title, path, symbol or keyword.",
+            parameters: json!({"type":"object","additionalProperties":false,"properties":{"query":{"type":"string","minLength":1}},"required":["query"]}),
+        },
+        ToolSpec {
+            name: "read_memory",
+            description: "Read a registered, pinned task document by ID. Line numbers are absolute in the registered version. Null starts or ends at its registered bounds.",
+            parameters: json!({"type":"object","additionalProperties":false,"properties":{"id":{"type":"string"},"start_line":{"type":["integer","null"],"minimum":1},"end_line":{"type":["integer","null"],"minimum":1}},"required":["id","start_line","end_line"]}),
+        },
+    ]
+});
+
 pub(crate) static TOOLS: LazyLock<Vec<ToolSpec>> = LazyLock::new(|| {
     let string = json!({"type": "string"});
     let nullable_string = json!({"type": ["string", "null"]});
@@ -112,7 +127,7 @@ pub(crate) static TOOLS: LazyLock<Vec<ToolSpec>> = LazyLock::new(|| {
         ("read_file", "Read a UTF-8 file with its SHA-256. Lines are 1-based and inclusive. Use null for defaults.", json!({"path": string, "start_line": line, "end_line": line})),
         ("read_artifact", "Read captured logs by artifact ID and 1-based inclusive line range. Use null for defaults.", json!({"id": string, "start_line": line, "end_line": line})),
         ("search", "Search tracked and non-ignored files for a single literal. Set path to null to search the full workspace.", json!({"query": string, "path": nullable_string})),
-        ("apply_patch", "Replace unique, non-overlapping source fragments. All edits to a file must use the same current SHA-256 from read_file.", json!({"edits": {"type": "array", "items": edit}})),
+        ("apply_patch", "Replace unique, non-overlapping source fragments. Use the same current read_file SHA-256 per file. Only a zero-byte file accepts one insertion with old=\"\".", json!({"edits": {"type": "array", "items": edit}})),
         ("write_file", "Write a complete UTF-8 file. Use expected_sha256=null for new files and the last read hash for existing files.", json!({"path": string, "contents": string, "expected_sha256": nullable_string})),
         ("run_command", "Run an exact authorized argv in the workspace root. Use verify for configured acceptance checks.", json!({"argv": argv})),
         ("verify", "Run the trusted command registered for an acceptance criterion.", json!({"criterion_id": string})),

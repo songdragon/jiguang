@@ -738,6 +738,7 @@ async fn invalid_output_preserves_reported_usage_and_recovery_context() {
                     replay: None,
                 }],
                 assistant_replay: None,
+                grounded_on: None,
             },
             &mut |_| {},
         )
@@ -1255,4 +1256,100 @@ async fn a_signed_prefix_that_no_longer_fits_blocks_before_the_next_call() {
     );
     assert_eq!(report.steps, 2);
     assert!(model.requests[1].contains("fixture-signature"));
+}
+
+#[tokio::test]
+async fn adaptive_resumes_a_committed_unstarted_batch_only_on_the_same_snapshot() {
+    let mut first = Harness::new(Budget::default());
+    first.run.profile = ProfileId::Adaptive;
+    first.tools.results.push_back(ToolStatus::Ok);
+    let mut model = Script::new([reply(verify(), Some(40)), reply(done(), Some(40))]);
+    assert_eq!(first.run(&mut model).await.outcome, RunOutcome::Completed);
+    let position = first
+        .store
+        .0
+        .iter()
+        .position(|entry| {
+            matches!(
+                &entry.event,
+                Event::ToolBatchAccepted {
+                    grounded_on: Some(_),
+                    ..
+                }
+            )
+        })
+        .unwrap();
+    assert!(matches!(
+        first.store.0[position - 1].event,
+        Event::ModelFinished { usage: Some(_), .. }
+    ));
+    let Event::ToolBatchAccepted { calls, .. } = &first.store.0[position].event else {
+        unreachable!()
+    };
+    let execution = calls[0].execution_id.clone();
+    let committed = &first.store.0[..=position];
+
+    for (generation, new_guidance) in [(0, false), (1, false), (0, true)] {
+        let may_resume = generation == 0 && !new_guidance;
+        let mut resumed = Harness::new(Budget::default());
+        resumed.store.0 = committed.to_vec();
+        resumed.ledger = Ledger::replay(committed.to_vec()).unwrap();
+        resumed.tools.generation = generation;
+        if may_resume {
+            resumed.tools.results.push_back(ToolStatus::Ok);
+        }
+        resumed.run = first.run.clone();
+        resumed.run.id = "resumed".into();
+        resumed.run.resumed_from = Some(first.run.id.clone());
+        resumed.run.baseline = resumed.tools.current_snapshot();
+        if new_guidance {
+            resumed.run.user_input = "Inspect only until the issue is understood.".into();
+        }
+        let mut closeout = if may_resume {
+            Script::new([reply(done(), Some(40))])
+        } else {
+            Script::new([error(Permanent, "workspace changed", Some(40))])
+        };
+        let report = resumed.run(&mut closeout).await;
+        let executions = resumed
+            .store
+            .0
+            .iter()
+            .filter(|entry| {
+                matches!(
+                    &entry.event, Event::ToolStarted { intent } if intent.execution_id == execution
+                )
+            })
+            .count();
+        assert_eq!(executions, usize::from(may_resume));
+        assert_eq!(
+            report.outcome,
+            if may_resume {
+                RunOutcome::Completed
+            } else {
+                RunOutcome::Failed
+            }
+        );
+    }
+}
+
+#[tokio::test]
+async fn adaptive_requests_stop_locally_when_one_task_token_direction_is_exhausted() {
+    let budget = Budget {
+        task_token_limits: Some(jiguang_core::run::TaskTokenLimits {
+            input_tokens: 50,
+            output_tokens: 4_000,
+            input_margin_bps: Some(1_000),
+        }),
+        ..Budget::default()
+    };
+    let mut fixture = Harness::new(budget);
+    fixture.run.profile = ProfileId::Adaptive;
+    fixture.tools.results.push_back(ToolStatus::Ok);
+    let mut model = Script::new([reply(verify(), Some(40))]);
+    model.estimate = Some(30);
+    let report = fixture.run(&mut model).await;
+    assert_eq!(report.outcome, RunOutcome::BudgetExhausted);
+    assert!(report.message.contains("Cumulative task input token limit"));
+    assert_eq!(model.requests.len(), 1);
 }

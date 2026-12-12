@@ -36,12 +36,24 @@ use jiguang_platform::{
 };
 use tokio::time::Instant;
 
+#[cfg(all(test, target_os = "macos"))]
+#[path = "workbench_tests.rs"]
+mod workbench_tests;
+
 use crate::{
     Action, BudgetOptions, Cli, CommandArgs, ModelOptions, ProfileChoice, ProtocolChoice, Provider,
     ThinkingChoice, inspection, render, task_file::TaskContract,
 };
 
 pub(crate) async fn dispatch(cli: Cli) -> Result<Option<RunOutcome>, String> {
+    // Give the TUI its native terminal/signal lifecycle, independent of model execution.
+    match cli.action {
+        Action::Workbench(command) => return native(command, cli.workspace, cli.data_dir).await,
+        Action::Daemon => {
+            return native(baize_cli::Cli::daemon(), cli.workspace, cli.data_dir).await;
+        }
+        _ => {}
+    }
     let work = WorkControl::default();
     let mut interrupt = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::interrupt())
         .map_err(|error| format!("Install interrupt handler: {error}"))?;
@@ -62,6 +74,20 @@ pub(crate) async fn dispatch(cli: Cli) -> Result<Option<RunOutcome>, String> {
     }
 }
 
+async fn native(
+    command: baize_cli::Cli,
+    workspace: Option<std::path::PathBuf>,
+    data: Option<std::path::PathBuf>,
+) -> Result<Option<RunOutcome>, String> {
+    if workspace.is_some() || data.is_some() {
+        return Err("Start the workbench from your repository. Use its --path option where available and JIGUANG_DATA_DIR for project and session data.".into());
+    }
+    baize_cli::dispatch_with_engine(command, Some(workbench_run))
+        .await
+        .map_err(|e| format!("{e:#}"))?;
+    Ok(None)
+}
+
 async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<RunOutcome>, String> {
     if let Action::Demo {
         early_stop,
@@ -75,11 +101,24 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
         Some(path) => path,
         None => env::current_dir().map_err(|error| error.to_string())?,
     };
-    let workspace = Workspace::discover(&from, cli.data_dir.as_deref(), work)?;
+    let data_dir = cli
+        .data_dir
+        .or_else(|| env::var_os("JIGUANG_DATA_DIR").map(Into::into));
+    let workspace = Workspace::discover(&from, data_dir.as_deref(), work)?;
+    match cli.action {
+        Action::Project(command) => {
+            return crate::project::dispatch(command, &workspace, work).await;
+        }
+        Action::Today => {
+            return crate::project::today(&workspace, work).await;
+        }
+        _ => {}
+    }
     let mut store = SqliteStore::open(&workspace.state.join("tasks.sqlite3"))?;
     match cli.action {
         Action::Run {
             goal,
+            project,
             task_file,
             constraint,
             verify,
@@ -92,10 +131,12 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
             model,
             budget,
         } => {
-            let contract = match task_file {
+            let _lock = acquire(&workspace)?;
+            let mut contract = match task_file {
                 Some(path) => TaskContract::read(&path)?,
                 None => TaskContract {
                     goal: goal.ok_or("Provide a coding task goal.")?,
+                    documents: None,
                     constraints: constraint,
                     acceptance_criteria: checks(verify, accept),
                 },
@@ -106,7 +147,7 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
             if minimal_loop && max_runs != 1 {
                 return Err("--minimal-loop requires exactly one run.".into());
             }
-            let _lock = acquire(&workspace)?;
+            let bound = crate::project::attach(&workspace, project, &mut contract, work).await?;
             let task = Task {
                 id: new_id(),
                 revision: 1,
@@ -127,7 +168,17 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
                 profile,
                 budget,
             };
-            let mut ledger = Ledger::create(&mut store, task, Some(settings.clone()))?;
+            let documents = jiguang_platform::tools::register_documents(
+                &workspace,
+                &task.id,
+                contract.documents.unwrap_or_default(),
+                work,
+            )?;
+            let mut ledger =
+                Ledger::create_with_documents(&mut store, task, Some(settings.clone()), documents)?;
+            if let Some(project) = bound {
+                project.bind_task(&ledger.task.id)?;
+            }
             let run = NewRun {
                 run_loop: if minimal_loop {
                     RunLoop::Minimal
@@ -239,8 +290,15 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
             let id = task_id(&store, task)?;
             let mut ledger = Ledger::replay(store.read(&id, 0)?)?;
             let mut updated = ledger.task.clone();
+            let mut documents = None;
             if let Some(path) = task_file {
-                TaskContract::read(&path)?.replace(&mut updated);
+                let mut contract = TaskContract::read(&path)?;
+                if let Some(input) = contract.documents.take() {
+                    documents = Some(jiguang_platform::tools::register_documents(
+                        &workspace, &id, input, work,
+                    )?);
+                }
+                contract.replace(&mut updated);
             } else {
                 if let Some(goal) = goal {
                     updated.goal = goal;
@@ -252,7 +310,11 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
                     updated.acceptance_criteria = checks(verify, accept);
                 }
             }
-            if updated == ledger.task {
+            if updated == ledger.task
+                && documents
+                    .as_deref()
+                    .is_none_or(|items| items == ledger.documents())
+            {
                 return Err("No task changes specified.".into());
             }
             updated.revision = updated
@@ -261,7 +323,10 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
                 .ok_or("Task revision exhausted.")?;
             ledger.record(
                 &mut store,
-                Event::TaskRevised { task: updated },
+                Event::TaskRevised {
+                    task: updated,
+                    documents,
+                },
                 &mut |_| {},
             )?;
             println!(
@@ -285,7 +350,13 @@ async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<Ru
             inspection::tasks(&store, limit, json, query.as_deref())?;
             Ok(None)
         }
-        Action::Demo { .. } => unreachable!(),
+        Action::Today
+        | Action::Demo { .. }
+        | Action::Project(_)
+        | Action::Workbench(_)
+        | Action::Daemon => {
+            unreachable!()
+        }
     }
 }
 
@@ -305,7 +376,7 @@ fn checks(verify: Vec<CommandArgs>, accept: Vec<AcceptanceCriterion>) -> Vec<Acc
 }
 
 impl ModelOptions {
-    fn binding(self, previous: Option<&ModelBinding>) -> Result<ModelBinding, String> {
+    pub(crate) fn binding(self, previous: Option<&ModelBinding>) -> Result<ModelBinding, String> {
         if let Some(script) = self.fake_script {
             if self
                 .provider
@@ -450,7 +521,7 @@ impl BudgetOptions {
         self.apply(base, binding)
     }
 
-    fn apply(self, mut budget: Budget, binding: &ModelBinding) -> Budget {
+    pub(crate) fn apply(self, mut budget: Budget, binding: &ModelBinding) -> Budget {
         if let Some(tokens) = self.context_window_tokens {
             let policy = budget.model_policy.take().unwrap_or_else(|| {
                 jiguang_core::model_policy::ModelContextPolicy::resolve(binding)
@@ -483,7 +554,7 @@ impl BudgetOptions {
     }
 }
 
-fn resolve_profile(
+pub(crate) fn resolve_profile(
     choice: Option<ProfileChoice>,
     binding: &ModelBinding,
     previous: Option<&RunSettings>,
@@ -555,6 +626,41 @@ fn model_key(binding: &ModelBinding) -> Result<Option<String>, String> {
         .transpose()
 }
 
+// Called on the daemon's blocking worker with the original dispatch lock held.
+// Reuse the exact same ledger, request policy, tools and checks as 'run --project'.
+fn workbench_run(
+    job: jiguang_project::EngineJob,
+    work: WorkControl,
+) -> Result<(RunOutcome, Option<RunReport>), String> {
+    let jiguang_project::EngineJob {
+        workspace,
+        settings,
+        task,
+    } = job;
+    let mut store = SqliteStore::open(&workspace.state.join("tasks.sqlite3"))?;
+    let mut ledger =
+        Ledger::create_with_documents(&mut store, task, Some(settings.clone()), vec![])?;
+    let run = NewRun {
+        run_loop: RunLoop::Jiguang,
+        settings,
+        user_input: String::new(),
+        grants: vec![],
+        format_on_closeout: None,
+        review_before_completion: false,
+        repair_regression: None,
+        acknowledge_uncertain: false,
+    };
+    let outcome = tokio::runtime::Handle::current().block_on(execute_runs(
+        &workspace,
+        &mut store,
+        &mut ledger,
+        run,
+        1,
+        &work,
+    ))?;
+    Ok((outcome, ledger.current_report().cloned()))
+}
+
 struct NewRun {
     run_loop: RunLoop,
     settings: RunSettings,
@@ -567,6 +673,27 @@ struct NewRun {
 }
 
 async fn execute_runs(
+    workspace: &Workspace,
+    store: &mut SqliteStore,
+    ledger: &mut Ledger,
+    options: NewRun,
+    max_runs: u8,
+    work: &WorkControl,
+) -> Result<RunOutcome, String> {
+    // Daemon turns use their prefixed event ID as task ID, including CLI resumes.
+    if ledger.task.id.starts_with("evt_") {
+        let project = jiguang_project::Project::open(workspace)?;
+        store.set_pricing(project.authorize_run(&ledger.task, &options.settings.model)?)?;
+    }
+    let start = ledger.history.len();
+    let result = drive_runs(workspace, store, ledger, options, max_runs, work).await?;
+    if !work.cancel.is_cancelled() {
+        jiguang_project::Project::capture_run(workspace, ledger, start, work).await?;
+    }
+    Ok(result)
+}
+
+async fn drive_runs(
     workspace: &Workspace,
     store: &mut SqliteStore,
     ledger: &mut Ledger,
@@ -901,9 +1028,11 @@ async fn drive(
 }
 
 fn acquire(workspace: &Workspace) -> Result<File, String> {
-    workspace
+    let guard = workspace
         .lock()?
-        .ok_or_else(|| "Another Jiguang run holds this Git workspace.".into())
+        .ok_or("Another Jiguang run holds this Git workspace.")?;
+    jiguang_project::check_pending(workspace)?;
+    Ok(guard)
 }
 
 fn task_id(store: &SqliteStore, id: Option<String>) -> Result<String, String> {

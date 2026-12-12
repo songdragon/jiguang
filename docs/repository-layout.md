@@ -1,6 +1,15 @@
 # 目录结构
 
-**状态**　当前 workspace 有三个 crate。P0-1 模块调整、SDK 接入和原生 GUI 拆包见下方规划。
+**状态**　当前 workspace 有 13 个 crate。默认构建 `jiguang-cli`，全量构建包含兼容的 `baize` 二进制。
+
+| 边界 | Crate |
+| --- | --- |
+| 项目事实与复验 | jiguang-project |
+| 用户入口和内置引擎 | jiguang-cli、jiguang-core、jiguang-platform |
+| 原生工作台 | baize-cli、baize-tui、baize-daemon |
+| 原生执行与状态 | baize-adapters、baize-acp、baize-config、baize-core、baize-storage、baize-workspace |
+
+并入的白泽模块保留 Rust 2021 和 MIT，使用同一份 Cargo.lock。项目实现与权限见 [工作台](project-workbench.md)。
 
 根 `Cargo.toml` 定义 workspace。核心、平台和 CLI 各有独立 package。以下目录展示首阶段的代码、开发任务和评估入口。
 
@@ -8,6 +17,8 @@
 
 ```text
 jiguang/
+├── .jiguang/project.json               # 登记前供人审阅的项目行为样例
+├── LICENSE-Baize
 ├── Cargo.toml
 ├── Cargo.lock
 ├── AGENTS.md
@@ -17,6 +28,7 @@ jiguang/
 ├── docs/
 │   ├── vision.md
 │   ├── repository-layout.md
+│   ├── desktop-review.md
 │   ├── technical-stack.md
 │   ├── architecture.md
 │   ├── ai-client-architecture.md
@@ -29,6 +41,16 @@ jiguang/
 │       ├── _template/README.md
 │       └── <主题或独立交付目录>/README.md
 ├── crates/
+│   ├── baize-*/                         # 九个原生工作台 crate
+│   ├── jiguang-project/
+│   │   └── src/
+│   │       ├── knowledge/               # Rust 定义、调用关系和候选测试
+│   │       ├── knowledge.rs             # 本地缓存、文档线索和冲突提示
+│   │       ├── engine.rs                # 工作台授权和任务交接
+│   │       ├── catalog.rs               # 已登记需求、决策与依赖
+│   │       ├── report.rs                # 快照、比较和审阅
+│   │       ├── store.rs                 # 项目库
+│   │       └── verify.rs                # 本地复验、恢复和回执回填
 │   ├── jiguang-core/
 │   │   ├── Cargo.toml
 │   │   ├── src/
@@ -73,11 +95,14 @@ jiguang/
 │   │       └── smoke.rs
 │   └── jiguang-gui/
 │       └── README.md
-└── evals/
-    ├── README.md
-    ├── run.py
-    └── tasks/cases.py
+├── evals/
+│   ├── README.md
+│   ├── run.py
+│   └── tasks/cases.py
+└── history/                         # 本机交互文件，Git 忽略
 ```
+
+[Agent 文件交接](desktop-review.md)在 `history/<任务 ID>/<轮次>/` 中生成输入和接收回复。交互结束后清理当轮文件。
 
 ## 依赖方向
 

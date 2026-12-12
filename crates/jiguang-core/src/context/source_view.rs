@@ -324,6 +324,103 @@ impl<'a> SourceView<'a> {
         (!view.source_view.is_empty()).then_some(view)
     }
 
+    /// Recover intact observed pages for the active edit before offering another
+    /// filesystem read. A later effect or read establishes the current version.
+    pub(super) fn active_checkpoint(
+        history: &'a [ToolExchange],
+        offset: usize,
+        task: &Task,
+        active_plan: bool,
+        presented: &PresentedReads,
+    ) -> Option<Self> {
+        let paths = active_plan
+            .then(|| {
+                history
+                    .iter()
+                    .rev()
+                    .find_map(|entry| match &entry.intent.call {
+                        ToolCall::PlanChange { plan, .. }
+                            if entry.result.status == ToolStatus::Ok =>
+                        {
+                            Some(plan.paths.as_slice())
+                        }
+                        _ => None,
+                    })
+            })
+            .flatten();
+        let mut candidates = current_pages(history);
+        candidates.sort_by_key(|page| !task.names_path(Path::new(page.path)));
+        let mut restored = presented.clone();
+        let mut files = BTreeMap::new();
+        let mut room = 32 * 1024;
+        let mut source_view = Vec::new();
+        for page in candidates {
+            if !paths.is_none_or(|paths| paths.iter().any(|path| path == page.path))
+                || (paths.is_none() && files.len() >= 2 && !files.contains_key(page.path))
+                || restored.covers_source(page.exchange) != Some(false)
+                || page.source.len() > room
+            {
+                continue;
+            }
+            let count = files.entry(page.path).or_insert(0);
+            if *count >= 3 {
+                continue;
+            }
+            *count += 1;
+            room -= page.source.len();
+            restored.record_observation(page.exchange);
+            source_view.push(ObservedSource {
+                path: page.path,
+                version_id: offset + page.index + 1,
+                expected_sha256: Some(page.digest),
+                source: page.source.into(),
+            });
+        }
+        (!source_view.is_empty()).then_some(Self { source_view })
+    }
+
+    /// Keep exact, deduplicated rows for the current edit. The room is shared
+    /// across paths and shrinks with the request's remaining budget.
+    pub(super) fn delivery_checkpoint(
+        history: &'a [ToolExchange],
+        offset: usize,
+        task: &Task,
+        active_plan: bool,
+        room: usize,
+        presented: PresentedReads,
+    ) -> Option<Self> {
+        let plan = active_plan.then(|| latest_source_plan(history)).flatten();
+        let mut pages = current_pages(history);
+        pages.sort_by_cached_key(|page| {
+            (
+                plan.is_none_or(|plan| plan.entrypoint != page.path),
+                plan.is_none_or(|plan| !plan.paths.iter().any(|path| path == page.path)),
+                !page
+                    .source
+                    .lines()
+                    .any(|line| matches_delivery_anchor(page.path, line, plan)),
+                !task.names_path(Path::new(page.path)),
+            )
+        });
+        let mut selected = DeliverySources::new(room, presented);
+        // Give distinct files priority before restoring older pages of the
+        // same file. The entry point is the first eligible file.
+        for extra in [false, true] {
+            for page in &pages {
+                if plan.is_some_and(|plan| !plan.paths.iter().any(|path| path == page.path)) {
+                    continue;
+                }
+                if selected.files.contains_key(page.path) != extra {
+                    continue;
+                }
+                selected.add(page, offset, plan);
+            }
+        }
+        (!selected.rows.is_empty()).then_some(Self {
+            source_view: selected.rows,
+        })
+    }
+
     pub(crate) fn retained(history: &'a [ToolExchange], omitted: usize) -> Option<Self> {
         let limits = Limits {
             file_bytes: 1024,
@@ -981,13 +1078,188 @@ impl<'a> ObservedReadRange<'a> {
     }
 }
 
+struct CurrentPage<'a> {
+    index: usize,
+    path: &'a str,
+    digest: &'a str,
+    source: &'a str,
+    exchange: &'a ToolExchange,
+}
+
+fn current_pages(history: &[ToolExchange]) -> Vec<CurrentPage<'_>> {
+    let mut versions = BTreeMap::new();
+    let mut pages = Vec::new();
+    for (index, exchange) in history
+        .iter()
+        .enumerate()
+        .rev()
+        .take_while(|(_, exchange)| !exchange.invalidates_file_versions())
+    {
+        if let Effect::Files(changes) = &exchange.intent.effect
+            && exchange.result.status != ToolStatus::Skipped
+        {
+            for change in changes {
+                versions.entry(change.path.as_str()).or_insert(None);
+            }
+        }
+        let Some((path, digest, source)) = observed_read(exchange) else {
+            continue;
+        };
+        if *versions.entry(path).or_insert(Some(digest)) == Some(digest) && !source.is_empty() {
+            pages.push(CurrentPage {
+                index,
+                path,
+                digest,
+                source,
+                exchange,
+            });
+        }
+    }
+    pages
+}
+
+fn latest_source_plan(history: &[ToolExchange]) -> Option<&crate::ports::ChangePlan> {
+    history
+        .iter()
+        .rev()
+        .find_map(|entry| match &entry.intent.call {
+            ToolCall::PlanChange { plan, .. } if entry.result.status == ToolStatus::Ok => {
+                Some(plan.as_ref())
+            }
+            _ => None,
+        })
+}
+
+struct DeliverySources<'a> {
+    room: usize,
+    rows: Vec<ObservedSource<'a>>,
+    files: BTreeMap<&'a str, usize>,
+    presented: PresentedReads,
+}
+
+impl<'a> DeliverySources<'a> {
+    fn new(room: usize, presented: PresentedReads) -> Self {
+        Self {
+            room,
+            rows: Vec::new(),
+            files: BTreeMap::new(),
+            presented,
+        }
+    }
+
+    fn add(
+        &mut self,
+        page: &CurrentPage<'a>,
+        offset: usize,
+        plan: Option<&crate::ports::ChangePlan>,
+    ) {
+        if self.room == 0 || (self.files.len() >= 4 && !self.files.contains_key(page.path)) {
+            return;
+        }
+        if self.files.get(page.path).is_some_and(|count| *count >= 2) {
+            return;
+        }
+        // Account for path, version and the JSON wrapper as well as the rows.
+        let allowance = self.room.min(2800).saturating_sub(page.path.len() + 144);
+        let seen = self.presented.lines(page.path, page.digest);
+        let source = delivery_rows(page, plan, seen, allowance);
+        if source.is_empty() {
+            return;
+        }
+        *self.files.entry(page.path).or_default() += 1;
+        self.room -= page.path.len() + 144 + source.len();
+        self.rows.push(ObservedSource {
+            path: page.path,
+            version_id: page.index + offset + 1,
+            expected_sha256: Some(page.digest),
+            source,
+        });
+    }
+}
+
+fn delivery_rows(
+    page: &CurrentPage<'_>,
+    plan: Option<&crate::ports::ChangePlan>,
+    seen: &mut BTreeSet<usize>,
+    mut room: usize,
+) -> String {
+    let lines: Vec<_> = page
+        .source
+        .lines()
+        .filter_map(|line| line_number(line).map(|number| (number, line)))
+        .collect();
+    let anchor = lines
+        .iter()
+        .position(|(_, line)| matches_delivery_anchor(page.path, line, plan));
+    // A captured anchor is more useful than the start of a long page.
+    let start = anchor.map_or(0, |line| line.saturating_sub(4));
+    let mut source = String::new();
+    for &(number, line) in lines.iter().skip(start) {
+        if seen.contains(&number) {
+            continue;
+        }
+        let bytes = line.len() + 1;
+        if bytes > room {
+            break;
+        }
+        room -= bytes;
+        seen.insert(number);
+        source.push_str(line);
+        source.push('\n');
+    }
+    source
+}
+
+fn matches_delivery_anchor(
+    path: &str,
+    line: &str,
+    plan: Option<&crate::ports::ChangePlan>,
+) -> bool {
+    let Some((_, content)) = line.split_once(" | ") else {
+        return false;
+    };
+    plan.is_some_and(|plan| {
+        plan.evidence.iter().any(|anchor| {
+            anchor.path == path && !anchor.symbol.is_empty() && content.contains(&anchor.symbol)
+        })
+    })
+}
+
 /// Tracks complete numbered rows by file path and content version.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct PresentedReads {
     files: HashMap<String, HashMap<String, BTreeSet<usize>>>,
 }
 
 impl PresentedReads {
+    pub(crate) fn manifest(&self) -> Vec<crate::memory::PresentedSource> {
+        let mut manifest = Vec::new();
+        for (path, versions) in &self.files {
+            for (sha256, lines) in versions {
+                if lines.is_empty() {
+                    continue;
+                }
+                let mut ranges: Vec<(usize, usize)> = Vec::new();
+                for &line in lines {
+                    if let Some((_, last)) = ranges.last_mut()
+                        && last.saturating_add(1) == line
+                    {
+                        *last = line;
+                    } else {
+                        ranges.push((line, line));
+                    }
+                }
+                manifest.push(crate::memory::PresentedSource {
+                    path: path.clone(),
+                    sha256: sha256.clone(),
+                    ranges,
+                });
+            }
+        }
+        manifest.sort_by(|a, b| (&a.path, &a.sha256).cmp(&(&b.path, &b.sha256)));
+        manifest
+    }
+
     pub(super) fn compact_repeat(&mut self, entry: &ToolExchange) -> Option<ToolResult> {
         if entry.may_change_workspace() {
             self.files.clear();
@@ -1018,6 +1290,25 @@ impl PresentedReads {
             .or_default()
             .entry(digest.to_owned())
             .or_default()
+    }
+
+    pub(crate) fn record_observation(&mut self, entry: &ToolExchange) {
+        self.record_receipt(entry, &entry.result);
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.files.clear();
+    }
+
+    pub(crate) fn covers_source(&self, entry: &ToolExchange) -> Option<bool> {
+        let (path, digest, source) = observed_read(entry)?;
+        let rows: Vec<_> = source.lines().map(line_number).collect::<Option<_>>()?;
+        (!rows.is_empty()).then(|| {
+            self.files
+                .get(path)
+                .and_then(|versions| versions.get(digest))
+                .is_some_and(|seen| rows.iter().all(|row| seen.contains(row)))
+        })
     }
 
     pub(super) fn record_receipt(&mut self, entry: &ToolExchange, projected: &ToolResult) {
@@ -1924,5 +2215,232 @@ mod tests {
         .unwrap();
         assert_eq!(current.source_view.len(), 1);
         assert_eq!(current.source_view[0].path, "src/b.rs");
+    }
+}
+
+#[cfg(test)]
+mod active_checkpoint_tests {
+    use super::*;
+    use crate::ports::{FileChange, FileReadDigest, ToolIntent};
+
+    fn exchange(call: ToolCall, effect: Effect, result: ToolResult) -> ToolExchange {
+        ToolExchange {
+            intent: ToolIntent {
+                execution_id: "receipt".into(),
+                batch_id: None,
+                call,
+                effect,
+                replay: None,
+            },
+            result,
+        }
+    }
+
+    #[test]
+    fn presented_manifest_groups_adjacent_lines_without_filling_gaps() {
+        let mut reads = PresentedReads::default();
+        reads.lines("src/lib.rs", "known").extend([1, 2, 5, 6, 10]);
+        reads.lines("src/main.rs", "unseen");
+        assert_eq!(
+            reads.manifest(),
+            vec![crate::memory::PresentedSource {
+                path: "src/lib.rs".into(),
+                sha256: "known".into(),
+                ranges: vec![(1, 2), (5, 6), (10, 10)],
+            }]
+        );
+    }
+
+    #[test]
+    fn delivery_checkpoint_prioritizes_exact_entrypoint_and_late_anchor_under_pressure() {
+        let path = "src/main.rs";
+        let digest = "current";
+        let rows = (1..=25)
+            .map(|index| {
+                format!(
+                    "{index} | {}\n",
+                    "very long nearby implementation ".repeat(4)
+                )
+            })
+            .collect::<String>();
+        let tool_read = |path: &str, digest: &str, source: &str| {
+            let mut result =
+                ToolResult::new(ToolStatus::Ok, format!("{path} sha256={digest}\n{source}"));
+            result.file_read_sha256 = Some(Box::new(FileReadDigest(digest.into())));
+            exchange(
+                ToolCall::ReadFile {
+                    path: path.into(),
+                    start_line: None,
+                    end_line: None,
+                },
+                Effect::ReadOnly,
+                result,
+            )
+        };
+        let entrypoint = tool_read(
+            path,
+            digest,
+            &format!("{rows}26 | fn entry() {{ budget_json(); }}\n27 | fn next() {{}}\n"),
+        );
+        let history = [
+            tool_read(path, "old", "26 | old budget_json()\n"),
+            entrypoint,
+            tool_read(path, digest, "51 | other branch\n"),
+            tool_read(
+                "src/irrelevant.rs",
+                digest,
+                "1 | recent but not in the current plan\n",
+            ),
+            exchange(
+                ToolCall::PlanChange {
+                    solution_step: None,
+                    plan: Box::new(crate::ports::ChangePlan {
+                        behavior: "Expose budget report".into(),
+                        entrypoint: path.into(),
+                        paths: vec![path.into()],
+                        criterion_id: "verify".into(),
+                        gap: None,
+                        evidence: vec![crate::ports::SourceAnchor {
+                            path: path.into(),
+                            sha256: digest.into(),
+                            symbol: "budget_json".into(),
+                        }],
+                    }),
+                },
+                Effect::ReadOnly,
+                ToolResult::new(ToolStatus::Ok, ""),
+            ),
+        ];
+        let task = Task {
+            id: "task".into(),
+            revision: 1,
+            goal: "Expose budget report".into(),
+            constraints: vec![],
+            acceptance_criteria: vec![],
+            allowed_commands: vec![],
+        };
+        let view = SourceView::delivery_checkpoint(
+            &history,
+            0,
+            &task,
+            true,
+            1024,
+            PresentedReads::default(),
+        )
+        .unwrap();
+        assert!(view.coverage().contains(path, 26));
+        assert!(
+            view.source_view
+                .iter()
+                .all(|file| file.path == path && file.expected_sha256 == Some(digest))
+        );
+        assert!(
+            view.source_view
+                .iter()
+                .map(|file| file.source.len())
+                .sum::<usize>()
+                < 1024
+        );
+        assert!(!view.coverage().contains(path, 1));
+    }
+
+    #[test]
+    fn current_pages_retain_distinct_active_ranges_and_ignore_superseded_source() {
+        let read = |digest: &str, line: usize| {
+            let path = "src/cli.rs";
+            let mut result = ToolResult::new(
+                ToolStatus::Ok,
+                format!("{path} sha256={digest}\n{line} | observed\n"),
+            );
+            result.file_read_sha256 = Some(Box::new(FileReadDigest(digest.into())));
+            exchange(
+                ToolCall::ReadFile {
+                    path: path.into(),
+                    start_line: Some(line),
+                    end_line: Some(line),
+                },
+                Effect::ReadOnly,
+                result,
+            )
+        };
+        let history = [read("old", 7), read("current", 1), read("current", 200)];
+        let task = Task {
+            id: "handoff".into(),
+            revision: 1,
+            goal: "Wire src/cli.rs".into(),
+            constraints: vec![],
+            acceptance_criteria: vec![],
+            allowed_commands: vec![],
+        };
+        let mut presented = PresentedReads::default();
+        let restored =
+            SourceView::active_checkpoint(&history, 0, &task, false, &presented).unwrap();
+        assert_eq!(restored.source_view.len(), 2);
+        assert!(restored.coverage().contains("src/cli.rs", 1));
+        assert!(restored.coverage().contains("src/cli.rs", 200));
+        assert!(!restored.coverage().contains("src/cli.rs", 7));
+        presented.record_observation(&history[2]);
+        let restored =
+            SourceView::active_checkpoint(&history, 0, &task, false, &presented).unwrap();
+        assert_eq!(restored.source_view.len(), 1);
+        assert!(restored.coverage().contains("src/cli.rs", 1));
+    }
+
+    #[test]
+    fn active_checkpoint_restores_the_full_observed_page_and_drops_stale_bytes() {
+        let mut result = ToolResult::new(
+            ToolStatus::Ok,
+            "src/lib.rs sha256=old\n401 | first\n402 | last\n",
+        );
+        result.file_read_sha256 = Some(Box::new(FileReadDigest("old".into())));
+        let read = exchange(
+            ToolCall::ReadFile {
+                path: "src/lib.rs".into(),
+                start_line: Some(401),
+                end_line: Some(402),
+            },
+            Effect::ReadOnly,
+            result,
+        );
+        let task = Task {
+            id: "checkpoint".into(),
+            revision: 1,
+            goal: "Update src/lib.rs".into(),
+            constraints: vec![],
+            acceptance_criteria: vec![],
+            allowed_commands: vec![],
+        };
+        let mut shown = PresentedReads::default();
+        let history = std::slice::from_ref(&read);
+        let recovered = SourceView::active_checkpoint(history, 0, &task, false, &shown).unwrap();
+        assert_eq!(recovered.source_view[0].expected_sha256, Some("old"));
+        assert_eq!(recovered.source_view[0].source, "401 | first\n402 | last\n");
+        shown.record_observation(&read);
+        assert!(SourceView::active_checkpoint(history, 0, &task, false, &shown).is_none());
+
+        let write = exchange(
+            ToolCall::WriteFile {
+                path: "src/lib.rs".into(),
+                expected_sha256: Some("old".into()),
+                contents: "different".into(),
+            },
+            Effect::Files(vec![FileChange {
+                path: "src/lib.rs".into(),
+                before: Some("old".into()),
+                after: "new".into(),
+                preserve_displaced: false,
+            }]),
+            ToolResult::new(ToolStatus::Ok, "confirmed write"),
+        );
+        assert!(
+            SourceView::active_checkpoint(
+                &[read, write],
+                0,
+                &task,
+                false,
+                &PresentedReads::default()
+            )
+            .is_none()
+        );
     }
 }

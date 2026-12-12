@@ -47,7 +47,7 @@ impl ArtifactStore {
     }
 }
 
-pub(super) fn persist_blob(root: &Path, path: &Path, bytes: &[u8]) -> io::Result<()> {
+pub(crate) fn persist_blob(root: &Path, path: &Path, bytes: &[u8]) -> io::Result<()> {
     let mut file = tempfile::NamedTempFile::new_in(root)?;
     file.write_all(bytes)?;
     file.as_file().sync_all()?;

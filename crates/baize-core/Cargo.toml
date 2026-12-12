@@ -1,0 +1,11 @@
+[package]
+name = "baize-core"
+version.workspace = true
+edition = "2021"
+license = "MIT"
+
+[dependencies]
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true

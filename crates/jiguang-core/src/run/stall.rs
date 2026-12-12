@@ -28,6 +28,7 @@ impl StallGuard {
         batch_start: usize,
         shown_reads: &PresentedReads,
         retained_from: usize,
+        mut observed_reads: Option<&mut PresentedReads>,
     ) -> ToolProgress {
         // Include any runtime work since the last settled model batch. New
         // evidence from an automatic check can also end the repeated streak.
@@ -35,20 +36,41 @@ impl StallGuard {
         let (past, current) = history.split_at(since_last);
         let model_batch = &history[batch_start..];
         let executed = |entry: &ToolExchange| entry.result.status != ToolStatus::Skipped;
-        if !model_batch.iter().any(executed)
-            || current.iter().enumerate().any(|(offset, entry)| {
-                let presentation =
-                    (since_last + offset >= batch_start).then_some((shown_reads, retained_from));
-                executed(entry) && advances(entry, past, presentation)
-            })
+        let mut advanced = false;
+        let mut restored = false;
+        for (offset, entry) in current
+            .iter()
+            .enumerate()
+            .filter(|(_, entry)| executed(entry))
         {
+            if let Some(observed) = observed_reads.as_deref_mut() {
+                if entry.invalidates_file_versions() {
+                    observed.clear();
+                }
+                if let Some(already_seen) = observed.covers_source(entry) {
+                    restored |= already_seen && shown_reads.covers_source(entry) == Some(false);
+                    advanced |= !already_seen;
+                    observed.record_observation(entry);
+                    continue;
+                }
+            }
+            let presentation =
+                (since_last + offset >= batch_start).then_some((shown_reads, retained_from));
+            advanced |= advances(entry, past, presentation);
+        }
+        if advanced || !model_batch.iter().any(executed) {
             self.repeated_batches = 0;
             return ToolProgress::Continue;
         }
 
-        self.repeated_batches += 1;
+        self.repeated_batches = self.repeated_batches.saturating_add(1);
+        // A restored range may be used once after a window transition. Keep the
+        // streak so restoring old source cannot renew progress indefinitely.
+        if restored && self.repeated_batches == STALL_AFTER {
+            return ToolProgress::Redirect("Previously read source is visible again. Use it for the active change or identify the particular missing source fact.".into());
+        }
         match self.repeated_batches {
-            STALL_AFTER => ToolProgress::Stalled,
+            n if n >= STALL_AFTER => ToolProgress::Stalled,
             n if n + 1 == STALL_AFTER => {
                 let tools: BTreeSet<_> = model_batch
                     .iter()
@@ -122,24 +144,24 @@ mod tests {
         let shown = PresentedReads::default();
         for start in 0..2 {
             assert!(matches!(
-                stall.observe_batch(&history, start, &shown, 0),
+                stall.observe_batch(&history, start, &shown, 0, None),
                 ToolProgress::Continue
             ));
             history.push(read());
         }
         assert!(matches!(
-            stall.observe_batch(&history, 2, &shown, 0),
+            stall.observe_batch(&history, 2, &shown, 0, None),
             ToolProgress::Redirect(_)
         ));
         history.push(read());
         // The old raw receipts cannot stop the first restoration after compaction.
         assert!(matches!(
-            stall.observe_batch(&history, 3, &shown, 3),
+            stall.observe_batch(&history, 3, &shown, 3, None),
             ToolProgress::Continue
         ));
         for start in 4..7 {
             history.push(read());
-            let result = stall.observe_batch(&history, start, &shown, 3);
+            let result = stall.observe_batch(&history, start, &shown, 3, None);
             assert!(matches!(
                 (start, result),
                 (4, ToolProgress::Continue)
@@ -147,5 +169,33 @@ mod tests {
                     | (6, ToolProgress::Stalled)
             ));
         }
+    }
+    #[test]
+    fn restoration_does_not_reset_adaptive_stall_and_new_version_does() {
+        let mut stall = StallGuard::default();
+        let mut history = Vec::new();
+        let mut observed = PresentedReads::default();
+        let shown = PresentedReads::default();
+        for start in 0..4 {
+            history.push(read());
+            let result = stall.observe_batch(&history, start, &shown, start, Some(&mut observed));
+            assert!(matches!(
+                (start, result),
+                (0 | 1, ToolProgress::Continue) | (2 | 3, ToolProgress::Redirect(_))
+            ));
+        }
+        history.push(read());
+        assert!(matches!(
+            stall.observe_batch(&history, 4, &shown, 4, Some(&mut observed)),
+            ToolProgress::Stalled
+        ));
+        let mut different_sha = read();
+        different_sha.result.output = "notes.txt sha256=two\n7 | changed\n".into();
+        different_sha.result.file_read_sha256 = Some(Box::new(FileReadDigest("two".into())));
+        history.push(different_sha);
+        assert!(matches!(
+            stall.observe_batch(&history, 5, &shown, 5, Some(&mut observed)),
+            ToolProgress::Continue
+        ));
     }
 }

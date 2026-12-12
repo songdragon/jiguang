@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "objective": "让吉光项目的开发者从具体改动追溯到设计依据，在交接和重启后仍能复验已登记行为。",
+  "behaviors": [
+    {
+      "id": "task-contract",
+      "requirement": "旧任务格式可读取，写后验证的触发路径受工作区约束。",
+      "decision": "保留已有任务的恢复能力。路径提示不能放宽写入范围。",
+      "paths": ["crates/jiguang-core/src/task.rs", "crates/jiguang-cli/src/task_file.rs"],
+      "references": ["docs/architecture.md"],
+      "argv": ["cargo", "test", "--offline", "--locked", "-p", "jiguang-core", "--lib", "task::tests::accepts_existing_json_and_requires_a_relative_trigger_path", "--", "--exact"],
+      "cargo_test": "task::tests::accepts_existing_json_and_requires_a_relative_trigger_path"
+    },
+    {
+      "id": "native-session",
+      "requirement": "切换工具并重新读入会话时，各执行者保留独立的原生引用。",
+      "decision": "项目目标可以复用，各执行器的私有会话 ID 不能混用。",
+      "paths": ["crates/baize-core/src/lib.rs", "crates/baize-daemon/src/continuity.rs"],
+      "references": ["docs/project-workbench.md"],
+      "argv": ["cargo", "test", "--offline", "--locked", "-p", "baize-core", "--lib", "tests::task_session_native_provider_session_ids_round_trip", "--", "--exact"],
+      "cargo_test": "tests::task_session_native_provider_session_ids_round_trip"
+    },
+    {
+      "id": "impact",
+      "requirement": "核心行为受影响时找到下游行为，循环依赖只展开一次，目录名称不能误匹配。",
+      "decision": "冻结 C2 的核心库改动没有触达真实 CLI 入口，需要把下游检查作为独立义务保留。",
+      "paths": ["crates/jiguang-project/src", "crates/jiguang-cli/src/project.rs", "crates/baize-daemon/src/engineering.rs"],
+      "references": ["docs/tasks/JG-0339-long-run-loop/live-c2.md"],
+      "depends_on": ["task-contract", "native-session"],
+      "argv": ["cargo", "test", "--offline", "--locked", "-p", "jiguang-project", "--lib", "catalog::tests::impact_follows_dependencies_once_and_observes_directory_boundaries", "--", "--exact"],
+      "cargo_test": "catalog::tests::impact_follows_dependencies_once_and_observes_directory_boundaries"
+    }
+  ]
+}

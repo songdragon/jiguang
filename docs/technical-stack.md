@@ -8,16 +8,18 @@
 
 Go 的 goroutine、`context.Context` 和标准库适合快速交付同类 CLI 或网络服务。当前优先级是明确建模状态和控制本地进程，选择 Rust，并用较少的 crate 与串行执行控制实现复杂度。
 
-## 首阶段技术栈
+## 工作台与引擎技术栈
 
 | 问题 | 选型 | 使用方式 |
 | --- | --- | --- |
-| Cargo workspace | Cargo、Clippy、rustfmt | 三个 crate，提交 `Cargo.lock`，依赖从实际用到时引入 |
+| Cargo workspace | Cargo、Clippy、rustfmt | 13 个 crate，提交 `Cargo.lock`，依赖从实际用到时引入 |
 | 异步和取消 | Tokio、`tokio-util::sync::CancellationToken` | 网络、进程、定时取消、有限容量队列；先串行驱动工具 |
 | 模型协议 | `reqwest`、rustls、Serde | API 请求和流式解码在适配器中实现；核心只消费归一化事件 |
 | 工具参数 | Serde、JSON Schema | Responses 投影工具 schema，反序列化与执行器校验本地契约 |
 | 事件和投影 | SQLite、`rusqlite` | 启用 WAL，使用短事务提交事件与任务版本 |
 | 文件和进程 | `rustix`、`tokio::process`、Git | 查找文件、限制输出、控制子进程组；文件操作使用父目录描述符及写前校验 |
+| 原生工作台 | Ratatui、Crossterm、Axum、SSE | 本地服务管理会话，原生执行器保留各自运行环境 |
+| 项目状态 | 独立 SQLite、版本化 JSON、Git 工作树快照 | 保存设计依据、反向依赖和行为验证历史 |
 | CLI 与诊断 | `clap`、Serde | 子命令、控制台进度、JSON 状态与事件回放 |
 | 测试 | Cargo test、`tempfile`、Fake Provider | 单测覆盖状态和协议，集成测试隔离 Git 仓库，故障注入可重复；真实模型评估显式运行 |
 

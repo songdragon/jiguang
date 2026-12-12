@@ -40,6 +40,11 @@ class ScopeDenied(ValueError):
     pass
 
 
+def directional_token_limits(limits):
+    return {"input_tokens": limits["input"], "output_tokens": limits["output"],
+            "input_margin_bps": DEFAULT_MARGIN_BPS}
+
+
 @dataclass
 class Gate:
     limits: dict

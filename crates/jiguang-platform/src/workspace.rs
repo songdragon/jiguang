@@ -32,6 +32,28 @@ pub struct Workspace {
 }
 
 impl Workspace {
+    fn data_home(data_dir: Option<&Path>) -> Result<PathBuf, String> {
+        if let Some(dir) = data_dir {
+            return Ok(dir.to_owned());
+        }
+        Ok(env::var_os("XDG_DATA_HOME")
+            .filter(|path| Path::new(path).is_absolute())
+            .map(PathBuf::from)
+            .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share")))
+            .ok_or("Set XDG_DATA_HOME or pass --data-dir.")?
+            .join("jiguang"))
+    }
+
+    /// Probe a canonical worktree without creating private state for unrelated sessions.
+    pub fn state_path(root: &Path, data_dir: Option<&Path>) -> Result<PathBuf, String> {
+        Ok(Self::data_home(data_dir)?.join(sha256(
+            root.canonicalize()
+                .map_err(|e| e.to_string())?
+                .as_os_str()
+                .as_bytes(),
+        )))
+    }
+
     pub fn discover(
         from: &Path,
         data_dir: Option<&Path>,
@@ -64,17 +86,7 @@ impl Workspace {
         .canonicalize()
         .map_err(|error| format!("Git directory: {error}"))?;
 
-        let data_dir = match data_dir {
-            Some(path) => path.to_owned(),
-            None => env::var_os("XDG_DATA_HOME")
-                .filter(|path| Path::new(path).is_absolute())
-                .map(PathBuf::from)
-                .or_else(|| {
-                    env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share"))
-                })
-                .ok_or("Set XDG_DATA_HOME or pass --data-dir.")?
-                .join("jiguang"),
-        };
+        let data_dir = Self::data_home(data_dir)?;
         let absolute = std::path::absolute(data_dir).map_err(|error| error.to_string())?;
         // Resolve the closest existing ancestor before creating directories.
         let ancestor = absolute
@@ -156,7 +168,8 @@ impl Workspace {
         self.git_dir.join("jiguang-recovery")
     }
 
-    pub(crate) fn files(&self, work: &WorkControl) -> Result<Vec<PathBuf>, String> {
+    /// The same Git-visible candidate paths used for snapshotting, including deletions.
+    pub fn files(&self, work: &WorkControl) -> Result<Vec<PathBuf>, String> {
         let (bytes, _) = git_output(
             &self.root,
             &[
@@ -178,6 +191,76 @@ impl Workspace {
         files.sort_unstable();
         files.dedup();
         Ok(files)
+    }
+
+    /// Read index inputs under the same no-follow, regular-file and size rules as the tools.
+    pub fn project_text(&self, path: &Path) -> Result<String, String> {
+        let (bytes, _) = crate::tools::files::read(&self.root, path).map_err(|e| e.to_string())?;
+        String::from_utf8(bytes).map_err(|e| e.to_string())
+    }
+
+    /// Read commit subjects locally, without interpreting user input as a pathspec.
+    pub fn project_history(&self, path: &str, work: &WorkControl) -> Result<Vec<String>, String> {
+        if self.head(work)?.is_none() {
+            return Ok(Vec::new());
+        }
+        let (bytes, _) = git_output(
+            &self.root,
+            &[
+                "--literal-pathspecs",
+                "log",
+                "--no-show-signature",
+                "--no-notes",
+                "--no-ext-diff",
+                "-5",
+                "--format=%H %as %s",
+                "--",
+                path,
+            ],
+            64 * 1024,
+            false,
+            work,
+        )?;
+        Ok(String::from_utf8_lossy(&bytes)
+            .lines()
+            .map(|s| s.chars().take(240).collect())
+            .collect())
+    }
+
+    /// Paths touched in either the index or working tree. Disable rename folding so
+    /// a moved API affects both its old and new owners, even with embedded newlines.
+    pub fn changed_paths(&self, work: &WorkControl) -> Result<Vec<String>, String> {
+        let mut paths = std::collections::BTreeSet::new();
+        for args in [
+            &[
+                "diff",
+                "--no-ext-diff",
+                "--no-renames",
+                "--name-only",
+                "-z",
+                "--",
+            ][..],
+            &[
+                "diff",
+                "--cached",
+                "--no-ext-diff",
+                "--no-renames",
+                "--name-only",
+                "-z",
+                "--",
+            ],
+            &["ls-files", "--others", "--exclude-standard", "-z", "--"],
+        ] {
+            let (raw, _) = git_output(&self.root, args, GIT_LIST_LIMIT, false, work)?;
+            for name in raw.split(|b| *b == 0).filter(|name| !name.is_empty()) {
+                paths.insert(
+                    std::str::from_utf8(name)
+                        .map_err(|_| "Cannot map non-UTF-8 Git path to a project behavior.")?
+                        .to_owned(),
+                );
+            }
+        }
+        Ok(paths.into_iter().collect())
     }
 
     pub async fn snapshot(&self, work: &WorkControl) -> Result<Snapshot, String> {

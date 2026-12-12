@@ -221,6 +221,78 @@ fn plan_events(fixture: &Fixture) -> Vec<Value> {
 }
 
 #[test]
+fn rejected_write_cannot_pass_on_a_generic_check_and_can_be_repaired() {
+    let fixture = Fixture::new("");
+    let rejected = tool_action(
+        json!({"tool":"write_file","path":"app.py","contents":"answer = 42",
+        "expected_sha256":jiguang_platform::storage::artifacts::sha256(b"")}),
+    );
+    let read = tool_action(json!({"tool":"read_file","path":"app.py"}));
+    let weak_check = r#"["test","-f","app.py"]"#;
+    let failed = fixture.run(
+        &["run", "Initialize the module", "--verify", weak_check],
+        &[read.clone(), rejected, verify("check-1")],
+        1,
+    );
+    assert_eq!(failed["outcome"], "blocked");
+    assert!(
+        failed["report"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("confirmed repair")
+    );
+    assert_eq!(fs::read(fixture.workspace.join("app.py")).unwrap(), b"");
+    let repaired = fixture.run(
+        &["resume"],
+        &[
+            read,
+            tool_action(patch_call("", "", "answer = 42")),
+            verify("check-1"),
+        ],
+        0,
+    );
+    assert_eq!(repaired["outcome"], "completed");
+    assert_eq!(
+        fs::read(fixture.workspace.join("app.py")).unwrap(),
+        b"answer = 42"
+    );
+}
+
+#[test]
+fn changing_the_caller_does_not_resolve_a_rejected_edit_to_an_observed_module() {
+    let fixture = Fixture::new("value = 1");
+    fs::write(fixture.workspace.join("units.py"), "").unwrap();
+    let failure = fixture.run(
+        &[
+            "run",
+            "Move the value into units",
+            "--verify",
+            r#"["test","-f","app.py"]"#,
+        ],
+        &[
+            tool_action(json!({"tool":"read_file","path":"units.py"})),
+            tool_action(
+                json!({"tool":"write_file","path":"units.py","contents":"value = 1",
+                "expected_sha256":jiguang_platform::storage::artifacts::sha256(b"")}),
+            ),
+            tool_action(json!({"tool":"read_file","path":"app.py"})),
+            tool_action(patch_call(
+                "value = 1",
+                "value = 1",
+                "from units import value",
+            )),
+            verify("check-1"),
+        ],
+        1,
+    );
+    assert_eq!(failure["outcome"], "blocked");
+    assert_eq!(
+        fs::read_to_string(fixture.workspace.join("app.py")).unwrap(),
+        "from units import value"
+    );
+}
+
+#[test]
 fn adaptive_default_validates_the_first_slice_with_multiple_registered_checks() {
     let original = "value = 1\n";
     let fixture = Fixture::new(original);

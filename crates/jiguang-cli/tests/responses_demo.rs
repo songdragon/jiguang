@@ -117,6 +117,123 @@ fn loads_explicit_project_rules_on_run_and_refreshes_them_on_resume() {
 }
 
 #[test]
+fn task_file_pins_a_section_across_resume_and_updates_it_on_revision() {
+    let temp = tempfile::tempdir().unwrap();
+    let repo = temp.path().join("repo");
+    fs::create_dir(&repo).unwrap();
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(&repo)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let design = repo.join("design.md");
+    let source =
+        |version| format!("# Design\n## Required\n{version}\n## Background\nOPTIONAL_BODY\n");
+    fs::write(&design, source("PINNED_FIRST_VERSION")).unwrap();
+    let contract = temp.path().join("task.json");
+    fs::write(&contract, serde_json::to_vec(&json!({
+        "goal": "Read the selected design section.",
+        "acceptance_criteria": [{"id":"compile","requirement":"Run the authorized check","argv":["true"]}],
+        "documents": [{
+            "id":"design","path":"design.md","title":"Design","summary":"Behavior contract",
+            "heading":"Required","required":true
+        }]
+    })).unwrap()).unwrap();
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let endpoint = format!("http://{}/responses", listener.local_addr().unwrap());
+    let server = thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(15);
+        [0, 1, 2].map(|_| {
+            let mut stream = accept_until(&listener, deadline);
+            let (request, _) = read_request(&stream);
+            let reply = json!({
+                "type":"response.completed","response":{"status":"completed","output":[
+                    function_call("request_input", json!({"message":"Fixture paused."}))
+                ],"usage":{"input_tokens":500,"output_tokens":20}}
+            });
+            send_body(&mut stream, &format!("data: {reply}\n\n"));
+            request
+        })
+    });
+    let data = temp.path().join("state");
+    let cli = || {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_jiguang"));
+        command
+            .arg("--workspace")
+            .arg(&repo)
+            .arg("--data-dir")
+            .arg(&data)
+            .env("NO_PROXY", "127.0.0.1")
+            .env("JIGUANG_TEST_API_KEY", "test-only-token");
+        command
+    };
+    let first = cli()
+        .args(["run", "--task-file"])
+        .arg(&contract)
+        .args([
+            "--model",
+            "fixture",
+            "--endpoint",
+            &endpoint,
+            "--api-key-env",
+            "JIGUANG_TEST_API_KEY",
+            "--max-steps",
+            "1",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        String::from_utf8_lossy(&first.stdout).contains("Run outcome: NeedsInput"),
+        "{first:?}"
+    );
+    let workspace = fs::read_dir(&data).unwrap().next().unwrap().unwrap().path();
+    let memory = fs::read_dir(workspace)
+        .unwrap()
+        .filter_map(|entry| entry.ok().map(|entry| entry.path().join("memory")))
+        .find(|path| path.join("index.json").is_file())
+        .unwrap();
+    for name in ["checkpoint.md", "index.json"] {
+        fs::remove_file(memory.join(name)).unwrap();
+    }
+    fs::write(&design, source("PINNED_REVISED_VERSION")).unwrap();
+    let resumed = cli().arg("resume").output().unwrap();
+    assert!(
+        String::from_utf8_lossy(&resumed.stdout).contains("Run outcome: NeedsInput"),
+        "{resumed:?}"
+    );
+    assert!(memory.join("checkpoint.md").is_file());
+    let revised = cli()
+        .args(["revise", "--task-file"])
+        .arg(&contract)
+        .output()
+        .unwrap();
+    assert!(revised.status.success(), "{revised:?}");
+    let resumed = cli().arg("resume").output().unwrap();
+    assert!(
+        String::from_utf8_lossy(&resumed.stdout).contains("Run outcome: NeedsInput"),
+        "{resumed:?}"
+    );
+    let requests = server.join().unwrap();
+    for (request, expected) in requests.iter().zip([
+        "PINNED_FIRST_VERSION",
+        "PINNED_FIRST_VERSION",
+        "PINNED_REVISED_VERSION",
+    ]) {
+        let prompt = request.to_string();
+        assert_eq!(prompt.matches(expected).count(), 1);
+        assert!(!prompt.contains("OPTIONAL_BODY"));
+    }
+    let view: Value =
+        serde_json::from_slice(&fs::read(memory.join("index.json")).unwrap()).unwrap();
+    assert_eq!(view["revision"], 2);
+    assert_eq!(fs::read_dir(memory.join("documents")).unwrap().count(), 2);
+}
+
+#[test]
 fn compact_delivery_verifies_missing_file_creation_after_the_last_model_token() {
     assert_compact_delivery(FormatCloseout::Unconfigured);
 }
@@ -901,6 +1018,7 @@ async fn seed_pending_write(
                     },
                 ],
                 assistant_replay: None,
+                grounded_on: None,
             },
             &mut |_| {},
         )

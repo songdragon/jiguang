@@ -4,6 +4,9 @@ use tokio_util::sync::CancellationToken;
 
 use crate::{model::CallReplay, task::AcceptanceCriterion};
 
+/// Maximum number of inclusive lines in a source or artifact read.
+pub const MAX_READ_LINES: usize = 500;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "tool", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ToolCall {
@@ -13,6 +16,14 @@ pub enum ToolCall {
         end_line: Option<usize>,
     },
     ReadArtifact {
+        id: String,
+        start_line: Option<usize>,
+        end_line: Option<usize>,
+    },
+    SearchMemory {
+        query: String,
+    },
+    ReadMemory {
         id: String,
         start_line: Option<usize>,
         end_line: Option<usize>,
@@ -80,6 +91,8 @@ impl ToolCall {
         match self {
             Self::ReadFile { .. } => "read_file",
             Self::ReadArtifact { .. } => "read_artifact",
+            Self::SearchMemory { .. } => "search_memory",
+            Self::ReadMemory { .. } => "read_memory",
             Self::Search { .. } => "search",
             Self::ListFiles { .. } => "list_files",
             Self::ApplyPatch { .. } => "apply_patch",
@@ -432,6 +445,18 @@ impl ToolExchange {
 
 #[allow(async_fn_in_trait)]
 pub trait ToolExecutor {
+    fn load_task_document(
+        &self,
+        _reference: &crate::memory::DocumentReference,
+        _work: &WorkControl,
+    ) -> Result<String, String> {
+        Err("The tool executor does not provide registered task documents.".into())
+    }
+
+    fn publish_task_memory(&self, _view: &crate::memory::TaskMemory<'_>) -> Result<(), String> {
+        Ok(())
+    }
+
     fn project_instructions(&self, _work: &WorkControl) -> Result<Option<String>, String> {
         Ok(None)
     }

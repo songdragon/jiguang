@@ -1,0 +1,347 @@
+{
+  "driver_sha256": "5abb05a75ff692bb4b6e77a146f6b1db358d13b3ee0e4bacc9bd6065d2398ec0",
+  "request_meter_sha256": "57680aeeb82a8d84471eaaa3e3940558c5ea85dcddf8065f61dcfd3f6453ef3b",
+  "freeze_sha256": "7ec7196ae24fc0ff3140f7f191b71c233457e10828129fb62a5015dfe1fa171e",
+  "remote_requests": 0,
+  "workspace_tests": {
+    "passed": 518,
+    "failed": 0,
+    "ignored": 2
+  },
+  "runs": [
+    {
+      "model": "deepseek-flash",
+      "scenario": "solution_revision",
+      "outcome": "completed",
+      "requests": 13,
+      "first_write_request": 4,
+      "first_behavior_pass_request": 4,
+      "solution_versions": [
+        1,
+        2
+      ],
+      "plan_steps": [
+        "projection",
+        "cli",
+        "cli"
+      ],
+      "handoff_read_ranges": [
+        [
+          "crates/jiguang-cli/src/main.rs",
+          1,
+          200
+        ],
+        [
+          "crates/jiguang-cli/src/main.rs",
+          200,
+          340
+        ],
+        [
+          "crates/jiguang-core/src/event/budget_projection.rs",
+          1,
+          100
+        ]
+      ],
+      "checkpoints": [
+        {
+          "after_request": 11,
+          "event_cursor": 117,
+          "native_history_start": 35,
+          "reason": "task_continuation_budget",
+          "task_revision": 1,
+          "through_exchange": 17,
+          "workspace": {
+            "fingerprint": "e0d87a70361a47432075f9765611c63c83326476a7264c11531fd42e0a56e438",
+            "head": "de87b892c59fecdb35ff6918766f6eaaf0bef230"
+          }
+        }
+      ],
+      "request_reservations": [
+        {
+          "request": 1,
+          "reserved_input": 9105,
+          "reserved_output": 32768
+        },
+        {
+          "request": 2,
+          "reserved_input": 9507,
+          "reserved_output": 32768
+        },
+        {
+          "request": 3,
+          "reserved_input": 12122,
+          "reserved_output": 32768
+        },
+        {
+          "request": 4,
+          "reserved_input": 15771,
+          "reserved_output": 32768
+        },
+        {
+          "request": 5,
+          "reserved_input": 61168,
+          "reserved_output": 32768
+        },
+        {
+          "request": 6,
+          "reserved_input": 68931,
+          "reserved_output": 32768
+        },
+        {
+          "request": 7,
+          "reserved_input": 74873,
+          "reserved_output": 32768
+        },
+        {
+          "request": 8,
+          "reserved_input": 129331,
+          "reserved_output": 32768
+        },
+        {
+          "request": 9,
+          "reserved_input": 135597,
+          "reserved_output": 32768
+        },
+        {
+          "request": 10,
+          "reserved_input": 137856,
+          "reserved_output": 32768
+        },
+        {
+          "request": 11,
+          "reserved_input": 206095,
+          "reserved_output": 32768
+        },
+        {
+          "request": 12,
+          "reserved_input": 50721,
+          "reserved_output": 32768
+        },
+        {
+          "request": 13,
+          "reserved_input": 51311,
+          "reserved_output": 32768
+        }
+      ],
+      "simulated_proxy_settlement": {
+        "requests": 13,
+        "input": 818023,
+        "output": 832,
+        "fee_upper_bound": "0.12320265",
+        "currency": "USD",
+        "high_reasoning": true
+      },
+      "independent_passed": true,
+      "hidden_checks_passed": 11,
+      "hidden_checks_total": 11,
+      "patch_sha256": "7da7ea7cf43ae80f2d3b97a2325085044250083d23776142788daae06499c11c"
+    },
+    {
+      "model": "glm-5.4",
+      "scenario": "compile_repair",
+      "outcome": "completed",
+      "requests": 12,
+      "first_write_request": 4,
+      "first_behavior_pass_request": 6,
+      "solution_versions": [
+        1
+      ],
+      "plan_steps": [
+        "projection",
+        "cli"
+      ],
+      "handoff_read_ranges": [
+        [
+          "crates/jiguang-cli/src/main.rs",
+          1,
+          200
+        ],
+        [
+          "crates/jiguang-cli/src/main.rs",
+          200,
+          340
+        ],
+        [
+          "crates/jiguang-core/src/event/budget_projection.rs",
+          1,
+          100
+        ]
+      ],
+      "checkpoints": [],
+      "request_reservations": [
+        {
+          "request": 1,
+          "reserved_input": 9105,
+          "reserved_output": 32768
+        },
+        {
+          "request": 2,
+          "reserved_input": 9507,
+          "reserved_output": 32768
+        },
+        {
+          "request": 3,
+          "reserved_input": 12122,
+          "reserved_output": 32768
+        },
+        {
+          "request": 4,
+          "reserved_input": 15814,
+          "reserved_output": 32768
+        },
+        {
+          "request": 5,
+          "reserved_input": 51567,
+          "reserved_output": 32768
+        },
+        {
+          "request": 6,
+          "reserved_input": 53095,
+          "reserved_output": 32768
+        },
+        {
+          "request": 7,
+          "reserved_input": 71607,
+          "reserved_output": 32768
+        },
+        {
+          "request": 8,
+          "reserved_input": 82262,
+          "reserved_output": 32768
+        },
+        {
+          "request": 9,
+          "reserved_input": 88204,
+          "reserved_output": 32768
+        },
+        {
+          "request": 10,
+          "reserved_input": 169235,
+          "reserved_output": 32768
+        },
+        {
+          "request": 11,
+          "reserved_input": 187105,
+          "reserved_output": 32768
+        },
+        {
+          "request": 12,
+          "reserved_input": 187695,
+          "reserved_output": 32768
+        }
+      ],
+      "simulated_proxy_settlement": {
+        "requests": 12,
+        "input": 796711,
+        "output": 768,
+        "fee_upper_bound": "6.395192",
+        "currency": "CNY",
+        "high_reasoning": true
+      },
+      "independent_passed": true,
+      "hidden_checks_passed": 11,
+      "hidden_checks_total": 11,
+      "patch_sha256": "7da7ea7cf43ae80f2d3b97a2325085044250083d23776142788daae06499c11c"
+    },
+    {
+      "model": "gpt-6.2-sol",
+      "scenario": "compile_repair",
+      "outcome": "completed",
+      "requests": 12,
+      "first_write_request": 4,
+      "first_behavior_pass_request": 6,
+      "solution_versions": [
+        1
+      ],
+      "plan_steps": [
+        "projection",
+        "cli"
+      ],
+      "handoff_read_ranges": [
+        [
+          "crates/jiguang-cli/src/main.rs",
+          1,
+          200
+        ],
+        [
+          "crates/jiguang-cli/src/main.rs",
+          200,
+          340
+        ],
+        [
+          "crates/jiguang-core/src/event/budget_projection.rs",
+          1,
+          100
+        ]
+      ],
+      "checkpoints": [],
+      "request_reservations": [
+        {
+          "request": 1,
+          "reserved_input": 8901,
+          "reserved_output": 16384
+        },
+        {
+          "request": 2,
+          "reserved_input": 9248,
+          "reserved_output": 16384
+        },
+        {
+          "request": 3,
+          "reserved_input": 11742,
+          "reserved_output": 16384
+        },
+        {
+          "request": 4,
+          "reserved_input": 15341,
+          "reserved_output": 16384
+        },
+        {
+          "request": 5,
+          "reserved_input": 52062,
+          "reserved_output": 16384
+        },
+        {
+          "request": 6,
+          "reserved_input": 53497,
+          "reserved_output": 16384
+        },
+        {
+          "request": 7,
+          "reserved_input": 72084,
+          "reserved_output": 16384
+        },
+        {
+          "request": 8,
+          "reserved_input": 82365,
+          "reserved_output": 16384
+        },
+        {
+          "request": 9,
+          "reserved_input": 88072,
+          "reserved_output": 16384
+        },
+        {
+          "request": 10,
+          "reserved_input": 171863,
+          "reserved_output": 16384
+        },
+        {
+          "request": 11,
+          "reserved_input": 19777,
+          "reserved_output": 16384
+        },
+        {
+          "request": 12,
+          "reserved_input": 20063,
+          "reserved_output": 16384
+        }
+      ],
+      "simulated_proxy_settlement": null,
+      "independent_passed": true,
+      "hidden_checks_passed": 11,
+      "hidden_checks_total": 11,
+      "patch_sha256": "7da7ea7cf43ae80f2d3b97a2325085044250083d23776142788daae06499c11c"
+    }
+  ]
+}

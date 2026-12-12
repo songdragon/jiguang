@@ -205,11 +205,23 @@ fn operation_name(name: &str) -> &str {
     }
 }
 
+pub(crate) fn source_write(tool: &str) -> bool {
+    matches!(
+        tool,
+        "apply_patch"
+            | "write_file"
+            | "create_file"
+            | "edit_file"
+            | "edit_lines"
+            | "edit_line_ranges"
+    )
+}
+
 fn obligation(tool: &str) -> &str {
-    match tool {
-        "apply_patch" | "write_file" | "create_file" | "edit_file" | "edit_lines"
-        | "edit_line_ranges" => "source_write",
-        other => other,
+    if source_write(tool) {
+        "source_write"
+    } else {
+        tool
     }
 }
 
@@ -355,6 +367,7 @@ impl RecoveryProgress {
 pub fn is_model_tool(name: &str) -> bool {
     crate::tool_specs::TOOLS
         .iter()
+        .chain(crate::tool_specs::MEMORY_TOOLS.iter())
         .any(|tool| tool.name == name)
         || matches!(
             name,
@@ -392,6 +405,7 @@ fn argument_schema(name: &str) -> Option<serde_json::Value> {
         }
         _ => TOOLS
             .iter()
+            .chain(MEMORY_TOOLS.iter())
             .find(|tool| tool.name == name)?
             .parameters
             .clone(),
@@ -399,7 +413,7 @@ fn argument_schema(name: &str) -> Option<serde_json::Value> {
     // Nullable defaults have historically been optional on the wire.
     match name {
         "read_file" | "write_file" => schema["required"] = json!(["path"]),
-        "read_artifact" => schema["required"] = json!(["id"]),
+        "read_artifact" | "read_memory" => schema["required"] = json!(["id"]),
         "search" => schema["required"] = json!(["query"]),
         _ => {}
     }

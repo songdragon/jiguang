@@ -1,0 +1,4071 @@
+{
+  "driver_sha256": "2d51e1594c10c9c4d439ee504b3d0fcc4b82f73f7ac8a938d57cb77630094762",
+  "meter_sha256": "0a85e4e37a3978189af554e2668e07a825f4e882b105574852eca198dc8fdbcb",
+  "freeze_sha256": "7ec7196ae24fc0ff3140f7f191b71c233457e10828129fb62a5015dfe1fa171e",
+  "plan_sha256": "1b7be7bc5e7b782d4da7f0d4195e1cc9b3b601a9d6a3a5b2dcc0f515e067f148",
+  "limits": {
+    "input": 1080000,
+    "output": 120000,
+    "output_per_request": 32768,
+    "seconds": 3000,
+    "steps": 1000,
+    "tools": 100
+  },
+  "currency_caps": {
+    "CNY": "12",
+    "USD": "0.80"
+  },
+  "started_at": "2026-12-10T14:07:54.947+00:00",
+  "baseline_driver_sha256": "eda402330bd7f16c46c57bf293263d7c66a91b407f58de2f23f9c1ba925b6814",
+  "offline_hybrid_sha256": "30b13da5beb624207e2e27e459899f924f3690574f24ec479272106276c3f71c",
+  "document_registration": [
+    {
+      "heading": "1. 运行边界",
+      "id": "cli-boundary",
+      "path": "docs/architecture.md",
+      "required": true,
+      "step": "cli",
+      "summary": "Project runtime and module boundaries.",
+      "title": "CLI boundary"
+    },
+    {
+      "heading": "依赖方向",
+      "id": "repository-layout",
+      "path": "docs/repository-layout.md",
+      "summary": "Optional crate dependency direction.",
+      "title": "Repository layout"
+    }
+  ],
+  "updated_at": "2026-12-10T14:31:23.258+00:00",
+  "series_stop": null,
+  "meets_commit_gate": false,
+  "runs": [
+    {
+      "model": "deepseek-flash",
+      "before": {
+        "outcome": "progress_stalled",
+        "stop": null,
+        "first_effective_write": null,
+        "first_compile_pass_after_write": null,
+        "first_snapshotted_behavior_pass_after_write": null,
+        "first_cli_dispatch": null,
+        "first_cli_write": null,
+        "verified_on_final": [],
+        "judge": {},
+        "hidden_passed": 0,
+        "hidden_total": 0,
+        "independent_passed": false,
+        "independent_outcome": "empty_patch",
+        "usage": {
+          "sent": 18,
+          "settled": 18,
+          "input": 134490,
+          "output": 3339,
+          "cache_read": 80000,
+          "cache_write": 0,
+          "currency": "USD",
+          "fee": "0.010416900",
+          "held": null
+        }
+      },
+      "after": {
+        "case_sha256": "524c097397888d70b69f0f1ebc2a5590af9ecac2c0f26d41c632d3b28d5f408a",
+        "outcome": "budget_exhausted",
+        "stop": null,
+        "resolved_models": [
+          "deepseek-flash"
+        ],
+        "first_effective_write": {
+          "event": 106,
+          "paths": [
+            "crates/jiguang-core/src/accounting.rs"
+          ],
+          "round": 18
+        },
+        "first_compile_pass_after_write": 18,
+        "first_snapshotted_behavior_pass_after_write": 18,
+        "first_cli_dispatch": null,
+        "first_cli_write": null,
+        "verified_on_final": [
+          "compile"
+        ],
+        "judge": {
+          "build": true,
+          "clippy": true,
+          "format": false,
+          "regression": true
+        },
+        "hidden_passed": 5,
+        "hidden_total": 11,
+        "independent_passed": false,
+        "independent_outcome": "isolated_rust_judge",
+        "patch_bytes": 16900,
+        "passed": false,
+        "patch_sha256": "4304c5449ac441cd05ea52166a38381e9c7b19bfa1fe1ed4a1ad1a48f569d7fa",
+        "usage": {
+          "sent": 33,
+          "settled": 33,
+          "input": 1069683,
+          "output": 28556,
+          "cache_read": 890496,
+          "cache_write": 0,
+          "currency": "USD",
+          "fee": "0.046683138",
+          "held": null
+        },
+        "per_round": [
+          {
+            "round": 1,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 0.6366,
+            "input_estimated": 9654,
+            "reserved_input": 10012,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0423252",
+            "request_bytes": 17127,
+            "terminal": true,
+            "http_status": 200,
+            "input": 4663,
+            "output": 115,
+            "cache_read": 2688,
+            "cache_write": 0,
+            "fee": "0.000373314",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "3720f5cb2b5dda9011c106a687d08dc5be92ba3cf7fdc94909089da83346eea7",
+            "response_sha256": "bd91a03d9a52c9f22d164c6d3f72311a540c661c6121fa4c288fe2bb475c03a6",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "list_files",
+                "status": "ok",
+                "event": 7
+              },
+              {
+                "name": "read_memory",
+                "status": "error",
+                "event": 9,
+                "id": "cli-boundary",
+                "start_line": 1,
+                "end_line": 40
+              }
+            ],
+            "source_files_presented": 0,
+            "source_lines_presented": 0
+          },
+          {
+            "round": 2,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 1.1829,
+            "input_estimated": 13675,
+            "reserved_input": 14174,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0435738",
+            "request_bytes": 24678,
+            "terminal": true,
+            "http_status": 200,
+            "input": 6780,
+            "output": 160,
+            "cache_read": 4224,
+            "cache_write": 0,
+            "fee": "0.000492072",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "b19cf330711d2c6bba7f88807a827e5be66091cf564455eb2b48de829013ae61",
+            "response_sha256": "70088a3efbacf5c2c0d4057edf874b2d30a923dac0081c29d80279a27f27b4a5",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_memory",
+                "status": "ok",
+                "event": 14,
+                "id": "cli-boundary",
+                "start_line": 9,
+                "end_line": 27
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 16
+              }
+            ],
+            "source_files_presented": 0,
+            "source_lines_presented": 0
+          },
+          {
+            "round": 3,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 1.1182,
+            "input_estimated": 18594,
+            "reserved_input": 19267,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0451017",
+            "request_bytes": 34213,
+            "terminal": true,
+            "http_status": 200,
+            "input": 9349,
+            "output": 198,
+            "cache_read": 6272,
+            "cache_write": 0,
+            "fee": "0.000599166",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "81290632b585b7249f223f582c1703f437f982cd68edb71e4dfd2f2f149c6ecf",
+            "response_sha256": "062980e17688c10fc1bb9e31d5ac4d9ff2a3c3e4ab779c7fd2ae86453af30553",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 21
+              },
+              {
+                "name": "list_files",
+                "status": "ok",
+                "event": 23
+              }
+            ],
+            "source_files_presented": 1,
+            "source_lines_presented": 120
+          },
+          {
+            "round": 4,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 1.4073,
+            "input_estimated": 22845,
+            "reserved_input": 23668,
+            "reserved_output": 32768,
+            "reserved_fee": "0.046422",
+            "request_bytes": 43106,
+            "terminal": true,
+            "http_status": 200,
+            "input": 11857,
+            "output": 202,
+            "cache_read": 8832,
+            "cache_write": 0,
+            "fee": "0.000601446",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "1968a4c6b7f3ca55880cad205fc2179e6cdb4f8fe4f9d1b0ca3442c1d2965100",
+            "response_sha256": "1a675e935cda670bed1726f4b5e426b7b62896b522b932c0e2b0ae47a8d997b8",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 28
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 30
+              }
+            ],
+            "source_files_presented": 2,
+            "source_lines_presented": 320
+          },
+          {
+            "round": 5,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 0.8673,
+            "input_estimated": 25868,
+            "reserved_input": 26798,
+            "reserved_output": 32768,
+            "reserved_fee": "0.047361",
+            "request_bytes": 49338,
+            "terminal": true,
+            "http_status": 200,
+            "input": 13748,
+            "output": 139,
+            "cache_read": 11392,
+            "cache_write": 0,
+            "fee": "0.000470976",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "dc2b13dd3402da502645f747591cae80ff2aa4b41999eedd99471f2af4aeef0f",
+            "response_sha256": "0f0e67ae20d46a75ba7bb4d294978afa2529129a6bc3a409ab155e7c38d65b05",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 35
+              },
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 37
+              }
+            ],
+            "source_files_presented": 4,
+            "source_lines_presented": 455
+          },
+          {
+            "round": 6,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 1.428,
+            "input_estimated": 26515,
+            "reserved_input": 27467,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0475617",
+            "request_bytes": 50541,
+            "terminal": true,
+            "http_status": 200,
+            "input": 14025,
+            "output": 201,
+            "cache_read": 13312,
+            "cache_write": 0,
+            "fee": "0.000267486",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "223e698dc5f98f7f7f8668a32bd97b40c32640ba60435ab0ad1ae3548ef55a81",
+            "response_sha256": "ba835b1ec08e6d7422966135ab2f71b1dd44d75f1addfaf69a96eaed99fdd22e",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 42
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 44
+              }
+            ],
+            "source_files_presented": 4,
+            "source_lines_presented": 455
+          },
+          {
+            "round": 7,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 1.5465,
+            "input_estimated": 32600,
+            "reserved_input": 33767,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0494517",
+            "request_bytes": 63184,
+            "terminal": true,
+            "http_status": 200,
+            "input": 17762,
+            "output": 258,
+            "cache_read": 13568,
+            "cache_write": 0,
+            "fee": "0.000824604",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "a58fd392f1997d9cc918cda85910012bfefd878549cef9b1ccd9aa1a802a50d8",
+            "response_sha256": "5db098d7f4a4f532ecbb18ff527f31f9971514b50666f6efc58e0b734c0d6974",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 49
+              },
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 51
+              }
+            ],
+            "source_files_presented": 5,
+            "source_lines_presented": 756
+          },
+          {
+            "round": 8,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 1.8311,
+            "input_estimated": 33700,
+            "reserved_input": 34906,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0497934",
+            "request_bytes": 65339,
+            "terminal": true,
+            "http_status": 200,
+            "input": 18300,
+            "output": 243,
+            "cache_read": 17280,
+            "cache_write": 0,
+            "fee": "0.00035064",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "c32bfa6e4cc783f5eadef427fe099cdf0b5dff8b8ce9b4ef539c3e8f5f46f44c",
+            "response_sha256": "6e4ef40802625f75fa43c68fb01718874bde533ea04cd41fcf8afb345596c06e",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 56
+              }
+            ],
+            "source_files_presented": 5,
+            "source_lines_presented": 756
+          },
+          {
+            "round": 9,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 5.6843,
+            "input_estimated": 35803,
+            "reserved_input": 37084,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0504468",
+            "request_bytes": 69690,
+            "terminal": true,
+            "http_status": 200,
+            "input": 19566,
+            "output": 1304,
+            "cache_read": 17792,
+            "cache_write": 0,
+            "fee": "0.001101876",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "1ddce740bdebe54cb7f169f97dc965556b6e5a314dfa259a528c24a1a60943cf",
+            "response_sha256": "139ed3b4bc9fc7e880909c020a69bc1bd62d8d4b9ba83d11308d51f2f4ae0bdf",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 61
+              },
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 63
+              }
+            ],
+            "source_files_presented": 5,
+            "source_lines_presented": 834
+          },
+          {
+            "round": 10,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 0.8584,
+            "input_estimated": 39428,
+            "reserved_input": 40836,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0515724",
+            "request_bytes": 77261,
+            "terminal": true,
+            "http_status": 200,
+            "input": 21422,
+            "output": 182,
+            "cache_read": 19072,
+            "cache_write": 0,
+            "fee": "0.000518916",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "927386f2b6e397d81cda15aad83c254e85afcff5f5b5edef6a44aacaa6504344",
+            "response_sha256": "c7be2ed685f760eca83289450cc6a9d3350a21d8eb444437154f5baf72b426b2",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 68
+              }
+            ],
+            "source_files_presented": 5,
+            "source_lines_presented": 834
+          },
+          {
+            "round": 11,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 1.5621,
+            "input_estimated": 46171,
+            "reserved_input": 47817,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0536667",
+            "request_bytes": 91482,
+            "terminal": true,
+            "http_status": 200,
+            "input": 25027,
+            "output": 178,
+            "cache_read": 20992,
+            "cache_write": 0,
+            "fee": "0.000775026",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "fab6da673aaf1d43f9d021ee8d6bb396f8a1352d7d1c6d07f63acc565a5e9773",
+            "response_sha256": "e46b69a4fdb19732a22f01ae6a722d1ad4096245d7fa277029dfaa6dec4aaf57",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 73
+              }
+            ],
+            "source_files_presented": 5,
+            "source_lines_presented": 1102
+          },
+          {
+            "round": 12,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 13.4716,
+            "input_estimated": 48476,
+            "reserved_input": 50203,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0543825",
+            "request_bytes": 96532,
+            "terminal": true,
+            "http_status": 200,
+            "input": 26183,
+            "output": 2956,
+            "cache_read": 24576,
+            "cache_write": 0,
+            "fee": "0.002088378",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "5a47ac7808cecdb59b3ab0b527dfafa665f7decea5f5bc166611f864dc023937",
+            "response_sha256": "42c45ff8f02236df5cf7eacda93cd5e9250838a9d70bea9ecd81943d6eccaf3f",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 78
+              },
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 80
+              }
+            ],
+            "source_files_presented": 5,
+            "source_lines_presented": 1179
+          },
+          {
+            "round": 13,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 2.7792,
+            "input_estimated": 54654,
+            "reserved_input": 56600,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0563016",
+            "request_bytes": 109834,
+            "terminal": true,
+            "http_status": 200,
+            "input": 29261,
+            "output": 511,
+            "cache_read": 25728,
+            "cache_write": 0,
+            "fee": "0.000913734",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "abee1650e4238282237f8633d0e06ec1b8fc5008d5709a319564fe5338bc07d1",
+            "response_sha256": "cbf6b580c7b5fe47c1973846ed60f922404f9d544ac3c60106ec88ba5af84c08",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 85
+              }
+            ],
+            "source_files_presented": 5,
+            "source_lines_presented": 1179
+          },
+          {
+            "round": 14,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 7.3318,
+            "input_estimated": 56131,
+            "reserved_input": 58129,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0567603",
+            "request_bytes": 112935,
+            "terminal": true,
+            "http_status": 200,
+            "input": 30046,
+            "output": 1787,
+            "cache_read": 28800,
+            "cache_write": 0,
+            "fee": "0.0013455",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "3773f3d162ab6229c1e7e4fcee3fc81c6249c7561567457c367d6106cb4d9f20",
+            "response_sha256": "2c1894c97ffb8d9386965128e9dc3c43945d0cd73b19c007f0c5b55bf0079e32",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 90
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 92
+              }
+            ],
+            "source_files_presented": 6,
+            "source_lines_presented": 1196
+          },
+          {
+            "round": 15,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 7.2485,
+            "input_estimated": 61198,
+            "reserved_input": 63375,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0583341",
+            "request_bytes": 123555,
+            "terminal": true,
+            "http_status": 200,
+            "input": 32779,
+            "output": 1881,
+            "cache_read": 29568,
+            "cache_write": 0,
+            "fee": "0.001698954",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "d6ce8e717668b3af4a1e067c31a029540c55fb60451490967233f86b5decb6fb",
+            "response_sha256": "4b90780f52f268d59df51ca5d1b472deee7aead3c632ce65076f83fd30088d71",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "search_memory",
+                "status": "ok",
+                "event": 97
+              }
+            ],
+            "source_files_presented": 7,
+            "source_lines_presented": 1257
+          },
+          {
+            "round": 16,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 29.0375,
+            "input_estimated": 65243,
+            "reserved_input": 67562,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0595902",
+            "request_bytes": 131941,
+            "terminal": true,
+            "http_status": 200,
+            "input": 34710,
+            "output": 7794,
+            "cache_read": 32256,
+            "cache_write": 0,
+            "fee": "0.005141268",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "57204787d7a333624b8dbb887a120cdd51393c9376db3329730594d8a34b8365",
+            "response_sha256": "a259776247b8dd4fd3ce213b94daba958939d2fd672ac11b72c66dd21c5ea237",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [],
+            "source_files_presented": 7,
+            "source_lines_presented": 1257
+          },
+          {
+            "round": 17,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 6.0489,
+            "input_estimated": 80324,
+            "reserved_input": 83176,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0642744",
+            "request_bytes": 163515,
+            "terminal": true,
+            "http_status": 200,
+            "input": 42588,
+            "output": 2109,
+            "cache_read": 34176,
+            "cache_write": 0,
+            "fee": "0.002629728",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "2c5b7548e83ed0100b8aad57e56e71f2b7b915d77832e8be7716e4cb0f64f754",
+            "response_sha256": "4e24815c0a7ee690ce87fb41da644509400982ff11a9c3876ec73b89d81e80a0",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [],
+            "source_files_presented": 7,
+            "source_lines_presented": 1257
+          },
+          {
+            "round": 18,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 5.7274,
+            "input_estimated": 84545,
+            "reserved_input": 87545,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0655851",
+            "request_bytes": 172324,
+            "terminal": true,
+            "http_status": 200,
+            "input": 44796,
+            "output": 1964,
+            "cache_read": 42112,
+            "cache_write": 0,
+            "fee": "0.001707336",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "a214424d0ad93d45770a8ae9fed221b898cf87628f7695fd1ff024d8036f641c",
+            "response_sha256": "c0fcab576ae7793c97905b26753d64624b74468f941fad0f8a3d3d43367e8bff",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "write_file",
+                "status": "ok",
+                "event": 106
+              },
+              {
+                "name": "verify_command",
+                "status": "ok",
+                "event": 109
+              },
+              {
+                "name": "verify",
+                "status": "ok",
+                "event": 112
+              }
+            ],
+            "source_files_presented": 7,
+            "source_lines_presented": 1257
+          },
+          {
+            "round": 19,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 1.6378,
+            "input_estimated": 96663,
+            "reserved_input": 100092,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0693492",
+            "request_bytes": 197074,
+            "terminal": true,
+            "http_status": 200,
+            "input": 52208,
+            "output": 211,
+            "cache_read": 44288,
+            "cache_write": 0,
+            "fee": "0.001447464",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "d5ab95fc40ce75837e4a93f8b92582d5fe02b182fa946849f277b7766d8b4a2e",
+            "response_sha256": "b51765349f4147027b659e2e578932bdcde24368164c7f5a01fd5abdc30f630e",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "apply_patch",
+                "status": "ok",
+                "event": 117
+              },
+              {
+                "name": "verify_command",
+                "status": "ok",
+                "event": 120
+              },
+              {
+                "name": "verify",
+                "status": "ok",
+                "event": 123
+              }
+            ],
+            "source_files_presented": 7,
+            "source_lines_presented": 1257
+          },
+          {
+            "round": 20,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 1.4311,
+            "input_estimated": 101519,
+            "reserved_input": 105119,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0708573",
+            "request_bytes": 206606,
+            "terminal": true,
+            "http_status": 200,
+            "input": 55158,
+            "output": 214,
+            "cache_read": 51584,
+            "cache_write": 0,
+            "fee": "0.000819252",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "f55d138ab9a7652c31672b66349c4f695d80e683298d117e3963cce10be87cf6",
+            "response_sha256": "d89408194018765457f9e0fe9154118ee1d02125c1340fa40a848f52a81a5989",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 128
+              }
+            ],
+            "source_files_presented": 7,
+            "source_lines_presented": 1257
+          },
+          {
+            "round": 21,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 0.8727,
+            "input_estimated": 102404,
+            "reserved_input": 106035,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0711321",
+            "request_bytes": 208349,
+            "terminal": true,
+            "http_status": 200,
+            "input": 55570,
+            "output": 143,
+            "cache_read": 54528,
+            "cache_write": 0,
+            "fee": "0.000405684",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "10ab762b439480a115cdc910ccba280c31993c796db3e4f6767eb309a7039cb8",
+            "response_sha256": "e28bfcb4222af468c6736fd8e8a658193902863e21694465f4d691e2aebad7f9",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 133
+              }
+            ],
+            "source_files_presented": 7,
+            "source_lines_presented": 1257
+          },
+          {
+            "round": 22,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 9.8699,
+            "input_estimated": 103525,
+            "reserved_input": 107195,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0714801",
+            "request_bytes": 210610,
+            "terminal": true,
+            "http_status": 200,
+            "input": 56273,
+            "output": 3616,
+            "cache_read": 54912,
+            "cache_write": 0,
+            "fee": "0.002538486",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "9b91225c0adffd063d7c92f2ed0569006a5d7ab5463d8d97cc3330f0c47a3f64",
+            "response_sha256": "752c2bde28f73aa494241f831922c704a5f99408d52550b4f141a1e2aed3d312",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "write_file",
+                "status": "ok",
+                "event": 138
+              },
+              {
+                "name": "verify_command",
+                "status": "ok",
+                "event": 141
+              },
+              {
+                "name": "verify",
+                "status": "ok",
+                "event": 144
+              }
+            ],
+            "source_files_presented": 8,
+            "source_lines_presented": 1287
+          },
+          {
+            "round": 23,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 1.5468,
+            "input_estimated": 114495,
+            "reserved_input": 118553,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0748875",
+            "request_bytes": 232788,
+            "terminal": true,
+            "http_status": 200,
+            "input": 62322,
+            "output": 228,
+            "cache_read": 55680,
+            "cache_write": 0,
+            "fee": "0.00130014",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "c4d8e7a65e4023c842d6d51c88ec3cb8930e206327e268b21b65f1b7e462689e",
+            "response_sha256": "f4983e59c02df0a963e3545e21e997f7d8560dc3957331922e03a5aa1c0115d5",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 149
+              },
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 151
+              }
+            ],
+            "source_files_presented": 8,
+            "source_lines_presented": 1287
+          },
+          {
+            "round": 24,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 0.7425,
+            "input_estimated": 115293,
+            "reserved_input": 119379,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0751353",
+            "request_bytes": 234322,
+            "terminal": true,
+            "http_status": 200,
+            "input": 62673,
+            "output": 122,
+            "cache_read": 61696,
+            "cache_write": 0,
+            "fee": "0.000404838",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "02638430572989ffc5eca9dc3b717ab7e3497d7c2ec734aee1fa8777f1e4e087",
+            "response_sha256": "08b06eeba0e1a571abcb5c1292a028249e142d1c8285d9b829d2ff6a56d0e6dc",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 156
+              }
+            ],
+            "source_files_presented": 8,
+            "source_lines_presented": 1287
+          },
+          {
+            "round": 25,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 1.1919,
+            "input_estimated": 118556,
+            "reserved_input": 122757,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0761487",
+            "request_bytes": 241254,
+            "terminal": true,
+            "http_status": 200,
+            "input": 64469,
+            "output": 91,
+            "cache_read": 61952,
+            "cache_write": 0,
+            "fee": "0.000618006",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "ba02dca111f0a682a2839300484ae1194b7cb3f6ea21322199f37b7b92f7f47f",
+            "response_sha256": "54f26946c0a5e369452a032af6e505f92d9c637538acb0b6e0588818d2f7add6",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 161
+              }
+            ],
+            "source_files_presented": 9,
+            "source_lines_presented": 1418
+          },
+          {
+            "round": 26,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 1.3406,
+            "input_estimated": 118927,
+            "reserved_input": 123141,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0762639",
+            "request_bytes": 241920,
+            "terminal": true,
+            "http_status": 200,
+            "input": 64614,
+            "output": 200,
+            "cache_read": 63872,
+            "cache_write": 0,
+            "fee": "0.000422916",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "c5dfb9e720c1a14b5d544da0a3ea8c183720b6c46c9622e7297ca20185894960",
+            "response_sha256": "3996e12eef59faf112a1e46ad5a161eab4f96fb9f778bcb349162838ed0b765e",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 166
+              },
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 168
+              }
+            ],
+            "source_files_presented": 9,
+            "source_lines_presented": 1418
+          },
+          {
+            "round": 27,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 1.1299,
+            "input_estimated": 119720,
+            "reserved_input": 123962,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0765102",
+            "request_bytes": 243435,
+            "terminal": true,
+            "http_status": 200,
+            "input": 64978,
+            "output": 150,
+            "cache_read": 64000,
+            "cache_write": 0,
+            "fee": "0.0004287",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "599d0bea4fd4f5361ba28a75a69be85201307956c809cbe18b5037dc073d7ec6",
+            "response_sha256": "fb7e7d8d0e926cbe327a38ff48bd2b34e11b55bc75eb1f2f20fb343fdf617039",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 173
+              }
+            ],
+            "source_files_presented": 9,
+            "source_lines_presented": 1418
+          },
+          {
+            "round": 28,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 1.4466,
+            "input_estimated": 100334,
+            "reserved_input": 103892,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0704892",
+            "request_bytes": 204900,
+            "terminal": true,
+            "http_status": 200,
+            "input": 55667,
+            "output": 315,
+            "cache_read": 4224,
+            "cache_write": 0,
+            "fee": "0.007918122",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "0b8237e3ec0470152691d802c1eb07970f6c2dd25d9bd3b43ff64bf55cc64fa5",
+            "response_sha256": "a173435f2569244495550cb340f17beef5783505bad87cdbf166a4198a4080be",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 179
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 181
+              }
+            ],
+            "source_files_presented": 9,
+            "source_lines_presented": 1373
+          },
+          {
+            "round": 29,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 1.1216,
+            "input_estimated": 43483,
+            "reserved_input": 45034,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0528318",
+            "request_bytes": 88425,
+            "terminal": true,
+            "http_status": 200,
+            "input": 24919,
+            "output": 153,
+            "cache_read": 4224,
+            "cache_write": 0,
+            "fee": "0.003208722",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "0ee1b17c3d55ef3bc5b9729c34d4844623bdc7b73a9b650aa89f52bedd62392a",
+            "response_sha256": "a1c0a4f8b0aa0b282878b1e89dcb31fb86d09132dfec2021c95738d927c16fda",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 187
+              },
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 189
+              }
+            ],
+            "source_files_presented": 9,
+            "source_lines_presented": 1251
+          },
+          {
+            "round": 30,
+            "memory": {
+              "catalog_ids": [],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 1.3373,
+            "input_estimated": 20074,
+            "reserved_input": 20799,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0455613",
+            "request_bytes": 38986,
+            "terminal": true,
+            "http_status": 200,
+            "input": 10680,
+            "output": 218,
+            "cache_read": 4224,
+            "cache_write": 0,
+            "fee": "0.001111872",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "889a899dfe6ed41c0bf28f6c56b13994cfa274f083b0d2098bbc8f7cbf0ea2de",
+            "response_sha256": "b1ee0dd92f1eb8c246a39705f8fc068b846c143de4ab05658c21b725b8897566",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 195
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 197
+              }
+            ],
+            "source_files_presented": 5,
+            "source_lines_presented": 412
+          },
+          {
+            "round": 31,
+            "memory": {
+              "catalog_ids": [],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 0.8032,
+            "input_estimated": 19682,
+            "reserved_input": 20393,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0454395",
+            "request_bytes": 38168,
+            "terminal": true,
+            "http_status": 200,
+            "input": 10556,
+            "output": 134,
+            "cache_read": 4224,
+            "cache_write": 0,
+            "fee": "0.001042872",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "065ad42dbd17a5bbcbb84c6ef485a4af402ef78043020fb622a08ffc365bd90c",
+            "response_sha256": "c511b1940f1922a131d1b2444e4c922f55fb6150f8a753a4570ac6b4bd91484d",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "list_files",
+                "status": "ok",
+                "event": 203
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 205
+              }
+            ],
+            "source_files_presented": 4,
+            "source_lines_presented": 431
+          },
+          {
+            "round": 32,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 2.5703,
+            "input_estimated": 33579,
+            "reserved_input": 34780,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0497556",
+            "request_bytes": 66671,
+            "terminal": true,
+            "http_status": 200,
+            "input": 19222,
+            "output": 389,
+            "cache_read": 4224,
+            "cache_write": 0,
+            "fee": "0.002495772",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "41de4304a2007a28cd915a2f548f5653acd96108f9ee61c43ce094aeecc3cd6d",
+            "response_sha256": "dbb0c09b184590ff474c6ee651560d6dfffc169e561a60dc6bfc9e3c9a714ef5",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 210
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 212
+              }
+            ],
+            "source_files_presented": 7,
+            "source_lines_presented": 801
+          },
+          {
+            "round": 33,
+            "memory": {
+              "catalog_ids": [],
+              "loaded": []
+            },
+            "fee_source": "tariff_calculated",
+            "elapsed_seconds": 1.3219,
+            "input_estimated": 14218,
+            "reserved_input": 14736,
+            "reserved_output": 32768,
+            "reserved_fee": "0.0437424",
+            "request_bytes": 26902,
+            "terminal": true,
+            "http_status": 200,
+            "input": 7512,
+            "output": 190,
+            "cache_read": 4224,
+            "cache_write": 0,
+            "fee": "0.000619872",
+            "tariff": "deepseek_off_peak",
+            "request_sha256": "ec4e9df888cfda259015a11b2996c9fbbe0424af9fe300ff1bfc9b77acef4b8b",
+            "response_sha256": "6aa51635ec2bc178222d3af446ff33fcf293b9de1d2cc2e53bf0ea9952a7611b",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "list_files",
+                "status": "ok",
+                "event": 218
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 220
+              }
+            ],
+            "source_files_presented": 4,
+            "source_lines_presented": 223
+          }
+        ],
+        "plan_dispatches": [],
+        "verified_checks": [
+          {
+            "round": 18,
+            "event": 109,
+            "tool": "verify_command",
+            "check": "solution-command",
+            "status": "ok",
+            "exit_code": 0,
+            "matches_checked_snapshot": true,
+            "verified_snapshot": "d76f7aec52cb150921cec5406a880a9d9285b8c38b9f3ecdb608560792db7e37"
+          },
+          {
+            "round": 18,
+            "event": 112,
+            "tool": "verify",
+            "check": "compile",
+            "status": "ok",
+            "exit_code": 0,
+            "matches_checked_snapshot": true,
+            "verified_snapshot": "d76f7aec52cb150921cec5406a880a9d9285b8c38b9f3ecdb608560792db7e37"
+          },
+          {
+            "round": 19,
+            "event": 120,
+            "tool": "verify_command",
+            "check": "solution-command",
+            "status": "ok",
+            "exit_code": 0,
+            "matches_checked_snapshot": true,
+            "verified_snapshot": "0705fd30dbc1dce4f3defc6af8cb8e22a37bbc7d6d9f61972aee539afa926804"
+          },
+          {
+            "round": 19,
+            "event": 123,
+            "tool": "verify",
+            "check": "compile",
+            "status": "ok",
+            "exit_code": 0,
+            "matches_checked_snapshot": true,
+            "verified_snapshot": "0705fd30dbc1dce4f3defc6af8cb8e22a37bbc7d6d9f61972aee539afa926804"
+          },
+          {
+            "round": 22,
+            "event": 141,
+            "tool": "verify_command",
+            "check": "solution-command",
+            "status": "ok",
+            "exit_code": 0,
+            "matches_checked_snapshot": true,
+            "verified_snapshot": "012a366c283ea301b13d5d43474d5ba7bad30ec1a3e35f27df5a44eedecfe7b8"
+          },
+          {
+            "round": 22,
+            "event": 144,
+            "tool": "verify",
+            "check": "compile",
+            "status": "ok",
+            "exit_code": 0,
+            "matches_checked_snapshot": true,
+            "verified_snapshot": "012a366c283ea301b13d5d43474d5ba7bad30ec1a3e35f27df5a44eedecfe7b8"
+          }
+        ],
+        "writes": [
+          {
+            "round": 18,
+            "event": 106,
+            "paths": [
+              "crates/jiguang-core/src/accounting.rs"
+            ]
+          },
+          {
+            "round": 19,
+            "event": 117,
+            "paths": [
+              "crates/jiguang-core/src/lib.rs"
+            ]
+          },
+          {
+            "round": 22,
+            "event": 138,
+            "paths": [
+              "crates/jiguang-core/tests/budget_report.rs"
+            ]
+          }
+        ],
+        "read_errors": [],
+        "tool_rejections": [
+          {
+            "round": 16,
+            "calls": [
+              {
+                "name": "submit_solution",
+                "diagnostics": [
+                  {
+                    "field": "solution.steps[0].entrypoint",
+                    "code": "invalid_solution_field"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "round": 17,
+            "calls": [
+              {
+                "name": "submit_solution",
+                "diagnostics": [
+                  {
+                    "field": "solution.steps[0].entrypoint",
+                    "code": "invalid_solution_field"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "handoffs_in_request": [],
+        "context_checkpoints": [
+          {
+            "after_round": 27,
+            "checkpoints": [
+              {
+                "reason": "task_continuation_budget",
+                "event": 174,
+                "required_documents": [],
+                "native_history_start": 22
+              }
+            ],
+            "before": {
+              "round": 27,
+              "input": 64978,
+              "output": 150,
+              "cache_read": 64000,
+              "cache_write": 0,
+              "fee": "0.0004287"
+            },
+            "after": {
+              "round": 28,
+              "input": 55667,
+              "output": 315,
+              "cache_read": 4224,
+              "cache_write": 0,
+              "fee": "0.007918122"
+            },
+            "input_difference": -9311,
+            "fee_difference": "0.007489422"
+          },
+          {
+            "after_round": 28,
+            "checkpoints": [
+              {
+                "reason": "delivery_focus",
+                "event": 182,
+                "required_documents": [],
+                "native_history_start": 45
+              }
+            ],
+            "before": {
+              "round": 28,
+              "input": 55667,
+              "output": 315,
+              "cache_read": 4224,
+              "cache_write": 0,
+              "fee": "0.007918122"
+            },
+            "after": {
+              "round": 29,
+              "input": 24919,
+              "output": 153,
+              "cache_read": 4224,
+              "cache_write": 0,
+              "fee": "0.003208722"
+            },
+            "input_difference": -30748,
+            "fee_difference": "-0.004709400"
+          },
+          {
+            "after_round": 29,
+            "checkpoints": [
+              {
+                "reason": "task_continuation_budget",
+                "event": 190,
+                "required_documents": [],
+                "native_history_start": 47
+              }
+            ],
+            "before": {
+              "round": 29,
+              "input": 24919,
+              "output": 153,
+              "cache_read": 4224,
+              "cache_write": 0,
+              "fee": "0.003208722"
+            },
+            "after": {
+              "round": 30,
+              "input": 10680,
+              "output": 218,
+              "cache_read": 4224,
+              "cache_write": 0,
+              "fee": "0.001111872"
+            },
+            "input_difference": -14239,
+            "fee_difference": "-0.002096850"
+          },
+          {
+            "after_round": 30,
+            "checkpoints": [
+              {
+                "reason": "task_token_budget",
+                "event": 198,
+                "required_documents": [],
+                "native_history_start": 51
+              }
+            ],
+            "before": {
+              "round": 30,
+              "input": 10680,
+              "output": 218,
+              "cache_read": 4224,
+              "cache_write": 0,
+              "fee": "0.001111872"
+            },
+            "after": {
+              "round": 31,
+              "input": 10556,
+              "output": 134,
+              "cache_read": 4224,
+              "cache_write": 0,
+              "fee": "0.001042872"
+            },
+            "input_difference": -124,
+            "fee_difference": "-0.000069000"
+          },
+          {
+            "after_round": 32,
+            "checkpoints": [
+              {
+                "reason": "delivery_focus",
+                "event": 213,
+                "required_documents": [],
+                "native_history_start": 55
+              }
+            ],
+            "before": {
+              "round": 32,
+              "input": 19222,
+              "output": 389,
+              "cache_read": 4224,
+              "cache_write": 0,
+              "fee": "0.002495772"
+            },
+            "after": {
+              "round": 33,
+              "input": 7512,
+              "output": 190,
+              "cache_read": 4224,
+              "cache_write": 0,
+              "fee": "0.000619872"
+            },
+            "input_difference": -11710,
+            "fee_difference": "-0.001875900"
+          }
+        ],
+        "post_checkpoint_projections": [
+          {
+            "after_round": 27,
+            "round": 28,
+            "source": [
+              {
+                "path": "crates/jiguang-cli/src/commands.rs",
+                "ranges": [
+                  [
+                    200,
+                    330
+                  ]
+                ],
+                "sha256": "f7662c55645576d80a3e3c7f5ddcced7d5d107473f96d823783078f779bb9d77"
+              },
+              {
+                "path": "crates/jiguang-cli/src/inspection.rs",
+                "ranges": [
+                  [
+                    1,
+                    69
+                  ]
+                ],
+                "sha256": "554911fd2cf40741ba728dd3027eb3548291b92e66929901e719adf3e2d1a3dc"
+              },
+              {
+                "path": "crates/jiguang-cli/src/main.rs",
+                "ranges": [
+                  [
+                    1,
+                    21
+                  ]
+                ],
+                "sha256": "2e6c8dd3d519f5257e6b95271a4eafba493ecf027cd017b0284347ad04afd8fd"
+              },
+              {
+                "path": "crates/jiguang-core/Cargo.toml",
+                "ranges": [
+                  [
+                    1,
+                    17
+                  ]
+                ],
+                "sha256": "7240e94af09ce75dadcea305a46505da7a6747e63ab11478ea491c596913f123"
+              },
+              {
+                "path": "crates/jiguang-core/src/event.rs",
+                "ranges": [
+                  [
+                    1,
+                    545
+                  ]
+                ],
+                "sha256": "70c639f91dd06ca086ed5cc4efbf34c57f883154ac988f73557fb77023877899"
+              },
+              {
+                "path": "crates/jiguang-core/src/model.rs",
+                "ranges": [
+                  [
+                    1,
+                    120
+                  ],
+                  [
+                    140,
+                    320
+                  ]
+                ],
+                "sha256": "b784a79a04eb0448a34fbe4eb2a66fd9ddf60119396ad91df2927a6d4a1c2d3e"
+              },
+              {
+                "path": "crates/jiguang-core/src/ports.rs",
+                "ranges": [
+                  [
+                    80,
+                    140
+                  ]
+                ],
+                "sha256": "b815d5040b5db0c30cdc04da95c3176dd68f91ab6eac487025c09fc8ac646a02"
+              },
+              {
+                "path": "crates/jiguang-core/src/profile.rs",
+                "ranges": [
+                  [
+                    1,
+                    30
+                  ]
+                ],
+                "sha256": "5d62f8063a727dff0db0164fc54b0ae46d3426ffcc2288fab1248a8d8aeb0e11"
+              },
+              {
+                "path": "crates/jiguang-core/src/run.rs",
+                "ranges": [
+                  [
+                    1,
+                    120
+                  ],
+                  [
+                    148,
+                    225
+                  ]
+                ],
+                "sha256": "70e29d4f93401a96c9e4f633c7861c6be8e10b981e0fb711b90d46a0a28e4fbb"
+              }
+            ],
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "reads": {
+              "versioned_reads": 9,
+              "covered_reads": 4,
+              "read_only_rounds": [
+                28,
+                29,
+                30,
+                31,
+                32,
+                33
+              ]
+            }
+          },
+          {
+            "after_round": 28,
+            "round": 29,
+            "source": [
+              {
+                "path": "crates/jiguang-cli/src/commands.rs",
+                "ranges": [
+                  [
+                    200,
+                    330
+                  ]
+                ],
+                "sha256": "f7662c55645576d80a3e3c7f5ddcced7d5d107473f96d823783078f779bb9d77"
+              },
+              {
+                "path": "crates/jiguang-cli/src/inspection.rs",
+                "ranges": [
+                  [
+                    1,
+                    69
+                  ]
+                ],
+                "sha256": "554911fd2cf40741ba728dd3027eb3548291b92e66929901e719adf3e2d1a3dc"
+              },
+              {
+                "path": "crates/jiguang-cli/src/main.rs",
+                "ranges": [
+                  [
+                    1,
+                    120
+                  ]
+                ],
+                "sha256": "2e6c8dd3d519f5257e6b95271a4eafba493ecf027cd017b0284347ad04afd8fd"
+              },
+              {
+                "path": "crates/jiguang-cli/tests/smoke.rs",
+                "ranges": [
+                  [
+                    1,
+                    80
+                  ]
+                ],
+                "sha256": "8765171ca0c5247e8577d4165d6cb258ec26a9eaa4a96f96ec1d5f6288406447"
+              },
+              {
+                "path": "crates/jiguang-core/Cargo.toml",
+                "ranges": [
+                  [
+                    1,
+                    17
+                  ]
+                ],
+                "sha256": "7240e94af09ce75dadcea305a46505da7a6747e63ab11478ea491c596913f123"
+              },
+              {
+                "path": "crates/jiguang-core/src/event.rs",
+                "ranges": [
+                  [
+                    1,
+                    545
+                  ]
+                ],
+                "sha256": "70c639f91dd06ca086ed5cc4efbf34c57f883154ac988f73557fb77023877899"
+              },
+              {
+                "path": "crates/jiguang-core/src/ports.rs",
+                "ranges": [
+                  [
+                    80,
+                    140
+                  ]
+                ],
+                "sha256": "b815d5040b5db0c30cdc04da95c3176dd68f91ab6eac487025c09fc8ac646a02"
+              },
+              {
+                "path": "crates/jiguang-core/src/profile.rs",
+                "ranges": [
+                  [
+                    1,
+                    30
+                  ]
+                ],
+                "sha256": "5d62f8063a727dff0db0164fc54b0ae46d3426ffcc2288fab1248a8d8aeb0e11"
+              },
+              {
+                "path": "crates/jiguang-core/src/run.rs",
+                "ranges": [
+                  [
+                    1,
+                    120
+                  ],
+                  [
+                    148,
+                    225
+                  ]
+                ],
+                "sha256": "70e29d4f93401a96c9e4f633c7861c6be8e10b981e0fb711b90d46a0a28e4fbb"
+              }
+            ],
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "reads": {
+              "versioned_reads": 7,
+              "covered_reads": 3,
+              "read_only_rounds": [
+                29,
+                30,
+                31,
+                32,
+                33
+              ]
+            }
+          },
+          {
+            "after_round": 29,
+            "round": 30,
+            "source": [
+              {
+                "path": "crates/jiguang-cli/src/commands.rs",
+                "ranges": [
+                  [
+                    200,
+                    321
+                  ]
+                ],
+                "sha256": "f7662c55645576d80a3e3c7f5ddcced7d5d107473f96d823783078f779bb9d77"
+              },
+              {
+                "path": "crates/jiguang-cli/src/inspection.rs",
+                "ranges": [
+                  [
+                    1,
+                    69
+                  ]
+                ],
+                "sha256": "554911fd2cf40741ba728dd3027eb3548291b92e66929901e719adf3e2d1a3dc"
+              },
+              {
+                "path": "crates/jiguang-cli/src/main.rs",
+                "ranges": [
+                  [
+                    40,
+                    120
+                  ]
+                ],
+                "sha256": "2e6c8dd3d519f5257e6b95271a4eafba493ecf027cd017b0284347ad04afd8fd"
+              },
+              {
+                "path": "crates/jiguang-cli/tests/smoke.rs",
+                "ranges": [
+                  [
+                    1,
+                    80
+                  ]
+                ],
+                "sha256": "8765171ca0c5247e8577d4165d6cb258ec26a9eaa4a96f96ec1d5f6288406447"
+              },
+              {
+                "path": "crates/jiguang-core/src/accounting.rs",
+                "ranges": [
+                  [
+                    1,
+                    60
+                  ]
+                ],
+                "sha256": "4dd1a45c056566fb6c39d75312dab01be557cd43a6ac8418c291dc5ed2a49e0b"
+              }
+            ],
+            "memory": {
+              "catalog_ids": [],
+              "loaded": []
+            },
+            "reads": {
+              "versioned_reads": 6,
+              "covered_reads": 3,
+              "read_only_rounds": [
+                30,
+                31,
+                32,
+                33
+              ]
+            }
+          },
+          {
+            "after_round": 30,
+            "round": 31,
+            "source": [
+              {
+                "path": "crates/jiguang-cli/src/main.rs",
+                "ranges": [
+                  [
+                    40,
+                    120
+                  ]
+                ],
+                "sha256": "2e6c8dd3d519f5257e6b95271a4eafba493ecf027cd017b0284347ad04afd8fd"
+              },
+              {
+                "path": "crates/jiguang-cli/tests/smoke.rs",
+                "ranges": [
+                  [
+                    1,
+                    80
+                  ]
+                ],
+                "sha256": "8765171ca0c5247e8577d4165d6cb258ec26a9eaa4a96f96ec1d5f6288406447"
+              },
+              {
+                "path": "crates/jiguang-core/src/accounting.rs",
+                "ranges": [
+                  [
+                    60,
+                    171
+                  ]
+                ],
+                "sha256": "4dd1a45c056566fb6c39d75312dab01be557cd43a6ac8418c291dc5ed2a49e0b"
+              },
+              {
+                "path": "crates/jiguang-core/tests/budget_report.rs",
+                "ranges": [
+                  [
+                    1,
+                    158
+                  ]
+                ],
+                "sha256": "cc2fa7284d9cdfd4365a7bfa75449ad845a2da319089da7c9617889a37980125"
+              }
+            ],
+            "memory": {
+              "catalog_ids": [],
+              "loaded": []
+            },
+            "reads": {
+              "versioned_reads": 4,
+              "covered_reads": 3,
+              "read_only_rounds": [
+                31,
+                32,
+                33
+              ]
+            }
+          },
+          {
+            "after_round": 32,
+            "round": 33,
+            "source": [
+              {
+                "path": "crates/jiguang-cli/src/commands.rs",
+                "ranges": [
+                  [
+                    1,
+                    69
+                  ]
+                ],
+                "sha256": "f7662c55645576d80a3e3c7f5ddcced7d5d107473f96d823783078f779bb9d77"
+              },
+              {
+                "path": "crates/jiguang-cli/src/main.rs",
+                "ranges": [
+                  [
+                    74,
+                    90
+                  ]
+                ],
+                "sha256": "2e6c8dd3d519f5257e6b95271a4eafba493ecf027cd017b0284347ad04afd8fd"
+              },
+              {
+                "path": "crates/jiguang-core/src/accounting.rs",
+                "ranges": [
+                  [
+                    1,
+                    60
+                  ]
+                ],
+                "sha256": "4dd1a45c056566fb6c39d75312dab01be557cd43a6ac8418c291dc5ed2a49e0b"
+              },
+              {
+                "path": "crates/jiguang-core/tests/budget_report.rs",
+                "ranges": [
+                  [
+                    1,
+                    77
+                  ]
+                ],
+                "sha256": "cc2fa7284d9cdfd4365a7bfa75449ad845a2da319089da7c9617889a37980125"
+              }
+            ],
+            "memory": {
+              "catalog_ids": [],
+              "loaded": []
+            },
+            "reads": {
+              "versioned_reads": 1,
+              "covered_reads": 1,
+              "read_only_rounds": [
+                33
+              ]
+            }
+          }
+        ],
+        "proactive_document_rounds": [],
+        "explicit_memory_calls": [
+          {
+            "round": 1,
+            "name": "read_memory",
+            "status": "error"
+          },
+          {
+            "round": 2,
+            "name": "read_memory",
+            "status": "ok"
+          },
+          {
+            "round": 15,
+            "name": "search_memory",
+            "status": "ok"
+          }
+        ],
+        "solutions": [],
+        "read_progress_after_cli_dispatch": {
+          "versioned_reads": 0,
+          "covered_reads": 0,
+          "read_only_rounds": []
+        },
+        "pre_send_input_stop": {
+          "remaining": 10317,
+          "required_estimate": 11193
+        },
+        "input_room_at_stop": 10317,
+        "output_room_at_stop": 91444
+      },
+      "difference": {
+        "rounds_saved_at_common_milestones": {
+          "first_effective_write": null,
+          "first_compile_pass_after_write": null,
+          "first_snapshotted_behavior_pass_after_write": null,
+          "first_cli_dispatch": null
+        },
+        "sent_request_difference_new_minus_old": 15,
+        "input_token_difference_new_minus_old": 935193,
+        "output_token_difference_new_minus_old": 25217,
+        "fee_difference_new_minus_old": "0.036266238",
+        "end_to_end_rounds_saved": null
+      }
+    },
+    {
+      "model": "glm-5.4",
+      "before": {
+        "outcome": "progress_stalled",
+        "stop": null,
+        "first_effective_write": null,
+        "first_compile_pass_after_write": null,
+        "first_snapshotted_behavior_pass_after_write": null,
+        "first_cli_dispatch": null,
+        "first_cli_write": null,
+        "verified_on_final": [],
+        "judge": {},
+        "hidden_passed": 0,
+        "hidden_total": 0,
+        "independent_passed": false,
+        "independent_outcome": "empty_patch",
+        "usage": {
+          "sent": 11,
+          "settled": 11,
+          "input": 71594,
+          "output": 1295,
+          "cache_read": 0,
+          "cache_write": null,
+          "currency": "CNY",
+          "fee": "0.609012",
+          "held": null
+        }
+      },
+      "after": {
+        "case_sha256": "5f16dc9ce98b0bd33d053a85a9879c20d930620163e21f9d0034d01148f0ec6c",
+        "outcome": "budget_exhausted",
+        "stop": null,
+        "resolved_models": [
+          "glm-5.4"
+        ],
+        "first_effective_write": null,
+        "first_compile_pass_after_write": null,
+        "first_snapshotted_behavior_pass_after_write": null,
+        "first_cli_dispatch": null,
+        "first_cli_write": null,
+        "verified_on_final": [],
+        "judge": {},
+        "hidden_passed": 0,
+        "hidden_total": 0,
+        "independent_passed": false,
+        "independent_outcome": "empty_patch",
+        "patch_bytes": 0,
+        "passed": false,
+        "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "usage": {
+          "sent": 31,
+          "settled": 31,
+          "input": 1069747,
+          "output": 75818,
+          "cache_read": 675648,
+          "cache_write": null,
+          "currency": "CNY",
+          "fee": "6.626992",
+          "held": null
+        },
+        "per_round": [
+          {
+            "round": 1,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 2.6035,
+            "input_estimated": 9654,
+            "reserved_input": 10012,
+            "reserved_output": 32768,
+            "reserved_fee": "0.9976",
+            "request_bytes": 17120,
+            "terminal": true,
+            "http_status": 200,
+            "input": 4399,
+            "output": 102,
+            "cache_read": 0,
+            "cache_write": null,
+            "fee": "0.038048",
+            "tariff": "public_token_tariff",
+            "request_sha256": "3fd23594de72adbaff3a4063dbcd1d2d4335fa882cecdd8a6f1c0671af99b679",
+            "response_sha256": "0ac1bb49f0a3fa0a20786bb5315c27268b9ba285b319e2769cf72322f2897c76",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "list_files",
+                "status": "error",
+                "event": 7
+              }
+            ],
+            "source_files_presented": 0,
+            "source_lines_presented": 0
+          },
+          {
+            "round": 2,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 3.5665,
+            "input_estimated": 10478,
+            "reserved_input": 10864,
+            "reserved_output": 32768,
+            "reserved_fee": "1.004416",
+            "request_bytes": 18737,
+            "terminal": true,
+            "http_status": 200,
+            "input": 4652,
+            "output": 21,
+            "cache_read": 0,
+            "cache_write": null,
+            "fee": "0.037804",
+            "tariff": "public_token_tariff",
+            "request_sha256": "5d2d15e734f14533c040bd51f4faef6802f0355a34540c3e488e8cd249e747f1",
+            "response_sha256": "9f5f1c79618da9b4aef42ce54ee2e0d65e47127885eba50de000afb8166c0367",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "list_files",
+                "status": "error",
+                "event": 13
+              }
+            ],
+            "source_files_presented": 0,
+            "source_lines_presented": 0
+          },
+          {
+            "round": 3,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 3.1375,
+            "input_estimated": 10980,
+            "reserved_input": 11384,
+            "reserved_output": 32768,
+            "reserved_fee": "1.008576",
+            "request_bytes": 19685,
+            "terminal": true,
+            "http_status": 200,
+            "input": 4790,
+            "output": 130,
+            "cache_read": 4352,
+            "cache_write": null,
+            "fee": "0.015848",
+            "tariff": "public_token_tariff",
+            "request_sha256": "9a84df5c51d717e458697594bf334aa7557566d1ab1473712fc1dc50610c6ec9",
+            "response_sha256": "9679b57746f10dce4e46d0d32f2e12dc99571b817d77a09c5277de67c776a86a",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "list_files",
+                "status": "error",
+                "event": 18
+              }
+            ],
+            "source_files_presented": 0,
+            "source_lines_presented": 0
+          },
+          {
+            "round": 4,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 2.1771,
+            "input_estimated": 11703,
+            "reserved_input": 12132,
+            "reserved_output": 32768,
+            "reserved_fee": "1.01456",
+            "request_bytes": 21136,
+            "terminal": true,
+            "http_status": 200,
+            "input": 5037,
+            "output": 68,
+            "cache_read": 4480,
+            "cache_write": null,
+            "fee": "0.01532",
+            "tariff": "public_token_tariff",
+            "request_sha256": "2507f5de481bf243faf1154a2834cf31b8e91e99e40d2757679f7d9647d40e4a",
+            "response_sha256": "6cbc13dfad749bbc34dd553c672eddf7034907b495cb37debe70f798d088f3f6",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_memory",
+                "status": "ok",
+                "event": 23,
+                "id": "cli-boundary",
+                "start_line": 9,
+                "end_line": 27
+              },
+              {
+                "name": "read_memory",
+                "status": "ok",
+                "event": 25,
+                "id": "repository-layout",
+                "start_line": 81,
+                "end_line": 97
+              }
+            ],
+            "source_files_presented": 0,
+            "source_lines_presented": 0
+          },
+          {
+            "round": 5,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 2.6465,
+            "input_estimated": 14889,
+            "reserved_input": 15431,
+            "reserved_output": 32768,
+            "reserved_fee": "1.040952",
+            "request_bytes": 26409,
+            "terminal": true,
+            "http_status": 200,
+            "input": 6246,
+            "output": 51,
+            "cache_read": 0,
+            "cache_write": null,
+            "fee": "0.051396",
+            "tariff": "public_token_tariff",
+            "request_sha256": "51b8520cc157ff303fb1494e4c6b2ae4dc28a81800220a5ce7bf1496645675a3",
+            "response_sha256": "ef3ea6fde12d84955bbefd8770ca662168ffcd0847232d47bc165413168613bb",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "list_files",
+                "status": "ok",
+                "event": 30
+              }
+            ],
+            "source_files_presented": 0,
+            "source_lines_presented": 0
+          },
+          {
+            "round": 6,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 2.792,
+            "input_estimated": 18720,
+            "reserved_input": 19397,
+            "reserved_output": 32768,
+            "reserved_fee": "1.07268",
+            "request_bytes": 33647,
+            "terminal": true,
+            "http_status": 200,
+            "input": 7909,
+            "output": 127,
+            "cache_read": 4736,
+            "cache_write": null,
+            "fee": "0.038412",
+            "tariff": "public_token_tariff",
+            "request_sha256": "9b04a03d81f8ffb88d5d4583b3c0af9338ae2bdfea00a259341f4ce7034550c6",
+            "response_sha256": "10525683c15b01e7a3fe2c83f9875fda631c44619529a4f68131710731f946cb",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 35
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 37
+              }
+            ],
+            "source_files_presented": 0,
+            "source_lines_presented": 0
+          },
+          {
+            "round": 7,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 6.105,
+            "input_estimated": 26746,
+            "reserved_input": 27706,
+            "reserved_output": 32768,
+            "reserved_fee": "1.139152",
+            "request_bytes": 50866,
+            "terminal": true,
+            "http_status": 200,
+            "input": 12224,
+            "output": 334,
+            "cache_read": 0,
+            "cache_write": null,
+            "fee": "0.107144",
+            "tariff": "public_token_tariff",
+            "request_sha256": "1c1dcfa313d8cbaaecf72f6d1032913479435602bc3ea384ab4347b138259d6c",
+            "response_sha256": "dbaa178eaa005ee0c05f44eb30509b1ee3453efcdebc478cfe0659b14b970555",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 42
+              },
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 44
+              }
+            ],
+            "source_files_presented": 2,
+            "source_lines_presented": 367
+          },
+          {
+            "round": 8,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 5.2243,
+            "input_estimated": 34167,
+            "reserved_input": 35390,
+            "reserved_output": 32768,
+            "reserved_fee": "1.200624",
+            "request_bytes": 66521,
+            "terminal": true,
+            "http_status": 200,
+            "input": 16313,
+            "output": 359,
+            "cache_read": 11904,
+            "cache_write": null,
+            "fee": "0.069132",
+            "tariff": "public_token_tariff",
+            "request_sha256": "ec5d49a7b30f9b11db46b35fda144b7ede7eaf6accb2c8108090dac517dd7c80",
+            "response_sha256": "e54d4a13b2fa5aabd72945cf23d2c2d17a07868abcca1e031a7f3554a36887b7",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 49
+              },
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 51
+              }
+            ],
+            "source_files_presented": 3,
+            "source_lines_presented": 700
+          },
+          {
+            "round": 9,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 2.8015,
+            "input_estimated": 41350,
+            "reserved_input": 42826,
+            "reserved_output": 32768,
+            "reserved_fee": "1.260112",
+            "request_bytes": 82023,
+            "terminal": true,
+            "http_status": 200,
+            "input": 19812,
+            "output": 105,
+            "cache_read": 16000,
+            "cache_write": null,
+            "fee": "0.065436",
+            "tariff": "public_token_tariff",
+            "request_sha256": "403342924045a82b06392e41ff4985ac080e1d895b41bc9658f6bb74c7fcd2f8",
+            "response_sha256": "ab74dc4f8cf1a25b2b317eef5c4f36c1b24b09a316a27f4e45b4461f970d4992",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 56
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 58
+              }
+            ],
+            "source_files_presented": 3,
+            "source_lines_presented": 950
+          },
+          {
+            "round": 10,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 26.5299,
+            "input_estimated": 49572,
+            "reserved_input": 51339,
+            "reserved_output": 32768,
+            "reserved_fee": "1.328216",
+            "request_bytes": 99081,
+            "terminal": true,
+            "http_status": 200,
+            "input": 24367,
+            "output": 2178,
+            "cache_read": 19520,
+            "cache_write": null,
+            "fee": "0.1388",
+            "tariff": "public_token_tariff",
+            "request_sha256": "eec49bf4f7d3473ac33930cb1cdbcf2b8ed74ec1104a87579c8a3137da596e20",
+            "response_sha256": "a60246fd3fc1715cfe99e8b65dfe6b593e08717ef369a4d6945a464e37ddb47d",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 63
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 65
+              }
+            ],
+            "source_files_presented": 5,
+            "source_lines_presented": 1321
+          },
+          {
+            "round": 11,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 58.1781,
+            "input_estimated": 57345,
+            "reserved_input": 59385,
+            "reserved_output": 32768,
+            "reserved_fee": "1.392584",
+            "request_bytes": 114778,
+            "terminal": true,
+            "http_status": 200,
+            "input": 28265,
+            "output": 4739,
+            "cache_read": 19520,
+            "cache_write": null,
+            "fee": "0.241692",
+            "tariff": "public_token_tariff",
+            "request_sha256": "3767ec08d97c70de8683a0e8003465ebd9caeaf8971c32e66dfd56a349a6f55c",
+            "response_sha256": "419634bc792ee05eccc79f3999d9bd365cf803875123bf42529a66e636514f15",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 70
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 72
+              }
+            ],
+            "source_files_presented": 6,
+            "source_lines_presented": 1443
+          },
+          {
+            "round": 12,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 57.7762,
+            "input_estimated": 78856,
+            "reserved_input": 81656,
+            "reserved_output": 32768,
+            "reserved_fee": "1.570752",
+            "request_bytes": 160959,
+            "terminal": true,
+            "http_status": 200,
+            "input": 39354,
+            "output": 4524,
+            "cache_read": 24064,
+            "cache_write": null,
+            "fee": "0.29712",
+            "tariff": "public_token_tariff",
+            "request_sha256": "9e313459cb91b59c78eca38260006b0267cf6a6058901142abca67099cb18c6e",
+            "response_sha256": "f523c3e271b6031025bdc4d04575e6e2dabc2f750ba6927416a87e1c7d3c56a4",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 77
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 79
+              }
+            ],
+            "source_files_presented": 7,
+            "source_lines_presented": 1926
+          },
+          {
+            "round": 13,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 22.4655,
+            "input_estimated": 91848,
+            "reserved_input": 95106,
+            "reserved_output": 32768,
+            "reserved_fee": "1.678352",
+            "request_bytes": 188604,
+            "terminal": true,
+            "http_status": 200,
+            "input": 45804,
+            "output": 1829,
+            "cache_read": 27968,
+            "cache_write": null,
+            "fee": "0.249836",
+            "tariff": "public_token_tariff",
+            "request_sha256": "72e133ac64e6db12948d8df8ce29a0169c38c73d193dcda43096cb45da848f7b",
+            "response_sha256": "599070c7daa0482bff18bdc56260af007217cdc00ec82c06f8b10f3b25aeb88a",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 84
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 86
+              }
+            ],
+            "source_files_presented": 9,
+            "source_lines_presented": 2061
+          },
+          {
+            "round": 14,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 30.4556,
+            "input_estimated": 104380,
+            "reserved_input": 108081,
+            "reserved_output": 32768,
+            "reserved_fee": "1.782152",
+            "request_bytes": 214745,
+            "terminal": true,
+            "http_status": 200,
+            "input": 52650,
+            "output": 2488,
+            "cache_read": 39040,
+            "cache_write": null,
+            "fee": "0.256624",
+            "tariff": "public_token_tariff",
+            "request_sha256": "624df0efc725aad787282cff61ea97fad56e3ac4d911c8cc369733fb9af57691",
+            "response_sha256": "362942ce5f5fba1c411f335589015c7029ba75a9a51dd1c0e2889bacf132aef1",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 91
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 93
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 95
+              },
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 97
+              }
+            ],
+            "source_files_presented": 9,
+            "source_lines_presented": 2450
+          },
+          {
+            "round": 15,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 29.4299,
+            "input_estimated": 113912,
+            "reserved_input": 117949,
+            "reserved_output": 32768,
+            "reserved_fee": "1.861096",
+            "request_bytes": 235044,
+            "terminal": true,
+            "http_status": 200,
+            "input": 57344,
+            "output": 2659,
+            "cache_read": 45504,
+            "cache_write": null,
+            "fee": "0.26018",
+            "tariff": "public_token_tariff",
+            "request_sha256": "46e3f1aad5a09bba0adfd032e90b42dadf1a43a56dcd37fe37932dd1d4edb9f1",
+            "response_sha256": "1d37a341f3d173ff4303e2778960d755eb7f912dc2c51f91c0b1d11f0fa49918",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 102
+              },
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 104
+              }
+            ],
+            "source_files_presented": 12,
+            "source_lines_presented": 2608
+          },
+          {
+            "round": 16,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 59.2935,
+            "input_estimated": 126463,
+            "reserved_input": 130943,
+            "reserved_output": 32768,
+            "reserved_fee": "1.965048",
+            "request_bytes": 261628,
+            "terminal": true,
+            "http_status": 200,
+            "input": 63972,
+            "output": 4416,
+            "cache_read": 52352,
+            "cache_write": null,
+            "fee": "0.321312",
+            "tariff": "public_token_tariff",
+            "request_sha256": "ece6fbfb97bbc9111bf6989c2b3226e6b88b1148d97acd191bd6fe6cc0d399bd",
+            "response_sha256": "a08d09d7f361f4be13c9c48e65fb62cdef8dbba7a95fcebee489dc00659e5b21",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 109
+              },
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 111
+              }
+            ],
+            "source_files_presented": 12,
+            "source_lines_presented": 2920
+          },
+          {
+            "round": 17,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 52.4639,
+            "input_estimated": 138577,
+            "reserved_input": 143484,
+            "reserved_output": 32768,
+            "reserved_fee": "2.065376",
+            "request_bytes": 287923,
+            "terminal": true,
+            "http_status": 200,
+            "input": 69930,
+            "output": 4386,
+            "cache_read": 57024,
+            "cache_write": null,
+            "fee": "0.340104",
+            "tariff": "public_token_tariff",
+            "request_sha256": "5101ff74247023037c100b1308fbd3d5b4a5a9c84fd60e5efe1e5e401b31773e",
+            "response_sha256": "1512e7c836040dd2e9e9d633b2834bf8abf649c342d7d985ce481d834e73fee1",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 116
+              },
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 118
+              }
+            ],
+            "source_files_presented": 13,
+            "source_lines_presented": 3041
+          },
+          {
+            "round": 18,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 92.0511,
+            "input_estimated": 149201,
+            "reserved_input": 154483,
+            "reserved_output": 32768,
+            "reserved_fee": "2.153368",
+            "request_bytes": 310042,
+            "terminal": true,
+            "http_status": 200,
+            "input": 75081,
+            "output": 7558,
+            "cache_read": 63680,
+            "cache_write": null,
+            "fee": "0.430192",
+            "tariff": "public_token_tariff",
+            "request_sha256": "5decbe309baad1c8b3f6c1db9c43a7ab4ecad404eb0746dac8c0ffa04030f465",
+            "response_sha256": "bce99290020523bc73e2f77a5da6de19fbc5e6ffca2086f0c525861e7bc422ab",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 123
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 125
+              }
+            ],
+            "source_files_presented": 13,
+            "source_lines_presented": 3041
+          },
+          {
+            "round": 19,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 92.0094,
+            "input_estimated": 171537,
+            "reserved_input": 177608,
+            "reserved_output": 32768,
+            "reserved_fee": "2.338368",
+            "request_bytes": 358171,
+            "terminal": true,
+            "http_status": 200,
+            "input": 86299,
+            "output": 7642,
+            "cache_read": 69632,
+            "cache_write": null,
+            "fee": "0.486576",
+            "tariff": "public_token_tariff",
+            "request_sha256": "c93c7e9cc8ca5927147f89833df3e3174b07ed341044c2c19991ce41d01ef6e9",
+            "response_sha256": "2db100263b318f3725be1dd52305287335b76363b0d5f0bc3cb82e57e8265e37",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 130
+              },
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 132
+              }
+            ],
+            "source_files_presented": 13,
+            "source_lines_presented": 3324
+          },
+          {
+            "round": 20,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 109.8933,
+            "input_estimated": 191429,
+            "reserved_input": 198202,
+            "reserved_output": 32768,
+            "reserved_fee": "2.50312",
+            "request_bytes": 400400,
+            "terminal": true,
+            "http_status": 200,
+            "input": 95817,
+            "output": 9031,
+            "cache_read": 74752,
+            "cache_write": null,
+            "fee": "0.570892",
+            "tariff": "public_token_tariff",
+            "request_sha256": "e15d7cd996097a469e4bf05be83f2367a005418ad763477f392fb179a4097ec8",
+            "response_sha256": "24cd666114f13ad7e0122b0c69c84c04664273dfaf3f6a11c6d01d0c8d4793a5",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 137
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 139
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 141
+              },
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 143
+              }
+            ],
+            "source_files_presented": 13,
+            "source_lines_presented": 3464
+          },
+          {
+            "round": 21,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 187.2685,
+            "input_estimated": 213642,
+            "reserved_input": 221198,
+            "reserved_output": 32768,
+            "reserved_fee": "2.687088",
+            "request_bytes": 447458,
+            "terminal": true,
+            "http_status": 200,
+            "input": 106682,
+            "output": 14680,
+            "cache_read": 86016,
+            "cache_write": null,
+            "fee": "0.7484",
+            "tariff": "public_token_tariff",
+            "request_sha256": "4058010098e74442dbbe4ff8aa62828f3941aff20a20a1474a9aba8cdcf1cab2",
+            "response_sha256": "cae8e8898bd6cc5b289f8a3b223462fd41824e720cf922c6d2972d7e7034b200",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 148
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 150
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 152
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 154
+              }
+            ],
+            "source_files_presented": 15,
+            "source_lines_presented": 3586
+          },
+          {
+            "round": 22,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 7.3346,
+            "input_estimated": 76402,
+            "reserved_input": 79115,
+            "reserved_output": 32768,
+            "reserved_fee": "1.550424",
+            "request_bytes": 158219,
+            "terminal": true,
+            "http_status": 200,
+            "input": 39679,
+            "output": 398,
+            "cache_read": 0,
+            "cache_write": null,
+            "fee": "0.328576",
+            "tariff": "public_token_tariff",
+            "request_sha256": "7355b7a2b2e30ec5e103579af3e3cbd6e02a2464861f1f2ae2231a149940b706",
+            "response_sha256": "086ec632f41c8e2ab6170357e373e187d360dba5922e3ac35f74d66c51ef4fea",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 160
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 162
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 164
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 166
+              }
+            ],
+            "source_files_presented": 11,
+            "source_lines_presented": 1376
+          },
+          {
+            "round": 23,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 30.1781,
+            "input_estimated": 74325,
+            "reserved_input": 76965,
+            "reserved_output": 32768,
+            "reserved_fee": "1.533224",
+            "request_bytes": 153639,
+            "terminal": true,
+            "http_status": 200,
+            "input": 39133,
+            "output": 823,
+            "cache_read": 0,
+            "cache_write": null,
+            "fee": "0.336108",
+            "tariff": "public_token_tariff",
+            "request_sha256": "4257fc73bbcda2b8097c7d444d02acf13f117082a8538f346c1faed29a3a587a",
+            "response_sha256": "e4a7a0c4864eb6c6a2d2670d468dc46adea9db04a55aafc7afac0b76e6f583f1",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 171
+              },
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 173
+              },
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 175
+              },
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 177
+              }
+            ],
+            "source_files_presented": 10,
+            "source_lines_presented": 1503
+          },
+          {
+            "round": 24,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 11.406,
+            "input_estimated": 76851,
+            "reserved_input": 79580,
+            "reserved_output": 32768,
+            "reserved_fee": "1.554144",
+            "request_bytes": 158712,
+            "terminal": true,
+            "http_status": 200,
+            "input": 40210,
+            "output": 735,
+            "cache_read": 25088,
+            "cache_write": null,
+            "fee": "0.191732",
+            "tariff": "public_token_tariff",
+            "request_sha256": "913b311fdb9f3cd11b0e73275b4d7de421fc01b913158f97ad91884a1d0a650f",
+            "response_sha256": "c33d0a04487c21e839c7d92e7ab31a6cf553ece1bca8ca0d7feca491e1794b38",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 182
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 184
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 186
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 188
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 190
+              }
+            ],
+            "source_files_presented": 10,
+            "source_lines_presented": 1503
+          },
+          {
+            "round": 25,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 11.1963,
+            "input_estimated": 89631,
+            "reserved_input": 92811,
+            "reserved_output": 32768,
+            "reserved_fee": "1.659992",
+            "request_bytes": 183688,
+            "terminal": true,
+            "http_status": 200,
+            "input": 47534,
+            "output": 686,
+            "cache_read": 30016,
+            "cache_write": null,
+            "fee": "0.219384",
+            "tariff": "public_token_tariff",
+            "request_sha256": "560cfcbd3402be40f72def6cfffd2a37d09fe7e4142f9559465d430008fc8388",
+            "response_sha256": "8efd88c84ec8a327535f9ab8fe0487e33d32f629d02ff9181fb4d172f8747bb2",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 195
+              },
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 197
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 199
+              }
+            ],
+            "source_files_presented": 14,
+            "source_lines_presented": 1967
+          },
+          {
+            "round": 26,
+            "memory": {
+              "catalog_ids": [],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 10.2922,
+            "input_estimated": 24638,
+            "reserved_input": 25524,
+            "reserved_output": 32768,
+            "reserved_fee": "1.121696",
+            "request_bytes": 47713,
+            "terminal": true,
+            "http_status": 200,
+            "input": 12786,
+            "output": 740,
+            "cache_read": 0,
+            "cache_write": null,
+            "fee": "0.123008",
+            "tariff": "public_token_tariff",
+            "request_sha256": "92f8d2c7dad00b6ad201fb40a82745af6487e6e728330151ae10321b157a307a",
+            "response_sha256": "3b4e80c21baf387f71560df9d8078d8c4f861a80a799d10da3b313d9b2e36ebe",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 204
+              },
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 206
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 208
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 210
+              }
+            ],
+            "source_files_presented": 5,
+            "source_lines_presented": 605
+          },
+          {
+            "round": 27,
+            "memory": {
+              "catalog_ids": [],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 10.0567,
+            "input_estimated": 22237,
+            "reserved_input": 23039,
+            "reserved_output": 32768,
+            "reserved_fee": "1.101816",
+            "request_bytes": 42506,
+            "terminal": true,
+            "http_status": 200,
+            "input": 11392,
+            "output": 742,
+            "cache_read": 0,
+            "cache_write": null,
+            "fee": "0.111912",
+            "tariff": "public_token_tariff",
+            "request_sha256": "1ef87311a0e265b6c4a54ff916ef11f46152a451bf6ab882ec649a2e7d91ad83",
+            "response_sha256": "4e2615ecf681f890ed161ff87be9e51ebfe8a091b7476d99eafada242ce48b0b",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 215
+              },
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 217
+              },
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 219
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 221
+              }
+            ],
+            "source_files_presented": 5,
+            "source_lines_presented": 468
+          },
+          {
+            "round": 28,
+            "memory": {
+              "catalog_ids": [],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 11.7725,
+            "input_estimated": 23941,
+            "reserved_input": 24802,
+            "reserved_output": 32768,
+            "reserved_fee": "1.11592",
+            "request_bytes": 46442,
+            "terminal": true,
+            "http_status": 200,
+            "input": 12439,
+            "output": 669,
+            "cache_read": 0,
+            "cache_write": null,
+            "fee": "0.118244",
+            "tariff": "public_token_tariff",
+            "request_sha256": "9befbec1559f326909b17e5312f9d4eb113f6cfb72c7e90c09fb097c29234e56",
+            "response_sha256": "0d4d05113ae99b2cb2b13f9fcc1f5fb461a0fcd22aad8aa593255e717dcd7d9e",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 226
+              },
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 228
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 230
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 232
+              }
+            ],
+            "source_files_presented": 5,
+            "source_lines_presented": 567
+          },
+          {
+            "round": 29,
+            "memory": {
+              "catalog_ids": [],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 17.5292,
+            "input_estimated": 28068,
+            "reserved_input": 29076,
+            "reserved_output": 32768,
+            "reserved_fee": "1.150112",
+            "request_bytes": 55463,
+            "terminal": true,
+            "http_status": 200,
+            "input": 14824,
+            "output": 1187,
+            "cache_read": 0,
+            "cache_write": null,
+            "fee": "0.151828",
+            "tariff": "public_token_tariff",
+            "request_sha256": "ce191e4a31b1fe0fe4e22f7da51bba0cc38d88642cd44e9ac05adc3becf36e40",
+            "response_sha256": "bec45cba1f1eccab987e15c7aaea2b2bc0dc75015b238b52aee9b9488c1040f2",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 237
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 239
+              },
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 241
+              },
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 243
+              }
+            ],
+            "source_files_presented": 5,
+            "source_lines_presented": 786
+          },
+          {
+            "round": 30,
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 35.1962,
+            "input_estimated": 32450,
+            "reserved_input": 33612,
+            "reserved_output": 14826,
+            "reserved_fee": "0.684024",
+            "request_bytes": 64168,
+            "terminal": true,
+            "http_status": 200,
+            "input": 17703,
+            "output": 2220,
+            "cache_read": 0,
+            "cache_write": null,
+            "fee": "0.203784",
+            "tariff": "public_token_tariff",
+            "request_sha256": "3487e21c2b162d53359cdf7ea4f25dc0f19d92569706b0fa804f2429c433aab8",
+            "response_sha256": "ee38f92abfa958dbcbfb7b5f68366b05dec4e6af72b9456fa94f0855bc0aee7f",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 249
+              },
+              {
+                "name": "read_file",
+                "status": "ok",
+                "event": 251
+              },
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 253
+              },
+              {
+                "name": "search",
+                "status": "ok",
+                "event": 255
+              }
+            ],
+            "source_files_presented": 3,
+            "source_lines_presented": 665
+          },
+          {
+            "round": 31,
+            "memory": {
+              "catalog_ids": [],
+              "loaded": []
+            },
+            "fee_source": "tariff_upper_bound",
+            "elapsed_seconds": 8.0228,
+            "input_estimated": 14232,
+            "reserved_input": 14750,
+            "reserved_output": 17346,
+            "reserved_fee": "0.603688",
+            "request_bytes": 26878,
+            "terminal": true,
+            "http_status": 200,
+            "input": 7100,
+            "output": 191,
+            "cache_read": 0,
+            "cache_write": null,
+            "fee": "0.062148",
+            "tariff": "public_token_tariff",
+            "request_sha256": "a107173ffe956cdee73b22889a4476843fb2af8444464acbb7791a50fc2f6673",
+            "response_sha256": "55c4e2d9cb1e3289cd304aa3ec67bdc20ef6977fba3cdb56ac7b65ee8b6dfdb1",
+            "result": "forwarded_to_messages_decoder",
+            "tool_trace": [
+              {
+                "name": "list_files",
+                "status": "error",
+                "event": 261
+              }
+            ],
+            "source_files_presented": 4,
+            "source_lines_presented": 228
+          }
+        ],
+        "plan_dispatches": [],
+        "verified_checks": [],
+        "writes": [],
+        "read_errors": [
+          {
+            "round": 1,
+            "tool": "list_files",
+            "path": "null",
+            "diagnostics": [
+              "invalid_arguments"
+            ]
+          },
+          {
+            "round": 2,
+            "tool": "list_files",
+            "path": "{}",
+            "diagnostics": [
+              "invalid_arguments"
+            ]
+          },
+          {
+            "round": 3,
+            "tool": "list_files",
+            "path": "null",
+            "diagnostics": [
+              "invalid_arguments"
+            ]
+          },
+          {
+            "round": 31,
+            "tool": "list_files",
+            "path": "{}",
+            "diagnostics": [
+              "invalid_arguments"
+            ]
+          }
+        ],
+        "tool_rejections": [],
+        "handoffs_in_request": [],
+        "context_checkpoints": [
+          {
+            "after_round": 21,
+            "checkpoints": [
+              {
+                "reason": "delivery_focus",
+                "event": 155,
+                "required_documents": [],
+                "native_history_start": 41
+              }
+            ],
+            "before": {
+              "round": 21,
+              "input": 106682,
+              "output": 14680,
+              "cache_read": 86016,
+              "cache_write": null,
+              "fee": "0.7484"
+            },
+            "after": {
+              "round": 22,
+              "input": 39679,
+              "output": 398,
+              "cache_read": 0,
+              "cache_write": null,
+              "fee": "0.328576"
+            },
+            "input_difference": -67003,
+            "fee_difference": "-0.419824"
+          },
+          {
+            "after_round": 29,
+            "checkpoints": [
+              {
+                "reason": "task_token_budget",
+                "event": 244,
+                "required_documents": [],
+                "native_history_start": 73
+              }
+            ],
+            "before": {
+              "round": 29,
+              "input": 14824,
+              "output": 1187,
+              "cache_read": 0,
+              "cache_write": null,
+              "fee": "0.151828"
+            },
+            "after": {
+              "round": 30,
+              "input": 17703,
+              "output": 2220,
+              "cache_read": 0,
+              "cache_write": null,
+              "fee": "0.203784"
+            },
+            "input_difference": 2879,
+            "fee_difference": "0.051956"
+          },
+          {
+            "after_round": 30,
+            "checkpoints": [
+              {
+                "reason": "delivery_focus",
+                "event": 256,
+                "required_documents": [],
+                "native_history_start": 81
+              }
+            ],
+            "before": {
+              "round": 30,
+              "input": 17703,
+              "output": 2220,
+              "cache_read": 0,
+              "cache_write": null,
+              "fee": "0.203784"
+            },
+            "after": {
+              "round": 31,
+              "input": 7100,
+              "output": 191,
+              "cache_read": 0,
+              "cache_write": null,
+              "fee": "0.062148"
+            },
+            "input_difference": -10603,
+            "fee_difference": "-0.141636"
+          }
+        ],
+        "post_checkpoint_projections": [
+          {
+            "after_round": 21,
+            "round": 22,
+            "source": [
+              {
+                "path": "crates/jiguang-cli/Cargo.toml",
+                "ranges": [
+                  [
+                    1,
+                    2
+                  ]
+                ],
+                "sha256": "915f816cf4a63531eca3cfcbd33a6195a377a8cbbdea04f7eda02472a3ab877a"
+              },
+              {
+                "path": "crates/jiguang-cli/src/commands.rs",
+                "ranges": [
+                  [
+                    9,
+                    9
+                  ],
+                  [
+                    760,
+                    760
+                  ]
+                ],
+                "sha256": "f7662c55645576d80a3e3c7f5ddcced7d5d107473f96d823783078f779bb9d77"
+              },
+              {
+                "path": "crates/jiguang-cli/tests/smoke.rs",
+                "ranges": [
+                  [
+                    1,
+                    58
+                  ],
+                  [
+                    63,
+                    63
+                  ],
+                  [
+                    120,
+                    260
+                  ]
+                ],
+                "sha256": "8765171ca0c5247e8577d4165d6cb258ec26a9eaa4a96f96ec1d5f6288406447"
+              },
+              {
+                "path": "crates/jiguang-core/src/event.rs",
+                "ranges": [
+                  [
+                    334,
+                    775
+                  ]
+                ],
+                "sha256": "70c639f91dd06ca086ed5cc4efbf34c57f883154ac988f73557fb77023877899"
+              },
+              {
+                "path": "crates/jiguang-core/src/event/tool_projection.rs",
+                "ranges": [
+                  [
+                    1,
+                    1
+                  ]
+                ],
+                "sha256": "601fcb70cd8b121c975bf5e3a25d70b73f1a2ef69e45250b9d298bbe4644e957"
+              },
+              {
+                "path": "crates/jiguang-core/src/ports.rs",
+                "ranges": [
+                  [
+                    60,
+                    135
+                  ]
+                ],
+                "sha256": "b815d5040b5db0c30cdc04da95c3176dd68f91ab6eac487025c09fc8ac646a02"
+              },
+              {
+                "path": "crates/jiguang-core/src/run.rs",
+                "ranges": [
+                  [
+                    1,
+                    260
+                  ],
+                  [
+                    985,
+                    1075
+                  ]
+                ],
+                "sha256": "70e29d4f93401a96c9e4f633c7861c6be8e10b981e0fb711b90d46a0a28e4fbb"
+              },
+              {
+                "path": "crates/jiguang-core/src/task.rs",
+                "ranges": [
+                  [
+                    1,
+                    60
+                  ]
+                ],
+                "sha256": "8804bb7861555f45e7243a1d148fcbc8126798916515179c4d054c6278f182fa"
+              },
+              {
+                "path": "crates/jiguang-core/tests/completion_flow.rs",
+                "ranges": [
+                  [
+                    1,
+                    120
+                  ]
+                ],
+                "sha256": "f1c9e919ac6c50b1787cf8a1c64c1b0383ce2444621e19bdd83ced8c0eca2255"
+              },
+              {
+                "path": "crates/jiguang-platform/src/providers/fake.rs",
+                "ranges": [
+                  [
+                    1,
+                    70
+                  ]
+                ],
+                "sha256": "4f68dc633658016b24f2d3f6f663230b1f8124c3e5b0a9530f831117bad6c43f"
+              },
+              {
+                "path": "crates/jiguang-platform/src/storage/sqlite.rs",
+                "ranges": [
+                  [
+                    100,
+                    151
+                  ]
+                ],
+                "sha256": "c7a9600736e7df501c4ac6f144be793bc0e0cbd443ff7d37d2eb0feb88b37fdd"
+              }
+            ],
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "reads": {
+              "versioned_reads": 21,
+              "covered_reads": 17,
+              "read_only_rounds": [
+                22,
+                23,
+                24,
+                25,
+                26,
+                27,
+                28,
+                29,
+                30,
+                31
+              ]
+            }
+          },
+          {
+            "after_round": 29,
+            "round": 30,
+            "source": [
+              {
+                "path": "crates/jiguang-cli/src/inspection.rs",
+                "ranges": [
+                  [
+                    1,
+                    69
+                  ]
+                ],
+                "sha256": "554911fd2cf40741ba728dd3027eb3548291b92e66929901e719adf3e2d1a3dc"
+              },
+              {
+                "path": "crates/jiguang-cli/src/main.rs",
+                "ranges": [
+                  [
+                    50,
+                    130
+                  ],
+                  [
+                    141,
+                    310
+                  ]
+                ],
+                "sha256": "2e6c8dd3d519f5257e6b95271a4eafba493ecf027cd017b0284347ad04afd8fd"
+              },
+              {
+                "path": "crates/jiguang-core/src/event.rs",
+                "ranges": [
+                  [
+                    1,
+                    345
+                  ]
+                ],
+                "sha256": "70c639f91dd06ca086ed5cc4efbf34c57f883154ac988f73557fb77023877899"
+              }
+            ],
+            "memory": {
+              "catalog_ids": [
+                "cli-boundary",
+                "repository-layout"
+              ],
+              "loaded": []
+            },
+            "reads": {
+              "versioned_reads": 2,
+              "covered_reads": 2,
+              "read_only_rounds": [
+                30,
+                31
+              ]
+            }
+          },
+          {
+            "after_round": 30,
+            "round": 31,
+            "source": [
+              {
+                "path": "crates/jiguang-cli/src/commands.rs",
+                "ranges": [
+                  [
+                    236,
+                    280
+                  ]
+                ],
+                "sha256": "f7662c55645576d80a3e3c7f5ddcced7d5d107473f96d823783078f779bb9d77"
+              },
+              {
+                "path": "crates/jiguang-cli/src/inspection.rs",
+                "ranges": [
+                  [
+                    1,
+                    69
+                  ]
+                ],
+                "sha256": "554911fd2cf40741ba728dd3027eb3548291b92e66929901e719adf3e2d1a3dc"
+              },
+              {
+                "path": "crates/jiguang-cli/src/main.rs",
+                "ranges": [
+                  [
+                    50,
+                    80
+                  ]
+                ],
+                "sha256": "2e6c8dd3d519f5257e6b95271a4eafba493ecf027cd017b0284347ad04afd8fd"
+              },
+              {
+                "path": "crates/jiguang-core/src/model.rs",
+                "ranges": [
+                  [
+                    1,
+                    83
+                  ]
+                ],
+                "sha256": "b784a79a04eb0448a34fbe4eb2a66fd9ddf60119396ad91df2927a6d4a1c2d3e"
+              }
+            ],
+            "memory": {
+              "catalog_ids": [],
+              "loaded": []
+            },
+            "reads": {
+              "versioned_reads": 0,
+              "covered_reads": 0,
+              "read_only_rounds": [
+                31
+              ]
+            }
+          }
+        ],
+        "proactive_document_rounds": [],
+        "explicit_memory_calls": [
+          {
+            "round": 4,
+            "name": "read_memory",
+            "status": "ok"
+          },
+          {
+            "round": 4,
+            "name": "read_memory",
+            "status": "ok"
+          }
+        ],
+        "solutions": [],
+        "read_progress_after_cli_dispatch": {
+          "versioned_reads": 0,
+          "covered_reads": 0,
+          "read_only_rounds": []
+        },
+        "pre_send_input_stop": {
+          "remaining": 10253,
+          "required_estimate": 11093
+        },
+        "input_room_at_stop": 10253,
+        "output_room_at_stop": 44182
+      },
+      "difference": {
+        "rounds_saved_at_common_milestones": {
+          "first_effective_write": null,
+          "first_compile_pass_after_write": null,
+          "first_snapshotted_behavior_pass_after_write": null,
+          "first_cli_dispatch": null
+        },
+        "sent_request_difference_new_minus_old": 20,
+        "input_token_difference_new_minus_old": 998153,
+        "output_token_difference_new_minus_old": 74523,
+        "fee_difference_new_minus_old": "6.017980",
+        "end_to_end_rounds_saved": null
+      }
+    }
+  ]
+}

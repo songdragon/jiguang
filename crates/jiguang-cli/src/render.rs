@@ -27,6 +27,8 @@ fn tool_name(call: &ToolCall) -> &'static str {
     match call {
         ToolCall::ReadFile { .. } => "read_file",
         ToolCall::ReadArtifact { .. } => "read_artifact",
+        ToolCall::SearchMemory { .. } => "search_memory",
+        ToolCall::ReadMemory { .. } => "read_memory",
         ToolCall::Search { .. } => "search",
         ToolCall::ListFiles { .. } => "list_files",
         ToolCall::ApplyPatch { .. } => "apply_patch",

@@ -184,11 +184,15 @@ fn check_arguments(call: &ToolCall, ledger: &Ledger) -> Option<ToolDiagnostic> {
                 "Provide a nonempty workspace-relative file path.",
             ))
         }
-        ToolCall::ReadArtifact { id, .. } if id.trim().is_empty() => Some(ToolDiagnostic::new(
-            InvalidArguments,
-            "id",
-            "Use an artifact ID from a tool result.",
-        )),
+        ToolCall::ReadArtifact { id, .. } | ToolCall::ReadMemory { id, .. }
+            if id.trim().is_empty() =>
+        {
+            Some(ToolDiagnostic::new(
+                InvalidArguments,
+                "id",
+                "Use an artifact ID from a tool result.",
+            ))
+        }
         ToolCall::ReadFile {
             start_line,
             end_line,
@@ -198,13 +202,20 @@ fn check_arguments(call: &ToolCall, ledger: &Ledger) -> Option<ToolDiagnostic> {
             start_line,
             end_line,
             ..
-        } => line_range(*start_line, *end_line),
+        }
+        | ToolCall::ReadMemory {
+            start_line,
+            end_line,
+            ..
+        } => read_range(*start_line, *end_line),
         ToolCall::EditLines {
             start_line,
             end_line,
             ..
         } => line_range(Some(*start_line), Some(*end_line)),
-        ToolCall::Search { query, .. } if query.is_empty() || query.contains('\n') => {
+        ToolCall::Search { query, .. } | ToolCall::SearchMemory { query }
+            if query.is_empty() || query.contains('\n') =>
+        {
             Some(ToolDiagnostic::new(
                 InvalidArguments,
                 "query",
@@ -249,6 +260,22 @@ fn empty_edits() -> ToolDiagnostic {
         "edits",
         "Supply at least one actual replacement.",
     )
+}
+
+fn read_range(start: Option<usize>, end: Option<usize>) -> Option<ToolDiagnostic> {
+    const MAX: usize = crate::ports::MAX_READ_LINES;
+    let start_line = start.unwrap_or(1);
+    line_range(start, end).or_else(|| {
+        let end = end?;
+        (end.saturating_sub(start_line) >= MAX).then(|| ToolDiagnostic::new(
+            DiagnosticCode::InvalidRange,
+            "end_line",
+            format!(
+                "Requested inclusive range {start_line}–{end}; the page limit is {MAX} lines. Use end_line <= {} and continue at the returned next_start_line.",
+                start_line.saturating_add(MAX - 1)
+            ),
+        ))
+    })
 }
 
 fn line_range(start: Option<usize>, end: Option<usize>) -> Option<ToolDiagnostic> {
@@ -326,4 +353,23 @@ pub(super) fn stop(ledger: &Ledger) -> Option<(super::RunOutcome, String)> {
         .tool_recovery
         .stop_reason()
         .map(|reason| (super::RunOutcome::ProgressStalled, reason))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn read_pagination_allows_handoff_ranges_and_reports_the_actual_public_limit() {
+        assert!(read_range(Some(1), Some(200)).is_none());
+        assert!(read_range(Some(200), Some(340)).is_none());
+        assert!(read_range(Some(200), Some(699)).is_none());
+        let diagnostic = read_range(Some(200), Some(700)).unwrap();
+        assert_eq!(diagnostic.field, "end_line");
+        assert_eq!(diagnostic.code, DiagnosticCode::InvalidRange);
+        assert!(diagnostic.message.contains("200–700"));
+        assert!(diagnostic.message.contains("500"));
+        assert!(diagnostic.message.contains("699"));
+        assert!(diagnostic.message.contains("next_start_line"));
+    }
 }

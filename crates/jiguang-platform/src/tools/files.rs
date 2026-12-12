@@ -88,7 +88,7 @@ fn open_file(dir: &File, name: &OsStr) -> io::Result<File> {
     Ok(file)
 }
 
-pub(super) fn read(root: &Path, path: &Path) -> io::Result<(Vec<u8>, u32)> {
+pub(crate) fn read(root: &Path, path: &Path) -> io::Result<(Vec<u8>, u32)> {
     let (dir, name) = parent(root, path, false)?;
     read_entry(&dir, name)
 }
@@ -668,7 +668,8 @@ pub(super) fn lines(
 ) -> Result<NumberedLines, String> {
     let start = start.unwrap_or(1);
     let end = end.unwrap_or(start.saturating_add(199));
-    if start == 0 || end < start || end.saturating_sub(start) >= 500 {
+    if start == 0 || end < start || end.saturating_sub(start) >= jiguang_core::ports::MAX_READ_LINES
+    {
         return Err("Specify a 1-based inclusive range with at most 500 lines.".into());
     }
     let text = String::from_utf8_lossy(bytes);

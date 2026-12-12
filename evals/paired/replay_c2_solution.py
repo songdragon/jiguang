@@ -301,7 +301,11 @@ def continuation(arm, wire, index, actions):
         yield tools(index(), *patch(repo, {PROJECTION: current.replace("usage.inpt_tokens", "usage.input_tokens", 1)}))
     assert "Current step cli" in next_wire(wire)
     if adaptive:
-        yield tools(index(), *reads(repo, cli_references))
+        assert "Step handoff" in next_wire(wire) and "source_excerpt" in next_wire(wire)
+        yield tools(index(), ("read_file", {"path": MAIN, "start_line": 1, "end_line": 200}),
+                    *reads(repo, cli_references))
+        yield tools(index(), ("read_file", {"path": MAIN, "start_line": 200, "end_line": 340}),
+                    ("read_file", {"path": PROJECTION, "start_line": 1, "end_line": 100}))
     command_baseline = (repo / COMMANDS).read_text()
     yield tools(index(), *cli(repo, command_baseline, actions["faulty"], False))
     if actions["faulty"]:
@@ -310,6 +314,8 @@ def continuation(arm, wire, index, actions):
                                          (MAIN, "Status {")] + actions["extra_cli"]))
         yield tools(index(), proposal(arm, actions["initial_cli"] + actions["extra_cli"], True, False))
         assert "version 2" in next_wire(wire)
+        if adaptive:
+            assert "Step handoff" in next_wire(wire) and "checked_snapshot" in next_wire(wire)
         yield tools(index(), *cli(repo, command_baseline, False, True))
     yield tools(index(), ("run_command", {"argv": ["cargo", "fmt", "--all"]}))
     yield tools(index(), ("verify", {"criterion_id": "format"}))
@@ -371,6 +377,7 @@ def run_arm(scenario, config, driver, out, model=None, context_window=None, resu
         fixture["profile"] = "adaptive"
     if meter is not None:
         fixture["coding_requests"] = True
+        fixture["task_token_limits"] = phase.directional_token_limits(metered_c2.LIMITS)
     root = out / scenario
     phase.initialize(root, Path(case["source"]), fixture)
     wire = {}
@@ -460,6 +467,12 @@ def run_arm(scenario, config, driver, out, model=None, context_window=None, resu
         trace.update(attest_model(arm, model, context_window, resume_model, fixture["profile"]))
     if adaptive:
         trace["profile"] = "adaptive"
+        reads_seen = {(call["path"], call.get("start_line"), call.get("end_line"))
+                      for intent, result in finished(arm) for call in (intent["call"],)
+                      if call["tool"] == "read_file" and result["status"] == "ok"}
+        handoff_ranges = [(MAIN, 1, 200), (MAIN, 200, 340), (PROJECTION, 1, 100)]
+        assert set(handoff_ranges) <= reads_seen, reads_seen
+        trace["handoff_read_ranges"] = handoff_ranges
         projection = [row for row in trace["checks"] if row["check"] == "authorized-workspace-tests"]
         assert projection and projection[0]["status"] == "ok"
     if task_token_budget is not None:

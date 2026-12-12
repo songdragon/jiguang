@@ -65,19 +65,41 @@ def archive(root):
     return frames, archived_reads, proposals
 
 
+def same_read_preview(archived, current):
+    if current["output"] == archived["output"]:
+        return True
+    # Legacy byte truncation may include part of a line. The paginated read
+    # retains the same complete lines and reports the omitted line as next.
+    page = current.get("file_read_page")
+    if archived.get("file_read_page") or not page:
+        return False
+    marker = "\n[preview truncated]"
+    old_text = archived["output"]
+    new_text = current["output"]
+    if not old_text.endswith(marker) or not new_text.endswith(marker):
+        return False
+    prefix, newline, partial = old_text.removesuffix(marker).rpartition("\n")
+    number, separator, _ = partial.partition(" | ")
+    return (bool(separator) and number.isascii() and number.isdecimal()
+            and int(number) == page.get("next_start_line")
+            and new_text.removesuffix(marker) == prefix + newline)
+
+
 def rebind(arguments, archived_reads, arm):
     current = [(intent, result) for intent, result in finished(arm)
                if intent["call"]["tool"] == "read_file" and result["status"] == "ok"]
     for item in arguments["solution"]["evidence"]:
         original_call, original_result = archived_reads[item["read_execution_id"]]
-        intent, _ = next((intent, result) for intent, result in current
-                         if intent["call"] == original_call
-                         and result["file_read_sha256"] == original_result["file_read_sha256"]
-                         and result["output"] == original_result["output"])
+        intent = next((intent for intent, result in current
+                       if intent["call"] == original_call
+                       and result["file_read_sha256"] == original_result["file_read_sha256"]
+                       and same_read_preview(original_result, result)), None)
+        if intent is None:
+            raise ValueError(f"No matching source receipt for archived read {original_call!r}")
         item["read_execution_id"] = intent["execution_id"]
 
 
-def first_write_proof(arm):
+def first_write_proof(arm, step_id="projection"):
     trace = turn_trace(arm.events)
     accepted_round, _, accepted = next(row for row in trace if
         row[1]["call"]["tool"] == "submit_solution" and row[2]["status"] == "ok")
@@ -85,7 +107,7 @@ def first_write_proof(arm):
     binding = plan["call"]["solution_step"]
     assert plan_round == accepted_round and plan_result["status"] == "ok" and plan.get("replay") is None
     assert binding["solution_id"] == json.loads(accepted["output"])["solution_id"]
-    assert binding["step_id"] == "projection"
+    assert binding["step_id"] == step_id
     write_round, write, _ = next(row for row in trace if
         isinstance(row[1]["effect"], dict) and row[2]["status"] == "ok"
         and any(change["before"] != change["after"] for change in row[1]["effect"].get("files", [])))
@@ -103,8 +125,28 @@ def first_write_proof(arm):
             "verified_snapshot": proof["before"]["fingerprint"]}
 
 
+def rejection_message(event):
+    """Unpack a call-specific refusal, with compatibility for old evidence."""
+    if event.get("tool_rejection"):
+        return "\n".join(
+            f"{issue['field']}: {issue['message']}" if issue["field"] else issue["message"]
+            for call in event["tool_rejection"]["batch"]["calls"]
+            for issue in call["diagnostics"]
+        )
+    return (event.get("error") or {}).get("message")
+
+
 def message_texts(value):
     if isinstance(value, str):
+        if value.startswith("{"):
+            try:
+                payload = json.loads(value)
+            except ValueError:
+                pass
+            else:
+                if isinstance(payload, dict) and "status" in payload and "output" in payload:
+                    yield payload["output"]
+                    return
         yield value
     elif isinstance(value, dict):
         for child in value.values():
@@ -137,7 +179,7 @@ def replay(config, driver, raw, output):
                 yield tools(attempt, ("submit_solution", args))
             else:
                 yield frame
-            error = next(event["error"]["message"] for event in reversed(arm.events)
+            error = next(rejection_message(event) for event in reversed(arm.events)
                          if event["kind"] == "model_finished")
             assert all(part in error and part in wire["current"] for part in EXPECTED[round_no]), error
             recovered.append({"archived_round": round_no, "replay_attempt": attempt,

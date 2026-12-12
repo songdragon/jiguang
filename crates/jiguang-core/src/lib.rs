@@ -6,6 +6,7 @@
 pub mod completion;
 pub mod context;
 pub mod event;
+pub mod memory;
 pub mod model;
 pub mod model_policy;
 pub mod ports;

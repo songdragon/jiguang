@@ -9,15 +9,17 @@ use crate::{
     event::Ledger,
     model::{ModelError, ModelErrorKind, ModelReply, ModelTurn, ToolRequest},
     ports::{
-        ChangePlan, Snapshot, SourceAnchor, ToolCall, ToolExchange, ToolExecutor, ToolStatus,
-        WorkControl,
+        ChangePlan, Effect, FileChange, Snapshot, SourceAnchor, ToolCall, ToolExchange,
+        ToolExecutor, ToolResult, ToolStatus, WorkControl,
     },
     solution::{BehaviorCheck, SourceEvidence, Step},
+    tool_validation::{DiagnosticCode, ToolDiagnostic},
 };
 
 use super::{Run, behavior, change_plan};
 
 mod evidence;
+mod handoff;
 mod state;
 mod submission;
 #[cfg(test)]
@@ -218,9 +220,16 @@ pub(super) fn next_tool(ledger: &Ledger, run: &Run, workspace: &Snapshot) -> Opt
     let Some(step) = state.step() else {
         return next_closeout_check(&state, ledger, workspace);
     };
+    let adaptive = run.profile == crate::profile::ProfileId::Adaptive;
     if let Some(selected) = &state.selected {
         if !selected.changed_before_edit(workspace) {
-            return selected.next_check(&ledger.task, step, workspace);
+            return selected
+                .next_check(&ledger.task, step, workspace)
+                .or_else(|| {
+                    adaptive
+                        .then(|| handoff::next_read(&state, ledger))
+                        .flatten()
+                });
         }
         let fresh_entry = selected.progress.iter().any(|entry| {
             matches!(entry.intent.call, ToolCall::ReadFile { .. })
@@ -232,7 +241,11 @@ pub(super) fn next_tool(ledger: &Ledger, run: &Run, workspace: &Snapshot) -> Opt
             return None;
         }
     }
-    let plan = step_plan(&state, ledger, step)?;
+    let Some(plan) = step_plan(&state, ledger, step) else {
+        return adaptive
+            .then(|| handoff::next_read(&state, ledger))
+            .flatten();
+    };
     let already_rejected = state
         .accepted
         .history
@@ -370,6 +383,10 @@ fn validate_calls(
     }) {
         return Err("Submit a solution in a single tool call. The runner dispatches changes and authorized behavior checks.".into());
     }
+    let adaptive = run.profile == crate::profile::ProfileId::Adaptive;
+    if adaptive && calls.iter().all(|request| evidence_read(&request.call)) {
+        return Ok(());
+    }
     if let Some(state) = state {
         match (state.step(), &state.selected) {
             (Some(step), Some(selected)) if !selected.changed_before_edit(workspace) => {
@@ -403,7 +420,7 @@ fn validate_calls(
             }
         }
     }
-    if run.profile == crate::profile::ProfileId::Adaptive {
+    if adaptive {
         return Ok(());
     }
     validate_opening(
@@ -429,6 +446,60 @@ fn validate_opening(calls: &[ToolRequest], ledger: &Ledger, remaining: u64) -> R
 fn focused_read(call: &ToolCall, permitted: impl FnOnce(&str) -> bool) -> bool {
     matches!(call, ToolCall::ReadFile { path, start_line: Some(start), end_line: Some(end) }
         if start > &0 && start <= end && end - start < 120 && permitted(path))
+}
+
+fn evidence_read(call: &ToolCall) -> bool {
+    matches!(
+        call,
+        ToolCall::ReadFile { .. }
+            | ToolCall::Search { .. }
+            | ToolCall::ListFiles { .. }
+            | ToolCall::ReadArtifact { .. }
+    )
+}
+
+/// The plan selects work. The executor still authorizes each call and supplies
+/// the canonical effect before any mutation. Check that effect against the plan.
+pub(super) fn write_scope_error(ledger: &Ledger, effect: &Effect) -> Option<ToolResult> {
+    let Effect::Files(files) = effect else {
+        return None;
+    };
+    let accepted = state::Accepted::restore(ledger)?;
+    let plan = accepted
+        .history
+        .iter()
+        .rev()
+        .find_map(|entry| match &entry.intent.call {
+            ToolCall::PlanChange {
+                plan,
+                solution_step: Some(binding),
+            } if entry.result.status == ToolStatus::Ok
+                && accepted
+                    .solution
+                    .steps
+                    .iter()
+                    .any(|step| accepted.binding(step) == *binding) =>
+            {
+                Some(plan)
+            }
+            _ => None,
+        })?;
+    check_effect_paths(plan, files)
+}
+
+fn check_effect_paths(plan: &ChangePlan, files: &[FileChange]) -> Option<ToolResult> {
+    let file = files.iter().find(|file| !plan.paths.contains(&file.path))?;
+    let diagnostic = ToolDiagnostic::new(
+        DiagnosticCode::ReceiptScopeMismatch,
+        "",
+        format!(
+            "The prepared write resolves to {:?}, outside this step's write paths {:?}. Reads are independent of the write paths. Use a declared destination or revise the solution.",
+            file.path, plan.paths
+        ),
+    );
+    let mut result = ToolResult::new(ToolStatus::Error, diagnostic.message.clone());
+    result.diagnostics.push(diagnostic);
+    Some(result)
 }
 
 fn validate_selected(
@@ -474,6 +545,20 @@ fn validate_selected(
                 .iter()
                 .any(|request| change_plan::scoped_write(&request.call)),
     );
+    if run.profile == crate::profile::ProfileId::Adaptive && gap.is_none() {
+        let actions: Vec<_> = calls
+            .iter()
+            .filter(|request| !evidence_read(&request.call))
+            .cloned()
+            .collect();
+        change_plan::validate_actions(&actions, selected.plan, None, false, true)?;
+        return change_plan::reserve_check(
+            calls,
+            remaining.saturating_sub(behavior_slot),
+            &selected.plan.criterion_id,
+        )
+        .map_err(str::to_owned);
+    }
     change_plan::check_writes(
         selected.plan,
         calls,
@@ -560,10 +645,47 @@ pub(super) async fn submission_snapshot(
     tools.snapshot(work).await
 }
 
-pub(super) fn guidance(ledger: &Ledger, workspace: &Snapshot, compact_failure: bool) -> String {
-    let reads = evidence::recent_evidence(ledger);
+type CurrentSource<'a> = &'a dyn Fn(&str, &str) -> bool;
+
+pub(super) fn memory_progress(
+    ledger: &Ledger,
+    workspace: &Snapshot,
+) -> (Option<(String, String)>, Vec<String>) {
+    let Some(state) = State::restore(ledger, workspace) else {
+        return (None, Vec::new());
+    };
+    (
+        state
+            .step()
+            .map(|step| (step.id.clone(), step.behavior.clone())),
+        state.accepted.solution.steps[..state.index]
+            .iter()
+            .map(|step| step.id.clone())
+            .collect(),
+    )
+}
+
+pub(super) fn guidance(
+    ledger: &Ledger,
+    workspace: &Snapshot,
+    compact_failure: bool,
+    current_source: Option<CurrentSource<'_>>,
+) -> String {
+    let mut reads = evidence::recent_evidence(ledger);
+    if let Some(current) = current_source {
+        reads.retain(|receipt| current(&receipt.path, &receipt.sha256));
+    }
     let phase = if let Some(state) = State::restore(ledger, workspace) {
-        step_guidance(&state, ledger, workspace, compact_failure)
+        let guidance = step_guidance(&state, ledger, workspace, compact_failure);
+        current_source.map_or_else(
+            || guidance.clone(),
+            |current| {
+                format!(
+                    "{guidance}\nStep handoff (check receipts for other snapshots are historical; resolve missing source under the original read policy): {}",
+                    handoff::projection(&state, ledger, workspace, current)
+                )
+            },
+        )
     } else if reads.is_empty() {
         "Define observable behavior and obtain the first successful source read. Use paths returned by the workspace tools.".into()
     } else {
