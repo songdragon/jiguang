@@ -24,6 +24,17 @@ mod report;
 
 const GIT_LIST_LIMIT: usize = 16 * 1024 * 1024;
 
+/// Release explicitly even if a concurrent child has inherited the open
+/// file description between fork and exec. A crash still releases the OS lock.
+#[derive(Debug)]
+pub struct WorktreeGuard(File);
+
+impl Drop for WorktreeGuard {
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
+
 #[derive(Clone)]
 pub struct Workspace {
     pub root: PathBuf,
@@ -130,7 +141,7 @@ impl Workspace {
         })
     }
 
-    pub fn lock(&self) -> Result<Option<File>, String> {
+    pub fn lock(&self) -> Result<Option<WorktreeGuard>, String> {
         // Keep this inode stable across runs. The OS releases the lock on process exit.
         let file = OpenOptions::new()
             .create(true)
@@ -141,7 +152,7 @@ impl Workspace {
             .open(self.git_dir.join("jiguang.lock"))
             .map_err(|error| error.to_string())?;
         match file.try_lock() {
-            Ok(()) => Ok(Some(file)),
+            Ok(()) => Ok(Some(WorktreeGuard(file))),
             Err(TryLockError::WouldBlock) => Ok(None),
             Err(TryLockError::Error(error)) => Err(error.to_string()),
         }
@@ -230,6 +241,29 @@ impl Workspace {
     /// Paths touched in either the index or working tree. Disable rename folding so
     /// a moved API affects both its old and new owners, even with embedded newlines.
     pub fn changed_paths(&self, work: &WorkControl) -> Result<Vec<String>, String> {
+        self.changes_since(None, work).map(|(_, paths)| paths)
+    }
+
+    /// Resolve a moving ref once and use its commit id for the entire review.
+    /// Include unstaged changes and untracked files even with a pinned base.
+    pub fn changes_since(
+        &self,
+        base: Option<&str>,
+        work: &WorkControl,
+    ) -> Result<(Option<String>, Vec<String>), String> {
+        let base = base
+            .map(|name| self.resolve_commit(name, work))
+            .transpose()?;
+        let mut cached = vec![
+            "diff",
+            "--cached",
+            "--no-ext-diff",
+            "--no-renames",
+            "--name-only",
+            "-z",
+        ];
+        cached.extend(base.as_deref());
+        cached.push("--");
         let mut paths = std::collections::BTreeSet::new();
         for args in [
             &[
@@ -240,15 +274,7 @@ impl Workspace {
                 "-z",
                 "--",
             ][..],
-            &[
-                "diff",
-                "--cached",
-                "--no-ext-diff",
-                "--no-renames",
-                "--name-only",
-                "-z",
-                "--",
-            ],
+            &cached,
             &["ls-files", "--others", "--exclude-standard", "-z", "--"],
         ] {
             let (raw, _) = git_output(&self.root, args, GIT_LIST_LIMIT, false, work)?;
@@ -260,7 +286,27 @@ impl Workspace {
                 );
             }
         }
-        Ok(paths.into_iter().collect())
+        Ok((base, paths.into_iter().collect()))
+    }
+
+    fn resolve_commit(&self, name: &str, work: &WorkControl) -> Result<String, String> {
+        if name.trim().is_empty() || name.starts_with('-') {
+            return Err("Expected a Git base commit.".into());
+        }
+        let reference = format!("{name}^{{commit}}");
+        let (raw, _) = git_output(
+            &self.root,
+            &["rev-parse", "--verify", "--end-of-options", &reference],
+            128,
+            false,
+            work,
+        )
+        .map_err(|error| format!("Cannot resolve --base to a commit: {error}"))?;
+        let id = std::str::from_utf8(&raw).map_err(|e| e.to_string())?.trim();
+        if !matches!(id.len(), 40 | 64) || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err("Git did not return a single commit id.".into());
+        }
+        Ok(id.to_owned())
     }
 
     pub async fn snapshot(&self, work: &WorkControl) -> Result<Snapshot, String> {
@@ -514,6 +560,25 @@ pub(crate) fn file_mode(file: &File) -> io::Result<u32> {
 mod tests {
     use super::*;
     use tokio::time::Instant;
+
+    #[test]
+    fn guard_releases_the_lock_even_while_a_duplicate_descriptor_is_alive() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = Workspace {
+            root: dir.path().into(),
+            state: dir.path().into(),
+            git_dir: dir.path().into(),
+        };
+        let guard = ws.lock().unwrap().unwrap();
+        let duplicate = guard.0.try_clone().unwrap();
+        assert!(ws.lock().unwrap().is_none());
+        drop(guard);
+        let next = ws.lock().unwrap().unwrap();
+        drop(duplicate);
+        assert!(ws.lock().unwrap().is_none());
+        drop(next);
+        assert!(ws.lock().unwrap().is_some());
+    }
 
     #[test]
     fn stopped_git_capture_reaps_a_silent_process() {

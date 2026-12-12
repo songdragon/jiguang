@@ -11,9 +11,9 @@ mod verify;
 
 pub use catalog::{Behavior, Catalog, Impact};
 use jiguang_core::ports::WorkControl;
-use jiguang_platform::workspace::Workspace;
+use jiguang_platform::workspace::{Workspace, WorktreeGuard};
 pub use report::{Comparison, Finding, Report, State};
-use std::{fs::File, path::Path};
+use std::path::Path;
 pub use store::Attempt;
 use store::{Store, err};
 pub use verify::Receipt;
@@ -25,7 +25,7 @@ pub struct Project {
     catalog: Catalog,
 }
 
-fn lock(workspace: &Workspace) -> Result<File, String> {
+fn lock(workspace: &Workspace) -> Result<WorktreeGuard, String> {
     workspace
         .lock()?
         .ok_or("Another execution owns this worktree.".into())
@@ -102,8 +102,16 @@ impl Project {
 
     /// Prevent a concurrent managed dispatch from racing a CI decision.
     pub async fn gate_report(&self, work: &WorkControl) -> Result<Report, String> {
+        self.gate_since(None, work).await
+    }
+
+    pub async fn gate_since(
+        &self,
+        base: Option<&str>,
+        work: &WorkControl,
+    ) -> Result<Report, String> {
         let _guard = lock(&self.workspace)?;
-        let report = self.report(work).await?;
+        let report = self.report_since(base, work).await?;
         if self.workspace.snapshot(work).await? != report.snapshot {
             return Err("Snapshot changed during CI gate.".into());
         }
@@ -135,7 +143,7 @@ impl Project {
         Ok(())
     }
 
-    fn acquire(&self) -> Result<File, String> {
+    fn acquire(&self) -> Result<WorktreeGuard, String> {
         let file = lock(&self.workspace)?;
         self.current()?;
         ensure_idle(&self.store)?;
@@ -170,7 +178,7 @@ impl Project {
 
 /// Drop alone never acknowledges successful termination.
 pub struct NativeTurn {
-    _guard: File,
+    _guard: WorktreeGuard,
     store: Store,
     turn: String,
 }

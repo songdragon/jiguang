@@ -134,7 +134,7 @@ pub(crate) fn closeout_checks<'a>(
     })
 }
 
-/// Generic checks cannot establish that a refused edit ran. Resolve it only
+/// Passing checks cannot establish that a refused edit ran. Resolve it only
 /// with later effective writes, including ones recovered after an interruption.
 pub(crate) fn unresolved_edit(history: &[ToolExchange]) -> bool {
     let mut changed = std::collections::HashSet::new();
@@ -150,7 +150,10 @@ pub(crate) fn unresolved_edit(history: &[ToolExchange]) -> bool {
                 .filter(|edit| edit.before.as_deref() != Some(edit.after.as_str()))
                 .map(|edit| edit.path.as_str()),
         );
-        if entry.result.status != ToolStatus::Error {
+        if !matches!(
+            entry.result.status,
+            ToolStatus::Error | ToolStatus::Conflict
+        ) {
             continue;
         }
         let call = &entry.intent.call;
@@ -370,6 +373,38 @@ fn isolation_satisfied(check: &AcceptanceCriterion, proof: &VerificationEvidence
 mod tests {
     use super::*;
     use crate::ports::ToolIntent;
+
+    #[test]
+    fn a_conflicted_edit_requires_a_later_effective_write() {
+        let attempt = |status, after: &str| ToolExchange {
+            intent: ToolIntent {
+                execution_id: "attempt".into(),
+                batch_id: None,
+                replay: None,
+                call: ToolCall::WriteFile {
+                    path: "entry".into(),
+                    contents: "new".into(),
+                    expected_sha256: Some("old".into()),
+                },
+                effect: Effect::Files(vec![crate::ports::FileChange {
+                    path: "entry".into(),
+                    before: Some("old".into()),
+                    after: after.into(),
+                    preserve_displaced: false,
+                }]),
+            },
+            result: ToolResult::new(status, "receipt"),
+        };
+        let mut history = vec![
+            attempt(ToolStatus::Ok, "first"),
+            attempt(ToolStatus::Conflict, "second"),
+        ];
+        assert!(unresolved_edit(&history));
+        history.push(attempt(ToolStatus::Ok, "old"));
+        assert!(unresolved_edit(&history));
+        history.push(attempt(ToolStatus::Ok, "second"));
+        assert!(!unresolved_edit(&history));
+    }
 
     #[test]
     fn a_named_check_requires_a_matching_receipt_at_the_current_snapshot() {

@@ -209,7 +209,7 @@ async fn native_to_engine_to_native_uses_one_conversation_and_one_verification()
     project.set_engine(Some(&config)).unwrap();
     assert!(
         project
-            .authorize_run(&ledger.task, &ledger.run.as_ref().unwrap().model)
+            .authorize_run(&ledger.task, &mut ledger.resume_settings().unwrap(), None)
             .is_err()
     );
     let repair = post(
@@ -236,7 +236,7 @@ async fn native_to_engine_to_native_uses_one_conversation_and_one_verification()
     assert!(next.task.allowed_commands.is_empty());
     assert!(
         project
-            .authorize_run(&next.task, &config.settings.model)
+            .authorize_run(&next.task, &mut config.settings.clone(), None)
             .unwrap()
             .is_none()
     );
@@ -246,6 +246,17 @@ async fn native_to_engine_to_native_uses_one_conversation_and_one_verification()
             .unwrap()
             .is_empty()
     );
+    let previous = next.resume_settings().unwrap();
+    let mut requested = previous.clone();
+    requested.budget.seconds = 3600;
+    requested.budget.steps = 100;
+    config.settings.budget.steps = 1;
+    project.set_engine(Some(&config)).unwrap();
+    project
+        .authorize_run(&next.task, &mut requested, Some(&previous))
+        .unwrap();
+    assert_eq!(requested.budget.steps, 1);
+    assert_eq!(requested.budget.seconds, 45);
     let foreign = Request::post(&url)
         .header("origin", "https://example.org")
         .header("content-type", "application/json")

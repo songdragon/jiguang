@@ -1,9 +1,8 @@
 use std::{
     env,
-    fs::File,
     io::{self, IsTerminal},
     path::Path,
-    process::Command,
+    process::{Command, ExitCode},
     time::Duration,
 };
 
@@ -32,7 +31,7 @@ use jiguang_platform::{
         sqlite::SqliteStore,
     },
     tools::WorkspaceTools,
-    workspace::Workspace,
+    workspace::{Workspace, WorktreeGuard},
 };
 use tokio::time::Instant;
 
@@ -45,7 +44,7 @@ use crate::{
     ThinkingChoice, inspection, render, task_file::TaskContract,
 };
 
-pub(crate) async fn dispatch(cli: Cli) -> Result<Option<RunOutcome>, String> {
+pub(crate) async fn dispatch(cli: Cli) -> Result<ExitCode, String> {
     // Give the TUI its native terminal/signal lifecycle, independent of model execution.
     match cli.action {
         Action::Workbench(command) => return native(command, cli.workspace, cli.data_dir).await,
@@ -69,8 +68,11 @@ pub(crate) async fn dispatch(cli: Cli) -> Result<Option<RunOutcome>, String> {
     let result = dispatch_with_control(cli, &work).await;
     listener.abort();
     match result {
-        Err(_) if work.cancel.is_cancelled() => Ok(Some(early_stop(WorkStop::Cancelled))),
-        result => result,
+        Err(_) if work.cancel.is_cancelled() => Ok(ExitCode::from(130)),
+        Ok(None | Some(RunOutcome::Completed)) => Ok(ExitCode::SUCCESS),
+        Ok(Some(RunOutcome::Cancelled)) => Ok(ExitCode::from(130)),
+        Ok(Some(_)) => Ok(ExitCode::FAILURE),
+        Err(error) => Err(error),
     }
 }
 
@@ -78,14 +80,13 @@ async fn native(
     command: baize_cli::Cli,
     workspace: Option<std::path::PathBuf>,
     data: Option<std::path::PathBuf>,
-) -> Result<Option<RunOutcome>, String> {
+) -> Result<ExitCode, String> {
     if workspace.is_some() || data.is_some() {
         return Err("Start the workbench from your repository. Use its --path option where available and JIGUANG_DATA_DIR for project and session data.".into());
     }
     baize_cli::dispatch_with_engine(command, Some(workbench_run))
         .await
-        .map_err(|e| format!("{e:#}"))?;
-    Ok(None)
+        .map_err(|e| format!("{e:#}"))
 }
 
 async fn dispatch_with_control(cli: Cli, work: &WorkControl) -> Result<Option<RunOutcome>, String> {
@@ -676,21 +677,29 @@ async fn execute_runs(
     workspace: &Workspace,
     store: &mut SqliteStore,
     ledger: &mut Ledger,
-    options: NewRun,
+    mut options: NewRun,
     max_runs: u8,
     work: &WorkControl,
 ) -> Result<RunOutcome, String> {
     // Daemon turns use their prefixed event ID as task ID, including CLI resumes.
     if ledger.task.id.starts_with("evt_") {
         let project = jiguang_project::Project::open(workspace)?;
-        store.set_pricing(project.authorize_run(&ledger.task, &options.settings.model)?)?;
+        if max_runs != 1 {
+            return Err(
+                "Workbench authorization covers one run per invocation. Use --max-runs 1.".into(),
+            );
+        }
+        let previous = ledger.resume_settings();
+        store.set_pricing(project.authorize_run(
+            &ledger.task,
+            &mut options.settings,
+            previous.as_ref(),
+        )?)?;
     }
     let start = ledger.history.len();
-    let result = drive_runs(workspace, store, ledger, options, max_runs, work).await?;
-    if !work.cancel.is_cancelled() {
-        jiguang_project::Project::capture_run(workspace, ledger, start, work).await?;
-    }
-    Ok(result)
+    let result = drive_runs(workspace, store, ledger, options, max_runs, work).await;
+    jiguang_project::Project::capture_run(workspace, ledger, start, work).await?;
+    result
 }
 
 async fn drive_runs(
@@ -1027,7 +1036,7 @@ async fn drive(
     result
 }
 
-fn acquire(workspace: &Workspace) -> Result<File, String> {
+fn acquire(workspace: &Workspace) -> Result<WorktreeGuard, String> {
     let guard = workspace
         .lock()?
         .ok_or("Another Jiguang run holds this Git workspace.")?;

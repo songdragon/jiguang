@@ -61,6 +61,18 @@ impl CompletionAttempt<'_> {
                 Ok(snapshot) => snapshot,
                 Err(outcome) => return Ok(FinishDecision::End(outcome)),
             };
+        self.evaluate_evidence(ledger, store, run, snapshot, message, &mut control.on_event)
+    }
+
+    fn evaluate_evidence(
+        self,
+        ledger: &mut Ledger,
+        store: &mut impl EventStore,
+        run: &Run,
+        snapshot: Snapshot,
+        message: String,
+        observe: &mut impl FnMut(&Envelope),
+    ) -> Result<FinishDecision, String> {
         // Triggered checks can settle on a newer snapshot than the model saw.
         if run.profile.uses_solution() && solution::delivery_pending(ledger, &snapshot, run.profile)
         {
@@ -70,7 +82,7 @@ impl CompletionAttempt<'_> {
         }
         let gaps = completion::gaps(&ledger.task, &ledger.history, &snapshot);
         if gaps.is_empty() && !self.verified_resume && ledger.unresolved_edit() {
-            let reason = "A source edit failed without a confirmed repair. A generic check cannot prove the requested change. Read the current target, apply the corrected edit and verify again.";
+            let reason = "A source edit failed without a confirmed repair. Passing checks alone cannot prove the requested change. Read the current target, apply the corrected edit and verify again.";
             return Ok(
                 if ledger.run_attempts < run.budget.steps && self.retries.allow_feedback(1) {
                     FinishDecision::again(reason)
@@ -91,33 +103,43 @@ impl CompletionAttempt<'_> {
                 missing_checks: gaps.clone(),
                 candidate: message.clone(),
             },
-            &mut control.on_event,
+            observe,
         )?;
-        if missing.is_empty() && (!run.review_before_completion || self.review_snapshot.is_some()) {
-            return Ok(FinishDecision::End((RunOutcome::Completed, message)));
+        Ok(self.verdict(run, ledger.run_attempts, &gaps, message))
+    }
+
+    fn verdict(
+        self,
+        run: &Run,
+        attempts: u64,
+        gaps: &[completion::MissingCheck],
+        message: String,
+    ) -> FinishDecision {
+        if gaps.is_empty() && (!run.review_before_completion || self.review_snapshot.is_some()) {
+            return FinishDecision::End((RunOutcome::Completed, message));
         }
-        if missing.is_empty() {
-            return Ok(FinishDecision::again(
+        if gaps.is_empty() {
+            return FinishDecision::again(
                 "Passing checks are current. Review the task contract on the resulting workspace before finishing.",
-            ));
+            );
         }
         let explanation = gaps
             .iter()
             .map(|check| format!("{} ({})", check.criterion_id, check.reason))
             .collect::<Vec<_>>()
             .join(", ");
-        if ledger.run_attempts == run.budget.steps || !self.retries.allow_feedback(missing.len()) {
-            return Ok(FinishDecision::end(
+        if attempts == run.budget.steps || !self.retries.allow_feedback(gaps.len()) {
+            return FinishDecision::end(
                 RunOutcome::Blocked,
                 format!(
                     "Completion requires passing checks: {}. Model reported: {message}",
                     explanation
                 ),
-            ));
+            );
         }
-        Ok(FinishDecision::Continue(format!(
+        FinishDecision::Continue(format!(
             "Completion rejected. Checks still required: {explanation}. Use current failure evidence to repair before rechecking. Run verify for checks that are missing or stale."
-        )))
+        ))
     }
 }
 

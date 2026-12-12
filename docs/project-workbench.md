@@ -1,6 +1,6 @@
 # 吉光项目工作台
 
-[产品愿景](vision.md) · [架构图](architecture.md) · [源代码分工](repository-layout.md) · [验收结果](tasks/JG-0341-project-intelligence/README.md)
+[产品愿景](vision.md) · [架构图](architecture.md) · [源代码分工](repository-layout.md) · [验收结果](tasks/JG-0342-workbench-reliability/README.md)
 
 ## 每天从哪里开始
 
@@ -89,6 +89,10 @@ target/debug/jiguang workbench
 target/debug/jiguang daemon
 ```
 
+升级时先等在途任务结束，再用同一版本重启守护进程和客户端。`workbench ask` 默认从调用者的当前目录确定 Git 根目录，`--path` 的相对路径也在客户端解析。服务端 `/workspaces` 只接受绝对目录。客户端在创建会话前核对服务返回的项目根目录。
+
+自动化脚本应同时读取 JSON 和退出码。收到结构化回执时，`turn_status` 为 `completed` 返回 0，`failed` 返回 1，`canceled` 返回 130，结果未确认或缺少可识别状态返回 3。吉光入口的参数或调用错误返回 2。遇到未确认结果先核对原回合和工作树，避免重复写入。退出码 0 只表示回合完成。项目检查见 `project_checks`，交付判断用 `project gate`。
+
 保留原有白泽会话、路由、权限、上下文管理、交接、配置和适配器。原生交互按实际入口运行，Codex 使用 app-server，Antigravity 与 OpenCode 使用各自已支持的命令行能力。不能由此推断桌面应用已接入。TUI 中 Tab 选择原生目标或内置吉光，Ctrl-H 预览交接，Ctrl-Y 确认，Ctrl-X 停止当前执行，F1 查看帮助。原生会话依赖厂商可用性及登录状态。
 
 | TUI 输入 | 结果 |
@@ -127,6 +131,8 @@ target/debug/jiguang workbench
 
 每个登记版本单独授权内置引擎。`enable` 允许显式工作请求使用该模型、工作树编辑工具和已登记检查，未授予任意 shell。`deny` 策略仍然有效。`project engine disable` 撤销该授权。变更模型可在两轮之间重新 `enable`，下轮获得新任务，主会话和项目历史保留。需要精确恢复旧任务时，用 `status <回合ID>` 核对再用 `resume <回合ID>`，授权、模型和项目版本仍需匹配。
 
+恢复工作台的 `evt_` 任务时，执行策略也必须匹配。每次调用只允许 `--max-runs 1`，一个 Run 内可以有多次模型请求和工具调用。上次设置、本次命令行与当前授权取更严格的限制，涵盖单轮步数、工具数、时限、单次请求超时和输入输出上限、已配置的上下文窗口以及任务 token 上限。任务累计用量继续从账本读取，不能通过恢复重置。计量范围变化时应启动新的 `/work`。独立 CLI 任务仍可按原规则自动续跑。
+
 ### API 价格与停机条件
 
 工作台内使用远端模型必须同时提供本机审阅过的价格文件。下例是虚构单价，仅演示格式。金额是币种单位的十亿分之一，单价按每个 token 计，缓存写入按普通输入计。`currency` 为三位大写字母，累计限额与普通输入、输出单价为正整数，缓存读单价非负且不超过普通输入。
@@ -164,11 +170,27 @@ target/debug/jiguang project review
 target/debug/jiguang project gate
 ```
 
-内置自适应循环编辑已有空文件时，先读文件，再以其 SHA 和一条空 `old` 的 `apply_patch` 初始化。不存在的文件使用 `create_file`。只有通用命令时，未修复的写入错误会阻止直接收尾。行为测试仍按用户登记的标准判断，建议直接覆盖可观察的入口。
+内置自适应循环编辑已有空文件时，先读文件，再以其 SHA 和一条空 `old` 的 `apply_patch` 初始化。不存在的文件使用 `create_file`。纯检查任务无需人为制造改动。只要求收尾且未开放工具时，额外的工具调用会被记录为跳过，不执行。
 
-普通 `verify` 强制重跑。`--pending` 只跳过当前同版本、同快照上已经通过的选择项。`review` 不执行模型或测试，显示候选快照、各项结论、复验命令、来源、未覆盖路径、费用和下一步。工作台保留上次执行摘要，外部修改后应通过 `/project` 刷新。`ready_for_review` 意味着当前登记项都有依据且没有未映射的变化或待核对回合。代码归属仍需审阅者判断。
+`all_registered_passed` 只说明登记的检查通过。旧代码也可能满足检查。若内置任务出现未修复的源码写入失败或冲突，`project review` 会在 `unresolved_edits` 列出相应任务 ID，`gate` 给出数量。用 `status <任务ID>` 核对，再 `resume <任务ID>` 修正。已取得文件版本的目标需要有后续同路径的实际改动。内容不变的写入、其他任务成功或单独重跑检查都不能消除该记录。修正后需在新快照复验。该记录按登记版本和任务保存，升级时不会扫描所有旧账本补录。
 
-`gate` 输出不含源码、命令或日志的 JSON。当前工作树锁可用、快照稳定、所有登记项均通过、无未映射改动及未决回合时才返回 0。可在同一隔离环境的 CI 步骤中先登记、复验再运行门禁。门禁关注工作树相对 HEAD 的变化，不能代替跨提交的 PR 差异检查或给另一台机器签发证明。
+普通 `verify` 强制重跑。`--pending` 只跳过当前同版本、同快照上已经通过的选择项。`review` 不执行模型或测试，显示候选快照、各项结论、复验命令、来源、未覆盖路径、费用和下一步。工作台保留上次执行摘要，外部修改后应通过 `/project` 刷新。`ready_for_review` 意味着当前登记项都有依据且没有未映射的变化、待核对回合或未修复的写入。代码归属仍需审阅者判断。
+
+`gate` 输出不含源码、命令或日志的 JSON。当前工作树锁可用、快照稳定、所有登记项均通过、无未映射改动、未决回合及未修复写入时才返回 0。可在同一隔离环境的 CI 步骤中先登记、复验再运行门禁。
+
+### 审阅包含已提交修改的分支
+
+默认按 HEAD 检查本地变化。若要覆盖已经提交的代码，在以下四个命令中指定同一个基准提交。示例检查上一次提交以来的变化。评审整个分支时可将第一行换成 `BASE=$(git merge-base origin/main HEAD)`，并确认目标分支和历史在本机可用。
+
+```sh
+BASE=$(git rev-parse HEAD~1)
+target/debug/jiguang project impact --base "$BASE"
+target/debug/jiguang project verify changed --base "$BASE"
+target/debug/jiguang project review --base "$BASE"
+target/debug/jiguang project gate --base "$BASE"
+```
+
+每条命令把基准解析为完整提交 ID，合并基准到索引、索引到工作树的变更和未忽略的新文件。改名同时检查旧路径和新路径。无效基准直接报错。`impact` 的手工路径与 `--base` 互斥。吉光不自动选择分支分叉点。`verify changed` 仅运行受影响项，门禁仍要求所有登记项在当前快照通过，缺少其他证据时用 `project verify all --pending` 补齐。
 
 ## 证据和恢复
 

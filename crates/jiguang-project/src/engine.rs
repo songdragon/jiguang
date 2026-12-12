@@ -4,7 +4,7 @@ use crate::{NativeTurn, Project, Report};
 use jiguang_core::{
     model::ModelBinding,
     ports::WorkControl,
-    run::{RunOutcome, RunReport, RunSettings},
+    run::{Budget, RunOutcome, RunReport, RunSettings, TaskTokenLimits},
     task::Task,
 };
 use jiguang_platform::{
@@ -132,7 +132,8 @@ impl Project {
     pub fn authorize_run(
         &self,
         task: &Task,
-        model: &ModelBinding,
+        settings: &mut RunSettings,
+        previous: Option<&RunSettings>,
     ) -> Result<Option<Price>, String> {
         if self.store.bound(&task.id)? != Some(self.revision) || task.revision != 1 {
             return Err(
@@ -141,12 +142,116 @@ impl Project {
             );
         }
         let config = self.engine()?.ok_or("Workbench engine is disabled.")?;
-        if config.settings.model != *model {
+        if config.settings.model != settings.model || config.settings.profile != settings.profile {
             return Err(
-                "Select this model with project engine enable before resuming the workbench task."
+                "Select this model and profile with project engine enable before resuming the workbench task."
                     .into(),
             );
         }
+        // CLI overrides can narrow a grant, never reset prior task ceilings.
+        if let Some(saved) = previous {
+            restrict(&mut settings.budget, &saved.budget)?;
+        }
+        restrict(&mut settings.budget, &config.settings.budget)?;
         Ok(config.pricing)
+    }
+}
+
+fn restrict(requested: &mut Budget, cap: &Budget) -> Result<(), String> {
+    if requested.uses_task_token_budget() != cap.uses_task_token_budget() {
+        return Err("The workbench token accounting scope changed. Start a new /work task.".into());
+    }
+    requested.steps = requested.steps.min(cap.steps);
+    requested.tools = requested.tools.min(cap.tools);
+    requested.seconds = requested.seconds.min(cap.seconds);
+    requested.request_seconds = requested.request_seconds.min(cap.request_seconds);
+    requested.input_bytes = requested.input_bytes.min(cap.input_bytes);
+    requested.output_tokens = requested.output_tokens.min(cap.output_tokens);
+    requested.tokens = requested.tokens.min(cap.tokens);
+    if let Some(limit) = cap.task_tokens {
+        requested.task_tokens = Some(requested.task_tokens.unwrap_or(limit).min(limit));
+    }
+    if let Some(limit) = cap.task_token_limits {
+        let current = requested.task_token_limits.unwrap_or(limit);
+        requested.task_token_limits = Some(TaskTokenLimits {
+            input_tokens: current.input_tokens.min(limit.input_tokens),
+            output_tokens: current.output_tokens.min(limit.output_tokens),
+            input_margin_bps: current.input_margin_bps.max(limit.input_margin_bps),
+        });
+    }
+    if let Some(window) = cap.model_policy.as_ref().and_then(|p| p.window)
+        && let Some(policy) = requested.model_policy.take()
+    {
+        requested.model_policy = Some(policy.with_configured_window(window.context_tokens));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn workbench_intersects_grants_without_replenishing_cumulative_caps() {
+        let mut requested = Budget {
+            steps: 8,
+            tools: 2,
+            task_tokens: Some(4000),
+            task_token_limits: Some(TaskTokenLimits {
+                input_tokens: 900,
+                output_tokens: 400,
+                input_margin_bps: Some(250),
+            }),
+            ..Budget::default()
+        };
+        let grant = Budget {
+            steps: 1,
+            tools: 4,
+            seconds: 20,
+            request_seconds: 10,
+            tokens: 900,
+            input_bytes: 2000,
+            output_tokens: 300,
+            task_tokens: Some(3000),
+            task_token_limits: Some(TaskTokenLimits {
+                input_tokens: 800,
+                output_tokens: 500,
+                input_margin_bps: Some(500),
+            }),
+            ..Budget::default()
+        };
+        restrict(&mut requested, &grant).unwrap();
+        assert_eq!(
+            (
+                requested.steps,
+                requested.tools,
+                requested.seconds,
+                requested.request_seconds
+            ),
+            (1, 2, 20, 10)
+        );
+        assert_eq!(
+            (
+                requested.tokens,
+                requested.input_bytes,
+                requested.output_tokens
+            ),
+            (900, 2000, 300)
+        );
+        assert_eq!(requested.task_tokens, Some(3000));
+        let limits = requested.task_token_limits.unwrap();
+        assert_eq!(
+            (
+                limits.input_tokens,
+                limits.output_tokens,
+                limits.input_margin_bps
+            ),
+            (800, 400, Some(500))
+        );
+        let mut switched = grant;
+        switched.model_policy = Some(jiguang_core::model_policy::ModelContextPolicy::resolve(
+            &ModelBinding::Fake { script: "x".into() },
+        ));
+        assert!(restrict(&mut requested, &switched).is_err());
     }
 }

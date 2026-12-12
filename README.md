@@ -2,7 +2,7 @@
 
 吉光是一个本地优先的软件工程工作台。项目持续保存目标、行为、设计依据、代码范围与检查历史。可以只用 Codex，也可以在白泽原生工作台切换执行者，或直接运行吉光的多模型循环。两条路径都能使用同一份项目行为定义。
 
-[项目工作台与命令](docs/project-workbench.md) · [产品愿景](docs/vision.md) · [技术架构](docs/architecture.md) · [当前验收](docs/tasks/JG-0341-project-intelligence/README.md)
+[项目工作台与命令](docs/project-workbench.md) · [产品愿景](docs/vision.md) · [技术架构](docs/architecture.md) · [当前验收](docs/tasks/JG-0342-workbench-reliability/README.md)
 
 ## 从这个仓库开始
 
@@ -79,7 +79,7 @@ target/debug/jiguang resume --input "空配置应使用默认值"
 - Ctrl-C 或 SIGTERM 取消当前运行。恢复会先对账已记账的文件写入。模型凭据缺失时仍可完成本地对账，后续模型步骤等待凭据恢复。对于结果无法确认的中断操作，检查工作区和进程状态后可用 `resume --acknowledge-uncertain` 继续。 [中断对账验收](docs/tasks/foundations/README.md#cli-任务与续跑)
 - 如果首次扫描工作区时被取消、超时，或启动时缺少模型凭据，原任务会保留初始模型、Profile 和预算。处理阻碍后用 `resume` 继续，可通过 `--timeout` 等选项调整预算。`status --json` 的 `initial_run_settings` 可查看首轮启动配置。
 - `--max-steps`、`--max-tools`、`--timeout`、`--request-timeout`、`--max-input-bytes` 和 `--max-output-tokens` 控制单次运行。新建远端任务用 `--max-tokens` 设置任务累计上限。沿用旧单轮限额的续跑，用同一选项调整单轮额度。请求前预留估算的输入与输出额度，回执后按实际用量结算。缺失用量时保留预留，服务回执越界时记录差额并结束本 Run。
-- `run` 和 `resume` 可用 `--max-runs N` 在同一调用中续跑长任务，默认一轮，最多 20 轮。单轮额度用尽、有新进展且副作用均已结算时，同一任务可开始下一轮。任务累计 token 余额不足以发送请求时，自动续跑结束。需要提高累计上限时，显式执行 `resume --max-tokens N`。
+- 独立命令 `run` 和 `resume` 可用 `--max-runs N` 在同一调用中续跑长任务，默认一轮，最多 20 轮。单轮额度用尽、有新进展且副作用均已结算时，同一任务可开始下一轮。任务累计 token 余额不足以发送请求时，自动续跑结束。需要提高累计上限时，显式执行 `resume --max-tokens N`。工作台创建的 `evt_` 任务单次恢复只允许一个 Run，且受原任务和当前项目授权共同限制。
 - 如果当前快照只剩登记的格式检查失败，可用 `resume --format-on-closeout CHECK_ID --allow-command JSON_ARGV` 授权对应的单文件 `rustfmt` 并复验。该路径使用本地工具和时间额度，在模型 token 余额为零或凭据暂不可用时也可运行。 [额度耗尽时的收尾](docs/tasks/foundations/README.md#cli-任务与续跑) · [凭据缺失时的收尾](docs/tasks/foundations/README.md#cli-任务与续跑)
 - 模型服务返回 429 或 503 且带有效 `Retry-After` 时，吉光按服务提示和本地退避中较长的时间等待。运行预算容不下再次请求时结束当前 Run，已完成的工作可通过 `resume` 续跑。
 

@@ -35,6 +35,9 @@ pub async fn create_workspace(
     State(state): State<AppState>,
     Json(request): Json<CreateWorkspaceRequest>,
 ) -> (StatusCode, Json<serde_json::Value>) {
+    if !request.path.is_absolute() || !request.path.is_dir() {
+        return bad_request("Workspace must be an absolute directory on this host.");
+    }
     let status = match baize_workspace::inspect(&request.path) {
         Ok(status) => status,
         Err(error) => return bad_request(&error.to_string()),
@@ -50,6 +53,9 @@ pub async fn create_workspace(
             .unwrap_or_else(|| "workspace".to_string())
     });
     let root = status.git_root.clone().unwrap_or(status.root.clone());
+    if !status.root.starts_with(&root) {
+        return bad_request("Git root does not contain the requested directory.");
+    }
 
     if let Some((workspace, project)) = match with_store(&state, |store| {
         let Some(mut project) = store.get_project_by_root(&root)? else {

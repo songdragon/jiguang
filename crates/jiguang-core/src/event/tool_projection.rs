@@ -59,6 +59,11 @@ impl Ledger {
                 .into_iter()
                 .take(crate::tool_validation::PROJECTED_ISSUES)
                 .collect();
+            // A no-tools closeout asks only for a verdict. Preserve unsolicited
+            // calls in the transcript without treating them as failed work.
+            if self.completion_only {
+                result.status = ToolStatus::Skipped;
+            }
             self.history.push(ToolExchange {
                 intent: ToolIntent {
                     execution_id: format!("{id}:{index}"),

@@ -17,9 +17,15 @@ pub(crate) enum Command {
     /// Print a reviewable catalog draft for indexed Rust library tests. No grants.
     Suggest { query: Option<String> },
     /// Emit a redacted snapshot gate for CI. Non-zero unless mapped and verified.
-    Gate,
+    Gate {
+        #[arg(long, value_name = "COMMIT")]
+        base: Option<String>,
+    },
     /// Rebuild a review packet from the current worktree, without model or test calls.
-    Review,
+    Review {
+        #[arg(long, value_name = "COMMIT")]
+        base: Option<String>,
+    },
     /// Pin reviewed behavior definitions in private storage. No commands run.
     Register {
         file: PathBuf,
@@ -33,7 +39,11 @@ pub(crate) enum Command {
         json: bool,
     },
     /// Explain changed paths, or simulate a list of repository-relative paths.
-    Impact { paths: Vec<String> },
+    Impact {
+        paths: Vec<String>,
+        #[arg(long, conflicts_with = "paths", value_name = "COMMIT")]
+        base: Option<String>,
+    },
     /// Trace a file back to requirements, decisions and downstream checks.
     Why { path: String },
     /// Show the exact current project brief for an agent (ID, changed, all).
@@ -43,6 +53,8 @@ pub(crate) enum Command {
     },
     /// Run registered checks without a model, in an isolated candidate copy.
     Verify {
+        #[arg(long, value_name = "COMMIT")]
+        base: Option<String>,
         /// Reuse passes for the identical snapshot and catalog revision.
         #[arg(long)]
         pending: bool,
@@ -171,8 +183,10 @@ pub(crate) async fn dispatch(
     let project = Project::open(workspace)?;
     match command {
         Command::Engine(command) => configure(&project, command)?,
-        Command::Gate => return gate(&project, work).await,
-        Command::Review => print_json(&project.review(&project.gate_report(work).await?, work)?)?,
+        Command::Gate { base } => return gate(&project, base.as_deref(), work).await,
+        Command::Review { base } => {
+            print_json(&project.review(&project.gate_since(base.as_deref(), work).await?, work)?)?
+        }
         Command::Status { json } => display(&project, &project.report(work).await?, json)?,
         Command::Show { revision } => {
             print_json(&project.definition(revision.unwrap_or(project.revision()))?)?
@@ -187,24 +201,9 @@ pub(crate) async fn dispatch(
             selector,
             json,
             pending,
+            base,
         } => {
-            let before = project.report(work).await?;
-            let ids = project.selected(&before, &selector)?;
-            let after = if pending {
-                project
-                    .verify_pending(&selector, &before.snapshot, work)
-                    .await?
-            } else {
-                project.verify(&selector, &before.snapshot, work).await?
-            };
-            display(&project, &after, json)?;
-            if after
-                .checks
-                .iter()
-                .any(|check| ids.contains(&check.id) && check.state != State::Passed)
-            {
-                return Ok(Some(RunOutcome::Blocked));
-            }
+            return verify(&project, &selector, base.as_deref(), pending, json, work).await;
         }
         Command::Reconcile {
             turn,
@@ -222,6 +221,36 @@ pub(crate) async fn dispatch(
     Ok(None)
 }
 
+async fn verify(
+    project: &Project,
+    selector: &str,
+    base: Option<&str>,
+    pending: bool,
+    json: bool,
+    work: &WorkControl,
+) -> Result<Option<RunOutcome>, String> {
+    let before = project.report_since(base, work).await?;
+    let ids = project.selected(&before, selector)?;
+    let after = project
+        .verify_since(
+            selector,
+            &before.snapshot,
+            before.base.as_deref(),
+            pending,
+            work,
+        )
+        .await?;
+    display(project, &after, json)?;
+    if after
+        .checks
+        .iter()
+        .any(|check| ids.contains(&check.id) && check.state != State::Passed)
+    {
+        return Ok(Some(RunOutcome::Blocked));
+    }
+    Ok(None)
+}
+
 async fn inspect(command: Command, ws: &Workspace, work: &WorkControl) -> Result<(), String> {
     let index = Knowledge::load(ws, work).await?;
     let project = Project::registered(ws)?;
@@ -229,16 +258,17 @@ async fn inspect(command: Command, ws: &Workspace, work: &WorkControl) -> Result
         Command::Index => print_json(&index.summary()),
         Command::Trace { query } => print_json(&index.trace(ws, &query, project.as_ref(), work)?),
         Command::Suggest { query } => print_json(&index.suggest(query.as_deref())?),
-        Command::Impact { paths } => {
-            let paths = if paths.is_empty() {
-                ws.changed_paths(work)?
+        Command::Impact { paths, base } => {
+            let (base, paths) = if paths.is_empty() {
+                ws.changes_since(base.as_deref(), work)?
             } else {
-                paths
+                (None, paths)
             };
             let mut result = match project.as_ref() {
                 Some(p) => serde_json::to_value(p.impact(&paths)?).map_err(|e| e.to_string())?,
                 None => serde_json::json!({"direct":{},"downstream":{},"unmapped":paths}),
             };
+            result["base"] = serde_json::json!(base);
             result["advisory"] = index.inferred(&paths, project.as_ref());
             print_json(&result)
         }
@@ -260,16 +290,20 @@ pub(crate) async fn today(
     Ok(None)
 }
 
-async fn gate(project: &Project, work: &WorkControl) -> Result<Option<RunOutcome>, String> {
-    let report = project.gate_report(work).await?;
+async fn gate(
+    project: &Project,
+    base: Option<&str>,
+    work: &WorkControl,
+) -> Result<Option<RunOutcome>, String> {
+    let report = project.gate_since(base, work).await?;
     let checks=report.checks.iter().map(|c|serde_json::json!({"id":c.id,"state":c.state,"attempt":c.last.as_ref().map(|a|a.sequence)})).collect::<Vec<_>>();
     let rules =
         serde_json::to_vec(&project.definition(report.revision)?).map_err(|e| e.to_string())?;
-    let passed = report.all_registered_passed && report.impact.unmapped.is_empty();
+    let passed = report.ready_for_review();
     print_json(
-        &serde_json::json!({"passed":passed,"snapshot":report.snapshot,"revision":report.revision,
+        &serde_json::json!({"passed":passed,"base":report.base,"snapshot":report.snapshot,"revision":report.revision,
         "catalog_sha256":jiguang_platform::storage::artifacts::sha256(&rules),"checks":checks,
-        "unmapped":report.impact.unmapped.len(),"unresolved":report.pending_turn.is_some()}),
+        "unmapped":report.impact.unmapped.len(),"unresolved":report.pending_turn.is_some() || !report.unresolved_edits.is_empty(),"unresolved_edits":report.unresolved_edits.len()}),
     )?;
     Ok((!passed).then_some(RunOutcome::Blocked))
 }

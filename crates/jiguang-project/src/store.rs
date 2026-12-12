@@ -49,6 +49,8 @@ impl Store {
             fingerprint TEXT NOT NULL, receipt TEXT);
           CREATE INDEX IF NOT EXISTS attempts_by_behavior ON attempts(behavior,id);
           CREATE TABLE IF NOT EXISTS tasks(task TEXT PRIMARY KEY, revision INTEGER NOT NULL);
+          CREATE TABLE IF NOT EXISTS edit_blocks(
+            task TEXT PRIMARY KEY, revision INTEGER NOT NULL);
           CREATE TABLE IF NOT EXISTS verify_policy(revision INTEGER PRIMARY KEY);
           CREATE TABLE IF NOT EXISTS engine_policy(slot INTEGER PRIMARY KEY CHECK(slot=1), revision INTEGER NOT NULL, settings TEXT NOT NULL);
           CREATE TABLE IF NOT EXISTS native(slot INTEGER PRIMARY KEY CHECK(slot=1), turn TEXT NOT NULL);
@@ -75,6 +77,33 @@ impl Store {
         }
         tx.commit().map_err(err)?;
         Ok(revision)
+    }
+
+    // Separate from verifier receipts: a manual recheck must not erase a
+    // refused edit. Only the owning task may report its correction.
+    pub(crate) fn record_edit_state(
+        &self,
+        rev: u64,
+        task: &str,
+        unresolved: bool,
+    ) -> Result<(), String> {
+        let sql = if unresolved {
+            "INSERT OR REPLACE INTO edit_blocks(task,revision) VALUES(?1,?2)"
+        } else {
+            "DELETE FROM edit_blocks WHERE task=?1 AND revision=?2"
+        };
+        self.0.execute(sql, params![task, rev]).map_err(err)?;
+        Ok(())
+    }
+
+    pub(crate) fn blocked_edits(&self, rev: u64) -> Result<Vec<String>, String> {
+        self.0
+            .prepare("SELECT task FROM edit_blocks WHERE revision=? ORDER BY task")
+            .map_err(err)?
+            .query_map([rev], |row| row.get(0))
+            .map_err(err)?
+            .collect::<rusqlite::Result<_>>()
+            .map_err(err)
     }
 
     pub(crate) fn auto(&self, rev: u64) -> Result<bool, String> {

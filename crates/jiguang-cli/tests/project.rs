@@ -168,3 +168,71 @@ fn agent_and_model_free_cli_share_the_same_project_receipts() {
     assert_eq!(rechecked["checks"][0]["last"]["source"], "resume");
     assert_eq!(invoke(&["project", "gate"]).status.code(), Some(1));
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn base_keeps_committed_changes_in_verification_review_and_gate() {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = dir.path().join("repo");
+    fs::create_dir(&repo).unwrap();
+    let git = |args: &[&str]| {
+        let result = Command::new("git")
+            .current_dir(&repo)
+            .args([
+                "-c",
+                "user.name=Fixture",
+                "-c",
+                "user.email=fixture@example.test",
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "core.hooksPath=/dev/null",
+            ])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(result.status.success(), "{result:?}");
+        String::from_utf8(result.stdout).unwrap().trim().to_owned()
+    };
+    git(&["init", "-q", "--template="]);
+    fs::write(repo.join("old"), "content").unwrap();
+    git(&["add", "."]);
+    git(&["commit", "-qm", "base"]);
+    let base = git(&["rev-parse", "HEAD"]);
+    git(&["mv", "old", "entry"]);
+    git(&["commit", "-qm", "move"]);
+    let spec = dir.path().join("rules");
+    fs::write(&spec,json!({"version":1,"objective":"Check entry","behaviors":[{"id":"main","paths":["entry"],"requirement":"wired","decision":"must exist","argv":["/bin/test","-s","entry"]}]}).to_string()).unwrap();
+    let run = |args: &[&str], code: i32| {
+        let output = Command::new(env!("CARGO_BIN_EXE_jiguang"))
+            .current_dir(&repo)
+            .env("JIGUANG_DATA_DIR", dir.path().join("data"))
+            .arg("project")
+            .args(args)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(code), "{output:?}");
+        serde_json::from_slice::<Value>(&output.stdout).unwrap_or(Value::Null)
+    };
+    run(&["register", spec.to_str().unwrap()], 0);
+    let checked = run(&["verify", "changed", "--base", "HEAD~1", "--json"], 0);
+    assert_eq!(checked["base"], base);
+    assert_eq!(checked["changed_paths"], json!(["entry", "old"]));
+    assert_eq!(checked["checks"][0]["state"], "passed");
+    assert_eq!(run(&["gate"], 0)["passed"], true);
+    let gate = run(&["gate", "--base", &base], 1);
+    assert_eq!(gate["unmapped"], 1);
+    assert_eq!(gate["base"], base);
+    assert_eq!(
+        run(&["review", "--base", &base], 0)["unmapped"],
+        json!(["old"])
+    );
+    fs::write(repo.join("staged"), "s").unwrap();
+    git(&["add", "staged"]);
+    fs::write(repo.join("untracked"), "u").unwrap();
+    let impact = run(&["impact", "--base", &base], 0);
+    assert_eq!(impact["unmapped"], json!(["old", "staged", "untracked"]));
+    run(&["gate", "--base", "does-not-exist"], 2);
+    run(&["verify", "changed", "--base", "missing"], 2);
+    run(&["impact", "--base", "HEAD", "entry"], 2);
+}

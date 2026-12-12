@@ -53,7 +53,13 @@ pub struct Report {
     pub objective: String,
     pub snapshot: Snapshot,
     pub impact: Impact,
+    #[serde(default)]
+    pub base: Option<String>,
+    #[serde(default)]
+    pub changed_paths: Vec<String>,
     pub pending_turn: Option<String>,
+    #[serde(default)]
+    pub unresolved_edits: Vec<String>,
     pub checks: Vec<Finding>,
     /// Only a statement about registered behavior. Never a readiness or merge decision.
     pub all_registered_passed: bool,
@@ -62,12 +68,13 @@ pub struct Report {
 impl Project {
     /// Local review projection. Exclude raw logs and model credentials.
     pub fn review(&self, r: &Report, work: &WorkControl) -> Result<serde_json::Value, String> {
+        work.check()?;
         if self.revision != r.revision {
             return Err("Refresh the project definition.".into());
         }
-        let status = if r.pending_turn.is_some() {
+        let status = if r.pending_turn.is_some() || !r.unresolved_edits.is_empty() {
             "unresolved"
-        } else if r.all_registered_passed && r.impact.unmapped.is_empty() {
+        } else if r.ready_for_review() {
             "ready_for_review"
         } else if r.checks.iter().any(|c| c.state == State::Passed) {
             "partial"
@@ -81,14 +88,23 @@ impl Project {
         })).collect::<Vec<_>>();
         Ok(
             serde_json::json!({"status":status,"objective":r.objective,"snapshot":r.snapshot,"revision":r.revision,
-            "next":r.next_action(),"checks":checks,"unmapped":r.impact.unmapped,"execution":r.pending_turn,
-            "engine":self.engine_status()?,"billing":self.billing()?,"changed_paths":self.workspace.changed_paths(work)?,
+            "next":r.next_action(),"checks":checks,"unmapped":r.impact.unmapped,"execution":r.pending_turn,"unresolved_edits":r.unresolved_edits,
+            "engine":self.engine_status()?,"billing":self.billing()?,"base":r.base,"changed_paths":r.changed_paths,
             "attribution":"mixed_or_unknown"}),
         )
     }
     pub async fn report(&self, work: &WorkControl) -> Result<Report, String> {
+        self.report_since(None, work).await
+    }
+
+    pub async fn report_since(
+        &self,
+        base: Option<&str>,
+        work: &WorkControl,
+    ) -> Result<Report, String> {
         let snapshot = self.workspace.snapshot(work).await?;
-        let impact = self.impact(&self.workspace.changed_paths(work)?)?;
+        let (base, changed_paths) = self.workspace.changes_since(base, work)?;
+        let impact = self.impact(&changed_paths)?;
         let mut latest = self.store.latest()?;
         let pending_turn = self.store.pending()?;
         let checks: Vec<_> = self
@@ -119,7 +135,10 @@ impl Project {
             objective: self.catalog.objective.clone(),
             snapshot,
             impact,
+            base,
+            changed_paths,
             pending_turn,
+            unresolved_edits: self.store.blocked_edits(self.revision)?,
             checks,
             all_registered_passed,
         })
@@ -130,6 +149,9 @@ impl Project {
             "{} · revision {} · {}\n",
             self.catalog.objective, r.revision, r.snapshot.fingerprint
         );
+        if let Some(base) = &r.base {
+            let _ = writeln!(s, "Base: {base}");
+        }
         if let Some(id) = &r.pending_turn {
             let _ = writeln!(s, "UNRESOLVED execution {id}");
         }
@@ -202,9 +224,21 @@ impl Project {
 }
 
 impl Report {
+    pub fn ready_for_review(&self) -> bool {
+        self.all_registered_passed
+            && self.pending_turn.is_none()
+            && self.unresolved_edits.is_empty()
+            && self.impact.unmapped.is_empty()
+    }
+
     pub fn next_action(&self) -> String {
         if self.pending_turn.is_some() {
             return "Inspect the unresolved native execution before continuing.".into();
+        }
+        if let Some(task) = self.unresolved_edits.first() {
+            return format!(
+                "Unresolved edit. Inspect jiguang status {task} and resume that task to correct and verify the edit."
+            );
         }
         if let Some(check) = self.checks.iter().find(|c| c.state == State::Failed) {
             return format!(

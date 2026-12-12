@@ -5,6 +5,8 @@ use serde_json::json;
 use serde_json::Value;
 use std::io::{Read, Write};
 use std::net::TcpStream;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 mod context;
 mod project_config;
 use project_config::ProjectConfigCommand;
@@ -117,11 +119,14 @@ impl Cli {
 }
 
 /// Shared entry point for the standalone CLI and Jiguang's native workbench.
-pub async fn dispatch(cli: Cli) -> Result<()> {
+pub async fn dispatch(cli: Cli) -> Result<ExitCode> {
     dispatch_with_engine(cli, None).await
 }
 
-pub async fn dispatch_with_engine(cli: Cli, engine: Option<jiguang_project::Engine>) -> Result<()> {
+pub async fn dispatch_with_engine(
+    cli: Cli,
+    engine: Option<jiguang_project::Engine>,
+) -> Result<ExitCode> {
     if engine.is_some() {
         baize_config::use_jiguang_workbench()?;
     }
@@ -137,8 +142,9 @@ pub async fn dispatch_with_engine(cli: Cli, engine: Option<jiguang_project::Engi
             baize_daemon::run_with_engine(config, engine).await
         }
         CliAction::RunAsk(options) => {
-            print!("{}", ask_output(options)?);
-            Ok(())
+            let summary = ask_output(options)?;
+            println!("{}", serde_json::to_string_pretty(&summary)?);
+            return Ok(ask_exit_code(&summary));
         }
         CliAction::RunProjectConfig { path, command } => {
             print!("{}", project_config::output(&path, command)?);
@@ -148,7 +154,8 @@ pub async fn dispatch_with_engine(cli: Cli, engine: Option<jiguang_project::Engi
             print!("{output}");
             Ok(())
         }
-    }
+    }?;
+    Ok(ExitCode::SUCCESS)
 }
 
 fn plan_cli_action(command: Option<Command>) -> Result<CliAction> {
@@ -279,7 +286,38 @@ fn smoke_output(
     Ok(format!("{}\n", serde_json::to_string_pretty(&report)?))
 }
 
-fn ask_output(options: AskOptions) -> Result<String> {
+fn ask_exit_code(summary: &Value) -> ExitCode {
+    match summary["turn_status"].as_str() {
+        Some("completed") => ExitCode::SUCCESS,
+        Some("canceled") => ExitCode::from(130),
+        Some("failed") => ExitCode::FAILURE,
+        // Includes malformed replies. Never suggest an uncertain turn is safe to retry.
+        _ => ExitCode::from(3),
+    }
+}
+
+fn ask_root(path: &str) -> Result<PathBuf> {
+    let status = baize_workspace::inspect(path)?;
+    anyhow::ensure!(status.root.is_dir(), "Workspace must be a directory");
+    let root = status.git_root.as_ref().unwrap_or(&status.root);
+    anyhow::ensure!(
+        status.root.starts_with(root),
+        "Git root does not contain the requested directory"
+    );
+    Ok(status.git_root.unwrap_or(status.root))
+}
+
+fn checked_workspace_id<'a>(workspace: &'a Value, expected: &Path) -> Result<&'a str> {
+    let actual = workspace["project"]["root"].as_str().map(Path::new);
+    anyhow::ensure!(
+        actual == Some(expected),
+        "Daemon returned a different project root. Nothing was sent."
+    );
+    id_value(&workspace["workspace"]["id"]).context("daemon response missing workspace.id")
+}
+
+fn ask_output(options: AskOptions) -> Result<Value> {
+    let root = ask_root(&options.path)?;
     let config = baize_config::load_or_default()?;
     let client = DaemonClient {
         host: config.daemon.host,
@@ -302,17 +340,8 @@ fn ask_output(options: AskOptions) -> Result<String> {
             "Restart with the Jiguang daemon before using project commands. Nothing was sent."
         );
     }
-    let workspace = client.post_json(
-        "/workspaces",
-        json!({
-            "path": options.path.clone(),
-        }),
-    )?;
-    let workspace_id = workspace
-        .get("workspace")
-        .and_then(|workspace| workspace.get("id"))
-        .and_then(id_value)
-        .ok_or_else(|| anyhow!("daemon response missing workspace.id: {workspace}"))?;
+    let workspace = client.post_json("/workspaces", json!({"path":root}))?;
+    let workspace_id = checked_workspace_id(&workspace, &root)?;
     let mut session_body = json!({
         "workspace_id": workspace_id,
         "objective": options.prompt.clone(),
@@ -338,10 +367,7 @@ fn ask_output(options: AskOptions) -> Result<String> {
     let diff_response = client
         .get_json(&format!("/sessions/{session_id}/diff"))
         .unwrap_or_else(|error| json!({ "diff_error": error.to_string() }));
-    Ok(format!(
-        "{}\n",
-        serde_json::to_string_pretty(&ask_summary(&prompt_response, &diff_response))?
-    ))
+    Ok(ask_summary(&prompt_response, &diff_response))
 }
 
 fn require_continuity_runtime(value: &Value) -> Result<()> {
@@ -350,12 +376,21 @@ fn require_continuity_runtime(value: &Value) -> Result<()> {
     Ok(())
 }
 
+fn turn_status(response: &Value) -> Option<&str> {
+    response["turn_status"].as_str().or_else(|| {
+        // Older servers returned a terminal status without a separate turn_status.
+        response["status"]
+            .as_str()
+            .filter(|status| matches!(*status, "failed" | "canceled" | "unconfirmed"))
+    })
+}
+
 fn ask_summary(prompt_response: &Value, diff_response: &Value) -> Value {
     json!({
         "project_checks": prompt_response.get("project_checks"),
         "session_id": prompt_response.get("session_id").and_then(Value::as_str),
         "provider_id": prompt_response.get("provider_id").and_then(id_value),
-        "turn_status": prompt_response.get("turn_status").and_then(Value::as_str),
+        "turn_status": turn_status(prompt_response),
         "session_status": prompt_response.get("session_status").and_then(Value::as_str),
         "assistant_text": assistant_text(prompt_response),
         "changed_files": changed_files(diff_response),
@@ -463,13 +498,13 @@ fn parse_http_json_response(response: &str) -> Result<Value> {
         return Err(anyhow!("daemon returned {status_line} with empty body"));
     }
     let value: Value = serde_json::from_str(body).context("parse daemon JSON response")?;
+    if matches!(
+        turn_status(&value),
+        Some("failed" | "canceled" | "unconfirmed")
+    ) {
+        return Ok(value);
+    }
     if !status_line.contains(" 200 ") {
-        if matches!(
-            value.get("status").and_then(Value::as_str),
-            Some("failed" | "canceled")
-        ) {
-            return Ok(value);
-        }
         if let Some(error) = value.get("error").and_then(Value::as_str) {
             return Err(anyhow!("daemon returned {status_line}: {error}"));
         }
@@ -699,6 +734,41 @@ mod tests {
         assert_eq!(value["provider_id"], "codex");
         assert_eq!(value["prompt_skipped"], true);
         assert_eq!(value["parser_native_session_id"], "smoke_codex_session");
+    }
+
+    #[test]
+    fn ask_resolves_client_root_and_rejects_mismatched_daemon() {
+        let path = ask_root(".").unwrap();
+        assert!(path.is_absolute());
+        let response = json!({"workspace":{"id":"ws_a"},"project":{"root":path}});
+        assert_eq!(checked_workspace_id(&response, &path).unwrap(), "ws_a");
+        let other = tempfile::tempdir().unwrap();
+        assert!(checked_workspace_id(&response, other.path()).is_err());
+        assert!(ask_root("Cargo.toml").is_err());
+    }
+
+    #[test]
+    fn ask_preserves_structured_failures_and_reports_distinct_codes() {
+        for (state, code) in [("failed", 1), ("unconfirmed", 3), ("canceled", 130)] {
+            let body = json!({"turn_status":state,"error":"keep me"});
+            let raw = format!("HTTP/1.1 500 Error\r\n\r\n{body}");
+            let summary = ask_summary(&parse_http_json_response(&raw).unwrap(), &Value::Null);
+            assert_eq!(summary["error"], "keep me");
+            assert_eq!(ask_exit_code(&summary), ExitCode::from(code));
+        }
+        let legacy = parse_http_json_response(
+            "HTTP/1.1 500 Error\r\n\r\n{\"status\":\"failed\",\"error\":\"old\"}",
+        )
+        .unwrap();
+        assert_eq!(
+            ask_exit_code(&ask_summary(&legacy, &Value::Null)),
+            ExitCode::FAILURE
+        );
+        assert_eq!(ask_exit_code(&Value::Null), ExitCode::from(3));
+        assert_eq!(
+            ask_exit_code(&json!({"turn_status":"completed"})),
+            ExitCode::SUCCESS
+        );
     }
 
     #[test]

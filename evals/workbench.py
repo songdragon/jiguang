@@ -89,6 +89,53 @@ def post(port, path, body, expected=200):
         conn.close()
 
 
+def exercise_ask(base, env, spec):
+    """Authorize two different roots so the wrong destination would succeed, too."""
+    daemon_root = base / "daemon-root"
+    client_root = base / "client-root"
+    script = base / "fake.json"
+
+    def invoke(root, *args, code=0):
+        command = subprocess.run([BINARY, *args], cwd=root, env=env, timeout=30, capture_output=True)
+        assert command.returncode == code, (command.returncode, command.stdout, command.stderr)
+        return command.stdout
+
+    def enable(root, steps):
+        invoke(root, "project", "engine", "enable", "--fake-script", script, "--max-steps", str(steps))
+
+    write = dict(action="tool", call=dict(tool="write_file", path="entry", expected_sha256=None,
+                                          contents="wired\n"))
+    finish = dict(action="finish", message="Done.")
+    script.write_text(json.dumps([write, finish, finish]))
+    for root in (daemon_root, client_root):
+        root.mkdir()
+        subprocess.run(["git", "init", "--template=", "-q"], cwd=root, env=env, check=True)
+        invoke(root, "project", "register", spec)
+        enable(root, 8)
+
+    ask = ("workbench", "ask", "--provider", "jiguang", "/work entry wire the entry")
+    with daemon(daemon_root, env):
+        summary = json.loads(invoke(client_root, *ask))
+        assert summary["turn_status"] == "completed"
+        assert not (daemon_root / "entry").exists()
+        assert (client_root / "entry").read_text() == "wired\n"
+        assert json.loads(invoke(client_root, "project", "gate"))["passed"]
+        script.write_text(json.dumps([dict(action="needs_input", message="Pause before the edit.")]))
+        failed = json.loads(invoke(client_root, *ask, code=1))
+        assert failed["turn_status"] == "failed"
+    status = json.loads(invoke(client_root, "status", "--json"))
+    task = status["task"]["id"]
+    assert task.startswith("evt_") and status["outcome"] == "needs_input"
+    enable(client_root, 1)
+    write["call"]["path"] = "forbidden-second-step"
+    script.write_text(json.dumps([dict(action="tool", call=dict(tool="read_file", path="entry")),
+                                  write, finish]))
+    invoke(client_root, "resume", task, "--max-steps", "100", code=1)
+    result = json.loads(invoke(client_root, "status", task, "--json"))
+    assert result["outcome"] == "budget_exhausted" and result["report"]["steps"] == 1, result
+    assert not (client_root / "forbidden-second-step").exists()
+
+
 def evaluate(base, stub):
     repo = base / "fixture"
     repo.mkdir()
@@ -115,6 +162,7 @@ def evaluate(base, stub):
                 "--endpoint", f"http://{HOST}:{stub.server_port}/v1/messages",
                 "--protocol", "messages", "--max-steps", "5", "--pricing", rates)
 
+    exercise_ask(base, env, spec)
     project("register", spec)
     with daemon(repo, env) as port:
         wid = post(port, "/workspaces", dict(path=str(repo)))["workspace"]["id"]
@@ -146,7 +194,8 @@ def evaluate(base, stub):
         assert "outstanding" in post(port, path, request, 500)["stderr"]
         assert json.loads(project("engine", "billing")) == pending
         assert len(stub.requests) == 5 and len(json.loads(project("history"))) == 2
-    return dict(models=[FLASH[1], GLM[1]], verified_turns=2, simulated_requests=5,
+    return dict(cross_root_write="client_only", resumed_steps=1, failed_ask_exit=1,
+                models=[FLASH[1], GLM[1]], verified_turns=2, simulated_requests=5,
                 missing_receipts=1, extra_requests_after_restart=0, external_requests=0)
 
 

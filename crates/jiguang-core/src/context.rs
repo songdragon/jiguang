@@ -72,7 +72,9 @@ pub(crate) use source_view::{
     ObservedReadRange, PresentedReads, SourceCoverage, VerificationEdits, hidden_read_range,
     unseen_read_range,
 };
-pub(crate) use verification::{VerificationActions, diagnostic as verification_diagnostic};
+pub(crate) use verification::{
+    SourceWindow, VerificationActions, diagnostic as verification_diagnostic,
+};
 
 macro_rules! base_instructions {
     ($edit:literal) => {

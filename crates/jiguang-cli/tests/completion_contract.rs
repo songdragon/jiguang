@@ -220,6 +220,74 @@ fn plan_events(fixture: &Fixture) -> Vec<Value> {
         .collect()
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn a_registered_pass_does_not_erase_a_refused_edit() {
+    let f = Fixture::new("valid old\n");
+    let spec = f.directory.path().join("project.json");
+    fs::write(&spec, json!({"version":1,"objective":"Replace value","behaviors":[
+        {"id":"entry","paths":["app.py"],"requirement":"valid prefix","decision":"compatibility","argv":["/usr/bin/grep","^valid","app.py"]}
+    ]}).to_string()).unwrap();
+    assert!(
+        f.cli()
+            .args(["project", "register"])
+            .arg(&spec)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let read = tool_action(json!({"tool":"read_file","path":"app.py"}));
+    let failed = f.run(
+        &["run", "Replace old with new", "--project", "entry"],
+        &[
+            read.clone(),
+            tool_action(
+                json!({"tool":"write_file","path":"app.py","contents":"valid new\n",
+        "expected_sha256":jiguang_platform::storage::artifacts::sha256(b"valid old\n")}),
+            ),
+            verify("entry"),
+        ],
+        1,
+    );
+    assert_eq!(failed["outcome"], "blocked");
+    assert_eq!(
+        fs::read_to_string(f.workspace.join("app.py")).unwrap(),
+        "valid old\n"
+    );
+    assert_eq!(
+        f.cli().args(["project", "gate"]).status().unwrap().code(),
+        Some(1)
+    );
+    assert!(
+        f.cli()
+            .args(["project", "verify"])
+            .status()
+            .unwrap()
+            .success()
+    );
+    assert_eq!(
+        f.cli().args(["project", "gate"]).status().unwrap().code(),
+        Some(1)
+    );
+    let repaired = f.run(
+        &["resume"],
+        &[
+            read,
+            tool_action(patch_call("valid old\n", "old", "new")),
+            verify("entry"),
+        ],
+        0,
+    );
+    assert_eq!(repaired["outcome"], "completed");
+    assert!(
+        f.cli()
+            .args(["project", "gate"])
+            .status()
+            .unwrap()
+            .success()
+    );
+}
+
 #[test]
 fn rejected_write_cannot_pass_on_a_generic_check_and_can_be_repaired() {
     let fixture = Fixture::new("");

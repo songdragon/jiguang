@@ -298,6 +298,7 @@ pub struct Ledger {
     pub(crate) invalid_reply_feedback: String,
     pub(crate) output_limit_recovery: Option<OutputLimitRecovery>,
     resume_guidance: ResumeGuidance,
+    completion_only: bool,
     in_contract_review: bool,
     pub(crate) last_review_edit: Option<usize>,
     pub(crate) unchanged_review_format: Option<(usize, Snapshot)>,
@@ -393,6 +394,7 @@ impl Ledger {
             invalid_reply_feedback: String::new(),
             output_limit_recovery: None,
             resume_guidance: ResumeGuidance::default(),
+            completion_only: false,
             in_contract_review: false,
             last_review_edit: None,
             unchanged_review_format: None,
@@ -739,6 +741,7 @@ impl Ledger {
                 self.pending_input_bytes = None;
                 self.last_model_timed_out = false;
                 self.tool_recovery.request_started(None);
+                self.completion_only = false;
                 self.in_contract_review = false;
                 self.run_tools = 0;
                 self.run_history_start = self.history.len();
@@ -767,6 +770,7 @@ impl Ledger {
                     self.context_limit_recovery = Some(ContextLimitRecovery::InFlight);
                 }
                 self.tool_recovery.request_started(tool_recovery_batch);
+                self.completion_only = completion_only;
                 self.in_contract_review = contract_review;
                 self.review_usage
                     .begin_request(input_bytes, contract_review, completion_only);
@@ -995,17 +999,10 @@ impl Ledger {
             })
     }
 
-    /// A generic command can succeed even if an attempted edit was refused.
-    pub(crate) fn unresolved_edit(&self) -> bool {
-        self.run
-            .as_ref()
-            .is_some_and(|run| run.profile == crate::profile::ProfileId::Adaptive)
-            && !self
-                .task
-                .acceptance_criteria
-                .iter()
-                .any(|c| c.is_behavior())
-            && completion::unresolved_edit(self.revision_history())
+    /// A check can pass against old code. Only a confirmed correction within
+    /// this task revision resolves a failed edit, regardless of check kind.
+    pub fn unresolved_edit(&self) -> bool {
+        completion::unresolved_edit(self.revision_history())
     }
 
     /// A lost owner leaves the verification receipts durable even if the run

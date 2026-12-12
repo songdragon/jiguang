@@ -2,7 +2,7 @@
 
 ## 当前状态
 
-当前版本见 [JG-0341 项目知识、同会话执行和复验](JG-0341-project-intelligence/README.md) 和 [操作与边界](../project-workbench.md)。首次合并记录见 [JG-0340 项目工作台](JG-0340-project-workbench/README.md)。原有循环的证据见[已有结果与问题](current-status.md)。
+当前版本见 [JG-0342 工作台执行与交付可靠性](JG-0342-workbench-reliability/README.md) 和 [操作与边界](../project-workbench.md)。此前的设计与验收见 [JG-0341 项目知识、同会话执行和复验](JG-0341-project-intelligence/README.md) 和 [JG-0340 项目工作台](JG-0340-project-workbench/README.md)。原有循环的证据见[已有结果与问题](current-status.md)。
 
 ## 开发主题
 

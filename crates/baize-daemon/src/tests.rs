@@ -196,6 +196,20 @@ async fn json_response_with_status(
 }
 
 #[tokio::test]
+async fn relative_workspace_is_never_resolved_in_the_daemon() {
+    let (app, _data, _project) = test_app();
+    let (status, _) = json_response_with_status(
+        app,
+        Request::post("/workspaces")
+            .header("content-type", "application/json")
+            .body(Body::from(json!({"path":"."}).to_string()))
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
 async fn creates_workspace_session_prompt_and_events() {
     let (app, _data_dir, project_dir) = test_app();
     let workspace = json_response(

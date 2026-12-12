@@ -70,13 +70,8 @@ impl Project {
         expected: &Snapshot,
         work: &WorkControl,
     ) -> Result<Report, String> {
-        let _guard = self.acquire()?;
-        let before = self.report(work).await?;
-        if &before.snapshot != expected {
-            return Err("Worktree changed before verification.".into());
-        }
-        let ids = self.selected(&before, selector)?;
-        self.check_ids(&ids, &before, "local", work).await
+        self.verify_since(selector, expected, None, false, work)
+            .await
     }
 
     /// Only the live dispatch owner may run checks under its existing worktree lock.
@@ -100,12 +95,28 @@ impl Project {
         expected: &Snapshot,
         work: &WorkControl,
     ) -> Result<Report, String> {
+        self.verify_since(selector, expected, None, true, work)
+            .await
+    }
+
+    /// Recompute impact under the lock. CLI passes the pinned commit from the preview.
+    pub async fn verify_since(
+        &self,
+        selector: &str,
+        expected: &Snapshot,
+        base: Option<&str>,
+        pending: bool,
+        work: &WorkControl,
+    ) -> Result<Report, String> {
         let _guard = self.acquire()?;
-        let before = self.report(work).await?;
+        let before = self.report_since(base, work).await?;
         if &before.snapshot != expected {
             return Err("Worktree changed before verification.".into());
         }
         let mut ids = self.selected(&before, selector)?;
+        if !pending {
+            return self.check_ids(&ids, &before, "local", work).await;
+        }
         ids.retain(|id| {
             !before
                 .checks
@@ -155,7 +166,7 @@ impl Project {
             self.verify_one(&tools, &before.snapshot, &item.id, source, work)
                 .await?;
         }
-        let after = self.report(work).await?;
+        let after = self.report_since(before.base.as_deref(), work).await?;
         if before.snapshot != after.snapshot {
             return Err("Worktree changed while verifying. Recheck the new candidate.".into());
         }
@@ -238,6 +249,10 @@ impl Project {
             return Ok(());
         };
         if store.revision()? != revision || ledger.task.revision != 1 {
+            return Ok(());
+        }
+        store.record_edit_state(revision, &ledger.task.id, ledger.unresolved_edit())?;
+        if work.cancel.is_cancelled() {
             return Ok(());
         }
         let project = Self::open(workspace)?;

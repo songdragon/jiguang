@@ -1,7 +1,7 @@
 use std::{path::PathBuf, process::ExitCode};
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use jiguang_core::{run::RunOutcome, task::AcceptanceCriterion};
+use jiguang_core::task::AcceptanceCriterion;
 
 mod commands;
 mod inspection;
@@ -327,9 +327,7 @@ fn parse_accept(value: &str) -> Result<AcceptanceCriterion, String> {
 #[tokio::main]
 async fn main() -> ExitCode {
     match commands::dispatch(Cli::parse()).await {
-        Ok(None | Some(RunOutcome::Completed)) => ExitCode::SUCCESS,
-        Ok(Some(RunOutcome::Cancelled)) => ExitCode::from(130),
-        Ok(Some(_)) => ExitCode::FAILURE,
+        Ok(code) => code,
         Err(error) => {
             eprintln!("jiguang: {}", render::safe(&error));
             ExitCode::from(2)
