@@ -10,6 +10,7 @@ pub(super) struct Analysis<'a> {
     decisions: &'a [Decision],
     project: Option<&'a Project>,
     seen: BTreeSet<String>,
+    history: coverage::History,
 }
 use super::score::{Reason, reason};
 impl<'a> Analysis<'a> {
@@ -17,10 +18,13 @@ impl<'a> Analysis<'a> {
         index: &'a Knowledge,
         decisions: &'a [Decision],
         project: Option<&'a Project>,
+        warnings: &mut Vec<String>,
     ) -> Self {
+        let tests = index.tests();
         let mut result = Self {
             index,
-            tests: index.tests(),
+            history: coverage::History::load(project, index, &tests, warnings),
+            tests,
             definitions: BTreeMap::new(),
             callers: BTreeMap::new(),
             decisions,
@@ -161,35 +165,24 @@ impl<'a> Analysis<'a> {
             gap: None,
         };
         let mut best = BTreeMap::<usize, (&Symbol, Reason)>::new();
-        for symbol in &symbols {
-            self.score(path, symbol, &mut best);
+        for symbol in &delta.changed {
+            self.score(path, symbol, self.history.links(path, symbol), &mut best);
+        }
+        for symbol in &delta.removed {
+            self.score(path, symbol, &[], &mut best);
         }
         self.changed_checks(path, &delta, blind, report, &mut best);
         let mut results = vec![];
         for (id, (source, reason)) in best {
             let mut item = self.candidate(path, source, &self.tests[id], reason);
-            for id in &item.registered {
-                if let Some(attempt) = report.previous_failures.get(id) {
-                    item.evidence.push(format!(
-                        "Recent failure: {id} attempt {attempt}. Check current status."
-                    ));
-                    item.risk = "high";
-                }
-            }
-            if let Some(d) = self
-                .decisions
-                .iter()
-                .find(|d| d.matches(&item) && (d.path == path || self.moved(d, source)))
-            {
-                self.seen.insert(d.id.clone());
-                item.previous_id = Some(d.id.clone());
-                item.decision = d.action.clone();
-            }
+            self.apply_history(&mut item, source, report);
             results.push(item);
         }
         results.sort_by_key(|item| {
             (
                 item.decision != "saved",
+                item.runtime.is_none(),
+                item.risk != "high" || item.runtime.is_none(),
                 std::cmp::Reverse(item.score),
                 item.id.clone(),
             )
@@ -205,6 +198,30 @@ impl<'a> Analysis<'a> {
         }
         report.paths.push(row);
     }
+    fn apply_history(&mut self, item: &mut Recommendation, source: &Symbol, report: &Discovery) {
+        if item.runtime.as_ref().is_some_and(coverage::Link::survived) {
+            item.risk = "high";
+            item.evidence.push("This test passed with a changed predicate. Review the inputs and assertions before relying on it.".into());
+        }
+        for id in &item.registered {
+            if let Some(attempt) = report.previous_failures.get(id) {
+                item.evidence.push(format!(
+                    "Recent failure: {id} attempt {attempt}. Check current status."
+                ));
+                item.risk = "high";
+            }
+        }
+        if let Some(d) = self
+            .decisions
+            .iter()
+            .find(|d| d.matches(item) && (d.path == item.path || self.moved(d, source)))
+        {
+            self.seen.insert(d.id.clone());
+            item.previous_id = Some(d.id.clone());
+            item.decision = d.action.clone();
+        }
+    }
+
     fn moved(&self, d: &Decision, s: &Symbol) -> bool {
         !self.index.paths.contains(&d.path)
             && self.definitions.get(s.name.as_str()).is_some_and(|defs| {
@@ -295,6 +312,7 @@ impl<'a> Analysis<'a> {
         &self,
         path: &str,
         source: &'s Symbol,
+        links: &[(usize, coverage::Link)],
         best: &mut BTreeMap<usize, (&'s Symbol, Reason)>,
     ) {
         let direct = self.reachable(path, source);
@@ -302,20 +320,31 @@ impl<'a> Analysis<'a> {
         let src = self.index.manifest(path);
         let mut packages = BTreeMap::new();
         for (id, t) in self.tests.iter().enumerate() {
-            if !eligible(t)
-                || !*packages
-                    .entry(t.package)
-                    .or_insert_with(|| visible(self.index.manifest(t.file), src))
-            {
+            if !eligible(t) {
+                continue;
+            }
+            let measured = links.iter().find(|(n, _)| *n == id);
+            let allowed = *packages
+                .entry(t.package)
+                .or_insert_with(|| visible(self.index.manifest(t.file), src));
+            // The observed path can cross a transitive dependency that the
+            // two-hop syntax walk cannot resolve.
+            if !allowed && measured.is_none() {
                 continue;
             }
             let via = direct.get(&(t.file, t.symbol.qualified.as_str()));
-            let evidence = reason(source, t, via, &endpoints);
-            if evidence.score > 0 && best.get(&id).is_none_or(|(_, r)| evidence.score > r.score) {
+            let mut evidence = reason(source, t, via, &endpoints);
+            evidence.runtime = measured.map(|(_, link)| link.clone());
+            if evidence.relevant()
+                && best
+                    .get(&id)
+                    .is_none_or(|(_, r)| evidence.priority() > r.priority())
+            {
                 best.insert(id, (source, evidence));
             }
         }
     }
+
     fn candidate(
         &self,
         path: &str,
@@ -323,46 +352,62 @@ impl<'a> Analysis<'a> {
         t: &Test<'_>,
         Reason {
             score,
-            evidence,
+            mut evidence,
             linked,
+            runtime,
         }: Reason,
     ) -> Recommendation {
-        let check = Check::new(t);
+        let mut check = Check::new(t);
         let registered = self
             .project
             .into_iter()
             .flat_map(|p| &p.catalog.behaviors)
-            .filter(|b| b.argv == check.argv && b.cargo_test.as_ref() == Some(&check.name))
-            .map(|b| b.id.clone())
+            .filter(|b| t.registered(b))
+            .map(|b| {
+                check.argv = b.argv.clone();
+                b.id.clone()
+            })
             .collect();
         let behavior = t.symbol.name.replace('_', " ");
-        let risk = if behavior.split_whitespace().any(|w| {
-            matches!(
-                w,
-                "denied"
-                    | "rejected"
-                    | "refused"
-                    | "grants"
-                    | "workspace"
-                    | "write"
-                    | "conflicted"
-                    | "unresolved"
-                    | "approval"
-                    | "permission"
-                    | "authority"
-                    | "budget"
-                    | "unauthorized"
-                    | "overwrites"
-                    | "lock"
-            )
-        }) {
+        let risk = if runtime.as_ref().is_some_and(|link| !link.passed)
+            || behavior.split_whitespace().any(|w| {
+                matches!(
+                    w,
+                    "denied"
+                        | "rejected"
+                        | "refused"
+                        | "grants"
+                        | "workspace"
+                        | "write"
+                        | "conflicted"
+                        | "unresolved"
+                        | "approval"
+                        | "permission"
+                        | "authority"
+                        | "budget"
+                        | "unauthorized"
+                        | "overwrites"
+                        | "lock"
+                )
+            }) {
             "high"
         } else {
             "normal"
         };
         let id = sha256(format!("{path}\0{}\0{:?}", s.qualified, check.argv).as_bytes())[..16]
             .to_owned();
-        let strength = if linked { "linked" } else { "candidate" };
+        let strength = if let Some(link) = &runtime {
+            let status = if link.passed { "passed" } else { "failed" };
+            evidence.push(format!(
+                "{}: {} instrumented test {}. Execution alone does not prove the assertion.",
+                link.behavior, link.freshness, status
+            ));
+            link.freshness
+        } else if linked {
+            "linked"
+        } else {
+            "candidate"
+        };
         Recommendation {
             id,
             behavior,
@@ -372,6 +417,7 @@ impl<'a> Analysis<'a> {
             end_line: s.signals.end,
             evidence,
             strength,
+            runtime,
             check,
             decision: "new".into(),
             registered,

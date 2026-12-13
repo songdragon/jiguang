@@ -14,6 +14,7 @@ use crate::workspace::{Workspace, command_environment};
 
 #[path = "bubblewrap.rs"]
 mod bubblewrap;
+pub(super) mod coverage;
 
 const SANDBOX: &str = "/usr/bin/sandbox-exec";
 const PROFILE_HEADER: &str = "(version 1)\n(allow default)\n";

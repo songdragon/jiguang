@@ -11,6 +11,9 @@ use crate::model_policy::ModelWindow;
 
 use super::*;
 
+mod proposal;
+pub use proposal::ProposalSession;
+
 const MIN_OUTPUT: u64 = 16;
 type TurnResult = (RunOutcome, String);
 

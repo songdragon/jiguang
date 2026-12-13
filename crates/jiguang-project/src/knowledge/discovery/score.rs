@@ -6,6 +6,26 @@ pub(super) struct Reason {
     pub score: usize,
     pub evidence: Vec<String>,
     pub linked: bool,
+    pub runtime: Option<coverage::Link>,
+}
+impl Reason {
+    pub fn relevant(&self) -> bool {
+        self.score > 0 || self.runtime.is_some()
+    }
+
+    // Prefer actual runtime contact; broken ties within a single test only
+    // choose which measured symbol to display. Counts never certify coverage.
+    pub fn priority(&self) -> (bool, bool, bool, usize, usize) {
+        (
+            self.runtime.is_some(),
+            self.runtime.as_ref().is_some_and(coverage::Link::survived),
+            self.runtime
+                .as_ref()
+                .is_some_and(|r| r.implementation_changed),
+            self.score,
+            self.runtime.as_ref().map_or(0, |r| r.measured_hit_lines),
+        )
+    }
 }
 pub(super) fn reason(
     s: &Symbol,
@@ -36,6 +56,7 @@ pub(super) fn reason(
         score,
         evidence: reasons,
         linked,
+        runtime: None,
     }
 }
 

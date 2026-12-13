@@ -96,6 +96,73 @@ impl SqliteStore {
     }
 }
 
+/// Drafts must never displace "latest task" or become resumable coding tasks.
+/// Only the price holds and receipts share the persistent workbench database.
+impl SqliteStore {
+    pub fn draft(self) -> impl EventStore {
+        DraftStore {
+            billing: self,
+            events: Vec::new(),
+        }
+    }
+}
+
+struct DraftStore {
+    billing: SqliteStore,
+    events: Vec<Envelope>,
+}
+
+impl EventStore for DraftStore {
+    fn requires_usage_receipt(&self) -> bool {
+        self.billing.requires_usage_receipt()
+    }
+
+    fn append(
+        &mut self,
+        task_id: &str,
+        expected_version: u64,
+        run_id: Option<&str>,
+        event: &Event,
+    ) -> Result<Envelope, String> {
+        if expected_version != self.events.len() as u64
+            || self.events.first().is_some_and(|e| e.task_id != task_id)
+        {
+            return Err("Draft version conflict.".into());
+        }
+        let item = Envelope {
+            schema_version: 1,
+            task_id: task_id.into(),
+            seq: expected_version + 1,
+            at_ms: SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_millis() as u64,
+            run_id: run_id.map(str::to_owned),
+            event: event.clone(),
+        };
+        if let Some(price) = &self.billing.1 {
+            let tx = self
+                .billing
+                .0
+                .transaction_with_behavior(TransactionBehavior::Immediate)
+                .map_err(db_error)?;
+            super::billing::observe(&tx, price, &item)?;
+            tx.commit().map_err(db_error)?;
+        }
+        self.events.push(item.clone());
+        Ok(item)
+    }
+
+    fn read(&self, task_id: &str, after: u64) -> Result<Vec<Envelope>, String> {
+        Ok(self
+            .events
+            .iter()
+            .filter(|e| e.task_id == task_id && e.seq > after)
+            .cloned()
+            .collect())
+    }
+}
+
 impl EventStore for SqliteStore {
     fn requires_usage_receipt(&self) -> bool {
         self.1.is_some()
@@ -213,6 +280,27 @@ fn db_error(error: impl std::fmt::Display) -> String {
 mod tests {
     use super::*;
     use jiguang_core::{event::Ledger, task::Task};
+
+    #[test]
+    fn a_draft_cannot_be_resumed_as_a_coding_task_or_cross_task_ids() {
+        let temp = tempfile::tempdir().unwrap();
+        let db = temp.path().join("tasks.sqlite3");
+        let mut store = SqliteStore::open(&db).unwrap().draft();
+        let task = Task {
+            id: "proposal".into(),
+            goal: "Propose".into(),
+            revision: 1,
+            constraints: vec![],
+            acceptance_criteria: vec![],
+            allowed_commands: vec![],
+        };
+        Ledger::create(&mut store, task, None).unwrap();
+        let created = store.read("proposal", 0).unwrap().remove(0);
+        assert!(store.append("other", 1, None, &created.event).is_err());
+        assert!(store.append("proposal", 0, None, &created.event).is_err());
+        assert!(store.read("other", 0).unwrap().is_empty());
+        assert!(SqliteStore::open(&db).unwrap().latest_task().is_err());
+    }
 
     #[test]
     fn a_failure_on_the_second_insert_rolls_back_the_entire_batch() {

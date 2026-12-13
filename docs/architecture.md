@@ -40,6 +40,14 @@ flowchart TB
 
 用户偏好保存在工作树私有目录的 `associations.sqlite3`，与可重建的 `knowledge-v4.json` 分开。[登记预览](../crates/jiguang-project/src/knowledge/discovery/review.rs)在工作树锁内重建合并结果，用确认摘要绑定原版本、基准和快照。明确确认后才进入现有 Catalog 存储。建议没有执行器权限，也不自动进入模型请求。
 
+`project coverage <id>` 将[单个登记测试](../crates/jiguang-project/src/knowledge/discovery/coverage.rs)绑定到当前索引、登记版本和仓库快照。[隔离执行器](../crates/jiguang-platform/src/tools/isolated/coverage.rs)只给选定测试进程设置采集路径，在隔离中将 LLVM 计数转为 LCOV。项目层只把能归属到单个函数的执行行保存到本机 `coverage-v1/`。推荐按当前或历史证据展示，登记命令的失败历史仍从已有检查账本读取。插桩不生成正式验收回执，`gate` 不读取这份缓存。
+
+[变异候选](../crates/jiguang-project/src/knowledge/discovery/coverage/mutation/sites.rs)由当前通过的覆盖记录和源文件语法树生成。[对照执行](../crates/jiguang-project/src/knowledge/discovery/coverage/mutation.rs)从当前快照重建候选，校验单一编号并使用三份隔离副本。原版和还原版均按原始输入运行，中间一次仅改变副本中经过校验的字节范围。沙箱内的测试保持相同登记命令和插桩方式。判定写入工作树私有目录 `mutations-v1/`，与覆盖记录绑定，供当前推荐读取。正式检查账本、命令授权和交付门禁独立。
+
+[自动补测](../crates/jiguang-project/src/knowledge/discovery/coverage/mutation/strengthen.rs)在同一工作树锁内读取存活记录、复核快照并准备输入。[用例生成器](../crates/jiguang-project/src/knowledge/discovery/coverage/mutation/replay.rs)从测试语法树提取函数名、参数个数、无参方法和结束位置，结合当前行证据筛选可用名称。模型只提供用例数据，不持有工具或工作区写权限。两处编辑按原文件字节定位，重叠时拒绝执行。测试先于实现时，验收按插入行数修正目标锚点。只有新增断言的执行记录与失败位置一致，并且两份不带变异的对照通过，才允许显式写回。原存活判定和补测结果对应不同输入，分别保留在原记录和本次命令输出中。
+
+[补测请求](../crates/jiguang-core/src/run/minimal/proposal.rs)复用已有适配器、请求准入、模型事件和预算。所有尝试共享一个临时会话。[账本](../crates/jiguang-platform/src/storage/sqlite.rs)仅把计费预留和回执写入工作树原数据库，草稿事件留在内存，避免影响 `resume` 的目标和工作台任务状态。正式验收仍走登记命令和新快照。
+
 ### 运行循环与请求准入
 
 [运行入口](../crates/jiguang-core/src/run.rs)把单次 Run 交给 [driver](../crates/jiguang-core/src/run/driver.rs)。先恢复未结算工具，再准备当前工作树和剩余额度。`driver/prepare.rs` 选择本地动作或准备请求，`exchange.rs` 发送请求、核对回执并结算用量，`dispatch.rs` 执行工具批次和写后复验。重试计数和本次投影只在单次 Run 内保留，重启按持久化事件重建任务状态。

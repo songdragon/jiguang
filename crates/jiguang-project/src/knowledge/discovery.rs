@@ -1,4 +1,9 @@
 //! This projection can propose relationships, never grant commands or proof.
+mod coverage;
+pub use coverage::{
+    CoverageReport,
+    mutation::{MutationReport, Strengthen, StrengthenReport},
+};
 mod delta;
 mod rank;
 mod review;
@@ -76,6 +81,8 @@ struct Recommendation {
     end_line: usize,
     evidence: Vec<String>,
     strength: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    runtime: Option<coverage::Link>,
     check: Check,
     decision: String,
     registered: Vec<String>,
@@ -107,7 +114,12 @@ impl Discovery {
             .iter()
             .filter(|g| matches!(g.decision.as_str(), "new" | "saved"))
             .collect();
-        active.sort_by_key(|g| g.strength != "linked");
+        active.sort_by_key(|g| match g.strength {
+            "observed" => 0,
+            "historical" => 1,
+            "linked" => 2,
+            _ => 3,
+        });
         let mut presented = BTreeSet::new();
         for group in active
             .into_iter()
@@ -124,6 +136,9 @@ impl Discovery {
                 group.strength,
                 group.decision
             );
+            if group.runtime.as_ref().is_some_and(coverage::Link::survived) {
+                text.push_str("    Mutation survived. Review test inputs and assertions.\n");
+            }
         }
         for warning in self.warnings.iter().take(3) {
             let _ = writeln!(text, "  Review: {warning}");
@@ -186,7 +201,8 @@ impl Knowledge {
             paths = self.entry_paths(&decisions);
             result.warnings.push("Clean tree: showing entry points and saved associations. Supply --base to compare commits.".into());
         }
-        let mut analysis = rank::Analysis::new(self, &decisions, project.as_ref());
+        let mut analysis =
+            rank::Analysis::new(self, &decisions, project.as_ref(), &mut result.warnings);
         for path in paths {
             work.check()?;
             let delta = delta::Delta::read(self, ws, &path, &mut result, empty || focus, work)?;

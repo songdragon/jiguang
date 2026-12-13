@@ -45,6 +45,7 @@ mod file_version;
 pub(crate) mod input_calibration;
 mod memory;
 mod minimal;
+pub use minimal::ProposalSession;
 mod request;
 mod stall;
 mod tool_admission;

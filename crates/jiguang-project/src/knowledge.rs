@@ -1,7 +1,7 @@
 //! Disposable, content-addressed local knowledge. References are candidates, never grants.
 mod discovery;
 mod graph;
-pub use discovery::Discovery;
+pub use discovery::{CoverageReport, Discovery, MutationReport, Strengthen, StrengthenReport};
 mod rust;
 mod suggest;
 mod targets;

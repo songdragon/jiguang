@@ -244,6 +244,17 @@ mod tests {
     }
 
     #[test]
+    fn registration_rejects_an_empty_program_or_a_nul_argument() {
+        let mut c = catalog();
+        c.behaviors[0].argv = vec!["cargo".into(), String::new()];
+        assert!(c.validate().is_ok());
+        c.behaviors[0].argv = vec![String::new(), "test".into()];
+        assert!(c.validate().is_err());
+        c.behaviors[0].argv = vec!["cargo".into(), "te\0st".into()];
+        assert!(c.validate().is_err());
+    }
+
+    #[test]
     fn malformed_ownership_and_references_fail_closed() {
         let mut c = catalog();
         c.behaviors[0].paths = vec!["../private".into()];

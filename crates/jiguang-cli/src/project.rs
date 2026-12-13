@@ -69,6 +69,8 @@ pub(crate) enum Command {
         #[arg(long)]
         json: bool,
     },
+    #[command(flatten)]
+    Evidence(Evidence),
     /// Read a previously registered definition (default: current).
     Show { revision: Option<u64> },
     /// List verification attempts, newest first.
@@ -82,6 +84,39 @@ pub(crate) enum Command {
         turn: String,
         #[arg(long, required = true)]
         confirmed_stopped: bool,
+    },
+}
+
+/// These commands can only produce advisory observations, never formal receipts.
+#[derive(Subcommand)]
+pub(crate) enum Evidence {
+    /// Instrument one registered exact Cargo test for recommendations only.
+    Coverage {
+        id: String,
+        /// Only read the latest local observation, without executing the check.
+        #[arg(long)]
+        show: bool,
+    },
+    /// Preview measured Rust predicate mutations. Only --run executes a site.
+    Mutate {
+        id: String,
+        /// Match a qualified Rust function or method from project coverage.
+        #[arg(long)]
+        symbol: Option<String>,
+        /// Run a baseline, this mutation, and an unmodified control in fresh sandboxes.
+        #[arg(long, value_name = "SITE_ID")]
+        run: Option<String>,
+    },
+    /// Ask the enabled engine for a test case and replay a surviving mutation.
+    Strengthen {
+        id: String,
+        site: String,
+        /// Maximum proposals, including invalid replies. Paid engines consume budget.
+        #[arg(long,default_value_t=2,value_parser=clap::value_parser!(u8).range(1..=3))]
+        attempts: u8,
+        /// Publish only after both controls pass and the new assertion catches the mutation.
+        #[arg(long)]
+        apply: bool,
     },
 }
 
@@ -280,21 +315,9 @@ async fn registered(
     match command {
         Command::Engine(command) => configure(&project, command)?,
         Command::Gate { base } => return gate(&project, base.as_deref(), work).await,
-        Command::Review { base } => {
-            let report = project.gate_since(base.as_deref(), work).await?;
-            let mut view = project.review(&report, work)?;
-            let index = Knowledge::load(workspace, work).await?;
-            let suggestions = index
-                .discover(workspace, report.base.as_deref(), None, false, work)
-                .await?;
-            if !suggestions.matches_report(&report) {
-                return Err("Refresh this review after workspace changes.".into());
-            }
-            view["recommendations"] =
-                serde_json::to_value(suggestions).map_err(|e| e.to_string())?;
-            print_json(&view)?
-        }
+        Command::Review { base } => review(&project, workspace, base.as_deref(), work).await?,
         Command::Status { json } => display(&project, &project.report(work).await?, json)?,
+        Command::Evidence(command) => return evidence(command, &project, workspace, work).await,
         Command::Show { revision } => {
             print_json(&project.definition(revision.unwrap_or(project.revision()))?)?
         }
@@ -327,6 +350,64 @@ async fn registered(
         | Command::Impact { .. } => unreachable!(),
     }
     Ok(None)
+}
+
+async fn evidence(
+    command: Evidence,
+    project: &Project,
+    workspace: &Workspace,
+    work: &WorkControl,
+) -> Result<Option<RunOutcome>, String> {
+    let blocked = match command {
+        Evidence::Coverage { id, show } => {
+            let observation = project.coverage(&id, show, work).await?;
+            print_json(&observation)?;
+            !show && !observation.passed()
+        }
+        Evidence::Mutate { id, symbol, run } => {
+            let report = project
+                .mutate(&id, symbol.as_deref(), run.as_deref(), work)
+                .await?;
+            print_json(&report)?;
+            report.needs_review()
+        }
+        Evidence::Strengthen {
+            id,
+            site,
+            attempts,
+            apply,
+        } => {
+            let request = jiguang_project::Strengthen {
+                behavior: &id,
+                site: &site,
+                attempts,
+                apply,
+            };
+            let report = crate::commands::strengthen(project, workspace, request, work).await?;
+            print_json(&report)?;
+            !report.verified()
+        }
+    };
+    Ok(blocked.then_some(RunOutcome::Blocked))
+}
+
+async fn review(
+    project: &Project,
+    workspace: &Workspace,
+    base: Option<&str>,
+    work: &WorkControl,
+) -> Result<(), String> {
+    let report = project.gate_since(base, work).await?;
+    let mut view = project.review(&report, work)?;
+    let index = Knowledge::load(workspace, work).await?;
+    let suggestions = index
+        .discover(workspace, report.base.as_deref(), None, false, work)
+        .await?;
+    if !suggestions.matches_report(&report) {
+        return Err("Refresh this review after workspace changes.".into());
+    }
+    view["recommendations"] = serde_json::to_value(suggestions).map_err(|e| e.to_string())?;
+    print_json(&view)
 }
 
 async fn verify(

@@ -22,6 +22,8 @@ python3 evals/run.py --case after-write
 
 20 道固定题的空文件使用读回执加 `apply_patch`，新文件使用创建语义。中断试验在故障注入前取得文件版本，未开始的修改在恢复后重新读取，已写入的修改只做对账。独立功能断言仍在任务以外运行。
 
+`python3 -B evals/strengthen.py` 使用同一调试构建和仅监听本机的模拟 Messages 端点。需具备匹配 Rust 工具链的 `llvm-tools-preview` 和隔离执行环境。临时 Rust 项目把测试放在实现之前，检查插入断言后的行号、存活诊断回填、同一变异的再次对照、余额拦截和缺回执后的跨模型拦截。见 [JG-0346](../docs/tasks/JG-0346-strengthen-tests/README.md)。
+
 ## 历史任务列表兼容性
 
 使用支持任务账本且尚未提供 `tasks` 的旧版二进制创建账本，再用当前二进制读取。检查覆盖任务修订、

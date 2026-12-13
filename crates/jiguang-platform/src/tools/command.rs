@@ -229,11 +229,31 @@ pub async fn run(
 }
 
 pub(super) async fn run_prepared(
+    command: Command,
+    argv: &[String],
+    required_test: Option<&str>,
+    verify: bool,
+    cancel: &CancellationToken,
+) -> Result<CommandResult, CommandError> {
+    run_bounded(command, argv, required_test, verify, cancel, CAPTURE_LIMIT).await
+}
+
+/// Machine-readable LCOV includes zero counters for every instrumented line.
+/// This separate bound never changes ordinary command or transcript limits.
+pub(super) async fn run_lcov(
+    command: Command,
+    cancel: &CancellationToken,
+) -> Result<CommandResult, CommandError> {
+    run_bounded(command, &[], None, true, cancel, 16 * 1024 * 1024).await
+}
+
+async fn run_bounded(
     mut command: Command,
     argv: &[String],
     required_test: Option<&str>,
     verify: bool,
     cancel: &CancellationToken,
+    stdout_limit: usize,
 ) -> Result<CommandResult, CommandError> {
     if cancel.is_cancelled() {
         return Err(CommandError::Start(io::Error::new(
@@ -266,8 +286,8 @@ pub(super) async fn run_prepared(
     let wait = async {
         let (status, (), ()) = tokio::try_join!(
             child.wait(),
-            capture(output, &mut stdout, cargo_tests.as_mut()),
-            capture(errors, &mut stderr, None)
+            capture(output, &mut stdout, cargo_tests.as_mut(), stdout_limit),
+            capture(errors, &mut stderr, None, CAPTURE_LIMIT)
         )?;
         Ok::<_, io::Error>(status)
     };
@@ -330,6 +350,7 @@ async fn capture(
     mut reader: impl AsyncRead + Unpin,
     captured: &mut Captured,
     mut cargo_tests: Option<&mut CargoTestSummaries>,
+    limit: usize,
 ) -> io::Result<()> {
     let mut buffer = [0; 8192];
     loop {
@@ -340,7 +361,7 @@ async fn capture(
         if let Some(summary) = cargo_tests.as_deref_mut() {
             summary.observe(&buffer[..read]);
         }
-        let keep = read.min(CAPTURE_LIMIT - captured.bytes.len());
+        let keep = read.min(limit - captured.bytes.len());
         captured.bytes.extend_from_slice(&buffer[..keep]);
         if keep < read {
             captured.retain_tail(&buffer[keep..read]);
@@ -391,9 +412,14 @@ mod regression_tests {
         output.extend_from_slice(IGNORED.as_bytes());
         let mut captured = Captured::default();
         let mut summaries = CargoTestSummaries::default();
-        capture(output.as_slice(), &mut captured, Some(&mut summaries))
-            .await
-            .unwrap();
+        capture(
+            output.as_slice(),
+            &mut captured,
+            Some(&mut summaries),
+            CAPTURE_LIMIT,
+        )
+        .await
+        .unwrap();
         assert!(captured.truncated);
         assert_eq!(captured.bytes.len(), CAPTURE_LIMIT);
         assert!(captured.tail.ends_with(IGNORED.as_bytes()));
@@ -413,7 +439,7 @@ mod regression_tests {
         data.push(b'\n');
 
         let mut captured = Captured::default();
-        capture(&data[..], &mut captured, Some(&mut parser))
+        capture(&data[..], &mut captured, Some(&mut parser), CAPTURE_LIMIT)
             .await
             .unwrap();
         assert!(captured.truncated);

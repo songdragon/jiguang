@@ -23,7 +23,10 @@ mod memory;
 #[cfg(test)]
 mod structured_recovery_tests;
 
-pub use isolated::IsolatedReadScope;
+pub use isolated::{
+    IsolatedReadScope,
+    coverage::{ConditionEdit, CoverageRun, measure_test},
+};
 pub use memory::register_documents;
 
 struct VerificationBoundary<'a> {

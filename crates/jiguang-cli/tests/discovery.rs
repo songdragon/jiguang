@@ -376,3 +376,149 @@ fn summary_prefers_a_call_over_a_risk_word_in_an_unrelated_test() {
     let weak = summary.find("workspace_update_denied [candidate").unwrap();
     assert!(direct < weak, "{summary}");
 }
+
+fn register_sensor(r: &Repo) {
+    let path = r.temp.path().join("checks.json");
+    let exact = serde_json::json!({"id":"edge","paths":["tests/api.rs"],"requirement":"threshold","decision":"boundary","cargo_test":"threshold",
+        "argv":["cargo","test","--offline","--locked","-p","sample","--test","api","threshold","--","--exact"]});
+    let broad = serde_json::json!({"id":"all-tests","paths":["src/lib.rs"],"requirement":"suite","decision":"broad",
+        "argv":["cargo","test","--offline","--locked"]});
+    fs::write(
+        &path,
+        serde_json::json!({"version":1,"behaviors":[exact,broad],"objective":"Learn after review"})
+            .to_string(),
+    )
+    .unwrap();
+    assert!(
+        r.run(&["register", path.to_str().unwrap()])
+            .status
+            .success()
+    );
+}
+
+#[test]
+fn reading_or_rejecting_coverage_cannot_start_a_suite_or_grant_a_check() {
+    let r = Repo::new();
+    assert!(!r.run(&["coverage", "edge"]).status.success());
+    register_sensor(&r);
+    for args in [
+        vec!["coverage", "edge", "--show"],
+        vec!["coverage", "all-tests"],
+        vec!["coverage", "all"],
+    ] {
+        let out = r.run(&args);
+        assert!(!out.status.success());
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            err.contains("No local coverage")
+                || err.contains("indexed, registered Cargo")
+                || err.contains("Choose one registered"),
+            "{err}"
+        );
+    }
+    assert_eq!(r.read(&["history"]), serde_json::json!([]));
+    assert_eq!(
+        r.read(&["status", "--json"])["checks"][0]["state"],
+        "unchecked"
+    );
+}
+
+#[cfg(target_os = "macos")]
+fn llvm_available() -> bool {
+    let libdir = Command::new("rustc")
+        .args(["--print", "target-libdir"])
+        .output()
+        .unwrap();
+    let tools = PathBuf::from(String::from_utf8(libdir.stdout).unwrap().trim())
+        .parent()
+        .unwrap()
+        .join("bin");
+    tools.join("llvm-cov").is_file() && tools.join("llvm-profdata").is_file()
+}
+
+#[cfg(target_os = "macos")]
+#[path = "discovery/mutation.rs"]
+mod mutation;
+
+#[cfg(target_os = "macos")]
+#[test]
+fn an_isolated_test_recovers_a_deep_call_and_never_changes_the_gate() {
+    if !llvm_available() {
+        eprintln!("Optional execution test needs the llvm-tools-preview component.");
+        return;
+    }
+    let r = Repo::new();
+    r.write(
+        "Cargo.lock",
+        "version = 4\n[[package]]\nname='sample'\nversion='0.1.0'\n",
+    );
+    r.write("build.rs", "fn main() {}");
+    let code = "pub fn limit(x:i32)->bool { middle(x) }\nfn middle(x:i32)->bool{ layer(x) }\nfn layer(x:i32)->bool{ end(x) }\nfn end(x:i32)->bool { x>=1 }\npub fn unused()->bool{true}";
+    r.write("src/lib.rs", code);
+    r.git(&["add", "."]);
+    r.git(&["commit", "-qm", "many layers"]);
+    r.write("src/lib.rs", &code.replace(">=1", ">=2"));
+    register_sensor(&r);
+    let query = ["discover", "--production-only", "--path", "src/lib.rs"];
+    assert_eq!(r.read(&query)["groups"], serde_json::json!([]));
+    let result = r.read(&["coverage", "edge"]);
+    assert_eq!(result["freshness"], "observed");
+    assert_eq!(result["passed"], true);
+    let symbols = result["hits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|h| h["symbol"].as_str().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(symbols, ["limit", "middle", "layer", "end"]);
+    assert_eq!(result, r.read(&["coverage", "edge", "--show"]));
+    let after = r.read(&query);
+    let g = &after["groups"][0];
+    assert_eq!(g["strength"], "observed");
+    assert_eq!(g["symbol"], "end");
+    assert_eq!(g["registered"], serde_json::json!(["edge"]));
+    assert_eq!(g["runtime"]["measured_first_line"], 4);
+    assert_eq!(g["runtime"]["implementation_changed"], false);
+    assert_eq!(r.read(&["history"]), serde_json::json!([]));
+    assert_eq!(r.run(&["gate"]).status.code(), Some(1));
+    let id = g["id"].as_str().unwrap();
+    let proposed = r.read(&["discover", "--path", "src/lib.rs", "--select", id]);
+    assert_eq!(proposed["changes"][0]["extend"], "edge");
+    r.write("src/lib.rs", &code.replace(">=1", ">=3"));
+    let stale = r.read(&query);
+    assert_eq!(stale["groups"][0]["strength"], "historical");
+    assert_eq!(
+        stale["groups"][0]["runtime"]["implementation_changed"],
+        true
+    );
+    assert_eq!(
+        r.read(&["coverage", "edge", "--show"])["freshness"],
+        "historical"
+    );
+    assert_eq!(r.run(&["verify", "edge", "--json"]).status.code(), Some(1));
+    let failed = r.run(&["coverage", "edge"]);
+    assert_eq!(failed.status.code(), Some(1), "{failed:?}");
+    let record: Value = serde_json::from_slice(&failed.stdout).unwrap();
+    assert_eq!(record["passed"], false);
+    let failed_view = r.read(&query);
+    let f = &failed_view["groups"][0];
+    assert_eq!(f["risk"], "high");
+    assert_eq!(f["runtime"]["passed"], false);
+    assert!(f["evidence"].to_string().contains("Recent failure"));
+    assert_eq!(r.read(&["history"]).as_array().unwrap().len(), 1);
+    r.write(
+        "tests/api.rs",
+        "#[test] fn threshold(){assert!(!sample::limit(2));}",
+    );
+    assert_eq!(
+        r.read(&["coverage", "edge", "--show"])["freshness"],
+        "invalidated"
+    );
+    let invalid = r.read(&query);
+    assert!(
+        invalid["warnings"]
+            .to_string()
+            .contains("coverage invalidated")
+    );
+    assert_eq!(invalid["groups"], serde_json::json!([]));
+}

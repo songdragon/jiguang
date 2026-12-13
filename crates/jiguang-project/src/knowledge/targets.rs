@@ -115,6 +115,20 @@ impl Test<'_> {
         argv.extend([&self.name, "--", "--exact"]);
         argv.into_iter().map(String::from).collect()
     }
+    // Only the two independent offline/lock flags may commute. Preserve the
+    // exact registered argv when executing or extending a behavior.
+    pub fn registered(&self, b: &crate::Behavior) -> bool {
+        if b.cargo_test.as_ref() != Some(&self.name) {
+            return false;
+        }
+        let mut argv = self.argv();
+        if b.argv == argv {
+            return true;
+        }
+        argv.swap(2, 3);
+        b.argv == argv
+    }
+
     // Legacy catalogs may omit package/target flags. Respect any explicit ones.
     pub fn matches(&self, argv: &[String]) -> bool {
         let flags = argv.split(|a| a == "--").next().unwrap_or_default();

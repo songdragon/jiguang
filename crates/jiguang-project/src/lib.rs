@@ -4,7 +4,9 @@ mod catalog;
 mod engine;
 pub use engine::{Engine, EngineJob, EngineProfile};
 mod knowledge;
-pub use knowledge::{Discovery, Knowledge};
+pub use knowledge::{
+    CoverageReport, Discovery, Knowledge, MutationReport, Strengthen, StrengthenReport,
+};
 mod report;
 mod store;
 mod verify;

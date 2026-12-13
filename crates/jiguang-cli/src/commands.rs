@@ -934,22 +934,8 @@ async fn execute(
             )
             .await?
         }
-        ModelBinding::Messages {
-            vendor,
-            model,
-            endpoint,
-            thinking,
-            ..
-        } => {
-            let replay = if thinking.is_disabled() {
-                None
-            } else {
-                Some(PrivateReplayStore::open(
-                    task_state.join("private-model-replay"),
-                )?)
-            };
-            let mut adapter = Messages::new(*vendor, endpoint, model, key, *thinking, replay)?
-                .with_request_policy(run.budget.request_policy())?;
+        ModelBinding::Messages { .. } => {
+            let mut adapter = messages_adapter(&run, key, &task_state)?;
             drive(
                 ledger,
                 store,
@@ -964,6 +950,77 @@ async fn execute(
     };
     render::report(&report, &artifacts);
     Ok(report.outcome)
+}
+
+fn messages_adapter(run: &Run, key: Option<String>, task_state: &Path) -> Result<Messages, String> {
+    let ModelBinding::Messages {
+        vendor,
+        model,
+        endpoint,
+        thinking,
+        ..
+    } = &run.model
+    else {
+        return Err("Expected a Messages model.".into());
+    };
+    let replay = if thinking.is_disabled() {
+        None
+    } else {
+        Some(PrivateReplayStore::open(
+            task_state.join("private-model-replay"),
+        )?)
+    };
+    Messages::new(*vendor, endpoint, model, key, *thinking, replay)?
+        .with_request_policy(run.budget.request_policy())
+}
+
+pub(crate) async fn strengthen(
+    project: &jiguang_project::Project,
+    ws: &Workspace,
+    request: jiguang_project::Strengthen<'_>,
+    work: &WorkControl,
+) -> Result<jiguang_project::StrengthenReport, String> {
+    let binding = project
+        .engine()?
+        .ok_or("Enable the workbench engine first.")?
+        .settings
+        .model;
+    let key_for = |run: &Run| {
+        if run.model != binding {
+            return Err("Engine changed. Review project engine show.".into());
+        }
+        model_key(&run.model)
+    };
+    let state = |run: &Run| ws.state.join(&run.id);
+    match &binding {
+        ModelBinding::Fake { script } => {
+            project
+                .strengthen(request, work, |run| {
+                    key_for(run)?;
+                    ScriptedModel::load(Path::new(script))
+                })
+                .await
+        }
+        ModelBinding::Messages { .. } => {
+            project
+                .strengthen(request, work, |run| {
+                    messages_adapter(run, key_for(run)?, &state(run))
+                })
+                .await
+        }
+        ModelBinding::Responses {
+            model, endpoint, ..
+        }
+        | ModelBinding::DeepSeek {
+            model, endpoint, ..
+        } => {
+            project
+                .strengthen(request, work, |run| {
+                    responses_adapter(run, model, endpoint, key_for(run)?, &state(run))
+                })
+                .await
+        }
+    }
 }
 
 fn responses_adapter(
