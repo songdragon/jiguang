@@ -26,6 +26,25 @@ python3 evals/run.py --case after-write
 
 `python3 -B evals/contracts.py` 对当前 `target/debug/jiguang` 做离线契约验收。先执行 `cargo build --offline --locked`，确保上述 LLVM 工具、历史提交 `12d92155` 及其 Cargo 依赖已在本机。脚本逐题建立临时仓库，取 JG-0347 中的原始提议交给 Fake，不加载厂商凭据。共用同一二进制，写回正控另用 `rustc --test` 复核。标准输出是证据 JSON，进度写入标准错误。见 [JG-0348](../docs/tasks/JG-0348-business-contracts/README.md)。
 
+### 自然语言契约对照
+
+[JG-0349](../docs/tasks/JG-0349-natural-language-contracts/README.md) 沿用上节的 Rust、LLVM、Cargo 依赖和 Git 对象。保留 JG-0348 对应提交 `19419ed` 的独立调试二进制，以下 `JG0348_BINARY` 是它的绝对路径。命令从仓库根目录运行，默认启用 Python 断言。逐条结果输出到标准输出，不会写入被开发的工作树。
+
+```sh
+cargo build --locked --offline
+python3 -B evals/contract_compare.py --binary "$JG0348_BINARY"
+python3 -B evals/contract_compare.py
+python3 -B evals/contract_compare.py --candidate
+python3 -B evals/contract_controls.py
+python3 -B evals/contract_blind.py 1
+python3 -B evals/contract_blind.py 2
+python3 -B evals/contract_latency.py "$JG0348_BINARY"
+```
+
+- `contract_compare.py` 为每条非空历史提议创建独立临时仓库，隔离引擎状态并固定执行文件。默认测试普通命令，`--candidate` 使用相同项目库的测试目标，在临时仓库中启用三类候选解释并以 Fake 调用 `Project::strengthen`。该参数只属于评测脚本。逐笔核对文件差异、恢复副本、变异位置及新增断言的独立失败行。
+- `contract_controls.py` 另行覆盖反向预期、原版缺陷、撤销后重新登记、额外条件、可复用前提和仅预览。`contract_latency.py` 交替运行只读检查，计时包含 CLI 启动和快照读取。
+- `contract_blind.py` 先校验[冻结摘要](../docs/tasks/JG-0349-natural-language-contracts/evidence/program-freeze.txt)，Rust 测试只接收 [题面](fixtures/contracts/inputs1.json)，进程退出后 Python 再用[标签](fixtures/contracts/labels1.json)判分。[保留组](fixtures/contracts/inputs2.json)与首组共用生成模板。判分区分布尔和整数，把歧义样例上的推导和实际授权分开计数。此项不写文件、不证明真实业务文本的泛化能力。不能将已公开的样本重新当作独立的发布标注。
+
 ## 历史任务列表兼容性
 
 使用支持任务账本且尚未提供 `tasks` 的旧版二进制创建账本，再用当前二进制读取。检查覆盖任务修订、

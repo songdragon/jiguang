@@ -218,7 +218,17 @@ pub fn history(root: &Path, backup_root: &Path) -> Result<Vec<ConfigChange>> {
     Ok(result)
 }
 
-fn lock(root: &Path, directory: &Dir) -> Result<fs::File> {
+struct ConfigGuard(fs::File);
+
+impl Drop for ConfigGuard {
+    fn drop(&mut self) {
+        // A concurrent child can still have a duplicate between fork and exec.
+        // End ownership with this operation, even in that interval.
+        let _ = self.0.unlock();
+    }
+}
+
+fn lock(root: &Path, directory: &Dir) -> Result<ConfigGuard> {
     safe_target(root)?;
     let control = files::private_child(directory, ".baize")?;
     #[cfg(test)]
@@ -231,8 +241,9 @@ fn lock(root: &Path, directory: &Dir) -> Result<fs::File> {
         .into_std();
     file.try_lock()
         .map_err(|_| anyhow::anyhow!("Another project configuration change is in progress"))?;
+    let guard = ConfigGuard(file);
     safe_target(root)?;
-    Ok(file)
+    Ok(guard)
 }
 
 fn backup_path(backup_root: &Path, root: &Path, id: &str) -> Result<PathBuf> {
@@ -274,6 +285,23 @@ fn atomic_write(path: &Path, bytes: &[u8], mode: Option<u32>) -> Result<()> {
 mod tests {
     use super::*;
     use std::cell::RefCell;
+
+    #[test]
+    #[cfg(unix)]
+    fn config_lock_ends_with_the_operation_even_when_a_descriptor_is_inherited() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().canonicalize().unwrap();
+        let directory = files::open_root(&path).unwrap();
+        let guard = lock(&path, &directory).unwrap();
+        // Simulate an unrelated child between fork and exec.
+        let inherited = guard.0.try_clone().unwrap();
+        assert!(lock(&path, &directory).is_err());
+        drop(guard);
+        let next = lock(&path, &directory).unwrap();
+        drop(inherited);
+        assert!(lock(&path, &directory).is_err());
+        drop(next);
+    }
 
     type PathMutation = (PathBuf, Box<dyn FnOnce()>);
     thread_local! { static BEFORE_MUTATION: RefCell<Option<PathMutation>> = const { RefCell::new(None) }; }

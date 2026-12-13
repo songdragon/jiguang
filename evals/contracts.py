@@ -81,8 +81,13 @@ class Sandbox:
         assert Path(report["recovery"]).read_text() == self.initial
         changed = self.source.read_text()
         assert changed == self.initial[:-2] + "    " + expected + "\n}\n", changed
-        assert changed.count(self.site["before"]) == 1
-        alternate = changed.replace(self.site["before"], self.site["after"], 1)
+        lines = changed.splitlines(keepends=True)
+        index, start = self.site["line"] - 1, self.site["column"] - 1
+        line = lines[index]
+        end = start + len(self.site["before"])
+        assert line[start:end] == self.site["before"]
+        lines[index] = line[:start] + self.site["after"] + line[end:]
+        alternate = "".join(lines)
         for index, text in enumerate([changed, alternate, changed]):
             src = self.home / "independent.rs"
             src.write_text(text)
@@ -110,13 +115,15 @@ def replay(r, record):
         assert observed is None and out["decision"] == "suggestion"
     return dict(case=r.behavior, model=record["model"], historical_accepted=record["admitted"],
                 fake_attempts=len(attempts), decision=out["decision"],
+                derivation=((attempts[0]["assessment"] or {}).get("derivation") if attempts else None),
                 trial=observed and observed["verdict"], applied=out["applied"])
 
 
-def zero_control(r):
+def zero_control(r, run=None):
+    run = run or r.fake
     control = json.loads((FROZEN / "offline-control.json").read_text())
     proposal = control["proposal"]
-    weak = r.fake(proposal)
+    weak = run(proposal)
     assert weak["decision"] == "suggestion" and weak["attempts"][0]["trial"] is None
     plan = r.project("contracts", *r.args)["contract"]
     assert plan["proof"]["differences"] == [0] and not plan["proof"]["equivalent"]
@@ -126,7 +133,7 @@ def zero_control(r):
     assert proof["equivalent"] and proof["checked"] == 256
     check = r.project("contracts", *r.args, "--check", json.dumps(proposal))["assessment"]
     assert check["decision"] == "rejected" and check["input"] == "outside"
-    early = r.fake(proposal)
+    early = run(proposal)
     assert early["decision"] == "equivalent" and not early["attempts"]
     revoked = r.project("contracts", *r.args, "--revoke", fact["id"])["contract"]
     assert not revoked["proof"]["equivalent"]

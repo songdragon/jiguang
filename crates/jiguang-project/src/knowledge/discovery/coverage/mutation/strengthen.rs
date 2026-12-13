@@ -321,6 +321,17 @@ impl Project {
                 if report.verified() && request.apply {
                     self.check_input(&index, work).await?;
                     report.contract.current(self)?;
+                    // Rebuild the binding from fresh source, not a serialized decision.
+                    let fresh =
+                        Contract::discover(self, b, &index, &obs, &report.site, &template, work)?;
+                    let rechecked = fresh.assess(&insert);
+                    if rechecked.decision != Decision::Supported
+                        || Some(&rechecked) != attempt.assessment.as_ref()
+                    {
+                        return Err("Contract derivation changed. Discarding the insertion.".into());
+                    }
+                    self.check_input(&index, work).await?;
+                    fresh.current(self)?;
                     work.check()?;
                     report.recovery = template
                         .edit(&insert)
@@ -376,6 +387,9 @@ impl Project {
     async fn check_input(&self, index: &Knowledge, work: &WorkControl) -> Result<(), String> {
         work.check()?;
         self.current()?;
+        if self.definition(self.revision)? != self.catalog {
+            return Err("Registration changed. Discarding the proposal.".into());
+        }
         if self.workspace.snapshot(work).await? != index.snapshot {
             return Err("Workspace changed. Discarding the proposal.".into());
         }

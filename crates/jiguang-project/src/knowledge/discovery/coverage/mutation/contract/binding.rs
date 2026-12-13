@@ -23,13 +23,17 @@ impl Entry {
         }
     }
 
-    pub fn accepts(&self, args: &[Value], expect: &Value) -> bool {
+    pub fn accepts_input(&self, args: &[Value]) -> bool {
         self.parameters.len() == args.len()
             && self
                 .parameters
                 .iter()
                 .zip(args)
                 .all(|((_, ty), v)| fits(ty, v))
+    }
+
+    pub fn accepts(&self, args: &[Value], expect: &Value) -> bool {
+        self.accepts_input(args)
             && !(self.result == "&str" && matches!(expect.as_str(), Some("ok" | "err")))
             && fits(&self.result, expect)
     }

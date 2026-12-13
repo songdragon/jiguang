@@ -147,6 +147,7 @@ impl Discovery {
         }
         let pin = sha256(
             &serde_json::to_vec(&(
+                crate::LANGUAGE_POLICY,
                 &self.root,
                 &self.base,
                 &self.snapshot,
@@ -158,7 +159,7 @@ impl Discovery {
         );
         let mut preview = json!({"revision":self.revision,"base":self.base,"snapshot":self.snapshot,"changes":changes,
             "catalog":catalog,"confirm":pin,"registered":false,"verify_after_work":false,
-            "notice":"Review the full argv and paths. A new revision needs fresh verification and separate engine and automatic-check authorization."});
+            "contract_policy":crate::LANGUAGE_POLICY,"notice":"UTF-8 limits, conditions and signed adjustments are shadow only. Reviewed premises may support explicit strengthen --apply. Review the full argv and paths. A new revision needs fresh verification and separate engine and automatic-check authorization."});
         if let Some(expected) = confirm {
             if expected != pin {
                 return Err("Preview changed. Review the new proposal before confirming.".into());

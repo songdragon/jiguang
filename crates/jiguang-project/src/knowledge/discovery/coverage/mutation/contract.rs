@@ -1,6 +1,7 @@
 //! Local, independently sourced evidence about one registered test entry.
 //! The model supplies data only. Neither coverage nor a kill grants a write.
 mod binding;
+mod language;
 mod proof;
 mod rules;
 use super::*;
@@ -13,6 +14,7 @@ use serde_json::{Value, json};
 pub(super) struct Contract {
     entry: Option<Entry>,
     facts: Vec<Fact>,
+    interpretation: language::Interpretation,
     proof: Option<proof::Proof>,
     related_tests: Vec<String>,
     missing_references: Vec<String>,
@@ -148,6 +150,14 @@ impl Contract {
             .filter(|r| !index.paths.iter().any(|p| Path::new(p).starts_with(r)))
             .cloned()
             .collect();
+        let interpretation = language::Interpretation::read(
+            b,
+            entry.as_ref(),
+            &facts,
+            project.store.language_enabled(project.revision)?,
+            &confirmed,
+            !b.references.is_empty() || !dependencies.is_empty() || !b.depends_on.is_empty(),
+        )?;
         let proof = entry
             .as_ref()
             .filter(|_| missing_references.is_empty())
@@ -162,6 +172,7 @@ impl Contract {
         Ok(Self {
             entry,
             facts,
+            interpretation,
             proof,
             related_tests: related(index, obs, site),
             missing_references,
@@ -173,6 +184,11 @@ impl Contract {
     }
 
     pub fn current(&self, project: &Project) -> Result<(), String> {
+        if self.interpretation.registration_current
+            != project.store.language_enabled(project.revision)?
+        {
+            return Err("Contract interpretation policy changed.".into());
+        }
         if self.confirmed != confirmations(project)? {
             return Err("Local contract confirmations changed.".into());
         }
@@ -187,16 +203,26 @@ impl Contract {
     pub fn change(&self, project: &Project, id: &str, confirm: bool) -> Result<(), String> {
         self.current(project)?;
         let mut ids = self.confirmed.clone();
+        let direct = self.interpretation.can_identify(id);
+        let fact = self.facts.iter().find(|f| f.id == id);
+        let key = self.interpretation.stop_key();
         if confirm {
-            if !self
-                .facts
-                .iter()
-                .any(|f| f.id == id && f.authority == Authority::Candidate)
+            if direct && self.interpretation.revoked {
+                ids.remove(&key);
+            } else if self.interpretation.confirmable(id)
+                || fact.is_some_and(|f| f.authority == Authority::Candidate)
             {
+                ids.insert(id.to_owned());
+            } else {
                 return Err("Choose a current, unconfirmed interpretation.".into());
             }
-            ids.insert(id.to_owned());
-        } else if !ids.remove(id) {
+        } else if direct {
+            ids.insert(key);
+        } else if !id.starts_with("revoked:") && ids.remove(id) {
+            if self.interpretation.sources.iter().any(|s| s == id) {
+                ids.insert(key);
+            }
+        } else {
             return Err("Unknown confirmation.".into());
         }
         atomic_json(confirmation_path(project), &ids)
@@ -236,8 +262,9 @@ pub(super) enum Decision {
     Eligible,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, PartialEq, Eq)]
 pub(super) struct Assessment {
+    derivation: Option<language::Derivation>,
     pub decision: Decision,
     input: &'static str,
     expected: &'static str,
@@ -265,6 +292,7 @@ impl Contract {
     pub fn assess(&self, insert: &Insertion) -> Assessment {
         let case = &insert.case;
         let mut a = Assessment {
+            derivation: None,
             decision: Decision::Suggestion,
             input: "unknown",
             expected: "unknown",
@@ -291,6 +319,7 @@ impl Contract {
             return a.unsupported("Call is outside the selected entry.");
         }
         a.scope = "direct";
+        a.derivation = self.interpretation.derive(entry, &case.args);
         if !entry.accepts(&case.args, &case.expect) {
             return a.unsupported("Literal or result cannot be bound to the declared types.");
         }
@@ -303,7 +332,7 @@ impl Contract {
     fn decide(&self, case: &replay::Case, mut a: Assessment) -> Assessment {
         let mut excluded = false;
         let mut suspected = false;
-        let mut outcomes = vec![];
+        let mut outcomes = a.independent(&self.interpretation);
         let mut hints = vec![];
         for fact in &self.facts {
             let matched = fact.rule.matches(&case.args);
@@ -313,7 +342,9 @@ impl Contract {
             } else if matched.is_empty() {
                 continue;
             }
-            a.evidence.push(fact.id.clone());
+            if !a.evidence.contains(&fact.id) {
+                a.evidence.push(fact.id.clone());
+            }
             if fact.trusted() {
                 outcomes.extend(matched);
             } else {
@@ -328,6 +359,15 @@ impl Contract {
 }
 
 impl Assessment {
+    fn independent(&mut self, interpretation: &language::Interpretation) -> Vec<Value> {
+        let Some(proof) = self.derivation.as_ref().filter(|d| d.active) else {
+            return vec![];
+        };
+        self.evidence.clone_from(&interpretation.sources);
+        self.evidence.extend(proof.reviewed.iter().cloned());
+        proof.value.iter().cloned().collect()
+    }
+
     fn outside(mut self, excluded: bool, conflict: bool) -> Self {
         if conflict {
             return self

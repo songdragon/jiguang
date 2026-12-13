@@ -28,7 +28,8 @@ pub(crate) enum Command {
         #[arg(long, value_name = "COMMIT")]
         base: Option<String>,
     },
-    /// Pin reviewed behavior definitions in private storage. No commands run.
+    /// Register reviewed behaviors and current bounded contract interpretations.
+    /// Runs no checks. Only an explicit strengthen --apply can publish a test.
     Register {
         file: PathBuf,
         /// Authorize isolated checks on successful native /work turns for this catalog.
@@ -114,7 +115,7 @@ pub(crate) enum Evidence {
         /// Confirm one exact, current interpretation for this worktree.
         #[arg(long, conflicts_with_all=["revoke","check"])]
         confirm: Option<String>,
-        /// Revoke a previously confirmed rule.
+        /// Revoke a confirmed rule or premise, or suspend a clause by interpretation ID.
         #[arg(long, conflicts_with = "check")]
         revoke: Option<String>,
         /// Classify a JSON proposal without compiling or publishing it.
@@ -248,6 +249,10 @@ pub(crate) async fn dispatch(
         verify_after_work,
     } = command
     {
+        eprintln!(
+            "Contract policy {}. UTF-8 limits, conditions and signed adjustments are shadow only. Reviewed premises may support individual calls. Publishing requires strengthen --apply and independent controls.",
+            jiguang_project::LANGUAGE_POLICY
+        );
         let rev = jiguang_project::register(workspace, &file, verify_after_work)?;
         println!("Registered project revision {rev}. Inspect with jiguang project status.");
         return Ok(None);

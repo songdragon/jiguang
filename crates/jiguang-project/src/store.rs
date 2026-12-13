@@ -51,6 +51,8 @@ impl Store {
           CREATE TABLE IF NOT EXISTS tasks(task TEXT PRIMARY KEY, revision INTEGER NOT NULL);
           CREATE TABLE IF NOT EXISTS edit_blocks(
             task TEXT PRIMARY KEY, revision INTEGER NOT NULL);
+          CREATE TABLE IF NOT EXISTS language_policy(
+            revision INTEGER PRIMARY KEY, version TEXT NOT NULL);
           CREATE TABLE IF NOT EXISTS verify_policy(revision INTEGER PRIMARY KEY);
           CREATE TABLE IF NOT EXISTS engine_policy(slot INTEGER PRIMARY KEY CHECK(slot=1), revision INTEGER NOT NULL, settings TEXT NOT NULL);
           CREATE TABLE IF NOT EXISTS native(slot INTEGER PRIMARY KEY CHECK(slot=1), turn TEXT NOT NULL);
@@ -70,6 +72,13 @@ impl Store {
                 r.get::<_, u64>(0)
             })
             .map_err(err)?;
+        // Existing catalogs have no row. Only a new registration (including
+        // registering the same catalog again) adopts the current grammar.
+        tx.execute(
+            "INSERT OR REPLACE INTO language_policy(revision,version) VALUES(?1,?2)",
+            params![revision, crate::LANGUAGE_POLICY],
+        )
+        .map_err(err)?;
         tx.execute("DELETE FROM verify_policy", []).map_err(err)?;
         if auto {
             tx.execute("INSERT INTO verify_policy VALUES(?)", [revision])
@@ -103,6 +112,16 @@ impl Store {
             .query_map([rev], |row| row.get(0))
             .map_err(err)?
             .collect::<rusqlite::Result<_>>()
+            .map_err(err)
+    }
+
+    pub(crate) fn language_enabled(&self, rev: u64) -> Result<bool, String> {
+        self.0
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM language_policy WHERE revision=?1 AND version=?2)",
+                params![rev, crate::LANGUAGE_POLICY],
+                |r| r.get(0),
+            )
             .map_err(err)
     }
 
@@ -284,6 +303,28 @@ pub(crate) fn err(e: impl std::fmt::Display) -> String {
 mod tests {
     use super::*;
     use crate::State;
+
+    #[test]
+    fn only_an_explicit_registration_can_enable_the_current_policy() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = Store::open(dir.path()).unwrap();
+        let catalog = Catalog {
+            version: 1,
+            objective: "test".into(),
+            behaviors: vec![],
+        };
+        let rev = store.register(&catalog, false).unwrap();
+        assert!(store.language_enabled(rev).unwrap());
+        store.0.execute("DELETE FROM language_policy", []).unwrap();
+        assert!(!store.language_enabled(rev).unwrap());
+        assert_eq!(store.register(&catalog, false).unwrap(), rev);
+        assert!(store.language_enabled(rev).unwrap());
+        store
+            .0
+            .execute("UPDATE language_policy SET version='previous'", [])
+            .unwrap();
+        assert!(!store.language_enabled(rev).unwrap());
+    }
 
     #[test]
     fn interrupted_verification_supersedes_green_and_cannot_settle_twice() {

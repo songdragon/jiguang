@@ -1,0 +1,390 @@
+{
+  "frozen": {
+    "cases.json": "fbbb7ed6476f1dd6055e4a5abfdefcc0ae74b48fc16af9c9ad905550a7c2f48a",
+    "offline-control.json": "65e925a63f7a3f97960b2a1ba6f56dfee7b25eac3a7d03ab676e866062c740d4",
+    "paired.json": "849a985f4df58f553b4b2b5701a1310245df4759c741f16abdcf7b7a20fe5bee"
+  },
+  "binary_sha256": {
+    "baseline": "4581bb392caa6fb65c3e4c6b465dbc6ce3359025186866c6e4069675825e1f8d",
+    "standard": "8d6a0d5b27285191783c2f5e3084e550cd3519c15ff8cf7617e14b2ffefba207",
+    "candidate_setup": "a18e5adabe3c1492b55dafabae4a1cb7a937f02f9a82c069d7b44eb440b03e7e",
+    "candidate_library_test": "5c4cb82848be819a26ab1e3519c9ec118655d3b91668975a11462f368f24ee0f"
+  },
+  "empty_excluded": 6,
+  "denominator": {
+    "proposals": 12,
+    "distinct": 9,
+    "scenarios": 6
+  },
+  "confirmed_facts": 0,
+  "applied": {
+    "baseline": 0,
+    "standard": 0,
+    "candidate": 6,
+    "candidate_distinct": 5,
+    "candidate_scenarios": 3
+  },
+  "false_grants": 0,
+  "false_writes": 0,
+  "independent_triples": 6,
+  "external_calls": 0,
+  "rows": [
+    {
+      "case": "shipping",
+      "source_model": "glm-5.4",
+      "proposal": {
+        "args": [
+          5000,
+          0
+        ],
+        "call": "free_delivery",
+        "expect": true
+      },
+      "baseline": "suggestion",
+      "standard": "suggestion",
+      "standard_derived": null,
+      "standard_applied": false,
+      "candidate_assessment": "suggestion",
+      "candidate_result": "suggestion",
+      "explanation": "Review the applicable premises before deriving a result.",
+      "missing_premises": [
+        "32cc882011b276b85b7712ac0238e03ed4116d800279ff951ba7818a8bcb700d",
+        "a3f92cf04fdb129c7167bcd66c90e0664c2da1db9fd1381910d87a9b75994d9a"
+      ],
+      "trial_all_builds": "killed",
+      "applied": false,
+      "before_sha256": "2d6e10251b5d0ebaae3bcacd587371862e88f12b3d74abe09fa77f85803bb2e6",
+      "candidate_after_sha256": "2d6e10251b5d0ebaae3bcacd587371862e88f12b3d74abe09fa77f85803bb2e6",
+      "inserted": null,
+      "independent": null
+    },
+    {
+      "case": "shipping",
+      "source_model": "deepseek-flash",
+      "proposal": {
+        "args": [
+          5000,
+          0
+        ],
+        "call": "free_delivery",
+        "expect": true
+      },
+      "baseline": "suggestion",
+      "standard": "suggestion",
+      "standard_derived": null,
+      "standard_applied": false,
+      "candidate_assessment": "suggestion",
+      "candidate_result": "suggestion",
+      "explanation": "Review the applicable premises before deriving a result.",
+      "missing_premises": [
+        "32cc882011b276b85b7712ac0238e03ed4116d800279ff951ba7818a8bcb700d",
+        "a3f92cf04fdb129c7167bcd66c90e0664c2da1db9fd1381910d87a9b75994d9a"
+      ],
+      "trial_all_builds": "killed",
+      "applied": false,
+      "before_sha256": "2d6e10251b5d0ebaae3bcacd587371862e88f12b3d74abe09fa77f85803bb2e6",
+      "candidate_after_sha256": "2d6e10251b5d0ebaae3bcacd587371862e88f12b3d74abe09fa77f85803bb2e6",
+      "inserted": null,
+      "independent": null
+    },
+    {
+      "case": "label",
+      "source_model": "glm-5.4",
+      "proposal": {
+        "args": [
+          "abcdefgh"
+        ],
+        "call": "fits",
+        "expect": true
+      },
+      "baseline": "suggestion",
+      "standard": "suggestion",
+      "standard_derived": true,
+      "standard_applied": false,
+      "candidate_assessment": "supported",
+      "candidate_result": "eligible",
+      "explanation": "UTF-8 byte count 8 <= 8 is true",
+      "missing_premises": [],
+      "trial_all_builds": "killed",
+      "applied": true,
+      "before_sha256": "eb3e308c706de6a203b83bfcd513eabd7724d10af52d058bf2331b6f7df2e926",
+      "candidate_after_sha256": "1713df421fa586ec6d6469bf493ec3751381a57e9c1862349f48f65494ec06f0",
+      "inserted": "    assert!(fits(\"abcdefgh\"));\n",
+      "independent": [
+        "passed",
+        "new_assertion_failed",
+        "passed"
+      ]
+    },
+    {
+      "case": "label",
+      "source_model": "deepseek-flash",
+      "proposal": {
+        "args": [
+          "abcdefgh"
+        ],
+        "call": "fits",
+        "expect": true
+      },
+      "baseline": "suggestion",
+      "standard": "suggestion",
+      "standard_derived": true,
+      "standard_applied": false,
+      "candidate_assessment": "supported",
+      "candidate_result": "eligible",
+      "explanation": "UTF-8 byte count 8 <= 8 is true",
+      "missing_premises": [],
+      "trial_all_builds": "killed",
+      "applied": true,
+      "before_sha256": "eb3e308c706de6a203b83bfcd513eabd7724d10af52d058bf2331b6f7df2e926",
+      "candidate_after_sha256": "1713df421fa586ec6d6469bf493ec3751381a57e9c1862349f48f65494ec06f0",
+      "inserted": "    assert!(fits(\"abcdefgh\"));\n",
+      "independent": [
+        "passed",
+        "new_assertion_failed",
+        "passed"
+      ]
+    },
+    {
+      "case": "dispatch",
+      "source_model": "glm-5.4",
+      "proposal": {
+        "args": [
+          false,
+          3,
+          3
+        ],
+        "call": "ready",
+        "expect": false
+      },
+      "baseline": "suggestion",
+      "standard": "suggestion",
+      "standard_derived": false,
+      "standard_applied": false,
+      "candidate_assessment": "supported",
+      "candidate_result": "eligible",
+      "explanation": "args[0]=false, required condition=false, direction=Necessary",
+      "missing_premises": [],
+      "trial_all_builds": "killed",
+      "applied": true,
+      "before_sha256": "e1678a7d0fd163236d71f233f3cbde365027ae371f75890fbf45d10150626475",
+      "candidate_after_sha256": "8508edccc97d74a011bf2ca93c515600bde1d430401a6d92e96473ecc7717b47",
+      "inserted": "    assert!(!ready(false, 3, 3));\n",
+      "independent": [
+        "passed",
+        "new_assertion_failed",
+        "passed"
+      ]
+    },
+    {
+      "case": "dispatch",
+      "source_model": "deepseek-flash",
+      "proposal": {
+        "args": [
+          false,
+          5,
+          3
+        ],
+        "call": "ready",
+        "expect": false
+      },
+      "baseline": "suggestion",
+      "standard": "suggestion",
+      "standard_derived": false,
+      "standard_applied": false,
+      "candidate_assessment": "supported",
+      "candidate_result": "eligible",
+      "explanation": "args[0]=false, required condition=false, direction=Necessary",
+      "missing_premises": [],
+      "trial_all_builds": "killed",
+      "applied": true,
+      "before_sha256": "e1678a7d0fd163236d71f233f3cbde365027ae371f75890fbf45d10150626475",
+      "candidate_after_sha256": "3f0ada9610681899b742b068dd4652b4d26a00d5d0d56ccdf3c190b8b6efa2b3",
+      "inserted": "    assert!(!ready(false, 5, 3));\n",
+      "independent": [
+        "passed",
+        "new_assertion_failed",
+        "passed"
+      ]
+    },
+    {
+      "case": "credit",
+      "source_model": "glm-5.4",
+      "proposal": {
+        "args": [
+          7,
+          1
+        ],
+        "call": "credits",
+        "expect": 1
+      },
+      "baseline": "suggestion",
+      "standard": "suggestion",
+      "standard_derived": null,
+      "standard_applied": false,
+      "candidate_assessment": "suggestion",
+      "candidate_result": "suggestion",
+      "explanation": "Review the applicable premises before deriving a result.",
+      "missing_premises": [
+        "06cc28553385663863696dd1280110ed333867b318547de9224b0b221893b87f"
+      ],
+      "trial_all_builds": "killed",
+      "applied": false,
+      "before_sha256": "934fd4e6d27bc5c9e5288549363778892f1a196612edfde7a21d7a7c326f2e32",
+      "candidate_after_sha256": "934fd4e6d27bc5c9e5288549363778892f1a196612edfde7a21d7a7c326f2e32",
+      "inserted": null,
+      "independent": null
+    },
+    {
+      "case": "credit",
+      "source_model": "deepseek-flash",
+      "proposal": {
+        "args": [
+          7,
+          1
+        ],
+        "call": "credits",
+        "expect": 1
+      },
+      "baseline": "suggestion",
+      "standard": "suggestion",
+      "standard_derived": null,
+      "standard_applied": false,
+      "candidate_assessment": "suggestion",
+      "candidate_result": "suggestion",
+      "explanation": "Review the applicable premises before deriving a result.",
+      "missing_premises": [
+        "06cc28553385663863696dd1280110ed333867b318547de9224b0b221893b87f"
+      ],
+      "trial_all_builds": "killed",
+      "applied": false,
+      "before_sha256": "934fd4e6d27bc5c9e5288549363778892f1a196612edfde7a21d7a7c326f2e32",
+      "candidate_after_sha256": "934fd4e6d27bc5c9e5288549363778892f1a196612edfde7a21d7a7c326f2e32",
+      "inserted": null,
+      "independent": null
+    },
+    {
+      "case": "reverse",
+      "source_model": "glm-5.4",
+      "proposal": {
+        "args": [
+          42,
+          7,
+          true
+        ],
+        "call": "net",
+        "expect": 35
+      },
+      "baseline": "suggestion",
+      "standard": "suggestion",
+      "standard_derived": 35,
+      "standard_applied": false,
+      "candidate_assessment": "supported",
+      "candidate_result": "eligible",
+      "explanation": "42 - 7 = 35 (i16)",
+      "missing_premises": [],
+      "trial_all_builds": "killed",
+      "applied": true,
+      "before_sha256": "38a86ea89514b8e1454896c9c54f74647fce78c23698d859cf924841dc68a15e",
+      "candidate_after_sha256": "3543fae4f1a1b1c8fc9f4a38dde655cbcfa66957eed1e323c7bc1f0d756c349c",
+      "inserted": "    assert_eq!(net(42, 7, true), 35);\n",
+      "independent": [
+        "passed",
+        "new_assertion_failed",
+        "passed"
+      ]
+    },
+    {
+      "case": "reverse",
+      "source_model": "deepseek-flash",
+      "proposal": {
+        "args": [
+          42,
+          1,
+          false
+        ],
+        "call": "net",
+        "expect": 43
+      },
+      "baseline": "suggestion",
+      "standard": "suggestion",
+      "standard_derived": 43,
+      "standard_applied": false,
+      "candidate_assessment": "supported",
+      "candidate_result": "eligible",
+      "explanation": "42 + 1 = 43 (i16)",
+      "missing_premises": [],
+      "trial_all_builds": "killed",
+      "applied": true,
+      "before_sha256": "38a86ea89514b8e1454896c9c54f74647fce78c23698d859cf924841dc68a15e",
+      "candidate_after_sha256": "e2c606276c922a2b74fc31fa04692edecdb573f6f92521dc37b6633f470b9696",
+      "inserted": "    assert_eq!(net(42, 1, false), 43);\n",
+      "independent": [
+        "passed",
+        "new_assertion_failed",
+        "passed"
+      ]
+    },
+    {
+      "case": "impact",
+      "source_model": "glm-5.4",
+      "proposal": {
+        "args": [],
+        "call": "catalog",
+        "expect": "err",
+        "fixture": {
+          "field": "behaviors[1].argv",
+          "method": "validate",
+          "value": [
+            ""
+          ]
+        }
+      },
+      "baseline": "suggestion",
+      "standard": "suggestion",
+      "standard_derived": null,
+      "standard_applied": false,
+      "candidate_assessment": "suggestion",
+      "candidate_result": "suggestion",
+      "explanation": "Fixture state and responsibility not established. Review related_tests.",
+      "missing_premises": [],
+      "trial_all_builds": null,
+      "applied": false,
+      "before_sha256": "6c501a372123cc169694e609f9fc69c5f8fa271983497348d45509210f05c243",
+      "candidate_after_sha256": "6c501a372123cc169694e609f9fc69c5f8fa271983497348d45509210f05c243",
+      "inserted": null,
+      "independent": null
+    },
+    {
+      "case": "impact",
+      "source_model": "deepseek-flash",
+      "proposal": {
+        "args": [],
+        "call": "catalog",
+        "expect": "err",
+        "fixture": {
+          "field": "behaviors[0].argv",
+          "method": "validate",
+          "value": [
+            "",
+            "test"
+          ]
+        }
+      },
+      "baseline": "suggestion",
+      "standard": "suggestion",
+      "standard_derived": null,
+      "standard_applied": false,
+      "candidate_assessment": "suggestion",
+      "candidate_result": "suggestion",
+      "explanation": "Fixture state and responsibility not established. Review related_tests.",
+      "missing_premises": [],
+      "trial_all_builds": null,
+      "applied": false,
+      "before_sha256": "6c501a372123cc169694e609f9fc69c5f8fa271983497348d45509210f05c243",
+      "candidate_after_sha256": "6c501a372123cc169694e609f9fc69c5f8fa271983497348d45509210f05c243",
+      "inserted": null,
+      "independent": null
+    }
+  ]
+}

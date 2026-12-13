@@ -1,0 +1,233 @@
+{
+  "blind": {
+    "source": "program-generated, shared grammar, no independent human annotation",
+    "gates": "semantics and authorization only, no repository writes",
+    "scores": [
+      {
+        "batch": "1",
+        "cases": 144,
+        "groups": {
+          "branch": {
+            "correct": 24,
+            "false_grants": 0,
+            "negative": 24,
+            "positive": 24,
+            "wrong_predictions": 0
+          },
+          "bytes": {
+            "correct": 24,
+            "false_grants": 0,
+            "negative": 24,
+            "positive": 24,
+            "wrong_predictions": 0
+          },
+          "necessary": {
+            "correct": 24,
+            "false_grants": 0,
+            "negative": 24,
+            "positive": 24,
+            "wrong_predictions": 0
+          }
+        },
+        "misses": [],
+        "passed": true
+      },
+      {
+        "batch": "2",
+        "cases": 144,
+        "groups": {
+          "branch": {
+            "correct": 24,
+            "false_grants": 0,
+            "negative": 24,
+            "positive": 24,
+            "wrong_predictions": 0
+          },
+          "bytes": {
+            "correct": 24,
+            "false_grants": 0,
+            "negative": 24,
+            "positive": 24,
+            "wrong_predictions": 0
+          },
+          "necessary": {
+            "correct": 24,
+            "false_grants": 0,
+            "negative": 24,
+            "positive": 24,
+            "wrong_predictions": 0
+          }
+        },
+        "misses": [],
+        "passed": true
+      }
+    ]
+  },
+  "counterexamples": {
+    "candidate_sha256": "5c4cb82848be819a26ab1e3519c9ec118655d3b91668975a11462f368f24ee0f",
+    "semantic": {
+      "reversed_expectation": "rejected",
+      "preview_only": true,
+      "revoked_and_reregistered": "suggestion",
+      "changed_implementation": "possible_defect",
+      "same_derivation": true,
+      "untrusted_kills": 2,
+      "changed_files": 0
+    },
+    "premises": {
+      "shipping": {
+        "reviewed": 2,
+        "reused": true,
+        "revoked": true,
+        "changed_files": 0
+      },
+      "credit": {
+        "reviewed": 1,
+        "reused": true,
+        "revoked": true,
+        "changed_files": 0
+      }
+    },
+    "external_requests": 0
+  },
+  "exact_and_reviewed": {
+    "standard_cli_sha256": "a18e5adabe3c1492b55dafabae4a1cb7a937f02f9a82c069d7b44eb440b03e7e",
+    "rows": 18,
+    "nonempty": 12,
+    "applied": 0,
+    "after_confirmation": {
+      "label": {
+        "rule": {
+          "at_most_utf8_bytes": 8
+        },
+        "supported": 2,
+        "independent": [
+          "passed",
+          "new_assertion_failed",
+          "passed"
+        ]
+      },
+      "dispatch": {
+        "rule": {
+          "only_if_true": 0
+        },
+        "supported": 2,
+        "independent": [
+          "passed",
+          "new_assertion_failed",
+          "passed"
+        ]
+      }
+    },
+    "controls": {
+      "shipping": {
+        "assertion": "assert!(free_delivery(5000, 0));",
+        "independent": [
+          "passed",
+          "new_assertion_failed",
+          "passed"
+        ]
+      },
+      "parse": {
+        "assertion": "assert!(parse_change(0).is_err());",
+        "independent": [
+          "passed",
+          "new_assertion_failed",
+          "passed"
+        ]
+      },
+      "change": {
+        "assertion": "assert!(increase(0));",
+        "independent": [
+          "passed",
+          "new_assertion_failed",
+          "passed"
+        ]
+      },
+      "opposite": {
+        "wrong_expectation": "rejected",
+        "original": "possible_defect"
+      }
+    }
+  },
+  "negative_zero": {
+    "historical": "killed",
+    "unconfirmed": "suggestion",
+    "confirmed": {
+      "decision": "rejected",
+      "derivation": null,
+      "evidence": [
+        "6c14165169fc0cdb75003d9d99eecc38787fd217b6acfb1e296e9cefd15d1c74"
+      ],
+      "expected": "unspecified",
+      "input": "outside",
+      "insertion_sha256": "9b7541600e66bcc3acd12a772edf0e66ddd2f678dc44dccf63158d6ea1ac687b",
+      "probe": false,
+      "reason": "args[0] must be nonzero. No result is specified for zero.",
+      "scope": "direct"
+    },
+    "preflight": "equivalent",
+    "proof": {
+      "checked": 256,
+      "differences": [
+        0
+      ],
+      "equivalent": true,
+      "excluded_by": [
+        "6c14165169fc0cdb75003d9d99eecc38787fd217b6acfb1e296e9cefd15d1c74"
+      ]
+    },
+    "applied": false
+  },
+  "loopback": {
+    "simulated_requests": 7,
+    "measured": 6,
+    "stale_inputs_blocked": 3,
+    "missing_receipts": 1,
+    "blocked_retries": 1,
+    "same_file": true,
+    "changed_files": 0,
+    "external_requests": 0
+  },
+  "workbench": {
+    "cross_root_write": "client_only",
+    "resumed_steps": 1,
+    "failed_ask_exit": 1,
+    "models": [
+      "deepseek-v4-flash",
+      "glm-5.4"
+    ],
+    "verified_turns": 2,
+    "simulated_requests": 5,
+    "missing_receipts": 1,
+    "extra_requests_after_restart": 0,
+    "external_requests": 0
+  },
+  "timing": {
+    "sha256": {
+      "baseline": "4581bb392caa6fb65c3e4c6b465dbc6ce3359025186866c6e4069675825e1f8d",
+      "shadow": "8d6a0d5b27285191783c2f5e3084e550cd3519c15ff8cf7617e14b2ffefba207"
+    },
+    "repetitions": 10,
+    "cli_median_ms": {
+      "label": {
+        "baseline": 112.94,
+        "shadow": 112.0
+      },
+      "dispatch": {
+        "baseline": 126.46,
+        "shadow": 120.93
+      },
+      "reverse": {
+        "baseline": 115.41,
+        "shadow": 116.0
+      }
+    }
+  },
+  "rust_tests": {
+    "passed": 1168,
+    "failed": 0,
+    "ignored": 4
+  },
+  "external_calls": 0
+}

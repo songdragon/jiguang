@@ -1,4 +1,5 @@
 use super::*;
+mod language_cases;
 
 fn entry(ty: &str, result: &str) -> Entry {
     Entry {
@@ -25,6 +26,7 @@ fn contract(ty: &str, requirement: &str, decision: &str) -> Contract {
     let facts = scan.facts;
     Contract {
         entry: Some(entry),
+        interpretation: Default::default(),
         facts,
         proof: None,
         related_tests: vec![],

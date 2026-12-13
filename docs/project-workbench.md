@@ -140,6 +140,12 @@ jiguang project contracts BEHAVIOR SITE_ID --revoke FACT_ID
 | `confirmed` | 开发者已在本工作树确认整条解释。例如确认 `at_most_utf8_bytes: 8` 表示该入口在不超过八个 UTF-8 字节时接受，超过时拒绝。若另有条件，请不要确认这样的完整映射 |
 | `hint` | 仅提供上下文。原版返回值、旧测试、生成物和模型意见都不能单独证明预期 |
 
+**怎样读自然语言契约**　[新策略](tasks/JG-0349-natural-language-contracts/README.md)使用原来的登记字段。`contract.interpretation` 记录版本、来源事实 ID、映射到参数位置的规则、未解析原因和可单独确认的前提。`--check` 下的 `assessment.derivation` 展示实参摘要、结论 `value`、原因、是否参与判定的 `active` 和缺失前提 ID 列表 `missing`。`false` 是明确的否定结果，`null` 表示无法证明结果。独立推导只覆盖当前实参。
+
+- 例如条件仅规定“发货必须签字”时，未签字可以推出不允许发货，已签字仍可能需要检查库存。普通构建对字节上限、必要条件和互斥加减只做影子判定。看到 `value` 并不意味着 `supported`。新登记也不会绕过这个限制。
+- 核对 `missing` 指向的 `contract.interpretation.premises[]`。例如折扣单位和允许零折扣要分别确认。只有能保证该前提对整个入口成立时才用 `--confirm PREMISE_ID`，`--revoke PREMISE_ID` 可取消。身份不明、材料有冲突或职责不匹配时无需操作。
+- `--revoke INTERPRETATION_ID` 暂停该条款。相同原文和入口重新登记后仍会暂停。`--confirm INTERPRETATION_ID` 只解除暂停，保留其他条件和发布门槛。旧登记可先看推导，重新审阅登记才采纳新版本。`--check` 和普通预览均不改测试文件。
+
 验收表从已登记引用或明确提及该符号的 Markdown 中提取。列按形参顺序排列，允许参数名后带括号单位，末列固定为 `expect`。数据格为 JSON 字面量。下面两行一次确认，不能外推其他输入。
 
 | goods (cents) | discount (cents) | expect |
