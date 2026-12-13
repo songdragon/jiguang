@@ -20,6 +20,11 @@ class Proposals(Messages):
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
+        if getattr(self.server, "invalidate", None):
+            self.server.invalidate()
+            case = dict(call="bound", args=[1], expect=True)
+            self.wfile.write(reply(False).replace(b'"Done."', json.dumps(json.dumps(case)).encode()))
+            return
         if len(requests) > 3:
             return  # Drop the receipt.
         # First try misses. Only a request carrying that diagnostic gets the boundary.
@@ -41,7 +46,10 @@ def evaluate(base, stub):
     # Test comes *before* production. Inserting lines shifts the anchor.
     source = "#[test] fn edge() { assert!(bound(2)); }\npub fn bound(x:i32)->bool { x>=1 }\n"
     (repo / "src/lib.rs").write_text(source)
-    check = dict(id="edge", requirement="The lower bound is inclusive", decision="Check endpoints",
+    policy = repo / "policy.md"
+    policy.write_text("Private reference only.\n| x | expect |\n| --- | --- |\n| 1 | true |\n")
+    check = dict(id="edge", requirement="Check the lower bound", decision="Acceptance: bound(3) == true",
+                 references=["policy.md"],
                  paths=["src/lib.rs"], cargo_test="edge",
                  argv="cargo test --offline --locked -p demo --lib edge -- --exact".split())
     spec = base / "project.json"
@@ -68,6 +76,9 @@ def evaluate(base, stub):
     old = json.loads(project("mutate", "edge", "--run", site, status=1))
     assert old["results"][site]["verdict"] == "survived"
     cmd = ("strengthen", "edge", site)
+    review = json.loads(project("contracts", "edge", site))
+    token, = [f["id"] for f in review["contract"]["facts"] if f["source"] == "policy.md"]
+    project("contracts", "edge", site, "--confirm", token)
     enable(FLASH, 1)
     project(*cmd, status=2)
     assert not stub.requests
@@ -83,15 +94,29 @@ def evaluate(base, stub):
     assert [r["model"] for r in stub.requests] == [FLASH[1], FLASH[1], GLM[1]]
     bill = json.loads(project("engine", "billing"))
     assert not bill["pending"] and bill["currencies"][0]["settled_nanos"] == 3 * 29
+    # Simulate external edits in the response window. Do not allow an
+    # earlier positive decision to overwrite any such change.
+    confirmations, = (base / "state").glob("*/contracts-v1.json")
+    for path, replacement in [(policy, "Changed policy"), (repo / "src/lib.rs", source + "// external edit\n"),
+                              (confirmations, "[]")]:
+        previous = path.read_text()
+        stub.invalidate = lambda: path.write_text(replacement)
+        project(*cmd, "--apply", status=2)
+        assert path.read_text() == replacement
+        path.write_text(previous)
+        assert (repo / "src/lib.rs").read_text() == source
+    stub.invalidate = None
+    assert len(stub.requests) == 6
+    assert all("Private reference only" not in json.dumps(req) for req in stub.requests)
     project(*cmd, "--apply", status=2)
     pending = json.loads(project("engine", "billing"))
     assert len(pending["pending"]) == 1
     enable(FLASH)
     project(*cmd, "--apply", status=2)
-    assert len(stub.requests) == 4 and json.loads(project("engine", "billing")) == pending
+    assert len(stub.requests) == 7 and json.loads(project("engine", "billing")) == pending
     assert (repo / "src/lib.rs").read_text() == source
     assert json.loads(project("history")) == []
-    return dict(simulated_requests=4, measured=3, missing_receipts=1, blocked_retries=1,
+    return dict(simulated_requests=7, measured=6, stale_inputs_blocked=3, missing_receipts=1, blocked_retries=1,
                 same_file=True, changed_files=0, external_requests=0)
 
 

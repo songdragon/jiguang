@@ -980,11 +980,15 @@ pub(crate) async fn strengthen(
     request: jiguang_project::Strengthen<'_>,
     work: &WorkControl,
 ) -> Result<jiguang_project::StrengthenReport, String> {
-    let binding = project
-        .engine()?
-        .ok_or("Enable the workbench engine first.")?
-        .settings
-        .model;
+    let Some(engine) = project.engine()? else {
+        // A local equivalence proof can finish before any provider is needed.
+        return project
+            .strengthen::<ScriptedModel>(request, work, |_| {
+                Err("Engine changed. Review project engine show.".into())
+            })
+            .await;
+    };
+    let binding = engine.settings.model;
     let key_for = |run: &Run| {
         if run.model != binding {
             return Err("Engine changed. Review project engine show.".into());

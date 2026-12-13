@@ -1,5 +1,6 @@
 //! Test sensitivity is advisory. The project verification database is never
 //! written here. One explicit site, three independent copies, one named test.
+mod contract;
 mod replay;
 mod sites;
 mod strengthen;

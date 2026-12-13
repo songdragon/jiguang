@@ -1,6 +1,7 @@
 //! Repeat a known survivor with a data-only test extension. Trial evidence
 //! stays separate from the original observation and all formal receipts.
 use super::*;
+use contract::{Assessment, Contract, Decision};
 use jiguang_core::{
     model::ModelAdapter,
     run::{ProposalSession, Run},
@@ -19,7 +20,9 @@ For a fresh fixture you can set one field and call one observed zero-argument me
 {"call":"config","args":[],"fixture":{"field":"items[0].names","value":[""],"method":"check"},"expect":"err"}.
 Arguments and field values can be booleans, numbers, strings or lists of strings.
 Expect a scalar, or "ok"/"err" for Result. A previous survivor needs a different input.
-If the contract or available calls cannot support a justified case return {}."#;
+Respect the registered domain, including exclusions and specified errors. Do not infer a
+promise from the baseline result, previous proposal or an unconfirmed interpretation. Use a
+fresh input for the same test responsibility. If no justified boundary is available return {}."#;
 
 pub struct Strengthen<'a> {
     pub behavior: &'a str,
@@ -33,6 +36,8 @@ struct Attempt {
     proposal: Option<Value>,
     diagnostic: String,
     trial: Option<Trial>,
+    assessment: Option<Assessment>,
+    decision: Decision,
 }
 
 #[derive(Serialize)]
@@ -44,6 +49,9 @@ pub struct StrengthenReport {
     site: Site,
     original: Trial,
     test: Check,
+    contract: Contract,
+    decision: Decision,
+    eligible_to_apply: bool,
     attempts: Vec<Attempt>,
     insertion: Option<String>,
     applied: bool,
@@ -52,7 +60,11 @@ pub struct StrengthenReport {
 
 impl StrengthenReport {
     pub fn verified(&self) -> bool {
-        self.insertion.is_some()
+        self.eligible_to_apply
+    }
+
+    pub fn applied(&self) -> bool {
+        self.applied
     }
 
     fn context(&self, ws: &Workspace, template: &Template) -> Result<Value, String> {
@@ -60,11 +72,13 @@ impl StrengthenReport {
         if sha256(source.as_bytes()) != self.site.edit().digest {
             return Err("Mutation source changed.".into());
         }
-        Ok(json!({"site":self.site,"template":template,
-            "predicate_context":replay::lines(&source,self.site.anchor.saturating_sub(6),self.site.line+6)}))
+        Ok(
+            json!({"contract":self.contract.prompt(),"site":self.site,"template":template,
+            "predicate_context":replay::lines(&source,self.site.anchor.saturating_sub(6),self.site.line+6)}),
+        )
     }
 
-    fn propose(&mut self, template: &Template, message: &str) -> Option<Insertion> {
+    fn propose(&self, template: &Template, message: &str) -> (Attempt, Option<Insertion>) {
         let proposal: Option<Value> = (message.len() <= 4096)
             .then(|| serde_json::from_str(message).ok())
             .flatten();
@@ -72,59 +86,138 @@ impl StrengthenReport {
             proposal,
             diagnostic: String::new(),
             trial: None,
+            assessment: None,
+            decision: Decision::Invalid,
         };
-        let result = template.candidate(message).and_then(|insert| {
-            if self
-                .attempts
-                .iter()
-                .any(|a| a.trial.is_some() && a.proposal == attempt.proposal)
-            {
-                Err("This input has already been tried. Choose a different boundary.".into())
-            } else {
-                Ok(insert)
-            }
-        });
-        if let Err(reason) = &result {
-            attempt.diagnostic = reason.clone();
+        if attempt.proposal == Some(json!({})) {
+            attempt.decision = Decision::Abstained;
+            attempt.diagnostic = "No justified boundary case available.".into();
+            return (attempt, None);
         }
-        self.attempts.push(attempt);
-        result.ok()
+        if self.attempts.iter().any(|a| a.proposal == attempt.proposal) {
+            attempt.diagnostic = "Already proposed. Choose another boundary.".into();
+            return (attempt, None);
+        }
+        let insert = match template.candidate(message) {
+            Ok(i) => i,
+            Err(e) => {
+                attempt.diagnostic = e;
+                return (attempt, None);
+            }
+        };
+        let a = self.contract.assess(&insert);
+        attempt.diagnostic = a.reason.into();
+        attempt.decision = a.decision;
+        let probe = a.probe;
+        attempt.assessment = Some(a);
+        (attempt, probe.then_some(insert))
     }
 
-    fn record(&mut self, trial: Trial, candidate: &Insertion) -> bool {
-        let Some(attempt) = self.attempts.last_mut() else {
-            return true;
+    fn record(&mut self, attempt: Attempt) -> bool {
+        self.decision = attempt.decision;
+        self.attempts.push(attempt);
+        matches!(
+            self.decision,
+            Decision::Invalid | Decision::Survived | Decision::Rejected
+        )
+    }
+
+    fn comparison(&mut self, trial: Trial, insert: &Insertion, attempt: &mut Attempt) {
+        let supported = attempt.decision == Decision::Supported;
+        let (decision, message) = match trial.verdict {
+            Verdict::Killed if supported => {
+                self.eligible_to_apply = true;
+                self.insertion = Some(insert.text.trim_end_matches('}').to_owned());
+                (
+                    Decision::Eligible,
+                    "Confirmed contract and mutation detection with both controls passing.",
+                )
+            }
+            Verdict::Killed => (
+                Decision::Suggestion,
+                "Mutation detected. Independent contract evidence is still required.",
+            ),
+            Verdict::Survived if supported => (
+                Decision::Survived,
+                "Both versions still passed. Select a different supported boundary.",
+            ),
+            Verdict::Survived => (
+                Decision::Suggestion,
+                "Both versions passed. No independent result is available.",
+            ),
+            Verdict::Inconclusive if supported && trial.baseline == Some(false) => (
+                Decision::PossibleDefect,
+                "Original failed at the supported assertion. Investigate the implementation.",
+            ),
+            Verdict::Inconclusive => (Decision::Inconclusive, "No reliable comparison. Stopped."),
         };
-        let mut stop = true;
-        let diagnostic = match trial.verdict {
-            Verdict::Killed => {
-                self.insertion = Some(candidate.text.trim_end_matches('}').to_owned());
-                "The new assertion detected the mutation with both controls passing."
-            }
-            Verdict::Survived => {
-                stop = false;
-                "Both versions still passed. Select an input where this condition changes the result."
-            }
-            Verdict::Inconclusive if trial.baseline == Some(false) => {
-                stop = false;
-                "The added assertion failed on original code. Recheck the input and expected value."
-            }
-            Verdict::Inconclusive => "No reliable comparison. Stopped.",
-        };
-        attempt.diagnostic = diagnostic.into();
+        attempt.decision = decision;
+        attempt.diagnostic = message.into();
         attempt.trial = Some(trial);
-        stop
     }
 }
 
+struct Prepared<'a> {
+    b: &'a Behavior,
+    index: Knowledge,
+    obs: Observation,
+    report: StrengthenReport,
+    template: Template,
+}
+
 impl Project {
-    pub async fn strengthen<M: ModelAdapter>(
+    /// Review only data from an actual current survivor. This path cannot
+    /// start a model, run tests, or publish an assertion.
+    pub async fn contracts(
         &self,
-        request: Strengthen<'_>,
+        behavior: &str,
+        site: &str,
+        change: Option<(&str, bool)>,
+        case: Option<&str>,
         work: &WorkControl,
-        factory: impl FnOnce(&Run) -> Result<M, String>,
-    ) -> Result<StrengthenReport, String> {
+    ) -> Result<Value, String> {
         let _guard = self.acquire()?;
+        let request = Strengthen {
+            behavior,
+            site,
+            attempts: 1,
+            apply: false,
+        };
+        let Prepared {
+            mut report,
+            index,
+            template,
+            obs,
+            b,
+        } = self.prepare(&request, work).await?;
+        if let Some((id, confirm)) = change {
+            if case.is_some() {
+                return Err("Review a case separately from a confirmation.".into());
+            }
+            self.check_input(&index, work).await?;
+            report.contract.change(self, id, confirm)?;
+            report.contract =
+                Contract::discover(self, b, &index, &obs, &report.site, &template, work)?;
+        }
+        let assessment = case
+            .map(|s| {
+                template
+                    .candidate(s)
+                    .map(|insert| report.contract.assess(&insert))
+            })
+            .transpose()?;
+        self.check_input(&index, work).await?;
+        Ok(
+            json!({"authority":"advisory","behavior":behavior,"site":report.site,"revision":self.revision,
+            "snapshot":index.snapshot,"test":obs.check,"contract":report.contract,"assessment":assessment}),
+        )
+    }
+
+    async fn prepare(
+        &self,
+        request: &Strengthen<'_>,
+        work: &WorkControl,
+    ) -> Result<Prepared<'_>, String> {
         let b = self
             .catalog
             .behaviors
@@ -133,8 +226,54 @@ impl Project {
             .ok_or("Choose one registered behavior ID.")?;
         let index = Knowledge::load(&self.workspace, work).await?;
         let obs = self.mutation_input(b, &index)?;
-        let mut report = self.survivor(&request, &index, &obs, work)?;
+        let (site, original) = self.survivor(request, &index, &obs, work)?;
         let template = Template::load(&self.workspace, &index, &obs)?;
+        let contract = Contract::discover(self, b, &index, &obs, &site, &template, work)?;
+        let report = StrengthenReport {
+            authority: "advisory",
+            behavior: b.id.clone(),
+            revision: self.revision,
+            snapshot: index.snapshot.clone(),
+            site,
+            original,
+            test: obs.check.clone(),
+            attempts: vec![],
+            insertion: None,
+            applied: false,
+            recovery: None,
+            contract,
+            decision: Decision::Invalid,
+            eligible_to_apply: false,
+        };
+        Ok(Prepared {
+            b,
+            index,
+            obs,
+            report,
+            template,
+        })
+    }
+
+    pub async fn strengthen<M: ModelAdapter>(
+        &self,
+        request: Strengthen<'_>,
+        work: &WorkControl,
+        factory: impl FnOnce(&Run) -> Result<M, String>,
+    ) -> Result<StrengthenReport, String> {
+        let _guard = self.acquire()?;
+        let Prepared {
+            b,
+            index,
+            obs,
+            mut report,
+            template,
+        } = self.prepare(&request, work).await?;
+        if report.contract.equivalent() {
+            self.check_input(&index, work).await?;
+            report.contract.current(self)?;
+            report.decision = Decision::Equivalent;
+            return Ok(report);
+        }
         let mut context = report.context(&self.workspace, &template)?;
         context["requirement"] = json!(b.requirement);
         context["decision"] = json!(b.decision);
@@ -152,39 +291,50 @@ impl Project {
         let work = &session.control().clone();
         for _ in 0..limit {
             self.check_input(&index, work).await?;
-            context["previous"] = json!(report.attempts);
+            report.contract.current(self)?;
+            context["previous"] = json!(
+                report
+                    .attempts
+                    .iter()
+                    .map(|a| json!({
+                "proposal":a.proposal,"diagnostic":a.diagnostic,"trial":a.trial}))
+                    .collect::<Vec<_>>()
+            );
             let message = session.propose(PROMPT, context.clone()).await?;
-            if serde_json::from_str::<Value>(&message).is_ok_and(|v| v == json!({})) {
-                report.attempts.push(Attempt {
-                    proposal: Some(json!({})),
-                    diagnostic: "No justified boundary case available.".into(),
-                    trial: None,
-                });
-                break;
-            }
-            let Some(insert) = report.propose(&template, &message) else {
-                continue;
-            };
-            let mut trial = Trial::new(&report.site);
-            let probe = Probe {
-                project: self,
-                b,
-                index: &index,
-                site: &report.site,
-                host: &obs.host,
-                addition: Some((&template, &insert)),
-            };
-            probe.evaluate(&mut trial, work).await?;
-            if report.record(trial, &insert) {
-                self.check_input(&index, work).await?;
+            // External edits during generation invalidate both the trial and any grant.
+            self.check_input(&index, work).await?;
+            report.contract.current(self)?;
+            let (mut attempt, insert) = report.propose(&template, &message);
+            if let Some(insert) = insert {
+                let mut trial = Trial::new(&report.site);
+                Probe {
+                    project: self,
+                    b,
+                    index: &index,
+                    site: &report.site,
+                    host: &obs.host,
+                    addition: Some((&template, &insert)),
+                }
+                .evaluate(&mut trial, work)
+                .await?;
+                report.comparison(trial, &insert, &mut attempt);
                 if report.verified() && request.apply {
+                    self.check_input(&index, work).await?;
+                    report.contract.current(self)?;
+                    work.check()?;
                     report.recovery = template
                         .edit(&insert)
                         .publish_assertion(&self.workspace, session.id())?;
                     report.applied = true;
                 }
+            }
+            if !report.record(attempt) {
                 break;
             }
+        }
+        if !report.applied {
+            self.check_input(&index, work).await?;
+            report.contract.current(self)?;
         }
         Ok(report)
     }
@@ -195,7 +345,7 @@ impl Project {
         index: &Knowledge,
         obs: &Observation,
         work: &WorkControl,
-    ) -> Result<StrengthenReport, String> {
+    ) -> Result<(Site, Trial), String> {
         if !(1..=3).contains(&request.attempts) {
             return Err("Choose 1 to 3 proposals.".into());
         }
@@ -220,19 +370,7 @@ impl Project {
         if sites.len() != 1 {
             return Err("Ambiguous or outdated survivor.".into());
         }
-        Ok(StrengthenReport {
-            authority: "advisory",
-            behavior: obs.behavior.clone(),
-            revision: self.revision,
-            snapshot: index.snapshot.clone(),
-            site: sites.remove(0),
-            original,
-            test: obs.check.clone(),
-            attempts: vec![],
-            insertion: None,
-            applied: false,
-            recovery: None,
-        })
+        Ok((sites.remove(0), original))
     }
 
     async fn check_input(&self, index: &Knowledge, work: &WorkControl) -> Result<(), String> {

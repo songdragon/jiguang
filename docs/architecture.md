@@ -44,7 +44,9 @@ flowchart TB
 
 [变异候选](../crates/jiguang-project/src/knowledge/discovery/coverage/mutation/sites.rs)由当前通过的覆盖记录和源文件语法树生成。[对照执行](../crates/jiguang-project/src/knowledge/discovery/coverage/mutation.rs)从当前快照重建候选，校验单一编号并使用三份隔离副本。原版和还原版均按原始输入运行，中间一次仅改变副本中经过校验的字节范围。沙箱内的测试保持相同登记命令和插桩方式。判定写入工作树私有目录 `mutations-v1/`，与覆盖记录绑定，供当前推荐读取。正式检查账本、命令授权和交付门禁独立。
 
-[自动补测](../crates/jiguang-project/src/knowledge/discovery/coverage/mutation/strengthen.rs)在同一工作树锁内读取存活记录、复核快照并准备输入。[用例生成器](../crates/jiguang-project/src/knowledge/discovery/coverage/mutation/replay.rs)从测试语法树提取函数名、参数个数、无参方法和结束位置，结合当前行证据筛选可用名称。模型只提供用例数据，不持有工具或工作区写权限。两处编辑按原文件字节定位，重叠时拒绝执行。测试先于实现时，验收按插入行数修正目标锚点。只有新增断言的执行记录与失败位置一致，并且两份不带变异的对照通过，才允许显式写回。原存活判定和补测结果对应不同输入，分别保留在原记录和本次命令输出中。
+[自动补测](../crates/jiguang-project/src/knowledge/discovery/coverage/mutation/strengthen.rs)在同一工作树锁内读取存活记录、复核快照并准备输入。[用例生成器](../crates/jiguang-project/src/knowledge/discovery/coverage/mutation/replay.rs)从测试语法树提取函数名、参数个数、无参方法和结束位置，结合当前行证据筛选可用名称。模型只提供用例数据，不持有工具或工作区写权限。两处编辑按原文件字节定位，重叠时拒绝执行。测试先于实现时，验收按插入行数修正目标锚点。新增断言的执行记录与失败位置一致且两份不带变异的对照通过，实验记为 `killed`。原存活判定和补测结果对应不同输入，分别保留在原记录和本次命令输出中。
+
+[业务契约](../crates/jiguang-project/src/knowledge/discovery/coverage/mutation/contract.rs)在创建模型会话前解析调用、登记内容和相关 Markdown。`binding` 绑定可唯一定位的调用和签名，`rules` 提取独立样例和可确认的规则，`proof` 在受限整数表达式上枚举差异。只有已登记的精确验收样例或本地确认的解释可以支持预期。解释摘要保存在工作树私有状态的 `contracts-v1.json` 中，与命令授权及正式回执分离。候选沿用同一份解析结果进行契约判断和本地断言渲染。业务依据、测试归属和变异对照共同决定 `eligible_to_apply`。显式 `--apply` 在复核登记、快照、来源、确认状态和测试文件后发布。详见 [JG-0348](tasks/JG-0348-business-contracts/README.md)。
 
 [补测请求](../crates/jiguang-core/src/run/minimal/proposal.rs)复用已有适配器、请求准入、模型事件和预算。所有尝试共享一个临时会话。[账本](../crates/jiguang-platform/src/storage/sqlite.rs)仅把计费预留和回执写入工作树原数据库，草稿事件留在内存，避免影响 `resume` 的目标和工作台任务状态。正式验收仍走登记命令和新快照。
 

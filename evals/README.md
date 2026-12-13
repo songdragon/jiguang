@@ -22,7 +22,9 @@ python3 evals/run.py --case after-write
 
 20 道固定题的空文件使用读回执加 `apply_patch`，新文件使用创建语义。中断试验在故障注入前取得文件版本，未开始的修改在恢复后重新读取，已写入的修改只做对账。独立功能断言仍在任务以外运行。
 
-`python3 -B evals/strengthen.py` 使用同一调试构建和仅监听本机的模拟 Messages 端点。需具备匹配 Rust 工具链的 `llvm-tools-preview` 和隔离执行环境。临时 Rust 项目把测试放在实现之前，检查插入断言后的行号、存活诊断回填、同一变异的再次对照、余额拦截和缺回执后的跨模型拦截。见 [JG-0346](../docs/tasks/JG-0346-strengthen-tests/README.md)。
+`python3 -B evals/strengthen.py` 使用同一调试构建和仅监听本机的模拟 Messages 端点。需具备匹配 Rust 工具链的 `llvm-tools-preview` 和隔离执行环境。临时 Rust 项目把测试放在实现之前，检查插入断言后的行号、存活诊断回填、同一变异的再次对照、余额拦截、缺回执后的跨模型拦截，以及生成期间改变测试、引用文档或确认记录后的写回保护。见 [JG-0346](../docs/tasks/JG-0346-strengthen-tests/README.md)。
+
+`python3 -B evals/contracts.py` 对当前 `target/debug/jiguang` 做离线契约验收。先执行 `cargo build --offline --locked`，确保上述 LLVM 工具、历史提交 `12d92155` 及其 Cargo 依赖已在本机。脚本逐题建立临时仓库，取 JG-0347 中的原始提议交给 Fake，不加载厂商凭据。共用同一二进制，写回正控另用 `rustc --test` 复核。标准输出是证据 JSON，进度写入标准错误。见 [JG-0348](../docs/tasks/JG-0348-business-contracts/README.md)。
 
 ## 历史任务列表兼容性
 

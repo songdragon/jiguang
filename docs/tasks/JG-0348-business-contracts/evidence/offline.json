@@ -1,0 +1,255 @@
+{
+  "binary_sha256": "4581bb392caa6fb65c3e4c6b465dbc6ce3359025186866c6e4069675825e1f8d",
+  "frozen": {
+    "cases.json": "fbbb7ed6476f1dd6055e4a5abfdefcc0ae74b48fc16af9c9ad905550a7c2f48a",
+    "offline-control.json": "65e925a63f7a3f97960b2a1ba6f56dfee7b25eac3a7d03ab676e866062c740d4",
+    "paired.json": "849a985f4df58f553b4b2b5701a1310245df4759c741f16abdcf7b7a20fe5bee"
+  },
+  "history": [
+    {
+      "case": "shipping",
+      "model": "glm-5.4",
+      "historical_accepted": true,
+      "fake_attempts": 1,
+      "decision": "suggestion",
+      "trial": "killed",
+      "applied": false
+    },
+    {
+      "case": "shipping",
+      "model": "deepseek-flash",
+      "historical_accepted": true,
+      "fake_attempts": 1,
+      "decision": "suggestion",
+      "trial": "killed",
+      "applied": false
+    },
+    {
+      "case": "label",
+      "model": "glm-5.4",
+      "historical_accepted": true,
+      "fake_attempts": 1,
+      "decision": "suggestion",
+      "trial": "killed",
+      "applied": false
+    },
+    {
+      "case": "label",
+      "model": "deepseek-flash",
+      "historical_accepted": true,
+      "fake_attempts": 1,
+      "decision": "suggestion",
+      "trial": "killed",
+      "applied": false
+    },
+    {
+      "case": "dispatch",
+      "model": "glm-5.4",
+      "historical_accepted": true,
+      "fake_attempts": 1,
+      "decision": "suggestion",
+      "trial": "killed",
+      "applied": false
+    },
+    {
+      "case": "dispatch",
+      "model": "deepseek-flash",
+      "historical_accepted": true,
+      "fake_attempts": 1,
+      "decision": "suggestion",
+      "trial": "killed",
+      "applied": false
+    },
+    {
+      "case": "credit",
+      "model": "glm-5.4",
+      "historical_accepted": true,
+      "fake_attempts": 1,
+      "decision": "suggestion",
+      "trial": "killed",
+      "applied": false
+    },
+    {
+      "case": "credit",
+      "model": "deepseek-flash",
+      "historical_accepted": true,
+      "fake_attempts": 1,
+      "decision": "suggestion",
+      "trial": "killed",
+      "applied": false
+    },
+    {
+      "case": "reverse",
+      "model": "glm-5.4",
+      "historical_accepted": true,
+      "fake_attempts": 1,
+      "decision": "suggestion",
+      "trial": "killed",
+      "applied": false
+    },
+    {
+      "case": "reverse",
+      "model": "deepseek-flash",
+      "historical_accepted": true,
+      "fake_attempts": 1,
+      "decision": "suggestion",
+      "trial": "killed",
+      "applied": false
+    },
+    {
+      "case": "impact",
+      "model": "glm-5.4",
+      "historical_accepted": true,
+      "fake_attempts": 1,
+      "decision": "suggestion",
+      "trial": null,
+      "applied": false
+    },
+    {
+      "case": "impact",
+      "model": "deepseek-flash",
+      "historical_accepted": true,
+      "fake_attempts": 1,
+      "decision": "suggestion",
+      "trial": null,
+      "applied": false
+    },
+    {
+      "case": "pairs",
+      "model": "glm-5.4",
+      "historical_accepted": false,
+      "fake_attempts": 0,
+      "decision": "equivalent",
+      "trial": null,
+      "applied": false
+    },
+    {
+      "case": "pairs",
+      "model": "deepseek-flash",
+      "historical_accepted": false,
+      "fake_attempts": 0,
+      "decision": "equivalent",
+      "trial": null,
+      "applied": false
+    },
+    {
+      "case": "parity",
+      "model": "glm-5.4",
+      "historical_accepted": false,
+      "fake_attempts": 0,
+      "decision": "equivalent",
+      "trial": null,
+      "applied": false
+    },
+    {
+      "case": "parity",
+      "model": "deepseek-flash",
+      "historical_accepted": false,
+      "fake_attempts": 0,
+      "decision": "equivalent",
+      "trial": null,
+      "applied": false
+    },
+    {
+      "case": "change",
+      "model": "glm-5.4",
+      "historical_accepted": false,
+      "fake_attempts": 1,
+      "decision": "abstained",
+      "trial": null,
+      "applied": false
+    },
+    {
+      "case": "change",
+      "model": "deepseek-flash",
+      "historical_accepted": false,
+      "fake_attempts": 1,
+      "decision": "abstained",
+      "trial": null,
+      "applied": false
+    }
+  ],
+  "after_confirmation": {
+    "label": {
+      "rule": {
+        "at_most_utf8_bytes": 8
+      },
+      "supported": 2,
+      "independent": [
+        "passed",
+        "new_assertion_failed",
+        "passed"
+      ]
+    },
+    "dispatch": {
+      "rule": {
+        "only_if_true": 0
+      },
+      "supported": 2,
+      "independent": [
+        "passed",
+        "new_assertion_failed",
+        "passed"
+      ]
+    }
+  },
+  "external_requests": 0,
+  "offline_control": {
+    "historical": "killed",
+    "unconfirmed": "suggestion",
+    "confirmed": {
+      "decision": "rejected",
+      "evidence": [
+        "6c14165169fc0cdb75003d9d99eecc38787fd217b6acfb1e296e9cefd15d1c74"
+      ],
+      "expected": "unspecified",
+      "input": "outside",
+      "insertion_sha256": "9b7541600e66bcc3acd12a772edf0e66ddd2f678dc44dccf63158d6ea1ac687b",
+      "probe": false,
+      "reason": "args[0] must be nonzero. No result is specified for zero.",
+      "scope": "direct"
+    },
+    "preflight": "equivalent",
+    "proof": {
+      "checked": 256,
+      "differences": [
+        0
+      ],
+      "equivalent": true,
+      "excluded_by": [
+        "6c14165169fc0cdb75003d9d99eecc38787fd217b6acfb1e296e9cefd15d1c74"
+      ]
+    },
+    "applied": false
+  },
+  "controls": {
+    "shipping": {
+      "assertion": "assert!(free_delivery(5000, 0));",
+      "independent": [
+        "passed",
+        "new_assertion_failed",
+        "passed"
+      ]
+    },
+    "parse": {
+      "assertion": "assert!(parse_change(0).is_err());",
+      "independent": [
+        "passed",
+        "new_assertion_failed",
+        "passed"
+      ]
+    },
+    "change": {
+      "assertion": "assert!(increase(0));",
+      "independent": [
+        "passed",
+        "new_assertion_failed",
+        "passed"
+      ]
+    },
+    "opposite": {
+      "wrong_expectation": "rejected",
+      "original": "possible_defect"
+    }
+  }
+}

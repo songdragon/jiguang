@@ -118,7 +118,12 @@ fn survivor(r: &Repo) -> String {
         "Cargo.lock",
         "version = 4\n[[package]]\nname='sample'\nversion='0.1.0'\n",
     );
-    register_sensor(r);
+    register_with(
+        r,
+        "Acceptance: sample::limit(1) == true",
+        "Acceptance: sample::limit(3) == true",
+        &[],
+    );
     r.read(&["coverage", "edge"]);
     let plan = r.read(&["mutate", "edge"]);
     let id = site(&plan, ">=");
@@ -144,15 +149,18 @@ fn proposals_cannot_edit_the_workspace_until_a_new_assertion_kills_the_same_muta
         |x, expected| serde_json::json!({"call":"sample::limit","args":[x],"expect":expected});
     let injected =
         serde_json::json!({"call":"sample::limit","args":[1],"expect":true,"path":"src/lib.rs"});
-    enable_fake(&r, &[injected, call(2, false)]);
+    enable_fake(&r, &[injected, call(1, false)]);
     let failure = r.run(&apply);
     assert_eq!(failure.status.code(), Some(1), "{failure:?}");
     let rejected: Value = serde_json::from_slice(&failure.stdout).unwrap();
     assert!(rejected["attempts"][0]["trial"].is_null());
+    assert!(rejected["attempts"][1]["trial"].is_null());
+    assert_eq!(rejected["decision"], "rejected");
     assert_eq!(
-        rejected["attempts"][1]["trial"]["baseline"], false,
-        "{rejected}"
+        rejected["attempts"][1]["assessment"]["expected"],
+        "contradicted"
     );
+    assert_eq!(rejected["eligible_to_apply"], false);
     assert_eq!(rejected["applied"], false);
     assert_eq!(
         fs::read_to_string(r.root.join("tests/api.rs")).unwrap(),
@@ -261,4 +269,114 @@ fn official_thinking_proposals_reach_local_admission_and_remove_private_replay()
                 .starts_with("proposal-")
         }));
     }
+}
+
+fn observed(r: &Repo) -> String {
+    r.read(&["coverage", "edge"]);
+    let plan = r.read(&["mutate", "edge"]);
+    let id = site(&plan, ">=");
+    run_site(r, id, "survived");
+    id.to_owned()
+}
+
+#[test]
+fn local_confirmation_binds_evidence_and_reuses_only_the_same_contract() {
+    if !llvm_available() {
+        return;
+    }
+    let r = Repo::new();
+    r.write(
+        "Cargo.lock",
+        "version = 4\n[[package]]\nname='sample'\nversion='0.1.0'\n",
+    );
+    r.write("src/lib.rs", "pub fn limit(x:i32)->bool { x>=1 && x<4 }\n");
+    let table = "| x | expect |\n| --- | --- |\n| 1 | true |\n| 4 | false |\n";
+    r.write("policy.md", table);
+    register_with(&r, "Use the policy", "Boundary", &["policy.md"]);
+    let id = observed(&r);
+    let plan = r.read(&["mutate", "edge"]);
+    let other = site(&plan, "<");
+    run_site(&r, other, "survived");
+    let cmd = ["contracts", "edge", &id];
+    let first = r.read(&cmd);
+    let fact = &first["contract"]["facts"][2];
+    assert_eq!(fact["source"], "policy.md");
+    assert_eq!(first["contract"]["survivors"], 2);
+    let token = fact["id"].as_str().unwrap();
+    let classify = |site: &str, x, expect| {
+        let case = serde_json::json!({"call":"sample::limit","args":[x],"expect":expect});
+        r.read(&["contracts", "edge", site, "--check", &case.to_string()])["assessment"]["decision"]
+            .clone()
+    };
+    assert_eq!(classify(&id, 1, true), "suggestion");
+    assert!(
+        !r.run(&["contracts", "edge", &id, "--confirm", "not-a-rule"])
+            .status
+            .success()
+    );
+    r.read(&["contracts", "edge", &id, "--confirm", token]);
+    assert_eq!(classify(&id, 1, true), "supported");
+    assert_eq!(classify(other, 4, false), "supported");
+    r.read(&["contracts", "edge", other, "--revoke", token]);
+    assert_eq!(classify(&id, 1, true), "suggestion");
+    r.read(&["contracts", "edge", &id, "--confirm", token]);
+    r.write("notes.md", "Unrelated change.");
+    assert!(!r.run(&cmd).status.success());
+    let newer = observed(&r);
+    assert_eq!(classify(&newer, 1, true), "supported");
+    r.write("policy.md", &table.replace("1 | true", "1 | false"));
+    assert!(!r.run(&["contracts", "edge", &newer]).status.success());
+    let refreshed = observed(&r);
+    assert_eq!(classify(&refreshed, 1, true), "suggestion");
+    assert!(
+        !r.run(&["contracts", "edge", &refreshed, "--confirm", token])
+            .status
+            .success()
+    );
+    register_with(&r, "Use the policy", "New registration", &["policy.md"]);
+    assert!(!r.run(&["contracts", "edge", &refreshed]).status.success());
+    assert_eq!(r.read(&["history"]), serde_json::json!([]));
+}
+
+#[test]
+fn the_only_distinguishing_input_can_be_ruled_out_without_an_engine() {
+    if !llvm_available() {
+        return;
+    }
+    let r = Repo::new();
+    r.write(
+        "Cargo.lock",
+        "version = 4\n[[package]]\nname='sample'\nversion='0.1.0'\n",
+    );
+    r.write("src/lib.rs", "pub fn limit(x:i8)->bool { x>=0 }\n");
+    register_with(&r, "非零输入，零的结果未指定", "Only valid inputs", &[]);
+    let id = observed(&r);
+    let plan = r.read(&["contracts", "edge", &id]);
+    let token = plan["contract"]["facts"][0]["id"].as_str().unwrap();
+    r.read(&["contracts", "edge", &id, "--confirm", token]);
+    let result = r.run(&["strengthen", "edge", &id, "--apply"]);
+    assert_eq!(result.status.code(), Some(1), "{result:?}");
+    let report: Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(report["decision"], "equivalent");
+    assert_eq!(report["attempts"], serde_json::json!([]));
+    assert_eq!(report["applied"], false);
+    assert!(report["insertion"].is_null());
+}
+
+#[test]
+fn a_same_named_second_function_cannot_inherit_an_acceptance_example() {
+    if !llvm_available() {
+        return;
+    }
+    let r = Repo::new();
+    r.write(
+        "src/lib.rs",
+        "pub fn limit(x:i32)->bool { x>=1 }\npub mod other { pub fn limit(x:i32)->bool {x>5} }\n",
+    );
+    let id = survivor(&r);
+    let case = serde_json::json!({"call":"sample::limit","args":[1],"expect":true});
+    let plan = r.read(&["contracts", "edge", &id, "--check", &case.to_string()]);
+    assert_eq!(plan["assessment"]["decision"], "suggestion");
+    assert!(plan["contract"]["entry"].is_null());
+    assert_eq!(plan["assessment"]["probe"], false);
 }

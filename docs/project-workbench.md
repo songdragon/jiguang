@@ -118,26 +118,51 @@ jiguang project mutate impact --symbol validate_argv
 
 ### 给存活的变异补测试
 
-如果 `project mutate` 报告 `survived`，可以让吉光找一个能区分原版和变异版的边界输入。先确认当前登记版本启用的[内置引擎](#让内置引擎接手同一会话)。这个命令会把需求、设计决定、原测试、候选函数和本地夹具片段、变异上下文及本次尝试结果交给引擎。使用付费引擎会产生费用。需要保密的仓库请使用本地 Fake。
+`project mutate` 报告 `survived` 后，先查看这个测试真正承诺了什么。下面的 `BEHAVIOR` 和 `SITE_ID` 分别替换为登记行为和该行为下当前存活点的编号。旧编号、已检出和无结论记录不能使用。
+
+```sh
+# 本地只读，不启动模型、测试或构建
+jiguang project contracts BEHAVIOR SITE_ID
+# 按原测试实际调用检查一个用例。这里假定入口是 increase
+jiguang project contracts BEHAVIOR SITE_ID --check '{"call":"increase","args":[0],"expect":true}'
+
+# 可选。核对来源原句、参数位置、单位和作用范围，再用 facts 中的 id 确认或撤销
+jiguang project contracts BEHAVIOR SITE_ID --confirm FACT_ID
+jiguang project contracts BEHAVIOR SITE_ID --revoke FACT_ID
+```
+
+无需改登记格式。`contract.entry` 列出绑定的路径、符号、签名、直接调用和已出现的字面量参数。`facts` 保留原文、来源、行号、摘要、提取规则和授权来源。`callers` 和 `related_tests` 只提供排查线索。`survivors` 是同一观察中该符号的存活点数。`--check` 只评估业务依据，`supported` 仍须做实验。该命令执行成功返回 0，请读取 JSON 中的判定。
+
+| 来源 | 何时可用 |
+| --- | --- |
+| `registered` | 已审阅登记的 `requirement` 或 `decision` 整个字段为一个明确的验收例，例如 `Acceptance: free_delivery(5000, 0) == true`、`验收例：parse_change(0) == "err"`。函数路径、参数个数和字面量须与实际入口一致，仅证明该输入 |
+| `candidate` | 非零、整数下界、UTF-8 字节上限、布尔必要条件、零应返回错误等有限的中英文解释，或相关 Markdown 中的例子和验收表。不会自行授权 |
+| `confirmed` | 开发者已在本工作树确认整条解释。例如确认 `at_most_utf8_bytes: 8` 表示该入口在不超过八个 UTF-8 字节时接受，超过时拒绝。若另有条件，请不要确认这样的完整映射 |
+| `hint` | 仅提供上下文。原版返回值、旧测试、生成物和模型意见都不能单独证明预期 |
+
+验收表从已登记引用或明确提及该符号的 Markdown 中提取。列按形参顺序排列，允许参数名后带括号单位，末列固定为 `expect`。数据格为 JSON 字面量。下面两行一次确认，不能外推其他输入。
+
+| goods (cents) | discount (cents) | expect |
+| --- | --- | --- |
+| 5000 | 0 | true |
+| 5000 | 1 | false |
+
+确认存入工作树的私有状态，不修改仓库、不授予命令执行权。相同登记和入口下可跨存活点复用。修改相关来源、签名或登记后需重新核对。误解可以撤销，修正文档后重新采集。无关代码变化也会使旧快照失效，重新完成覆盖和变异实验后，相同规则的确认仍可复用。
 
 ```sh
 jiguang project engine show
-
-# 选一种运行方式。将 SITE_ID 替换为上一步存活的编号
-jiguang project strengthen impact SITE_ID
-# 或者，允许将本轮验证有效的补测直接写入原测试
-jiguang project strengthen impact SITE_ID --apply --attempts 2
+# 以下两种方式独立生成，选择一种
+jiguang project strengthen BEHAVIOR SITE_ID
+jiguang project strengthen BEHAVIOR SITE_ID --apply --attempts 2
 ```
 
-两条命令独立执行，每次重新生成和验证。希望保留上一次建议时，可直接查看 JSON 中的 `insertion`，不要假定两次生成内容相同。`--attempts` 默认 2，可选 1 到 3。每份候选最多执行三次已登记的精确测试。每次沿用登记超时，还受引擎总时限、请求次数、用量和[费用上限](#api-价格与停机条件)约束。
+1. 对可解析的单个 `i8` 或 `u8` 纯布尔谓词，吉光可遍历 256 个值。若已证明不存在契约内反例，直接返回 `equivalent`，无需模型。分析不支持的表达式保持未知。
+2. 其余情况使用[内置引擎](#让内置引擎接手同一会话)。付费引擎会产生费用。发送登记需求、决策、原测试、候选函数、夹具、局部上下文和本轮诊断，不额外发送引用文件全文或确认令牌。`--attempts` 默认 2，可选 1 到 3。缺回执保留预留，超出[预算](#api-价格与停机条件)或前置条件失效时停止。
+3. 结构化提议只允许原测试的函数和参数个数，或已有夹具的一处字段与无参方法。显式域外或结果与承诺冲突记为 `rejected`。疑似禁用、夹具归因不明、绑定不唯一、重复输入和证据冲突仅建议。缺少独立预期的普通直接调用可以在隔离副本中验证，仍不授权写回。
+4. 每次最多三次登记的精确测试。两次原版通过，变异版在新断言失败且三次都命中目标行和新增断言，才记 `trial.verdict=killed`。业务承诺充分但原版在新断言处失败时报告 `possible_defect`，不能改预期迎合原版。`abstained` 指模型放弃，没有等价结论。
+5. 仅 `eligible_to_apply=true` 提供 `insertion`。默认是预览，每次运行都重新判定。显式 `--apply` 复核后原子写回，`applied` 表示实际写入，`recovery` 指向备份。合格预览或成功写回返回 0，其余业务判定返回 1，输入、调用或发布错误返回 2。核对 `git diff` 后显式运行 `project verify BEHAVIOR`。补测不会自动登记或签发正式回执。
 
-1. 吉光复核登记版本、当前快照、测试体、采集记录和变异点。旧编号、曾被检出的变异和无结论记录都不能发起生成。
-2. 引擎只返回一个结构化用例。可复用原测试调用并替换参数，也可创建一个新夹具、设置一个字段、调用已有的无参方法。支持布尔值、数字、字符串、字符串向量，`"ok"` 和 `"err"` 用来判断 `Result`。仅处理可唯一定位、返回 `()` 且无 `should_panic` 的普通 Rust `#[test]`。静态名称关联没有类型推导能力，编译和执行由隔离对照确认。
-3. 吉光生成断言并在原测试末尾插入，分别运行加断言的原版、同一处变异版、还原对照。三次都要有新断言和目标行的命中。只有变异版在新增断言位置失败且两次原版通过，才算检出。
-4. 参数有误、原版被新断言误伤、变异仍存活时，剩余轮次可根据诊断调整。重复用例跳过编译。引擎明确放弃、编译或归属异常、对照不稳定、缺用量回执、超预算时停止。缺回执会保留费用预留。
-5. `attempts` 列出各次诊断和三次对照结果。有效建议返回 0，未能证明有效返回 1，前置条件或模型调用错误返回 2。`--apply` 重新检查工作树和原文件摘要，原子替换该测试所在文件，`recovery` 指向保留的原文件。核对 `git diff` 后显式执行 `project verify impact`。补测不会签发正式回执，也不会自动登记检查。写回后重新采集覆盖，再查看新的变异编号。
-
-[离线样例](tasks/JG-0346-strengthen-tests/README.md)展示了原项目如何漏掉空程序名，以及补测如何检出相同错误。[双模型实测](tasks/JG-0347-live-strengthen/README.md)同时发现，契约外的输入也可能通过三次对照。启用 `--apply` 前请核对合法输入域和预期结果，尤其是未定义值与项目内部的哨兵值。
+[原始对照](tasks/JG-0347-live-strengthen/README.md)和[离线验收](tasks/JG-0348-business-contracts/README.md)展示了相同的零值如何随契约变化而得到不同处理。
 
 ## 一次实际工作流
 

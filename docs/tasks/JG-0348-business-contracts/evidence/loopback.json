@@ -1,0 +1,10 @@
+{
+  "simulated_requests": 7,
+  "measured": 6,
+  "stale_inputs_blocked": 3,
+  "missing_receipts": 1,
+  "blocked_retries": 1,
+  "same_file": true,
+  "changed_files": 0,
+  "external_requests": 0
+}

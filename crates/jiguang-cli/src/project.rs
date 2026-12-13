@@ -107,6 +107,20 @@ pub(crate) enum Evidence {
         #[arg(long, value_name = "SITE_ID")]
         run: Option<String>,
     },
+    /// Inspect local contract evidence for a survivor. No model or test runs.
+    Contracts {
+        id: String,
+        site: String,
+        /// Confirm one exact, current interpretation for this worktree.
+        #[arg(long, conflicts_with_all=["revoke","check"])]
+        confirm: Option<String>,
+        /// Revoke a previously confirmed rule.
+        #[arg(long, conflicts_with = "check")]
+        revoke: Option<String>,
+        /// Classify a JSON proposal without compiling or publishing it.
+        #[arg(long, value_name = "CASE_JSON")]
+        check: Option<String>,
+    },
     /// Ask the enabled engine for a test case and replay a surviving mutation.
     Strengthen {
         id: String,
@@ -114,7 +128,7 @@ pub(crate) enum Evidence {
         /// Maximum proposals, including invalid replies. Paid engines consume budget.
         #[arg(long,default_value_t=2,value_parser=clap::value_parser!(u8).range(1..=3))]
         attempts: u8,
-        /// Publish only after both controls pass and the new assertion catches the mutation.
+        /// Publish only contract-backed assertions with an attributable kill and both controls passing.
         #[arg(long)]
         apply: bool,
     },
@@ -371,6 +385,23 @@ async fn evidence(
             print_json(&report)?;
             report.needs_review()
         }
+        Evidence::Contracts {
+            id,
+            site,
+            confirm,
+            revoke,
+            check,
+        } => {
+            let change = confirm
+                .as_deref()
+                .map(|v| (v, true))
+                .or_else(|| revoke.as_deref().map(|v| (v, false)));
+            let view = project
+                .contracts(&id, &site, change, check.as_deref(), work)
+                .await?;
+            print_json(&view)?;
+            false
+        }
         Evidence::Strengthen {
             id,
             site,
@@ -385,7 +416,7 @@ async fn evidence(
             };
             let report = crate::commands::strengthen(project, workspace, request, work).await?;
             print_json(&report)?;
-            !report.verified()
+            !report.verified() || (apply && !report.applied())
         }
     };
     Ok(blocked.then_some(RunOutcome::Blocked))

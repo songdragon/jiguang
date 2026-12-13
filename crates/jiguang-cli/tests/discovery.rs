@@ -378,8 +378,12 @@ fn summary_prefers_a_call_over_a_risk_word_in_an_unrelated_test() {
 }
 
 fn register_sensor(r: &Repo) {
+    register_with(r, "threshold", "boundary", &[]);
+}
+
+fn register_with(r: &Repo, requirement: &str, decision: &str, references: &[&str]) {
     let path = r.temp.path().join("checks.json");
-    let exact = serde_json::json!({"id":"edge","paths":["tests/api.rs"],"requirement":"threshold","decision":"boundary","cargo_test":"threshold",
+    let exact = serde_json::json!({"id":"edge","paths":["tests/api.rs"],"requirement":requirement,"decision":decision,"references":references,"cargo_test":"threshold",
         "argv":["cargo","test","--offline","--locked","-p","sample","--test","api","threshold","--","--exact"]});
     let broad = serde_json::json!({"id":"all-tests","paths":["src/lib.rs"],"requirement":"suite","decision":"broad",
         "argv":["cargo","test","--offline","--locked"]});

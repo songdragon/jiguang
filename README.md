@@ -2,7 +2,7 @@
 
 吉光是一个本地优先的软件工程工作台。项目持续保存目标、行为、设计依据、代码范围与检查历史。可以只用 Codex，也可以在白泽原生工作台切换执行者，或直接运行吉光的多模型循环。两条路径都能使用同一份项目行为定义。
 
-[项目工作台与命令](docs/project-workbench.md) · [产品愿景](docs/vision.md) · [技术架构](docs/architecture.md) · [当前验收](docs/tasks/JG-0347-live-strengthen/README.md)
+[项目工作台与命令](docs/project-workbench.md) · [产品愿景](docs/vision.md) · [技术架构](docs/architecture.md) · [当前验收](docs/tasks/JG-0348-business-contracts/README.md)
 
 ## 从这个仓库开始
 
@@ -30,7 +30,7 @@ target/debug/jiguang workbench
 工作台复用白泽本地策略，在 `127.0.0.1:7879` 使用单独的服务和会话目录。已有白泽服务仍可使用 7878。内置执行者需在本机使用 `project engine enable` 明确授权。
 `/work <行为 ID> <目标>` 会向当前执行者提交任务。自动复验需要事先显式开启，详见[权限说明](docs/project-workbench.md)。
 
-如果一个测试执行了目标代码却没发现判断错误，可以[补一条能检出该变异的断言](docs/project-workbench.md#给存活的变异补测试)。`project strengthen` 使用已启用的内置引擎，先在隔离副本里验证，只有指定 `--apply` 才会写入测试。
+如果一个测试执行了目标代码却没发现判断错误，可以[补一条能检出该变异的断言](docs/project-workbench.md#给存活的变异补测试)。`project contracts` 可在本地查看契约和缺少的依据。`project strengthen` 只在业务契约支持、三次隔离对照成立且显式指定 `--apply` 时写入测试。
 
 ## 内置编程引擎
 

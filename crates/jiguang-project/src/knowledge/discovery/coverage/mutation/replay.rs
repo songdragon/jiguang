@@ -7,18 +7,18 @@ use syn::{
     visit::{self, Visit},
 };
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Case {
-    call: String,
-    args: Vec<Value>,
-    fixture: Option<Fixture>,
-    expect: Value,
+pub(super) struct Case {
+    pub call: String,
+    pub args: Vec<Value>,
+    pub fixture: Option<Fixture>,
+    pub expect: Value,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Fixture {
+pub(super) struct Fixture {
     field: String,
     value: Value,
     method: String,
@@ -93,6 +93,7 @@ pub(super) struct Template {
 }
 
 pub(super) struct Insertion {
+    pub case: Case,
     pub text: String,
     pub assertion: usize,
     pub added_lines: usize,
@@ -188,6 +189,10 @@ impl Template {
         })
     }
 
+    pub fn calls(&self) -> &BTreeSet<(String, usize)> {
+        &self.calls.functions
+    }
+
     pub fn candidate(&self, message: &str) -> Result<Insertion, String> {
         if message.len() > 4096 {
             return Err("Supply one small JSON case.".into());
@@ -207,7 +212,7 @@ impl Template {
             .collect::<Result<Vec<_>, _>>()?;
         let mut call = format!("{}({})", case.call, args.join(", "));
         let mut body = vec![];
-        if let Some(fixture) = case.fixture {
+        if let Some(fixture) = &case.fixture {
             if !self.calls.methods.contains(&fixture.method) || !field_path(&fixture.field) {
                 return Err(
                     "Use an existing zero-argument method and a plain field or index.".into(),
@@ -230,6 +235,7 @@ impl Template {
         }
         text.push('}');
         Ok(Insertion {
+            case,
             added_lines: text.matches('\n').count(),
             text,
             assertion,
