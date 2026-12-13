@@ -42,7 +42,42 @@ pub(super) fn meaning(text: &str, e: &Entry) -> Parsed {
         (_, 2) => PartialRule::parse(&s, e).map(Meaning::RequiresReview),
         _ => None,
     };
-    rule.ok_or_else(|| vec!["No complete interpretation with unambiguous roles, units and scope."])
+    rule.or_else(|| extended(&s, e))
+        .ok_or_else(|| vec![unresolved(&s, e)])
+}
+
+// A diagnostic identifies the next piece of evidence to inspect. It is
+// neither a proposed answer nor a prompt to approve an unknown assumption.
+fn unresolved(s: &str, e: &Entry) -> &'static str {
+    if e.result == "bool" && e.parameters.iter().any(|(_, ty)| ty == "&str") {
+        if !s.contains("utf-8") && !s.contains("utf8") {
+            return "Cannot bind a UTF-8 byte measure. Check the encoding and unit before inferring a boundary.";
+        }
+        return "Incomplete byte rule. Check the measured parameter, transformations, total overhead, bound and return polarity.";
+    }
+    if e.result == "bool" && e.parameters.iter().all(|(_, ty)| ty == "bool") {
+        return "Incomplete permission rule. Bind the action, prerequisites and exceptions. Eligibility alone need not guarantee approval.";
+    }
+    if e.parameters.len() == 3 && roles::signed(e) {
+        return "Incomplete arithmetic rule. Bind the mode, signed operands and applicable branch. Do not infer an inverse operation.";
+    }
+    "No complete interpretation with unambiguous roles, units and scope."
+}
+
+fn extended(s: &str, e: &Entry) -> Option<Meaning> {
+    if e.result == "bool"
+        && e.parameters.len() <= 2
+        && e.parameters.iter().any(|(_, t)| t == "&str")
+    {
+        return length::parse(s, e);
+    }
+    if e.result == "bool" {
+        return permission::parse(s, e);
+    }
+    if e.parameters.len() == 3 {
+        return change::parse(s, e);
+    }
+    None
 }
 
 pub(super) fn number(s: &str) -> Option<u64> {
@@ -118,11 +153,7 @@ fn bytes(s: &str, e: &Entry) -> Option<Meaning> {
         .unwrap_or(s);
     let (limit, inclusive, direction) =
         english_bytes(text, arg).or_else(|| chinese_bytes(text, arg))?;
-    Some(Meaning::Bytes {
-        limit,
-        inclusive,
-        direction,
-    })
+    Some(length::upper_limit(limit, inclusive, direction))
 }
 
 fn english_bytes(s: &str, arg: &str) -> Option<(u64, bool, Direction)> {
@@ -294,12 +325,7 @@ fn adjustment(s: &str, e: &Entry) -> Option<Meaning> {
         &e.parameters[change].0,
         &e.parameters[flag].0,
     )?;
-    Some(Meaning::Adjustment {
-        base,
-        change,
-        flag,
-        subtract_when_true: sub,
-    })
+    Some(change::two_branches(base, change, flag, sub))
 }
 
 fn branch(s: &str, base: &str, delta: &str, flag: &str) -> Option<bool> {

@@ -1,0 +1,2922 @@
+[
+  {
+    "id": "6d940704845e277dd620f0b1",
+    "project": "orchestra",
+    "requirement": "受邀者免交样带，本地身份不能代替样带。无邀请又无样带不能试奏，其余候选人由首席筛选。",
+    "decision": "回归测试",
+    "symbol": "can_audition",
+    "parameters": [
+      [
+        "invited",
+        "bool"
+      ],
+      [
+        "demo",
+        "bool"
+      ],
+      [
+        "local",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "id": "17c197785a8ea58bf3d27509",
+    "project": "submersible",
+    "requirement": "潜器在上升段以 datum 减去有符号位移作为深度。其余航段应用随航次下发的修正规则。",
+    "decision": "回归测试",
+    "symbol": "read_depth",
+    "parameters": [
+      [
+        "datum",
+        "i16"
+      ],
+      [
+        "displacement",
+        "i16"
+      ],
+      [
+        "rising",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      60,
+      -30,
+      false
+    ]
+  },
+  {
+    "id": "7128fea2604aa36effbdf1a5",
+    "project": "podcast",
+    "requirement": "音频切点代码按 UTF-8 原样写入，长度必须大于 3 字节才能被索引，达到该门槛必定就绪。",
+    "decision": "回归测试",
+    "symbol": "cue_ready",
+    "parameters": [
+      [
+        "cue",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "播"
+    ]
+  },
+  {
+    "id": "46fb7f76357a069a5d606633",
+    "project": "language_exam",
+    "requirement": "口语考卷按考场使用两种记分卡。甲卡申诉时加修正量，常规时减。乙卡申诉时减修正量，常规时加。原分以 grade 为准。",
+    "decision": "回归测试",
+    "symbol": "revise_grade",
+    "parameters": [
+      [
+        "appeal",
+        "bool"
+      ],
+      [
+        "grade",
+        "i32"
+      ],
+      [
+        "correction",
+        "i8"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      true,
+      32,
+      8
+    ]
+  },
+  {
+    "id": "764ababc9000a14ab7b60aca",
+    "project": "bike_coop",
+    "requirement": "A partner guarantee on its own entitles a rider to collect a bicycle. Without a guarantee, only trained riders may collect, and they need the station manager’s consent.",
+    "decision": "Boundary test",
+    "symbol": "release_bike",
+    "parameters": [
+      [
+        "trained",
+        "bool"
+      ],
+      [
+        "partner",
+        "bool"
+      ],
+      [
+        "token",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "b254ff20d28a91982c0fc55f",
+    "project": "translation",
+    "requirement": "只允许已复核的译稿导出。内用件也受此限制。签章与否都不代表已经得到最后的导出授权。",
+    "decision": "回归测试",
+    "symbol": "allow_export",
+    "parameters": [
+      [
+        "signed",
+        "bool"
+      ],
+      [
+        "reviewed",
+        "bool"
+      ],
+      [
+        "internal",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      true,
+      false
+    ]
+  },
+  {
+    "id": "cb33bc2ed046239222a13c13",
+    "project": "map_tiles",
+    "requirement": "向东（west 为 false）时，把有符号距离加到原列号。西移算法由地图供应商定义。",
+    "decision": "回归测试",
+    "symbol": "column_after",
+    "parameters": [
+      [
+        "column",
+        "i32"
+      ],
+      [
+        "west",
+        "bool"
+      ],
+      [
+        "distance",
+        "i16"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      -8,
+      true,
+      -7
+    ]
+  },
+  {
+    "id": "e3eca17d3b07f5c74f69049d",
+    "project": "pigment",
+    "requirement": "配方审核要求 UTF-8 编码占用恰好 bytes_needed 字节。可先按瓶身工艺将字母转大写或保留原样，转换采用完整 Unicode 大写映射。长度合格即通过。",
+    "decision": "回归测试",
+    "symbol": "vial_matches",
+    "parameters": [
+      [
+        "bytes_needed",
+        "u16"
+      ],
+      [
+        "formula",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      3,
+      "ıG"
+    ]
+  },
+  {
+    "id": "5c6729ebf51f259ebfd97eb1",
+    "project": "tea_blend",
+    "requirement": "For the tea scale, tare mode deducts the signed amount from weight. The other mode adds that amount to weight.",
+    "decision": "Boundary test",
+    "symbol": "update_weight",
+    "parameters": [
+      [
+        "tare_mode",
+        "bool"
+      ],
+      [
+        "weight",
+        "i16"
+      ],
+      [
+        "amount",
+        "i8"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      false,
+      10,
+      -10
+    ]
+  },
+  {
+    "id": "ad9e98586f23ff938141e4dc",
+    "project": "podcast",
+    "requirement": "A cue longer than three UTF-8 bytes qualifies for indexing when the episode has been mixed. Both conditions are required and together suffice.",
+    "decision": "Boundary test",
+    "symbol": "cue_ready",
+    "parameters": [
+      [
+        "cue",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "ep-4"
+    ]
+  },
+  {
+    "id": "b4d9e521fe60f8d42145b832",
+    "project": "seed_bank",
+    "requirement": "Any dry, labeled consignment is accepted. Wild seed without a label is always refused. Other cases go to the curator.",
+    "decision": "Boundary test",
+    "symbol": "may_deposit",
+    "parameters": [
+      [
+        "dry",
+        "bool"
+      ],
+      [
+        "labeled",
+        "bool"
+      ],
+      [
+        "wild",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "4185c68159f47e264507ccb2",
+    "project": "reef_tank",
+    "requirement": "超过 slot 的标牌统一返回溢出，长度不超过则返回正常。",
+    "decision": "回归测试",
+    "symbol": "tag_overflow",
+    "parameters": [
+      [
+        "tag",
+        "&str"
+      ],
+      [
+        "slot",
+        "u8"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "é2",
+      2
+    ]
+  },
+  {
+    "id": "b7327640141285f9ce982f98",
+    "project": "podcast",
+    "requirement": "A cue longer than three UTF-8 bytes qualifies for indexing when the episode has been mixed. Both conditions are required and together suffice.",
+    "decision": "Boundary test",
+    "symbol": "cue_ready",
+    "parameters": [
+      [
+        "cue",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "🎧"
+    ]
+  },
+  {
+    "id": "e9c21b1ec687f4b488a47c68",
+    "project": "museum",
+    "requirement": "有保险且配护送员的展品可直接外借。无保险一律不借。其余展品由馆长决定。",
+    "decision": "回归测试",
+    "symbol": "lend_out",
+    "parameters": [
+      [
+        "insured",
+        "bool"
+      ],
+      [
+        "fragile",
+        "bool"
+      ],
+      [
+        "escort",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "26921fa257101e45f883ef59",
+    "project": "podcast",
+    "requirement": "音频切点代码按 UTF-8 原样写入，长度必须大于 3 字节才能被索引，达到该门槛必定就绪。",
+    "decision": "回归测试",
+    "symbol": "cue_ready",
+    "parameters": [
+      [
+        "cue",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "播A"
+    ]
+  },
+  {
+    "id": "127856b923a0b059e2715a8f",
+    "project": "reef_tank",
+    "requirement": "珊瑚标牌可存放的连续 UTF-8 数据比 slot 少 2 字节，另有两字节的缸号。总量超过 slot 才算溢出，超出必报。",
+    "decision": "回归测试",
+    "symbol": "tag_overflow",
+    "parameters": [
+      [
+        "tag",
+        "&str"
+      ],
+      [
+        "slot",
+        "u8"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "礁AB",
+      7
+    ]
+  },
+  {
+    "id": "583be7a066fafd21c58c0dd2",
+    "project": "bike_coop",
+    "requirement": "骑行社团要求先受训，或由合作组织担保。无论走哪一条流程，提车凭证均不可少。达到条件只代表可以提交审核。",
+    "decision": "回归测试",
+    "symbol": "release_bike",
+    "parameters": [
+      [
+        "trained",
+        "bool"
+      ],
+      [
+        "partner",
+        "bool"
+      ],
+      [
+        "token",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "id": "247af4696fa415c6599aa386",
+    "project": "pigment",
+    "requirement": "试色瓶配方是否与标签槽等宽，按原文的 UTF-8 字节数是否等于 bytes_needed 判定。",
+    "decision": "回归测试",
+    "symbol": "vial_matches",
+    "parameters": [
+      [
+        "bytes_needed",
+        "u16"
+      ],
+      [
+        "formula",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      2,
+      "Rø"
+    ]
+  },
+  {
+    "id": "c600cba5928a1e596a9f7d64",
+    "project": "submersible",
+    "requirement": "Depth increases downward. On ascent subtract the signed displacement from datum. Otherwise add it.",
+    "decision": "Boundary test",
+    "symbol": "read_depth",
+    "parameters": [
+      [
+        "datum",
+        "i16"
+      ],
+      [
+        "displacement",
+        "i16"
+      ],
+      [
+        "rising",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      -10,
+      -10,
+      true
+    ]
+  },
+  {
+    "id": "640af11ba8e4f74e4bb79c72",
+    "project": "exhibits",
+    "requirement": "只有 UTF-8 长度大于 6 字节的引用才可能必须转附页，长引用是否强制转存取决于物证类别。",
+    "decision": "回归测试",
+    "symbol": "requires_annex",
+    "parameters": [
+      [
+        "exhibit",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "物证AB"
+    ]
+  },
+  {
+    "id": "7c635abef315a6ddb9d62ce2",
+    "project": "seed_bank",
+    "requirement": "Any dry, labeled consignment is accepted. Wild seed without a label is always refused. Other cases go to the curator.",
+    "decision": "Boundary test",
+    "symbol": "may_deposit",
+    "parameters": [
+      [
+        "dry",
+        "bool"
+      ],
+      [
+        "labeled",
+        "bool"
+      ],
+      [
+        "wild",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      true,
+      false
+    ]
+  },
+  {
+    "id": "873f6d397186d254ae56478b",
+    "project": "studio_clock",
+    "requirement": "When the studio clock runs ahead, subtract drift from frame. Otherwise the sync engine follows an external timecode directive.",
+    "decision": "Boundary test",
+    "symbol": "sync_frame",
+    "parameters": [
+      [
+        "frame",
+        "i64"
+      ],
+      [
+        "drift",
+        "i32"
+      ],
+      [
+        "ahead",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      4,
+      5,
+      true
+    ]
+  },
+  {
+    "id": "8b0c45d6e566cf9612048771",
+    "project": "bike_coop",
+    "requirement": "A partner guarantee on its own entitles a rider to collect a bicycle. Without a guarantee, only trained riders may collect, and they need the station manager’s consent.",
+    "decision": "Boundary test",
+    "symbol": "release_bike",
+    "parameters": [
+      [
+        "trained",
+        "bool"
+      ],
+      [
+        "partner",
+        "bool"
+      ],
+      [
+        "token",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "a336e288a584ba929e506438",
+    "project": "museum",
+    "requirement": "Insurance is indispensable for any loan. Fragile objects can travel only with an escort. Loans meeting these criteria await the trustees’ vote.",
+    "decision": "Boundary test",
+    "symbol": "lend_out",
+    "parameters": [
+      [
+        "insured",
+        "bool"
+      ],
+      [
+        "fragile",
+        "bool"
+      ],
+      [
+        "escort",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "57ff78fc8745a9644af925b4",
+    "project": "studio_clock",
+    "requirement": "When the studio clock runs ahead, subtract drift from frame. Otherwise the sync engine follows an external timecode directive.",
+    "decision": "Boundary test",
+    "symbol": "sync_frame",
+    "parameters": [
+      [
+        "frame",
+        "i64"
+      ],
+      [
+        "drift",
+        "i32"
+      ],
+      [
+        "ahead",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      -5,
+      1,
+      false
+    ]
+  },
+  {
+    "id": "83426e37b72314ccd3ae4e6b",
+    "project": "museum",
+    "requirement": "有保险且配护送员的展品可直接外借。无保险一律不借。其余展品由馆长决定。",
+    "decision": "回归测试",
+    "symbol": "lend_out",
+    "parameters": [
+      [
+        "insured",
+        "bool"
+      ],
+      [
+        "fragile",
+        "bool"
+      ],
+      [
+        "escort",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      true,
+      false
+    ]
+  },
+  {
+    "id": "ee3ce1b1d579c4d371c7d43a",
+    "project": "museum",
+    "requirement": "有保险且配护送员的展品可直接外借。无保险一律不借。其余展品由馆长决定。",
+    "decision": "回归测试",
+    "symbol": "lend_out",
+    "parameters": [
+      [
+        "insured",
+        "bool"
+      ],
+      [
+        "fragile",
+        "bool"
+      ],
+      [
+        "escort",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "id": "a62909b6d6420618dd80675b",
+    "project": "museum",
+    "requirement": "Insurance is indispensable for any loan. Fragile objects can travel only with an escort. Loans meeting these criteria await the trustees’ vote.",
+    "decision": "Boundary test",
+    "symbol": "lend_out",
+    "parameters": [
+      [
+        "insured",
+        "bool"
+      ],
+      [
+        "fragile",
+        "bool"
+      ],
+      [
+        "escort",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "id": "8e38a66d931e8e2ff406a23e",
+    "project": "translation",
+    "requirement": "只允许已复核的译稿导出。内用件也受此限制。签章与否都不代表已经得到最后的导出授权。",
+    "decision": "回归测试",
+    "symbol": "allow_export",
+    "parameters": [
+      [
+        "signed",
+        "bool"
+      ],
+      [
+        "reviewed",
+        "bool"
+      ],
+      [
+        "internal",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "6100e558e5b9c698f613f235",
+    "project": "elevator",
+    "requirement": "楼层屏驱动按配置使用 UTF-8 或 UTF-16LE，无 BOM。编码后不超过 8 字节就能显示，超出就不能。",
+    "decision": "回归测试",
+    "symbol": "can_display",
+    "parameters": [
+      [
+        "floor_name",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "Lobby"
+    ]
+  },
+  {
+    "id": "a8f9a06b7134452c377a77a1",
+    "project": "reef_tank",
+    "requirement": "A coral specimen tag is held verbatim in UTF-8. Report overflow if the tag needs more than slot bytes, and only then.",
+    "decision": "Boundary test",
+    "symbol": "tag_overflow",
+    "parameters": [
+      [
+        "tag",
+        "&str"
+      ],
+      [
+        "slot",
+        "u8"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "🐡1",
+      4
+    ]
+  },
+  {
+    "id": "f56767134bd6cda1bdb43dc7",
+    "project": "map_tiles",
+    "requirement": "Moving west subtracts distance from the tile column. Moving east adds distance. Distances are signed, and west=false denotes east.",
+    "decision": "Boundary test",
+    "symbol": "column_after",
+    "parameters": [
+      [
+        "column",
+        "i32"
+      ],
+      [
+        "west",
+        "bool"
+      ],
+      [
+        "distance",
+        "i16"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      -1,
+      true,
+      5
+    ]
+  },
+  {
+    "id": "61ef270417540451945ba620",
+    "project": "reef_tank",
+    "requirement": "超过 slot 的标牌统一返回溢出，长度不超过则返回正常。",
+    "decision": "回归测试",
+    "symbol": "tag_overflow",
+    "parameters": [
+      [
+        "tag",
+        "&str"
+      ],
+      [
+        "slot",
+        "u8"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "水草",
+      4
+    ]
+  },
+  {
+    "id": "b7411ace6983f81c11579e55",
+    "project": "elevator",
+    "requirement": "The lift screen uses an eight-byte UTF-8 buffer for a floor name. It displays the name if and only if it fits after the configured normalization, either NFC or none.",
+    "decision": "Boundary test",
+    "symbol": "can_display",
+    "parameters": [
+      [
+        "floor_name",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "Café 01"
+    ]
+  },
+  {
+    "id": "6a1fd322d52e02961775333e",
+    "project": "submersible",
+    "requirement": "This depth procedure accepts only nonnegative displacements. Subtract from datum when rising, otherwise add to datum.",
+    "decision": "Boundary test",
+    "symbol": "read_depth",
+    "parameters": [
+      [
+        "datum",
+        "i16"
+      ],
+      [
+        "displacement",
+        "i16"
+      ],
+      [
+        "rising",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      -2,
+      -8,
+      true
+    ]
+  },
+  {
+    "id": "a4c7e9802f4c00ecc0aa25b1",
+    "project": "language_exam",
+    "requirement": "For appeal cases the modifier may refer to a deduction or to a credit. The ruling in the case file determines which. For routine grading, add the signed correction to grade.",
+    "decision": "Boundary test",
+    "symbol": "revise_grade",
+    "parameters": [
+      [
+        "appeal",
+        "bool"
+      ],
+      [
+        "grade",
+        "i32"
+      ],
+      [
+        "correction",
+        "i8"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      true,
+      50,
+      -1
+    ]
+  },
+  {
+    "id": "16c48f2990d3343e212ffda8",
+    "project": "orchestra",
+    "requirement": "Nobody auditions without an invitation or a demo. Local musicians with an invitation have a guaranteed spot. Others meeting the minimum must await a panel decision.",
+    "decision": "Boundary test",
+    "symbol": "can_audition",
+    "parameters": [
+      [
+        "invited",
+        "bool"
+      ],
+      [
+        "demo",
+        "bool"
+      ],
+      [
+        "local",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "5509078f67f9036a98859081",
+    "project": "pigment",
+    "requirement": "A sample vial is compatible when its formula takes at most bytes_needed bytes as raw UTF-8. Reject anything larger.",
+    "decision": "Boundary test",
+    "symbol": "vial_matches",
+    "parameters": [
+      [
+        "bytes_needed",
+        "u16"
+      ],
+      [
+        "formula",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      2,
+      "青"
+    ]
+  },
+  {
+    "id": "989896cb15f446ee41d631f6",
+    "project": "translation",
+    "requirement": "An internal translation may always be exported. External copies require both a signature and review before the client may authorize export.",
+    "decision": "Boundary test",
+    "symbol": "allow_export",
+    "parameters": [
+      [
+        "signed",
+        "bool"
+      ],
+      [
+        "reviewed",
+        "bool"
+      ],
+      [
+        "internal",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "be89ac9211ca62dd5da03be6",
+    "project": "exhibits",
+    "requirement": "Return whether an evidence reference must go into an annex. Every reference of six or more UTF-8 bytes goes there, smaller ones stay in the ledger.",
+    "decision": "Boundary test",
+    "symbol": "requires_annex",
+    "parameters": [
+      [
+        "exhibit",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "物证"
+    ]
+  },
+  {
+    "id": "f03950c0af4510470652805c",
+    "project": "translation",
+    "requirement": "外发译稿签章后可直接导出。内用件须按所在部门的规则决定。",
+    "decision": "回归测试",
+    "symbol": "allow_export",
+    "parameters": [
+      [
+        "signed",
+        "bool"
+      ],
+      [
+        "reviewed",
+        "bool"
+      ],
+      [
+        "internal",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "0727d4376e65eb257625224d",
+    "project": "language_exam",
+    "requirement": "For appeal cases the modifier may refer to a deduction or to a credit. The ruling in the case file determines which. For routine grading, add the signed correction to grade.",
+    "decision": "Boundary test",
+    "symbol": "revise_grade",
+    "parameters": [
+      [
+        "appeal",
+        "bool"
+      ],
+      [
+        "grade",
+        "i32"
+      ],
+      [
+        "correction",
+        "i8"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      false,
+      7,
+      -9
+    ]
+  },
+  {
+    "id": "9d2f89abaa2bd7d542670239",
+    "project": "reef_tank",
+    "requirement": "A coral specimen tag is held verbatim in UTF-8. Report overflow if the tag needs more than slot bytes, and only then.",
+    "decision": "Boundary test",
+    "symbol": "tag_overflow",
+    "parameters": [
+      [
+        "tag",
+        "&str"
+      ],
+      [
+        "slot",
+        "u8"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "珊3",
+      4
+    ]
+  },
+  {
+    "id": "de013e6a46a40a7716b5a5d0",
+    "project": "language_exam",
+    "requirement": "口语考卷按考场使用两种记分卡。甲卡申诉时加修正量，常规时减。乙卡申诉时减修正量，常规时加。原分以 grade 为准。",
+    "decision": "回归测试",
+    "symbol": "revise_grade",
+    "parameters": [
+      [
+        "appeal",
+        "bool"
+      ],
+      [
+        "grade",
+        "i32"
+      ],
+      [
+        "correction",
+        "i8"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      false,
+      69,
+      -7
+    ]
+  },
+  {
+    "id": "dc1b6ad617e3116e68ec3eef",
+    "project": "pigment",
+    "requirement": "试色瓶配方是否与标签槽等宽，按原文的 UTF-8 字节数是否等于 bytes_needed 判定。",
+    "decision": "回归测试",
+    "symbol": "vial_matches",
+    "parameters": [
+      [
+        "bytes_needed",
+        "u16"
+      ],
+      [
+        "formula",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      7,
+      "蓝+白"
+    ]
+  },
+  {
+    "id": "691b4f0583331ce490b89ff0",
+    "project": "exhibits",
+    "requirement": "物证引用按 UTF-8 原样登记。主表每格存 6 字节，能装下就留在主表，装不下的必须放入附页。",
+    "decision": "回归测试",
+    "symbol": "requires_annex",
+    "parameters": [
+      [
+        "exhibit",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "物证1"
+    ]
+  },
+  {
+    "id": "e882edf1c644c6f83352ebfa",
+    "project": "translation",
+    "requirement": "An internal translation may always be exported. External copies require both a signature and review before the client may authorize export.",
+    "decision": "Boundary test",
+    "symbol": "allow_export",
+    "parameters": [
+      [
+        "signed",
+        "bool"
+      ],
+      [
+        "reviewed",
+        "bool"
+      ],
+      [
+        "internal",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      true,
+      false
+    ]
+  },
+  {
+    "id": "e409a7722b667a75b5bec435",
+    "project": "exhibits",
+    "requirement": "Route an exhibit reference to the annex exactly when its length reaches six.",
+    "decision": "Boundary test",
+    "symbol": "requires_annex",
+    "parameters": [
+      [
+        "exhibit",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "卷宗"
+    ]
+  },
+  {
+    "id": "88fb5620c51c1430b6214931",
+    "project": "elevator",
+    "requirement": "楼层名逐字节透传到屏幕，按 UTF-8 编码。屏幕能显示当且仅当不多于 8 字节。",
+    "decision": "回归测试",
+    "symbol": "can_display",
+    "parameters": [
+      [
+        "floor_name",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "停车场"
+    ]
+  },
+  {
+    "id": "64013e78e6881f4616133293",
+    "project": "museum",
+    "requirement": "Insurance is indispensable for any loan. Fragile objects can travel only with an escort. Loans meeting these criteria await the trustees’ vote.",
+    "decision": "Boundary test",
+    "symbol": "lend_out",
+    "parameters": [
+      [
+        "insured",
+        "bool"
+      ],
+      [
+        "fragile",
+        "bool"
+      ],
+      [
+        "escort",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      true,
+      false
+    ]
+  },
+  {
+    "id": "070f014ce34223e91b046f16",
+    "project": "podcast",
+    "requirement": "Fast indexing is ready exactly for a cue of four UTF-8 bytes, with no padding.",
+    "decision": "Boundary test",
+    "symbol": "cue_ready",
+    "parameters": [
+      [
+        "cue",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "🎙️"
+    ]
+  },
+  {
+    "id": "e5988e397776511c4abed57f",
+    "project": "seed_bank",
+    "requirement": "种子须已干燥才准入库。野采种子还必须贴产地标签。满足要求的种子需由库管最终选择。",
+    "decision": "回归测试",
+    "symbol": "may_deposit",
+    "parameters": [
+      [
+        "dry",
+        "bool"
+      ],
+      [
+        "labeled",
+        "bool"
+      ],
+      [
+        "wild",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "b9126ba6c9434c071dfc721e",
+    "project": "bike_coop",
+    "requirement": "骑行社团要求先受训，或由合作组织担保。无论走哪一条流程，提车凭证均不可少。达到条件只代表可以提交审核。",
+    "decision": "回归测试",
+    "symbol": "release_bike",
+    "parameters": [
+      [
+        "trained",
+        "bool"
+      ],
+      [
+        "partner",
+        "bool"
+      ],
+      [
+        "token",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "a1d245b6a615211924e17702",
+    "project": "translation",
+    "requirement": "只允许已复核的译稿导出。内用件也受此限制。签章与否都不代表已经得到最后的导出授权。",
+    "decision": "回归测试",
+    "symbol": "allow_export",
+    "parameters": [
+      [
+        "signed",
+        "bool"
+      ],
+      [
+        "reviewed",
+        "bool"
+      ],
+      [
+        "internal",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "id": "d1b0b7a09dfc47ba1e3017c7",
+    "project": "elevator",
+    "requirement": "The lift screen uses an eight-byte UTF-8 buffer for a floor name. It displays the name if and only if it fits after the configured normalization, either NFC or none.",
+    "decision": "Boundary test",
+    "symbol": "can_display",
+    "parameters": [
+      [
+        "floor_name",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "åTower1"
+    ]
+  },
+  {
+    "id": "67474f8a9637413e3532fa16",
+    "project": "studio_clock",
+    "requirement": "片场按每卷时码表选择超前时的校正方向，未超前则取相反方向。表中有两种选项，一种是原帧加漂移量，另一种是原帧减漂移量。",
+    "decision": "回归测试",
+    "symbol": "sync_frame",
+    "parameters": [
+      [
+        "frame",
+        "i64"
+      ],
+      [
+        "drift",
+        "i32"
+      ],
+      [
+        "ahead",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      0,
+      -4,
+      false
+    ]
+  },
+  {
+    "id": "db85458277d00de025411c79",
+    "project": "tea_blend",
+    "requirement": "The certified adjustment range is −20 through 20. Within that range deduct amount from weight in tare mode, add it otherwise.",
+    "decision": "Boundary test",
+    "symbol": "update_weight",
+    "parameters": [
+      [
+        "tare_mode",
+        "bool"
+      ],
+      [
+        "weight",
+        "i16"
+      ],
+      [
+        "amount",
+        "i8"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      false,
+      18,
+      21
+    ]
+  },
+  {
+    "id": "c278d75579cb8ddb0e9b82c3",
+    "project": "tea_blend",
+    "requirement": "For the tea scale, tare mode deducts the signed amount from weight. The other mode adds that amount to weight.",
+    "decision": "Boundary test",
+    "symbol": "update_weight",
+    "parameters": [
+      [
+        "tare_mode",
+        "bool"
+      ],
+      [
+        "weight",
+        "i16"
+      ],
+      [
+        "amount",
+        "i8"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      true,
+      -4,
+      -9
+    ]
+  },
+  {
+    "id": "6a80051684ab129e21af0c80",
+    "project": "language_exam",
+    "requirement": "口语考试按有符号修正量核分。申诉复核从当前成绩中减去 correction，其余核分将 correction 加到成绩中。",
+    "decision": "回归测试",
+    "symbol": "revise_grade",
+    "parameters": [
+      [
+        "appeal",
+        "bool"
+      ],
+      [
+        "grade",
+        "i32"
+      ],
+      [
+        "correction",
+        "i8"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      true,
+      -3,
+      -5
+    ]
+  },
+  {
+    "id": "09d1f10d3363f6d78780585b",
+    "project": "studio_clock",
+    "requirement": "影棚时码校正器以帧号为基准，超前则扣除有符号漂移量，未超前则补上该漂移量。",
+    "decision": "回归测试",
+    "symbol": "sync_frame",
+    "parameters": [
+      [
+        "frame",
+        "i64"
+      ],
+      [
+        "drift",
+        "i32"
+      ],
+      [
+        "ahead",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      -50,
+      -2,
+      true
+    ]
+  },
+  {
+    "id": "97ba4f8cd6697ad4f2cee891",
+    "project": "elevator",
+    "requirement": "楼层屏驱动按配置使用 UTF-8 或 UTF-16LE，无 BOM。编码后不超过 8 字节就能显示，超出就不能。",
+    "decision": "回归测试",
+    "symbol": "can_display",
+    "parameters": [
+      [
+        "floor_name",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "一二三"
+    ]
+  },
+  {
+    "id": "368420d44383befd563677d5",
+    "project": "bike_coop",
+    "requirement": "A partner guarantee on its own entitles a rider to collect a bicycle. Without a guarantee, only trained riders may collect, and they need the station manager’s consent.",
+    "decision": "Boundary test",
+    "symbol": "release_bike",
+    "parameters": [
+      [
+        "trained",
+        "bool"
+      ],
+      [
+        "partner",
+        "bool"
+      ],
+      [
+        "token",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "1510b40f634c096cc4e3b221",
+    "project": "submersible",
+    "requirement": "潜器在上升段以 datum 减去有符号位移作为深度。其余航段应用随航次下发的修正规则。",
+    "decision": "回归测试",
+    "symbol": "read_depth",
+    "parameters": [
+      [
+        "datum",
+        "i16"
+      ],
+      [
+        "displacement",
+        "i16"
+      ],
+      [
+        "rising",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      100,
+      6,
+      true
+    ]
+  },
+  {
+    "id": "42e109c9a1eef3615fca6aba",
+    "project": "seed_bank",
+    "requirement": "种子须已干燥才准入库。野采种子还必须贴产地标签。满足要求的种子需由库管最终选择。",
+    "decision": "回归测试",
+    "symbol": "may_deposit",
+    "parameters": [
+      [
+        "dry",
+        "bool"
+      ],
+      [
+        "labeled",
+        "bool"
+      ],
+      [
+        "wild",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "id": "5ec300102172bf408a56adfb",
+    "project": "map_tiles",
+    "requirement": "The grid supports only odd column indices. On supported inputs add distance to column for a westward drag, subtract for the other direction.",
+    "decision": "Boundary test",
+    "symbol": "column_after",
+    "parameters": [
+      [
+        "column",
+        "i32"
+      ],
+      [
+        "west",
+        "bool"
+      ],
+      [
+        "distance",
+        "i16"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      -2,
+      true,
+      6
+    ]
+  },
+  {
+    "id": "e8519e9a242ef4eb3891b026",
+    "project": "map_tiles",
+    "requirement": "向东（west 为 false）时，把有符号距离加到原列号。西移算法由地图供应商定义。",
+    "decision": "回归测试",
+    "symbol": "column_after",
+    "parameters": [
+      [
+        "column",
+        "i32"
+      ],
+      [
+        "west",
+        "bool"
+      ],
+      [
+        "distance",
+        "i16"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      -6,
+      false,
+      -3
+    ]
+  },
+  {
+    "id": "37c3f640efe2e647c1bc030e",
+    "project": "orchestra",
+    "requirement": "受邀者免交样带，本地身份不能代替样带。无邀请又无样带不能试奏，其余候选人由首席筛选。",
+    "decision": "回归测试",
+    "symbol": "can_audition",
+    "parameters": [
+      [
+        "invited",
+        "bool"
+      ],
+      [
+        "demo",
+        "bool"
+      ],
+      [
+        "local",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "37b51274ec281b4e809471c7",
+    "project": "language_exam",
+    "requirement": "For appeal cases the modifier may refer to a deduction or to a credit. The ruling in the case file determines which. For routine grading, add the signed correction to grade.",
+    "decision": "Boundary test",
+    "symbol": "revise_grade",
+    "parameters": [
+      [
+        "appeal",
+        "bool"
+      ],
+      [
+        "grade",
+        "i32"
+      ],
+      [
+        "correction",
+        "i8"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      true,
+      12,
+      8
+    ]
+  },
+  {
+    "id": "fe277c2a6ef4a1930ececdb6",
+    "project": "elevator",
+    "requirement": "楼层名逐字节透传到屏幕，按 UTF-8 编码。屏幕能显示当且仅当不多于 8 字节。",
+    "decision": "回归测试",
+    "symbol": "can_display",
+    "parameters": [
+      [
+        "floor_name",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "🚗B2"
+    ]
+  },
+  {
+    "id": "2d83f1bb65e77bc8a418953c",
+    "project": "podcast",
+    "requirement": "切点代码按 UTF-8 计，小于 4 字节未就绪，超过 4 字节就绪。正好 4 字节的录制档由节目组选择。",
+    "decision": "回归测试",
+    "symbol": "cue_ready",
+    "parameters": [
+      [
+        "cue",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "声1"
+    ]
+  },
+  {
+    "id": "e58a097e9c6a75392cffc56f",
+    "project": "podcast",
+    "requirement": "切点代码按 UTF-8 计，小于 4 字节未就绪，超过 4 字节就绪。正好 4 字节的录制档由节目组选择。",
+    "decision": "回归测试",
+    "symbol": "cue_ready",
+    "parameters": [
+      [
+        "cue",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "🎵"
+    ]
+  },
+  {
+    "id": "e0781d8728bea6a89fd08529",
+    "project": "museum",
+    "requirement": "Insurance is indispensable for any loan. Fragile objects can travel only with an escort. Loans meeting these criteria await the trustees’ vote.",
+    "decision": "Boundary test",
+    "symbol": "lend_out",
+    "parameters": [
+      [
+        "insured",
+        "bool"
+      ],
+      [
+        "fragile",
+        "bool"
+      ],
+      [
+        "escort",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "dfdab7d300028237664c335e",
+    "project": "language_exam",
+    "requirement": "For appeal cases the modifier may refer to a deduction or to a credit. The ruling in the case file determines which. For routine grading, add the signed correction to grade.",
+    "decision": "Boundary test",
+    "symbol": "revise_grade",
+    "parameters": [
+      [
+        "appeal",
+        "bool"
+      ],
+      [
+        "grade",
+        "i32"
+      ],
+      [
+        "correction",
+        "i8"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      false,
+      26,
+      3
+    ]
+  },
+  {
+    "id": "d2ebf3684c9169eba97f7ad9",
+    "project": "submersible",
+    "requirement": "Depth increases downward. On ascent subtract the signed displacement from datum. Otherwise add it.",
+    "decision": "Boundary test",
+    "symbol": "read_depth",
+    "parameters": [
+      [
+        "datum",
+        "i16"
+      ],
+      [
+        "displacement",
+        "i16"
+      ],
+      [
+        "rising",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      21,
+      -4,
+      false
+    ]
+  },
+  {
+    "id": "a5193a3ea6a3805639ca1443",
+    "project": "seed_bank",
+    "requirement": "Any dry, labeled consignment is accepted. Wild seed without a label is always refused. Other cases go to the curator.",
+    "decision": "Boundary test",
+    "symbol": "may_deposit",
+    "parameters": [
+      [
+        "dry",
+        "bool"
+      ],
+      [
+        "labeled",
+        "bool"
+      ],
+      [
+        "wild",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "id": "76b71dc143d48bf7ca8ad710",
+    "project": "exhibits",
+    "requirement": "物证引用按 UTF-8 原样登记。主表每格存 6 字节，能装下就留在主表，装不下的必须放入附页。",
+    "decision": "回归测试",
+    "symbol": "requires_annex",
+    "parameters": [
+      [
+        "exhibit",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "物证"
+    ]
+  },
+  {
+    "id": "fc05a835e829b29aba040b4b",
+    "project": "translation",
+    "requirement": "An internal translation may always be exported. External copies require both a signature and review before the client may authorize export.",
+    "decision": "Boundary test",
+    "symbol": "allow_export",
+    "parameters": [
+      [
+        "signed",
+        "bool"
+      ],
+      [
+        "reviewed",
+        "bool"
+      ],
+      [
+        "internal",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "e4da44fc190c8ee425c5fd0f",
+    "project": "seed_bank",
+    "requirement": "Any dry, labeled consignment is accepted. Wild seed without a label is always refused. Other cases go to the curator.",
+    "decision": "Boundary test",
+    "symbol": "may_deposit",
+    "parameters": [
+      [
+        "dry",
+        "bool"
+      ],
+      [
+        "labeled",
+        "bool"
+      ],
+      [
+        "wild",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "71ec25e3925d34c0c5c7d290",
+    "project": "translation",
+    "requirement": "An internal copy needs both review and departmental approval for export. A signature does not establish that approval.",
+    "decision": "Boundary test",
+    "symbol": "allow_export",
+    "parameters": [
+      [
+        "signed",
+        "bool"
+      ],
+      [
+        "reviewed",
+        "bool"
+      ],
+      [
+        "internal",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "id": "6712c5e0d03a0907a7a6b02d",
+    "project": "seed_bank",
+    "requirement": "种子须已干燥才准入库。野采种子还必须贴产地标签。满足要求的种子需由库管最终选择。",
+    "decision": "回归测试",
+    "symbol": "may_deposit",
+    "parameters": [
+      [
+        "dry",
+        "bool"
+      ],
+      [
+        "labeled",
+        "bool"
+      ],
+      [
+        "wild",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "id": "681be0c2fb28ab6b5afb0633",
+    "project": "pigment",
+    "requirement": "The sample scanner compares the UTF-8 formula length with bytes_needed. A shorter formula passes and a longer one fails. Exact fits require a compliant cap.",
+    "decision": "Boundary test",
+    "symbol": "vial_matches",
+    "parameters": [
+      [
+        "bytes_needed",
+        "u16"
+      ],
+      [
+        "formula",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      3,
+      "墨"
+    ]
+  },
+  {
+    "id": "a5e2a3a563d54684230c60de",
+    "project": "tea_blend",
+    "requirement": "茶叶拼配秤常规称量时（tare_mode 为假）加上本次有符号读数。去皮时如何使用本次读数由校准单指定。",
+    "decision": "回归测试",
+    "symbol": "update_weight",
+    "parameters": [
+      [
+        "tare_mode",
+        "bool"
+      ],
+      [
+        "weight",
+        "i16"
+      ],
+      [
+        "amount",
+        "i8"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      false,
+      2,
+      -7
+    ]
+  },
+  {
+    "id": "79a6948da0ec4dccba6f7538",
+    "project": "orchestra",
+    "requirement": "Nobody auditions without an invitation or a demo. Local musicians with an invitation have a guaranteed spot. Others meeting the minimum must await a panel decision.",
+    "decision": "Boundary test",
+    "symbol": "can_audition",
+    "parameters": [
+      [
+        "invited",
+        "bool"
+      ],
+      [
+        "demo",
+        "bool"
+      ],
+      [
+        "local",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true,
+      false
+    ]
+  },
+  {
+    "id": "4da454eda64193740bdcf7ec",
+    "project": "museum",
+    "requirement": "有保险且配护送员的展品可直接外借。无保险一律不借。其余展品由馆长决定。",
+    "decision": "回归测试",
+    "symbol": "lend_out",
+    "parameters": [
+      [
+        "insured",
+        "bool"
+      ],
+      [
+        "fragile",
+        "bool"
+      ],
+      [
+        "escort",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true,
+      false
+    ]
+  },
+  {
+    "id": "8f8f3dd256fca755ee8e9103",
+    "project": "exhibits",
+    "requirement": "Return whether an evidence reference must go into an annex. Every reference of six or more UTF-8 bytes goes there, smaller ones stay in the ledger.",
+    "decision": "Boundary test",
+    "symbol": "requires_annex",
+    "parameters": [
+      [
+        "exhibit",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "E-α"
+    ]
+  },
+  {
+    "id": "1a5b15d6abbdc460503ed74c",
+    "project": "exhibits",
+    "requirement": "只有 UTF-8 长度大于 6 字节的引用才可能必须转附页，长引用是否强制转存取决于物证类别。",
+    "decision": "回归测试",
+    "symbol": "requires_annex",
+    "parameters": [
+      [
+        "exhibit",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "exh-901"
+    ]
+  },
+  {
+    "id": "550f5c1807f1e253925f3836",
+    "project": "submersible",
+    "requirement": "潜器在上升段以 datum 减去有符号位移作为深度。其余航段应用随航次下发的修正规则。",
+    "decision": "回归测试",
+    "symbol": "read_depth",
+    "parameters": [
+      [
+        "datum",
+        "i16"
+      ],
+      [
+        "displacement",
+        "i16"
+      ],
+      [
+        "rising",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      -17,
+      4,
+      false
+    ]
+  },
+  {
+    "id": "060ef83388a5ccb6ce23fa46",
+    "project": "tea_blend",
+    "requirement": "茶叶拼配秤常规称量时（tare_mode 为假）加上本次有符号读数。去皮时如何使用本次读数由校准单指定。",
+    "decision": "回归测试",
+    "symbol": "update_weight",
+    "parameters": [
+      [
+        "tare_mode",
+        "bool"
+      ],
+      [
+        "weight",
+        "i16"
+      ],
+      [
+        "amount",
+        "i8"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      true,
+      -3,
+      5
+    ]
+  },
+  {
+    "id": "e73be44eb76ef14c581e17b5",
+    "project": "bike_coop",
+    "requirement": "骑行社团要求先受训，或由合作组织担保。无论走哪一条流程，提车凭证均不可少。达到条件只代表可以提交审核。",
+    "decision": "回归测试",
+    "symbol": "release_bike",
+    "parameters": [
+      [
+        "trained",
+        "bool"
+      ],
+      [
+        "partner",
+        "bool"
+      ],
+      [
+        "token",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "0c219f59709e0350d5bd353a",
+    "project": "studio_clock",
+    "requirement": "When the studio clock runs ahead, subtract drift from frame. Otherwise the sync engine follows an external timecode directive.",
+    "decision": "Boundary test",
+    "symbol": "sync_frame",
+    "parameters": [
+      [
+        "frame",
+        "i64"
+      ],
+      [
+        "drift",
+        "i32"
+      ],
+      [
+        "ahead",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      22,
+      9,
+      false
+    ]
+  },
+  {
+    "id": "36cf6806741f87e930c168f9",
+    "project": "reef_tank",
+    "requirement": "Each tank requires a one- or two-byte prefix on the tag. Report overflow exactly when the prefix and the raw UTF-8 tag together exceed slot bytes.",
+    "decision": "Boundary test",
+    "symbol": "tag_overflow",
+    "parameters": [
+      [
+        "tag",
+        "&str"
+      ],
+      [
+        "slot",
+        "u8"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "虾2",
+      5
+    ]
+  },
+  {
+    "id": "042e8073ef47d3affe6ce92c",
+    "project": "reef_tank",
+    "requirement": "Each tank requires a one- or two-byte prefix on the tag. Report overflow exactly when the prefix and the raw UTF-8 tag together exceed slot bytes.",
+    "decision": "Boundary test",
+    "symbol": "tag_overflow",
+    "parameters": [
+      [
+        "tag",
+        "&str"
+      ],
+      [
+        "slot",
+        "u8"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "reef",
+      5
+    ]
+  },
+  {
+    "id": "68c1cfbd35651619e6406d36",
+    "project": "orchestra",
+    "requirement": "Nobody auditions without an invitation or a demo. Local musicians with an invitation have a guaranteed spot. Others meeting the minimum must await a panel decision.",
+    "decision": "Boundary test",
+    "symbol": "can_audition",
+    "parameters": [
+      [
+        "invited",
+        "bool"
+      ],
+      [
+        "demo",
+        "bool"
+      ],
+      [
+        "local",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      true,
+      false
+    ]
+  },
+  {
+    "id": "fd5b254e9e1f17d8e97f6507",
+    "project": "bike_coop",
+    "requirement": "A partner guarantee on its own entitles a rider to collect a bicycle. Without a guarantee, only trained riders may collect, and they need the station manager’s consent.",
+    "decision": "Boundary test",
+    "symbol": "release_bike",
+    "parameters": [
+      [
+        "trained",
+        "bool"
+      ],
+      [
+        "partner",
+        "bool"
+      ],
+      [
+        "token",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true,
+      false
+    ]
+  },
+  {
+    "id": "ac0fdbac9cef1195015fd3f5",
+    "project": "submersible",
+    "requirement": "潜器在上升段以 datum 减去有符号位移作为深度。其余航段应用随航次下发的修正规则。",
+    "decision": "回归测试",
+    "symbol": "read_depth",
+    "parameters": [
+      [
+        "datum",
+        "i16"
+      ],
+      [
+        "displacement",
+        "i16"
+      ],
+      [
+        "rising",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      -2,
+      5,
+      true
+    ]
+  },
+  {
+    "id": "ec4cd53d14c158d119c8bd73",
+    "project": "orchestra",
+    "requirement": "受邀者免交样带，本地身份不能代替样带。无邀请又无样带不能试奏，其余候选人由首席筛选。",
+    "decision": "回归测试",
+    "symbol": "can_audition",
+    "parameters": [
+      [
+        "invited",
+        "bool"
+      ],
+      [
+        "demo",
+        "bool"
+      ],
+      [
+        "local",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "276ed58916b1c31277736468",
+    "project": "reef_tank",
+    "requirement": "珊瑚标牌可存放的连续 UTF-8 数据比 slot 少 2 字节，另有两字节的缸号。总量超过 slot 才算溢出，超出必报。",
+    "decision": "回归测试",
+    "symbol": "tag_overflow",
+    "parameters": [
+      [
+        "tag",
+        "&str"
+      ],
+      [
+        "slot",
+        "u8"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "🪸AB",
+      7
+    ]
+  },
+  {
+    "id": "1843440e4e4d2ef7528e0fe5",
+    "project": "seed_bank",
+    "requirement": "种子须已干燥才准入库。野采种子还必须贴产地标签。满足要求的种子需由库管最终选择。",
+    "decision": "回归测试",
+    "symbol": "may_deposit",
+    "parameters": [
+      [
+        "dry",
+        "bool"
+      ],
+      [
+        "labeled",
+        "bool"
+      ],
+      [
+        "wild",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "660d73277375cbbbe6ac8a09",
+    "project": "map_tiles",
+    "requirement": "向东（west 为 false）时，把有符号距离加到原列号。西移算法由地图供应商定义。",
+    "decision": "回归测试",
+    "symbol": "column_after",
+    "parameters": [
+      [
+        "column",
+        "i32"
+      ],
+      [
+        "west",
+        "bool"
+      ],
+      [
+        "distance",
+        "i16"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      7,
+      true,
+      6
+    ]
+  },
+  {
+    "id": "c635eac5cca27bfaddc4c9e5",
+    "project": "bike_coop",
+    "requirement": "骑行社团要求先受训，或由合作组织担保。无论走哪一条流程，提车凭证均不可少。达到条件只代表可以提交审核。",
+    "decision": "回归测试",
+    "symbol": "release_bike",
+    "parameters": [
+      [
+        "trained",
+        "bool"
+      ],
+      [
+        "partner",
+        "bool"
+      ],
+      [
+        "token",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      true,
+      false
+    ]
+  },
+  {
+    "id": "e79e01a44af750d41230395a",
+    "project": "elevator",
+    "requirement": "The lift controller draws all floor names under eight UTF-8 bytes, and no others. Count the original value.",
+    "decision": "Boundary test",
+    "symbol": "can_display",
+    "parameters": [
+      [
+        "floor_name",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "塔楼B"
+    ]
+  },
+  {
+    "id": "baaf809b382f010dcf030755",
+    "project": "tea_blend",
+    "requirement": "The certified adjustment range is −20 through 20. Within that range deduct amount from weight in tare mode, add it otherwise.",
+    "decision": "Boundary test",
+    "symbol": "update_weight",
+    "parameters": [
+      [
+        "tare_mode",
+        "bool"
+      ],
+      [
+        "weight",
+        "i16"
+      ],
+      [
+        "amount",
+        "i8"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      true,
+      100,
+      -21
+    ]
+  },
+  {
+    "id": "599b61f54a7c3244d4e77591",
+    "project": "map_tiles",
+    "requirement": "Moving west subtracts distance from the tile column. Moving east adds distance. Distances are signed, and west=false denotes east.",
+    "decision": "Boundary test",
+    "symbol": "column_after",
+    "parameters": [
+      [
+        "column",
+        "i32"
+      ],
+      [
+        "west",
+        "bool"
+      ],
+      [
+        "distance",
+        "i16"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      20,
+      false,
+      -3
+    ]
+  },
+  {
+    "id": "26982577554d4eedda803a8f",
+    "project": "orchestra",
+    "requirement": "受邀者免交样带，本地身份不能代替样带。无邀请又无样带不能试奏，其余候选人由首席筛选。",
+    "decision": "回归测试",
+    "symbol": "can_audition",
+    "parameters": [
+      [
+        "invited",
+        "bool"
+      ],
+      [
+        "demo",
+        "bool"
+      ],
+      [
+        "local",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "f0cae5d24366bdaf2abe8e7e",
+    "project": "podcast",
+    "requirement": "Fast indexing is ready exactly for a cue of four UTF-8 bytes, with no padding.",
+    "decision": "Boundary test",
+    "symbol": "cue_ready",
+    "parameters": [
+      [
+        "cue",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "ßñ"
+    ]
+  },
+  {
+    "id": "d619a96d3e7a2dfe9260c744",
+    "project": "orchestra",
+    "requirement": "Nobody auditions without an invitation or a demo. Local musicians with an invitation have a guaranteed spot. Others meeting the minimum must await a panel decision.",
+    "decision": "Boundary test",
+    "symbol": "can_audition",
+    "parameters": [
+      [
+        "invited",
+        "bool"
+      ],
+      [
+        "demo",
+        "bool"
+      ],
+      [
+        "local",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "be1943350e88d1b301cd5131",
+    "project": "elevator",
+    "requirement": "The lift controller draws all floor names under eight UTF-8 bytes, and no others. Count the original value.",
+    "decision": "Boundary test",
+    "symbol": "can_display",
+    "parameters": [
+      [
+        "floor_name",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "地下B1"
+    ]
+  },
+  {
+    "id": "7ffbad9d47eab7d5e32d9c11",
+    "project": "exhibits",
+    "requirement": "Route an exhibit reference to the annex exactly when its length reaches six.",
+    "decision": "Boundary test",
+    "symbol": "requires_annex",
+    "parameters": [
+      [
+        "exhibit",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "№123"
+    ]
+  },
+  {
+    "id": "fc32527b0d23bfb7847f1865",
+    "project": "pigment",
+    "requirement": "The sample scanner compares the UTF-8 formula length with bytes_needed. A shorter formula passes and a longer one fails. Exact fits require a compliant cap.",
+    "decision": "Boundary test",
+    "symbol": "vial_matches",
+    "parameters": [
+      [
+        "bytes_needed",
+        "u16"
+      ],
+      [
+        "formula",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      4,
+      "Cu²"
+    ]
+  },
+  {
+    "id": "93acd0e39eb6931f7de8c3d8",
+    "project": "studio_clock",
+    "requirement": "影棚时码校正器以帧号为基准，超前则扣除有符号漂移量，未超前则补上该漂移量。",
+    "decision": "回归测试",
+    "symbol": "sync_frame",
+    "parameters": [
+      [
+        "frame",
+        "i64"
+      ],
+      [
+        "drift",
+        "i32"
+      ],
+      [
+        "ahead",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      15,
+      -23,
+      false
+    ]
+  },
+  {
+    "id": "958dddc58a8d7895edb7d00e",
+    "project": "studio_clock",
+    "requirement": "When the studio clock runs ahead, subtract drift from frame. Otherwise the sync engine follows an external timecode directive.",
+    "decision": "Boundary test",
+    "symbol": "sync_frame",
+    "parameters": [
+      [
+        "frame",
+        "i64"
+      ],
+      [
+        "drift",
+        "i32"
+      ],
+      [
+        "ahead",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      6,
+      -2,
+      true
+    ]
+  },
+  {
+    "id": "95c596002c42f28a0c92ef8d",
+    "project": "submersible",
+    "requirement": "This depth procedure accepts only nonnegative displacements. Subtract from datum when rising, otherwise add to datum.",
+    "decision": "Boundary test",
+    "symbol": "read_depth",
+    "parameters": [
+      [
+        "datum",
+        "i16"
+      ],
+      [
+        "displacement",
+        "i16"
+      ],
+      [
+        "rising",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      23,
+      -2,
+      false
+    ]
+  },
+  {
+    "id": "5e76c542563b5499cf17054c",
+    "project": "pigment",
+    "requirement": "配方审核要求 UTF-8 编码占用恰好 bytes_needed 字节。可先按瓶身工艺将字母转大写或保留原样，转换采用完整 Unicode 大写映射。长度合格即通过。",
+    "decision": "回归测试",
+    "symbol": "vial_matches",
+    "parameters": [
+      [
+        "bytes_needed",
+        "u16"
+      ],
+      [
+        "formula",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      3,
+      "ſx"
+    ]
+  },
+  {
+    "id": "722f7ee7251ee81463013fbf",
+    "project": "studio_clock",
+    "requirement": "片场按每卷时码表选择超前时的校正方向，未超前则取相反方向。表中有两种选项，一种是原帧加漂移量，另一种是原帧减漂移量。",
+    "decision": "回归测试",
+    "symbol": "sync_frame",
+    "parameters": [
+      [
+        "frame",
+        "i64"
+      ],
+      [
+        "drift",
+        "i32"
+      ],
+      [
+        "ahead",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      -16,
+      5,
+      true
+    ]
+  },
+  {
+    "id": "9c1fe563445c24f8d7d4dfa5",
+    "project": "map_tiles",
+    "requirement": "向东（west 为 false）时，把有符号距离加到原列号。西移算法由地图供应商定义。",
+    "decision": "回归测试",
+    "symbol": "column_after",
+    "parameters": [
+      [
+        "column",
+        "i32"
+      ],
+      [
+        "west",
+        "bool"
+      ],
+      [
+        "distance",
+        "i16"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      -3,
+      false,
+      4
+    ]
+  },
+  {
+    "id": "f35132a2434569fd76a4b0a3",
+    "project": "tea_blend",
+    "requirement": "茶叶拼配秤常规称量时（tare_mode 为假）加上本次有符号读数。去皮时如何使用本次读数由校准单指定。",
+    "decision": "回归测试",
+    "symbol": "update_weight",
+    "parameters": [
+      [
+        "tare_mode",
+        "bool"
+      ],
+      [
+        "weight",
+        "i16"
+      ],
+      [
+        "amount",
+        "i8"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      false,
+      -5,
+      3
+    ]
+  },
+  {
+    "id": "507b02ada134799b81221f3c",
+    "project": "map_tiles",
+    "requirement": "The grid supports only odd column indices. On supported inputs add distance to column for a westward drag, subtract for the other direction.",
+    "decision": "Boundary test",
+    "symbol": "column_after",
+    "parameters": [
+      [
+        "column",
+        "i32"
+      ],
+      [
+        "west",
+        "bool"
+      ],
+      [
+        "distance",
+        "i16"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      0,
+      false,
+      -7
+    ]
+  },
+  {
+    "id": "90416b629244a5cf40f23c3e",
+    "project": "tea_blend",
+    "requirement": "茶叶拼配秤常规称量时（tare_mode 为假）加上本次有符号读数。去皮时如何使用本次读数由校准单指定。",
+    "decision": "回归测试",
+    "symbol": "update_weight",
+    "parameters": [
+      [
+        "tare_mode",
+        "bool"
+      ],
+      [
+        "weight",
+        "i16"
+      ],
+      [
+        "amount",
+        "i8"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      true,
+      5,
+      -1
+    ]
+  },
+  {
+    "id": "262129599b82b0e7028640b7",
+    "project": "pigment",
+    "requirement": "A sample vial is compatible when its formula takes at most bytes_needed bytes as raw UTF-8. Reject anything larger.",
+    "decision": "Boundary test",
+    "symbol": "vial_matches",
+    "parameters": [
+      [
+        "bytes_needed",
+        "u16"
+      ],
+      [
+        "formula",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      4,
+      "C+M"
+    ]
+  },
+  {
+    "id": "a51eabe96d74d20ef65622a6",
+    "project": "language_exam",
+    "requirement": "口语考试按有符号修正量核分。申诉复核从当前成绩中减去 correction，其余核分将 correction 加到成绩中。",
+    "decision": "回归测试",
+    "symbol": "revise_grade",
+    "parameters": [
+      [
+        "appeal",
+        "bool"
+      ],
+      [
+        "grade",
+        "i32"
+      ],
+      [
+        "correction",
+        "i8"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      false,
+      1,
+      -1
+    ]
+  }
+]

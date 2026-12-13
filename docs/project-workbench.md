@@ -143,6 +143,8 @@ jiguang project contracts BEHAVIOR SITE_ID --revoke FACT_ID
 **怎样读自然语言契约**　[新策略](tasks/JG-0349-natural-language-contracts/README.md)使用原来的登记字段。`contract.interpretation` 记录版本、来源事实 ID、映射到参数位置的规则、未解析原因和可单独确认的前提。`--check` 下的 `assessment.derivation` 展示实参摘要、结论 `value`、原因、是否参与判定的 `active` 和缺失前提 ID 列表 `missing`。`false` 是明确的否定结果，`null` 表示无法证明结果。独立推导只覆盖当前实参。
 
 - 例如条件仅规定“发货必须签字”时，未签字可以推出不允许发货，已签字仍可能需要检查库存。普通构建对字节上限、必要条件和互斥加减只做影子判定。看到 `value` 并不意味着 `supported`。新登记也不会绕过这个限制。
+- `bounded-contracts-v2` 在措辞和签名可完整对应时，可以显示 UTF-8 字节阈值、明确的总开销、布尔与或条件和只规定一侧的有符号加减。`unresolved` 提示应复查的单位、结果方向、操作、参数或分支。无法解释完整业务文本时不会从函数体猜测。参见[跨项目盲测](tasks/JG-0349-natural-language-contracts/README.md#跨项目独立盲测)。
+- 新的自然语言策略需要重新登记才生效。版本参与这类前提 ID 的生成。若曾在 v1 确认过免运费或积分前提，须核对新版解释并重新确认适用项。原精确例和单独登记的规则继续按原范围处理，条款暂停记录保留。
 - 核对 `missing` 指向的 `contract.interpretation.premises[]`。例如折扣单位和允许零折扣要分别确认。只有能保证该前提对整个入口成立时才用 `--confirm PREMISE_ID`，`--revoke PREMISE_ID` 可取消。身份不明、材料有冲突或职责不匹配时无需操作。
 - `--revoke INTERPRETATION_ID` 暂停该条款。相同原文和入口重新登记后仍会暂停。`--confirm INTERPRETATION_ID` 只解除暂停，保留其他条件和发布门槛。旧登记可先看推导，重新审阅登记才采纳新版本。`--check` 和普通预览均不改测试文件。
 

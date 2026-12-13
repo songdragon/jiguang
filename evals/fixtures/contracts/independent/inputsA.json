@@ -1,0 +1,2842 @@
+[
+  {
+    "id": "93387dc4302fa72d3cad66cc",
+    "project": "newsroom",
+    "requirement": "快讯短链长度不超过 4 就通过，过长则失败。",
+    "decision": "回归测试",
+    "symbol": "fits_slug",
+    "parameters": [
+      [
+        "slug",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "沪A1"
+    ]
+  },
+  {
+    "id": "b17c5e44f3335d22dd0a3455",
+    "project": "observatory",
+    "requirement": "观测标签的长度大于 budget 才标记为裁剪，且超长必标记。",
+    "decision": "回归测试",
+    "symbol": "is_clipped",
+    "parameters": [
+      [
+        "budget",
+        "u16"
+      ],
+      [
+        "label",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      3,
+      "月面"
+    ]
+  },
+  {
+    "id": "a7a363ae818c977866b2936e",
+    "project": "compost",
+    "requirement": "For an outgoing batch subtract the signed batch value from the accumulated balance. The inbound calculation belongs to a separate contract.",
+    "decision": "Boundary test",
+    "symbol": "update_balance",
+    "parameters": [
+      [
+        "balance",
+        "i32"
+      ],
+      [
+        "batch",
+        "i32"
+      ],
+      [
+        "added",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      3,
+      3,
+      false
+    ]
+  },
+  {
+    "id": "de94575837e57cd3dd0a4574",
+    "project": "scoreboard",
+    "requirement": "Add the signed change to the standings on a live round. Annulled rounds use the tournament director’s correction policy.",
+    "decision": "Boundary test",
+    "symbol": "apply_round",
+    "parameters": [
+      [
+        "points",
+        "i32"
+      ],
+      [
+        "change",
+        "i16"
+      ],
+      [
+        "annul",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      0,
+      7,
+      false
+    ]
+  },
+  {
+    "id": "8342e7c4585839b3ecb2cbe1",
+    "project": "compost",
+    "requirement": "For an outgoing batch subtract the signed batch value from the accumulated balance. The inbound calculation belongs to a separate contract.",
+    "decision": "Boundary test",
+    "symbol": "update_balance",
+    "parameters": [
+      [
+        "balance",
+        "i32"
+      ],
+      [
+        "batch",
+        "i32"
+      ],
+      [
+        "added",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      -2,
+      1,
+      true
+    ]
+  },
+  {
+    "id": "b29daf24582585cecbd73e46",
+    "project": "aviary",
+    "requirement": "Imported rings pass exactly when the UTF-8 encoding occupies five bytes. Each supplier either uses NFC first or leaves the input untouched, as set in its export profile.",
+    "decision": "Boundary test",
+    "symbol": "valid_ring",
+    "parameters": [
+      [
+        "ring",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "ñé"
+    ]
+  },
+  {
+    "id": "deb350cc711c1f8afe8dc75a",
+    "project": "concert",
+    "requirement": "观众持票或出示演出人员证（artist）方可入场。年龄要求对所有人有效。两个门槛均过后仍由现场决定。",
+    "decision": "回归测试",
+    "symbol": "may_join",
+    "parameters": [
+      [
+        "ticket",
+        "bool"
+      ],
+      [
+        "artist",
+        "bool"
+      ],
+      [
+        "age_ok",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "ba1e5d61fddabff340134bc5",
+    "project": "library",
+    "requirement": "借阅证有效与未被召回同时满足，且仅在此时，读者可续借。",
+    "decision": "回归测试",
+    "symbol": "may_renew",
+    "parameters": [
+      [
+        "current",
+        "bool"
+      ],
+      [
+        "recalled",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false
+    ]
+  },
+  {
+    "id": "98bd9bf8cee7d7e8d271e458",
+    "project": "resin_lab",
+    "requirement": "底板码的长度要达到 4，达到即通过，不足则拒绝。",
+    "decision": "回归测试",
+    "symbol": "plate_ok",
+    "parameters": [
+      [
+        "code",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "青1"
+    ]
+  },
+  {
+    "id": "5de69ebb10dd67a841c88859",
+    "project": "glassworks",
+    "requirement": "This calibration sheet covers settings from 10 to 400 inclusive. For those settings subtract signed bias on preheat and add it otherwise.",
+    "decision": "Boundary test",
+    "symbol": "adjust_heat",
+    "parameters": [
+      [
+        "preheat",
+        "bool"
+      ],
+      [
+        "setting",
+        "i16"
+      ],
+      [
+        "bias",
+        "i16"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      true,
+      9,
+      -3
+    ]
+  },
+  {
+    "id": "dca3ca2d2c8c3cebf69c964e",
+    "project": "glassworks",
+    "requirement": "This calibration sheet covers settings from 10 to 400 inclusive. For those settings subtract signed bias on preheat and add it otherwise.",
+    "decision": "Boundary test",
+    "symbol": "adjust_heat",
+    "parameters": [
+      [
+        "preheat",
+        "bool"
+      ],
+      [
+        "setting",
+        "i16"
+      ],
+      [
+        "bias",
+        "i16"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      false,
+      401,
+      10
+    ]
+  },
+  {
+    "id": "ef34daf973e5a583be2ebc0e",
+    "project": "print_shop",
+    "requirement": "未付款与未校样这两项只要出现一项就不能付印。两项都完成的还要等客户拍板。",
+    "decision": "回归测试",
+    "symbol": "can_publish",
+    "parameters": [
+      [
+        "proofed",
+        "bool"
+      ],
+      [
+        "paid",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true
+    ]
+  },
+  {
+    "id": "65aa2bf6150bad5bbac974d3",
+    "project": "rooftop",
+    "requirement": "For this growing season a membership guarantees a plot. A guest who has booked is also guaranteed one. All remaining applicants depend on cancellations.",
+    "decision": "Boundary test",
+    "symbol": "open_plot",
+    "parameters": [
+      [
+        "member",
+        "bool"
+      ],
+      [
+        "guest",
+        "bool"
+      ],
+      [
+        "booked",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "8070426abf5bfe069504e573",
+    "project": "library",
+    "requirement": "图书续借要求借阅证有效，并且书没有被召回。符合这两项的还需看分馆本周的续借政策。",
+    "decision": "回归测试",
+    "symbol": "may_renew",
+    "parameters": [
+      [
+        "current",
+        "bool"
+      ],
+      [
+        "recalled",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      false
+    ]
+  },
+  {
+    "id": "7b1beb7ffe5855a3cc117efb",
+    "project": "bakery",
+    "requirement": "常规批次冷却并完成抽样后一定放行。加急批的放行权交给值班师傅。常规批少任一步不能放行。",
+    "decision": "回归测试",
+    "symbol": "can_release",
+    "parameters": [
+      [
+        "cooled",
+        "bool"
+      ],
+      [
+        "sampled",
+        "bool"
+      ],
+      [
+        "rush",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      true,
+      false
+    ]
+  },
+  {
+    "id": "24beb84b62c9a53949f2f813",
+    "project": "bakery",
+    "requirement": "Cakes cannot leave the rack before cooling. Rush batches are exempt from sampling, but cooling is still mandatory. For ordinary batches sampling is compulsory. Passing these prerequisites sends the batch to the release desk for a decision.",
+    "decision": "Boundary test",
+    "symbol": "can_release",
+    "parameters": [
+      [
+        "cooled",
+        "bool"
+      ],
+      [
+        "sampled",
+        "bool"
+      ],
+      [
+        "rush",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "9d4e4ae9f2c667ab082c7747",
+    "project": "bakery",
+    "requirement": "Cakes cannot leave the rack before cooling. Rush batches are exempt from sampling, but cooling is still mandatory. For ordinary batches sampling is compulsory. Passing these prerequisites sends the batch to the release desk for a decision.",
+    "decision": "Boundary test",
+    "symbol": "can_release",
+    "parameters": [
+      [
+        "cooled",
+        "bool"
+      ],
+      [
+        "sampled",
+        "bool"
+      ],
+      [
+        "rush",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      true,
+      false
+    ]
+  },
+  {
+    "id": "e9ad40554fd353c39ea5d310",
+    "project": "rooftop",
+    "requirement": "屋顶菜园只接受已预约的会员或已预约的访客申请。合格申请能否开放地块另行审批。",
+    "decision": "回归测试",
+    "symbol": "open_plot",
+    "parameters": [
+      [
+        "member",
+        "bool"
+      ],
+      [
+        "guest",
+        "bool"
+      ],
+      [
+        "booked",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "204983e752ca35dbbfe13c7a",
+    "project": "print_shop",
+    "requirement": "No unproofed catalogue goes to press. A proofed catalogue whose invoice has been paid automatically goes through. Credit terms vary for outstanding invoices.",
+    "decision": "Boundary test",
+    "symbol": "can_publish",
+    "parameters": [
+      [
+        "proofed",
+        "bool"
+      ],
+      [
+        "paid",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false
+    ]
+  },
+  {
+    "id": "81c693d7632edea4140ba40d",
+    "project": "observatory",
+    "requirement": "标记观测标签是否会被裁掉。给定字节预算中预留 1 字节存分隔符，原标签按 UTF-8 计，预留后容不下则标记。",
+    "decision": "回归测试",
+    "symbol": "is_clipped",
+    "parameters": [
+      [
+        "budget",
+        "u16"
+      ],
+      [
+        "label",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      6,
+      "天琴"
+    ]
+  },
+  {
+    "id": "a102b9d8387a7bd642d0d446",
+    "project": "observatory",
+    "requirement": "标记观测标签是否会被裁掉。给定字节预算中预留 1 字节存分隔符，原标签按 UTF-8 计，预留后容不下则标记。",
+    "decision": "回归测试",
+    "symbol": "is_clipped",
+    "parameters": [
+      [
+        "budget",
+        "u16"
+      ],
+      [
+        "label",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      3,
+      "γ"
+    ]
+  },
+  {
+    "id": "156a77ab3e96d41145974a19",
+    "project": "tracing",
+    "requirement": "Spill spans strictly longer than width UTF-8 bytes. Shorter spans stay inline. If equal, the trace collector decides.",
+    "decision": "Boundary test",
+    "symbol": "needs_spill",
+    "parameters": [
+      [
+        "span",
+        "&str"
+      ],
+      [
+        "width",
+        "u8"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "🔍",
+      4
+    ]
+  },
+  {
+    "id": "610157ed1fd071ebf676ed0a",
+    "project": "scoreboard",
+    "requirement": "桌游联赛公布每轮有符号分差。撤销该轮时从原积分扣去这个分差，正常入账时将它加到原积分。",
+    "decision": "回归测试",
+    "symbol": "apply_round",
+    "parameters": [
+      [
+        "points",
+        "i32"
+      ],
+      [
+        "change",
+        "i16"
+      ],
+      [
+        "annul",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      8,
+      -11,
+      false
+    ]
+  },
+  {
+    "id": "00f48fc824485caf825fb807",
+    "project": "animation_rig",
+    "requirement": "Move a joint by adding offset to position in normal view. In mirrored view subtract offset instead. Use the signed offset as given.",
+    "decision": "Boundary test",
+    "symbol": "move_joint",
+    "parameters": [
+      [
+        "position",
+        "i64"
+      ],
+      [
+        "offset",
+        "i32"
+      ],
+      [
+        "mirrored",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      0,
+      -12,
+      true
+    ]
+  },
+  {
+    "id": "89901b02e9741a7d8b23006e",
+    "project": "compost",
+    "requirement": "堆肥站按有符号净量记账，投料时新余量为原余量加本批净量，出料时为原余量减本批净量。",
+    "decision": "回归测试",
+    "symbol": "update_balance",
+    "parameters": [
+      [
+        "balance",
+        "i32"
+      ],
+      [
+        "batch",
+        "i32"
+      ],
+      [
+        "added",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      -5,
+      7,
+      false
+    ]
+  },
+  {
+    "id": "9fafe03fa8b707ed2828047a",
+    "project": "tracing",
+    "requirement": "Decide whether to spill a span name. Width is the inline capacity in bytes. A UTF-8 name that fills the slot exactly stays inline, as do smaller names. Spill the rest.",
+    "decision": "Boundary test",
+    "symbol": "needs_spill",
+    "parameters": [
+      [
+        "span",
+        "&str"
+      ],
+      [
+        "width",
+        "u8"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "",
+      0
+    ]
+  },
+  {
+    "id": "59565723049062d30d7e1912",
+    "project": "bakery",
+    "requirement": "常规批次冷却并完成抽样后一定放行。加急批的放行权交给值班师傅。常规批少任一步不能放行。",
+    "decision": "回归测试",
+    "symbol": "can_release",
+    "parameters": [
+      [
+        "cooled",
+        "bool"
+      ],
+      [
+        "sampled",
+        "bool"
+      ],
+      [
+        "rush",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true,
+      false
+    ]
+  },
+  {
+    "id": "3fc694795332b438b4ca6c12",
+    "project": "resin_lab",
+    "requirement": "Plate codes have to fit a 4-byte UTF-8 field. The machine may trim trailing ASCII spaces before the measurement according to its firmware profile. Return whether the measured code fits.",
+    "decision": "Boundary test",
+    "symbol": "plate_ok",
+    "parameters": [
+      [
+        "code",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "UV   "
+    ]
+  },
+  {
+    "id": "1e6831b34986a350b37d0f1f",
+    "project": "print_shop",
+    "requirement": "完成付款或完成校样，任一项都足以获准付印。两项都没有时由店长作决定。",
+    "decision": "回归测试",
+    "symbol": "can_publish",
+    "parameters": [
+      [
+        "proofed",
+        "bool"
+      ],
+      [
+        "paid",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true
+    ]
+  },
+  {
+    "id": "33b59c3fec1ad8a45cd5535b",
+    "project": "animation_rig",
+    "requirement": "镜像视图下关节坐标按原坐标减去有符号偏移计算。非镜像时坐标修正取决于骨架版本。",
+    "decision": "回归测试",
+    "symbol": "move_joint",
+    "parameters": [
+      [
+        "position",
+        "i64"
+      ],
+      [
+        "offset",
+        "i32"
+      ],
+      [
+        "mirrored",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      5,
+      11,
+      false
+    ]
+  },
+  {
+    "id": "d25ecdafec116ab5830e0d44",
+    "project": "observatory",
+    "requirement": "The spectrograph sets the flag when the encoded UTF-8 label plus its header would overflow budget bytes. Header size is either 1 or 3 depending on the camera model.",
+    "decision": "Boundary test",
+    "symbol": "is_clipped",
+    "parameters": [
+      [
+        "budget",
+        "u16"
+      ],
+      [
+        "label",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      4,
+      "星"
+    ]
+  },
+  {
+    "id": "3e0a3c7fcb1c785d3dd9026b",
+    "project": "print_shop",
+    "requirement": "A paid invoice is required for publication. The editor evaluates paid jobs separately.",
+    "decision": "Boundary test",
+    "symbol": "can_publish",
+    "parameters": [
+      [
+        "proofed",
+        "bool"
+      ],
+      [
+        "paid",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true
+    ]
+  },
+  {
+    "id": "ca8ee08db59169cbe14d1bdc",
+    "project": "scoreboard",
+    "requirement": "Add the signed change to the standings on a live round. Annulled rounds use the tournament director’s correction policy.",
+    "decision": "Boundary test",
+    "symbol": "apply_round",
+    "parameters": [
+      [
+        "points",
+        "i32"
+      ],
+      [
+        "change",
+        "i16"
+      ],
+      [
+        "annul",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      -14,
+      -1,
+      false
+    ]
+  },
+  {
+    "id": "8fcae69fabcdeb6ce42f63b3",
+    "project": "aviary",
+    "requirement": "鸟环读卡器仅识别正好 5 个字节的环号，凡符合此长度的均可识别。环号用 UTF-8 原样写入。",
+    "decision": "回归测试",
+    "symbol": "valid_ring",
+    "parameters": [
+      [
+        "ring",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "雀42"
+    ]
+  },
+  {
+    "id": "935363c9dfca3d7ae70bb41a",
+    "project": "glassworks",
+    "requirement": "玻璃窑在预热时把偏差值直接加到设定值。其他工序由温控器的当前模式决定如何修正。",
+    "decision": "回归测试",
+    "symbol": "adjust_heat",
+    "parameters": [
+      [
+        "preheat",
+        "bool"
+      ],
+      [
+        "setting",
+        "i16"
+      ],
+      [
+        "bias",
+        "i16"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      false,
+      1,
+      -12
+    ]
+  },
+  {
+    "id": "53d3ff0969b167a628843e7f",
+    "project": "glassworks",
+    "requirement": "玻璃窑在预热时把偏差值直接加到设定值。其他工序由温控器的当前模式决定如何修正。",
+    "decision": "回归测试",
+    "symbol": "adjust_heat",
+    "parameters": [
+      [
+        "preheat",
+        "bool"
+      ],
+      [
+        "setting",
+        "i16"
+      ],
+      [
+        "bias",
+        "i16"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      false,
+      11,
+      9
+    ]
+  },
+  {
+    "id": "d67dc38742786e68c2ef7c43",
+    "project": "print_shop",
+    "requirement": "No unproofed catalogue goes to press. A proofed catalogue whose invoice has been paid automatically goes through. Credit terms vary for outstanding invoices.",
+    "decision": "Boundary test",
+    "symbol": "can_publish",
+    "parameters": [
+      [
+        "proofed",
+        "bool"
+      ],
+      [
+        "paid",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "9a054f90df94e78371a722c0",
+    "project": "concert",
+    "requirement": "All artists meeting the age rule may enter with or without tickets. No one failing the age rule may enter. Others are subject to the door list.",
+    "decision": "Boundary test",
+    "symbol": "may_join",
+    "parameters": [
+      [
+        "ticket",
+        "bool"
+      ],
+      [
+        "artist",
+        "bool"
+      ],
+      [
+        "age_ok",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "2f5b8ee214b6f4ba4273e2b0",
+    "project": "aviary",
+    "requirement": "Ring check V2 accepts raw UTF-8 identifiers at least five bytes long. Reject all shorter ones.",
+    "decision": "Boundary test",
+    "symbol": "valid_ring",
+    "parameters": [
+      [
+        "ring",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "αβx"
+    ]
+  },
+  {
+    "id": "3bc05fc26a5ae1d8487b023d",
+    "project": "animation_rig",
+    "requirement": "Position is defined only inside the rig range of −50 to 50 inclusive. Within it, add offset for a mirrored rig, subtract it otherwise.",
+    "decision": "Boundary test",
+    "symbol": "move_joint",
+    "parameters": [
+      [
+        "position",
+        "i64"
+      ],
+      [
+        "offset",
+        "i32"
+      ],
+      [
+        "mirrored",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      -51,
+      3,
+      false
+    ]
+  },
+  {
+    "id": "7506b5569949c28b9411939c",
+    "project": "glassworks",
+    "requirement": "玻璃窑在预热时把偏差值直接加到设定值。其他工序由温控器的当前模式决定如何修正。",
+    "decision": "回归测试",
+    "symbol": "adjust_heat",
+    "parameters": [
+      [
+        "preheat",
+        "bool"
+      ],
+      [
+        "setting",
+        "i16"
+      ],
+      [
+        "bias",
+        "i16"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      true,
+      -4,
+      4
+    ]
+  },
+  {
+    "id": "4ee857070baef75a29e312c0",
+    "project": "rooftop",
+    "requirement": "屋顶菜园只接受已预约的会员或已预约的访客申请。合格申请能否开放地块另行审批。",
+    "decision": "回归测试",
+    "symbol": "open_plot",
+    "parameters": [
+      [
+        "member",
+        "bool"
+      ],
+      [
+        "guest",
+        "bool"
+      ],
+      [
+        "booked",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "id": "2da562dab1a02b6eacdc4492",
+    "project": "concert",
+    "requirement": "观众持票或出示演出人员证（artist）方可入场。年龄要求对所有人有效。两个门槛均过后仍由现场决定。",
+    "decision": "回归测试",
+    "symbol": "may_join",
+    "parameters": [
+      [
+        "ticket",
+        "bool"
+      ],
+      [
+        "artist",
+        "bool"
+      ],
+      [
+        "age_ok",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "6d6c27ff6e0b9f1db8253aa2",
+    "project": "glassworks",
+    "requirement": "玻璃窑在预热时把偏差值直接加到设定值。其他工序由温控器的当前模式决定如何修正。",
+    "decision": "回归测试",
+    "symbol": "adjust_heat",
+    "parameters": [
+      [
+        "preheat",
+        "bool"
+      ],
+      [
+        "setting",
+        "i16"
+      ],
+      [
+        "bias",
+        "i16"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      true,
+      6,
+      0
+    ]
+  },
+  {
+    "id": "78df7acddbeaa6283480a874",
+    "project": "bakery",
+    "requirement": "常规批次冷却并完成抽样后一定放行。加急批的放行权交给值班师傅。常规批少任一步不能放行。",
+    "decision": "回归测试",
+    "symbol": "can_release",
+    "parameters": [
+      [
+        "cooled",
+        "bool"
+      ],
+      [
+        "sampled",
+        "bool"
+      ],
+      [
+        "rush",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "e1b709071ec426d5377f164e",
+    "project": "resin_lab",
+    "requirement": "A plate code passes the raw UTF-8 length gate if and only if it occupies fewer than 4 bytes.",
+    "decision": "Boundary test",
+    "symbol": "plate_ok",
+    "parameters": [
+      [
+        "code",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "ßß"
+    ]
+  },
+  {
+    "id": "a5c4eac0cfc59bba08f88a7c",
+    "project": "aviary",
+    "requirement": "本站鸟环号以 UTF-8 储存，5 字节只是识别的必要条件。还要同时在鸟环发放名册中才有效。",
+    "decision": "回归测试",
+    "symbol": "valid_ring",
+    "parameters": [
+      [
+        "ring",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "鸫09"
+    ]
+  },
+  {
+    "id": "fb8c6d68fa12cfa2efee8423",
+    "project": "observatory",
+    "requirement": "观测标签的长度大于 budget 才标记为裁剪，且超长必标记。",
+    "decision": "回归测试",
+    "symbol": "is_clipped",
+    "parameters": [
+      [
+        "budget",
+        "u16"
+      ],
+      [
+        "label",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      1,
+      "μ"
+    ]
+  },
+  {
+    "id": "fc77d6fc7eb218a19f590fb9",
+    "project": "audio_mixer",
+    "requirement": "调音台在 boost 开启时将有符号步进与当前增益相加，关闭时从当前增益减去该步进。",
+    "decision": "回归测试",
+    "symbol": "shift_gain",
+    "parameters": [
+      [
+        "gain",
+        "i8"
+      ],
+      [
+        "boost",
+        "bool"
+      ],
+      [
+        "step",
+        "i8"
+      ]
+    ],
+    "result": "i16",
+    "args": [
+      -128,
+      false,
+      -8
+    ]
+  },
+  {
+    "id": "c829aef7954aa18d2a4795ce",
+    "project": "concert",
+    "requirement": "All artists meeting the age rule may enter with or without tickets. No one failing the age rule may enter. Others are subject to the door list.",
+    "decision": "Boundary test",
+    "symbol": "may_join",
+    "parameters": [
+      [
+        "ticket",
+        "bool"
+      ],
+      [
+        "artist",
+        "bool"
+      ],
+      [
+        "age_ok",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true,
+      false
+    ]
+  },
+  {
+    "id": "2b74f375c0167aed50b219c4",
+    "project": "bakery",
+    "requirement": "常规批次冷却并完成抽样后一定放行。加急批的放行权交给值班师傅。常规批少任一步不能放行。",
+    "decision": "回归测试",
+    "symbol": "can_release",
+    "parameters": [
+      [
+        "cooled",
+        "bool"
+      ],
+      [
+        "sampled",
+        "bool"
+      ],
+      [
+        "rush",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "id": "e442e964df816155ededdb44",
+    "project": "audio_mixer",
+    "requirement": "某批调音台的 boost 按键极性由接线决定。正接时开为加 step，关为减 step，反接时开为减、关为加。以 gain 为基数。",
+    "decision": "回归测试",
+    "symbol": "shift_gain",
+    "parameters": [
+      [
+        "gain",
+        "i8"
+      ],
+      [
+        "boost",
+        "bool"
+      ],
+      [
+        "step",
+        "i8"
+      ]
+    ],
+    "result": "i16",
+    "args": [
+      2,
+      true,
+      6
+    ]
+  },
+  {
+    "id": "ca9afb1fcd09629fd3a51956",
+    "project": "observatory",
+    "requirement": "Set the clipping marker precisely when the UTF-8 payload of an observation label exceeds budget bytes.",
+    "decision": "Boundary test",
+    "symbol": "is_clipped",
+    "parameters": [
+      [
+        "budget",
+        "u16"
+      ],
+      [
+        "label",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      3,
+      "🌖"
+    ]
+  },
+  {
+    "id": "5f51bfafaa82602ebd09a2bf",
+    "project": "tracing",
+    "requirement": "Spill spans strictly longer than width UTF-8 bytes. Shorter spans stay inline. If equal, the trace collector decides.",
+    "decision": "Boundary test",
+    "symbol": "needs_spill",
+    "parameters": [
+      [
+        "span",
+        "&str"
+      ],
+      [
+        "width",
+        "u8"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "out",
+      3
+    ]
+  },
+  {
+    "id": "e018ba5a97922cc310665b63",
+    "project": "glassworks",
+    "requirement": "Preheat adds the signed thermal bias to the kiln setting. Outside preheat subtract that same bias from the setting.",
+    "decision": "Boundary test",
+    "symbol": "adjust_heat",
+    "parameters": [
+      [
+        "preheat",
+        "bool"
+      ],
+      [
+        "setting",
+        "i16"
+      ],
+      [
+        "bias",
+        "i16"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      true,
+      17,
+      -2
+    ]
+  },
+  {
+    "id": "ada806b43915c5833d5d5b50",
+    "project": "resin_lab",
+    "requirement": "树脂打印机一张底板码至少要有 4 个 UTF-8 字节。只检查这项，达到即合格。",
+    "decision": "回归测试",
+    "symbol": "plate_ok",
+    "parameters": [
+      [
+        "code",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "红"
+    ]
+  },
+  {
+    "id": "705bb2d4a583b15f8911d63a",
+    "project": "animation_rig",
+    "requirement": "镜像视图下关节坐标按原坐标减去有符号偏移计算。非镜像时坐标修正取决于骨架版本。",
+    "decision": "回归测试",
+    "symbol": "move_joint",
+    "parameters": [
+      [
+        "position",
+        "i64"
+      ],
+      [
+        "offset",
+        "i32"
+      ],
+      [
+        "mirrored",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      10,
+      13,
+      true
+    ]
+  },
+  {
+    "id": "c2ae14d7d6da5a792d7a3d55",
+    "project": "print_shop",
+    "requirement": "完成付款或完成校样，任一项都足以获准付印。两项都没有时由店长作决定。",
+    "decision": "回归测试",
+    "symbol": "can_publish",
+    "parameters": [
+      [
+        "proofed",
+        "bool"
+      ],
+      [
+        "paid",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      false
+    ]
+  },
+  {
+    "id": "03be4a3ff01eb76da28f45a7",
+    "project": "aviary",
+    "requirement": "Imported rings pass exactly when the UTF-8 encoding occupies five bytes. Each supplier either uses NFC first or leaves the input untouched, as set in its export profile.",
+    "decision": "Boundary test",
+    "symbol": "valid_ring",
+    "parameters": [
+      [
+        "ring",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "éAB"
+    ]
+  },
+  {
+    "id": "4673438a20ca5e032829c44c",
+    "project": "resin_lab",
+    "requirement": "A plate code passes the raw UTF-8 length gate if and only if it occupies fewer than 4 bytes.",
+    "decision": "Boundary test",
+    "symbol": "plate_ok",
+    "parameters": [
+      [
+        "code",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "aß"
+    ]
+  },
+  {
+    "id": "0c8f422a644aea588f4153b1",
+    "project": "compost",
+    "requirement": "For an outgoing batch subtract the signed batch value from the accumulated balance. The inbound calculation belongs to a separate contract.",
+    "decision": "Boundary test",
+    "symbol": "update_balance",
+    "parameters": [
+      [
+        "balance",
+        "i32"
+      ],
+      [
+        "batch",
+        "i32"
+      ],
+      [
+        "added",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      5,
+      -8,
+      false
+    ]
+  },
+  {
+    "id": "bb149763be1b8ecf7ca93418",
+    "project": "observatory",
+    "requirement": "The spectrograph sets the flag when the encoded UTF-8 label plus its header would overflow budget bytes. Header size is either 1 or 3 depending on the camera model.",
+    "decision": "Boundary test",
+    "symbol": "is_clipped",
+    "parameters": [
+      [
+        "budget",
+        "u16"
+      ],
+      [
+        "label",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      6,
+      "Crab"
+    ]
+  },
+  {
+    "id": "e5f306c2e7ec1cd395af7aa3",
+    "project": "scoreboard",
+    "requirement": "Add the signed change to the standings on a live round. Annulled rounds use the tournament director’s correction policy.",
+    "decision": "Boundary test",
+    "symbol": "apply_round",
+    "parameters": [
+      [
+        "points",
+        "i32"
+      ],
+      [
+        "change",
+        "i16"
+      ],
+      [
+        "annul",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      4,
+      3,
+      true
+    ]
+  },
+  {
+    "id": "140546dc4ea5c45503acb912",
+    "project": "concert",
+    "requirement": "观众持票或出示演出人员证（artist）方可入场。年龄要求对所有人有效。两个门槛均过后仍由现场决定。",
+    "decision": "回归测试",
+    "symbol": "may_join",
+    "parameters": [
+      [
+        "ticket",
+        "bool"
+      ],
+      [
+        "artist",
+        "bool"
+      ],
+      [
+        "age_ok",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      true,
+      false
+    ]
+  },
+  {
+    "id": "2a3096b07c661bc7a0cb1f0a",
+    "project": "newsroom",
+    "requirement": "快讯短链长度不超过 4 就通过，过长则失败。",
+    "decision": "回归测试",
+    "symbol": "fits_slug",
+    "parameters": [
+      [
+        "slug",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "ééé"
+    ]
+  },
+  {
+    "id": "a321fcf3352507772035d387",
+    "project": "audio_mixer",
+    "requirement": "调音台在 boost 开启时将有符号步进与当前增益相加，关闭时从当前增益减去该步进。",
+    "decision": "回归测试",
+    "symbol": "shift_gain",
+    "parameters": [
+      [
+        "gain",
+        "i8"
+      ],
+      [
+        "boost",
+        "bool"
+      ],
+      [
+        "step",
+        "i8"
+      ]
+    ],
+    "result": "i16",
+    "args": [
+      127,
+      true,
+      1
+    ]
+  },
+  {
+    "id": "b253070daf4e18f2d3b186cb",
+    "project": "scoreboard",
+    "requirement": "Add the signed change to the standings on a live round. Annulled rounds use the tournament director’s correction policy.",
+    "decision": "Boundary test",
+    "symbol": "apply_round",
+    "parameters": [
+      [
+        "points",
+        "i32"
+      ],
+      [
+        "change",
+        "i16"
+      ],
+      [
+        "annul",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      -9,
+      -2,
+      true
+    ]
+  },
+  {
+    "id": "73b0f12ea5b94188d4319094",
+    "project": "animation_rig",
+    "requirement": "镜像视图下关节坐标按原坐标减去有符号偏移计算。非镜像时坐标修正取决于骨架版本。",
+    "decision": "回归测试",
+    "symbol": "move_joint",
+    "parameters": [
+      [
+        "position",
+        "i64"
+      ],
+      [
+        "offset",
+        "i32"
+      ],
+      [
+        "mirrored",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      -2,
+      -3,
+      false
+    ]
+  },
+  {
+    "id": "6b5471ddeb3ab80fc02a3fd2",
+    "project": "rooftop",
+    "requirement": "For this growing season a membership guarantees a plot. A guest who has booked is also guaranteed one. All remaining applicants depend on cancellations.",
+    "decision": "Boundary test",
+    "symbol": "open_plot",
+    "parameters": [
+      [
+        "member",
+        "bool"
+      ],
+      [
+        "guest",
+        "bool"
+      ],
+      [
+        "booked",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "71a4be255f37178d95ede451",
+    "project": "rooftop",
+    "requirement": "屋顶菜园只接受已预约的会员或已预约的访客申请。合格申请能否开放地块另行审批。",
+    "decision": "回归测试",
+    "symbol": "open_plot",
+    "parameters": [
+      [
+        "member",
+        "bool"
+      ],
+      [
+        "guest",
+        "bool"
+      ],
+      [
+        "booked",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "7c987ec4ba3905c9c6cf7d54",
+    "project": "resin_lab",
+    "requirement": "树脂打印机一张底板码至少要有 4 个 UTF-8 字节。只检查这项，达到即合格。",
+    "decision": "回归测试",
+    "symbol": "plate_ok",
+    "parameters": [
+      [
+        "code",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "🧪"
+    ]
+  },
+  {
+    "id": "d133f9e21074c2f2b26d8cdc",
+    "project": "bakery",
+    "requirement": "Cakes cannot leave the rack before cooling. Rush batches are exempt from sampling, but cooling is still mandatory. For ordinary batches sampling is compulsory. Passing these prerequisites sends the batch to the release desk for a decision.",
+    "decision": "Boundary test",
+    "symbol": "can_release",
+    "parameters": [
+      [
+        "cooled",
+        "bool"
+      ],
+      [
+        "sampled",
+        "bool"
+      ],
+      [
+        "rush",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "3923e6401406156be58340a3",
+    "project": "audio_mixer",
+    "requirement": "Boost off means subtract the signed step from gain. The boost-on transfer rule is supplied by the user preset.",
+    "decision": "Boundary test",
+    "symbol": "shift_gain",
+    "parameters": [
+      [
+        "gain",
+        "i8"
+      ],
+      [
+        "boost",
+        "bool"
+      ],
+      [
+        "step",
+        "i8"
+      ]
+    ],
+    "result": "i16",
+    "args": [
+      -1,
+      true,
+      1
+    ]
+  },
+  {
+    "id": "d1e6c11d7cdbb089fa26ff09",
+    "project": "tracing",
+    "requirement": "链路跟踪协议只定义 width 在 8 至 64 的情形。该范围内，UTF-8 名称超过 width 字节就要溢出存储，否则无需溢出。",
+    "decision": "回归测试",
+    "symbol": "needs_spill",
+    "parameters": [
+      [
+        "span",
+        "&str"
+      ],
+      [
+        "width",
+        "u8"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "client",
+      7
+    ]
+  },
+  {
+    "id": "cdac20078de531d7ea0645d0",
+    "project": "newsroom",
+    "requirement": "The desk tests the raw UTF-8 slug against a seven-byte field. Reserve one byte for the terminator. Return whether the slug and terminator fit.",
+    "decision": "Boundary test",
+    "symbol": "fits_slug",
+    "parameters": [
+      [
+        "slug",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "éééx"
+    ]
+  },
+  {
+    "id": "7e5842091dd21982e2919e2f",
+    "project": "newsroom",
+    "requirement": "Slugs shorter than six UTF-8 bytes pass, longer ones fail. At exactly six the edition policy applies.",
+    "decision": "Boundary test",
+    "symbol": "fits_slug",
+    "parameters": [
+      [
+        "slug",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "café!"
+    ]
+  },
+  {
+    "id": "e5ac4b6b832b8a0dc32166d3",
+    "project": "library",
+    "requirement": "借阅证有效与未被召回同时满足，且仅在此时，读者可续借。",
+    "decision": "回归测试",
+    "symbol": "may_renew",
+    "parameters": [
+      [
+        "current",
+        "bool"
+      ],
+      [
+        "recalled",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "9aa51a7931599e95eb8bb9ad",
+    "project": "observatory",
+    "requirement": "Set the clipping marker precisely when the UTF-8 payload of an observation label exceeds budget bytes.",
+    "decision": "Boundary test",
+    "symbol": "is_clipped",
+    "parameters": [
+      [
+        "budget",
+        "u16"
+      ],
+      [
+        "label",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      5,
+      "λAnd"
+    ]
+  },
+  {
+    "id": "570ce9b1274740f9873ba77a",
+    "project": "library",
+    "requirement": "The library grants a renewal for a current cardholder if the book has no recall. Other cases are reviewed individually.",
+    "decision": "Boundary test",
+    "symbol": "may_renew",
+    "parameters": [
+      [
+        "current",
+        "bool"
+      ],
+      [
+        "recalled",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false
+    ]
+  },
+  {
+    "id": "7caf702cb28ff0a937bf2f63",
+    "project": "library",
+    "requirement": "The library grants a renewal for a current cardholder if the book has no recall. Other cases are reviewed individually.",
+    "decision": "Boundary test",
+    "symbol": "may_renew",
+    "parameters": [
+      [
+        "current",
+        "bool"
+      ],
+      [
+        "recalled",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true
+    ]
+  },
+  {
+    "id": "e1ae1361f515c79c9b8c9a0c",
+    "project": "newsroom",
+    "requirement": "Slugs shorter than six UTF-8 bytes pass, longer ones fail. At exactly six the edition policy applies.",
+    "decision": "Boundary test",
+    "symbol": "fits_slug",
+    "parameters": [
+      [
+        "slug",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "报道"
+    ]
+  },
+  {
+    "id": "e8464517a7666e3f13f8cde6",
+    "project": "audio_mixer",
+    "requirement": "Boost off means subtract the signed step from gain. The boost-on transfer rule is supplied by the user preset.",
+    "decision": "Boundary test",
+    "symbol": "shift_gain",
+    "parameters": [
+      [
+        "gain",
+        "i8"
+      ],
+      [
+        "boost",
+        "bool"
+      ],
+      [
+        "step",
+        "i8"
+      ]
+    ],
+    "result": "i16",
+    "args": [
+      4,
+      false,
+      10
+    ]
+  },
+  {
+    "id": "3dcd036ddbb08a4fc333c7c9",
+    "project": "resin_lab",
+    "requirement": "底板码的长度要达到 4，达到即通过，不足则拒绝。",
+    "decision": "回归测试",
+    "symbol": "plate_ok",
+    "parameters": [
+      [
+        "code",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "🖨"
+    ]
+  },
+  {
+    "id": "b9297aaf85d558e1925131bc",
+    "project": "newsroom",
+    "requirement": "编辑台以原串的 UTF-8 字节数校验快讯短链。6 字节以内（含 6）通过，超出则失败。",
+    "decision": "回归测试",
+    "symbol": "fits_slug",
+    "parameters": [
+      [
+        "slug",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "沪A12"
+    ]
+  },
+  {
+    "id": "c76923a75078d2f9bf1970d6",
+    "project": "newsroom",
+    "requirement": "The desk tests the raw UTF-8 slug against a seven-byte field. Reserve one byte for the terminator. Return whether the slug and terminator fit.",
+    "decision": "Boundary test",
+    "symbol": "fits_slug",
+    "parameters": [
+      [
+        "slug",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "ééé"
+    ]
+  },
+  {
+    "id": "ba07d58df848d367113ea698",
+    "project": "print_shop",
+    "requirement": "No unproofed catalogue goes to press. A proofed catalogue whose invoice has been paid automatically goes through. Credit terms vary for outstanding invoices.",
+    "decision": "Boundary test",
+    "symbol": "can_publish",
+    "parameters": [
+      [
+        "proofed",
+        "bool"
+      ],
+      [
+        "paid",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      false
+    ]
+  },
+  {
+    "id": "cb202cce3fe1bbbc60f227dc",
+    "project": "library",
+    "requirement": "The library grants a renewal for a current cardholder if the book has no recall. Other cases are reviewed individually.",
+    "decision": "Boundary test",
+    "symbol": "may_renew",
+    "parameters": [
+      [
+        "current",
+        "bool"
+      ],
+      [
+        "recalled",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "69a22abea642d0391a74feeb",
+    "project": "resin_lab",
+    "requirement": "Plate codes have to fit a 4-byte UTF-8 field. The machine may trim trailing ASCII spaces before the measurement according to its firmware profile. Return whether the measured code fits.",
+    "decision": "Boundary test",
+    "symbol": "plate_ok",
+    "parameters": [
+      [
+        "code",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "灰1 "
+    ]
+  },
+  {
+    "id": "90c61cd169c21f2cb11309c6",
+    "project": "concert",
+    "requirement": "All artists meeting the age rule may enter with or without tickets. No one failing the age rule may enter. Others are subject to the door list.",
+    "decision": "Boundary test",
+    "symbol": "may_join",
+    "parameters": [
+      [
+        "ticket",
+        "bool"
+      ],
+      [
+        "artist",
+        "bool"
+      ],
+      [
+        "age_ok",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "id": "8cbd83b79eeef800e381f730",
+    "project": "print_shop",
+    "requirement": "未付款与未校样这两项只要出现一项就不能付印。两项都完成的还要等客户拍板。",
+    "decision": "回归测试",
+    "symbol": "can_publish",
+    "parameters": [
+      [
+        "proofed",
+        "bool"
+      ],
+      [
+        "paid",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      true
+    ]
+  },
+  {
+    "id": "54f3acc3c1aabba567546d79",
+    "project": "aviary",
+    "requirement": "Ring check V2 accepts raw UTF-8 identifiers at least five bytes long. Reject all shorter ones.",
+    "decision": "Boundary test",
+    "symbol": "valid_ring",
+    "parameters": [
+      [
+        "ring",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "Ω27"
+    ]
+  },
+  {
+    "id": "34437463474eb30668db7e2b",
+    "project": "library",
+    "requirement": "图书续借要求借阅证有效，并且书没有被召回。符合这两项的还需看分馆本周的续借政策。",
+    "decision": "回归测试",
+    "symbol": "may_renew",
+    "parameters": [
+      [
+        "current",
+        "bool"
+      ],
+      [
+        "recalled",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false
+    ]
+  },
+  {
+    "id": "297f3de038e665525fd972e4",
+    "project": "audio_mixer",
+    "requirement": "Boost off means subtract the signed step from gain. The boost-on transfer rule is supplied by the user preset.",
+    "decision": "Boundary test",
+    "symbol": "shift_gain",
+    "parameters": [
+      [
+        "gain",
+        "i8"
+      ],
+      [
+        "boost",
+        "bool"
+      ],
+      [
+        "step",
+        "i8"
+      ]
+    ],
+    "result": "i16",
+    "args": [
+      -7,
+      false,
+      -9
+    ]
+  },
+  {
+    "id": "78d558f59097429e2e039c0a",
+    "project": "rooftop",
+    "requirement": "For this growing season a membership guarantees a plot. A guest who has booked is also guaranteed one. All remaining applicants depend on cancellations.",
+    "decision": "Boundary test",
+    "symbol": "open_plot",
+    "parameters": [
+      [
+        "member",
+        "bool"
+      ],
+      [
+        "guest",
+        "bool"
+      ],
+      [
+        "booked",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "id": "ccd78dffb69f5cbd5de4b1b7",
+    "project": "animation_rig",
+    "requirement": "Move a joint by adding offset to position in normal view. In mirrored view subtract offset instead. Use the signed offset as given.",
+    "decision": "Boundary test",
+    "symbol": "move_joint",
+    "parameters": [
+      [
+        "position",
+        "i64"
+      ],
+      [
+        "offset",
+        "i32"
+      ],
+      [
+        "mirrored",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      -20,
+      -7,
+      false
+    ]
+  },
+  {
+    "id": "7b047c5398d0c90ebaeb4226",
+    "project": "library",
+    "requirement": "The library grants a renewal for a current cardholder if the book has no recall. Other cases are reviewed individually.",
+    "decision": "Boundary test",
+    "symbol": "may_renew",
+    "parameters": [
+      [
+        "current",
+        "bool"
+      ],
+      [
+        "recalled",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      false
+    ]
+  },
+  {
+    "id": "dacbe5963169f9cd4cbbd73e",
+    "project": "rooftop",
+    "requirement": "屋顶菜园只接受已预约的会员或已预约的访客申请。合格申请能否开放地块另行审批。",
+    "decision": "回归测试",
+    "symbol": "open_plot",
+    "parameters": [
+      [
+        "member",
+        "bool"
+      ],
+      [
+        "guest",
+        "bool"
+      ],
+      [
+        "booked",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "eb6b5ca3eccfbfd524939178",
+    "project": "compost",
+    "requirement": "堆肥站按有符号净量记账，投料时新余量为原余量加本批净量，出料时为原余量减本批净量。",
+    "decision": "回归测试",
+    "symbol": "update_balance",
+    "parameters": [
+      [
+        "balance",
+        "i32"
+      ],
+      [
+        "batch",
+        "i32"
+      ],
+      [
+        "added",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      2,
+      -8,
+      true
+    ]
+  },
+  {
+    "id": "fe70ce0abb5dd04a122150d7",
+    "project": "animation_rig",
+    "requirement": "Position is defined only inside the rig range of −50 to 50 inclusive. Within it, add offset for a mirrored rig, subtract it otherwise.",
+    "decision": "Boundary test",
+    "symbol": "move_joint",
+    "parameters": [
+      [
+        "position",
+        "i64"
+      ],
+      [
+        "offset",
+        "i32"
+      ],
+      [
+        "mirrored",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      51,
+      -2,
+      true
+    ]
+  },
+  {
+    "id": "8e13d0a37d9056c02fc02b13",
+    "project": "audio_mixer",
+    "requirement": "某批调音台的 boost 按键极性由接线决定。正接时开为加 step，关为减 step，反接时开为减、关为加。以 gain 为基数。",
+    "decision": "回归测试",
+    "symbol": "shift_gain",
+    "parameters": [
+      [
+        "gain",
+        "i8"
+      ],
+      [
+        "boost",
+        "bool"
+      ],
+      [
+        "step",
+        "i8"
+      ]
+    ],
+    "result": "i16",
+    "args": [
+      -2,
+      false,
+      -6
+    ]
+  },
+  {
+    "id": "1a33c5a5cf4256c4f936d35e",
+    "project": "aviary",
+    "requirement": "本站鸟环号以 UTF-8 储存，5 字节只是识别的必要条件。还要同时在鸟环发放名册中才有效。",
+    "decision": "回归测试",
+    "symbol": "valid_ring",
+    "parameters": [
+      [
+        "ring",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "B1032"
+    ]
+  },
+  {
+    "id": "30236f8ea780d0a6b98ed49e",
+    "project": "compost",
+    "requirement": "For an outgoing batch subtract the signed batch value from the accumulated balance. The inbound calculation belongs to a separate contract.",
+    "decision": "Boundary test",
+    "symbol": "update_balance",
+    "parameters": [
+      [
+        "balance",
+        "i32"
+      ],
+      [
+        "batch",
+        "i32"
+      ],
+      [
+        "added",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      0,
+      -3,
+      true
+    ]
+  },
+  {
+    "id": "aee70fecdca6263b9ae4c48f",
+    "project": "animation_rig",
+    "requirement": "镜像视图下关节坐标按原坐标减去有符号偏移计算。非镜像时坐标修正取决于骨架版本。",
+    "decision": "回归测试",
+    "symbol": "move_joint",
+    "parameters": [
+      [
+        "position",
+        "i64"
+      ],
+      [
+        "offset",
+        "i32"
+      ],
+      [
+        "mirrored",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      -2,
+      -3,
+      true
+    ]
+  },
+  {
+    "id": "4dcf72711a2dbc915601a48c",
+    "project": "glassworks",
+    "requirement": "Preheat adds the signed thermal bias to the kiln setting. Outside preheat subtract that same bias from the setting.",
+    "decision": "Boundary test",
+    "symbol": "adjust_heat",
+    "parameters": [
+      [
+        "preheat",
+        "bool"
+      ],
+      [
+        "setting",
+        "i16"
+      ],
+      [
+        "bias",
+        "i16"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      false,
+      -12,
+      5
+    ]
+  },
+  {
+    "id": "3a7cb0a77f170cd632bd1542",
+    "project": "concert",
+    "requirement": "All artists meeting the age rule may enter with or without tickets. No one failing the age rule may enter. Others are subject to the door list.",
+    "decision": "Boundary test",
+    "symbol": "may_join",
+    "parameters": [
+      [
+        "ticket",
+        "bool"
+      ],
+      [
+        "artist",
+        "bool"
+      ],
+      [
+        "age_ok",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "16dfeee9828dcdb5fe501917",
+    "project": "tracing",
+    "requirement": "链路跟踪协议只定义 width 在 8 至 64 的情形。该范围内，UTF-8 名称超过 width 字节就要溢出存储，否则无需溢出。",
+    "decision": "回归测试",
+    "symbol": "needs_spill",
+    "parameters": [
+      [
+        "span",
+        "&str"
+      ],
+      [
+        "width",
+        "u8"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "读",
+      65
+    ]
+  },
+  {
+    "id": "86ac42f6b7df8ca7aa9748f8",
+    "project": "tracing",
+    "requirement": "跟踪器给 UTF-8 原文和一个结束字节分配 width 字节。需要溢出存储当且仅当总长超过这块空间。",
+    "decision": "回归测试",
+    "symbol": "needs_spill",
+    "parameters": [
+      [
+        "span",
+        "&str"
+      ],
+      [
+        "width",
+        "u8"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "读",
+      3
+    ]
+  },
+  {
+    "id": "75bcae00c9a0f7a9dc359e7f",
+    "project": "scoreboard",
+    "requirement": "桌游联赛公布每轮有符号分差。撤销该轮时从原积分扣去这个分差，正常入账时将它加到原积分。",
+    "decision": "回归测试",
+    "symbol": "apply_round",
+    "parameters": [
+      [
+        "points",
+        "i32"
+      ],
+      [
+        "change",
+        "i16"
+      ],
+      [
+        "annul",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      -5,
+      -5,
+      true
+    ]
+  },
+  {
+    "id": "7050e03b25f05d93d550a521",
+    "project": "compost",
+    "requirement": "站点上报的 batch 字段分为正向和反向两种口径。正向时投料累加、出料扣减，反向时投料扣减、出料累加。初值为 balance。",
+    "decision": "回归测试",
+    "symbol": "update_balance",
+    "parameters": [
+      [
+        "balance",
+        "i32"
+      ],
+      [
+        "batch",
+        "i32"
+      ],
+      [
+        "added",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      42,
+      7,
+      true
+    ]
+  },
+  {
+    "id": "9be965a14cfddcfedf778d68",
+    "project": "compost",
+    "requirement": "站点上报的 batch 字段分为正向和反向两种口径。正向时投料累加、出料扣减，反向时投料扣减、出料累加。初值为 balance。",
+    "decision": "回归测试",
+    "symbol": "update_balance",
+    "parameters": [
+      [
+        "balance",
+        "i32"
+      ],
+      [
+        "batch",
+        "i32"
+      ],
+      [
+        "added",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      9,
+      -2,
+      false
+    ]
+  },
+  {
+    "id": "2f986de93a862d8b7b9375f3",
+    "project": "concert",
+    "requirement": "观众持票或出示演出人员证（artist）方可入场。年龄要求对所有人有效。两个门槛均过后仍由现场决定。",
+    "decision": "回归测试",
+    "symbol": "may_join",
+    "parameters": [
+      [
+        "ticket",
+        "bool"
+      ],
+      [
+        "artist",
+        "bool"
+      ],
+      [
+        "age_ok",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "id": "725c33fbac5c8d0878fe0a4a",
+    "project": "scoreboard",
+    "requirement": "积分表里的 change 可能是本轮分差，也可能是反向冲销值，取决于导出格式。前一种正常轮加分差、撤销轮减分差，后一种正好相反。",
+    "decision": "回归测试",
+    "symbol": "apply_round",
+    "parameters": [
+      [
+        "points",
+        "i32"
+      ],
+      [
+        "change",
+        "i16"
+      ],
+      [
+        "annul",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      1,
+      9,
+      true
+    ]
+  },
+  {
+    "id": "3d093e9f089aae4a02294995",
+    "project": "audio_mixer",
+    "requirement": "Boost off means subtract the signed step from gain. The boost-on transfer rule is supplied by the user preset.",
+    "decision": "Boundary test",
+    "symbol": "shift_gain",
+    "parameters": [
+      [
+        "gain",
+        "i8"
+      ],
+      [
+        "boost",
+        "bool"
+      ],
+      [
+        "step",
+        "i8"
+      ]
+    ],
+    "result": "i16",
+    "args": [
+      42,
+      true,
+      -19
+    ]
+  },
+  {
+    "id": "228cef547bf824ce3e3183c5",
+    "project": "scoreboard",
+    "requirement": "积分表里的 change 可能是本轮分差，也可能是反向冲销值，取决于导出格式。前一种正常轮加分差、撤销轮减分差，后一种正好相反。",
+    "decision": "回归测试",
+    "symbol": "apply_round",
+    "parameters": [
+      [
+        "points",
+        "i32"
+      ],
+      [
+        "change",
+        "i16"
+      ],
+      [
+        "annul",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      6,
+      -3,
+      false
+    ]
+  },
+  {
+    "id": "7cac83fc3233d7e0aa790920",
+    "project": "newsroom",
+    "requirement": "编辑台以原串的 UTF-8 字节数校验快讯短链。6 字节以内（含 6）通过，超出则失败。",
+    "decision": "回归测试",
+    "symbol": "fits_slug",
+    "parameters": [
+      [
+        "slug",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "沪📰"
+    ]
+  },
+  {
+    "id": "cc451130aaf74ee891248cd2",
+    "project": "rooftop",
+    "requirement": "For this growing season a membership guarantees a plot. A guest who has booked is also guaranteed one. All remaining applicants depend on cancellations.",
+    "decision": "Boundary test",
+    "symbol": "open_plot",
+    "parameters": [
+      [
+        "member",
+        "bool"
+      ],
+      [
+        "guest",
+        "bool"
+      ],
+      [
+        "booked",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true,
+      false
+    ]
+  },
+  {
+    "id": "f1f1012f97e044f5c622f1a4",
+    "project": "tracing",
+    "requirement": "跟踪器给 UTF-8 原文和一个结束字节分配 width 字节。需要溢出存储当且仅当总长超过这块空间。",
+    "decision": "回归测试",
+    "symbol": "needs_spill",
+    "parameters": [
+      [
+        "span",
+        "&str"
+      ],
+      [
+        "width",
+        "u8"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "写x",
+      5
+    ]
+  },
+  {
+    "id": "32cddbdce0c9c0930e90dece",
+    "project": "bakery",
+    "requirement": "Cakes cannot leave the rack before cooling. Rush batches are exempt from sampling, but cooling is still mandatory. For ordinary batches sampling is compulsory. Passing these prerequisites sends the batch to the release desk for a decision.",
+    "decision": "Boundary test",
+    "symbol": "can_release",
+    "parameters": [
+      [
+        "cooled",
+        "bool"
+      ],
+      [
+        "sampled",
+        "bool"
+      ],
+      [
+        "rush",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "fff6cd73f7c1675dd09cf482",
+    "project": "tracing",
+    "requirement": "Decide whether to spill a span name. Width is the inline capacity in bytes. A UTF-8 name that fills the slot exactly stays inline, as do smaller names. Spill the rest.",
+    "decision": "Boundary test",
+    "symbol": "needs_spill",
+    "parameters": [
+      [
+        "span",
+        "&str"
+      ],
+      [
+        "width",
+        "u8"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "🔥x",
+      4
+    ]
+  },
+  {
+    "id": "7f0d5e07b7fd05955aef7ba8",
+    "project": "aviary",
+    "requirement": "鸟环读卡器仅识别正好 5 个字节的环号，凡符合此长度的均可识别。环号用 UTF-8 原样写入。",
+    "decision": "回归测试",
+    "symbol": "valid_ring",
+    "parameters": [
+      [
+        "ring",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "A🦆B"
+    ]
+  }
+]

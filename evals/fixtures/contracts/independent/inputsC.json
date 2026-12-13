@@ -1,0 +1,2922 @@
+[
+  {
+    "id": "74c7edc415631923486f4d5e",
+    "project": "trailhead",
+    "requirement": "步道小屏用 UTF-8 存放原始路牌文字，每个标准字号框最多存 9 字节。仅当标准框装不下时才切小字号，装不下必切。",
+    "decision": "回归测试",
+    "symbol": "use_small_font",
+    "parameters": [
+      [
+        "caption",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "东入口→"
+    ]
+  },
+  {
+    "id": "0f4b6b07a3df1859124f4c9f",
+    "project": "screening_room",
+    "requirement": "Film club scheduling requires screening rights. For accessibility at least one of subtitles or dubbing is required too. The committee chooses from qualifying films.",
+    "decision": "Boundary test",
+    "symbol": "may_schedule",
+    "parameters": [
+      [
+        "rights",
+        "bool"
+      ],
+      [
+        "subtitled",
+        "bool"
+      ],
+      [
+        "dubbed",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "id": "bc6f0d2b021fd3d9df16976c",
+    "project": "carbon_report",
+    "requirement": "The ledger may represent assets or obligations. Assets subtract retired credits and add other credits to total. Obligations use the opposite sign in both cases.",
+    "decision": "Boundary test",
+    "symbol": "amend_total",
+    "parameters": [
+      [
+        "total",
+        "i64"
+      ],
+      [
+        "retired",
+        "bool"
+      ],
+      [
+        "credits",
+        "i32"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      8,
+      false,
+      2
+    ]
+  },
+  {
+    "id": "c69ac98dd371da7ce2a576a3",
+    "project": "tide_chart",
+    "requirement": "潮位计算直接使用有符号修正值。退潮时从原潮位减去修正值，其他时候加上修正值。",
+    "decision": "回归测试",
+    "symbol": "port_level",
+    "parameters": [
+      [
+        "level",
+        "i16"
+      ],
+      [
+        "correction",
+        "i16"
+      ],
+      [
+        "ebb",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      -10,
+      3,
+      false
+    ]
+  },
+  {
+    "id": "ed6e8310f6541e70ebf0ef09",
+    "project": "lens_grinder",
+    "requirement": "该镜片系列的公称半径只有 20 和 25 两档。对系列内工件，内沿从公称值扣除 trim，外沿加上 trim。",
+    "decision": "回归测试",
+    "symbol": "trim_radius",
+    "parameters": [
+      [
+        "inside",
+        "bool"
+      ],
+      [
+        "nominal",
+        "i32"
+      ],
+      [
+        "trim",
+        "i16"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      true,
+      21,
+      -2
+    ]
+  },
+  {
+    "id": "4e68120919999906380d5401",
+    "project": "tide_chart",
+    "requirement": "At ebb add the signed correction to level. The other phase uses a locally chosen direction for the correction.",
+    "decision": "Boundary test",
+    "symbol": "port_level",
+    "parameters": [
+      [
+        "level",
+        "i16"
+      ],
+      [
+        "correction",
+        "i16"
+      ],
+      [
+        "ebb",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      -4,
+      -1,
+      true
+    ]
+  },
+  {
+    "id": "bee7368b88540c05b850b46d",
+    "project": "carbon_report",
+    "requirement": "Add signed credits to the reported total while active. Retired credits are instead subtracted from the total.",
+    "decision": "Boundary test",
+    "symbol": "amend_total",
+    "parameters": [
+      [
+        "total",
+        "i64"
+      ],
+      [
+        "retired",
+        "bool"
+      ],
+      [
+        "credits",
+        "i32"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      65,
+      true,
+      -5
+    ]
+  },
+  {
+    "id": "632ed9025b2af6749d646352",
+    "project": "compute_quota",
+    "requirement": "计算集群以 remaining 为可用配额。作业释放资源就加上 units，未释放时交由作业类型决定应加还是应减。",
+    "decision": "回归测试",
+    "symbol": "available_after",
+    "parameters": [
+      [
+        "remaining",
+        "i32"
+      ],
+      [
+        "units",
+        "i32"
+      ],
+      [
+        "released",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      -4,
+      6,
+      true
+    ]
+  },
+  {
+    "id": "4055650b506c8d29eb5bbfcc",
+    "project": "screening_room",
+    "requirement": "放映授权和字幕缺一不可，配音无法替代字幕。满足要求后还要看档期。",
+    "decision": "回归测试",
+    "symbol": "may_schedule",
+    "parameters": [
+      [
+        "rights",
+        "bool"
+      ],
+      [
+        "subtitled",
+        "bool"
+      ],
+      [
+        "dubbed",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "id": "6d26db48df07845043809b92",
+    "project": "loom",
+    "requirement": "织机只接收原始 UTF-8 长度小于 5 字节的花型名，这些名字无一例外都接收。",
+    "decision": "回归测试",
+    "symbol": "accept_pattern",
+    "parameters": [
+      [
+        "pattern",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "纱1"
+    ]
+  },
+  {
+    "id": "ab2d3c3dac28e1667cd53ae3",
+    "project": "loom",
+    "requirement": "织机在花型名前写入批号，批号有 1 字节和 4 字节两种。UTF-8 原名加批号，合计 8 字节以内（含）可用，否则不可用。",
+    "decision": "回归测试",
+    "symbol": "accept_pattern",
+    "parameters": [
+      [
+        "pattern",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "Twill"
+    ]
+  },
+  {
+    "id": "5c82caa78339af55aeb1b1a9",
+    "project": "cargo",
+    "requirement": "装货唛头在写入前要再加 1 字节校验位。原文按 UTF-8 编码，算上校验位超过 ceiling 字节就报超长，否则不报。",
+    "decision": "回归测试",
+    "symbol": "mark_too_long",
+    "parameters": [
+      [
+        "mark",
+        "&str"
+      ],
+      [
+        "ceiling",
+        "u16"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "A",
+      1
+    ]
+  },
+  {
+    "id": "754920a91f29712735eeb7c3",
+    "project": "volunteer",
+    "requirement": "Overnight assignments require a mentor and a completed briefing. Day assignments require only the briefing for initial screening. Those passing the screen still need the coordinator’s decision.",
+    "decision": "Boundary test",
+    "symbol": "can_assign",
+    "parameters": [
+      [
+        "mentor",
+        "bool"
+      ],
+      [
+        "briefed",
+        "bool"
+      ],
+      [
+        "overnight",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "id": "1c946f9bd68bfabcac223f76",
+    "project": "rail_dispatch",
+    "requirement": "If time was recovered, deduct the signed minutes from delay. Otherwise consult the dispatcher’s incident code to decide between addition and subtraction.",
+    "decision": "Boundary test",
+    "symbol": "revised_delay",
+    "parameters": [
+      [
+        "delay",
+        "i16"
+      ],
+      [
+        "minutes",
+        "i16"
+      ],
+      [
+        "recovered",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      3,
+      -9,
+      false
+    ]
+  },
+  {
+    "id": "15b276ff2ef4496a236676f6",
+    "project": "weather_balloon",
+    "requirement": "A calibrated payload in daylight is sufficient for launch. A night launch without a beacon is forbidden. Other cases require a separate ruling.",
+    "decision": "Boundary test",
+    "symbol": "can_launch",
+    "parameters": [
+      [
+        "calibrated",
+        "bool"
+      ],
+      [
+        "daylight",
+        "bool"
+      ],
+      [
+        "beacon",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      true,
+      false
+    ]
+  },
+  {
+    "id": "b599a79db918b74a60b44d14",
+    "project": "carbon_report",
+    "requirement": "注销碳额度时，以台账总数减去有符号额度为新总数。未注销时以报送方的方法为准。",
+    "decision": "回归测试",
+    "symbol": "amend_total",
+    "parameters": [
+      [
+        "total",
+        "i64"
+      ],
+      [
+        "retired",
+        "bool"
+      ],
+      [
+        "credits",
+        "i32"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      40,
+      true,
+      40
+    ]
+  },
+  {
+    "id": "a198e6f8480a8d672b39d982",
+    "project": "compute_quota",
+    "requirement": "For a resource release, add units to remaining unless the event is being rolled back. For a new allocation, subtract units unless it is being rolled back. Rollback reverses the adjustment direction. The audit log holds the rollback marker.",
+    "decision": "Boundary test",
+    "symbol": "available_after",
+    "parameters": [
+      [
+        "remaining",
+        "i32"
+      ],
+      [
+        "units",
+        "i32"
+      ],
+      [
+        "released",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      14,
+      -2,
+      false
+    ]
+  },
+  {
+    "id": "8cc7707a25ad5ca04c2a789a",
+    "project": "trailhead",
+    "requirement": "路牌的 UTF-8 编码超过 9 字节时，由园区决定划两行还是切换为小字号，两者只选其一。未超过统一用普通字体。",
+    "decision": "回归测试",
+    "symbol": "use_small_font",
+    "parameters": [
+      [
+        "caption",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "Trail No.5"
+    ]
+  },
+  {
+    "id": "488480d1de76ddf0cd4c10c0",
+    "project": "screening_room",
+    "requirement": "凡已获授权并配音的影片均可排片，其他影片由社团投票决定。",
+    "decision": "回归测试",
+    "symbol": "may_schedule",
+    "parameters": [
+      [
+        "rights",
+        "bool"
+      ],
+      [
+        "subtitled",
+        "bool"
+      ],
+      [
+        "dubbed",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true,
+      false
+    ]
+  },
+  {
+    "id": "c44ec6668fac50e7915ba101",
+    "project": "bouldering",
+    "requirement": "A membership or coaching is necessary for admission. Anyone who qualifies still needs a separate check-in approval. A waiver by itself gives no entitlement.",
+    "decision": "Boundary test",
+    "symbol": "can_climb",
+    "parameters": [
+      [
+        "member",
+        "bool"
+      ],
+      [
+        "coached",
+        "bool"
+      ],
+      [
+        "waiver",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "15f4421737288325cace9f4b",
+    "project": "bouldering",
+    "requirement": "A membership or coaching is necessary for admission. Anyone who qualifies still needs a separate check-in approval. A waiver by itself gives no entitlement.",
+    "decision": "Boundary test",
+    "symbol": "can_climb",
+    "parameters": [
+      [
+        "member",
+        "bool"
+      ],
+      [
+        "coached",
+        "bool"
+      ],
+      [
+        "waiver",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "id": "1139c9705fb7a6b44315c9f3",
+    "project": "loom",
+    "requirement": "A punch card accepts any pattern name occupying exactly four bytes in UTF-8. All other lengths fail.",
+    "decision": "Boundary test",
+    "symbol": "accept_pattern",
+    "parameters": [
+      [
+        "pattern",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "🧵"
+    ]
+  },
+  {
+    "id": "2676fe7a23e79de4ededc573",
+    "project": "loom",
+    "requirement": "A punch card accepts any pattern name occupying exactly four bytes in UTF-8. All other lengths fail.",
+    "decision": "Boundary test",
+    "symbol": "accept_pattern",
+    "parameters": [
+      [
+        "pattern",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "weft2"
+    ]
+  },
+  {
+    "id": "8d71beac1a3791612ad713f2",
+    "project": "chores",
+    "requirement": "Without supervisor clearance a shift swap cannot happen unless both workers agree and there is no conflict. Clearance permits a review even then. The scheduler has the final say on all swaps that clear the prerequisites.",
+    "decision": "Boundary test",
+    "symbol": "may_swap",
+    "parameters": [
+      [
+        "both_agree",
+        "bool"
+      ],
+      [
+        "conflict",
+        "bool"
+      ],
+      [
+        "supervisor",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "c23068120fa997b5067e7392",
+    "project": "loom",
+    "requirement": "织机在花型名前写入批号，批号有 1 字节和 4 字节两种。UTF-8 原名加批号，合计 8 字节以内（含）可用，否则不可用。",
+    "decision": "回归测试",
+    "symbol": "accept_pattern",
+    "parameters": [
+      [
+        "pattern",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "布点"
+    ]
+  },
+  {
+    "id": "37e20530bdb0afbbe6334b5a",
+    "project": "screening_room",
+    "requirement": "放映授权和字幕缺一不可，配音无法替代字幕。满足要求后还要看档期。",
+    "decision": "回归测试",
+    "symbol": "may_schedule",
+    "parameters": [
+      [
+        "rights",
+        "bool"
+      ],
+      [
+        "subtitled",
+        "bool"
+      ],
+      [
+        "dubbed",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "b3ded58150414f08a723d5f3",
+    "project": "arcade",
+    "requirement": "A player gets a badge for a handle that fits six UTF-8 bytes if the score is verified. Unverified scores and oversized handles never earn one.",
+    "decision": "Boundary test",
+    "symbol": "badge_eligible",
+    "parameters": [
+      [
+        "alias_text",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "G0!"
+    ]
+  },
+  {
+    "id": "d12970478618dcf1da5aae6a",
+    "project": "trailhead",
+    "requirement": "Hiking kiosks pick the small font for UTF-8 captions of at least nine bytes. Use the regular font below that.",
+    "decision": "Boundary test",
+    "symbol": "use_small_font",
+    "parameters": [
+      [
+        "caption",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "山顶站"
+    ]
+  },
+  {
+    "id": "4d7b35d3f3a2bdf62794c1c6",
+    "project": "strata",
+    "requirement": "岩芯记录用一字节表示岩性字段长度。字段原文按 UTF-8 计，长度位与内容必须共同装入 capacity 字节，能放下则返回真。",
+    "decision": "回归测试",
+    "symbol": "fits_log",
+    "parameters": [
+      [
+        "capacity",
+        "u32"
+      ],
+      [
+        "lithology",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      3,
+      "砂"
+    ]
+  },
+  {
+    "id": "45e2f27d0c04e61e9a8a5874",
+    "project": "arcade",
+    "requirement": "街机榜单对原样 UTF-8 昵称实行最少 2 字节、最多 6 字节的限制，含两端，长度在范围内即可获得徽章。",
+    "decision": "回归测试",
+    "symbol": "badge_eligible",
+    "parameters": [
+      [
+        "alias_text",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "玩家A"
+    ]
+  },
+  {
+    "id": "0cce3ad5d4cde4121557f6a0",
+    "project": "bouldering",
+    "requirement": "攀岩馆先查免责书。没签一律不得入场，已签且有教练陪同必准入场，其余已签者要看人流量，会员也一样。",
+    "decision": "回归测试",
+    "symbol": "can_climb",
+    "parameters": [
+      [
+        "member",
+        "bool"
+      ],
+      [
+        "coached",
+        "bool"
+      ],
+      [
+        "waiver",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "2c51910ecb925514dbc465f2",
+    "project": "weather_balloon",
+    "requirement": "气象气球放飞前仪器必须校准。仅在夜间才额外要求定位信标，白天不强制。上述要求都达到后还需等气象台许可。",
+    "decision": "回归测试",
+    "symbol": "can_launch",
+    "parameters": [
+      [
+        "calibrated",
+        "bool"
+      ],
+      [
+        "daylight",
+        "bool"
+      ],
+      [
+        "beacon",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "721ca1b9ed10b750033a6eba",
+    "project": "carbon_report",
+    "requirement": "注销碳额度时，以台账总数减去有符号额度为新总数。未注销时以报送方的方法为准。",
+    "decision": "回归测试",
+    "symbol": "amend_total",
+    "parameters": [
+      [
+        "total",
+        "i64"
+      ],
+      [
+        "retired",
+        "bool"
+      ],
+      [
+        "credits",
+        "i32"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      7,
+      false,
+      -4
+    ]
+  },
+  {
+    "id": "d0b0ae8f7ec41f881916385a",
+    "project": "strata",
+    "requirement": "Core log capacity is measured in bytes. Values fit only if the sum of UTF-8 payload and the project-specific record prefix fits capacity. A one-byte or four-byte prefix is mandatory, and size is the only check.",
+    "decision": "Boundary test",
+    "symbol": "fits_log",
+    "parameters": [
+      [
+        "capacity",
+        "u32"
+      ],
+      [
+        "lithology",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      4,
+      "岩"
+    ]
+  },
+  {
+    "id": "759dd92aa712fae9f2e90787",
+    "project": "loom",
+    "requirement": "Embroidery import accepts a name when the stored UTF-8 form fits four bytes, otherwise rejects it. The input profile chooses verbatim storage or NFC.",
+    "decision": "Boundary test",
+    "symbol": "accept_pattern",
+    "parameters": [
+      [
+        "pattern",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "Å22"
+    ]
+  },
+  {
+    "id": "b3a9223b111b8b803d4144e8",
+    "project": "strata",
+    "requirement": "Core log capacity is measured in bytes. Values fit only if the sum of UTF-8 payload and the project-specific record prefix fits capacity. A one-byte or four-byte prefix is mandatory, and size is the only check.",
+    "decision": "Boundary test",
+    "symbol": "fits_log",
+    "parameters": [
+      [
+        "capacity",
+        "u32"
+      ],
+      [
+        "lithology",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      5,
+      "mud"
+    ]
+  },
+  {
+    "id": "ef9150e5b901fc61e1b8a4d4",
+    "project": "loom",
+    "requirement": "Embroidery import accepts a name when the stored UTF-8 form fits four bytes, otherwise rejects it. The input profile chooses verbatim storage or NFC.",
+    "decision": "Boundary test",
+    "symbol": "accept_pattern",
+    "parameters": [
+      [
+        "pattern",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "éau"
+    ]
+  },
+  {
+    "id": "19810863029d869c381210c9",
+    "project": "tide_chart",
+    "requirement": "本站潮位算法只定义 correction 绝对值不超过 6 的记录。退潮扣除修正量，其他时候加上修正量。",
+    "decision": "回归测试",
+    "symbol": "port_level",
+    "parameters": [
+      [
+        "level",
+        "i16"
+      ],
+      [
+        "correction",
+        "i16"
+      ],
+      [
+        "ebb",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      2,
+      -7,
+      true
+    ]
+  },
+  {
+    "id": "e86a6df63b4d081c2d5b6728",
+    "project": "lens_grinder",
+    "requirement": "该镜片系列的公称半径只有 20 和 25 两档。对系列内工件，内沿从公称值扣除 trim，外沿加上 trim。",
+    "decision": "回归测试",
+    "symbol": "trim_radius",
+    "parameters": [
+      [
+        "inside",
+        "bool"
+      ],
+      [
+        "nominal",
+        "i32"
+      ],
+      [
+        "trim",
+        "i16"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      false,
+      26,
+      1
+    ]
+  },
+  {
+    "id": "d2b468eadd1d6efba2bc5696",
+    "project": "lens_grinder",
+    "requirement": "For the outside edge add the signed trim to nominal radius. Inside-edge correction depends on the selected grinding wheel.",
+    "decision": "Boundary test",
+    "symbol": "trim_radius",
+    "parameters": [
+      [
+        "inside",
+        "bool"
+      ],
+      [
+        "nominal",
+        "i32"
+      ],
+      [
+        "trim",
+        "i16"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      false,
+      100,
+      2
+    ]
+  },
+  {
+    "id": "62273f0ebc1b1bc756053295",
+    "project": "volunteer",
+    "requirement": "Overnight assignments require a mentor and a completed briefing. Day assignments require only the briefing for initial screening. Those passing the screen still need the coordinator’s decision.",
+    "decision": "Boundary test",
+    "symbol": "can_assign",
+    "parameters": [
+      [
+        "mentor",
+        "bool"
+      ],
+      [
+        "briefed",
+        "bool"
+      ],
+      [
+        "overnight",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true,
+      false
+    ]
+  },
+  {
+    "id": "48c387287659b932acfd478a",
+    "project": "arcade",
+    "requirement": "Badges unlock as soon as a raw UTF-8 handle has more than two bytes. A shorter handle or a two-byte handle cannot earn one.",
+    "decision": "Boundary test",
+    "symbol": "badge_eligible",
+    "parameters": [
+      [
+        "alias_text",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "🏆"
+    ]
+  },
+  {
+    "id": "9fa94c57add3a80b5acfe14b",
+    "project": "chores",
+    "requirement": "双方同意且排班不冲突时，换班一定获准。双方未同意的一律拒绝。双方同意但有冲突时，另交排班部决定。",
+    "decision": "回归测试",
+    "symbol": "may_swap",
+    "parameters": [
+      [
+        "both_agree",
+        "bool"
+      ],
+      [
+        "conflict",
+        "bool"
+      ],
+      [
+        "supervisor",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "id": "c1b51731630e476312402fd0",
+    "project": "compute_quota",
+    "requirement": "When a cluster job releases resources, add the signed units to the remaining quota. For a resource allocation (released is false), subtract the signed units instead.",
+    "decision": "Boundary test",
+    "symbol": "available_after",
+    "parameters": [
+      [
+        "remaining",
+        "i32"
+      ],
+      [
+        "units",
+        "i32"
+      ],
+      [
+        "released",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      2,
+      -8,
+      true
+    ]
+  },
+  {
+    "id": "0dc3eab319c09bc6d73f579e",
+    "project": "cargo",
+    "requirement": "仅接受 ceiling 为 10 到 100 的运单。对这些运单，唛头按 UTF-8 字节数大于 ceiling 报超长，其余不报。",
+    "decision": "回归测试",
+    "symbol": "mark_too_long",
+    "parameters": [
+      [
+        "mark",
+        "&str"
+      ],
+      [
+        "ceiling",
+        "u16"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "B9",
+      101
+    ]
+  },
+  {
+    "id": "c381d0577a19d40770d09f78",
+    "project": "loom",
+    "requirement": "织机只接收原始 UTF-8 长度小于 5 字节的花型名，这些名字无一例外都接收。",
+    "decision": "回归测试",
+    "symbol": "accept_pattern",
+    "parameters": [
+      [
+        "pattern",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "纱10"
+    ]
+  },
+  {
+    "id": "2a4824a34407354931fe87dc",
+    "project": "screening_room",
+    "requirement": "Film club scheduling requires screening rights. For accessibility at least one of subtitles or dubbing is required too. The committee chooses from qualifying films.",
+    "decision": "Boundary test",
+    "symbol": "may_schedule",
+    "parameters": [
+      [
+        "rights",
+        "bool"
+      ],
+      [
+        "subtitled",
+        "bool"
+      ],
+      [
+        "dubbed",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "afd23d829524f460a7181594",
+    "project": "weather_balloon",
+    "requirement": "A calibrated payload in daylight is sufficient for launch. A night launch without a beacon is forbidden. Other cases require a separate ruling.",
+    "decision": "Boundary test",
+    "symbol": "can_launch",
+    "parameters": [
+      [
+        "calibrated",
+        "bool"
+      ],
+      [
+        "daylight",
+        "bool"
+      ],
+      [
+        "beacon",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "ac1cf6b036177dbf68b6006c",
+    "project": "arcade",
+    "requirement": "Badges unlock as soon as a raw UTF-8 handle has more than two bytes. A shorter handle or a two-byte handle cannot earn one.",
+    "decision": "Boundary test",
+    "symbol": "badge_eligible",
+    "parameters": [
+      [
+        "alias_text",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "é"
+    ]
+  },
+  {
+    "id": "de5759a8be47b168685e7ca6",
+    "project": "trailhead",
+    "requirement": "路牌的 UTF-8 编码超过 9 字节时，由园区决定划两行还是切换为小字号，两者只选其一。未超过统一用普通字体。",
+    "decision": "回归测试",
+    "symbol": "use_small_font",
+    "parameters": [
+      [
+        "caption",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "南门出口"
+    ]
+  },
+  {
+    "id": "d8b916dd01cebba637b57335",
+    "project": "carbon_report",
+    "requirement": "The ledger may represent assets or obligations. Assets subtract retired credits and add other credits to total. Obligations use the opposite sign in both cases.",
+    "decision": "Boundary test",
+    "symbol": "amend_total",
+    "parameters": [
+      [
+        "total",
+        "i64"
+      ],
+      [
+        "retired",
+        "bool"
+      ],
+      [
+        "credits",
+        "i32"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      -6,
+      true,
+      3
+    ]
+  },
+  {
+    "id": "25028165fbb2095747b01606",
+    "project": "bouldering",
+    "requirement": "攀岩馆先查免责书。没签一律不得入场，已签且有教练陪同必准入场，其余已签者要看人流量，会员也一样。",
+    "decision": "回归测试",
+    "symbol": "can_climb",
+    "parameters": [
+      [
+        "member",
+        "bool"
+      ],
+      [
+        "coached",
+        "bool"
+      ],
+      [
+        "waiver",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "4530437b073a62cd656ddbe6",
+    "project": "lens_grinder",
+    "requirement": "For the outside edge add the signed trim to nominal radius. Inside-edge correction depends on the selected grinding wheel.",
+    "decision": "Boundary test",
+    "symbol": "trim_radius",
+    "parameters": [
+      [
+        "inside",
+        "bool"
+      ],
+      [
+        "nominal",
+        "i32"
+      ],
+      [
+        "trim",
+        "i16"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      true,
+      66,
+      12
+    ]
+  },
+  {
+    "id": "120a38dc3a6ebdf48dccfc4b",
+    "project": "chores",
+    "requirement": "双方同意且排班不冲突时，换班一定获准。双方未同意的一律拒绝。双方同意但有冲突时，另交排班部决定。",
+    "decision": "回归测试",
+    "symbol": "may_swap",
+    "parameters": [
+      [
+        "both_agree",
+        "bool"
+      ],
+      [
+        "conflict",
+        "bool"
+      ],
+      [
+        "supervisor",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "7106a044807ee780484c3a4c",
+    "project": "tide_chart",
+    "requirement": "本站潮位算法只定义 correction 绝对值不超过 6 的记录。退潮扣除修正量，其他时候加上修正量。",
+    "decision": "回归测试",
+    "symbol": "port_level",
+    "parameters": [
+      [
+        "level",
+        "i16"
+      ],
+      [
+        "correction",
+        "i16"
+      ],
+      [
+        "ebb",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      3,
+      11,
+      false
+    ]
+  },
+  {
+    "id": "248bbcb7990aa28a2b3a1697",
+    "project": "screening_room",
+    "requirement": "凡已获授权并配音的影片均可排片，其他影片由社团投票决定。",
+    "decision": "回归测试",
+    "symbol": "may_schedule",
+    "parameters": [
+      [
+        "rights",
+        "bool"
+      ],
+      [
+        "subtitled",
+        "bool"
+      ],
+      [
+        "dubbed",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "34cc3559f0e273ae46a48254",
+    "project": "volunteer",
+    "requirement": "Overnight assignments require a mentor and a completed briefing. Day assignments require only the briefing for initial screening. Those passing the screen still need the coordinator’s decision.",
+    "decision": "Boundary test",
+    "symbol": "can_assign",
+    "parameters": [
+      [
+        "mentor",
+        "bool"
+      ],
+      [
+        "briefed",
+        "bool"
+      ],
+      [
+        "overnight",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "7d5a7f674a74242fae3a5ca9",
+    "project": "volunteer",
+    "requirement": "白班志愿者参加说明会即可上岗。所有夜班安排都需要另外审批。未经说明不得值白班。",
+    "decision": "回归测试",
+    "symbol": "can_assign",
+    "parameters": [
+      [
+        "mentor",
+        "bool"
+      ],
+      [
+        "briefed",
+        "bool"
+      ],
+      [
+        "overnight",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "id": "1f465b7f11598b2c2fa8f10c",
+    "project": "rail_dispatch",
+    "requirement": "列车延误允许是负数。追回时间时，原延误减去签报的有符号分钟数；未追回时，原延误加上该分钟数。",
+    "decision": "回归测试",
+    "symbol": "revised_delay",
+    "parameters": [
+      [
+        "delay",
+        "i16"
+      ],
+      [
+        "minutes",
+        "i16"
+      ],
+      [
+        "recovered",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      -4,
+      4,
+      false
+    ]
+  },
+  {
+    "id": "26bac5cbde54686230f96617",
+    "project": "compute_quota",
+    "requirement": "For a resource release, add units to remaining unless the event is being rolled back. For a new allocation, subtract units unless it is being rolled back. Rollback reverses the adjustment direction. The audit log holds the rollback marker.",
+    "decision": "Boundary test",
+    "symbol": "available_after",
+    "parameters": [
+      [
+        "remaining",
+        "i32"
+      ],
+      [
+        "units",
+        "i32"
+      ],
+      [
+        "released",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      -7,
+      3,
+      true
+    ]
+  },
+  {
+    "id": "d0bfe7549960b10931290c93",
+    "project": "screening_room",
+    "requirement": "Film club scheduling requires screening rights. For accessibility at least one of subtitles or dubbing is required too. The committee chooses from qualifying films.",
+    "decision": "Boundary test",
+    "symbol": "may_schedule",
+    "parameters": [
+      [
+        "rights",
+        "bool"
+      ],
+      [
+        "subtitled",
+        "bool"
+      ],
+      [
+        "dubbed",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "2fe8e868ce32ec8aed02b4c2",
+    "project": "arcade",
+    "requirement": "街机榜单对原样 UTF-8 昵称实行最少 2 字节、最多 6 字节的限制，含两端，长度在范围内即可获得徽章。",
+    "decision": "回归测试",
+    "symbol": "badge_eligible",
+    "parameters": [
+      [
+        "alias_text",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "玩家"
+    ]
+  },
+  {
+    "id": "51c86ae417819b0d34916fbb",
+    "project": "carbon_report",
+    "requirement": "注销碳额度时，以台账总数减去有符号额度为新总数。未注销时以报送方的方法为准。",
+    "decision": "回归测试",
+    "symbol": "amend_total",
+    "parameters": [
+      [
+        "total",
+        "i64"
+      ],
+      [
+        "retired",
+        "bool"
+      ],
+      [
+        "credits",
+        "i32"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      0,
+      true,
+      9
+    ]
+  },
+  {
+    "id": "dbd2293dc0f3bb67ea354514",
+    "project": "rail_dispatch",
+    "requirement": "列车延误允许是负数。追回时间时，原延误减去签报的有符号分钟数；未追回时，原延误加上该分钟数。",
+    "decision": "回归测试",
+    "symbol": "revised_delay",
+    "parameters": [
+      [
+        "delay",
+        "i16"
+      ],
+      [
+        "minutes",
+        "i16"
+      ],
+      [
+        "recovered",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      -6,
+      1,
+      true
+    ]
+  },
+  {
+    "id": "6ccc9c36431e551f3cce2f3f",
+    "project": "chores",
+    "requirement": "双方同意且排班不冲突时，换班一定获准。双方未同意的一律拒绝。双方同意但有冲突时，另交排班部决定。",
+    "decision": "回归测试",
+    "symbol": "may_swap",
+    "parameters": [
+      [
+        "both_agree",
+        "bool"
+      ],
+      [
+        "conflict",
+        "bool"
+      ],
+      [
+        "supervisor",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      true,
+      false
+    ]
+  },
+  {
+    "id": "d432d128b2f943eb66c406e0",
+    "project": "tide_chart",
+    "requirement": "At ebb add the signed correction to level. The other phase uses a locally chosen direction for the correction.",
+    "decision": "Boundary test",
+    "symbol": "port_level",
+    "parameters": [
+      [
+        "level",
+        "i16"
+      ],
+      [
+        "correction",
+        "i16"
+      ],
+      [
+        "ebb",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      -9,
+      11,
+      false
+    ]
+  },
+  {
+    "id": "944db718b380debf4d766f56",
+    "project": "cargo",
+    "requirement": "A cargo mark beyond the UTF-8 byte ceiling is too long. Smaller marks are fine. Marks at the ceiling depend on the destination terminal.",
+    "decision": "Boundary test",
+    "symbol": "mark_too_long",
+    "parameters": [
+      [
+        "mark",
+        "&str"
+      ],
+      [
+        "ceiling",
+        "u16"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "A/B",
+      3
+    ]
+  },
+  {
+    "id": "92135e56acda31e3545a4e81",
+    "project": "screening_room",
+    "requirement": "Film club scheduling requires screening rights. For accessibility at least one of subtitles or dubbing is required too. The committee chooses from qualifying films.",
+    "decision": "Boundary test",
+    "symbol": "may_schedule",
+    "parameters": [
+      [
+        "rights",
+        "bool"
+      ],
+      [
+        "subtitled",
+        "bool"
+      ],
+      [
+        "dubbed",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      true,
+      false
+    ]
+  },
+  {
+    "id": "f7e4f903e743d9e3645e9e89",
+    "project": "bouldering",
+    "requirement": "攀岩馆先查免责书。没签一律不得入场，已签且有教练陪同必准入场，其余已签者要看人流量，会员也一样。",
+    "decision": "回归测试",
+    "symbol": "can_climb",
+    "parameters": [
+      [
+        "member",
+        "bool"
+      ],
+      [
+        "coached",
+        "bool"
+      ],
+      [
+        "waiver",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      true,
+      false
+    ]
+  },
+  {
+    "id": "0ffb6048800f5df0bc7c88d4",
+    "project": "weather_balloon",
+    "requirement": "A calibrated payload in daylight is sufficient for launch. A night launch without a beacon is forbidden. Other cases require a separate ruling.",
+    "decision": "Boundary test",
+    "symbol": "can_launch",
+    "parameters": [
+      [
+        "calibrated",
+        "bool"
+      ],
+      [
+        "daylight",
+        "bool"
+      ],
+      [
+        "beacon",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "13c610094c360f90db16efd8",
+    "project": "strata",
+    "requirement": "Decide whether a lithology value fits the core log. Store its UTF-8 bytes as supplied. The capacity is an inclusive byte limit.",
+    "decision": "Boundary test",
+    "symbol": "fits_log",
+    "parameters": [
+      [
+        "capacity",
+        "u32"
+      ],
+      [
+        "lithology",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      5,
+      "頁岩"
+    ]
+  },
+  {
+    "id": "5304fa34fcf6a2faad50e5bf",
+    "project": "compute_quota",
+    "requirement": "计算集群以 remaining 为可用配额。作业释放资源就加上 units，未释放时交由作业类型决定应加还是应减。",
+    "decision": "回归测试",
+    "symbol": "available_after",
+    "parameters": [
+      [
+        "remaining",
+        "i32"
+      ],
+      [
+        "units",
+        "i32"
+      ],
+      [
+        "released",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      2,
+      8,
+      false
+    ]
+  },
+  {
+    "id": "9704b153becf2c6a819e8a94",
+    "project": "carbon_report",
+    "requirement": "注销碳额度时，以台账总数减去有符号额度为新总数。未注销时以报送方的方法为准。",
+    "decision": "回归测试",
+    "symbol": "amend_total",
+    "parameters": [
+      [
+        "total",
+        "i64"
+      ],
+      [
+        "retired",
+        "bool"
+      ],
+      [
+        "credits",
+        "i32"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      -4,
+      false,
+      7
+    ]
+  },
+  {
+    "id": "a3389e3333b01ae70e0297f4",
+    "project": "cargo",
+    "requirement": "Report whether the shipping mark goes past the UTF-8 byte ceiling. Equal sizes are within bounds.",
+    "decision": "Boundary test",
+    "symbol": "mark_too_long",
+    "parameters": [
+      [
+        "mark",
+        "&str"
+      ],
+      [
+        "ceiling",
+        "u16"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "📦",
+      3
+    ]
+  },
+  {
+    "id": "cfb1bbef7867d7a74b24c1db",
+    "project": "lens_grinder",
+    "requirement": "镜片磨边按有符号修边量计算。内沿半径等于公称值减修边量，外沿半径等于公称值加修边量，inside 标记内沿。",
+    "decision": "回归测试",
+    "symbol": "trim_radius",
+    "parameters": [
+      [
+        "inside",
+        "bool"
+      ],
+      [
+        "nominal",
+        "i32"
+      ],
+      [
+        "trim",
+        "i16"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      false,
+      45,
+      5
+    ]
+  },
+  {
+    "id": "c4a16f8b837a0737f79b8c39",
+    "project": "weather_balloon",
+    "requirement": "气象气球放飞前仪器必须校准。仅在夜间才额外要求定位信标，白天不强制。上述要求都达到后还需等气象台许可。",
+    "decision": "回归测试",
+    "symbol": "can_launch",
+    "parameters": [
+      [
+        "calibrated",
+        "bool"
+      ],
+      [
+        "daylight",
+        "bool"
+      ],
+      [
+        "beacon",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      true,
+      false
+    ]
+  },
+  {
+    "id": "0f21a629dfdfbe081d2f5c85",
+    "project": "strata",
+    "requirement": "Decide whether a lithology value fits the core log. Store its UTF-8 bytes as supplied. The capacity is an inclusive byte limit.",
+    "decision": "Boundary test",
+    "symbol": "fits_log",
+    "parameters": [
+      [
+        "capacity",
+        "u32"
+      ],
+      [
+        "lithology",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      3,
+      "石"
+    ]
+  },
+  {
+    "id": "186ba1af2b92ce850a7cd5c8",
+    "project": "compute_quota",
+    "requirement": "计算集群以 remaining 为可用配额。作业释放资源就加上 units，未释放时交由作业类型决定应加还是应减。",
+    "decision": "回归测试",
+    "symbol": "available_after",
+    "parameters": [
+      [
+        "remaining",
+        "i32"
+      ],
+      [
+        "units",
+        "i32"
+      ],
+      [
+        "released",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      9,
+      -1,
+      true
+    ]
+  },
+  {
+    "id": "c7beeffa56799e32095280a1",
+    "project": "volunteer",
+    "requirement": "白班志愿者参加说明会即可上岗。所有夜班安排都需要另外审批。未经说明不得值白班。",
+    "decision": "回归测试",
+    "symbol": "can_assign",
+    "parameters": [
+      [
+        "mentor",
+        "bool"
+      ],
+      [
+        "briefed",
+        "bool"
+      ],
+      [
+        "overnight",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "f7d806df7d35d257919bdd52",
+    "project": "cargo",
+    "requirement": "装货唛头在写入前要再加 1 字节校验位。原文按 UTF-8 编码，算上校验位超过 ceiling 字节就报超长，否则不报。",
+    "decision": "回归测试",
+    "symbol": "mark_too_long",
+    "parameters": [
+      [
+        "mark",
+        "&str"
+      ],
+      [
+        "ceiling",
+        "u16"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "",
+      1
+    ]
+  },
+  {
+    "id": "730f12d8a0117cc0740cd58e",
+    "project": "weather_balloon",
+    "requirement": "A calibrated payload in daylight is sufficient for launch. A night launch without a beacon is forbidden. Other cases require a separate ruling.",
+    "decision": "Boundary test",
+    "symbol": "can_launch",
+    "parameters": [
+      [
+        "calibrated",
+        "bool"
+      ],
+      [
+        "daylight",
+        "bool"
+      ],
+      [
+        "beacon",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true,
+      false
+    ]
+  },
+  {
+    "id": "42e51e08b39920b46a33f4be",
+    "project": "trailhead",
+    "requirement": "Select small type exactly when caption length is greater than nine.",
+    "decision": "Boundary test",
+    "symbol": "use_small_font",
+    "parameters": [
+      [
+        "caption",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "北口800m"
+    ]
+  },
+  {
+    "id": "66360e7a6024820ded49e16f",
+    "project": "volunteer",
+    "requirement": "Overnight assignments require a mentor and a completed briefing. Day assignments require only the briefing for initial screening. Those passing the screen still need the coordinator’s decision.",
+    "decision": "Boundary test",
+    "symbol": "can_assign",
+    "parameters": [
+      [
+        "mentor",
+        "bool"
+      ],
+      [
+        "briefed",
+        "bool"
+      ],
+      [
+        "overnight",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "id": "bf7d9b1dac65cd9817dd1c1f",
+    "project": "rail_dispatch",
+    "requirement": "列车报点只接受 5 的整数倍作为调整分钟数。合法记录中，追回时间减 minutes，未追回时间加 minutes，均以 delay 为初值。",
+    "decision": "回归测试",
+    "symbol": "revised_delay",
+    "parameters": [
+      [
+        "delay",
+        "i16"
+      ],
+      [
+        "minutes",
+        "i16"
+      ],
+      [
+        "recovered",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      -1,
+      6,
+      true
+    ]
+  },
+  {
+    "id": "d3eff1c3d92ea5197bfd0c80",
+    "project": "cargo",
+    "requirement": "A cargo mark beyond the UTF-8 byte ceiling is too long. Smaller marks are fine. Marks at the ceiling depend on the destination terminal.",
+    "decision": "Boundary test",
+    "symbol": "mark_too_long",
+    "parameters": [
+      [
+        "mark",
+        "&str"
+      ],
+      [
+        "ceiling",
+        "u16"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "舱",
+      3
+    ]
+  },
+  {
+    "id": "0692b3f0d5dc67107196d64b",
+    "project": "lens_grinder",
+    "requirement": "For the outside edge add the signed trim to nominal radius. Inside-edge correction depends on the selected grinding wheel.",
+    "decision": "Boundary test",
+    "symbol": "trim_radius",
+    "parameters": [
+      [
+        "inside",
+        "bool"
+      ],
+      [
+        "nominal",
+        "i32"
+      ],
+      [
+        "trim",
+        "i16"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      true,
+      20,
+      -2
+    ]
+  },
+  {
+    "id": "8d3d2f1e8aa55c16a13da0f2",
+    "project": "bouldering",
+    "requirement": "攀岩馆先查免责书。没签一律不得入场，已签且有教练陪同必准入场，其余已签者要看人流量，会员也一样。",
+    "decision": "回归测试",
+    "symbol": "can_climb",
+    "parameters": [
+      [
+        "member",
+        "bool"
+      ],
+      [
+        "coached",
+        "bool"
+      ],
+      [
+        "waiver",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "id": "592d4361e25de3b8b98d7877",
+    "project": "bouldering",
+    "requirement": "A membership or coaching is necessary for admission. Anyone who qualifies still needs a separate check-in approval. A waiver by itself gives no entitlement.",
+    "decision": "Boundary test",
+    "symbol": "can_climb",
+    "parameters": [
+      [
+        "member",
+        "bool"
+      ],
+      [
+        "coached",
+        "bool"
+      ],
+      [
+        "waiver",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      true,
+      false
+    ]
+  },
+  {
+    "id": "035c85e803a8aee3aef3f2fe",
+    "project": "rail_dispatch",
+    "requirement": "If time was recovered, deduct the signed minutes from delay. Otherwise consult the dispatcher’s incident code to decide between addition and subtraction.",
+    "decision": "Boundary test",
+    "symbol": "revised_delay",
+    "parameters": [
+      [
+        "delay",
+        "i16"
+      ],
+      [
+        "minutes",
+        "i16"
+      ],
+      [
+        "recovered",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      9,
+      -3,
+      true
+    ]
+  },
+  {
+    "id": "2b3049994d7a1bba34433480",
+    "project": "arcade",
+    "requirement": "昵称长度正好为 4 时徽章亮起，其他长度都不亮。",
+    "decision": "回归测试",
+    "symbol": "badge_eligible",
+    "parameters": [
+      [
+        "alias_text",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "🦊"
+    ]
+  },
+  {
+    "id": "6758f9c250da898ff4833dde",
+    "project": "arcade",
+    "requirement": "昵称长度正好为 4 时徽章亮起，其他长度都不亮。",
+    "decision": "回归测试",
+    "symbol": "badge_eligible",
+    "parameters": [
+      [
+        "alias_text",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "é123"
+    ]
+  },
+  {
+    "id": "7759e15eb127fb6bf367b3c3",
+    "project": "carbon_report",
+    "requirement": "Add signed credits to the reported total while active. Retired credits are instead subtracted from the total.",
+    "decision": "Boundary test",
+    "symbol": "amend_total",
+    "parameters": [
+      [
+        "total",
+        "i64"
+      ],
+      [
+        "retired",
+        "bool"
+      ],
+      [
+        "credits",
+        "i32"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      -200,
+      false,
+      310
+    ]
+  },
+  {
+    "id": "de3071a4c525a447da2873e3",
+    "project": "trailhead",
+    "requirement": "Select small type exactly when caption length is greater than nine.",
+    "decision": "Boundary test",
+    "symbol": "use_small_font",
+    "parameters": [
+      [
+        "caption",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "🌲Forest"
+    ]
+  },
+  {
+    "id": "1c0e3b4927f9e7733cabb122",
+    "project": "volunteer",
+    "requirement": "白班志愿者参加说明会即可上岗。所有夜班安排都需要另外审批。未经说明不得值白班。",
+    "decision": "回归测试",
+    "symbol": "can_assign",
+    "parameters": [
+      [
+        "mentor",
+        "bool"
+      ],
+      [
+        "briefed",
+        "bool"
+      ],
+      [
+        "overnight",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "43b086f4f741db4eff52c0db",
+    "project": "strata",
+    "requirement": "岩性字段按 UTF-8 存储，长度小于 capacity 字节的都能装入，超过的都装不下，等长时是否占用结束位随钻机而异。",
+    "decision": "回归测试",
+    "symbol": "fits_log",
+    "parameters": [
+      [
+        "capacity",
+        "u32"
+      ],
+      [
+        "lithology",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      6,
+      "砂岩"
+    ]
+  },
+  {
+    "id": "3581bd31c5f4cf79775cf7a7",
+    "project": "bouldering",
+    "requirement": "A membership or coaching is necessary for admission. Anyone who qualifies still needs a separate check-in approval. A waiver by itself gives no entitlement.",
+    "decision": "Boundary test",
+    "symbol": "can_climb",
+    "parameters": [
+      [
+        "member",
+        "bool"
+      ],
+      [
+        "coached",
+        "bool"
+      ],
+      [
+        "waiver",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "b2b40ec3306882bcefd9f30a",
+    "project": "cargo",
+    "requirement": "Report whether the shipping mark goes past the UTF-8 byte ceiling. Equal sizes are within bounds.",
+    "decision": "Boundary test",
+    "symbol": "mark_too_long",
+    "parameters": [
+      [
+        "mark",
+        "&str"
+      ],
+      [
+        "ceiling",
+        "u16"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "箱号1",
+      7
+    ]
+  },
+  {
+    "id": "ab6b9d8b573770bc366ba627",
+    "project": "arcade",
+    "requirement": "A player gets a badge for a handle that fits six UTF-8 bytes if the score is verified. Unverified scores and oversized handles never earn one.",
+    "decision": "Boundary test",
+    "symbol": "badge_eligible",
+    "parameters": [
+      [
+        "alias_text",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "🕹A"
+    ]
+  },
+  {
+    "id": "3647591882f10d2a37ec2a1b",
+    "project": "chores",
+    "requirement": "Without supervisor clearance a shift swap cannot happen unless both workers agree and there is no conflict. Clearance permits a review even then. The scheduler has the final say on all swaps that clear the prerequisites.",
+    "decision": "Boundary test",
+    "symbol": "may_swap",
+    "parameters": [
+      [
+        "both_agree",
+        "bool"
+      ],
+      [
+        "conflict",
+        "bool"
+      ],
+      [
+        "supervisor",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "43621530de81b371e9f77926",
+    "project": "chores",
+    "requirement": "Without supervisor clearance a shift swap cannot happen unless both workers agree and there is no conflict. Clearance permits a review even then. The scheduler has the final say on all swaps that clear the prerequisites.",
+    "decision": "Boundary test",
+    "symbol": "may_swap",
+    "parameters": [
+      [
+        "both_agree",
+        "bool"
+      ],
+      [
+        "conflict",
+        "bool"
+      ],
+      [
+        "supervisor",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "31c76d4ff88308c6b6c5479c",
+    "project": "compute_quota",
+    "requirement": "When a cluster job releases resources, add the signed units to the remaining quota. For a resource allocation (released is false), subtract the signed units instead.",
+    "decision": "Boundary test",
+    "symbol": "available_after",
+    "parameters": [
+      [
+        "remaining",
+        "i32"
+      ],
+      [
+        "units",
+        "i32"
+      ],
+      [
+        "released",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      15,
+      18,
+      false
+    ]
+  },
+  {
+    "id": "5a3748edc1fa79f42995ca4c",
+    "project": "compute_quota",
+    "requirement": "计算集群以 remaining 为可用配额。作业释放资源就加上 units，未释放时交由作业类型决定应加还是应减。",
+    "decision": "回归测试",
+    "symbol": "available_after",
+    "parameters": [
+      [
+        "remaining",
+        "i32"
+      ],
+      [
+        "units",
+        "i32"
+      ],
+      [
+        "released",
+        "bool"
+      ]
+    ],
+    "result": "i64",
+    "args": [
+      9,
+      -9,
+      false
+    ]
+  },
+  {
+    "id": "84a6f87759c31f1b524aca33",
+    "project": "tide_chart",
+    "requirement": "At ebb add the signed correction to level. The other phase uses a locally chosen direction for the correction.",
+    "decision": "Boundary test",
+    "symbol": "port_level",
+    "parameters": [
+      [
+        "level",
+        "i16"
+      ],
+      [
+        "correction",
+        "i16"
+      ],
+      [
+        "ebb",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      0,
+      10,
+      false
+    ]
+  },
+  {
+    "id": "66040db7a14a3054c0769cd1",
+    "project": "chores",
+    "requirement": "双方同意且排班不冲突时，换班一定获准。双方未同意的一律拒绝。双方同意但有冲突时，另交排班部决定。",
+    "decision": "回归测试",
+    "symbol": "may_swap",
+    "parameters": [
+      [
+        "both_agree",
+        "bool"
+      ],
+      [
+        "conflict",
+        "bool"
+      ],
+      [
+        "supervisor",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "id": "033355da3944f188198514fe",
+    "project": "strata",
+    "requirement": "岩性字段按 UTF-8 存储，长度小于 capacity 字节的都能装入，超过的都装不下，等长时是否占用结束位随钻机而异。",
+    "decision": "回归测试",
+    "symbol": "fits_log",
+    "parameters": [
+      [
+        "capacity",
+        "u32"
+      ],
+      [
+        "lithology",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      5,
+      "shale"
+    ]
+  },
+  {
+    "id": "036b3dc050b78c357fd727b3",
+    "project": "rail_dispatch",
+    "requirement": "If time was recovered, deduct the signed minutes from delay. Otherwise consult the dispatcher’s incident code to decide between addition and subtraction.",
+    "decision": "Boundary test",
+    "symbol": "revised_delay",
+    "parameters": [
+      [
+        "delay",
+        "i16"
+      ],
+      [
+        "minutes",
+        "i16"
+      ],
+      [
+        "recovered",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      -5,
+      8,
+      false
+    ]
+  },
+  {
+    "id": "a3e54e8d3d460920f56c2410",
+    "project": "weather_balloon",
+    "requirement": "气象气球放飞前仪器必须校准。仅在夜间才额外要求定位信标，白天不强制。上述要求都达到后还需等气象台许可。",
+    "decision": "回归测试",
+    "symbol": "can_launch",
+    "parameters": [
+      [
+        "calibrated",
+        "bool"
+      ],
+      [
+        "daylight",
+        "bool"
+      ],
+      [
+        "beacon",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "id": "5eb2791c05a1b3f678b8ac60",
+    "project": "strata",
+    "requirement": "岩芯记录用一字节表示岩性字段长度。字段原文按 UTF-8 计，长度位与内容必须共同装入 capacity 字节，能放下则返回真。",
+    "decision": "回归测试",
+    "symbol": "fits_log",
+    "parameters": [
+      [
+        "capacity",
+        "u32"
+      ],
+      [
+        "lithology",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      5,
+      "clay"
+    ]
+  },
+  {
+    "id": "150fbf025bd3cefc941f065c",
+    "project": "chores",
+    "requirement": "Without supervisor clearance a shift swap cannot happen unless both workers agree and there is no conflict. Clearance permits a review even then. The scheduler has the final say on all swaps that clear the prerequisites.",
+    "decision": "Boundary test",
+    "symbol": "may_swap",
+    "parameters": [
+      [
+        "both_agree",
+        "bool"
+      ],
+      [
+        "conflict",
+        "bool"
+      ],
+      [
+        "supervisor",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      true,
+      false
+    ]
+  },
+  {
+    "id": "d63d5f366ccf5071000f5224",
+    "project": "volunteer",
+    "requirement": "白班志愿者参加说明会即可上岗。所有夜班安排都需要另外审批。未经说明不得值白班。",
+    "decision": "回归测试",
+    "symbol": "can_assign",
+    "parameters": [
+      [
+        "mentor",
+        "bool"
+      ],
+      [
+        "briefed",
+        "bool"
+      ],
+      [
+        "overnight",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      false,
+      true,
+      false
+    ]
+  },
+  {
+    "id": "30e8859c3820f535253a02ef",
+    "project": "tide_chart",
+    "requirement": "潮位计算直接使用有符号修正值。退潮时从原潮位减去修正值，其他时候加上修正值。",
+    "decision": "回归测试",
+    "symbol": "port_level",
+    "parameters": [
+      [
+        "level",
+        "i16"
+      ],
+      [
+        "correction",
+        "i16"
+      ],
+      [
+        "ebb",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      0,
+      -6,
+      true
+    ]
+  },
+  {
+    "id": "c6e2316e7e91d791c1431f8b",
+    "project": "lens_grinder",
+    "requirement": "镜片磨边按有符号修边量计算。内沿半径等于公称值减修边量，外沿半径等于公称值加修边量，inside 标记内沿。",
+    "decision": "回归测试",
+    "symbol": "trim_radius",
+    "parameters": [
+      [
+        "inside",
+        "bool"
+      ],
+      [
+        "nominal",
+        "i32"
+      ],
+      [
+        "trim",
+        "i16"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      true,
+      40,
+      -2
+    ]
+  },
+  {
+    "id": "5d39ff40ec2f2ae18b5e077b",
+    "project": "trailhead",
+    "requirement": "步道小屏用 UTF-8 存放原始路牌文字，每个标准字号框最多存 9 字节。仅当标准框装不下时才切小字号，装不下必切。",
+    "decision": "回归测试",
+    "symbol": "use_small_font",
+    "parameters": [
+      [
+        "caption",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "东入口"
+    ]
+  },
+  {
+    "id": "c4f6b601dc72da86a0d93029",
+    "project": "lens_grinder",
+    "requirement": "For the outside edge add the signed trim to nominal radius. Inside-edge correction depends on the selected grinding wheel.",
+    "decision": "Boundary test",
+    "symbol": "trim_radius",
+    "parameters": [
+      [
+        "inside",
+        "bool"
+      ],
+      [
+        "nominal",
+        "i32"
+      ],
+      [
+        "trim",
+        "i16"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      false,
+      30,
+      -8
+    ]
+  },
+  {
+    "id": "7891b49c7f0d25ca28ac731d",
+    "project": "weather_balloon",
+    "requirement": "气象气球放飞前仪器必须校准。仅在夜间才额外要求定位信标，白天不强制。上述要求都达到后还需等气象台许可。",
+    "decision": "回归测试",
+    "symbol": "can_launch",
+    "parameters": [
+      [
+        "calibrated",
+        "bool"
+      ],
+      [
+        "daylight",
+        "bool"
+      ],
+      [
+        "beacon",
+        "bool"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      true,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "25fad91f07ba54c20d783605",
+    "project": "cargo",
+    "requirement": "仅接受 ceiling 为 10 到 100 的运单。对这些运单，唛头按 UTF-8 字节数大于 ceiling 报超长，其余不报。",
+    "decision": "回归测试",
+    "symbol": "mark_too_long",
+    "parameters": [
+      [
+        "mark",
+        "&str"
+      ],
+      [
+        "ceiling",
+        "u16"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "仓库",
+      9
+    ]
+  },
+  {
+    "id": "42a5a35b5b1d6f708b80ba5a",
+    "project": "rail_dispatch",
+    "requirement": "If time was recovered, deduct the signed minutes from delay. Otherwise consult the dispatcher’s incident code to decide between addition and subtraction.",
+    "decision": "Boundary test",
+    "symbol": "revised_delay",
+    "parameters": [
+      [
+        "delay",
+        "i16"
+      ],
+      [
+        "minutes",
+        "i16"
+      ],
+      [
+        "recovered",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      1,
+      4,
+      true
+    ]
+  },
+  {
+    "id": "fbd28c453e039f4be6162921",
+    "project": "rail_dispatch",
+    "requirement": "列车报点只接受 5 的整数倍作为调整分钟数。合法记录中，追回时间减 minutes，未追回时间加 minutes，均以 delay 为初值。",
+    "decision": "回归测试",
+    "symbol": "revised_delay",
+    "parameters": [
+      [
+        "delay",
+        "i16"
+      ],
+      [
+        "minutes",
+        "i16"
+      ],
+      [
+        "recovered",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      9,
+      -4,
+      false
+    ]
+  },
+  {
+    "id": "b34d4e333dc6dbeeefe2871d",
+    "project": "tide_chart",
+    "requirement": "At ebb add the signed correction to level. The other phase uses a locally chosen direction for the correction.",
+    "decision": "Boundary test",
+    "symbol": "port_level",
+    "parameters": [
+      [
+        "level",
+        "i16"
+      ],
+      [
+        "correction",
+        "i16"
+      ],
+      [
+        "ebb",
+        "bool"
+      ]
+    ],
+    "result": "i32",
+    "args": [
+      7,
+      -7,
+      true
+    ]
+  },
+  {
+    "id": "f6c8e3423736de26dfd9e7cb",
+    "project": "trailhead",
+    "requirement": "Hiking kiosks pick the small font for UTF-8 captions of at least nine bytes. Use the regular font below that.",
+    "decision": "Boundary test",
+    "symbol": "use_small_font",
+    "parameters": [
+      [
+        "caption",
+        "&str"
+      ]
+    ],
+    "result": "bool",
+    "args": [
+      "↑North"
+    ]
+  }
+]

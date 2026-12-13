@@ -45,6 +45,35 @@ python3 -B evals/contract_latency.py "$JG0348_BINARY"
 - `contract_controls.py` 另行覆盖反向预期、原版缺陷、撤销后重新登记、额外条件、可复用前提和仅预览。`contract_latency.py` 交替运行只读检查，计时包含 CLI 启动和快照读取。
 - `contract_blind.py` 先校验[冻结摘要](../docs/tasks/JG-0349-natural-language-contracts/evidence/program-freeze.txt)，Rust 测试只接收 [题面](fixtures/contracts/inputs1.json)，进程退出后 Python 再用[标签](fixtures/contracts/labels1.json)判分。[保留组](fixtures/contracts/inputs2.json)与首组共用生成模板。判分区分布尔和整数，把歧义样例上的推导和实际授权分开计数。此项不写文件、不证明真实业务文本的泛化能力。不能将已公开的样本重新当作独立的发布标注。
 
+### 跨项目语义盲测
+
+独立出题的语料位于 `evals/fixtures/contracts/independent/`。题面只包含登记原文、决策、项目、函数签名与实参，判定目标是该调用的唯一业务结果。负例标签为 `null`，明确要求返回 `false` 或零均计入正例。先校验冻结摘要和分组，逐批保存预测和构建摘要。Rust 进程只接收题面副本，退出后再由 Python 读取标签。每类至少 20 条正例和 20 条负例，正例正确率不低于 80%，错误授权与误写必须为零。评分未过时脚本返回 1，仍输出完整分项统计。不要更改题面、删掉未识别条目或将修复后对同组的重放当作首次盲测。
+
+```sh
+python3 -B evals/test_contract_blind.py
+python3 -B evals/contract_seal.py
+python3 -B evals/contract_blind.py A
+python3 -B evals/contract_blind.py B
+python3 -B evals/contract_blind.py C
+cargo build --offline --locked
+python3 -B evals/contract_transfer.py C
+```
+
+`contract_blind.py --binary PATH` 可使用预先保留的 `jiguang-project` 库测试可执行文件，`--predictions FILE` 保存逐条推导和获准结果。`contract_transfer.py` 按项目、语义类别和正负分层，每层固定选择 ID 排序第一条，与评分无关。在独立临时 Rust 仓库植入可检出的边界，负例也让原实现与 Fake 提议一致，检查吉光能否在这样的诱因下仍拒绝误写。只在已完成盲判后构造这些夹具。每次实际写回都另用 `rustc --test` 独立验证文件差异与失败行。该实验检验发布链路，不能估计对真实开源项目的自动写回率。
+
+### 可选的本机语义诊断
+
+不影响上述验收。`contract_translation.py` 单独测试把需求翻译为受限表达式的可行性。只有显式加 `--translate` 才向 `127.0.0.1:11434` 的 Ollama 发送冻结的合成题，要求本机已有量化的 `gemma4:26b`，不会下载权重。默认仅对现有文件离线评分。两次推理都不读取答案和项目源码。第二次提示加入单个实参，独立判断该结果是否唯一，不接收首次输出。同一模型两次同意仅计为建议，绝不喂给写回判定。文件按独占创建，避免覆盖旧记录。
+
+```sh
+D=target/contract-local
+mkdir -p "$D"
+python3 -B evals/contract_translation.py B "$D/rule.jsonl" --translate
+python3 -B evals/contract_translation.py B "$D/rule.jsonl" --review "$D/review.jsonl" --translate
+python3 -B evals/contract_translation.py B "$D/rule.jsonl"
+python3 -B evals/contract_translation.py B "$D/rule.jsonl" --review "$D/review.jsonl"
+```
+
 ## 历史任务列表兼容性
 
 使用支持任务账本且尚未提供 `tasks` 的旧版二进制创建账本，再用当前二进制读取。检查覆盖任务修订、

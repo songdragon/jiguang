@@ -430,3 +430,179 @@ fn conflicting_exact_evidence_cannot_be_overruled_by_a_derivation() {
         assert_eq!(a.expected, "conflict");
     }
 }
+
+#[test]
+fn typed_byte_measures_preserve_interval_polarity_and_framing() {
+    let mut q = question(
+        "Reserve 1 byte for the terminator. A UTF-8 key passes if and only if its total is at most capacity bytes.",
+        "valid_key",
+        &[("capacity", "u16"), ("key", "&str")],
+        json!([4, "树"]),
+        "bool",
+    );
+    assert_eq!(outcome(&q), true);
+    q.args[0] = json!(3);
+    assert_eq!(outcome(&q), false);
+    q.requirement = q.requirement.replace("its total is", "it occupies");
+    assert!(outcome(&q).is_null());
+    q.requirement = "Clip exactly when the UTF-8 key exceeds capacity bytes.".into();
+    q.symbol = "needs_truncation".into();
+    assert_eq!(outcome(&q), false);
+    q.args[1] = json!("树x");
+    assert_eq!(outcome(&q), true);
+    for bad in [
+        "Clip exactly when the key exceeds capacity bytes.",
+        "Clip exactly when the UTF-8 key exceeds capacity bytes. Normalize first.",
+        "Clip exactly when the UTF-8 display exceeds capacity bytes.",
+        "Clip exactly when the UTF-8 key exceeds 4 bytes.",
+    ] {
+        q.requirement = bad.into();
+        assert!(outcome(&q).is_null());
+    }
+    let mut q = question(
+        "A key passes the raw UTF-8 length gate if and only if it occupies exactly 3 bytes.",
+        "valid_key",
+        &[("key", "&str")],
+        json!(["树"]),
+        "bool",
+    );
+    assert_eq!(outcome(&q), true);
+    q.args[0] = json!("ab");
+    assert_eq!(outcome(&q), false);
+    q.requirement = "A UTF-8 key passes at least 3 bytes.".into();
+    assert!(outcome(&q).is_null());
+    q.requirement.push_str(" Reject all shorter ones.");
+    assert_eq!(outcome(&q), false);
+    q.requirement = q.requirement.replace("shorter", "longer");
+    assert!(outcome(&q).is_null());
+}
+
+#[test]
+fn permission_combines_predicates_without_strengthening_implications() {
+    let mut q = question(
+        "Deploy is permitted only if approved and not frozen.",
+        "may_deploy",
+        &[("frozen", "bool"), ("approved", "bool")],
+        json!([false, true]),
+        "bool",
+    );
+    assert!(outcome(&q).is_null());
+    q.args[0] = json!(true);
+    assert_eq!(outcome(&q), false);
+    q.requirement = "Deploy is permitted if approved or frozen.".into();
+    assert_eq!(outcome(&q), true);
+    q.args = vec![json!(false), json!(false)];
+    assert!(outcome(&q).is_null());
+    q.requirement = "Deploy is denied if frozen or not approved.".into();
+    assert_eq!(outcome(&q), false);
+    q.requirement = "Deploy is permitted if approved or frozen and not approved.".into();
+    assert!(outcome(&q).is_null());
+    q.requirement = "Deploy is permitted if approved or frozen. Except on holidays.".into();
+    assert!(outcome(&q).is_null());
+    q.requirement = "只有 approved 与未 frozen 才允许 deploy。".into();
+    assert_eq!(outcome(&q), false);
+    q.requirement = "Export is permitted only if approved and not frozen.".into();
+    assert!(outcome(&q).is_null());
+}
+
+#[test]
+fn one_sided_signed_change_never_invents_the_other_branch() {
+    let mut q = question(
+        "When shifted, subtract drift from start. Otherwise unspecified.",
+        "calibrate",
+        &[("drift", "i8"), ("shifted", "bool"), ("start", "i16")],
+        json!([-9, true, 7]),
+        "i32",
+    );
+    assert_eq!(outcome(&q), 16);
+    q.args[1] = json!(false);
+    assert!(outcome(&q).is_null());
+    q.requirement = "shifted 为假时返回 start 加上 drift，否则返回 start 减去 drift。".into();
+    assert_eq!(outcome(&q), -2);
+    q.args[1] = json!(true);
+    assert_eq!(outcome(&q), 16);
+    q.requirement = "When shifted, subtract drift from start, otherwise add start to drift.".into();
+    assert!(outcome(&q).is_null());
+    q.requirement = "When shifted, subtract drift from start. Round the result.".into();
+    assert!(outcome(&q).is_null());
+    q.requirement =
+        "When shifted, subtract drift from start, otherwise subtract drift from start.".into();
+    q.args[2] = json!(32767);
+    q.result = "i16".into();
+    assert!(outcome(&q).is_null());
+}
+
+#[test]
+fn bind_complete_names_and_preserve_output_polarity() {
+    let mut q = question(
+        "When is refund, subtract service fee from subtotal. Otherwise unspecified.",
+        "adjust",
+        &[
+            ("is_refund", "bool"),
+            ("subtotal", "i32"),
+            ("service_fee", "i32"),
+        ],
+        json!([true, 12, -3]),
+        "i32",
+    );
+    assert_eq!(outcome(&q), 15);
+    q.requirement = q.requirement.replace("service fee", "fee");
+    assert!(outcome(&q).is_null());
+    let mut q = question(
+        "A UTF-8 key passes if and only if it occupies exactly three bytes.",
+        "valid_other",
+        &[("key", "&str")],
+        json!(["树"]),
+        "bool",
+    );
+    assert!(outcome(&q).is_null());
+    q.symbol = "key_valid".into();
+    assert_eq!(outcome(&q), true);
+    q.requirement = "key 的 UTF-8 长度至少三字节时通过，否则拒绝。".into();
+    assert_eq!(outcome(&q), true);
+    q.requirement = "UTF-8 长度至少三字节时通过，否则拒绝。".into();
+    assert!(outcome(&q).is_null());
+}
+
+#[test]
+fn compound_subjects_and_diagnostics_do_not_supply_missing_facts() {
+    let mut q = question(
+        "A batch code passes the raw UTF-8 length gate if and only if it occupies fewer than 5 bytes.",
+        "batch_ok",
+        &[("code", "&str")],
+        json!(["📦"]),
+        "bool",
+    );
+    assert_eq!(outcome(&q), true);
+    q.args[0] = json!("📦a");
+    assert_eq!(outcome(&q), false);
+    for subject in ["code", "badge code", "batch badge code"] {
+        q.requirement =
+            format!("A {subject} passes if and only if its UTF-8 length is fewer than 5 bytes.");
+        assert!(outcome(&q).is_null());
+        let c = q.candidate();
+        assert!(c.interpretation.unresolved[0].contains("Incomplete byte rule"));
+    }
+    q.requirement = "A batch code is short.".into();
+    assert!(q.candidate().interpretation.unresolved[0].contains("encoding"));
+    for (symbol, params, result, reason) in [
+        ("may_start", vec![("ready", "bool")], "bool", "permission"),
+        (
+            "apply",
+            vec![("score", "i16"), ("step", "i16"), ("reverse", "bool")],
+            "i16",
+            "arithmetic",
+        ),
+    ] {
+        let q = question(
+            "Depends on a separate policy.",
+            symbol,
+            &params,
+            json!([]),
+            result,
+        );
+        let c = q.candidate();
+        assert!(c.interpretation.unresolved[0].contains(reason));
+        assert!(c.interpretation.premises.is_empty());
+    }
+}

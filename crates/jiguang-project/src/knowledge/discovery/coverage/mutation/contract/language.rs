@@ -1,10 +1,14 @@
 //! Derive one result from complete registered clauses and a typed call.
 //! The parser never sees the implementation, mutation or proposed expectation.
+mod change;
+mod length;
+mod lex;
 mod parse;
+mod permission;
 mod premises;
-use premises::{PartialRule, Premise};
 mod roles;
 use super::*;
+use premises::{PartialRule, Premise};
 use serde_json::Value;
 
 #[derive(Debug, Serialize, Clone, Copy, PartialEq, Eq)]
@@ -50,21 +54,13 @@ impl Direction {
 #[serde(rename_all = "snake_case")]
 enum Meaning {
     RequiresReview(PartialRule),
-    Bytes {
-        limit: u64,
-        inclusive: bool,
-        direction: Direction,
-    },
+    Length(length::Length),
+    Change(change::Change),
+    Permission(permission::Permission),
     Condition {
         flag: usize,
         stock: Option<(usize, usize)>,
         direction: Direction,
-    },
-    Adjustment {
-        base: usize,
-        change: usize,
-        flag: usize,
-        subtract_when_true: bool,
     },
 }
 
@@ -72,32 +68,18 @@ impl Meaning {
     fn family(&self) -> Family {
         match self {
             Self::RequiresReview(_) => Family::Reviewed,
-            Self::Bytes { .. } => Family::Bytes,
-            Self::Condition { .. } => Family::Necessary,
-            Self::Adjustment { .. } => Family::Branch,
+            Self::Length(_) => Family::Bytes,
+            Self::Condition { .. } | Self::Permission(_) => Family::Necessary,
+            Self::Change(_) => Family::Branch,
         }
     }
 
     fn evaluate(&self, args: &[Value], output: &str) -> Option<(Value, String)> {
         match *self {
             Self::RequiresReview(ref rule) => rule.evaluate(args, output),
-            Self::Bytes {
-                limit,
-                inclusive,
-                direction,
-            } => {
-                let size = u64::try_from(args.first()?.as_str()?.len()).ok()?;
-                let valid = if inclusive {
-                    size <= limit
-                } else {
-                    size < limit
-                };
-                let op = if inclusive { "<=" } else { "<" };
-                Some((
-                    direction.consequence(valid)?,
-                    format!("UTF-8 byte count {size} {op} {limit} is {valid}"),
-                ))
-            }
+            Self::Length(ref rule) => rule.evaluate(args),
+            Self::Change(ref rule) => rule.evaluate(args, output),
+            Self::Permission(ref rule) => rule.evaluate(args),
             Self::Condition {
                 flag,
                 stock,
@@ -116,24 +98,6 @@ impl Meaning {
                         "args[{flag}]={signed}, required condition={predicate}, direction={direction:?}"
                     ),
                 ))
-            }
-            Self::Adjustment {
-                base,
-                change,
-                flag,
-                subtract_when_true,
-            } => {
-                let x = binding::integer(args.get(base)?)?;
-                let y = binding::integer(args.get(change)?)?;
-                let subtract = args.get(flag)?.as_bool()? == subtract_when_true;
-                let (op, total) = if subtract {
-                    ("-", x.checked_sub(y)?)
-                } else {
-                    ("+", x.checked_add(y)?)
-                };
-                let value = Value::from(i64::try_from(total).ok()?);
-                binding::fits(output, &value)
-                    .then(|| (value, format!("{x} {op} {y} = {total} ({output})")))
             }
         }
     }

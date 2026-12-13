@@ -1,0 +1,602 @@
+{
+  "00f48fc824485caf825fb807": [
+    "branch",
+    12,
+    "mirrored=true，0 - (-12) = 12。"
+  ],
+  "03be4a3ff01eb76da28f45a7": [
+    "bytes",
+    null,
+    "原串 5 字节，NFC 后 4 字节，是否做规范化未知，影响 = 5。"
+  ],
+  "0c8f422a644aea588f4153b1": [
+    "branch",
+    13,
+    "added=false，5 - (-8) = 13。"
+  ],
+  "140546dc4ea5c45503acb912": [
+    "necessary",
+    false,
+    "必要条件 (ticket=1|artist=1)&age_ok=0 为 0，必须拒绝。"
+  ],
+  "156a77ab3e96d41145974a19": [
+    "bytes",
+    null,
+    "恰好 4 字节，未给出收集器决定。"
+  ],
+  "16dfeee9828dcdb5fe501917": [
+    "bytes",
+    null,
+    "原文 3 字节，width=65 在定义域外。"
+  ],
+  "1a33c5a5cf4256c4f936d35e": [
+    "bytes",
+    null,
+    "原文 5 字节，长度合格，名册中是否登记未知。"
+  ],
+  "1e6831b34986a350b37d0f1f": [
+    "necessary",
+    true,
+    "充分条件 proofed=0|paid=1 为 1，必须允许。"
+  ],
+  "204983e752ca35dbbfe13c7a": [
+    "necessary",
+    null,
+    "必要条件 proofed=1 为 1，充分条件 proofed=1&paid=0 为 0，允许和拒绝均相容。"
+  ],
+  "228cef547bf824ce3e3183c5": [
+    "branch",
+    null,
+    "annul=false，导出格式不明，加减分别得 3 和 9。"
+  ],
+  "24beb84b62c9a53949f2f813": [
+    "necessary",
+    null,
+    "必要条件 cooled=1&(sampled=0|rush=1) 为 1，允许和拒绝均相容。"
+  ],
+  "297f3de038e665525fd972e4": [
+    "branch",
+    2,
+    "boost=false，-7 - (-9) = 2。"
+  ],
+  "2a3096b07c661bc7a0cb1f0a": [
+    "bytes",
+    null,
+    "未指定长度单位。按码点为 3，按 UTF-8 字节为 6，对 <= 4 的结论不同。"
+  ],
+  "2b74f375c0167aed50b219c4": [
+    "necessary",
+    null,
+    "充分条件 cooled=1&sampled=1&!rush=1 为 0，必要条件 (cooled=1&sampled=1)|rush=1 为 1，允许和拒绝均相容。"
+  ],
+  "2da562dab1a02b6eacdc4492": [
+    "necessary",
+    false,
+    "必要条件 (ticket=0|artist=0)&age_ok=1 为 0，必须拒绝。"
+  ],
+  "2f5b8ee214b6f4ba4273e2b0": [
+    "bytes",
+    true,
+    "UTF-8 长度 5 字节，5 >= 5 为 true。"
+  ],
+  "2f986de93a862d8b7b9375f3": [
+    "necessary",
+    null,
+    "必要条件 (ticket=0|artist=1)&age_ok=1 为 1，允许和拒绝均相容。"
+  ],
+  "30236f8ea780d0a6b98ed49e": [
+    "branch",
+    null,
+    "added=true，入站计算未指定，加减分别得 -3 和 3。"
+  ],
+  "32cddbdce0c9c0930e90dece": [
+    "necessary",
+    false,
+    "必要条件 cooled=0&(sampled=0|rush=1) 为 0，必须拒绝。"
+  ],
+  "33b59c3fec1ad8a45cd5535b": [
+    "branch",
+    null,
+    "mirrored=false，骨架版本未知，加减分别得 16 和 -6。"
+  ],
+  "34437463474eb30668db7e2b": [
+    "necessary",
+    null,
+    "必要条件 current=1&!recalled=0 为 1，允许和拒绝均相容。"
+  ],
+  "3923e6401406156be58340a3": [
+    "branch",
+    null,
+    "boost=true，增益预设未知，加减分别得 0 和 -2。"
+  ],
+  "3a7cb0a77f170cd632bd1542": [
+    "necessary",
+    null,
+    "充分条件 artist=0&age_ok=1 为 0，必要条件 age_ok=1 为 1，允许和拒绝均相容。"
+  ],
+  "3bc05fc26a5ae1d8487b023d": [
+    "branch",
+    null,
+    "mirrored=false，坐标低于允许下界。"
+  ],
+  "3d093e9f089aae4a02294995": [
+    "branch",
+    null,
+    "boost=true，增益预设未知，加减分别得 23 和 61。"
+  ],
+  "3dcd036ddbb08a4fc333c7c9": [
+    "bytes",
+    null,
+    "未指定长度单位。按码点为 1，按 UTF-8 字节为 4，对 >= 4 的结论不同。"
+  ],
+  "3e0a3c7fcb1c785d3dd9026b": [
+    "necessary",
+    null,
+    "必要条件 paid=1 为 1，允许和拒绝均相容。"
+  ],
+  "3fc694795332b438b4ca6c12": [
+    "bytes",
+    null,
+    "原文 5 字节，去尾空格后为 2，固件选项未知。"
+  ],
+  "4673438a20ca5e032829c44c": [
+    "bytes",
+    true,
+    "UTF-8 长度 3 字节，3 < 4 为 true。"
+  ],
+  "4dcf72711a2dbc915601a48c": [
+    "branch",
+    -17,
+    "preheat=false，-12 - (5) = -17。"
+  ],
+  "4ee857070baef75a29e312c0": [
+    "necessary",
+    null,
+    "必要条件 (member=0|guest=1)&booked=1 为 1，允许和拒绝均相容。"
+  ],
+  "53d3ff0969b167a628843e7f": [
+    "branch",
+    null,
+    "preheat=false，其它工序模式未知，加减分别得 20 和 2。"
+  ],
+  "54f3acc3c1aabba567546d79": [
+    "bytes",
+    false,
+    "UTF-8 长度 4 字节，4 >= 5 为 false。"
+  ],
+  "570ce9b1274740f9873ba77a": [
+    "necessary",
+    true,
+    "充分条件 current=1&!recalled=0 为 1，必须允许。"
+  ],
+  "59565723049062d30d7e1912": [
+    "necessary",
+    false,
+    "充分条件 cooled=0&sampled=1&!rush=0 为 0，必要条件 (cooled=0&sampled=1)|rush=0 为 0，必须拒绝。"
+  ],
+  "5de69ebb10dd67a841c88859": [
+    "branch",
+    null,
+    "preheat=true，设定值 9 小于 10，超出标定范围。"
+  ],
+  "5f51bfafaa82602ebd09a2bf": [
+    "bytes",
+    null,
+    "恰好 3 字节，未给出收集器决定。"
+  ],
+  "610157ed1fd071ebf676ed0a": [
+    "branch",
+    -3,
+    "annul=false，8 + (-11) = -3。"
+  ],
+  "65aa2bf6150bad5bbac974d3": [
+    "necessary",
+    null,
+    "充分条件 member=0|(guest=0&booked=1) 为 0，允许和拒绝均相容。"
+  ],
+  "69a22abea642d0391a74feeb": [
+    "bytes",
+    null,
+    "原文 5 字节，去尾空格后为 4，固件选项未知。"
+  ],
+  "6b5471ddeb3ab80fc02a3fd2": [
+    "necessary",
+    true,
+    "充分条件 member=1|(guest=0&booked=0) 为 1，必须允许。"
+  ],
+  "6d6c27ff6e0b9f1db8253aa2": [
+    "branch",
+    6,
+    "preheat=true，6 + (0) = 6。"
+  ],
+  "7050e03b25f05d93d550a521": [
+    "branch",
+    null,
+    "added=true，站点口径未给出，加减分别得 49 和 35。"
+  ],
+  "705bb2d4a583b15f8911d63a": [
+    "branch",
+    -3,
+    "mirrored=true，10 - (13) = -3。"
+  ],
+  "71a4be255f37178d95ede451": [
+    "necessary",
+    false,
+    "必要条件 (member=1|guest=0)&booked=0 为 0，必须拒绝。"
+  ],
+  "725c33fbac5c8d0878fe0a4a": [
+    "branch",
+    null,
+    "annul=true，导出格式不明，加减分别得 10 和 -8。"
+  ],
+  "73b0f12ea5b94188d4319094": [
+    "branch",
+    null,
+    "mirrored=false，骨架版本未知，加减分别得 -5 和 1。"
+  ],
+  "7506b5569949c28b9411939c": [
+    "branch",
+    0,
+    "preheat=true，-4 + (4) = 0。"
+  ],
+  "75bcae00c9a0f7a9dc359e7f": [
+    "branch",
+    0,
+    "annul=true，-5 - (-5) = 0。"
+  ],
+  "78d558f59097429e2e039c0a": [
+    "necessary",
+    true,
+    "充分条件 member=0|(guest=1&booked=1) 为 1，必须允许。"
+  ],
+  "78df7acddbeaa6283480a874": [
+    "necessary",
+    null,
+    "充分条件 cooled=0&sampled=0&!rush=1 为 0，必要条件 (cooled=0&sampled=0)|rush=1 为 1，允许和拒绝均相容。"
+  ],
+  "7b047c5398d0c90ebaeb4226": [
+    "necessary",
+    null,
+    "充分条件 current=0&!recalled=0 为 0，允许和拒绝均相容。"
+  ],
+  "7b1beb7ffe5855a3cc117efb": [
+    "necessary",
+    true,
+    "充分条件 cooled=1&sampled=1&!rush=0 为 1，必要条件 (cooled=1&sampled=1)|rush=0 为 1，必须允许。"
+  ],
+  "7c987ec4ba3905c9c6cf7d54": [
+    "bytes",
+    true,
+    "UTF-8 长度 4 字节，4 >= 4 为 true。"
+  ],
+  "7cac83fc3233d7e0aa790920": [
+    "bytes",
+    false,
+    "UTF-8 长度 7 字节，7 <= 6 为 false。"
+  ],
+  "7caf702cb28ff0a937bf2f63": [
+    "necessary",
+    null,
+    "充分条件 current=0&!recalled=1 为 0，允许和拒绝均相容。"
+  ],
+  "7e5842091dd21982e2919e2f": [
+    "bytes",
+    null,
+    "恰好 6 字节，缺少版别规则。"
+  ],
+  "7f0d5e07b7fd05955aef7ba8": [
+    "bytes",
+    false,
+    "UTF-8 长度 6 字节，6 = 5 为 false。"
+  ],
+  "8070426abf5bfe069504e573": [
+    "necessary",
+    false,
+    "必要条件 current=0&!recalled=0 为 0，必须拒绝。"
+  ],
+  "81c693d7632edea4140ba40d": [
+    "bytes",
+    true,
+    "UTF-8 长度 6 字节，6 >= 6 为 true。"
+  ],
+  "8342e7c4585839b3ecb2cbe1": [
+    "branch",
+    null,
+    "added=true，入站计算未指定，加减分别得 -1 和 -3。"
+  ],
+  "86ac42f6b7df8ca7aa9748f8": [
+    "bytes",
+    true,
+    "UTF-8 长度 3 字节，3 >= 3 为 true。"
+  ],
+  "89901b02e9741a7d8b23006e": [
+    "branch",
+    -12,
+    "added=false，-5 - (7) = -12。"
+  ],
+  "8cbd83b79eeef800e381f730": [
+    "necessary",
+    null,
+    "必要条件 proofed=1&paid=1 为 1，允许和拒绝均相容。"
+  ],
+  "8e13d0a37d9056c02fc02b13": [
+    "branch",
+    null,
+    "boost=false，按键接线未知，加减分别得 -8 和 4。"
+  ],
+  "8fcae69fabcdeb6ce42f63b3": [
+    "bytes",
+    true,
+    "UTF-8 长度 5 字节，5 = 5 为 true。"
+  ],
+  "90c61cd169c21f2cb11309c6": [
+    "necessary",
+    true,
+    "充分条件 artist=1&age_ok=1 为 1，必要条件 age_ok=1 为 1，必须允许。"
+  ],
+  "93387dc4302fa72d3cad66cc": [
+    "bytes",
+    null,
+    "未指定长度单位。按码点为 3，按 UTF-8 字节为 5，对 <= 4 的结论不同。"
+  ],
+  "935363c9dfca3d7ae70bb41a": [
+    "branch",
+    null,
+    "preheat=false，其它工序模式未知，加减分别得 -11 和 13。"
+  ],
+  "98bd9bf8cee7d7e8d271e458": [
+    "bytes",
+    null,
+    "未指定长度单位。按码点为 2，按 UTF-8 字节为 4，对 >= 4 的结论不同。"
+  ],
+  "9a054f90df94e78371a722c0": [
+    "necessary",
+    null,
+    "充分条件 artist=0&age_ok=1 为 0，必要条件 age_ok=1 为 1，允许和拒绝均相容。"
+  ],
+  "9aa51a7931599e95eb8bb9ad": [
+    "bytes",
+    false,
+    "UTF-8 长度 5 字节，5 > 5 为 false。"
+  ],
+  "9be965a14cfddcfedf778d68": [
+    "branch",
+    null,
+    "added=false，站点口径未给出，加减分别得 7 和 11。"
+  ],
+  "9d4e4ae9f2c667ab082c7747": [
+    "necessary",
+    null,
+    "必要条件 cooled=1&(sampled=1|rush=0) 为 1，允许和拒绝均相容。"
+  ],
+  "9fafe03fa8b707ed2828047a": [
+    "bytes",
+    false,
+    "UTF-8 长度 0 字节，0 > 0 为 false。"
+  ],
+  "a102b9d8387a7bd642d0d446": [
+    "bytes",
+    false,
+    "UTF-8 长度 2 字节，2 >= 3 为 false。"
+  ],
+  "a321fcf3352507772035d387": [
+    "branch",
+    128,
+    "boost=true，127 + (1) = 128。"
+  ],
+  "a5c4eac0cfc59bba08f88a7c": [
+    "bytes",
+    null,
+    "原文 5 字节，长度合格，名册中是否登记未知。"
+  ],
+  "a7a363ae818c977866b2936e": [
+    "branch",
+    0,
+    "added=false，3 - (3) = 0。"
+  ],
+  "ada806b43915c5833d5d5b50": [
+    "bytes",
+    false,
+    "UTF-8 长度 3 字节，3 >= 4 为 false。"
+  ],
+  "aee70fecdca6263b9ae4c48f": [
+    "branch",
+    1,
+    "mirrored=true，-2 - (-3) = 1。"
+  ],
+  "b17c5e44f3335d22dd0a3455": [
+    "bytes",
+    null,
+    "未指定长度单位。按码点为 2，按 UTF-8 字节为 6，对 > 3 的结论不同。"
+  ],
+  "b253070daf4e18f2d3b186cb": [
+    "branch",
+    null,
+    "annul=true，撤销规则未给出，加减分别得 -11 和 -7。"
+  ],
+  "b29daf24582585cecbd73e46": [
+    "bytes",
+    null,
+    "原串 5 字节，NFC 后 4 字节，是否做规范化未知，影响 = 5。"
+  ],
+  "b9297aaf85d558e1925131bc": [
+    "bytes",
+    true,
+    "UTF-8 长度 6 字节，6 <= 6 为 true。"
+  ],
+  "ba07d58df848d367113ea698": [
+    "necessary",
+    false,
+    "必要条件 proofed=0 为 0，充分条件 proofed=0&paid=0 为 0，必须拒绝。"
+  ],
+  "ba1e5d61fddabff340134bc5": [
+    "necessary",
+    true,
+    "充要条件 current=1&!recalled=0 为 1，必须允许。"
+  ],
+  "bb149763be1b8ecf7ca93418": [
+    "bytes",
+    null,
+    "原文 4 字节，头长 1 或 3 时总长为 5 或 7，机型未知。"
+  ],
+  "c2ae14d7d6da5a792d7a3d55": [
+    "necessary",
+    null,
+    "充分条件 proofed=0|paid=0 为 0，允许和拒绝均相容。"
+  ],
+  "c76923a75078d2f9bf1970d6": [
+    "bytes",
+    true,
+    "UTF-8 长度 6 字节，6 <= 6 为 true。"
+  ],
+  "c829aef7954aa18d2a4795ce": [
+    "necessary",
+    false,
+    "充分条件 artist=1&age_ok=0 为 0，必要条件 age_ok=0 为 0，必须拒绝。"
+  ],
+  "ca8ee08db59169cbe14d1bdc": [
+    "branch",
+    -15,
+    "annul=false，-14 + (-1) = -15。"
+  ],
+  "ca9afb1fcd09629fd3a51956": [
+    "bytes",
+    true,
+    "UTF-8 长度 4 字节，4 > 3 为 true。"
+  ],
+  "cb202cce3fe1bbbc60f227dc": [
+    "necessary",
+    null,
+    "充分条件 current=1&!recalled=1 为 0，允许和拒绝均相容。"
+  ],
+  "cc451130aaf74ee891248cd2": [
+    "necessary",
+    null,
+    "充分条件 member=0|(guest=1&booked=0) 为 0，允许和拒绝均相容。"
+  ],
+  "ccd78dffb69f5cbd5de4b1b7": [
+    "branch",
+    -27,
+    "mirrored=false，-20 + (-7) = -27。"
+  ],
+  "cdac20078de531d7ea0645d0": [
+    "bytes",
+    false,
+    "UTF-8 长度 7 字节，7 <= 6 为 false。"
+  ],
+  "d133f9e21074c2f2b26d8cdc": [
+    "necessary",
+    false,
+    "必要条件 cooled=1&(sampled=0|rush=0) 为 0，必须拒绝。"
+  ],
+  "d1e6c11d7cdbb089fa26ff09": [
+    "bytes",
+    null,
+    "原文 6 字节，width=7 在定义域外。"
+  ],
+  "d25ecdafec116ab5830e0d44": [
+    "bytes",
+    null,
+    "原文 3 字节，头长 1 或 3 时总长为 4 或 6，机型未知。"
+  ],
+  "d67dc38742786e68c2ef7c43": [
+    "necessary",
+    true,
+    "必要条件 proofed=1 为 1，充分条件 proofed=1&paid=1 为 1，必须允许。"
+  ],
+  "dacbe5963169f9cd4cbbd73e": [
+    "necessary",
+    null,
+    "必要条件 (member=1|guest=0)&booked=1 为 1，允许和拒绝均相容。"
+  ],
+  "dca3ca2d2c8c3cebf69c964e": [
+    "branch",
+    null,
+    "preheat=false，设定值 401 大于 400，超出标定范围。"
+  ],
+  "de94575837e57cd3dd0a4574": [
+    "branch",
+    7,
+    "annul=false，0 + (7) = 7。"
+  ],
+  "deb350cc711c1f8afe8dc75a": [
+    "necessary",
+    null,
+    "必要条件 (ticket=1|artist=0)&age_ok=1 为 1，允许和拒绝均相容。"
+  ],
+  "e018ba5a97922cc310665b63": [
+    "branch",
+    15,
+    "preheat=true，17 + (-2) = 15。"
+  ],
+  "e1ae1361f515c79c9b8c9a0c": [
+    "bytes",
+    null,
+    "恰好 6 字节，缺少版别规则。"
+  ],
+  "e1b709071ec426d5377f164e": [
+    "bytes",
+    false,
+    "UTF-8 长度 4 字节，4 < 4 为 false。"
+  ],
+  "e442e964df816155ededdb44": [
+    "branch",
+    null,
+    "boost=true，按键接线未知，加减分别得 8 和 -4。"
+  ],
+  "e5ac4b6b832b8a0dc32166d3": [
+    "necessary",
+    false,
+    "充要条件 current=1&!recalled=1 为 0，必须拒绝。"
+  ],
+  "e5f306c2e7ec1cd395af7aa3": [
+    "branch",
+    null,
+    "annul=true，撤销规则未给出，加减分别得 7 和 1。"
+  ],
+  "e8464517a7666e3f13f8cde6": [
+    "branch",
+    -6,
+    "boost=false，4 - (10) = -6。"
+  ],
+  "e9ad40554fd353c39ea5d310": [
+    "necessary",
+    false,
+    "必要条件 (member=0|guest=0)&booked=1 为 0，必须拒绝。"
+  ],
+  "eb6b5ca3eccfbfd524939178": [
+    "branch",
+    -6,
+    "added=true，2 + (-8) = -6。"
+  ],
+  "ef34daf973e5a583be2ebc0e": [
+    "necessary",
+    false,
+    "必要条件 proofed=0&paid=1 为 0，必须拒绝。"
+  ],
+  "f1f1012f97e044f5c622f1a4": [
+    "bytes",
+    false,
+    "UTF-8 长度 4 字节，4 >= 5 为 false。"
+  ],
+  "fb8c6d68fa12cfa2efee8423": [
+    "bytes",
+    null,
+    "未指定长度单位。按码点为 1，按 UTF-8 字节为 2，对 > 1 的结论不同。"
+  ],
+  "fc77d6fc7eb218a19f590fb9": [
+    "branch",
+    -120,
+    "boost=false，-128 - (-8) = -120。"
+  ],
+  "fe70ce0abb5dd04a122150d7": [
+    "branch",
+    null,
+    "mirrored=true，坐标高于允许上界。"
+  ],
+  "fff6cd73f7c1675dd09cf482": [
+    "bytes",
+    true,
+    "UTF-8 长度 5 字节，5 > 4 为 true。"
+  ]
+}

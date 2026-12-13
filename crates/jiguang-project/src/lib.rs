@@ -21,7 +21,7 @@ use store::{Store, err};
 pub use verify::Receipt;
 
 /// Bump when the set of authorized interpretations or their semantics change.
-pub const LANGUAGE_POLICY: &str = "bounded-contracts-v1";
+pub const LANGUAGE_POLICY: &str = "bounded-contracts-v2";
 
 pub struct Project {
     workspace: Workspace,

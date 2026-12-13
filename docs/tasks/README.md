@@ -2,7 +2,7 @@
 
 ## 当前状态
 
-当前版本见 [JG-0349 自然语言契约与离线验收](JG-0349-natural-language-contracts/README.md) 和 [操作与边界](../project-workbench.md)。三类自动解释在普通构建只展示推导结果。此前的设计与验收见 [JG-0348 业务契约与补测写回](JG-0348-business-contracts/README.md)、[JG-0347 真实模型自动补测对照](JG-0347-live-strengthen/README.md)、[JG-0346 给存活的变异补测试](JG-0346-strengthen-tests/README.md)、[JG-0345 变异测试](JG-0345-mutation-testing/README.md)、[JG-0344 单个测试的执行证据](JG-0344-runtime-evidence/README.md)、[JG-0343 行为、代码与测试的自动关联](JG-0343-behavior-discovery/README.md)、[JG-0342 工作台执行与交付可靠性](JG-0342-workbench-reliability/README.md)、[JG-0341 项目知识、同会话执行和复验](JG-0341-project-intelligence/README.md) 和 [JG-0340 项目工作台](JG-0340-project-workbench/README.md)。原有循环的证据见[已有结果与问题](current-status.md)。
+当前版本见 [JG-0349 自然语言契约与离线验收](JG-0349-natural-language-contracts/README.md) 和 [操作与边界](../project-workbench.md)。[跨项目独立盲测](JG-0349-natural-language-contracts/README.md#跨项目独立盲测)未通过，三类自动解释在普通构建只展示推导结果。此前的设计与验收见 [JG-0348 业务契约与补测写回](JG-0348-business-contracts/README.md)、[JG-0347 真实模型自动补测对照](JG-0347-live-strengthen/README.md)、[JG-0346 给存活的变异补测试](JG-0346-strengthen-tests/README.md)、[JG-0345 变异测试](JG-0345-mutation-testing/README.md)、[JG-0344 单个测试的执行证据](JG-0344-runtime-evidence/README.md)、[JG-0343 行为、代码与测试的自动关联](JG-0343-behavior-discovery/README.md)、[JG-0342 工作台执行与交付可靠性](JG-0342-workbench-reliability/README.md)、[JG-0341 项目知识、同会话执行和复验](JG-0341-project-intelligence/README.md) 和 [JG-0340 项目工作台](JG-0340-project-workbench/README.md)。原有循环的证据见[已有结果与问题](current-status.md)。
 
 ## 开发主题
 
