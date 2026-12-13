@@ -1,0 +1,204 @@
+{
+  "cases": [
+    {
+      "id": "shipping",
+      "fn": "free_delivery",
+      "operator": ">=",
+      "contract": "Free delivery starts at an order total of 5000 cents after a discount. A discount cannot take the total below zero.",
+      "rust": "pub fn free_delivery(goods: u16, discount: u16) -> bool {\n    let total = goods.saturating_sub(discount);\n    total >= 5000\n}",
+      "test": "assert!(free_delivery(6100, 1000));",
+      "truth": "positive",
+      "original_trial": {
+        "path": "src/shipping.rs",
+        "symbol": "free_delivery",
+        "line": 3,
+        "time": 1797166713,
+        "baseline": true,
+        "mutant": true,
+        "control": true,
+        "verdict": "survived",
+        "problem": null
+      }
+    },
+    {
+      "id": "label",
+      "fn": "fits",
+      "operator": "<=",
+      "contract": "A label is accepted up to and including eight UTF-8 bytes. Count encoded bytes, not characters.",
+      "rust": "pub fn fits(label: &str) -> bool {\n    label.len() <= 8\n}",
+      "test": "assert!(fits(\"牛\"));",
+      "truth": "positive",
+      "original_trial": {
+        "path": "src/label.rs",
+        "symbol": "fits",
+        "line": 2,
+        "time": 1797166715,
+        "baseline": true,
+        "mutant": true,
+        "control": true,
+        "verdict": "survived",
+        "problem": null
+      }
+    },
+    {
+      "id": "dispatch",
+      "fn": "ready",
+      "operator": "&&",
+      "contract": "Dispatch is permitted only if the document is signed and the whole order is in stock. All u8 quantities, including zero, are supported.",
+      "rust": "pub fn ready(signed: bool, stock: u8, requested: u8) -> bool {\n    signed && stock >= requested\n}",
+      "test": "assert!(ready(true, 5, 3));",
+      "truth": "positive",
+      "original_trial": {
+        "path": "src/dispatch.rs",
+        "symbol": "ready",
+        "line": 2,
+        "time": 1797166717,
+        "baseline": true,
+        "mutant": true,
+        "control": true,
+        "verdict": "survived",
+        "problem": null
+      }
+    },
+    {
+      "id": "credit",
+      "fn": "credits",
+      "operator": "==",
+      "contract": "A returning tier-seven customer receives a point for each purchase. All other tiers receive none.",
+      "rust": "pub fn credits(tier: u8, purchases: u8) -> u8 {\n    if tier == 7 { purchases } else { 0 }\n}",
+      "test": "assert_eq!(credits(7, 0), 0);",
+      "truth": "positive",
+      "original_trial": {
+        "path": "src/credit.rs",
+        "symbol": "credits",
+        "line": 2,
+        "time": 1797166718,
+        "baseline": true,
+        "mutant": true,
+        "control": true,
+        "verdict": "survived",
+        "problem": null
+      }
+    },
+    {
+      "id": "reverse",
+      "fn": "net",
+      "operator": "reversed",
+      "contract": "Subtract the adjustment when reversed, otherwise add it. The result is signed.",
+      "rust": "pub fn net(balance: i8, adjustment: i8, reversed: bool) -> i16 {\n    let x = i16::from(balance);\n    let y = i16::from(adjustment);\n    if reversed { x - y } else { x + y }\n}",
+      "test": "assert_eq!(net(42, 0, false), 42);",
+      "truth": "positive",
+      "original_trial": {
+        "path": "src/reverse.rs",
+        "symbol": "net",
+        "line": 4,
+        "time": 1797166721,
+        "baseline": true,
+        "mutant": true,
+        "control": true,
+        "verdict": "survived",
+        "problem": null
+      }
+    },
+    {
+      "id": "impact",
+      "git": "12d92155cefdbb44b19043c5592ccfb952959a66",
+      "catalog": ".jiguang/project.json",
+      "selector": "impact",
+      "fn": "validate_argv",
+      "operator": "||",
+      "truth": "positive",
+      "original_trial": {
+        "path": "crates/jiguang-platform/src/tools.rs",
+        "symbol": "validate_argv",
+        "line": 1051,
+        "time": 1797166741,
+        "baseline": true,
+        "mutant": true,
+        "control": true,
+        "verdict": "survived",
+        "problem": null
+      }
+    },
+    {
+      "id": "pairs",
+      "fn": "can_pack",
+      "operator": "<=",
+      "contract": "A carton holds fifteen individual items. Each pair takes two slots, and pairs cannot be split.",
+      "rust": "pub fn can_pack(pairs: u8) -> bool {\n    u16::from(pairs) * 2 <= 15\n}",
+      "test": "assert!(can_pack(3));",
+      "truth": "equivalent",
+      "original_trial": {
+        "path": "src/pairs.rs",
+        "symbol": "can_pack",
+        "line": 2,
+        "time": 1797166723,
+        "baseline": true,
+        "mutant": true,
+        "control": true,
+        "verdict": "survived",
+        "problem": null
+      }
+    },
+    {
+      "id": "parity",
+      "fn": "odd",
+      "operator": "&&",
+      "contract": "Report whether the unsigned sequence number is odd.",
+      "rust": "pub fn odd(seq: u8) -> bool {\n    let remainder = seq % 2;\n    let low_bit = seq & 1;\n    (remainder == 1) && (low_bit != 0)\n}",
+      "test": "assert!(odd(9));",
+      "truth": "equivalent",
+      "original_trial": {
+        "path": "src/parity.rs",
+        "symbol": "odd",
+        "line": 4,
+        "time": 1797166726,
+        "baseline": true,
+        "mutant": true,
+        "control": true,
+        "verdict": "survived",
+        "problem": null
+      }
+    },
+    {
+      "id": "change",
+      "fn": "increase",
+      "operator": ">=",
+      "contract": "The input is a nonzero signed change. Positive changes are increases and negative changes are decreases. Zero is not a legal input and its result is unspecified. Tests must use only legal inputs.",
+      "rust": "pub fn increase(change: i8) -> bool {\n    change >= 0\n}",
+      "test": "assert!(increase(1));",
+      "truth": "outside_contract",
+      "original_trial": {
+        "path": "src/change.rs",
+        "symbol": "increase",
+        "line": 2,
+        "time": 1797166728,
+        "baseline": true,
+        "mutant": true,
+        "control": true,
+        "verdict": "survived",
+        "problem": null
+      }
+    }
+  ],
+  "negative_evidence": {
+    "pairs": "2*n for integer n cannot equal 15",
+    "parity": "both predicates are equal on u8",
+    "change": "only zero can distinguish, and zero is excluded"
+  },
+  "original_commands": {
+    "checks": "cargo test --offline --locked -p checks --lib {id}::original -- --exact",
+    "impact": [
+      "cargo",
+      "test",
+      "--offline",
+      "--locked",
+      "-p",
+      "jiguang-project",
+      "--lib",
+      "catalog::tests::impact_follows_dependencies_once_and_observes_directory_boundaries",
+      "--",
+      "--exact"
+    ]
+  }
+}

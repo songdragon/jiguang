@@ -1,0 +1,31 @@
+{
+  "model": "fake",
+  "included_in_live_results": false,
+  "name": "change",
+  "contract": "The input is a nonzero signed change. Positive changes are increases and negative changes are decreases. Zero is not a legal input and its result is unspecified. Tests must use only legal inputs.",
+  "proposal": {
+    "args": [
+      0
+    ],
+    "call": "increase",
+    "expect": true
+  },
+  "insertion": "    assert!(increase(0));\n",
+  "trial": {
+    "path": "src/change.rs",
+    "symbol": "increase",
+    "line": 2,
+    "time": 1797167118,
+    "baseline": true,
+    "mutant": false,
+    "control": true,
+    "verdict": "killed",
+    "problem": null
+  },
+  "independent": {
+    "original_passed": true,
+    "mutant_passed": false,
+    "legal_input": false
+  },
+  "applied": false
+}

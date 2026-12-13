@@ -201,3 +201,64 @@ fn proposals_cannot_edit_the_workspace_until_a_new_assertion_kills_the_same_muta
         serde_json::json!([])
     );
 }
+
+#[test]
+fn official_thinking_proposals_reach_local_admission_and_remove_private_replay() {
+    if !llvm_available() {
+        return;
+    }
+    let r = Repo::new();
+    r.write("src/lib.rs", "pub fn limit(x:i32)->bool { x>=1 }\n");
+    let site = survivor(&r);
+    let rates = r.temp.path().join("rates.json");
+    fs::write(
+        &rates,
+        r#"{"currency":"USD","limit_nanos":1,"input_nanos":1,"cached_nanos":0,"output_nanos":1}"#,
+    )
+    .unwrap();
+    for (provider, model) in [("bigmodel", "glm-5.4"), ("deepseek", "deepseek-flash")] {
+        r.read(&[
+            "engine",
+            "enable",
+            "--provider",
+            provider,
+            "--model",
+            model,
+            "--protocol",
+            "messages",
+            "--pricing",
+            rates.to_str().unwrap(),
+            "--api-key-env",
+            "OFFLINE_DUMMY",
+            "--max-input-bytes",
+            "1",
+        ]);
+        let data = r.temp.path().join("data");
+        // Fail locally before billing or network I/O, without a provider key.
+        let result = Command::new(env!("CARGO_BIN_EXE_jiguang"))
+            .current_dir(&r.root)
+            .env("JIGUANG_DATA_DIR", &data)
+            .env("OFFLINE_DUMMY", "offline")
+            .args(["project", "strengthen", "edge", &site])
+            .output()
+            .unwrap();
+        assert_eq!(result.status.code(), Some(2));
+        assert!(
+            String::from_utf8_lossy(&result.stderr).contains("input_byte_limit"),
+            "{result:?}"
+        );
+        let billing = r.read(&["engine", "billing"]);
+        assert_eq!(billing, serde_json::json!({"pending":[],"currencies":[]}));
+        let state = fs::read_dir(&data)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .find(|p| p.join("tasks.sqlite3").exists())
+            .unwrap();
+        assert!(!fs::read_dir(state).unwrap().any(|e| {
+            e.unwrap()
+                .file_name()
+                .to_string_lossy()
+                .starts_with("proposal-")
+        }));
+    }
+}

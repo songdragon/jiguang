@@ -2,7 +2,7 @@
 
 吉光是一个本地优先的软件工程工作台。项目持续保存目标、行为、设计依据、代码范围与检查历史。可以只用 Codex，也可以在白泽原生工作台切换执行者，或直接运行吉光的多模型循环。两条路径都能使用同一份项目行为定义。
 
-[项目工作台与命令](docs/project-workbench.md) · [产品愿景](docs/vision.md) · [技术架构](docs/architecture.md) · [当前验收](docs/tasks/JG-0346-strengthen-tests/README.md)
+[项目工作台与命令](docs/project-workbench.md) · [产品愿景](docs/vision.md) · [技术架构](docs/architecture.md) · [当前验收](docs/tasks/JG-0347-live-strengthen/README.md)
 
 ## 从这个仓库开始
 

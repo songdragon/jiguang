@@ -991,7 +991,14 @@ pub(crate) async fn strengthen(
         }
         model_key(&run.model)
     };
-    let state = |run: &Run| ws.state.join(&run.id);
+    // Drafts do not open the ordinary task artifact store. Keep the replay
+    // parent alive for all proposals, then drop it even on an admission error.
+    use std::os::unix::fs::PermissionsExt;
+    let state = tempfile::Builder::new()
+        .prefix("proposal-")
+        .permissions(std::fs::Permissions::from_mode(0o700))
+        .tempdir_in(&ws.state)
+        .map_err(|e| format!("Create private proposal directory: {e}"))?;
     match &binding {
         ModelBinding::Fake { script } => {
             project
@@ -1004,7 +1011,7 @@ pub(crate) async fn strengthen(
         ModelBinding::Messages { .. } => {
             project
                 .strengthen(request, work, |run| {
-                    messages_adapter(run, key_for(run)?, &state(run))
+                    messages_adapter(run, key_for(run)?, state.path())
                 })
                 .await
         }
@@ -1016,7 +1023,7 @@ pub(crate) async fn strengthen(
         } => {
             project
                 .strengthen(request, work, |run| {
-                    responses_adapter(run, model, endpoint, key_for(run)?, &state(run))
+                    responses_adapter(run, model, endpoint, key_for(run)?, state.path())
                 })
                 .await
         }

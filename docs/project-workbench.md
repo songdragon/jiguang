@@ -137,7 +137,7 @@ jiguang project strengthen impact SITE_ID --apply --attempts 2
 4. 参数有误、原版被新断言误伤、变异仍存活时，剩余轮次可根据诊断调整。重复用例跳过编译。引擎明确放弃、编译或归属异常、对照不稳定、缺用量回执、超预算时停止。缺回执会保留费用预留。
 5. `attempts` 列出各次诊断和三次对照结果。有效建议返回 0，未能证明有效返回 1，前置条件或模型调用错误返回 2。`--apply` 重新检查工作树和原文件摘要，原子替换该测试所在文件，`recovery` 指向保留的原文件。核对 `git diff` 后显式执行 `project verify impact`。补测不会签发正式回执，也不会自动登记检查。写回后重新采集覆盖，再查看新的变异编号。
 
-[离线样例](tasks/JG-0346-strengthen-tests/README.md)展示了原项目如何漏掉空程序名，以及补测如何检出相同错误。
+[离线样例](tasks/JG-0346-strengthen-tests/README.md)展示了原项目如何漏掉空程序名，以及补测如何检出相同错误。[双模型实测](tasks/JG-0347-live-strengthen/README.md)同时发现，契约外的输入也可能通过三次对照。启用 `--apply` 前请核对合法输入域和预期结果，尤其是未定义值与项目内部的哨兵值。
 
 ## 一次实际工作流
 

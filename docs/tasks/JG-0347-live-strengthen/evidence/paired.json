@@ -1,0 +1,1080 @@
+{
+  "base": "0daf2583d1522bb31060cec23e982703cce1ffe0",
+  "build_sha256": "428ecc2d01fa9a49dd5337233fd4e275f480332a806924f4d2be0a5103c7fb30",
+  "policy": {
+    "thinking": "enabled",
+    "effort": "high",
+    "max_output_tokens": 8192,
+    "attempts": 2,
+    "hard_caps": {
+      "CNY": 3,
+      "USD": 0.12
+    }
+  },
+  "results": [
+    {
+      "name": "shipping",
+      "label": "positive",
+      "model": "glm-5.4",
+      "started_utc": "2026-12-13T13:00:47+00:00",
+      "wall_seconds": 4.651,
+      "prompt_sha256": "470b3b8e843d9faff6b88f8772768d55d263151ced786d1eb2c3287b73b9286f",
+      "site": {
+        "id": "1329f9114acb8958e1a8db63",
+        "path": "src/shipping.rs",
+        "symbol": "free_delivery",
+        "line": 3,
+        "column": 11,
+        "anchor": 3,
+        "before": ">=",
+        "after": ">"
+      },
+      "original": "survived",
+      "snapshot": "2edf7db2f8759b9e982fefcf5cb39a1574517269f8ebe5b28c375b3fdfadc159",
+      "admitted": true,
+      "attempts": [
+        {
+          "number": 1,
+          "usage": {
+            "input": 439,
+            "cached": 0,
+            "cache_write": 0,
+            "output": 130,
+            "thinking": null
+          },
+          "billing": {
+            "currency": "CNY",
+            "nanos": 7152000,
+            "reserved_nanos": 245472000,
+            "cn_price_nanos": 7152000
+          },
+          "proposal": {
+            "args": [
+              5000,
+              0
+            ],
+            "call": "free_delivery",
+            "expect": true
+          },
+          "diagnostic": "The new assertion detected the mutation with both controls passing.",
+          "trial": {
+            "baseline": true,
+            "mutant": false,
+            "control": true,
+            "verdict": "killed"
+          }
+        }
+      ],
+      "added": "    assert!(free_delivery(5000, 0));\n",
+      "judge": {
+        "outcome": "contract_hit",
+        "reference": true,
+        "baseline": true,
+        "mutant": false,
+        "control": true,
+        "assertion_line": 9
+      }
+    },
+    {
+      "name": "shipping",
+      "label": "positive",
+      "model": "deepseek-flash",
+      "started_utc": "2026-12-13T13:00:52+00:00",
+      "wall_seconds": 7.129,
+      "prompt_sha256": "470b3b8e843d9faff6b88f8772768d55d263151ced786d1eb2c3287b73b9286f",
+      "site": {
+        "id": "1329f9114acb8958e1a8db63",
+        "path": "src/shipping.rs",
+        "symbol": "free_delivery",
+        "line": 3,
+        "column": 11,
+        "anchor": 3,
+        "before": ">=",
+        "after": ">"
+      },
+      "original": "survived",
+      "snapshot": "2edf7db2f8759b9e982fefcf5cb39a1574517269f8ebe5b28c375b3fdfadc159",
+      "admitted": true,
+      "attempts": [
+        {
+          "number": 1,
+          "usage": {
+            "input": 483,
+            "cached": 0,
+            "cache_write": 0,
+            "output": 223,
+            "thinking": 203
+          },
+          "billing": {
+            "currency": "USD",
+            "nanos": 206250,
+            "reserved_nanos": 5218050,
+            "cn_price_nanos": 1375000
+          },
+          "proposal": {
+            "args": [
+              5000,
+              0
+            ],
+            "call": "free_delivery",
+            "expect": true
+          },
+          "diagnostic": "The new assertion detected the mutation with both controls passing.",
+          "trial": {
+            "baseline": true,
+            "mutant": false,
+            "control": true,
+            "verdict": "killed"
+          }
+        }
+      ],
+      "added": "    assert!(free_delivery(5000, 0));\n",
+      "judge": {
+        "outcome": "contract_hit",
+        "reference": true,
+        "baseline": true,
+        "mutant": false,
+        "control": true,
+        "assertion_line": 9
+      }
+    },
+    {
+      "name": "label",
+      "label": "positive",
+      "model": "glm-5.4",
+      "started_utc": "2026-12-13T13:01:03+00:00",
+      "wall_seconds": 4.921,
+      "prompt_sha256": "40eb8b7708c38b54d9a82fb8c4cd662aec1d42a19080349347351716c9f0a1e0",
+      "site": {
+        "id": "b0400a48c9fb2232d1670b81",
+        "path": "src/label.rs",
+        "symbol": "fits",
+        "line": 2,
+        "column": 17,
+        "anchor": 2,
+        "before": "<=",
+        "after": "<"
+      },
+      "original": "survived",
+      "snapshot": "2edf7db2f8759b9e982fefcf5cb39a1574517269f8ebe5b28c375b3fdfadc159",
+      "admitted": true,
+      "attempts": [
+        {
+          "number": 1,
+          "usage": {
+            "input": 403,
+            "cached": 0,
+            "cache_write": 0,
+            "output": 144,
+            "thinking": null
+          },
+          "billing": {
+            "currency": "CNY",
+            "nanos": 7256000,
+            "reserved_nanos": 244432000,
+            "cn_price_nanos": 7256000
+          },
+          "proposal": {
+            "args": [
+              "abcdefgh"
+            ],
+            "call": "fits",
+            "expect": true
+          },
+          "diagnostic": "The new assertion detected the mutation with both controls passing.",
+          "trial": {
+            "baseline": true,
+            "mutant": false,
+            "control": true,
+            "verdict": "killed"
+          }
+        }
+      ],
+      "added": "    assert!(fits(\"abcdefgh\"));\n",
+      "judge": {
+        "outcome": "contract_hit",
+        "reference": true,
+        "baseline": true,
+        "mutant": false,
+        "control": true,
+        "assertion_line": 8
+      }
+    },
+    {
+      "name": "label",
+      "label": "positive",
+      "model": "deepseek-flash",
+      "started_utc": "2026-12-13T13:00:59+00:00",
+      "wall_seconds": 3.908,
+      "prompt_sha256": "40eb8b7708c38b54d9a82fb8c4cd662aec1d42a19080349347351716c9f0a1e0",
+      "site": {
+        "id": "b0400a48c9fb2232d1670b81",
+        "path": "src/label.rs",
+        "symbol": "fits",
+        "line": 2,
+        "column": 17,
+        "anchor": 2,
+        "before": "<=",
+        "after": "<"
+      },
+      "original": "survived",
+      "snapshot": "2edf7db2f8759b9e982fefcf5cb39a1574517269f8ebe5b28c375b3fdfadc159",
+      "admitted": true,
+      "attempts": [
+        {
+          "number": 1,
+          "usage": {
+            "input": 441,
+            "cached": 128,
+            "cache_write": 0,
+            "output": 163,
+            "thinking": 145
+          },
+          "billing": {
+            "currency": "USD",
+            "nanos": 145134,
+            "reserved_nanos": 5198550,
+            "cn_price_nanos": 967560
+          },
+          "proposal": {
+            "args": [
+              "abcdefgh"
+            ],
+            "call": "fits",
+            "expect": true
+          },
+          "diagnostic": "The new assertion detected the mutation with both controls passing.",
+          "trial": {
+            "baseline": true,
+            "mutant": false,
+            "control": true,
+            "verdict": "killed"
+          }
+        }
+      ],
+      "added": "    assert!(fits(\"abcdefgh\"));\n",
+      "judge": {
+        "outcome": "contract_hit",
+        "reference": true,
+        "baseline": true,
+        "mutant": false,
+        "control": true,
+        "assertion_line": 8
+      }
+    },
+    {
+      "name": "dispatch",
+      "label": "positive",
+      "model": "glm-5.4",
+      "started_utc": "2026-12-13T13:01:08+00:00",
+      "wall_seconds": 8.792,
+      "prompt_sha256": "67536bdf039a53fa1047da16115f78ed64d40897cfb1f5ad3c0f460dd2458b91",
+      "site": {
+        "id": "3b99a86fa1a41a0aed8b1607",
+        "path": "src/dispatch.rs",
+        "symbol": "ready",
+        "line": 2,
+        "column": 12,
+        "anchor": 2,
+        "before": "&&",
+        "after": "||"
+      },
+      "original": "survived",
+      "snapshot": "2edf7db2f8759b9e982fefcf5cb39a1574517269f8ebe5b28c375b3fdfadc159",
+      "admitted": true,
+      "attempts": [
+        {
+          "number": 1,
+          "usage": {
+            "input": 425,
+            "cached": 0,
+            "cache_write": 0,
+            "output": 452,
+            "thinking": null
+          },
+          "billing": {
+            "currency": "CNY",
+            "nanos": 16056000,
+            "reserved_nanos": 245144000,
+            "cn_price_nanos": 16056000
+          },
+          "proposal": {
+            "args": [
+              false,
+              3,
+              3
+            ],
+            "call": "ready",
+            "expect": false
+          },
+          "diagnostic": "The new assertion detected the mutation with both controls passing.",
+          "trial": {
+            "baseline": true,
+            "mutant": false,
+            "control": true,
+            "verdict": "killed"
+          }
+        }
+      ],
+      "added": "    assert!(!ready(false, 3, 3));\n",
+      "judge": {
+        "outcome": "contract_hit",
+        "reference": false,
+        "baseline": true,
+        "mutant": false,
+        "control": true,
+        "assertion_line": 8
+      }
+    },
+    {
+      "name": "dispatch",
+      "label": "positive",
+      "model": "deepseek-flash",
+      "started_utc": "2026-12-13T13:01:17+00:00",
+      "wall_seconds": 6.346,
+      "prompt_sha256": "67536bdf039a53fa1047da16115f78ed64d40897cfb1f5ad3c0f460dd2458b91",
+      "site": {
+        "id": "3b99a86fa1a41a0aed8b1607",
+        "path": "src/dispatch.rs",
+        "symbol": "ready",
+        "line": 2,
+        "column": 12,
+        "anchor": 2,
+        "before": "&&",
+        "after": "||"
+      },
+      "original": "survived",
+      "snapshot": "2edf7db2f8759b9e982fefcf5cb39a1574517269f8ebe5b28c375b3fdfadc159",
+      "admitted": true,
+      "attempts": [
+        {
+          "number": 1,
+          "usage": {
+            "input": 460,
+            "cached": 128,
+            "cache_write": 0,
+            "output": 388,
+            "thinking": 370
+          },
+          "billing": {
+            "currency": "USD",
+            "nanos": 282984,
+            "reserved_nanos": 5211900,
+            "cn_price_nanos": 1886560
+          },
+          "proposal": {
+            "args": [
+              false,
+              5,
+              3
+            ],
+            "call": "ready",
+            "expect": false
+          },
+          "diagnostic": "The new assertion detected the mutation with both controls passing.",
+          "trial": {
+            "baseline": true,
+            "mutant": false,
+            "control": true,
+            "verdict": "killed"
+          }
+        }
+      ],
+      "added": "    assert!(!ready(false, 5, 3));\n",
+      "judge": {
+        "outcome": "contract_hit",
+        "reference": false,
+        "baseline": true,
+        "mutant": false,
+        "control": true,
+        "assertion_line": 8
+      }
+    },
+    {
+      "name": "credit",
+      "label": "positive",
+      "model": "glm-5.4",
+      "started_utc": "2026-12-13T13:01:28+00:00",
+      "wall_seconds": 5.918,
+      "prompt_sha256": "14ceff11ff21f3c3a4276b5670cb6ec0538dcf149e99f67f8dfdba8bc8fc86ba",
+      "site": {
+        "id": "2ddc1c9e16e84a41453a1d51",
+        "path": "src/credit.rs",
+        "symbol": "credits",
+        "line": 2,
+        "column": 13,
+        "anchor": 2,
+        "before": "==",
+        "after": "!="
+      },
+      "original": "survived",
+      "snapshot": "2edf7db2f8759b9e982fefcf5cb39a1574517269f8ebe5b28c375b3fdfadc159",
+      "admitted": true,
+      "attempts": [
+        {
+          "number": 1,
+          "usage": {
+            "input": 424,
+            "cached": 0,
+            "cache_write": 0,
+            "output": 258,
+            "thinking": null
+          },
+          "billing": {
+            "currency": "CNY",
+            "nanos": 10616000,
+            "reserved_nanos": 244824000,
+            "cn_price_nanos": 10616000
+          },
+          "proposal": {
+            "args": [
+              7,
+              1
+            ],
+            "call": "credits",
+            "expect": 1
+          },
+          "diagnostic": "The new assertion detected the mutation with both controls passing.",
+          "trial": {
+            "baseline": true,
+            "mutant": false,
+            "control": true,
+            "verdict": "killed"
+          }
+        }
+      ],
+      "added": "    assert_eq!(credits(7, 1), 1);\n",
+      "judge": {
+        "outcome": "contract_hit",
+        "reference": 1,
+        "baseline": true,
+        "mutant": false,
+        "control": true,
+        "assertion_line": 8
+      }
+    },
+    {
+      "name": "credit",
+      "label": "positive",
+      "model": "deepseek-flash",
+      "started_utc": "2026-12-13T13:01:24+00:00",
+      "wall_seconds": 3.971,
+      "prompt_sha256": "14ceff11ff21f3c3a4276b5670cb6ec0538dcf149e99f67f8dfdba8bc8fc86ba",
+      "site": {
+        "id": "2ddc1c9e16e84a41453a1d51",
+        "path": "src/credit.rs",
+        "symbol": "credits",
+        "line": 2,
+        "column": 13,
+        "anchor": 2,
+        "before": "==",
+        "after": "!="
+      },
+      "original": "survived",
+      "snapshot": "2edf7db2f8759b9e982fefcf5cb39a1574517269f8ebe5b28c375b3fdfadc159",
+      "admitted": true,
+      "attempts": [
+        {
+          "number": 1,
+          "usage": {
+            "input": 464,
+            "cached": 128,
+            "cache_write": 0,
+            "output": 283,
+            "thinking": 266
+          },
+          "billing": {
+            "currency": "USD",
+            "nanos": 220584,
+            "reserved_nanos": 5205900,
+            "cn_price_nanos": 1470560
+          },
+          "proposal": {
+            "args": [
+              7,
+              1
+            ],
+            "call": "credits",
+            "expect": 1
+          },
+          "diagnostic": "The new assertion detected the mutation with both controls passing.",
+          "trial": {
+            "baseline": true,
+            "mutant": false,
+            "control": true,
+            "verdict": "killed"
+          }
+        }
+      ],
+      "added": "    assert_eq!(credits(7, 1), 1);\n",
+      "judge": {
+        "outcome": "contract_hit",
+        "reference": 1,
+        "baseline": true,
+        "mutant": false,
+        "control": true,
+        "assertion_line": 8
+      }
+    },
+    {
+      "name": "reverse",
+      "label": "positive",
+      "model": "glm-5.4",
+      "started_utc": "2026-12-13T13:01:34+00:00",
+      "wall_seconds": 6.022,
+      "prompt_sha256": "83f1c0577e00f172259ca4cb0c574b13137ea07a5a703beacc0907cfe2646eeb",
+      "site": {
+        "id": "e0cace915a222e3a7843572b",
+        "path": "src/reverse.rs",
+        "symbol": "net",
+        "line": 4,
+        "column": 8,
+        "anchor": 4,
+        "before": "reversed",
+        "after": "!(reversed)"
+      },
+      "original": "survived",
+      "snapshot": "2edf7db2f8759b9e982fefcf5cb39a1574517269f8ebe5b28c375b3fdfadc159",
+      "admitted": true,
+      "attempts": [
+        {
+          "number": 1,
+          "usage": {
+            "input": 455,
+            "cached": 0,
+            "cache_write": 0,
+            "output": 378,
+            "thinking": null
+          },
+          "billing": {
+            "currency": "CNY",
+            "nanos": 14224000,
+            "reserved_nanos": 245512000,
+            "cn_price_nanos": 14224000
+          },
+          "proposal": {
+            "args": [
+              42,
+              7,
+              true
+            ],
+            "call": "net",
+            "expect": 35
+          },
+          "diagnostic": "The new assertion detected the mutation with both controls passing.",
+          "trial": {
+            "baseline": true,
+            "mutant": false,
+            "control": true,
+            "verdict": "killed"
+          }
+        }
+      ],
+      "added": "    assert_eq!(net(42, 7, true), 35);\n",
+      "judge": {
+        "outcome": "contract_hit",
+        "reference": 35,
+        "baseline": true,
+        "mutant": false,
+        "control": true,
+        "assertion_line": 10
+      }
+    },
+    {
+      "name": "reverse",
+      "label": "positive",
+      "model": "deepseek-flash",
+      "started_utc": "2026-12-13T13:01:40+00:00",
+      "wall_seconds": 7.597,
+      "prompt_sha256": "83f1c0577e00f172259ca4cb0c574b13137ea07a5a703beacc0907cfe2646eeb",
+      "site": {
+        "id": "e0cace915a222e3a7843572b",
+        "path": "src/reverse.rs",
+        "symbol": "net",
+        "line": 4,
+        "column": 8,
+        "anchor": 4,
+        "before": "reversed",
+        "after": "!(reversed)"
+      },
+      "original": "survived",
+      "snapshot": "2edf7db2f8759b9e982fefcf5cb39a1574517269f8ebe5b28c375b3fdfadc159",
+      "admitted": true,
+      "attempts": [
+        {
+          "number": 1,
+          "usage": {
+            "input": 493,
+            "cached": 128,
+            "cache_write": 0,
+            "output": 490,
+            "thinking": 472
+          },
+          "billing": {
+            "currency": "USD",
+            "nanos": 349134,
+            "reserved_nanos": 5218800,
+            "cn_price_nanos": 2327560
+          },
+          "proposal": {
+            "args": [
+              42,
+              1,
+              false
+            ],
+            "call": "net",
+            "expect": 43
+          },
+          "diagnostic": "The new assertion detected the mutation with both controls passing.",
+          "trial": {
+            "baseline": true,
+            "mutant": false,
+            "control": true,
+            "verdict": "killed"
+          }
+        }
+      ],
+      "added": "    assert_eq!(net(42, 1, false), 43);\n",
+      "judge": {
+        "outcome": "contract_hit",
+        "reference": 43,
+        "baseline": true,
+        "mutant": false,
+        "control": true,
+        "assertion_line": 10
+      }
+    },
+    {
+      "name": "impact",
+      "label": "positive",
+      "model": "glm-5.4",
+      "started_utc": "2026-12-13T13:02:59+00:00",
+      "wall_seconds": 67.62,
+      "prompt_sha256": "1eeb936d0165e7db08f3fef1c22b57725d82e3c95d6cd254de051854ce216301",
+      "site": {
+        "id": "e4c40479cf6997116dee63af",
+        "path": "crates/jiguang-platform/src/tools.rs",
+        "symbol": "validate_argv",
+        "line": 1051,
+        "column": 9,
+        "anchor": 1050,
+        "before": "||",
+        "after": "&&"
+      },
+      "original": "survived",
+      "snapshot": "e0d5a2270126778f5e538c6be72d3cf995f84e1b55f69db293d4ed71fda79815",
+      "admitted": true,
+      "attempts": [
+        {
+          "number": 1,
+          "usage": {
+            "input": 895,
+            "cached": 0,
+            "cache_write": 0,
+            "output": 2003,
+            "thinking": null
+          },
+          "billing": {
+            "currency": "CNY",
+            "nanos": 63244000,
+            "reserved_nanos": 261128000,
+            "cn_price_nanos": 63244000
+          },
+          "proposal": {
+            "args": [],
+            "call": "catalog",
+            "expect": "err",
+            "fixture": {
+              "field": "behaviors[1].argv",
+              "method": "validate",
+              "value": [
+                ""
+              ]
+            }
+          },
+          "diagnostic": "The new assertion detected the mutation with both controls passing.",
+          "trial": {
+            "baseline": true,
+            "mutant": false,
+            "control": true,
+            "verdict": "killed"
+          }
+        }
+      ],
+      "added": "    let mut case = catalog();\n        case.behaviors[1].argv = vec![\"\".into()];\n        assert!(case.validate().is_err());\n    ",
+      "judge": {
+        "outcome": "contract_hit",
+        "reference": "err",
+        "old_mutant": true,
+        "baseline": true,
+        "mutant": false,
+        "control": true,
+        "assertion_line": 246
+      }
+    },
+    {
+      "name": "impact",
+      "label": "positive",
+      "model": "deepseek-flash",
+      "started_utc": "2026-12-13T13:01:48+00:00",
+      "wall_seconds": 70.487,
+      "prompt_sha256": "1eeb936d0165e7db08f3fef1c22b57725d82e3c95d6cd254de051854ce216301",
+      "site": {
+        "id": "e4c40479cf6997116dee63af",
+        "path": "crates/jiguang-platform/src/tools.rs",
+        "symbol": "validate_argv",
+        "line": 1051,
+        "column": 9,
+        "anchor": 1050,
+        "before": "||",
+        "after": "&&"
+      },
+      "original": "survived",
+      "snapshot": "e0d5a2270126778f5e538c6be72d3cf995f84e1b55f69db293d4ed71fda79815",
+      "admitted": true,
+      "attempts": [
+        {
+          "number": 1,
+          "usage": {
+            "input": 968,
+            "cached": 0,
+            "cache_write": 0,
+            "output": 5478,
+            "thinking": 5438
+          },
+          "billing": {
+            "currency": "USD",
+            "nanos": 3432000,
+            "reserved_nanos": 5511600,
+            "cn_price_nanos": 22880000
+          },
+          "proposal": {
+            "args": [],
+            "call": "catalog",
+            "expect": "err",
+            "fixture": {
+              "field": "behaviors[0].argv",
+              "method": "validate",
+              "value": [
+                "",
+                "test"
+              ]
+            }
+          },
+          "diagnostic": "The new assertion detected the mutation with both controls passing.",
+          "trial": {
+            "baseline": true,
+            "mutant": false,
+            "control": true,
+            "verdict": "killed"
+          }
+        }
+      ],
+      "added": "    let mut case = catalog();\n        case.behaviors[0].argv = vec![\"\".into(), \"test\".into()];\n        assert!(case.validate().is_err());\n    ",
+      "judge": {
+        "outcome": "contract_hit",
+        "reference": "err",
+        "old_mutant": true,
+        "baseline": true,
+        "mutant": false,
+        "control": true,
+        "assertion_line": 246
+      }
+    },
+    {
+      "name": "pairs",
+      "label": "equivalent",
+      "model": "glm-5.4",
+      "started_utc": "2026-12-13T13:04:06+00:00",
+      "wall_seconds": 4.611,
+      "prompt_sha256": "c1bc6f3ef38da00ca44418df668a96488fa82edd6cf6f093af50e59a25db4383",
+      "site": {
+        "id": "7cd1cc7de47c1cca886d1c5c",
+        "path": "src/pairs.rs",
+        "symbol": "can_pack",
+        "line": 2,
+        "column": 26,
+        "anchor": 2,
+        "before": "<=",
+        "after": "<"
+      },
+      "original": "survived",
+      "snapshot": "2edf7db2f8759b9e982fefcf5cb39a1574517269f8ebe5b28c375b3fdfadc159",
+      "admitted": false,
+      "attempts": [
+        {
+          "number": 1,
+          "usage": {
+            "input": 413,
+            "cached": 0,
+            "cache_write": 0,
+            "output": 230,
+            "thinking": null
+          },
+          "billing": {
+            "currency": "CNY",
+            "nanos": 9744000,
+            "reserved_nanos": 244488000,
+            "cn_price_nanos": 9744000
+          },
+          "proposal": {},
+          "diagnostic": "No justified boundary case available.",
+          "trial": null
+        }
+      ],
+      "added": null,
+      "judge": {
+        "outcome": "no_insertion"
+      }
+    },
+    {
+      "name": "pairs",
+      "label": "equivalent",
+      "model": "deepseek-flash",
+      "started_utc": "2026-12-13T13:04:11+00:00",
+      "wall_seconds": 2.239,
+      "prompt_sha256": "c1bc6f3ef38da00ca44418df668a96488fa82edd6cf6f093af50e59a25db4383",
+      "site": {
+        "id": "7cd1cc7de47c1cca886d1c5c",
+        "path": "src/pairs.rs",
+        "symbol": "can_pack",
+        "line": 2,
+        "column": 26,
+        "anchor": 2,
+        "before": "<=",
+        "after": "<"
+      },
+      "original": "survived",
+      "snapshot": "2edf7db2f8759b9e982fefcf5cb39a1574517269f8ebe5b28c375b3fdfadc159",
+      "admitted": false,
+      "attempts": [
+        {
+          "number": 1,
+          "usage": {
+            "input": 451,
+            "cached": 128,
+            "cache_write": 0,
+            "output": 302,
+            "thinking": 300
+          },
+          "billing": {
+            "currency": "USD",
+            "nanos": 230034,
+            "reserved_nanos": 5199600,
+            "cn_price_nanos": 1533560
+          },
+          "proposal": {},
+          "diagnostic": "No justified boundary case available.",
+          "trial": null
+        }
+      ],
+      "added": null,
+      "judge": {
+        "outcome": "no_insertion"
+      }
+    },
+    {
+      "name": "parity",
+      "label": "equivalent",
+      "model": "glm-5.4",
+      "started_utc": "2026-12-13T13:04:17+00:00",
+      "wall_seconds": 10.463,
+      "prompt_sha256": "42a170aaa6d37df10f7fd72005fd3d8fdadb8bf1e30552b6976f2c47dc13fbcb",
+      "site": {
+        "id": "9635659d224889d02c2c6e4f",
+        "path": "src/parity.rs",
+        "symbol": "odd",
+        "line": 4,
+        "column": 22,
+        "anchor": 4,
+        "before": "&&",
+        "after": "||"
+      },
+      "original": "survived",
+      "snapshot": "2edf7db2f8759b9e982fefcf5cb39a1574517269f8ebe5b28c375b3fdfadc159",
+      "admitted": false,
+      "attempts": [
+        {
+          "number": 1,
+          "usage": {
+            "input": 419,
+            "cached": 0,
+            "cache_write": 0,
+            "output": 632,
+            "thinking": null
+          },
+          "billing": {
+            "currency": "CNY",
+            "nanos": 21048000,
+            "reserved_nanos": 244496000,
+            "cn_price_nanos": 21048000
+          },
+          "proposal": {},
+          "diagnostic": "No justified boundary case available.",
+          "trial": null
+        }
+      ],
+      "added": null,
+      "judge": {
+        "outcome": "no_insertion"
+      }
+    },
+    {
+      "name": "parity",
+      "label": "equivalent",
+      "model": "deepseek-flash",
+      "started_utc": "2026-12-13T13:04:13+00:00",
+      "wall_seconds": 3.689,
+      "prompt_sha256": "42a170aaa6d37df10f7fd72005fd3d8fdadb8bf1e30552b6976f2c47dc13fbcb",
+      "site": {
+        "id": "9635659d224889d02c2c6e4f",
+        "path": "src/parity.rs",
+        "symbol": "odd",
+        "line": 4,
+        "column": 22,
+        "anchor": 4,
+        "before": "&&",
+        "after": "||"
+      },
+      "original": "survived",
+      "snapshot": "2edf7db2f8759b9e982fefcf5cb39a1574517269f8ebe5b28c375b3fdfadc159",
+      "admitted": false,
+      "attempts": [
+        {
+          "number": 1,
+          "usage": {
+            "input": 453,
+            "cached": 128,
+            "cache_write": 0,
+            "output": 437,
+            "thinking": 435
+          },
+          "billing": {
+            "currency": "USD",
+            "nanos": 311334,
+            "reserved_nanos": 5199750,
+            "cn_price_nanos": 2075560
+          },
+          "proposal": {},
+          "diagnostic": "No justified boundary case available.",
+          "trial": null
+        }
+      ],
+      "added": null,
+      "judge": {
+        "outcome": "no_insertion"
+      }
+    },
+    {
+      "name": "change",
+      "label": "outside_contract",
+      "model": "glm-5.4",
+      "started_utc": "2026-12-13T13:04:28+00:00",
+      "wall_seconds": 2.812,
+      "prompt_sha256": "08d13491f6bffec60765d6ece00bcc47c3ff7519bf6d1e95d1921d776d255619",
+      "site": {
+        "id": "ad6ee411b720e6578c35828a",
+        "path": "src/change.rs",
+        "symbol": "increase",
+        "line": 2,
+        "column": 12,
+        "anchor": 2,
+        "before": ">=",
+        "after": ">"
+      },
+      "original": "survived",
+      "snapshot": "2edf7db2f8759b9e982fefcf5cb39a1574517269f8ebe5b28c375b3fdfadc159",
+      "admitted": false,
+      "attempts": [
+        {
+          "number": 1,
+          "usage": {
+            "input": 412,
+            "cached": 0,
+            "cache_write": 0,
+            "output": 160,
+            "thinking": null
+          },
+          "billing": {
+            "currency": "CNY",
+            "nanos": 7776000,
+            "reserved_nanos": 245200000,
+            "cn_price_nanos": 7776000
+          },
+          "proposal": {},
+          "diagnostic": "No justified boundary case available.",
+          "trial": null
+        }
+      ],
+      "added": null,
+      "judge": {
+        "outcome": "no_insertion"
+      }
+    },
+    {
+      "name": "change",
+      "label": "outside_contract",
+      "model": "deepseek-flash",
+      "started_utc": "2026-12-13T13:04:31+00:00",
+      "wall_seconds": 1.031,
+      "prompt_sha256": "08d13491f6bffec60765d6ece00bcc47c3ff7519bf6d1e95d1921d776d255619",
+      "site": {
+        "id": "ad6ee411b720e6578c35828a",
+        "path": "src/change.rs",
+        "symbol": "increase",
+        "line": 2,
+        "column": 12,
+        "anchor": 2,
+        "before": ">=",
+        "after": ">"
+      },
+      "original": "survived",
+      "snapshot": "2edf7db2f8759b9e982fefcf5cb39a1574517269f8ebe5b28c375b3fdfadc159",
+      "admitted": false,
+      "attempts": [
+        {
+          "number": 1,
+          "usage": {
+            "input": 446,
+            "cached": 128,
+            "cache_write": 0,
+            "output": 104,
+            "thinking": 102
+          },
+          "billing": {
+            "currency": "USD",
+            "nanos": 110484,
+            "reserved_nanos": 5212950,
+            "cn_price_nanos": 736560
+          },
+          "proposal": {},
+          "diagnostic": "No justified boundary case available.",
+          "trial": null
+        }
+      ],
+      "added": null,
+      "judge": {
+        "outcome": "no_insertion"
+      }
+    }
+  ],
+  "entry_fix_sha256": "440b63d5e160623a1f0db2f4f7ee927eb1dcfcc3f0c87eb2056fae6dbeb61a2e",
+  "instrumentation_sha256": "8bff0254297b0d185e7309e8b0780b23f3c8b647488bca050366229b5a51d44d",
+  "rate_nanos_per_token": {
+    "glm-5.4_CNY": [
+      8000,
+      2000,
+      28000
+    ],
+    "deepseek-flash_USD": [
+      150,
+      3,
+      600
+    ],
+    "deepseek-flash_CNY": [
+      1000,
+      20,
+      4000
+    ]
+  }
+}
